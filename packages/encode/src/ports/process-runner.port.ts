@@ -1,0 +1,50 @@
+import type { Result } from '@reelsmith/schema';
+
+/*
+ * Process port, copied verbatim from docs/decisions/0003-package-apis.md (`@reelsmith/platform`).
+ * encode must not import platform while it is being built in parallel; platform's
+ * createNodeProcessRunner() satisfies this interface structurally and the mcp container
+ * passes it in.
+ */
+
+export interface Command {
+  file: string;
+  args: readonly string[];
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
+export interface RunOptions {
+  /** abort → SIGTERM, then SIGKILL after 2 s. */
+  signal?: AbortSignal;
+  /** 'pipe' exposes stdin on the running process. */
+  stdin?: 'ignore' | 'pipe';
+  onStderrLine?: (line: string) => void;
+}
+
+export interface ProcessOutput {
+  exitCode: number;
+  stdout: Uint8Array;
+  /** Last 64 KB of stderr. */
+  stderrTail: string;
+}
+
+export interface ProcessError {
+  kind: 'not-found' | 'not-executable' | 'exit' | 'signal' | 'aborted';
+  command: string;
+  exitCode?: number;
+  signal?: string;
+  stderrTail: string;
+}
+
+export interface RunningProcess {
+  readonly stdin: NodeJS.WritableStream | null;
+  readonly stdout: NodeJS.ReadableStream;
+  done(): Promise<Result<{ exitCode: number; stderrTail: string }, ProcessError>>;
+}
+
+export interface ProcessRunner {
+  run(cmd: Command, opts?: RunOptions): Promise<Result<ProcessOutput, ProcessError>>;
+  /** Streaming: write frames to stdin / read raw stdout with backpressure. */
+  spawn(cmd: Command, opts?: RunOptions): RunningProcess;
+}
