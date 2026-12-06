@@ -11,3 +11,5 @@ export type {
   RunOptions,
 } from './ports/process-runner.port.js';
 export { createNodeProcessRunner } from './adapters/node-process-runner.adapter.js';
+export type { WorkFs } from './ports/work-fs.port.js';
+export { createNodeWorkFs } from './adapters/node-work-fs.adapter.js';
