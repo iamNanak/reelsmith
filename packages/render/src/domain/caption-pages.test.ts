@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { buildCaptionPages } from './caption-pages.js';
+import type { CaptionUnit } from './caption-units.js';
+
+function unit(text: string, timing: [number, number]): CaptionUnit {
+  const [startMs, endMs] = timing;
+  return { words: [startMs], text, emphasis: false, startMs, endMs, highlightEndMs: endMs };
+}
+
+/** Back-to-back units 300 ms long with 20 ms gaps (no pauses). */
+function flowing(texts: readonly string[]): CaptionUnit[] {
+  return texts.map((text, index) => unit(text, [index * 320, index * 320 + 300]));
+}
+
+function lineTexts(pages: ReturnType<typeof buildCaptionPages>): string[][] {
+  return pages.map((page) => page.lines.map((line) => line.map((u) => u.text).join(' ')));
+}
+
+describe('buildCaptionPages', () => {
+  it('fills a line up to 18 graphemes, then a second line, then a new page', () => {
+    const pages = buildCaptionPages(
+      flowing(['Nobody', 'tells', 'you', 'this', 'about', 'running', 'a', 'small', 'shop']),
+    );
+    expect(lineTexts(pages)).toEqual([
+      ['Nobody tells you', 'this about running'],
+      ['a small shop'],
+    ]);
+  });
+
+  it('counts graphemes, not code points, for Devanagari', () => {
+    // "क्षत्रिय" is 8 code points but 3 graphemes: four words plus spaces are 15 graphemes (35 code points).
+    const words = Array.from({ length: 6 }, () => 'क्षत्रिय');
+    const pages = buildCaptionPages(flowing(words));
+    expect(pages[0]?.lines).toHaveLength(2);
+    expect(pages[0]?.lines[0]).toHaveLength(4);
+  });
+
+  it('starts a new page after a sentence end', () => {
+    const pages = buildCaptionPages(
+      flowing(['a', 'store.', 'Your', 'first', 'year?', 'Wow!', 'ok']),
+    );
+    expect(lineTexts(pages)).toEqual([['a store.'], ['Your first year?'], ['Wow!'], ['ok']]);
+  });
+
+  it('treats the Devanagari danda as a sentence end', () => {
+    expect(buildCaptionPages(flowing(['हाँ।', 'ठीक']))).toHaveLength(2);
+  });
+
+  it('starts a new page after a pause of 400 ms or more', () => {
+    const pages = buildCaptionPages([unit('so', [0, 300]), unit('then', [700, 900])]);
+    expect(lineTexts(pages)).toEqual([['so'], ['then']]);
+  });
+
+  it('keeps going on a 399 ms gap', () => {
+    const pages = buildCaptionPages([unit('so', [0, 300]), unit('then', [699, 900])]);
+    expect(lineTexts(pages)).toEqual([['so then']]);
+  });
+
+  it('gives an over-long word its own line (layout splits it later)', () => {
+    const pages = buildCaptionPages(flowing(['the', 'supercalifragilisticexpialidocious', 'one']));
+    expect(lineTexts(pages)).toEqual([['the', 'supercalifragilisticexpialidocious'], ['one']]);
+  });
+
+  it('times a page from its first unit to its last highlight end', () => {
+    const units = flowing(['Nobody', 'tells', 'you']);
+    const page = buildCaptionPages(units)[0];
+    expect(page).toMatchObject({ startMs: 0, endMs: 940 });
+  });
+
+  it('makes no pages from no units', () => {
+    expect(buildCaptionPages([])).toEqual([]);
+  });
+});
