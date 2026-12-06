@@ -129,6 +129,9 @@ encode and platform together. `createContainer({ mode: 'real' | 'fake' })`.
 reelsmith-vision segment --in-size WxH --out-size WxH --quality fast|balanced|accurate [--ema A]
   stdin: BGRA frames (W*H*4 bytes each)  stdout: gray8 frames (out W*H bytes each)
   stderr: JSON lines {"event":"start"|"progress"|"error", ...}
-  exit: 0 ok, 2 bad args, 3 unsupported OS, 4 truncated frame, 5 Vision failure
+  exit: 0 ok, 1 IO error (e.g. EPIPE), 2 bad args, 3 unsupported OS, 4 truncated frame,
+        5 Vision failure; 137 (SIGKILL, no stderr) at launch = quarantined → HELPER_BLOCKED
+  stderr error events carry code: BAD_ARGS | UNSUPPORTED_OS | TRUNCATED_FRAME | VISION_FAILED | IO_ERROR
+  --quality is required (no default); Phase 1 default from D1 (0005): balanced, masks 540×960
 reelsmith-vision version   → {"name":"reelsmith-vision","version":"x.y.z","macos":"…"}
 ```

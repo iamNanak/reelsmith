@@ -13,6 +13,7 @@ coverage/
 # Large binaries: ML models, native builds, golden media
 models/
 native/**/bin/
+native/**/.build/
 tests/golden/clips/*
 !tests/golden/clips/.gitkeep
 tests/golden/expected/*
