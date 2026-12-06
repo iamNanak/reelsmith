@@ -6,6 +6,8 @@ Open-source, local-first AI reels editor. A user hands a raw phone clip to their
 Core split: the agent only writes a structured edit plan (`packages/schema`); a deterministic
 engine we own turns that plan plus designer templates into pixels.
 
+The plan of record (goal, architecture, build plan, quality targets, risks) is `docs/brief.md`.
+
 Before starting a task, check `.claude/skills/` and the Superpowers skills, and follow the matching one.
 
 ## Project rules
