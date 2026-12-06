@@ -1,0 +1,47 @@
+import type { ModelStore } from '../ports/model-store.port.js';
+import type {
+  AudioExtractor,
+  FileInspector,
+  MediaProbe,
+  StillExtractor,
+} from '../ports/media.port.js';
+import type { Transcriber, VoiceActivityDetector } from '../ports/speech.port.js';
+import type { AnalysisStore, Clock, Masker } from '../ports/support.port.js';
+
+/** Everything analyzeClip needs; wired in the composition root (mcp container). */
+export interface AnalyzeDeps {
+  readonly probe: MediaProbe;
+  readonly files: FileInspector;
+  readonly audio: AudioExtractor;
+  readonly transcriber: Transcriber;
+  readonly vad: VoiceActivityDetector;
+  readonly stills: StillExtractor;
+  readonly masker: Masker;
+  readonly models: ModelStore;
+  readonly store: AnalysisStore;
+  readonly clock: Clock;
+  readonly settings?: Partial<AnalyzeSettings>;
+}
+
+export interface AnalyzeSettings {
+  /** Bump when analysis output changes for the same clip and model; part of the id. */
+  readonly pipelineVersion: number;
+  /** Whisper models to try, best first, for the requested language ('auto', 'en', …). */
+  readonly whisperModels: (language: string) => readonly string[];
+  readonly vadModels: readonly string[];
+  /** Word starts from DTW. Off: on whisper-cli 1.9.5 DTW lags speech by 350–1080 ms (D2). */
+  readonly dtw: boolean;
+  /** Initial prompt for English; off until D2 human labels show it is precise (D2). */
+  readonly englishPrompt?: string;
+}
+
+/** Defaults from spike D2 (docs/decisions/0004-whisper-timing.md). */
+export const DEFAULT_SETTINGS: AnalyzeSettings = {
+  pipelineVersion: 1,
+  whisperModels: (language) =>
+    language === 'en'
+      ? ['whisper-base.en', 'whisper-small', 'whisper-base']
+      : ['whisper-small', 'whisper-base'],
+  vadModels: ['silero-vad-v6.2.0', 'silero-vad-v5.1.2'],
+  dtw: false,
+};

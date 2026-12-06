@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { engineError, err, ok } from '@reelsmith/schema';
 import { parseProbe } from '../domain/probe.js';
 import type { AudioExtractor, MediaProbe, Still, StillExtractor } from '../ports/media.port.js';
@@ -59,6 +59,7 @@ export function createFfmpegAudioExtractor({
       if (!(await isFile(input))) {
         return notFound(input);
       }
+      await mkdir(dirname(output), { recursive: true });
       const args = ['-nostdin', '-v', 'error', '-y', '-i', input, '-map', '0:a:0', '-vn'];
       args.push('-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', output);
       const run = await runner.run({ file: ffmpeg, args }, signal ? { signal } : {});
