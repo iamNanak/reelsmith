@@ -38,6 +38,14 @@ export default tseslint.config(
     },
   },
   {
+    // stdout carries the MCP protocol; any stray console output corrupts it. Log to stderr
+    // through the package logger instead.
+    files: ['packages/mcp/src/**/*.ts'],
+    rules: {
+      'no-console': 'error',
+    },
+  },
+  {
     // Tests may use long describe blocks.
     files: ['**/*.test.ts'],
     rules: {

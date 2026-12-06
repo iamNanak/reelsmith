@@ -1,28 +1,31 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { clipPath, clipsRequired, ManifestSchema, readManifest } from './manifest.js';
 
-interface GoldenClip {
-  id: string;
-  file: string;
-  category: string;
-}
-
-interface Manifest {
-  clips: GoldenClip[];
-}
-
-const goldenDir = import.meta.dirname;
-const manifest = JSON.parse(readFileSync(join(goldenDir, 'manifest.json'), 'utf8')) as Manifest;
+const manifest = readManifest();
 
 describe('golden manifest', () => {
+  it('matches the manifest schema', () => {
+    expect(() => ManifestSchema.parse(manifest)).not.toThrow();
+  });
+
   it('has unique clip ids', () => {
     const ids = manifest.clips.map((clip) => clip.id);
-
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each(manifest.clips)('clip $id has its media file', (clip) => {
-    expect(existsSync(join(goldenDir, 'clips', clip.file))).toBe(true);
+  it('stores each clip under its own id', () => {
+    for (const clip of manifest.clips) {
+      expect(clip.file.startsWith(`${clip.id}/`)).toBe(true);
+    }
+  });
+
+  // Clip media is gitignored, so it is only checked where it was synced (or when required).
+  it.each(manifest.clips)('clip $id has its media file (skipped when not synced)', (clip) => {
+    const present = existsSync(clipPath(clip));
+    if (!present && !clipsRequired()) {
+      return;
+    }
+    expect(present).toBe(true);
   });
 });

@@ -28,6 +28,16 @@ export {
   type TranscriptWord,
 } from './domain/analysis.js';
 export { formatPath, hasErrors, type PlanIssue } from './domain/issues.js';
+export { closestKey, editDistance } from './domain/did-you-mean.js';
+export { engineError, type EngineError } from './domain/engine-error.js';
+export {
+  chooseFrameRate,
+  frameRateToFps,
+  FrameRateSchema,
+  type FrameRate,
+  type FrameRateFacts,
+} from './domain/frame-rate.js';
+export { RenderReportSchema, type RenderReport } from './domain/engine-report.js';
 export { parseEditPlan } from './domain/parse-edit-plan.js';
 export { checkPlanAgainstAnalysis } from './domain/check-plan-against-analysis.js';
 export { buildTimeline, resolveAnchor, toOutputMs } from './domain/build-timeline.js';

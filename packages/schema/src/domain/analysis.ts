@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CutSchema } from './cut.js';
+import { FrameRateSchema } from './frame-rate.js';
 import { AbsolutePathSchema } from './text.js';
 import { MillisecondsSchema, TimeRangeSchema } from './time.js';
 
@@ -16,6 +17,11 @@ export const MediaInfoSchema = z.strictObject({
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   /** Average frame rate; phones often record variable frame rate (isVfr). */
   fps: z.number().positive(),
+  /**
+   * The exact frame grid every stage uses (from chooseFrameRate). Optional so analyses
+   * written before it existed still parse; analyze always writes it.
+   */
+  frameRate: FrameRateSchema.optional(),
   isVfr: z.boolean(),
   hasAudio: z.boolean(),
   colour: z.strictObject({ transfer: z.enum(['sdr', 'hlg', 'pq']) }),
