@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { canonicalJson, lineAndColumn, normalizePlanInput } from './plan-input.js';
+
+const HOME = '/Users/me';
+
+describe('normalizePlanInput', () => {
+  it('passes an object through', () => {
+    const result = normalizePlanInput({ version: 1 }, HOME);
+    expect(result).toEqual({ ok: true, value: { version: 1 } });
+  });
+
+  it('parses a JSON string once', () => {
+    const result = normalizePlanInput('{"version":1}', HOME);
+    expect(result).toEqual({ ok: true, value: { version: 1 } });
+  });
+
+  it('does not parse twice: a JSON string inside a string stays a string', () => {
+    const result = normalizePlanInput(JSON.stringify('{"version":1}'), HOME);
+    expect(result).toEqual({ ok: true, value: '{"version":1}' });
+  });
+
+  it('reports PLAN_NOT_JSON with line, column and position', () => {
+    const result = normalizePlanInput('{\n  "version": 1,\n}', HOME);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      const [issue] = result.error;
+      expect(issue?.code).toBe('PLAN_NOT_JSON');
+      expect(issue?.message).toMatch(/line 3, column 1 \(character 18\)/);
+      expect(issue?.hint).toContain('trailing comma');
+    }
+  });
+
+  it('reports truncated JSON at the end', () => {
+    const result = normalizePlanInput('{"version": 1', HOME);
+    expect(result.ok ? '' : result.error[0]?.message).toMatch(/character 13/);
+  });
+
+  it('expands ~ and file:// in source.path', () => {
+    const result = normalizePlanInput({ source: { kind: 'clip', path: '~/a b.mov' } }, HOME);
+    expect(result).toEqual({
+      ok: true,
+      value: { source: { kind: 'clip', path: '/Users/me/a b.mov' } },
+    });
+  });
+
+  it('turns a relative source.path into an issue at that path', () => {
+    const result = normalizePlanInput({ source: { path: 'take1.mov' } }, HOME);
+    expect(result.ok ? undefined : result.error[0]).toMatchObject({
+      code: 'PATH_RELATIVE',
+      path: 'source.path',
+    });
+  });
+});
+
+describe('lineAndColumn', () => {
+  it('is 1-based', () => {
+    expect(lineAndColumn('ab\ncd', 4)).toEqual({ line: 2, column: 2 });
+  });
+});
+
+describe('canonicalJson', () => {
+  it('sorts keys at every level and drops undefined', () => {
+    expect(canonicalJson({ b: 1, a: { d: [{ z: 1, y: 2 }], c: undefined } })).toBe(
+      '{"a":{"d":[{"y":2,"z":1}]},"b":1}',
+    );
+  });
+});

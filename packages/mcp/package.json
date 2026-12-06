@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@reelsmith/schema": "workspace:*",
     "zod": "^4.6.7"
   }
 }
