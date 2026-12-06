@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import type { FrameSpanPlan } from './frame-spans.js';
+import type { ProbeFacts } from './probe-facts.js';
+import { buildSourceReelCommand, progressPercent } from './source-reel-command.js';
+
+const ntsc = { num: 30000, den: 1001 };
+
+const source: ProbeFacts = {
+  formatName: 'matroska,webm',
+  durationMs: 10_000,
+  video: {
+    codec: 'vp9',
+    width: 1280,
+    height: 720,
+    displayWidth: 1280,
+    displayHeight: 720,
+    rotation: 0,
+    pixFmt: 'yuv420p',
+    bitDepth: 8,
+    colorSpace: 'bt709',
+  },
+  audio: { codec: 'opus', sampleRate: 48000, channels: 2 },
+};
+
+const plan: FrameSpanPlan = {
+  spans: [
+    { startFrame: 0, endFrame: 60, outputStartFrame: 0, sourceStartSample: 0, sampleCount: 96_096 },
+  ],
+  frameCount: 60,
+  sampleCount: 96_096,
+};
+
+const loudness = {
+  inputI: -21.77,
+  inputTp: -20.89,
+  inputLra: 3.4,
+  inputThresh: -31.77,
+  targetOffset: -0.03,
+};
+
+function command(overrides: Partial<{ inputI: number }> = {}) {
+  return buildSourceReelCommand({
+    audio: { sourcePath: '/clips/take 1.webm', sourceHasAudio: true, plan },
+    source,
+    rate: ntsc,
+    loudness: { ...loudness, ...overrides },
+    partPath: '/out/reel.mp4.part',
+  });
+}
+
+describe('buildSourceReelCommand', () => {
+  it('reads the source, maps the graph outputs and writes the .part file', () => {
+    const { args } = command();
+    expect(args.slice(0, 9)).toEqual([
+      ...['-hide_banner', '-nostdin', '-nostats', '-progress', 'pipe:2', '-y'],
+      ...['-i', '/clips/take 1.webm', '-filter_complex'],
+    ]);
+    expect(args).toContain('[video0]');
+    expect(args).toContain('[reel_audio]');
+    expect(args.at(-1)).toBe('/out/reel.mp4.part');
+    expect(args).toContain('h264_videotoolbox');
+    expect(args).toContain('aac_at');
+  });
+
+  it('normalises loudness with the measured values', () => {
+    const graph = command().args[command().args.indexOf('-filter_complex') + 1] ?? '';
+    expect(graph).toContain('loudnorm=I=-14');
+    expect(graph).toContain('measured_I=-21.77');
+    expect(graph).toMatch(/asetpts=N\/SR\/TB\[reel_audio\]$/);
+  });
+
+  it('passes silence through unchanged', () => {
+    const graph = command({ inputI: -Infinity }).args;
+    const text = graph[graph.indexOf('-filter_complex') + 1] ?? '';
+    expect(text).not.toContain('loudnorm');
+    expect(text).toMatch(/anull\[reel_audio\]$/);
+  });
+
+  it('refuses a source without video (a bug: callers check first)', () => {
+    expect(() =>
+      buildSourceReelCommand({
+        audio: { sourcePath: '/a.wav', sourceHasAudio: true, plan },
+        source: { formatName: 'wav', durationMs: 1000 },
+        rate: ntsc,
+        loudness,
+        partPath: '/out/x.part',
+      }),
+    ).toThrow(/no video/);
+  });
+});
+
+describe('progressPercent', () => {
+  it('reads frame lines from -progress output', () => {
+    expect(progressPercent('frame=30', 60)).toBe(50);
+    expect(progressPercent('frame=90', 60)).toBe(100);
+    expect(progressPercent('fps=25.0', 60)).toBeUndefined();
+    expect(progressPercent('frame=1', 0)).toBeUndefined();
+  });
+});

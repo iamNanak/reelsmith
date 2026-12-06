@@ -1,0 +1,64 @@
+import type { FrameRate } from '@reelsmith/schema';
+import type { ColourWarning, HdrStrategy } from './colour-steps.js';
+import { outputArgs } from './encoder-args.js';
+import { filter, FilterGraphBuilder } from './filter-graph.js';
+import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
+import type { ProbeFacts } from './probe-facts.js';
+import { reelAudioGraph, reelInputArgs, type ReelAudioSpec } from './reel-audio.js';
+import { buildVideoChain } from './video-chain.js';
+
+export interface SourceReelCommandSpec {
+  readonly audio: ReelAudioSpec;
+  readonly source: ProbeFacts;
+  readonly rate: FrameRate;
+  readonly loudness: LoudnormMeasurement;
+  readonly partPath: string;
+  readonly hdr?: HdrStrategy;
+}
+
+export interface SourceReelCommand {
+  readonly args: readonly string[];
+  readonly warnings: readonly ColourWarning[];
+}
+
+/**
+ * The full ffmpeg command for source mode (no render pass): cut + colour + cover-fit the
+ * source video, mix and loudness-normalise the audio (pass 2), encode H.264 + AAC to the
+ * `.part` path. Progress goes to stderr as `frame=N` lines (`-progress pipe:2`).
+ */
+export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelCommand {
+  const { video } = spec.source;
+  if (video === undefined) throw new Error('source has no video stream');
+  const graph = new FilterGraphBuilder();
+  const chain = buildVideoChain(graph, {
+    input: '0:v:0',
+    plan: spec.audio.plan,
+    rate: spec.rate,
+    video,
+    pixelFormat: 'yuv420p',
+    ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
+  });
+  const mix = reelAudioGraph(graph, spec.audio);
+  const normalise = loudnormPass2(spec.loudness);
+  graph.chain({
+    inputs: [mix],
+    filters: normalise.length > 0 ? normalise : [filter('anull')],
+    outputs: ['reel_audio'],
+  });
+  const args = [
+    ...['-hide_banner', '-nostdin', '-nostats', '-progress', 'pipe:2', '-y'],
+    ...reelInputArgs(spec.audio),
+    ...['-filter_complex', graph.build()],
+    ...['-map', `[${chain.label}]`, '-map', '[reel_audio]'],
+    ...outputArgs(spec.rate),
+    spec.partPath,
+  ];
+  return { args, warnings: chain.warnings };
+}
+
+/** Percent done from a `-progress` line (`frame=123`), or undefined for other lines. */
+export function progressPercent(line: string, frameCount: number): number | undefined {
+  const frame = /^frame=(\d+)$/.exec(line.trim())?.[1];
+  if (frame === undefined || frameCount <= 0) return undefined;
+  return Math.min(100, (Number(frame) / frameCount) * 100);
+}
