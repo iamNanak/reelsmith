@@ -1,0 +1,27 @@
+{
+  "name": "@reelsmith/platform",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared process and file-system adapters: safe child processes and atomic work files",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@reelsmith/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@reelsmith/schema": "workspace:*"
+  }
+}
