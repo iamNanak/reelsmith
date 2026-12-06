@@ -242,7 +242,11 @@ importers:
 
   packages/clone: {}
 
-  packages/encode: {}
+  packages/encode:
+    dependencies:
+      '@reelsmith/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/mcp:
     dependencies:
