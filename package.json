@@ -12,7 +12,7 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "vitest run",
+    "test": "vitest run --project unit --project golden",
     "test:golden": "vitest run --project golden",
     "test:integration": "vitest run --project integration --passWithNoTests",
     "lint": "eslint .",
