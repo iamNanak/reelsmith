@@ -3,7 +3,7 @@
 import { join } from 'node:path';
 import type { TimeRange } from '@reelsmith/schema';
 
-export type SyntheticId = 'av-sync' | 'speech-silences' | 'landscape' | 'no-audio';
+type SyntheticId = 'av-sync' | 'speech-silences' | 'landscape' | 'no-audio';
 
 export interface SyntheticClip {
   readonly id: SyntheticId;
