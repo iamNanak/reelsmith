@@ -1,0 +1,6 @@
+{
+  "engine": "napi",
+  "test": "t2",
+  "devanagariCodepoints": 17,
+  "shapedGlyphsPerLine": [null, null, null, null]
+}

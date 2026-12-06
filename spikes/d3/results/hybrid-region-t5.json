@@ -1,0 +1,98 @@
+{
+  "engine": "hybrid-region",
+  "test": "t5",
+  "peakRssMb": 443.6,
+  "samples": [
+    {
+      "frame": 0,
+      "rss": 159.7,
+      "heap": 8.2,
+      "external": 186.7,
+      "wasm": 128
+    },
+    {
+      "frame": 150,
+      "rss": 268.6,
+      "heap": 7.2,
+      "external": 250,
+      "wasm": 128
+    },
+    {
+      "frame": 300,
+      "rss": 268.7,
+      "heap": 7.3,
+      "external": 218.3,
+      "wasm": 128
+    },
+    {
+      "frame": 450,
+      "rss": 292.3,
+      "heap": 7.4,
+      "external": 265.8,
+      "wasm": 128
+    },
+    {
+      "frame": 600,
+      "rss": 268.6,
+      "heap": 7.4,
+      "external": 242,
+      "wasm": 128
+    },
+    {
+      "frame": 750,
+      "rss": 268.7,
+      "heap": 7.3,
+      "external": 210.4,
+      "wasm": 128
+    },
+    {
+      "frame": 900,
+      "rss": 292.6,
+      "heap": 7.5,
+      "external": 273.7,
+      "wasm": 128
+    },
+    {
+      "frame": 1050,
+      "rss": 292.6,
+      "heap": 7.4,
+      "external": 257.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1200,
+      "rss": 268.8,
+      "heap": 7.4,
+      "external": 226.2,
+      "wasm": 128
+    },
+    {
+      "frame": 1350,
+      "rss": 292.6,
+      "heap": 7.5,
+      "external": 281.6,
+      "wasm": 128
+    },
+    {
+      "frame": 1500,
+      "rss": 268.9,
+      "heap": 7.4,
+      "external": 250,
+      "wasm": 128
+    },
+    {
+      "frame": 1650,
+      "rss": 268.9,
+      "heap": 7.4,
+      "external": 218.3,
+      "wasm": 128
+    },
+    {
+      "frame": 1799,
+      "rss": 292.8,
+      "heap": 7.4,
+      "external": 265.8,
+      "wasm": 128
+    }
+  ]
+}

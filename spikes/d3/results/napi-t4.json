@@ -1,0 +1,18 @@
+{
+  "engine": "napi",
+  "test": "t4",
+  "frames": 900,
+  "msPerFrame": {
+    "mean": 15.65,
+    "p95": 23.04,
+    "max": 30.21
+  },
+  "fps": 63.9,
+  "breakdown": {
+    "background": 5.62,
+    "lottie": 3.32,
+    "speaker": 4.05,
+    "captions": 0.11,
+    "readPixels": 2.55
+  }
+}

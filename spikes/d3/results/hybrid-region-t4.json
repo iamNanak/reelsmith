@@ -1,0 +1,18 @@
+{
+  "engine": "hybrid-region",
+  "test": "t4",
+  "frames": 900,
+  "msPerFrame": {
+    "mean": 21.37,
+    "p95": 37.44,
+    "max": 61.88
+  },
+  "fps": 46.8,
+  "breakdown": {
+    "background": 6.11,
+    "lottie": 5,
+    "speaker": 3.88,
+    "captions": 0.7,
+    "readPixels": 5.68
+  }
+}

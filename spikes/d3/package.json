@@ -1,0 +1,10 @@
+{
+  "name": "reelsmith-spike-d3",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway renderer spike D3. Not a workspace package.",
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "canvaskit-wasm": "0.42.0"
+  }
+}

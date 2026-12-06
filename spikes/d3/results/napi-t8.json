@@ -1,0 +1,7 @@
+{
+  "engine": "napi",
+  "test": "t8",
+  "initMs": 318.1,
+  "firstFrameMs": 24.4,
+  "installMb": 28.1
+}

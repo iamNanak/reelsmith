@@ -1,0 +1,97 @@
+{
+  "engine": "canvaskit",
+  "test": "t5",
+  "samples": [
+    {
+      "frame": 0,
+      "rss": 130.1,
+      "heap": 7.6,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 150,
+      "rss": 134,
+      "heap": 7.8,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 300,
+      "rss": 134.3,
+      "heap": 7.8,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 450,
+      "rss": 134.4,
+      "heap": 7.8,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 600,
+      "rss": 134.6,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 750,
+      "rss": 134.6,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 900,
+      "rss": 134.6,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1050,
+      "rss": 134.7,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1200,
+      "rss": 134.7,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1350,
+      "rss": 134.7,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1500,
+      "rss": 134.8,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1650,
+      "rss": 135.6,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    },
+    {
+      "frame": 1799,
+      "rss": 135.6,
+      "heap": 7.9,
+      "external": 170.9,
+      "wasm": 128
+    }
+  ]
+}

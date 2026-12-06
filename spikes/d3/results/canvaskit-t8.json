@@ -1,0 +1,7 @@
+{
+  "engine": "canvaskit",
+  "test": "t8",
+  "initMs": 95,
+  "firstFrameMs": 163.1,
+  "installMb": 24.8
+}

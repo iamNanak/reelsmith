@@ -1,0 +1,11 @@
+{
+  "engine": "canvaskit",
+  "test": "t6",
+  "workers": 2,
+  "effectiveFps": 17.7,
+  "msPerFrameInWorker": {
+    "mean": 112.64,
+    "p95": 171.43,
+    "max": 288.49
+  }
+}

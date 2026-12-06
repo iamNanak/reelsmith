@@ -1,0 +1,11 @@
+{
+  "engine": "napi",
+  "test": "t1",
+  "markers": ["in", "hold", "out"],
+  "injectedCardPixel": [153, 255, 0, 255],
+  "expectedCardPixel": [153, 255, 0, 255],
+  "defaultCardPixel": [255, 0, 0, 255],
+  "textChangesFrame": true,
+  "opacityRampBlueSum": [418998, 663204, 958517],
+  "fractionalSeekBetween": true
+}

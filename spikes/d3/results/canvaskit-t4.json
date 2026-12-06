@@ -1,0 +1,18 @@
+{
+  "engine": "canvaskit",
+  "test": "t4",
+  "frames": 900,
+  "msPerFrame": {
+    "mean": 112.89,
+    "p95": 192.31,
+    "max": 825.97
+  },
+  "fps": 8.9,
+  "breakdown": {
+    "background": 2.02,
+    "lottie": 2.54,
+    "speaker": 104.09,
+    "captions": 3.95,
+    "readPixels": 0.29
+  }
+}

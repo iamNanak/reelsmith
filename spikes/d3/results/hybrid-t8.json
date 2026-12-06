@@ -1,0 +1,7 @@
+{
+  "engine": "hybrid",
+  "test": "t8",
+  "initMs": 372.7,
+  "firstFrameMs": 89.8,
+  "installMb": 52.9
+}

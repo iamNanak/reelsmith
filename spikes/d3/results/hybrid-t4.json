@@ -1,0 +1,18 @@
+{
+  "engine": "hybrid",
+  "test": "t4",
+  "frames": 900,
+  "msPerFrame": {
+    "mean": 44.29,
+    "p95": 90.56,
+    "max": 230.18
+  },
+  "fps": 22.6,
+  "breakdown": {
+    "background": 7.69,
+    "lottie": 9.99,
+    "speaker": 5,
+    "captions": 10.86,
+    "readPixels": 10.76
+  }
+}

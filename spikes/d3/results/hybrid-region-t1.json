@@ -1,0 +1,11 @@
+{
+  "engine": "hybrid-region",
+  "test": "t1",
+  "markers": ["in", "hold", "out"],
+  "injectedCardPixel": [153, 255, 0, 255],
+  "expectedCardPixel": [153, 255, 0, 255],
+  "defaultCardPixel": [255, 0, 0, 255],
+  "textChangesFrame": true,
+  "opacityRampBlueSum": [449778, 713040, 1028622],
+  "fractionalSeekBetween": true
+}

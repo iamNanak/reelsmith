@@ -1,0 +1,6 @@
+{
+  "engine": "hybrid",
+  "test": "t2",
+  "devanagariCodepoints": 17,
+  "shapedGlyphsPerLine": [12, 16, 32, 16]
+}
