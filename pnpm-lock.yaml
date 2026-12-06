@@ -265,6 +265,9 @@ importers:
       '@reelsmith/schema':
         specifier: workspace:*
         version: link:../schema
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
 
   packages/render: {}
 
