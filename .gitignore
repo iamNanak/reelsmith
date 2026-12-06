@@ -1,0 +1,24 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.DS_Store
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Large binaries: ML models, native builds, golden media
+models/
+native/**/bin/
+tests/golden/clips/*
+!tests/golden/clips/.gitkeep
+tests/golden/expected/*
+!tests/golden/expected/.gitkeep
+tests/golden/output/
+
+# Claude Code worktrees (one per parallel agent)
+.claude/worktrees/
+.claude/settings.local.json

@@ -1,0 +1,32 @@
+{
+  "name": "@reelsmith/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MCP server and tool definitions (analyze, plan_edit, render, look)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@reelsmith/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint .",
+    "start": "node dist/main.js"
+  },
+  "bin": {
+    "reelsmith-mcp": "./dist/main.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}
