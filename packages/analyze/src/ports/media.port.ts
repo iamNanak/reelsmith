@@ -1,0 +1,49 @@
+import type { EngineError, Result } from '@reelsmith/schema';
+import type { ProbeFacts } from '../domain/probe.js';
+
+/** Reads container and stream facts (ffprobe). */
+export interface MediaProbe {
+  /** CLIP_NOT_FOUND, INPUT_CORRUPT, TOOL_MISSING or ABORTED on failure. */
+  probe(req: { path: string; signal?: AbortSignal }): Promise<Result<ProbeFacts, EngineError>>;
+}
+
+export interface FileFacts {
+  readonly sizeBytes: number;
+  /** Lowercase hex. */
+  readonly sha256: string;
+}
+
+/** File size and content hash (the hash keys the analysis id). */
+export interface FileInspector {
+  /** CLIP_NOT_FOUND when the path is missing or not a file. */
+  inspect(req: { path: string; signal?: AbortSignal }): Promise<Result<FileFacts, EngineError>>;
+}
+
+export interface ExtractAudioRequest {
+  readonly input: string;
+  /** Written as 16 kHz mono signed 16-bit WAV, the format whisper.cpp expects. */
+  readonly output: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface AudioExtractor {
+  extract(req: ExtractAudioRequest): Promise<Result<void, EngineError>>;
+}
+
+export interface Still {
+  readonly atMs: number;
+  /** Absolute path of a JPEG. */
+  readonly path: string;
+}
+
+export interface ExtractStillsRequest {
+  readonly input: string;
+  readonly atMs: readonly number[];
+  readonly outDir: string;
+  readonly signal?: AbortSignal;
+}
+
+/** Grabs one upright JPEG per time. */
+export interface StillExtractor {
+  extract(req: ExtractStillsRequest): Promise<Result<Still[], EngineError>>;
+}
