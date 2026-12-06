@@ -26,7 +26,8 @@ template loader in `packages/render` matches.
 ```
 styles/<id>/                 # id: lowercase letters, digits, dashes, e.g. billboard
   template.json              # the Lottie export
-  slots.schema.json          # what the AI may fill (JSON Schema)
+  slots.schema.json          # what the AI may fill (JSON Schema), with x-reelsmith binders
+  captions.json              # the caption look: font, size, colours (proposal)
   fonts/                     # font files, OFL licence only, with their OFL.txt
   preview.mp4                # a short render of the style on a real clip
   README.md                  # what the style looks like, its slots, any limits
@@ -67,8 +68,25 @@ Rules:
 The AI does not write times. It points at transcript words by index, with an **anchor**:
 `{ "startWord": 7, "endWord": 7 }` means "while word 7 is being spoken". The engine turns that
 into the right moment in the final reel, after cuts. So your animation should have an **in**, a
-**hold** that can stretch, and an **out**. Tell us in the README which frames are which (or use
-Lottie markers named `in`, `hold`, `out` **(proposal)**).
+**hold** that can stretch, and an **out**, marked with Lottie markers.
+
+### Markers (proposal)
+
+Add three markers to the Lottie timeline. A marker has a start frame and a duration.
+
+| Marker          | What the engine does                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `featured.in`   | Plays at normal speed and **ends exactly when the first anchored word starts**.            |
+| `featured.hold` | Covers the time the words are spoken. Duration 0 = freeze on that frame; longer = loop it. |
+| `featured.out`  | Plays at normal speed right after the last anchored word ends.                             |
+
+- The part before the dot is the slot name (`featured`, `cards`), so one template can hold
+  several cue groups. A template with only one group may use plain `in`, `hold`, `out`.
+- The three must be in order and must not overlap.
+- Timing is in milliseconds, so the same template works for 30 fps and 60 fps clips.
+- Only one cue per group is on screen. If the next word's `in` starts before the current `out`
+  finishes, the current cue is cut at that moment. Design the `out` so a hard cut still looks fine.
+- If a word is near the start of the reel, the engine starts part-way into the `in`.
 
 ## Example: Billboard
 
@@ -85,6 +103,7 @@ One huge glowing word per phrase, behind the speaker's head. Slot `featured`: wh
       "type": "array",
       "minItems": 1,
       "maxItems": 12,
+      "x-reelsmith": { "binder": "anchored-text", "textLayer": "hero" },
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -129,6 +148,50 @@ How a plan fills it (from [`docs/examples/billboard-plan.json`](../examples/bill
 ```
 
 The engine plays your `slot:hero` animation once per entry, with the word's text.
+
+- The text is the **spoken** word from the transcript with edge punctuation removed
+  (`store.` → `store`), or the entry's `text` when the agent sets one. Caption spelling fixes
+  (overrides) do not change it.
+- Text longer than `maxLength` (24 here) is an error that asks the agent to set a shorter `text`.
+
+## Binder annotation: `x-reelsmith` (proposal)
+
+`x-reelsmith` on a slot property tells the engine which built-in code ("binder") turns that slot
+into animation cues. JSON Schema ignores it when checking the plan.
+
+| Field       | Meaning                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| `binder`    | `anchored-text` (Billboard). `card-lines` (Layercut) comes later.              |
+| `textLayer` | The text layer to fill, without the `slot:` prefix, e.g. `hero` → `slot:hero`. |
+| `maxChars`  | Optional. Longest text that fits; defaults to the item's `text.maxLength`.     |
+
+The markers for the slot are `<slot>.in/hold/out` (here `featured.in` …). Before rendering, the
+engine checks that the template has the text layer and the markers, and reports a clear error
+(`TEMPLATE_SLOT_MISSING`, `TEMPLATE_INVALID`) if not.
+
+## Caption look: `captions.json` (proposal)
+
+Word-by-word captions are drawn by the engine, not by Lottie, so they stay exactly on the spoken
+words. The style chooses how they look:
+
+```json
+{
+  "font": "fonts/Anton-Regular.ttf",
+  "sizePx": 96,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#C6FF00",
+  "emphasisColor": "#FFD400",
+  "stroke": { "color": "#000000", "widthPx": 6 },
+  "bottomY": 1480,
+  "uppercase": false
+}
+```
+
+Fixed by the engine for every style: at most 2 lines of 18 characters; a new page after a pause
+of 400 ms or a sentence end; text shrinks to fit the safe box but never below 77 px; a word that
+still does not fit wraps mid-word with a warning. Devanagari and emoji fall back to bundled Noto
+fonts, so your font only needs Latin.
 
 ## Example: Layercut
 
@@ -197,4 +260,5 @@ From the brief; a style ships only when all are true:
 - How the template adapts to the other four canvases (one Lottie per canvas, or one that the
   engine scales and re-anchors).
 - Whether `color:` slots are filled by the AI or only by the user's brand settings.
-- Whether in/hold/out are marked with Lottie markers or documented frame numbers.
+- In/hold/out markers, the `x-reelsmith` annotation and `captions.json` above are engineering
+  proposals; confirm or change them before Billboard v0.
