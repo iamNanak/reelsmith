@@ -10,4 +10,4 @@ if [[ -d "$plugin_dir" ]]; then
   extra=(-Xswiftc -plugin-path -Xswiftc "$plugin_dir")
 fi
 
-swift test "${extra[@]}" "$@"
+swift test --scratch-path bin/.build ${extra[@]+"${extra[@]}"} "$@"

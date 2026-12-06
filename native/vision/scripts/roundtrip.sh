@@ -25,8 +25,8 @@ trap 'rm -rf "$work"' EXIT
 
 bin="${REELSMITH_VISION:-}"
 if [[ -z "$bin" ]]; then
-  (cd "$here" && swift build -c release >"$work/build.log" 2>&1) || { cat "$work/build.log"; exit 1; }
-  bin="$(cd "$here" && swift build -c release --show-bin-path)/reelsmith-vision"
+  (cd "$here" && swift build -c release --scratch-path "$here/bin/.build" >"$work/build.log" 2>&1) || { cat "$work/build.log"; exit 1; }
+  bin="$(cd "$here" && swift build -c release --scratch-path "$here/bin/.build" --show-bin-path)/reelsmith-vision"
 fi
 
 ffmpeg -v error -nostdin -t "$seconds" -i "$clip" -map 0:v:0 \
