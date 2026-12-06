@@ -1,6 +1,6 @@
 import type { PlanIssue } from '@reelsmith/schema';
 
-export const MAX_SHOWN_ISSUES = 20;
+const MAX_SHOWN_ISSUES = 20;
 
 /** Errors first, then by path, then by code, so the same plan always reads the same way. */
 export function sortIssues(issues: readonly PlanIssue[]): PlanIssue[] {

@@ -1,0 +1,94 @@
+import { utimes, writeFile } from 'node:fs/promises';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { startHarness, type Harness } from '../harness.js';
+
+let h: Harness;
+let clipPath: string;
+let analysisId: string;
+
+beforeEach(async () => {
+  h = await startHarness();
+  clipPath = await h.clip('take1.mov', 'original bytes');
+  analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
+});
+
+afterEach(async () => {
+  await h.close();
+});
+
+function codes(structured: Record<string, unknown>): string[] {
+  return (structured['issues'] as { code: string }[]).map((issue) => issue.code);
+}
+
+describe('plan_edit', () => {
+  it('reports PLAN_NOT_JSON with where the JSON broke', async () => {
+    const result = await h.call('plan_edit', { plan: '{"version": 1,\n  "cuts": [,]}' });
+    expect(result.isError).toBe(true);
+    expect(codes(result.structured)).toEqual(['PLAN_NOT_JSON']);
+    expect(result.text).toMatch(/line 2, column \d+/);
+  });
+
+  it('stops at schema errors before looking anything up', async () => {
+    const result = await h.call('plan_edit', { plan: { version: 1, nonsense: true } });
+    expect(result.isError).toBe(true);
+    expect(codes(result.structured)).not.toContain('ANALYSIS_NOT_FOUND');
+  });
+
+  it('expands ~ in source.path', async () => {
+    const relative = clipPath.replace(h.home, '~');
+    const result = await h.call('plan_edit', { plan: h.plan(relative, analysisId) });
+    expect(result.isError).toBe(false);
+  });
+
+  it('returns ANALYSIS_NOT_FOUND for an unknown analysisId, with "analyze <path> again"', async () => {
+    const result = await h.call('plan_edit', { plan: h.plan(clipPath, 'an-000000000000') });
+    expect(codes(result.structured)).toEqual(['ANALYSIS_NOT_FOUND']);
+    expect(result.text).toContain(`Run analyze on ${clipPath} again`);
+  });
+
+  it('returns CLIP_CHANGED when the clip changed after analyze', async () => {
+    await writeFile(clipPath, 'different bytes, different length');
+    const result = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
+    expect(codes(result.structured)).toEqual(['CLIP_CHANGED']);
+  });
+
+  it('accepts a clip that was only touched (same content, new mtime)', async () => {
+    const later = new Date(Date.now() + 60_000);
+    await utimes(clipPath, later, later);
+    const result = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
+    expect(result.isError).toBe(false);
+  });
+
+  it('reports a plan for another clip as ANALYSIS_MISMATCH', async () => {
+    const other = await h.clip('other.mov', 'other');
+    const result = await h.call('plan_edit', { plan: h.plan(other, analysisId) });
+    expect(codes(result.structured)).toContain('ANALYSIS_MISMATCH');
+  });
+
+  it('checks capabilities: style typo with a suggestion, canvas not yet', async () => {
+    const plan = h.plan(clipPath, analysisId, {
+      canvases: ['16:9'],
+      style: { id: 'bilboard', slots: {} },
+    });
+    const result = await h.call('plan_edit', { plan });
+    expect(codes(result.structured)).toEqual(['CANVAS_NOT_YET', 'STYLE_NOT_FOUND']);
+    expect(result.text).toContain('Did you mean "billboard"?');
+  });
+
+  it('shows at most 20 issues, errors first, then "…and N more"', async () => {
+    const emphasis = Array.from({ length: 25 }, (_, i) => 500 + i);
+    const result = await h.call('plan_edit', {
+      plan: h.plan(clipPath, analysisId, { captions: { enabled: true, emphasis, overrides: [] } }),
+    });
+    expect(result.isError).toBe(true);
+    const lines = result.text.split('\n');
+    expect(lines[0]).toMatch(/^25 errors/);
+    expect(lines.at(-1)).toBe('…and 5 more');
+  });
+
+  it('gives the same planId for the same plan, and saves it once', async () => {
+    const a = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
+    const b = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
+    expect(a.structured['planId']).toBe(b.structured['planId']);
+  });
+});

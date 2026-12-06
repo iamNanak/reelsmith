@@ -1,0 +1,56 @@
+import type { Analysis, EditPlan, EngineError, Result } from '@reelsmith/schema';
+
+/** Size and modification time of the clip when it was analysed: a cheap freshness check. */
+export interface ClipStamp {
+  readonly sizeBytes: number;
+  readonly mtimeMs: number;
+}
+
+export interface StoredAnalysis {
+  readonly analysis: Analysis;
+  readonly stamp: ClipStamp;
+}
+
+/**
+ * The working folder `<REELSMITH_HOME>/.work` (analyses and plans by id) and the reels folder
+ * `<REELSMITH_HOME>`. Every write is atomic and stays under REELSMITH_HOME.
+ */
+export interface WorkStore {
+  /** `<REELSMITH_HOME>/.work`, handed to the analyzer as its workDir. */
+  readonly workDir: string;
+  /** `<REELSMITH_HOME>`, where finished reels go. */
+  readonly reelsDir: string;
+  saveAnalysis(stored: StoredAnalysis): Promise<void>;
+  /** ANALYSIS_NOT_FOUND when unknown or unreadable. */
+  loadAnalysis(analysisId: string): Promise<Result<StoredAnalysis, EngineError>>;
+  /** Saved as `.work/<analysisId>/plan-<hash>.json`. */
+  savePlan(req: { analysisId: string; planId: string; plan: EditPlan }): Promise<void>;
+  /** PLAN_NOT_FOUND when unknown. */
+  loadPlan(planId: string): Promise<Result<EditPlan, EngineError>>;
+  /** A path in the reels folder with this file name that is not taken ("take1 (2).mp4"). */
+  freeReelPath(fileName: string): Promise<string>;
+  /** Removes a file if it exists; paths outside REELSMITH_HOME are ignored. */
+  removeFile(path: string): Promise<void>;
+}
+
+export interface FileFacts {
+  /** Symlinks resolved: the identity of the file. */
+  readonly realPath: string;
+  readonly sizeBytes: number;
+  readonly mtimeMs: number;
+}
+
+export interface FileInspector {
+  /**
+   * Resolves and checks that a file can be read. Codes: CLIP_NOT_FOUND, NOT_A_FILE,
+   * CLIP_NOT_READABLE (macOS privacy; the hint names the System Settings fix).
+   */
+  inspect(path: string): Promise<Result<FileFacts, EngineError>>;
+  sha256(path: string): Promise<string>;
+  freeBytes(dir: string): Promise<number>;
+}
+
+export interface Hasher {
+  /** Lowercase hex SHA-256 of UTF-8 text. */
+  sha256Hex(text: string): string;
+}

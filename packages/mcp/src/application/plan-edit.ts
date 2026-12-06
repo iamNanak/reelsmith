@@ -1,0 +1,113 @@
+import {
+  checkPlanAgainstAnalysis,
+  hasErrors,
+  parseEditPlan,
+  type EditPlan,
+  type EngineError,
+  type PlanIssue,
+} from '@reelsmith/schema';
+import { capabilityIssues } from '../domain/capabilities.js';
+import { sortIssues } from '../domain/format-issues.js';
+import { planIdFromHash } from '../domain/naming.js';
+import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
+import type { MusicLibrary, SlotValidator, StyleCatalog } from '../ports/catalog.port.js';
+import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
+import { checkClipFresh } from './clip-freshness.js';
+
+export interface PlanEditDeps {
+  readonly work: WorkStore;
+  readonly files: FileInspector;
+  readonly hasher: Hasher;
+  readonly validator: SlotValidator;
+  readonly styles: StyleCatalog;
+  readonly music: MusicLibrary;
+  readonly homeDir: string;
+}
+
+export type PlanEditOutcome =
+  | { readonly ok: true; readonly planId: string; readonly warnings: readonly PlanIssue[] }
+  | { readonly ok: false; readonly issues: readonly PlanIssue[] };
+
+/**
+ * Validates a plan in a fixed order and stores it under a content-hash id. Each step stops
+ * on errors, because later checks would only produce noise from the same root cause:
+ * JSON → schema → analysis exists → clip unchanged → plan vs analysis → capabilities and
+ * style slots → save `.work/<analysisId>/plan-<hash>.json`.
+ */
+export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<PlanEditOutcome> {
+  const normalized = normalizePlanInput(input, deps.homeDir);
+  if (!normalized.ok) {
+    return failed(normalized.error);
+  }
+  const parsed = parseEditPlan(normalized.value);
+  if (!parsed.ok) {
+    return failed(parsed.error);
+  }
+  const plan = await withRealSourcePath(deps.files, parsed.value);
+  const stored = await loadFreshAnalysis(deps, plan);
+  if (!stored.ok) {
+    return stored;
+  }
+  const matchIssues = checkPlanAgainstAnalysis(plan, stored.analysis.analysis);
+  if (hasErrors(matchIssues)) {
+    return failed(matchIssues);
+  }
+  const issues = [...matchIssues, ...(await engineIssues(deps, plan, stored.analysis))];
+  if (hasErrors(issues)) {
+    return failed(issues);
+  }
+  const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
+  await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
+  return { ok: true, planId, warnings: sortIssues(issues) };
+}
+
+function failed(issues: readonly PlanIssue[]): PlanEditOutcome {
+  return { ok: false, issues: sortIssues(issues) };
+}
+
+/** Symlinks and aliases resolve to the same path analyze recorded. */
+async function withRealSourcePath(files: FileInspector, plan: EditPlan): Promise<EditPlan> {
+  const facts = await files.inspect(plan.source.path);
+  if (!facts.ok || facts.value.realPath === plan.source.path) {
+    return plan;
+  }
+  return { ...plan, source: { ...plan.source, path: facts.value.realPath } };
+}
+
+async function loadFreshAnalysis(
+  deps: PlanEditDeps,
+  plan: EditPlan,
+): Promise<{ ok: true; analysis: StoredAnalysis } | { ok: false; issues: PlanIssue[] }> {
+  const stored = await deps.work.loadAnalysis(plan.source.analysisId);
+  if (!stored.ok) {
+    const hint = `Run analyze on ${plan.source.path} again and use the analysisId it returns.`;
+    return { ok: false, issues: [asIssue({ ...stored.error, hint }, 'source.analysisId')] };
+  }
+  const fresh = await checkClipFresh(deps.files, stored.value);
+  if (!fresh.ok) {
+    return { ok: false, issues: [asIssue(fresh.error, 'source.path')] };
+  }
+  return { ok: true, analysis: stored.value };
+}
+
+async function engineIssues(
+  deps: PlanEditDeps,
+  plan: EditPlan,
+  stored: StoredAnalysis,
+): Promise<PlanIssue[]> {
+  const [styles, trackIds, slotIssues] = await Promise.all([
+    deps.styles.listStyles(),
+    deps.music.listTrackIds(),
+    deps.validator.validate(plan, stored.analysis),
+  ]);
+  const styleIds = styles.map((style) => style.id);
+  const capability = capabilityIssues({ plan, analysis: stored.analysis, styleIds, trackIds });
+  // Slot rules only make sense for a style that exists.
+  const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
+  return styleMissing ? capability : [...capability, ...slotIssues];
+}
+
+function asIssue(error: EngineError, path: string): PlanIssue {
+  const issue: PlanIssue = { severity: 'error', code: error.code, path, message: error.message };
+  return error.hint === undefined ? issue : { ...issue, hint: error.hint };
+}

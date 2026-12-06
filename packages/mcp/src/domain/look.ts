@@ -1,9 +1,9 @@
 import type { RenderReport } from '@reelsmith/schema';
 
 export const MAX_LOOK_FRAMES = 8;
-export const DEFAULT_LOOK_FRAMES = 6;
+const DEFAULT_LOOK_FRAMES = 6;
 export const MAX_IMAGE_BYTES = 400 * 1024;
-export const MAX_TOTAL_IMAGE_BYTES = 2.5 * 1024 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 2.5 * 1024 * 1024;
 
 export type LookSize = 'small' | 'medium' | 'large';
 

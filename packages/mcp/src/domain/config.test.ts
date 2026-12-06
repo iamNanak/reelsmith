@@ -8,6 +8,7 @@ describe('readConfig', () => {
       home: '/Users/me/Movies/Reelsmith',
       waitMs: DEFAULT_WAIT_MS,
       fake: false,
+      fakeStepMs: 100,
       warnings: [],
     });
   });
@@ -29,6 +30,11 @@ describe('readConfig', () => {
     expect(bad.waitMs).toBe(DEFAULT_WAIT_MS);
     expect(bad.warnings).toHaveLength(1);
     expect(readConfig({ REELSMITH_WAIT_MS: '900000' }, '/h').waitMs).toBe(MAX_WAIT_MS);
+  });
+
+  it('reads REELSMITH_FAKE_STEP_MS for slow fake renders', () => {
+    expect(readConfig({ REELSMITH_FAKE_STEP_MS: '1500' }, '/h').fakeStepMs).toBe(1500);
+    expect(readConfig({ REELSMITH_FAKE_STEP_MS: '-1' }, '/h').fakeStepMs).toBe(100);
   });
 
   it('reads REELSMITH_FAKE', () => {

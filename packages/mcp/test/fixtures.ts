@@ -3,7 +3,7 @@ import { AnalysisSchema, parseEditPlan, type Analysis, type EditPlan } from '@re
 
 const examples = new URL('../../../docs/examples/', import.meta.url);
 
-export const EXAMPLE_ANALYSIS_PATH = new URL('billboard-analysis.json', examples).pathname;
+const EXAMPLE_ANALYSIS_PATH = new URL('billboard-analysis.json', examples).pathname;
 
 export function exampleAnalysis(): Analysis {
   return AnalysisSchema.parse(JSON.parse(readFileSync(EXAMPLE_ANALYSIS_PATH, 'utf8')));

@@ -60,7 +60,7 @@ function expandSourcePath(plan: unknown, homeDir: string): Result<unknown, PlanI
   return ok({ ...plan, source: { ...plan['source'], path: resolved.value } });
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

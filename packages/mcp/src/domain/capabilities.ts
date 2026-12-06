@@ -7,7 +7,7 @@ import {
 } from '@reelsmith/schema';
 
 /** Phase 1 renders vertical reels only; the schema already allows the other shapes. */
-export const SUPPORTED_CANVASES: readonly Canvas[] = ['9:16'];
+const SUPPORTED_CANVASES: readonly Canvas[] = ['9:16'];
 
 export interface CapabilityFacts {
   readonly plan: EditPlan;
