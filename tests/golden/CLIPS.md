@@ -60,6 +60,7 @@ record on an iPhone with default settings (it records HDR) and once with 4K 60 f
 
 ## Word-timing labels (optional, high value)
 
-For the caption-timing check (words within 80 ms), hand-label when ~20 words start in a clip:
-open it in Audacity, add a label at the start of each word, and export labels as
-`tests/golden/clips/<id>/labels.txt`. Two or three labelled clips are enough to start.
+For the caption-timing check (words within 80 ms), hand-label 40–60 words of a clip in Audacity
+and export them as `tests/golden/clips/<id>/labels.txt`. Step-by-step guide:
+[`LABELS.md`](LABELS.md). Three labelled clips are enough to start: `talking-head-01`,
+`fillers-pauses-01` and `hinglish-hindi-01`.
