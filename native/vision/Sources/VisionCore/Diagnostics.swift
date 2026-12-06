@@ -46,8 +46,10 @@ public final class Diagnostics {
 
   private func progress(frames: Int, now: Double, done: Bool) -> [String: Any] {
     let elapsed = now - startedAt
-    let fps = elapsed > 0 ? (Double(frames) / elapsed * 10).rounded() / 10 : 0
-    return ["event": "progress", "frames": frames, "fps": fps, "done": done]
+    let fps = elapsed > 0 ? Double(frames) / elapsed : 0
+    // A decimal keeps the JSON short ("92.2", not "92.200000000000003").
+    let rounded = NSDecimalNumber(string: String(format: "%.1f", fps))
+    return ["event": "progress", "frames": frames, "fps": rounded, "done": done]
   }
 
   private func emit(_ object: [String: Any]) {

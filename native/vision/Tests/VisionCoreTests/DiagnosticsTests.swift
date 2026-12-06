@@ -46,6 +46,14 @@ import Testing
     #expect(events.last?["frames"] as? Int == 10)
   }
 
+  @Test func fpsIsWrittenWithOneDecimal() {
+    let recorder = Recorder()
+    let diagnostics = make(recorder)
+    recorder.now = 0.3
+    diagnostics.finish(frames: 1)  // 3.333… fps
+    #expect(recorder.lines[0].contains("\"fps\":3.3,"), "\(recorder.lines[0])")
+  }
+
   @Test func errorEventHasCodeAndMessage() {
     let recorder = Recorder()
     make(recorder).error(code: "TRUNCATED_FRAME", message: "short by 3 bytes")
