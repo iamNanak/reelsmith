@@ -34,6 +34,8 @@ export interface ProcessError {
   command: string;
   exitCode?: number;
   signal?: string;
+  /** errno when spawn failed, e.g. EACCES, EMFILE (0003 revision). */
+  cause?: string;
   stderrTail: string;
 }
 
