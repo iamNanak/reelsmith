@@ -1,0 +1,129 @@
+import {
+  resolveAnchor,
+  type Analysis,
+  type PlanIssue,
+  type Timeline,
+  type WordAnchor,
+} from '@reelsmith/schema';
+import type { CueRequest } from './cue-schedule.js';
+import { isObject, numberField, stringField } from './lottie-json.js';
+import { graphemeCount } from './scripts.js';
+import { checkSlotAnchors, type AnchoredEntry } from './slot-anchors.js';
+
+/**
+ * The Billboard binder: each slot entry `{ id, anchor, text? }` becomes one cue that shows a
+ * word (or `text`) in the template's `slot:<textLayer>` while those words are spoken.
+ */
+export interface AnchoredTextConfig {
+  readonly binder: 'anchored-text';
+  /** The slot array in plan.style.slots, e.g. 'featured'. */
+  readonly slot: string;
+  /** The text layer to fill, without the `slot:` prefix, e.g. 'hero'. */
+  readonly textLayer: string;
+  readonly maxChars: number;
+}
+
+export interface BindInput {
+  readonly slots: unknown;
+  readonly timeline: Timeline;
+  readonly analysis: Analysis;
+}
+
+export interface BoundCue extends CueRequest {
+  readonly texts: Readonly<Record<string, string>>;
+}
+
+export interface BindResult {
+  readonly cues: readonly BoundCue[];
+  readonly issues: readonly PlanIssue[];
+}
+
+interface Entry extends AnchoredEntry {
+  readonly text: string | undefined;
+}
+
+function slotInvalid(path: string, message: string): PlanIssue {
+  return { severity: 'error', code: 'SLOT_INVALID', path, message };
+}
+
+function readEntry(item: unknown, path: string): Entry | undefined {
+  if (!isObject(item) || !isObject(item.anchor)) return undefined;
+  const id = stringField(item, 'id');
+  const startWord = numberField(item.anchor, 'startWord');
+  const endWord = numberField(item.anchor, 'endWord');
+  if (id === undefined || startWord === undefined || endWord === undefined) return undefined;
+  return { id, anchor: { startWord, endWord }, path, text: stringField(item, 'text') };
+}
+
+function readEntries(input: BindInput, slot: string): { entries: Entry[]; issues: PlanIssue[] } {
+  const base = `style.slots.${slot}`;
+  const items = isObject(input.slots) ? input.slots[slot] : undefined;
+  if (!Array.isArray(items)) {
+    return { entries: [], issues: [slotInvalid(base, `"${slot}" must be a list.`)] };
+  }
+  const entries: Entry[] = [];
+  const issues: PlanIssue[] = [];
+  items.forEach((item: unknown, index) => {
+    const path = `${base}[${String(index)}]`;
+    const entry = readEntry(item, path);
+    if (entry === undefined) issues.push(slotInvalid(path, 'Needs an id and an anchor.'));
+    else entries.push(entry);
+  });
+  return { entries, issues };
+}
+
+/** Clause punctuation at word edges ("store." → "store"); apostrophes inside stay. */
+const EDGE_PUNCTUATION = /^[.,!?;:…"'“”‘’()[\]।॥-]+|[.,!?;:…"'“”‘’()[\]।॥-]+$/gu;
+
+/** The spoken (transcript) text of the kept words: caption overrides do not apply here. */
+function spokenText(input: BindInput, anchor: WordAnchor): string {
+  const kept = input.timeline.words.filter(
+    (word) => word.i >= anchor.startWord && word.i <= anchor.endWord,
+  );
+  const spoken = kept.map((word) => input.analysis.transcript.words[word.i]?.text ?? word.text);
+  return spoken.map((text) => text.replace(EDGE_PUNCTUATION, '')).join(' ');
+}
+
+function tooLong(entry: Entry, text: string, maxChars: number): PlanIssue {
+  return {
+    severity: 'error',
+    code: 'FEATURED_TEXT_TOO_LONG',
+    path: entry.path,
+    message: `"${text}" is ${String(graphemeCount(text))} characters; this style fits ${String(maxChars)}.`,
+    hint: `Set \`text\` to a shorter word (at most ${String(maxChars)} characters), or anchor fewer words.`,
+  };
+}
+
+function hasError(issues: readonly PlanIssue[], path: string): boolean {
+  return issues.some(
+    (issue) =>
+      issue.severity === 'error' && (issue.path === path || issue.path.startsWith(`${path}.`)),
+  );
+}
+
+function toCue(entry: Entry, input: BindInput, config: AnchoredTextConfig) {
+  const anchor = resolveAnchor(input.timeline, entry.anchor);
+  if (anchor === undefined) return undefined;
+  const text = entry.text ?? spokenText(input, entry.anchor);
+  if (graphemeCount(text) > config.maxChars) return tooLong(entry, text, config.maxChars);
+  const cue: BoundCue = {
+    id: entry.id,
+    slot: config.slot,
+    anchor,
+    texts: { [config.textLayer]: text },
+  };
+  return cue;
+}
+
+export function bindAnchoredText(input: BindInput, config: AnchoredTextConfig): BindResult {
+  const { entries, issues: shapeIssues } = readEntries(input, config.slot);
+  const context = { timeline: input.timeline, wordCount: input.analysis.transcript.words.length };
+  const issues = [...shapeIssues, ...checkSlotAnchors(entries, context)];
+  const cues: BoundCue[] = [];
+  for (const entry of entries.filter((item) => !hasError(issues, item.path))) {
+    const result = toCue(entry, input, config);
+    if (result !== undefined && 'texts' in result) cues.push(result);
+    else if (result !== undefined) issues.push(result);
+  }
+  return { cues, issues };
+}
