@@ -7,7 +7,7 @@ export interface HallucinationOptions {
 }
 
 /** A run repeated this many times in a row is a decoder loop, not speech. */
-export const LOOP_REPEATS = 5;
+const LOOP_REPEATS = 5;
 const MAX_LOOP_WORDS = 4;
 /** VAD segments are tight; words this close to speech still count as inside it. */
 const SPEECH_PAD_MS = 200;

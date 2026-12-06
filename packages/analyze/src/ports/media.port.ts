@@ -19,7 +19,7 @@ export interface FileInspector {
   inspect(req: { path: string; signal?: AbortSignal }): Promise<Result<FileFacts, EngineError>>;
 }
 
-export interface ExtractAudioRequest {
+interface ExtractAudioRequest {
   readonly input: string;
   /** Written as 16 kHz mono signed 16-bit WAV, the format whisper.cpp expects. */
   readonly output: string;
@@ -36,7 +36,7 @@ export interface Still {
   readonly path: string;
 }
 
-export interface ExtractStillsRequest {
+interface ExtractStillsRequest {
   readonly input: string;
   readonly atMs: readonly number[];
   readonly outDir: string;

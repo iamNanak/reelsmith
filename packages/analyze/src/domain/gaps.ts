@@ -1,9 +1,9 @@
 import type { TimeRange, TranscriptWord } from '@reelsmith/schema';
 
 /** Silences shorter than this are natural pauses, not dead air. */
-export const DEAD_AIR_MIN_MS = 400;
+const DEAD_AIR_MIN_MS = 400;
 /** Voiced scraps shorter than this are breaths or word tails, not a dropped filler. */
-export const VOICED_GAP_MIN_MS = 250;
+const VOICED_GAP_MIN_MS = 250;
 
 export interface DeadAirInput {
   readonly words: readonly TranscriptWord[];

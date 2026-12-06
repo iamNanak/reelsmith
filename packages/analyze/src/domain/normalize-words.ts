@@ -2,7 +2,7 @@ import type { TranscriptWord } from '@reelsmith/schema';
 import type { RawWord } from './tokens-to-words.js';
 
 /** Room given to a word whisper reported with no length (common with DTW timing). */
-export const MIN_WORD_MS = 80;
+const MIN_WORD_MS = 80;
 
 export interface NormalizeOptions {
   readonly durationMs: number;

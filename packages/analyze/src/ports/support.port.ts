@@ -1,6 +1,6 @@
 import type { Analysis, EngineError, Result } from '@reelsmith/schema';
 
-export type PersonMaskStatus = 'none' | 'ready' | 'unavailable';
+type PersonMaskStatus = 'none' | 'ready' | 'unavailable';
 
 /** Writes the person mask video for a clip (Apple Vision helper). */
 export interface Masker {

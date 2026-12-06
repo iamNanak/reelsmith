@@ -1,13 +1,13 @@
 import type { Cut, TimeRange, TranscriptWord } from '@reelsmith/schema';
 
 /** Preferred room left between a cut edge and a kept word. */
-export const CUT_PAD_MS = 150;
+const CUT_PAD_MS = 150;
 /** Never closer than this to a kept word (the schema warns below 120 ms). */
-export const MIN_EDGE_MS = 120;
+const MIN_EDGE_MS = 120;
 /** Shorter cuts add a visible jump for almost no time saved. */
-export const MIN_CUT_MS = 200;
+const MIN_CUT_MS = 200;
 /** Clips shorter than this are analysed but never cut. */
-export const MIN_CUTTABLE_MS = 2000;
+const MIN_CUTTABLE_MS = 2000;
 /** Never suggest cuts that leave less than this (the schema's EMPTY_OUTPUT limit). */
 const MIN_KEPT_MS = 1000;
 

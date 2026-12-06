@@ -4,9 +4,9 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { findBinary } from '../../src/adapters/node-process.adapter.js';
 
-export const repoRoot = resolve(import.meta.dirname, '../../../..');
+const repoRoot = resolve(import.meta.dirname, '../../../..');
 export const modelsDir = process.env.REELSMITH_MODELS_DIR ?? join(repoRoot, 'models');
-export const clipsDir = join(repoRoot, 'tests/golden/clips');
+const clipsDir = join(repoRoot, 'tests/golden/clips');
 
 export const bin = {
   ffprobe: await findBinary('ffprobe'),

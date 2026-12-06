@@ -11,8 +11,8 @@ import {
 import type { ProbeFacts } from './probe.js';
 import { isVariableRate } from './variable-rate.js';
 
-export const MIN_CLIP_MS = 1000;
-export const MAX_CLIP_MS = 180_000;
+const MIN_CLIP_MS = 1000;
+const MAX_CLIP_MS = 180_000;
 
 type MediaInfo = Analysis['media'];
 
