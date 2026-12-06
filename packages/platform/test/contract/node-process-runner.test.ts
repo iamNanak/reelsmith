@@ -40,7 +40,7 @@ describe('createNodeProcessRunner().run', () => {
     await writeFile(file, '#!/bin/sh\n', { mode: 0o644 });
     const result = await runner.run({ file, args: [] });
     await rm(dir, { recursive: true });
-    expect(result).toMatchObject({ ok: false, error: { kind: 'not-executable' } });
+    expect(result).toMatchObject({ ok: false, error: { kind: 'not-executable', cause: 'EACCES' } });
   });
 
   it('maps death by signal to kind "signal"', async () => {

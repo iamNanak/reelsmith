@@ -67,8 +67,9 @@ function toResult(facts: ExitFacts, ctx: ExitContext): Result<ProcessExit, Proce
   const stderrTail = ctx.stderr.tail();
   const base = { command: ctx.command, stderrTail };
   if (facts.spawnError !== undefined) {
-    const kind = facts.spawnError.code === 'ENOENT' ? 'not-found' : 'not-executable';
-    return err({ ...base, kind });
+    const cause = facts.spawnError.code ?? 'UNKNOWN';
+    const kind = cause === 'ENOENT' ? 'not-found' : 'not-executable';
+    return err({ ...base, kind, cause });
   }
   if (ctx.abort.aborted()) return err({ ...base, kind: 'aborted' });
   if (facts.signal !== null) return err({ ...base, kind: 'signal', signal: facts.signal });

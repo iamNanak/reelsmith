@@ -14,12 +14,13 @@ and an optional progress callback `(p: { stage: string; percent: number; note?: 
 interface Command { file: string; args: readonly string[]; cwd?: string; env?: Record<string, string> }
 interface RunOptions {
   signal?: AbortSignal;            // abort → SIGTERM, then SIGKILL after 2 s
-  stdin?: 'ignore' | 'pipe';       // 'pipe' exposes writeStdin on the handle
+  stdin?: 'ignore' | 'pipe';       // 'pipe' exposes a writable `stdin` on RunningProcess
   onStderrLine?: (line: string) => void;
 }
 interface ProcessOutput { exitCode: number; stdout: Uint8Array; stderrTail: string } // last 64 KB
 interface ProcessError { kind: 'not-found' | 'not-executable' | 'exit' | 'signal' | 'aborted';
-  command: string; exitCode?: number; signal?: string; stderrTail: string }
+  command: string; exitCode?: number; signal?: string;
+  cause?: string /* errno when spawn failed, e.g. EACCES, EMFILE */; stderrTail: string }
 interface ProcessRunner {
   run(cmd: Command, opts?: RunOptions): Promise<Result<ProcessOutput, ProcessError>>;
   // streaming: write frames to stdin / read raw stdout with backpressure
@@ -45,7 +46,9 @@ createNodeWorkFs(): WorkFs
 findBinary(name: string, env?: NodeJS.ProcessEnv): Promise<string | undefined> // PATH + /opt/homebrew/bin
 ```
 
-Rules: arguments are always an array, never a shell string. Child stdio is always piped; nothing
+Rules: `Command.env` REPLACES the child's whole environment (Node behaviour); to add one
+variable pass `{ ...process.env, X }`. `writeFileAtomic` throws on disk-full, so callers check
+`freeBytes` before large writes. Arguments are always an array, never a shell string. Child stdio is always piped; nothing
 is inherited (stdout of the MCP server is the protocol).
 
 ## `@reelsmith/analyze`

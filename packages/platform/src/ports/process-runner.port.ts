@@ -33,6 +33,8 @@ export interface ProcessError {
   readonly command: string;
   readonly exitCode?: number;
   readonly signal?: string;
+  /** The errno code when the program could not start, e.g. "EACCES", "EMFILE". */
+  readonly cause?: string;
   readonly stderrTail: string;
 }
 
