@@ -1,5 +1,5 @@
 /** How much of a child's stderr we keep for error messages. */
-export const STDERR_TAIL_BYTES = 64 * 1024;
+const STDERR_TAIL_BYTES = 64 * 1024;
 
 const LINE_END = /\r\n|\r|\n/;
 
