@@ -1,0 +1,133 @@
+// Golden recipes: reference edits written by word text, resolved into an EditPlan on every run.
+import {
+  buildTimeline,
+  CanvasSchema,
+  checkPlanAgainstAnalysis,
+  err,
+  IdSchema,
+  MusicSchema,
+  ok,
+  parseEditPlan,
+  resolveAnchor,
+  type Analysis,
+  type Cut,
+  type EditPlan,
+  type PlanIssue,
+  type Result,
+  type WordAnchor,
+} from '@reelsmith/schema';
+import { z } from 'zod';
+import { findPhrase, type PhraseRef } from './recipe-words.js';
+
+const PhraseRefSchema = z.strictObject({
+  text: z.string().min(1),
+  nth: z.number().int().positive().default(1),
+});
+
+/** `recipes/<clip>.<style>.recipe.json` */
+export const RecipeSchema = z.strictObject({
+  clip: z.string().min(1),
+  style: IdSchema,
+  canvases: z.array(CanvasSchema).min(1),
+  /** Keep only the source before this time: becomes a `manual` cut to the end. */
+  trimToMs: z.number().int().positive().optional(),
+  cuts: z.enum(['suggested', 'none']),
+  emphasis: z.array(PhraseRefSchema).default([]),
+  featured: z.array(PhraseRefSchema.extend({ id: IdSchema })).default([]),
+  music: MusicSchema.optional(),
+});
+
+export type Recipe = z.output<typeof RecipeSchema>;
+
+export const TRIM_CUT_ID = 'trim-end';
+
+/** Suggested (or no) cuts, plus the trim. A suggested cut that crosses the trim point joins the trim. */
+function planCuts(recipe: Recipe, analysis: Analysis): Cut[] {
+  const base = recipe.cuts === 'suggested' ? analysis.suggestedCuts : [];
+  const { durationMs } = analysis.media;
+  const trimToMs = recipe.trimToMs ?? durationMs;
+  if (trimToMs >= durationMs) return base.map((cut) => ({ ...cut, range: { ...cut.range } }));
+  const crossing = base.filter((cut) => cut.range.endMs > trimToMs);
+  const startMs = Math.min(trimToMs, ...crossing.map((cut) => cut.range.startMs));
+  const kept = base.filter((cut) => cut.range.endMs <= trimToMs && cut.range.startMs < startMs);
+  const trim: Cut = { id: TRIM_CUT_ID, range: { startMs, endMs: durationMs }, reason: 'manual' };
+  return [...kept.map((cut) => ({ ...cut, range: { ...cut.range } })), trim];
+}
+
+interface Found<T> {
+  readonly values: T[];
+  readonly errors: string[];
+}
+
+function findAll<R extends PhraseRef, T>(
+  analysis: Analysis,
+  refs: readonly R[],
+  toValue: (anchor: WordAnchor, ref: R) => T,
+): Found<T> {
+  const found: Found<T> = { values: [], errors: [] };
+  for (const ref of refs) {
+    const anchor = findPhrase(analysis.transcript.words, ref);
+    if (anchor.ok) found.values.push(toValue(anchor.value, ref));
+    else found.errors.push(anchor.error);
+  }
+  return found;
+}
+
+function wordIndexes(anchor: WordAnchor): number[] {
+  const count = anchor.endWord - anchor.startWord + 1;
+  return Array.from({ length: count }, (_, offset) => anchor.startWord + offset);
+}
+
+function formatIssue(issue: PlanIssue): string {
+  return `${issue.code} at ${issue.path === '' ? 'plan' : issue.path}: ${issue.message}`;
+}
+
+function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]> {
+  const emphasis = findAll(analysis, recipe.emphasis, wordIndexes);
+  const featured = findAll(analysis, recipe.featured, (anchor, ref) => ({ id: ref.id, anchor }));
+  const errors = [...emphasis.errors, ...featured.errors];
+  if (errors.length > 0) return err(errors);
+  const slots = featured.values.length === 0 ? {} : { featured: featured.values };
+  return ok({
+    version: 1,
+    source: { kind: 'clip', path: analysis.media.path, analysisId: analysis.id },
+    canvases: recipe.canvases,
+    cuts: planCuts(recipe, analysis),
+    captions: {
+      enabled: true,
+      emphasis: [...new Set(emphasis.values.flat())].sort((a, b) => a - b),
+      overrides: [],
+    },
+    style: { id: recipe.style, slots },
+    audio: recipe.music === undefined ? {} : { music: recipe.music },
+  });
+}
+
+/** Featured words must survive the cuts, or the style cue would silently never show. */
+function cutFeatured(recipe: Recipe, plan: EditPlan, analysis: Analysis): string[] {
+  const timeline = buildTimeline(plan, analysis);
+  return findAll(analysis, recipe.featured, (anchor, ref) => ({ anchor, ref })).values.flatMap(
+    ({ anchor, ref }) =>
+      resolveAnchor(timeline, anchor) === undefined
+        ? [`featured word "${ref.text}" (nth ${String(ref.nth)}) is removed by the cuts`]
+        : [],
+  );
+}
+
+/**
+ * Turns a recipe into a plan for this analysis. Fails with readable messages when a word is
+ * missing or the plan has errors (warnings are allowed).
+ */
+export function resolveRecipe(recipe: Recipe, analysis: Analysis): Result<EditPlan, string[]> {
+  const draft = buildPlan(recipe, analysis);
+  if (!draft.ok) return draft;
+  const parsed = parseEditPlan(draft.value);
+  if (!parsed.ok) return err(parsed.error.map(formatIssue));
+  const errors = [
+    ...checkPlanAgainstAnalysis(parsed.value, analysis)
+      .filter((issue) => issue.severity === 'error')
+      .map(formatIssue),
+    ...cutFeatured(recipe, parsed.value, analysis),
+  ];
+  return errors.length === 0 ? ok(parsed.value) : err(errors);
+}
