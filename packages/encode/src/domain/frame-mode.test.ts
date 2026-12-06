@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { reelEncoderCommand, RGBA_FRAME_BYTES, sourceFramesCommand } from './frame-mode.js';
+import type { FrameSpanPlan } from './frame-spans.js';
+import type { VideoFacts } from './probe-facts.js';
+
+const ntsc = { num: 30000, den: 1001 };
+
+const video: VideoFacts = {
+  codec: 'vp9',
+  width: 1280,
+  height: 720,
+  displayWidth: 1280,
+  displayHeight: 720,
+  rotation: 0,
+  pixFmt: 'yuv420p',
+  bitDepth: 8,
+  colorSpace: 'bt709',
+};
+
+const plan: FrameSpanPlan = {
+  spans: [
+    { startFrame: 0, endFrame: 60, outputStartFrame: 0, sourceStartSample: 0, sampleCount: 96_096 },
+  ],
+  frameCount: 60,
+  sampleCount: 96_096,
+};
+
+const graphOf = (args: readonly string[]): string =>
+  args[args.indexOf('-filter_complex') + 1] ?? '';
+
+describe('sourceFramesCommand', () => {
+  it('writes raw 1080×1920 RGBA of the kept frames to stdout', () => {
+    const args = sourceFramesCommand({ sourcePath: '/c.webm', video, plan, rate: ntsc });
+    expect(args.slice(-5)).toEqual(['-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
+    expect(args).toContain('-an');
+    expect(graphOf(args)).toMatch(/crop=w=1080:h=1920.*format=rgba\[video0\]$/);
+    expect(RGBA_FRAME_BYTES).toBe(8_294_400);
+  });
+
+  it('cuts and fits the mask exactly like the video, then merges it into alpha', () => {
+    const args = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+      maskPath: '/w/person-mask.mkv',
+    });
+    expect(args).toEqual(expect.arrayContaining(['-i', '/w/person-mask.mkv']));
+    const graph = graphOf(args);
+    const select = 'select=between(n\\,0\\,59)';
+    expect(graph.split(select)).toHaveLength(3); // same select in both chains
+    expect(graph).toContain('[1:v:0]fps=fps=30000/1001');
+    expect(graph).toContain('scale=w=1280:h=720,scale=w=3414:h=1920');
+    expect(graph).toMatch(/\[video0\]\[mask1\]alphamerge\[frames2\]$/);
+    expect(args).toContain('[frames2]');
+  });
+});
+
+describe('reelEncoderCommand', () => {
+  const args = reelEncoderCommand({
+    audio: { sourcePath: '/c.webm', sourceHasAudio: true, plan, sourceInput: 1 },
+    rate: ntsc,
+    loudness: { inputI: -20, inputTp: -10, inputLra: 4, inputThresh: -30, targetOffset: 0 },
+    partPath: '/out/reel.mp4.part',
+  });
+
+  it('reads RGBA frames from stdin at the exact rate, then the clip for audio', () => {
+    const at = args.indexOf('pipe:0');
+    expect(args.slice(at - 9, at + 3)).toEqual([
+      ...['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1080x1920', '-framerate', '30000/1001'],
+      ...['-i', 'pipe:0', '-i', '/c.webm'],
+    ]);
+  });
+
+  it('converts RGBA to BT.709 limited-range 4:2:0 and takes audio from input 1', () => {
+    const graph = graphOf(args);
+    expect(graph).toContain(
+      '[0:v:0]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[reel_video]',
+    );
+    expect(graph).toContain('[1:a:0]aresample=48000');
+    expect(graph).toContain('loudnorm=I=-14');
+    expect(args.at(-1)).toBe('/out/reel.mp4.part');
+    expect(args).toContain('h264_videotoolbox');
+  });
+});

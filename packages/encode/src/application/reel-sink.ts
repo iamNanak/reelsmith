@@ -1,0 +1,93 @@
+import {
+  engineError,
+  err,
+  ok,
+  type EngineError,
+  type FrameRate,
+  type Result,
+} from '@reelsmith/schema';
+import { classifyFfmpegFailure } from '../domain/classify-failure.js';
+import { RGBA_FRAME_BYTES } from '../domain/frame-mode.js';
+import type { RunningProcess } from '../ports/process-runner.port.js';
+import { EncodeFailure } from './frame-stream.js';
+import { verifyPart, type ProgressFn, type ReelDeps } from './output-checks.js';
+
+/* Structurally identical to render's FrameSink port (0003). */
+export interface FrameSink {
+  /** Resolves when ffmpeg has accepted the frame (backpressure). */
+  write(frame: Uint8Array): Promise<void>;
+  close(): Promise<Result<{ outputPath: string }, EngineError>>;
+  abort(): Promise<void>;
+}
+
+export interface SinkSetup {
+  readonly running: RunningProcess;
+  readonly stop: AbortController;
+  readonly frameCount: number;
+  readonly frameRate: FrameRate;
+  readonly partPath: string;
+  readonly outPath: string;
+  readonly onProgress?: ProgressFn;
+}
+
+type Exit = Awaited<ReturnType<RunningProcess['done']>>;
+
+function exitError(exit: Exit): EngineError {
+  return exit.ok
+    ? engineError('ENCODE_FAILED', 'The encoder stopped before all frames were written.')
+    : classifyFfmpegFailure(exit.error);
+}
+
+async function finish(deps: ReelDeps, setup: SinkSetup, exit: Exit) {
+  if (!exit.ok) {
+    await deps.fs.remove(setup.partPath);
+    return err(exitError(exit));
+  }
+  const part = { path: setup.partPath, frameCount: setup.frameCount, frameRate: setup.frameRate };
+  const verified = await verifyPart(deps, part);
+  if (!verified.ok) {
+    await deps.fs.remove(setup.partPath);
+    return verified;
+  }
+  await deps.fs.rename(setup.partPath, setup.outPath);
+  setup.onProgress?.({ stage: 'done', percent: 100 });
+  return ok({ outputPath: setup.outPath });
+}
+
+/** Wraps a running encoder: RGBA frames in, a verified MP4 out on close. */
+export function createReelSink(deps: ReelDeps, setup: SinkSetup): FrameSink {
+  const { stdin } = setup.running;
+  if (stdin === null) throw new Error('encoder stdin must be piped');
+  // EPIPE when ffmpeg dies mid-write; close() reports the real reason from stderr.
+  stdin.on('error', () => undefined);
+  const exit = setup.running.done();
+  let exited: Exit | undefined;
+  void exit.then((result) => {
+    exited = result;
+  });
+  let written = 0;
+  return {
+    async write(frame) {
+      if (frame.length !== RGBA_FRAME_BYTES) {
+        throw new Error(
+          `frame is ${String(frame.length)} bytes, expected ${String(RGBA_FRAME_BYTES)}`,
+        );
+      }
+      if (exited !== undefined) throw new EncodeFailure(exitError(exited));
+      if (!stdin.write(frame)) {
+        await Promise.race([new Promise((resolve) => stdin.once('drain', resolve)), exit]);
+      }
+      written += 1;
+      setup.onProgress?.({ stage: 'encode', percent: (written / setup.frameCount) * 100 });
+    },
+    async close() {
+      stdin.end();
+      return finish(deps, setup, await exit);
+    },
+    async abort() {
+      setup.stop.abort();
+      await exit;
+      await deps.fs.remove(setup.partPath);
+    },
+  };
+}

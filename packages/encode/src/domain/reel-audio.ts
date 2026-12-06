@@ -26,9 +26,14 @@ export interface ReelAudioSpec {
   readonly sourceHasAudio: boolean;
   readonly plan: FrameSpanPlan;
   readonly music?: ReelMusic;
+  /**
+   * ffmpeg input number of the source clip (default 0). Frame mode puts the stdin video
+   * pipe first, so the clip is input 1 there. Music is always the next input.
+   */
+  readonly sourceInput?: number;
 }
 
-/** Input 0 is the source clip; input 1, when present, is the music. */
+/** Inputs in order: the source clip, then the music when present (looped if asked). */
 export function reelInputArgs(spec: ReelAudioSpec): string[] {
   const source = ['-i', spec.sourcePath];
   if (spec.music === undefined) return source;
@@ -38,12 +43,17 @@ export function reelInputArgs(spec: ReelAudioSpec): string[] {
 /** Builds speech (or silence) plus optional ducked music. Returns the pre-loudness mix label. */
 export function reelAudioGraph(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
   const { plan, music } = spec;
+  const sourceInput = spec.sourceInput ?? 0;
   const speech = spec.sourceHasAudio
-    ? buildSpeechChain(graph, { input: '0:a:0', spans: plan.spans, sampleRate: SAMPLE_RATE })
+    ? buildSpeechChain(graph, {
+        input: `${String(sourceInput)}:a:0`,
+        spans: plan.spans,
+        sampleRate: SAMPLE_RATE,
+      })
     : buildSilence(graph, { sampleCount: plan.sampleCount, sampleRate: SAMPLE_RATE });
   if (music === undefined) return speech;
   const bed = buildMusicChain(graph, {
-    input: '1:a:0',
+    input: `${String(sourceInput + 1)}:a:0`,
     sampleCount: plan.sampleCount,
     sampleRate: SAMPLE_RATE,
     gainDb: music.gainDb,

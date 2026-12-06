@@ -6,6 +6,13 @@ import {
   type SourceReelRequest,
   type SourceReelResult,
 } from './application/encode-source-reel.js';
+import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
+import {
+  openSourceFrames,
+  type FrameSource,
+  type SourceFramesRequest,
+} from './application/open-source-frames.js';
+import type { FrameSink } from './application/reel-sink.js';
 import type { ToolDeps } from './application/run-tool.js';
 import type { ToolchainInfo } from './domain/toolchain.js';
 import type { OutputFs } from './ports/output-fs.port.js';
@@ -16,6 +23,10 @@ export interface EncodeDeps extends ToolDeps {
 
 export interface Encode {
   checkToolchain(signal?: AbortSignal): Promise<Result<ToolchainInfo, EngineError>>;
+  /** Kept source frames as 1080×1920 RGBA for render (alpha = person mask). */
+  openSourceFrames(req: SourceFramesRequest): Result<FrameSource, EngineError>;
+  /** Rendered RGBA frames in → verified MP4 out (written as `.part`, renamed on close). */
+  openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
   /** Clip + cuts → finished reel without a render pass (also the fallback path). */
   encodeSourceReel(req: SourceReelRequest): Promise<Result<SourceReelResult, EngineError>>;
 }
@@ -25,9 +36,11 @@ export interface Encode {
  * with platform's ProcessRunner, binary paths from findBinary, and an OutputFs.
  */
 export function createEncode(deps: EncodeDeps): Encode {
-  const probe = createFfprobeSourceProbe(deps);
+  const reelDeps = { ...deps, probe: createFfprobeSourceProbe(deps) };
   return {
     checkToolchain: (signal) => checkToolchain(deps, signal),
-    encodeSourceReel: (req) => encodeSourceReel({ ...deps, probe }, req),
+    openSourceFrames: (req) => openSourceFrames(reelDeps, req),
+    openReelEncoder: (req) => openReelEncoder(reelDeps, req),
+    encodeSourceReel: (req) => encodeSourceReel(reelDeps, req),
   };
 }

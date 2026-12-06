@@ -1,11 +1,15 @@
 // Public API of @reelsmith/encode. Export only what other packages need.
 export { createEncode, type Encode, type EncodeDeps } from './encode.js';
+export type { ProgressFn, ProgressInfo } from './application/output-checks.js';
+export type { SourceReelRequest, SourceReelResult } from './application/encode-source-reel.js';
 export type {
-  ProgressFn,
-  ProgressInfo,
-  SourceReelRequest,
-  SourceReelResult,
-} from './application/encode-source-reel.js';
+  FrameSource,
+  RgbaFrame,
+  SourceFramesRequest,
+} from './application/open-source-frames.js';
+export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
+export type { FrameSink } from './application/reel-sink.js';
+export { EncodeFailure } from './application/frame-stream.js';
 export type { ToolchainInfo } from './domain/toolchain.js';
 export type { HdrStrategy, ColourWarning } from './domain/colour-steps.js';
 export type { ReelMusic } from './domain/reel-audio.js';

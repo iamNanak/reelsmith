@@ -1,0 +1,61 @@
+import { engineError, type EngineError, type FrameRate, type Result } from '@reelsmith/schema';
+import type { FrameSpanPlan } from '../domain/frame-spans.js';
+import { frameToMs } from '../domain/rational.js';
+import { verifyOutput, type VerifiedOutput } from '../domain/verify-output.js';
+import type { OutputFs } from '../ports/output-fs.port.js';
+import type { SourceProbe } from '../ports/source-probe.port.js';
+import type { ToolDeps } from './run-tool.js';
+
+export interface ProgressInfo {
+  readonly stage: string;
+  readonly percent: number;
+  readonly note?: string;
+}
+export type ProgressFn = (p: ProgressInfo) => void;
+
+/** Everything the encoding use cases need. */
+export interface ReelDeps extends ToolDeps {
+  readonly probe: SourceProbe;
+  readonly fs: OutputFs;
+}
+
+/** Peak video + audio bitrate in bytes per second, and the free-space safety factor. */
+const PEAK_BYTES_PER_SECOND = (14_000_000 + 192_000) / 8;
+const SPACE_FACTOR = 2;
+
+function parentDir(path: string): string {
+  const at = path.lastIndexOf('/');
+  return at <= 0 ? '/' : path.slice(0, at);
+}
+
+/** Refuses to start when the output folder has less than 2× the reel's worst-case size. */
+export async function checkSpace(
+  fs: OutputFs,
+  out: { readonly outPath: string; readonly frameRate: FrameRate },
+  plan: FrameSpanPlan,
+): Promise<EngineError | undefined> {
+  const seconds = frameToMs(plan.frameCount, out.frameRate) / 1000;
+  const needed = Math.ceil(seconds * PEAK_BYTES_PER_SECOND * SPACE_FACTOR);
+  const free = await fs.freeBytes(parentDir(out.outPath));
+  if (free >= needed) return undefined;
+  const mb = (bytes: number): string => `${String(Math.ceil(bytes / 1e6))} MB`;
+  return engineError(
+    'DISK_FULL',
+    `Not enough free disk space: need about ${mb(needed)}, have ${mb(free)}.`,
+    'Free some disk space and render again.',
+  );
+}
+
+/** Probes the freshly written `.part` file and checks it with verifyOutput. */
+export async function verifyPart(
+  deps: ReelDeps,
+  part: { readonly path: string; readonly frameCount: number; readonly frameRate: FrameRate },
+  signal?: AbortSignal,
+): Promise<Result<VerifiedOutput, EngineError>> {
+  const facts = await deps.probe.probe(part.path, signal);
+  if (!facts.ok) return facts;
+  return verifyOutput(facts.value, { frameRate: part.frameRate, frameCount: part.frameCount });
+}
+
+export const nothingKept = (): EngineError =>
+  engineError('NOTHING_KEPT', 'The cuts remove the whole clip.', 'Keep at least part of it.');

@@ -48,6 +48,13 @@ describe('reelAudioGraph', () => {
     );
   });
 
+  it('shifts input numbers when the clip is not input 0 (frame mode)', () => {
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, { sourcePath: '/c', sourceHasAudio: true, plan, music, sourceInput: 1 });
+    expect(graph.build()).toContain('[1:a:0]aresample=48000');
+    expect(graph.build()).toContain('[2:a:0]aresample=48000');
+  });
+
   it('ducks music under speech when duckDb is set', () => {
     const graph = new FilterGraphBuilder();
     const out = reelAudioGraph(graph, {

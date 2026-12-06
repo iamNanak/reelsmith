@@ -8,29 +8,24 @@ import {
   type Timeline,
 } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from '../domain/colour-steps.js';
-import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
+import { frameSpans } from '../domain/frame-spans.js';
 import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import type { ProbeFacts } from '../domain/probe-facts.js';
-import { frameToMs, SAMPLE_RATE } from '../domain/rational.js';
+import { SAMPLE_RATE } from '../domain/rational.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { buildSourceReelCommand, progressPercent } from '../domain/source-reel-command.js';
-import { verifyOutput, type VerifiedOutput } from '../domain/verify-output.js';
-import type { OutputFs } from '../ports/output-fs.port.js';
-import type { SourceProbe } from '../ports/source-probe.port.js';
+import type { VerifiedOutput } from '../domain/verify-output.js';
 import { measureLoudness } from './measure-loudness.js';
-import { runTool, type ToolDeps } from './run-tool.js';
+import {
+  checkSpace,
+  nothingKept,
+  verifyPart,
+  type ProgressFn,
+  type ReelDeps,
+} from './output-checks.js';
+import { runTool } from './run-tool.js';
 
-export interface ProgressInfo {
-  readonly stage: string;
-  readonly percent: number;
-  readonly note?: string;
-}
-export type ProgressFn = (p: ProgressInfo) => void;
-
-export interface SourceReelDeps extends ToolDeps {
-  readonly probe: SourceProbe;
-  readonly fs: OutputFs;
-}
+export type SourceReelDeps = ReelDeps;
 
 export interface SourceReelRequest {
   readonly sourcePath: string;
@@ -50,32 +45,6 @@ export interface SourceReelResult extends VerifiedOutput {
   readonly warnings: readonly ColourWarning[];
 }
 
-/** Peak video + audio bitrate in bytes per second, and the free-space safety factor. */
-const PEAK_BYTES_PER_SECOND = (14_000_000 + 192_000) / 8;
-const SPACE_FACTOR = 2;
-
-function parentDir(path: string): string {
-  const at = path.lastIndexOf('/');
-  return at <= 0 ? '/' : path.slice(0, at);
-}
-
-async function checkSpace(
-  fs: OutputFs,
-  req: SourceReelRequest,
-  plan: FrameSpanPlan,
-): Promise<EngineError | undefined> {
-  const seconds = frameToMs(plan.frameCount, req.frameRate) / 1000;
-  const needed = Math.ceil(seconds * PEAK_BYTES_PER_SECOND * SPACE_FACTOR);
-  const free = await fs.freeBytes(parentDir(req.outPath));
-  if (free >= needed) return undefined;
-  const mb = (bytes: number): string => `${String(Math.ceil(bytes / 1e6))} MB`;
-  return engineError(
-    'DISK_FULL',
-    `Not enough free disk space: need about ${mb(needed)}, have ${mb(free)}.`,
-    'Free some disk space and render again.',
-  );
-}
-
 interface Prepared {
   readonly source: ProbeFacts;
   readonly audio: ReelAudioSpec;
@@ -91,9 +60,7 @@ async function prepare(
     return err(engineError('INPUT_CORRUPT', 'The clip has no video stream.'));
   }
   const plan = frameSpans(req.timeline.segments, { rate: req.frameRate, sampleRate: SAMPLE_RATE });
-  if (plan.frameCount === 0) {
-    return err(engineError('NOTHING_KEPT', 'The cuts remove the whole clip.', 'Keep some of it.'));
-  }
+  if (plan.frameCount === 0) return err(nothingKept());
   const space = await checkSpace(deps.fs, req, plan);
   if (space !== undefined) return err(space);
   const audio: ReelAudioSpec = {
@@ -128,16 +95,6 @@ async function encodeToPart(
   return run.ok ? ok(command.warnings) : run;
 }
 
-async function verifyPart(
-  deps: SourceReelDeps,
-  req: SourceReelRequest,
-  part: { path: string; frameCount: number },
-): Promise<Result<VerifiedOutput, EngineError>> {
-  const facts = await deps.probe.probe(part.path, req.signal);
-  if (!facts.ok) return facts;
-  return verifyOutput(facts.value, { frameRate: req.frameRate, frameCount: part.frameCount });
-}
-
 /**
  * Source mode: turns a clip plus the plan's cuts straight into a finished reel (no render
  * pass): two-pass loudness, VideoToolbox encode to `<outPath>.part`, ffprobe verification,
@@ -159,9 +116,8 @@ export async function encodeSourceReel(
     loudness: loudness.value,
     partPath,
   });
-  const verified = encoded.ok
-    ? await verifyPart(deps, req, { path: partPath, frameCount })
-    : encoded;
+  const part = { path: partPath, frameCount, frameRate: req.frameRate };
+  const verified = encoded.ok ? await verifyPart(deps, part, req.signal) : encoded;
   if (!encoded.ok || !verified.ok) {
     await deps.fs.remove(partPath);
     return encoded.ok ? (verified as Result<never, EngineError>) : encoded;

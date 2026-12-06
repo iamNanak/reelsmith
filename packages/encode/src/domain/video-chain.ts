@@ -6,7 +6,7 @@ import {
   type SourceColour,
 } from './colour-steps.js';
 import { coverFitFilters, REEL_SIZE } from './cover-fit.js';
-import { filter, type FilterGraphBuilder } from './filter-graph.js';
+import { filter, type Filter, type FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import type { VideoFacts } from './probe-facts.js';
 import { renderExpr, selectExpr } from './select-expr.js';
@@ -20,6 +20,19 @@ export function sourceColourOf(video: VideoFacts): SourceColour {
   const transfer =
     video.colorTransfer === undefined ? 'sdr' : (TRANSFERS[video.colorTransfer] ?? 'sdr');
   return { matrix: video.colorSpace, transfer, bitDepth: video.bitDepth, height: video.height };
+}
+
+/**
+ * Puts frames on the shared grid, keeps the span frames and renumbers them. The person
+ * mask goes through these same filters, so mask frame k always matches video frame k.
+ */
+export function frameGridFilters(plan: FrameSpanPlan, rate: FrameRate): Filter[] {
+  const { num, den } = rate;
+  return [
+    filter('fps', { fps: `${String(num)}/${String(den)}` }),
+    filter('select', [renderExpr(selectExpr(plan.spans))]),
+    filter('setpts', [`N*${String(den)}/${String(num)}/TB`]),
+  ];
 }
 
 export interface VideoChainSpec {
@@ -43,7 +56,6 @@ export function buildVideoChain(
   graph: FilterGraphBuilder,
   spec: VideoChainSpec,
 ): { label: string; warnings: readonly ColourWarning[] } {
-  const { num, den } = spec.rate;
   const colour = colourSteps(
     sourceColourOf(spec.video),
     spec.hdr === undefined ? {} : { hdr: spec.hdr },
@@ -53,9 +65,7 @@ export function buildVideoChain(
   graph.chain({
     inputs: [spec.input],
     filters: [
-      filter('fps', { fps: `${String(num)}/${String(den)}` }),
-      filter('select', [renderExpr(selectExpr(spec.plan.spans))]),
-      filter('setpts', [`N*${String(den)}/${String(num)}/TB`]),
+      ...frameGridFilters(spec.plan, spec.rate),
       ...colour.filters,
       ...coverFitFilters(display, REEL_SIZE),
       filter('format', [spec.pixelFormat]),
