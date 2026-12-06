@@ -1,0 +1,58 @@
+import type { TimelineWord } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { buildCaptionUnits } from './caption-units.js';
+
+function word(i: number, text: string, timing: [number, number, boolean?]) {
+  const [startMs, endMs, emphasis = false] = timing;
+  const range = { startMs, endMs };
+  return { i, text, emphasis, source: range, output: range } satisfies TimelineWord;
+}
+
+describe('buildCaptionUnits', () => {
+  it('makes one unit per normal word, highlighted until the next one starts', () => {
+    const units = buildCaptionUnits([word(0, 'Nobody', [0, 350]), word(1, 'tells', [400, 650])]);
+    expect(units).toEqual([
+      { words: [0], text: 'Nobody', emphasis: false, startMs: 0, endMs: 350, highlightEndMs: 400 },
+      { words: [1], text: 'tells', emphasis: false, startMs: 400, endMs: 650, highlightEndMs: 650 },
+    ]);
+  });
+
+  it('merges a word shorter than 120 ms into the next word', () => {
+    const units = buildCaptionUnits([
+      word(5, 'running', [0, 350]),
+      word(6, 'a', [380, 450]),
+      word(7, 'store.', [500, 900]),
+    ]);
+    expect(units.map((u) => u.text)).toEqual(['running', 'a store.']);
+    expect(units[1]).toMatchObject({ words: [6, 7], startMs: 380, endMs: 900 });
+  });
+
+  it('merges a short last word back into the previous unit', () => {
+    const units = buildCaptionUnits([word(0, 'thank', [0, 300]), word(1, 'you', [320, 400])]);
+    expect(units).toHaveLength(1);
+    expect(units[0]).toMatchObject({ words: [0, 1], text: 'thank you', endMs: 400 });
+  });
+
+  it('keeps a short word alone when pauses surround it', () => {
+    const units = buildCaptionUnits([
+      word(0, 'so', [0, 300]),
+      word(1, 'I', [800, 880]),
+      word(2, 'went', [1400, 1700]),
+    ]);
+    expect(units.map((u) => u.text)).toEqual(['so', 'I', 'went']);
+  });
+
+  it('ends the highlight at the spoken end when a pause of 400 ms or more follows', () => {
+    const units = buildCaptionUnits([word(0, 'store.', [0, 400]), word(1, 'your', [800, 1000])]);
+    expect(units[0]?.highlightEndMs).toBe(400);
+  });
+
+  it('marks a unit emphasised when any of its words is', () => {
+    const units = buildCaptionUnits([word(0, 'a', [0, 60]), word(1, 'deal', [80, 400, true])]);
+    expect(units[0]?.emphasis).toBe(true);
+  });
+
+  it('returns no units when no words are kept', () => {
+    expect(buildCaptionUnits([])).toEqual([]);
+  });
+});
