@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "id": "an-7f3c2a",
+  "createdAt": "2026-12-06T09:30:00Z",
+  "media": {
+    "path": "/Users/me/Movies/take-billboard.mov",
+    "sha256": "3b9f0c1e5d7a2b4c6e8f0a1b3c5d7e9f1a2b3c4d5e6f708192a3b4c5d6e7f809",
+    "sizeBytes": 41873920,
+    "durationMs": 9000,
+    "width": 1080,
+    "height": 1920,
+    "rotation": 0,
+    "fps": 29.97,
+    "isVfr": true,
+    "hasAudio": true,
+    "colour": {
+      "transfer": "sdr"
+    }
+  },
+  "transcript": {
+    "language": "en",
+    "model": "whisper-small.en",
+    "words": [
+      {
+        "i": 0,
+        "text": "Nobody",
+        "range": {
+          "startMs": 400,
+          "endMs": 750
+        },
+        "confidence": 0.97,
+        "filler": false
+      },
+      {
+        "i": 1,
+        "text": "tells",
+        "range": {
+          "startMs": 800,
+          "endMs": 1050
+        },
+        "confidence": 0.95,
+        "filler": false
+      },
+      {
+        "i": 2,
+        "text": "you",
+        "range": {
+          "startMs": 1080,
+          "endMs": 1200
+        },
+        "confidence": 0.98,
+        "filler": false
+      },
+      {
+        "i": 3,
+        "text": "this",
+        "range": {
+          "startMs": 1250,
+          "endMs": 1500
+        },
+        "confidence": 0.96,
+        "filler": false
+      },
+      {
+        "i": 4,
+        "text": "about",
+        "range": {
+          "startMs": 1550,
+          "endMs": 1800
+        },
+        "confidence": 0.97,
+        "filler": false
+      },
+      {
+        "i": 5,
+        "text": "running",
+        "range": {
+          "startMs": 1850,
+          "endMs": 2200
+        },
+        "confidence": 0.94,
+        "filler": false
+      },
+      {
+        "i": 6,
+        "text": "a",
+        "range": {
+          "startMs": 2230,
+          "endMs": 2300
+        },
+        "confidence": 0.9,
+        "filler": false
+      },
+      {
+        "i": 7,
+        "text": "store.",
+        "range": {
+          "startMs": 2350,
+          "endMs": 2750
+        },
+        "confidence": 0.96,
+        "filler": false
+      },
+      {
+        "i": 8,
+        "text": "Um,",
+        "range": {
+          "startMs": 3000,
+          "endMs": 3300
+        },
+        "confidence": 0.71,
+        "filler": true
+      },
+      {
+        "i": 9,
+        "text": "your",
+        "range": {
+          "startMs": 3600,
+          "endMs": 3800
+        },
+        "confidence": 0.93,
+        "filler": false
+      },
+      {
+        "i": 10,
+        "text": "first",
+        "range": {
+          "startMs": 3850,
+          "endMs": 4150
+        },
+        "confidence": 0.97,
+        "filler": false
+      },
+      {
+        "i": 11,
+        "text": "hundred",
+        "range": {
+          "startMs": 4200,
+          "endMs": 4500
+        },
+        "confidence": 0.92,
+        "filler": false
+      },
+      {
+        "i": 12,
+        "text": "orders",
+        "range": {
+          "startMs": 4550,
+          "endMs": 5000
+        },
+        "confidence": 0.95,
+        "filler": false
+      },
+      {
+        "i": 13,
+        "text": "come",
+        "range": {
+          "startMs": 6800,
+          "endMs": 7050
+        },
+        "confidence": 0.94,
+        "filler": false
+      },
+      {
+        "i": 14,
+        "text": "from",
+        "range": {
+          "startMs": 7080,
+          "endMs": 7250
+        },
+        "confidence": 0.96,
+        "filler": false
+      },
+      {
+        "i": 15,
+        "text": "people",
+        "range": {
+          "startMs": 7300,
+          "endMs": 7600
+        },
+        "confidence": 0.97,
+        "filler": false
+      },
+      {
+        "i": 16,
+        "text": "who",
+        "range": {
+          "startMs": 7650,
+          "endMs": 7780
+        },
+        "confidence": 0.91,
+        "filler": false
+      },
+      {
+        "i": 17,
+        "text": "already",
+        "range": {
+          "startMs": 7800,
+          "endMs": 8100
+        },
+        "confidence": 0.95,
+        "filler": false
+      },
+      {
+        "i": 18,
+        "text": "know",
+        "range": {
+          "startMs": 8150,
+          "endMs": 8400
+        },
+        "confidence": 0.96,
+        "filler": false
+      },
+      {
+        "i": 19,
+        "text": "you.",
+        "range": {
+          "startMs": 8450,
+          "endMs": 8700
+        },
+        "confidence": 0.98,
+        "filler": false
+      }
+    ]
+  },
+  "speech": [
+    {
+      "startMs": 400,
+      "endMs": 5000
+    },
+    {
+      "startMs": 6800,
+      "endMs": 8700
+    }
+  ],
+  "suggestedCuts": [
+    {
+      "id": "cut-um",
+      "range": {
+        "startMs": 2900,
+        "endMs": 3450
+      },
+      "reason": "filler"
+    },
+    {
+      "id": "cut-pause",
+      "range": {
+        "startMs": 5150,
+        "endMs": 6650
+      },
+      "reason": "dead-air"
+    }
+  ],
+  "stills": [
+    {
+      "atMs": 1000,
+      "path": "/Users/me/Movies/Reelsmith/.work/an-7f3c2a/still-1.jpg"
+    },
+    {
+      "atMs": 4000,
+      "path": "/Users/me/Movies/Reelsmith/.work/an-7f3c2a/still-2.jpg"
+    },
+    {
+      "atMs": 7500,
+      "path": "/Users/me/Movies/Reelsmith/.work/an-7f3c2a/still-3.jpg"
+    }
+  ],
+  "masks": {
+    "person": "ready"
+  }
+}

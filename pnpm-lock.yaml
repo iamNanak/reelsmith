@@ -215,6 +215,16 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1))
 
+  apps/viewer:
+    dependencies:
+      '@reelsmith/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
+    devDependencies:
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1)
+
   packages/analyze: {}
 
   packages/clone: {}

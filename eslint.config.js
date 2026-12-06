@@ -46,7 +46,7 @@ export default tseslint.config(
   },
   {
     // Tool config files are required to use default exports.
-    files: ['*.config.ts', '*.config.js'],
+    files: ['**/*.config.ts', '**/*.config.js'],
     rules: {
       'no-restricted-syntax': 'off',
     },

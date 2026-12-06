@@ -22,6 +22,7 @@ Requires Node 22+ and pnpm.
 ```sh
 pnpm install
 pnpm check      # format, lint, typecheck, layer rules, tests
+pnpm --filter @reelsmith/viewer dev   # live dev viewer at http://localhost:5173
 ```
 
 See `CLAUDE.md` for layout and rules.

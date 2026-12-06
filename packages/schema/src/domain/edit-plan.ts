@@ -1,33 +1,33 @@
 import { z } from 'zod';
 import { AudioPlanSchema } from './audio.js';
-import { CameraMoveSchema } from './camera.js';
 import { CanvasSchema } from './canvas.js';
-import { CaptionTrackSchema } from './caption.js';
+import { CaptionsSchema } from './caption.js';
 import { CutSchema } from './cut.js';
-import { VizSpecSchema } from './viz-spec.js';
+import { StyleSchema } from './style.js';
+import { AbsolutePathSchema } from './text.js';
 
 export const EDIT_PLAN_VERSION = 1;
 
-/** The raw input. A no-footage story video has a script instead of a file. */
-export const SourceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('clip'), path: z.string().min(1) }),
-  z.object({ kind: z.literal('script'), text: z.string().min(1) }),
-]);
+/** The raw input, bound to the analysis run whose word indexes the plan uses. */
+export const SourceSchema = z.strictObject({
+  kind: z.literal('clip'),
+  path: AbsolutePathSchema,
+  analysisId: z.string().min(1),
+});
 
 /**
  * The structured plan the AI agent writes. A deterministic engine turns it,
  * plus designer templates, into pixels. Only the lead changes this file.
+ * Within version 1, fields are only ever added as optional.
  */
-export const EditPlanSchema = z.object({
+export const EditPlanSchema = z.strictObject({
   version: z.literal(EDIT_PLAN_VERSION),
   source: SourceSchema,
-  styleId: z.string().min(1),
   canvases: z.array(CanvasSchema).min(1),
   cuts: z.array(CutSchema).default([]),
-  captions: CaptionTrackSchema.optional(),
-  visuals: z.array(VizSpecSchema).default([]),
-  camera: z.array(CameraMoveSchema).default([]),
-  audio: AudioPlanSchema.default({ effects: [] }),
+  captions: CaptionsSchema.default({ enabled: true, emphasis: [], overrides: [] }),
+  style: StyleSchema,
+  audio: AudioPlanSchema.default({}),
 });
 
 export type EditPlanInput = z.input<typeof EditPlanSchema>;

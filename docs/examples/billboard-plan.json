@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "source": {
+    "kind": "clip",
+    "path": "/Users/me/Movies/take-billboard.mov",
+    "analysisId": "an-7f3c2a"
+  },
+  "canvases": ["9:16"],
+  "cuts": [
+    {
+      "id": "cut-um",
+      "range": {
+        "startMs": 2900,
+        "endMs": 3450
+      },
+      "reason": "filler"
+    },
+    {
+      "id": "cut-pause",
+      "range": {
+        "startMs": 5150,
+        "endMs": 6650
+      },
+      "reason": "dead-air"
+    }
+  ],
+  "captions": {
+    "enabled": true,
+    "emphasis": [10, 18],
+    "overrides": [
+      {
+        "word": 11,
+        "text": "100"
+      }
+    ]
+  },
+  "style": {
+    "id": "billboard",
+    "slots": {
+      "featured": [
+        {
+          "id": "f-nobody",
+          "anchor": {
+            "startWord": 0,
+            "endWord": 0
+          }
+        },
+        {
+          "id": "f-store",
+          "anchor": {
+            "startWord": 7,
+            "endWord": 7
+          }
+        },
+        {
+          "id": "f-orders",
+          "anchor": {
+            "startWord": 12,
+            "endWord": 12
+          }
+        }
+      ]
+    }
+  },
+  "audio": {
+    "music": {
+      "id": "music-1",
+      "trackId": "lofi-warm-01",
+      "duckDb": 12,
+      "gainDb": -8,
+      "fit": "loop",
+      "fadeOutMs": 1500
+    }
+  }
+}
