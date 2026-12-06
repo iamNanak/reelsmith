@@ -1,0 +1,49 @@
+{
+  "v": "5.12.0",
+  "fr": 30,
+  "ip": 0,
+  "op": 90,
+  "w": 1080,
+  "h": 1920,
+  "fonts": { "list": [{ "fName": "Anton-Regular", "fFamily": "Anton", "fStyle": "Regular" }] },
+  "markers": [
+    { "tm": 0, "cm": "featured.in", "dr": 12 },
+    { "tm": 12, "cm": "featured.hold", "dr": 0 },
+    { "tm": 60, "cm": "featured.out", "dr": 15 }
+  ],
+  "assets": [
+    {
+      "id": "comp-hero",
+      "layers": [
+        {
+          "ty": 5,
+          "nm": "slot:hero",
+          "t": {
+            "d": {
+              "k": [
+                { "t": 0, "s": { "t": "WORD", "f": "Anton-Regular", "s": 300, "fc": [1, 1, 1] } }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    { "ty": 0, "nm": "hero-group", "refId": "comp-hero" },
+    {
+      "ty": 4,
+      "nm": "glow",
+      "shapes": [
+        {
+          "ty": "gr",
+          "nm": "group",
+          "it": [
+            { "ty": "rc", "nm": "box" },
+            { "ty": "fl", "nm": "color:accent", "c": { "a": 0, "k": [1, 0, 0, 1] } }
+          ]
+        }
+      ]
+    }
+  ]
+}
