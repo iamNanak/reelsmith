@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { createNodeProcessRunner } from '../../src/adapters/node-process-runner.adapter.js';
 import type { ToolDeps } from '../../src/application/run-tool.js';
+import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 
 /** Shared setup for encode's integration tests (they need a real ffmpeg). */
 
@@ -63,4 +64,33 @@ export function ffprobeJson(path: string, extra: readonly string[] = []): unknow
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   return JSON.parse(out) as unknown;
+}
+
+/** A lavfi source description, escaped by the same FilterGraphBuilder the encoder uses. */
+export function lavfi(name: string, args: Readonly<Record<string, string | number>>): string {
+  return new FilterGraphBuilder().chain({ filters: [filter(name, args)] }).build();
+}
+
+export interface Ebur128Summary {
+  readonly integratedLufs: number;
+  readonly truePeakDbtp: number;
+}
+
+/** Reads the Summary block of `ebur128=peak=true` (ffmpeg's independent EBU R128 meter). */
+export function parseEbur128(stderr: string): Ebur128Summary {
+  const summary = stderr.slice(stderr.lastIndexOf('Summary:'));
+  const integrated = /I:\s+(-?[\d.]+|-inf) LUFS/.exec(summary)?.[1];
+  const peak = /Peak:\s+(-?[\d.]+|-inf) dBFS/.exec(summary)?.[1];
+  if (integrated === undefined || peak === undefined) throw new Error('no ebur128 summary');
+  const value = (text: string): number => (text === '-inf' ? -Infinity : Number(text));
+  return { integratedLufs: value(integrated), truePeakDbtp: value(peak) };
+}
+
+/** Integrated loudness and true peak of a file's first audio stream (optionally filtered first). */
+export function measureEbur128(path: string, preFilter = 'anull'): Ebur128Summary {
+  const stderr = ffmpegStderr([
+    ...['-nostats', '-i', path, '-map', '0:a:0'],
+    ...['-af', `${preFilter},ebur128=peak=true`, '-f', 'null', '-'],
+  ]);
+  return parseEbur128(stderr);
 }
