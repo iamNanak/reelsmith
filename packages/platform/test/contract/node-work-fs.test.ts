@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createNodeWorkFs } from '@reelsmith/platform';
 
+/** Windows ignores POSIX permission bits, so chmod cannot make a file or folder unusable. */
+const NO_POSIX_MODES = process.platform === 'win32';
+
 const fs = createNodeWorkFs();
 let dir = '';
 
@@ -31,7 +34,7 @@ describe('writeFileAtomic', () => {
     expect(await readdir(dir)).toEqual(['plan.json']);
   });
 
-  it('keeps the old file and cleans up when the write fails', async () => {
+  it.skipIf(NO_POSIX_MODES)('keeps the old file and cleans up when the write fails', async () => {
     const path = join(dir, 'plan.json');
     await writeFile(path, 'old');
     await chmod(dir, 0o555);
@@ -65,7 +68,7 @@ describe('readText', () => {
     expect(result).toMatchObject({ ok: false, error: { code: 'FILE_NOT_READABLE' } });
   });
 
-  it('returns FILE_NOT_READABLE without read permission', async () => {
+  it.skipIf(NO_POSIX_MODES)('returns FILE_NOT_READABLE without read permission', async () => {
     const path = join(dir, 'secret.txt');
     await writeFile(path, 'x', { mode: 0o000 });
     const result = await fs.readText(path);

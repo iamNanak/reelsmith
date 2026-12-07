@@ -3,6 +3,8 @@ import type { RunningProcess } from '@reelsmith/platform';
 import { createNodeProcessRunner } from '@reelsmith/platform';
 
 const runner = createNodeProcessRunner();
+// Node itself is the portable child: the same script runs on macOS, Linux and Windows.
+const node = (script: string) => ({ file: process.execPath, args: ['-e', script] });
 
 /** Writes `total` bytes in `chunk`-sized pieces, waiting for 'drain' whenever write() says so. */
 async function writeWithBackpressure(stdin: NodeJS.WritableStream, total: number, chunk: number) {
@@ -39,7 +41,7 @@ describe('createNodeProcessRunner().spawn', () => {
   });
 
   it('has no stdin by default', async () => {
-    const proc = runner.spawn({ file: '/bin/echo', args: ['hi'] });
+    const proc = runner.spawn(node('process.stdout.write("hi\\n")'));
     expect(proc.stdin).toBeNull();
     expect(await countBytes(proc)).toBe(3);
     expect((await proc.done()).ok).toBe(true);
@@ -51,7 +53,7 @@ describe('createNodeProcessRunner().spawn', () => {
   });
 
   it('reports a non-zero exit through done()', async () => {
-    const proc = runner.spawn({ file: '/bin/sh', args: ['-c', 'exit 4'] });
+    const proc = runner.spawn(node('process.exitCode = 4'));
     proc.stdout.resume();
     expect(await proc.done()).toMatchObject({ ok: false, error: { kind: 'exit', exitCode: 4 } });
   });
@@ -68,7 +70,7 @@ describe('createNodeProcessRunner().spawn', () => {
   });
 
   it('does not crash when the child exits while stdin is still being written', async () => {
-    const proc = runner.spawn({ file: '/bin/sh', args: ['-c', 'exit 0'] }, { stdin: 'pipe' });
+    const proc = runner.spawn(node(''), { stdin: 'pipe' });
     proc.stdout.resume();
     const result = await proc.done();
     proc.stdin?.write(new Uint8Array(1024));
