@@ -15,11 +15,12 @@ import { cueEvents } from '../domain/cue-schedule.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
-import type { BundledFont, FontProvider } from '../ports/font-provider.port.js';
+import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
+import { loadFontFaces } from './font-faces.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
@@ -29,6 +30,8 @@ import type { ValidateStyleSlots } from './validate-style-slots.js';
 
 interface PainterOptions {
   readonly fonts: readonly BundledFont[];
+  /** Style and library fonts under their real family names (`loadFontFaces`). */
+  readonly faces?: readonly FontFace[];
   /** The output canvas, from `canvasSize()`. */
   readonly size: Size;
 }
@@ -83,7 +86,14 @@ async function draw(
   const bundled = await deps.fonts.bundled();
   if (!bundled.ok) return bundled;
   const files = { bundled: bundled.value, style: await deps.fonts.styleFonts(req.plan.style.id) };
-  const painter = await deps.createPainter({ fonts: bundled.value, size: scene.layout.size });
+  const named = await loadFontFaces(deps.fonts, files.style);
+  if (!named.ok) return named;
+  const faces = named.value.faces;
+  const painter = await deps.createPainter({
+    fonts: bundled.value,
+    faces,
+    size: scene.layout.size,
+  });
   try {
     const cues = loadCues(painter, prepared, { files, dest: scene.layout.designDest });
     if (!cues.ok) return cues;

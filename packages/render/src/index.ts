@@ -9,6 +9,15 @@ export { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 export type { SlotSchemaValidator } from './ports/slot-schema-validator.port.js';
 export type { StyleFiles, StyleSource } from './ports/style-source.port.js';
 export { createRenderer, type Renderer, type RendererDeps } from './create-renderer.js';
+export { createFontLibrary, type FontLibraryDeps } from './create-font-library.js';
+export type { FontLibrary } from './application/font-lookup.js';
+export type {
+  FontFamilyInfo,
+  FontRequest,
+  FontSource,
+  ResolvedFont,
+} from './domain/font-catalog.js';
+export type { FontCategory, FontScript } from './domain/font-library-index.js';
 export {
   createStyleRegistry,
   type StyleRegistry,

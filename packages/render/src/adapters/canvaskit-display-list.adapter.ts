@@ -5,6 +5,7 @@ import type { DisplayListPainter, PaintedList } from '../ports/display-list-pain
 import {
   buildDrawable,
   type Drawable,
+  type FontMatcher,
   type ItemContext,
 } from './canvaskit-display-items.adapter.js';
 import { beginLayer, readRegion, type CkStage } from './canvaskit-runtime.adapter.js';
@@ -22,10 +23,14 @@ function boundsOf(drawables: readonly Drawable[]): Rect | undefined {
 export function createCkDisplayListPainter(
   stage: CkStage,
   fonts: TypefaceFontProvider,
+  match?: FontMatcher,
 ): DisplayListPainter {
   return {
     paintDisplayList({ list, theme, images }): PaintedList {
-      const ctx: ItemContext = { stage, fonts, theme, images, missingImages: [] };
+      const ctx: ItemContext = {
+        ...{ stage, fonts, theme, images, missingImages: [] },
+        ...(match === undefined ? {} : { match }),
+      };
       const drawables = list.items.flatMap((item) => buildDrawable(ctx, item) ?? []);
       try {
         const bounds = boundsOf(drawables);

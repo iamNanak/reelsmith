@@ -1,7 +1,7 @@
 import type { Size } from '../domain/geometry.js';
 import { padAndClip } from '../domain/alpha-bounds.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
-import type { BundledFont } from '../ports/font-provider.port.js';
+import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
 import type { CueAnimation, LayerPainter } from '../ports/layer-painter.port.js';
 import { loadCkCue } from './canvaskit-cue.adapter.js';
 import { createCkDisplayListPainter } from './canvaskit-display-list.adapter.js';
@@ -16,15 +16,17 @@ import { createCkText } from './canvaskit-text.adapter.js';
  */
 export async function createCanvasKitPainter(options: {
   readonly fonts: readonly BundledFont[];
+  /** Style and library fonts, registered under their real family names. */
+  readonly faces?: readonly FontFace[];
   /** The output canvas, from `canvasSize()`. */
   readonly size: Size;
 }): Promise<LayerPainter & DisplayListPainter> {
   const { fonts, size } = options;
   const ck = await loadCanvasKit();
   const stage = createStage(ck, size);
-  const text = createCkText(stage, fonts);
+  const text = createCkText(stage, fonts, options.faces);
   const cues: CueAnimation[] = [];
-  const visuals = createCkDisplayListPainter(stage, text.fonts);
+  const visuals = createCkDisplayListPainter(stage, text.fonts, text.match);
   return {
     paintDisplayList: (paint) => visuals.paintDisplayList(paint),
     measurer: text.measurer,

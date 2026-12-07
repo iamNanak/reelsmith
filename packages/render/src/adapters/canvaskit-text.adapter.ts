@@ -1,7 +1,8 @@
 import type { Paragraph, Typeface, TypefaceFontProvider } from 'canvaskit-wasm';
 import type { CaptionPaint } from '../domain/caption-paint.js';
+import { nearestWeight } from '../domain/font-catalog.js';
 import { graphemes } from '../domain/scripts.js';
-import type { BundledFont } from '../ports/font-provider.port.js';
+import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
 import {
   beginLayer,
@@ -23,9 +24,20 @@ const NO_GLYPH = new Set(['\u200C', '\u200D', '\uFE0E', '\uFE0F']);
 const SPACE = /^\s$/u;
 const WIDE = 100_000;
 
+interface FontMatch {
+  readonly family: string;
+  readonly weight: number;
+}
+
 export interface CkText {
-  /** The bundled fonts, registered under BUNDLED_FAMILIES. */
+  /** The bundled fonts under BUNDLED_FAMILIES, and every named face under its own family. */
   readonly fonts: TypefaceFontProvider;
+  /**
+   * `family` (any case) as registered, at its registered weight nearest to `weight`, so
+   * CanvasKit draws that file rather than faking a weight it lacks. An unregistered family
+   * comes back as asked (it falls back to the bundled Noto chain).
+   */
+  readonly match: (family: string, weight: number) => FontMatch;
   readonly measurer: TextMeasurer;
   missingGlyphs(text: string): string[];
   paint(paint: CaptionPaint): Uint8Array;
@@ -86,7 +98,27 @@ function createMeasurer(stage: CkStage, provider: TypefaceFontProvider): TextMea
   };
 }
 
-export function createCkText(stage: CkStage, fonts: readonly BundledFont[]): CkText {
+/** Registers each named face under its family and returns how to match a request to them. */
+function registerFaces(provider: TypefaceFontProvider, faces: readonly FontFace[]) {
+  const families = new Map<string, { family: string; weights: number[] }>();
+  for (const face of faces) {
+    provider.registerFont(toArrayBuffer(face.bytes), face.family);
+    const key = face.family.toLowerCase();
+    const known = families.get(key) ?? { family: face.family, weights: [] };
+    families.set(key, { family: known.family, weights: [...known.weights, face.weight] });
+  }
+  return (family: string, weight: number): FontMatch => {
+    const known = families.get(family.toLowerCase());
+    if (known === undefined) return { family, weight };
+    return { family: known.family, weight: nearestWeight(known.weights, weight) };
+  };
+}
+
+export function createCkText(
+  stage: CkStage,
+  fonts: readonly BundledFont[],
+  faces: readonly FontFace[] = [],
+): CkText {
   const provider = stage.ck.TypefaceFontProvider.Make();
   const typefaces: Typeface[] = [];
   for (const font of fonts) {
@@ -94,8 +126,10 @@ export function createCkText(stage: CkStage, fonts: readonly BundledFont[]): CkT
     const face = stage.ck.Typeface.MakeTypefaceFromData(toArrayBuffer(font.bytes));
     if (face !== null) typefaces.push(face);
   }
+  const match = registerFaces(provider, faces);
   return {
     fonts: provider,
+    match,
     measurer: createMeasurer(stage, provider),
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
     paint(paint) {

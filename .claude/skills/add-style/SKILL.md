@@ -16,7 +16,9 @@ The designer rules (layer names, markers, safe zones, fonts) are in `docs/styles
    - `slots.schema.json`: JSON Schema 2020-12 of what the agent may fill. Set `title` (shown by
      `listStyles`). Every slot the engine plays carries `"x-reelsmith": { "binder": … }`.
    - `fonts/`: OFL fonts only, with `OFL.txt`; a font is used for the Lottie font whose `fName`
-     equals the file name without extension.
+     equals the file name without extension. Captions and data visuals can also name any family
+     in render's bundled library (`packages/render/assets/fonts/library/index.json`, OFL/Apache);
+     a style's own font of the same family wins. Lottie text still needs its file in `fonts/`.
    - `README.md` (what it looks like, every `slot:` and `color:` name, limits) and `preview.mp4`.
 2. **Pick a binder** that already exists (`anchored-text` today). If the style needs a new one,
    add a module in `packages/render/src/domain/` that implements `SlotBinder` (`binder.ts`), add

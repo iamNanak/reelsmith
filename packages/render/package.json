@@ -26,6 +26,7 @@
     "@napi-rs/canvas": "1.2.1",
     "@reelsmith/schema": "workspace:*",
     "ajv": "^8.20.0",
-    "canvaskit-wasm": "0.42.0"
+    "canvaskit-wasm": "0.42.0",
+    "zod": "^4.6.7"
   }
 }

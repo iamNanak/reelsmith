@@ -1,10 +1,18 @@
 import type { EngineError, Result } from '@reelsmith/schema';
+import type { FontLibraryIndex } from '../domain/font-library-index.js';
 
 /** Which script a bundled font covers; captions fall back through them in this order. */
 export type FontRole = 'latin' | 'devanagari' | 'emoji';
 
 export interface BundledFont {
   readonly role: FontRole;
+  readonly bytes: Uint8Array;
+}
+
+/** A font registered under its real family name; CanvasKit picks the weight from the file. */
+export interface FontFace {
+  readonly family: string;
+  readonly weight: number;
   readonly bytes: Uint8Array;
 }
 
@@ -17,4 +25,8 @@ export interface FontProvider {
   bundled(): Promise<Result<readonly BundledFont[], EngineError>>;
   /** `<stylesDir>/<id>/fonts/*.ttf|otf` by file name without extension; empty when none. */
   styleFonts(styleId: string): Promise<ReadonlyMap<string, Uint8Array>>;
+  /** The bundled library's `index.json`; FONT_INDEX_INVALID when unreadable or invalid. */
+  libraryIndex(): Promise<Result<FontLibraryIndex, EngineError>>;
+  /** One library file by its index path; FONT_MISSING when it cannot be read. */
+  libraryFont(file: string): Promise<Result<Uint8Array, EngineError>>;
 }

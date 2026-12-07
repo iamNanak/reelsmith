@@ -24,9 +24,17 @@ export interface Drawable {
   dispose(): void;
 }
 
+/** A requested family and weight → the registered family and the weight it has (CkText.match). */
+export type FontMatcher = (
+  family: string,
+  weight: number,
+) => { readonly family: string; readonly weight: number };
+
 export interface ItemContext {
   readonly stage: CkStage;
   readonly fonts: TypefaceFontProvider;
+  /** Without it the request goes to CanvasKit as is. */
+  readonly match?: FontMatcher;
   readonly theme: Theme;
   readonly images: ImageSource;
   /** Image refs the ImageSource did not know. */
@@ -131,11 +139,12 @@ function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined
   const rgba = resolveColor(item.color, ctx.theme.colors, item.opacity);
   if (rgba === undefined || item.text.length === 0) return undefined;
   const { ck } = ctx.stage;
+  const font = ctx.match?.(item.font.family, item.font.weight) ?? item.font;
   const textStyle = {
     color: ck.Color(rgba[0], rgba[1], rgba[2], rgba[3] / 255),
-    fontFamilies: [item.font.family, ...BUNDLED_FAMILIES],
+    fontFamilies: [font.family, ...BUNDLED_FAMILIES],
     fontSize: item.font.sizePx,
-    fontStyle: { weight: fontWeight(ctx, item.font.weight) },
+    fontStyle: { weight: fontWeight(ctx, font.weight) },
   };
   const builder = ck.ParagraphBuilder.MakeFromFontProvider(
     new ck.ParagraphStyle({ textStyle }),
