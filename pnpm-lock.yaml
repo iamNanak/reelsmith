@@ -244,6 +244,9 @@ importers:
 
   packages/encode:
     dependencies:
+      '@reelsmith/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@reelsmith/schema':
         specifier: workspace:*
         version: link:../schema

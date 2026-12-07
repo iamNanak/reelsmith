@@ -22,6 +22,5 @@ export type {
   RunOptions,
 } from './ports/process-runner.port.js';
 export type { OutputFs } from './ports/output-fs.port.js';
-// TEMPORARY until @reelsmith/platform lands; the lead swaps these for platform's adapters.
-export { createNodeProcessRunner } from './adapters/node-process-runner.adapter.js';
+/** OutputFs on platform's WorkFs (+ rename) for the mcp container. Runner: platform's. */
 export { createNodeOutputFs } from './adapters/node-output-fs.adapter.js';

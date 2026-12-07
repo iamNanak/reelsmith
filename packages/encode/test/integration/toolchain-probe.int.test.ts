@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-probe.adapter.js';
-import { createNodeProcessRunner } from '../../src/adapters/node-process-runner.adapter.js';
+import { createNodeProcessRunner } from '@reelsmith/platform';
 import { checkToolchain } from '../../src/application/check-toolchain.js';
 import { ffmpegPresent, ffmpegSync, makeTempDir, toolDeps } from './ffmpeg-env.js';
 

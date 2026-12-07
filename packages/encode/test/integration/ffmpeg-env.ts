@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { createNodeProcessRunner } from '../../src/adapters/node-process-runner.adapter.js';
+import { createNodeProcessRunner } from '@reelsmith/platform';
 import type { ToolDeps } from '../../src/application/run-tool.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 
