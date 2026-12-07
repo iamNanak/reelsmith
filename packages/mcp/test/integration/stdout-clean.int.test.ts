@@ -23,7 +23,17 @@ let home = '';
 beforeAll(async () => {
   // node + tsc's JS entry, not node_modules/.bin/tsc: that is a shell shim (tsc.cmd on Windows).
   const tsc = createRequire(join(repo, 'package.json')).resolve('typescript/bin/tsc');
-  for (const pkg of ['schema', 'platform', 'analyze', 'encode', 'render', 'mcp']) {
+  for (const pkg of [
+    'schema',
+    'platform',
+    'analyze',
+    'encode',
+    'render',
+    'viz',
+    'edit',
+    'clone',
+    'mcp',
+  ]) {
     const project = join(repo, 'packages', pkg, 'tsconfig.build.json');
     execFileSync(process.execPath, [tsc, '-p', project], {
       stdio: 'pipe',
