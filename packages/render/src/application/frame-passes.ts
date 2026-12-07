@@ -1,25 +1,32 @@
-import type { FrameRate } from '@reelsmith/schema';
-import { captionAt } from '../domain/caption-frame.js';
+import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
-import { captionPaintFor, type CaptionLook } from '../domain/caption-paint.js';
-import { cueAt, type ScheduledCue } from '../domain/cue-schedule.js';
+import type { CaptionLook } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
-import { hasTransparency } from '../domain/mask-check.js';
+import type { DisplayListPainter, ImageSource } from '../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import type { CueAnimation, LayerPainter } from '../ports/layer-painter.port.js';
-import type { RgbaRegion, Surface } from '../ports/surface.port.js';
+import type { LayerPainter } from '../ports/layer-painter.port.js';
+import type { Surface } from '../ports/surface.port.js';
+import type { VisualFrameFn } from '../ports/visual-frames.port.js';
+import type { CameraRig } from './camera-setup.js';
+import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
+import type { LayerPass } from './passes/layer-pass.js';
+import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
+import { VisualPass } from './passes/visual-pass.js';
+import type { ScheduledVisual } from './visual-setup.js';
 
-/** One cue ready to draw. */
-export interface PassCue {
-  readonly key: string;
-  readonly schedule: ScheduledCue;
-  readonly animation: CueAnimation;
+export type { PassCue } from './passes/overlay-passes.js';
+
+export interface PassVisuals {
+  readonly frames: VisualFrameFn;
+  readonly images: ImageSource;
+  readonly size: CanvasSize;
+  readonly scheduled: readonly ScheduledVisual[];
 }
 
 export interface PassInput {
   readonly surface: Surface;
-  readonly painter: LayerPainter;
+  readonly painter: LayerPainter & DisplayListPainter;
   readonly rate: FrameRate;
   readonly cues: readonly PassCue[];
   /** Pages and their layouts, index for index; empty for no caption pass. */
@@ -30,62 +37,71 @@ export interface PassInput {
   readonly look: CaptionLook;
   /** False skips the masked speaker pass for the whole render. */
   readonly maskReady: boolean;
+  /** Moves the footage and the speaker cut-out; absent keeps the frame still. */
+  readonly camera?: CameraRig;
+  /** Data visuals; absent draws none. */
+  readonly visuals?: PassVisuals;
 }
 
 export interface FramePasses {
-  /** Draws output frame `index` from its source frame: background → cue → speaker → captions. */
+  /**
+   * Draws output frame `index` from its source frame: footage → cue → visuals behind the
+   * speaker → speaker → captions → other visuals. The camera moves only footage and speaker.
+   */
   draw(frame: RgbaFrame, index: number): void;
   /** Frames where a mask was expected but the source frame had none. */
   readonly maskMisses: number;
+  /** Display-list image refs that could not be found. */
+  readonly missingImages: readonly string[];
 }
 
-function cuePass(input: PassInput) {
-  const groups = new Map<string, PassCue[]>();
-  for (const cue of input.cues)
-    groups.set(cue.schedule.slot, [...(groups.get(cue.schedule.slot) ?? []), cue]);
-  return (atMs: number) => {
-    for (const group of groups.values()) {
-      const active = cueAt(
-        group.map((cue) => cue.schedule),
-        atMs,
-      );
-      const cue = group.find((item) => item.schedule === active?.cue);
-      const region = active === undefined ? undefined : cue?.animation.paint(active.frame);
-      if (region !== undefined) input.surface.drawLayer(region);
-    }
-  };
-}
-
-function captionPass(input: PassInput) {
-  let last: { page: number; unit: unknown; region: RgbaRegion | undefined } | undefined;
-  return (atMs: number) => {
-    const state = captionAt(input.captions.pages, atMs);
-    const layout = state === undefined ? undefined : input.captions.layouts[state.pageIndex];
-    if (state === undefined || layout === undefined) return;
-    if (last?.page !== state.pageIndex || last.unit !== state.unit) {
-      const paint = captionPaintFor(layout, state.unit, input.look);
-      last = { page: state.pageIndex, unit: state.unit, region: input.painter.paintCaption(paint) };
-    }
-    // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
-    if (last.region !== undefined) input.surface.drawLayer(last.region);
-  };
+function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass } | undefined {
+  const { visuals } = input;
+  if (visuals === undefined || visuals.scheduled.length === 0) return undefined;
+  const make = (behind: boolean) =>
+    new VisualPass({
+      surface: input.surface,
+      painter: input.painter,
+      frames: visuals.frames,
+      images: visuals.images,
+      size: visuals.size,
+      visuals: visuals.scheduled.filter(
+        (item) => (item.visual.layout === 'behind-speaker') === behind,
+      ),
+    });
+  return { behind: make(true), front: make(false) };
 }
 
 export function createPasses(input: PassInput): FramePasses {
-  const drawCues = cuePass(input);
-  const drawCaptions = captionPass(input);
-  let maskMisses = 0;
+  const speaker = new SpeakerPass(input.surface, input.maskReady);
+  const visuals = visualPasses(input);
+  const { pages, layouts } = input.captions;
+  const passes: LayerPass[] = [
+    new FootagePass(input.surface),
+    new CuePass(input.surface, input.cues),
+    ...(visuals === undefined ? [] : [visuals.behind]),
+    speaker,
+    new CaptionPass({
+      surface: input.surface,
+      painter: input.painter,
+      pages,
+      layouts,
+      look: input.look,
+    }),
+    ...(visuals === undefined ? [] : [visuals.front]),
+  ];
   return {
     get maskMisses() {
-      return maskMisses;
+      return speaker.maskMisses;
+    },
+    get missingImages() {
+      if (visuals === undefined) return [];
+      return [...new Set([...visuals.behind.missingImages, ...visuals.front.missingImages])].sort();
     },
     draw(frame, index) {
       const atMs = frameStartMs(input.rate, index);
-      input.surface.drawFrame(frame);
-      drawCues(atMs);
-      if (input.maskReady && hasTransparency(frame.data)) input.surface.drawMasked(frame);
-      else if (input.maskReady) maskMisses += 1;
-      drawCaptions(atMs);
+      const ctx = { index, atMs, view: input.camera?.viewAt(atMs) };
+      for (const pass of passes) pass.render(frame, ctx);
     },
   };
 }

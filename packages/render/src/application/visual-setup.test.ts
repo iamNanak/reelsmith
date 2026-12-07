@@ -1,0 +1,62 @@
+import type { EditPlan, Visual } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { billboardExample } from '../../test/fixtures/billboard-example.js';
+import { setUpVisuals } from './visual-setup.js';
+
+const { plan, timeline } = billboardExample();
+const frames = () => ({ items: [] });
+
+function visual(id: string, startWord: number, overrides: Partial<Visual> = {}): Visual {
+  return {
+    id,
+    template: 'counter',
+    anchor: { startWord, endWord: startWord },
+    layout: 'lower-plate',
+    data: { value: 100 },
+    theme: 'style-default',
+    ...overrides,
+  };
+}
+
+const withVisuals = (visuals: Visual[]): EditPlan => ({ ...plan, visuals });
+
+describe('setUpVisuals', () => {
+  it('does nothing without visuals', () => {
+    expect(setUpVisuals(plan, timeline, frames)).toEqual({ visuals: [], issues: [] });
+  });
+
+  it('skips every visual with VISUALS_UNAVAILABLE when no engine is wired', () => {
+    const setup = setUpVisuals(withVisuals([visual('v1', 1)]), timeline, undefined);
+    expect(setup.visuals).toEqual([]);
+    expect(setup.issues.map((issue) => issue.code)).toEqual(['VISUALS_UNAVAILABLE']);
+  });
+
+  it('places each visual on its words, in output order, with the next one as its exit', () => {
+    const setup = setUpVisuals(
+      withVisuals([visual('late', 5), visual('early', 1)]),
+      timeline,
+      frames,
+    );
+    expect(setup.visuals.map((item) => [item.visual.id, item.window, item.exitByMs])).toEqual([
+      ['early', { startMs: 800, endMs: 1050 }, 1850],
+      ['late', { startMs: 1850, endMs: 2200 }, undefined],
+    ]);
+    expect(setup.visuals[0]?.words.map((word) => word.text)).toEqual(['tells']);
+    expect(setup.visuals[0]?.theme.colors.accent).toBe('#FFD600FF');
+  });
+
+  it('uses the default theme for an unknown one, with a warning', () => {
+    const setup = setUpVisuals(withVisuals([visual('v1', 1, { theme: 'neon' })]), timeline, frames);
+    expect(setup.visuals[0]?.theme.id).toBe('style-default');
+    expect(setup.issues).toMatchObject([
+      { severity: 'warning', code: 'VISUAL_THEME_UNKNOWN', path: 'visuals[0].theme' },
+    ]);
+  });
+
+  it('drops a visual whose words were all cut, with a warning', () => {
+    // Word 8 ("Um,") is inside the 2900–3450 cut.
+    const setup = setUpVisuals(withVisuals([visual('gone', 8)]), timeline, frames);
+    expect(setup.visuals).toEqual([]);
+    expect(setup.issues.map((issue) => issue.code)).toEqual(['VISUAL_WORDS_CUT']);
+  });
+});

@@ -1,6 +1,7 @@
 import type { CaptionLayout } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
-import { MIN_TEXT_PX, SAFE_BOX_9X16, type Rect } from './geometry.js';
+import { scaled, type FrameLayout } from './frame-layout.js';
+import type { Rect } from './geometry.js';
 
 /**
  * Turns a laid-out caption page into exact text positions and colours, so the painter only
@@ -20,17 +21,44 @@ export interface CaptionLook {
   readonly highlightColor: string;
 }
 
+/** A caption look in design pixels (the 9:16 design canvas); scaled per canvas. */
+export interface CaptionDesign {
+  readonly fontPx: number;
+  readonly lineHeight: number;
+  /** From the bottom of the safe box up to the bottom edge of the last line. */
+  readonly bottomInsetPx: number;
+  readonly padPx: number;
+  readonly textColor: string;
+  readonly highlightColor: string;
+}
+
 /** Phase 1 caption look until styles carry their own (white, yellow highlight). */
-export const DEFAULT_CAPTION_LOOK: CaptionLook = {
+export const DEFAULT_CAPTION_DESIGN: CaptionDesign = {
   fontPx: 88,
-  minFontPx: MIN_TEXT_PX,
   lineHeight: 1.3,
-  bottomY: 1480,
-  safeBox: SAFE_BOX_9X16,
+  bottomInsetPx: 56,
   padPx: 24,
   textColor: '#FFFFFF',
   highlightColor: '#FFD600',
 };
+
+/** The caption look on one canvas: sizes scale with it, text never below its minimum. */
+export function captionLookFor(
+  layout: FrameLayout,
+  design: CaptionDesign = DEFAULT_CAPTION_DESIGN,
+): CaptionLook {
+  const { safeBox } = layout;
+  return {
+    fontPx: Math.max(layout.minTextPx, scaled(layout, design.fontPx)),
+    minFontPx: layout.minTextPx,
+    lineHeight: design.lineHeight,
+    bottomY: safeBox.y + safeBox.height - scaled(layout, design.bottomInsetPx),
+    safeBox,
+    padPx: scaled(layout, design.padPx),
+    textColor: design.textColor,
+    highlightColor: design.highlightColor,
+  };
+}
 
 /** One piece of caption text at its top-left corner, in frame pixels. */
 interface TextRun {

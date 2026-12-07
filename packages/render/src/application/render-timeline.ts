@@ -1,4 +1,5 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import type { Size } from '../domain/geometry.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import type { FramePasses } from './frame-passes.js';
@@ -71,6 +72,17 @@ function sourceShort(written: number, expected: number): EngineError {
   );
 }
 
+/** encode must deliver frames at the canvas being rendered; anything else is a wiring error. */
+function sizeMismatch(frame: Size, surface: Size): EngineError {
+  const got = `${String(frame.width)}×${String(frame.height)}`;
+  const want = `${String(surface.width)}×${String(surface.height)}`;
+  return engineError(
+    'SOURCE_SIZE_MISMATCH',
+    `The source frames are ${got}, but the canvas being rendered is ${want}.`,
+    'Open the source frames for the same canvas the render names.',
+  );
+}
+
 /** Pads a source that ended exactly one frame early (rounding) by repeating the last frame. */
 async function finish(run: TimelineRun, written: number, last: Uint8Array | undefined) {
   const missing = run.frameCount - written;
@@ -92,6 +104,9 @@ export async function renderTimeline(run: TimelineRun): Promise<Result<number, E
   for await (const frame of run.source.frames()) {
     if (written >= run.frameCount) break;
     if (run.signal?.aborted === true) return err(ABORTED);
+    if (frame.width !== run.surface.width || frame.height !== run.surface.height) {
+      return err(sizeMismatch(frame, run.surface));
+    }
     run.passes.draw(frame, written);
     // A fresh buffer each frame: the sink may still hold the previous one.
     last = new Uint8Array(bytes);

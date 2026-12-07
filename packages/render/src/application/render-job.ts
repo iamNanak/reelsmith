@@ -3,6 +3,7 @@ import {
   hasErrors,
   ok,
   type Analysis,
+  type Canvas,
   type EditPlan,
   type EngineError,
   type PlanIssue,
@@ -10,10 +11,10 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { captionEvents } from '../domain/caption-frame.js';
-import type { CaptionLook } from '../domain/caption-paint.js';
 import { cueEvents } from '../domain/cue-schedule.js';
 import { frameStartMs } from '../domain/frame-clock.js';
-import { CANVAS_9X16, type Size } from '../domain/geometry.js';
+import type { Size } from '../domain/geometry.js';
+import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
@@ -21,25 +22,36 @@ import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
+import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
 import { layoutCaptions, loadCues } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
 
-export interface RenderDeps {
+interface PainterOptions {
+  readonly fonts: readonly BundledFont[];
+  /** The output canvas, from `canvasSize()`. */
+  readonly size: Size;
+}
+
+export interface RenderDeps extends SceneDeps {
   readonly styles: StyleSource;
   readonly validateStyleSlots: ValidateStyleSlots;
   readonly fonts: FontProvider;
-  readonly createPainter: (fonts: readonly BundledFont[]) => Promise<LayerPainter>;
+  readonly createPainter: (options: PainterOptions) => Promise<LayerPainter & DisplayListPainter>;
   readonly createSurface: (size: Size) => Surface;
-  readonly look: CaptionLook;
   readonly now: () => number;
 }
 
 export interface RenderRequest {
   readonly plan: EditPlan;
   readonly analysis: Analysis;
+  /** Frames from encode, already at this canvas's size. */
   readonly source: FrameSource;
   readonly sink: FrameSink;
+  /** Which of the plan's canvases to render; the plan's first when absent. */
+  readonly canvas?: Canvas;
+  /** analyze's face-track.json, for camera moves aimed at the face. */
+  readonly faceTrackPath?: string;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -65,25 +77,28 @@ async function prepare(deps: RenderDeps, req: RenderRequest) {
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
-  prepared: PreparedRender,
+  context: { prepared: PreparedRender; scene: RenderScene },
 ): Promise<Result<Drawn, EngineError>> {
+  const { prepared, scene } = context;
   const bundled = await deps.fonts.bundled();
   if (!bundled.ok) return bundled;
   const files = { bundled: bundled.value, style: await deps.fonts.styleFonts(req.plan.style.id) };
-  const painter = await deps.createPainter(bundled.value);
+  const painter = await deps.createPainter({ fonts: bundled.value, size: scene.layout.size });
   try {
-    const cues = loadCues(painter, prepared, files);
+    const cues = loadCues(painter, prepared, { files, dest: scene.layout.designDest });
     if (!cues.ok) return cues;
-    const captions = layoutCaptions(painter, prepared, deps.look);
-    const surface = deps.createSurface(CANVAS_9X16);
+    const captions = layoutCaptions(painter, prepared, scene.look);
+    const surface = deps.createSurface(scene.layout.size);
     const passes = createPasses({
       surface,
       painter,
       rate: req.source.frameRate,
       cues: cues.value,
       captions: { pages: prepared.captionPages, layouts: captions.layouts },
-      look: deps.look,
+      look: scene.look,
       maskReady: prepared.maskReady,
+      camera: scene.camera,
+      ...(scene.visuals === undefined ? {} : { visuals: scene.visuals }),
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
     const frames = await renderTimeline(run);
@@ -93,22 +108,33 @@ async function draw(
   }
 }
 
-function maskMissIssue(misses: number): PlanIssue[] {
-  if (misses === 0) return [];
-  return [
-    {
-      severity: 'warning',
-      code: 'MASK_UNAVAILABLE',
-      path: '',
-      message: `${String(misses)} frames had no person mask, so the cue covers the speaker there.`,
-    },
-  ];
+function warning(code: string, message: string): PlanIssue {
+  return { severity: 'warning', code, path: '', message };
 }
 
-function buildReport(
-  req: RenderRequest,
-  context: { prepared: PreparedRender; drawn: Drawn; outputPath: string; renderMs: number },
-): RenderReport {
+function passIssues(passes: FramePasses): PlanIssue[] {
+  const issues: PlanIssue[] = [];
+  const misses = passes.maskMisses;
+  if (misses > 0) {
+    const message = `${String(misses)} frames had no person mask, so the cue covers the speaker there.`;
+    issues.push(warning('MASK_UNAVAILABLE', message));
+  }
+  if (passes.missingImages.length > 0) {
+    const message = `Visual images not found, so they were skipped: ${passes.missingImages.join(', ')}.`;
+    issues.push(warning('VISUAL_IMAGE_MISSING', message));
+  }
+  return issues;
+}
+
+interface ReportContext {
+  readonly prepared: PreparedRender;
+  readonly scene: RenderScene;
+  readonly drawn: Drawn;
+  readonly outputPath: string;
+  readonly renderMs: number;
+}
+
+function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
   const { prepared, drawn } = context;
   const rate = req.source.frameRate;
   return {
@@ -120,7 +146,12 @@ function buildReport(
     captionEvents: captionEvents(prepared.captionUnits, rate),
     cueEvents: cueEvents(prepared.cues.map((cue) => cue.schedule)),
     stageMs: { render: context.renderMs },
-    issues: [...prepared.issues, ...drawn.issues, ...maskMissIssue(drawn.passes.maskMisses)],
+    issues: [
+      ...prepared.issues,
+      ...context.scene.issues,
+      ...drawn.issues,
+      ...passIssues(drawn.passes),
+    ],
   };
 }
 
@@ -130,14 +161,17 @@ async function run(
 ): Promise<Result<RenderReport, EngineError>> {
   const startedAt = deps.now();
   if (req.signal?.aborted === true) return err(ABORTED);
+  const canvas = chooseCanvas(req);
+  if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
-  const drawn = await draw(deps, req, prepared.value);
+  const scene = await setUpScene(deps, { ...req, canvas: canvas.value }, prepared.value);
+  const drawn = await draw(deps, req, { prepared: prepared.value, scene });
   if (!drawn.ok) return drawn;
   const renderMs = Math.max(0, deps.now() - startedAt);
   const closed = await req.sink.close();
   if (!closed.ok) return closed;
-  const context = { prepared: prepared.value, drawn: drawn.value, renderMs };
+  const context = { prepared: prepared.value, scene, drawn: drawn.value, renderMs };
   return ok(buildReport(req, { ...context, outputPath: closed.value.outputPath }));
 }
 

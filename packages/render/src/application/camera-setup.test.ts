@@ -1,0 +1,95 @@
+import { engineError, err, ok, type CameraMove, type EditPlan } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { billboardExample } from '../../test/fixtures/billboard-example.js';
+import type { FaceTrackSource } from '../ports/face-track-source.port.js';
+import { setUpCamera } from './camera-setup.js';
+
+const { plan, analysis, timeline } = billboardExample();
+const FRAME = { width: 1080, height: 1920 };
+
+function moveTo(target: CameraMove['target']): EditPlan {
+  const move: CameraMove = {
+    id: 'm1',
+    range: { startMs: 1000, endMs: 2000 },
+    kind: 'punch-in',
+    target,
+    scale: 1.5,
+  };
+  return { ...plan, camera: { moves: [move] } };
+}
+
+function tracks(value: unknown): FaceTrackSource & { reads: string[] } {
+  const reads: string[] = [];
+  return {
+    reads,
+    read(path) {
+      reads.push(path);
+      return Promise.resolve(
+        value === undefined ? err(engineError('FACE_TRACK_UNREADABLE', 'gone')) : ok(value),
+      );
+    },
+  };
+}
+
+const FACE_LEFT = {
+  version: 1,
+  samples: [0, 1000, 2000].map((atMs) => ({ atMs, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.1 } })),
+};
+
+async function setup(target: CameraMove['target'], source: FaceTrackSource, path?: string) {
+  return setUpCamera({
+    plan: moveTo(target),
+    analysis,
+    timeline,
+    frame: FRAME,
+    faceTracks: source,
+    ...(path === undefined ? {} : { faceTrackPath: path }),
+  });
+}
+
+describe('setUpCamera', () => {
+  it('has no view without camera moves', async () => {
+    const camera = await setUpCamera({
+      plan,
+      analysis,
+      timeline,
+      frame: FRAME,
+      faceTracks: tracks(undefined),
+    });
+    expect(camera.rig.viewAt(1500)).toBeUndefined();
+    expect(camera.issues).toEqual([]);
+  });
+
+  it('aims a face move at the smoothed face track', async () => {
+    const source = tracks(FACE_LEFT);
+    const camera = await setup('face', source, '/w/a/face-track.json');
+    expect(source.reads).toEqual(['/w/a/face-track.json']);
+    expect(camera.issues).toEqual([]);
+    // Face centre (0.2, 0.15) of a 1080×1920 source → (216, 288); clamped to the top-left.
+    expect(camera.rig.viewAt(1500)).toEqual({ x: 0, y: 0, width: 720, height: 1280 });
+    expect(camera.rig.viewAt(2500)).toBeUndefined();
+  });
+
+  it('falls back to the frame centre with FACE_TRACK_MISSING when there is no track', async () => {
+    const camera = await setup('face', tracks(undefined));
+    expect(camera.rig.viewAt(1500)).toEqual({ x: 180, y: 320, width: 720, height: 1280 });
+    expect(camera.issues.map((issue) => [issue.severity, issue.code])).toEqual([
+      ['warning', 'FACE_TRACK_MISSING'],
+    ]);
+  });
+
+  it('warns on an unreadable or invalid track, or one that never saw a face', async () => {
+    for (const value of [undefined, { version: 9 }, { version: 1, samples: [{ atMs: 0 }] }]) {
+      const camera = await setup('face', tracks(value), '/f.json');
+      expect(camera.issues.map((issue) => issue.code)).toEqual(['FACE_TRACK_MISSING']);
+      expect(camera.rig.viewAt(1500)?.x).toBe(180);
+    }
+  });
+
+  it('never reads the track for a fixed target', async () => {
+    const source = tracks(FACE_LEFT);
+    const camera = await setup({ x: 1, y: 1 }, source, '/f.json');
+    expect(source.reads).toEqual([]);
+    expect(camera.rig.viewAt(1000)).toEqual({ x: 360, y: 640, width: 720, height: 1280 });
+  });
+});

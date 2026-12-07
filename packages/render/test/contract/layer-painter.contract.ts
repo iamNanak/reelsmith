@@ -18,6 +18,9 @@ export function fixtureCueLottie(hero = 'store'): unknown {
   return filled.value;
 }
 
+/** The whole 9:16 design frame: where a cue plays on its own canvas. */
+export const FULL_FRAME = { x: 0, y: 0, width: 1080, height: 1920 };
+
 const CAPTION: CaptionPaint = {
   box: { x: 106, y: 1196, width: 868, height: 308 },
   fontPx: 88,
@@ -66,12 +69,20 @@ function textCases(create: () => Promise<LayerPainter>) {
 
 function cueCases(create: () => Promise<LayerPainter>) {
   it('rejects a template the player cannot read with TEMPLATE_INVALID', async () => {
-    const result = (await create()).loadCue({ lottie: { nm: 'broken' }, fonts: {} });
+    const result = (await create()).loadCue({
+      lottie: { nm: 'broken' },
+      fonts: {},
+      dest: FULL_FRAME,
+    });
     expect(result.ok ? undefined : result.error.code).toBe('TEMPLATE_INVALID');
   });
 
   it('paints a cue as a region that follows the animation', async () => {
-    const cue = (await create()).loadCue({ lottie: fixtureCueLottie(), fonts: {} });
+    const cue = (await create()).loadCue({
+      lottie: fixtureCueLottie(),
+      fonts: {},
+      dest: FULL_FRAME,
+    });
     if (!cue.ok) throw new Error(cue.error.message);
     const held = cue.value.paint(30);
     expectWellFormed(held);

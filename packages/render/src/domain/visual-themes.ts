@@ -1,0 +1,49 @@
+/**
+ * Theme palettes for data visuals: each token as `#rrggbbaa`. A plan names a theme on each
+ * visual (`style-default` unless set); an unknown name falls back to the default with a warning.
+ */
+export interface ThemePalette {
+  readonly id: string;
+  readonly colors: {
+    readonly accent: string;
+    readonly neutral: string;
+    readonly text: string;
+    readonly background: string;
+  };
+}
+
+/** Matches the default caption look (white text, yellow highlight). */
+const STYLE_DEFAULT: ThemePalette = {
+  id: 'style-default',
+  colors: {
+    accent: '#FFD600FF',
+    neutral: '#8A8F98FF',
+    text: '#FFFFFFFF',
+    background: '#000000B3',
+  },
+};
+
+const LIGHT: ThemePalette = {
+  id: 'light',
+  colors: {
+    accent: '#1F6FEBFF',
+    neutral: '#6E7781FF',
+    text: '#111111FF',
+    background: '#FFFFFFE6',
+  },
+};
+
+const PALETTES: readonly ThemePalette[] = [STYLE_DEFAULT, LIGHT];
+
+export function themeIds(): string[] {
+  return PALETTES.map((palette) => palette.id);
+}
+
+/** The palette for `id`, or undefined when no theme has that name. */
+export function findTheme(id: string): ThemePalette | undefined {
+  return PALETTES.find((palette) => palette.id === id);
+}
+
+export function defaultTheme(): ThemePalette {
+  return STYLE_DEFAULT;
+}

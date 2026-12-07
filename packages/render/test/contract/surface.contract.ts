@@ -96,9 +96,42 @@ function layerCases(create: (size: Size) => Surface) {
   });
 }
 
+/** Left half red, right half blue; alpha 255 on the left, 0 on the right. */
+function halves(): RgbaFrame {
+  const data = new Uint8Array(SIZE.width * SIZE.height * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    const left = (i / 4) % SIZE.width < SIZE.width / 2;
+    data.set(left ? [255, 0, 0, 255] : [0, 0, 255, 0], i);
+  }
+  return { width: SIZE.width, height: SIZE.height, data };
+}
+
+function cameraCases(create: (size: Size) => Surface) {
+  it('draws only the camera view, scaled to fill the surface', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(halves(), { x: 8, y: 0, width: 8, height: 8 });
+    expect(pixelAt(surface, 1, 1)).toEqual([0, 0, 255, 255]);
+    expect(pixelAt(surface, 14, 6)).toEqual([0, 0, 255, 255]);
+    surface.drawFrame(halves(), { x: 0, y: 0, width: 8, height: 4 });
+    expect(pixelAt(surface, 13, 6)).toEqual([255, 0, 0, 255]);
+  });
+
+  it('moves the masked cut-out with the same view', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(frame([0, 255, 0, 255]));
+    surface.drawMasked(halves(), { x: 0, y: 0, width: 8, height: 4 });
+    // The view holds only the masked (red) half, so it now covers the whole surface.
+    expect(pixelAt(surface, 13, 6)).toEqual([255, 0, 0, 255]);
+    surface.drawFrame(frame([0, 255, 0, 255]));
+    surface.drawMasked(halves(), { x: 8, y: 0, width: 8, height: 8 });
+    expect(pixelAt(surface, 2, 2)).toEqual([0, 255, 0, 255]);
+  });
+}
+
 export function surfaceContract(name: string, create: (size: Size) => Surface) {
   describe(`Surface contract: ${name}`, () => {
     drawingCases(create);
     layerCases(create);
+    cameraCases(create);
   });
 }

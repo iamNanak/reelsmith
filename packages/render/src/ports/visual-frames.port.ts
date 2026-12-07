@@ -1,0 +1,112 @@
+import type { CanvasSize, TimeRange, TimelineWord, Visual } from '@reelsmith/schema';
+
+/**
+ * The viz → render handoff from decision 0007. @reelsmith/viz turns a Visual, a theme and the
+ * output time into a display list for one frame; render only paints it. Until viz exports
+ * these types, render codes against this local port of the same shape, and the composition
+ * root passes viz's frame function in as `VisualFrameFn`.
+ */
+
+/** Colours a style themes; viz names them, render resolves them. */
+export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background';
+
+/** A theme token or a literal `#rrggbbaa` (`#rrggbb` is read as opaque). */
+export type DisplayColor = ThemeToken | `#${string}`;
+
+/** Every item may fade: 0–1, multiplied into its paint alpha (default 1). */
+interface Fades {
+  readonly opacity?: number;
+}
+
+export interface DisplayRect extends Fades {
+  readonly kind: 'rect';
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly fill: DisplayColor;
+  /** Corner radius in px. */
+  readonly radius?: number;
+}
+
+export interface DisplayStroke {
+  readonly color: DisplayColor;
+  readonly widthPx: number;
+  readonly cap?: 'butt' | 'round' | 'square';
+}
+
+export interface DisplayPath extends Fades {
+  readonly kind: 'path';
+  /** SVG path data, in canvas pixels. */
+  readonly d: string;
+  readonly fill?: DisplayColor;
+  readonly stroke?: DisplayStroke;
+  /** Draw only this part of the path, as fractions of its length (a line drawing itself on). */
+  readonly trim?: { readonly start: number; readonly end: number };
+}
+
+export interface DisplayFont {
+  readonly family: string;
+  readonly weight: number;
+  readonly sizePx: number;
+}
+
+export interface DisplayText extends Fades {
+  readonly kind: 'text';
+  readonly text: string;
+  /** The anchor point `align` refers to. */
+  readonly x: number;
+  /** The top of the line box. */
+  readonly y: number;
+  readonly font: DisplayFont;
+  readonly align: 'left' | 'center' | 'right';
+  readonly color: DisplayColor;
+}
+
+export interface DisplayImage extends Fades {
+  readonly kind: 'image';
+  /** Looked up through the render's ImageSource. */
+  readonly ref: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;
+
+/** One frame of one visual, painted in order. No items: nothing shows this frame. */
+export interface DisplayList {
+  readonly items: readonly DisplayItem[];
+}
+
+export interface ThemeFont {
+  readonly family: string;
+  readonly weight: number;
+}
+
+/** A resolved theme: every token as `#rrggbbaa`. */
+export interface Theme {
+  readonly id: string;
+  readonly colors: Readonly<Record<ThemeToken, string>>;
+  /** Fonts viz should ask for; viz has its own defaults when absent. */
+  readonly fonts?: { readonly display?: ThemeFont; readonly body?: ThemeFont };
+}
+
+export interface VisualFrameRequest {
+  readonly visual: Visual;
+  readonly theme: Theme;
+  /** The output canvas, from `canvasSize()`; display lists are in its pixels. */
+  readonly size: CanvasSize;
+  /** Output time of this frame, ms from the start of the reel. */
+  readonly atMs: number;
+  /** The visual's anchored words in output time (`resolveAnchor`). */
+  readonly window: TimeRange;
+  /** The kept timeline words inside the anchor. */
+  readonly words?: readonly TimelineWord[];
+  /** Output ms the visual must be gone by: the next visual's window start. */
+  readonly exitByMs?: number;
+}
+
+/** viz's pure frame function. */
+export type VisualFrameFn = (request: VisualFrameRequest) => DisplayList;

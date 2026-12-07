@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CaptionLayout } from './caption-layout.js';
-import { captionPaintFor, DEFAULT_CAPTION_LOOK } from './caption-paint.js';
+import { canvasSize } from '@reelsmith/schema';
+import { captionLookFor, captionPaintFor } from './caption-paint.js';
+import { frameLayout } from './frame-layout.js';
 import type { CaptionUnit } from './caption-units.js';
+
+const NINE_SIXTEEN = canvasSize('9:16');
+const DEFAULT_CAPTION_LOOK = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN));
 
 function unit(text: string, emphasis = false): CaptionUnit {
   return { words: [0], text, emphasis, startMs: 0, endMs: 1, highlightEndMs: 1 };

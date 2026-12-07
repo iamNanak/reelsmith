@@ -1,7 +1,7 @@
 import { engineError, type EngineError } from '@reelsmith/schema';
 import { findTemplateSlots } from './lottie-layers.js';
 import { readCueMarkers } from './lottie-markers.js';
-import type { BinderConfig } from './slot-binders.js';
+import type { BinderConfig } from './binder.js';
 
 /**
  * Checks that a template can play every binder its slot schema declares: the template is a

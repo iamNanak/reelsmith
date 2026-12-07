@@ -13,7 +13,8 @@ import {
 /**
  * A Lottie cue played with Skottie. Its bounding box is found once at load, on a quarter-size
  * probe render of every whole frame, so each output frame moves only that box (the tuned
- * hybrid in 0006) instead of a full 1080×1920 layer.
+ * hybrid in 0006) instead of a full-frame layer. The cue is drawn into `template.dest`, where
+ * the design frame lands on this canvas.
  */
 const PROBE_SCALE = 4;
 /** Covers anti-aliasing and the detail lost at quarter size. */
@@ -25,19 +26,25 @@ function render(anim: ManagedSkottieAnimation, stage: CkStage, dest: Rect): void
   anim.render(canvas, stage.ck.XYWHRect(dest.x, dest.y, dest.width, dest.height));
 }
 
-function probeBounds(anim: ManagedSkottieAnimation, stage: CkStage): Rect | undefined {
+function probeBounds(anim: ManagedSkottieAnimation, stage: CkStage, dest: Rect): Rect | undefined {
   const probe = {
     x: 0,
     y: 0,
     width: Math.ceil(stage.size.width / PROBE_SCALE),
     height: Math.ceil(stage.size.height / PROBE_SCALE),
   };
+  const probeDest = {
+    x: dest.x / PROBE_SCALE,
+    y: dest.y / PROBE_SCALE,
+    width: dest.width / PROBE_SCALE,
+    height: dest.height / PROBE_SCALE,
+  };
   const frames = Math.ceil(anim.duration() * anim.fps());
   let bounds: Rect | undefined;
   for (let frame = 0; frame <= frames; frame += 1) {
     const canvas = beginLayer(stage, probe);
     anim.seekFrame(frame);
-    render(anim, stage, probe);
+    render(anim, stage, probeDest);
     canvas.restore();
     bounds = unionRect(bounds, alphaBounds(readRegion(stage, canvas, probe), probe));
   }
@@ -59,7 +66,8 @@ function invalid(): EngineError {
   );
 }
 
-function cueFrom(anim: ManagedSkottieAnimation, stage: CkStage, box: Rect | undefined) {
+function cueFrom(anim: ManagedSkottieAnimation, stage: CkStage, place: { box?: Rect; dest: Rect }) {
+  const { box, dest } = place;
   let last: { frame: number; region: { box: Rect; data: Uint8Array } } | undefined;
   return {
     paint(frame: number) {
@@ -67,7 +75,7 @@ function cueFrom(anim: ManagedSkottieAnimation, stage: CkStage, box: Rect | unde
       if (last?.frame === frame) return last.region;
       const canvas = beginLayer(stage, box);
       anim.seekFrame(frame);
-      render(anim, stage, { x: 0, y: 0, ...stage.size });
+      render(anim, stage, dest);
       canvas.restore();
       last = { frame, region: { box, data: readRegion(stage, canvas, box) } };
       return last.region;
@@ -87,5 +95,12 @@ export function loadCkCue(
   const anim = stage.ck.MakeManagedAnimation(JSON.stringify(template.lottie), assets);
   // The typings say non-null, but CanvasKit returns null for JSON Skottie cannot parse.
   if ((anim as ManagedSkottieAnimation | null) === null) return err(invalid());
-  return ok(cueFrom(anim, stage, probeBounds(anim, stage)));
+  const box = probeBounds(anim, stage, template.dest);
+  return ok(
+    cueFrom(
+      anim,
+      stage,
+      box === undefined ? { dest: template.dest } : { box, dest: template.dest },
+    ),
+  );
 }

@@ -1,5 +1,5 @@
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
-import type { Size } from '../domain/geometry.js';
+import type { Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../ports/surface.port.js';
 
@@ -62,18 +62,60 @@ function opaqueCopy(frame: RgbaFrame, scratch: Uint8ClampedArray): ImageData {
   return new ImageData(scratch, frame.width, frame.height);
 }
 
-function drawMaskedWith(ctx: SKRSContext2D, speaker: Canvas, frame: RgbaFrame): void {
+/** Draws `image` whole, or only its `view` rect scaled up to fill the surface (the camera). */
+function drawThrough(ctx: SKRSContext2D, image: Canvas, view: Rect | undefined): void {
+  if (view === undefined) {
+    ctx.drawImage(image, 0, 0);
+    return;
+  }
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const { width, height } = image;
+  ctx.drawImage(image, view.x, view.y, view.width, view.height, 0, 0, width, height);
+  ctx.restore();
+}
+
+function drawMaskedWith(ctx: SKRSContext2D, speaker: Canvas, input: MaskedDraw): void {
   // The frame's alpha is the person mask: the upload keeps only the person, then it is
   // blended source-over onto the background and cue.
+  const { frame, view } = input;
   speaker.getContext('2d').putImageData(new ImageData(clamped(frame.data), frame.width), 0, 0);
-  ctx.drawImage(speaker, 0, 0);
+  drawThrough(ctx, speaker, view);
+}
+
+interface MaskedDraw {
+  readonly frame: RgbaFrame;
+  readonly view: Rect | undefined;
+}
+
+interface Footage {
+  readonly ctx: SKRSContext2D;
+  /** Holds the opaque frame when a camera view must scale it. */
+  readonly scratch: Canvas;
+  readonly opaque: Uint8ClampedArray;
+}
+
+function drawFootage(target: Footage, frame: RgbaFrame, view: Rect | undefined): void {
+  const image = opaqueCopy(frame, target.opaque);
+  // Without a camera the frame is put straight in: the exact bytes, no resampling.
+  if (view === undefined) {
+    target.ctx.putImageData(image, 0, 0);
+    return;
+  }
+  target.scratch.getContext('2d').putImageData(image, 0, 0);
+  drawThrough(target.ctx, target.scratch, view);
 }
 
 export function createNapiSurface(size: Size): Surface {
   const canvas = createCanvas(size.width, size.height);
   const ctx = canvas.getContext('2d');
   const speaker = createCanvas(size.width, size.height);
-  const opaque = new Uint8ClampedArray(size.width * size.height * 4);
+  const footage: Footage = {
+    ctx,
+    scratch: createCanvas(size.width, size.height),
+    opaque: new Uint8ClampedArray(size.width * size.height * 4),
+  };
   const layerCanvas = createLayerCache();
   return {
     width: size.width,
@@ -82,13 +124,13 @@ export function createNapiSurface(size: Size): Surface {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, size.width, size.height);
     },
-    drawFrame(frame) {
+    drawFrame(frame, view) {
       checkFrame(frame, size);
-      ctx.putImageData(opaqueCopy(frame, opaque), 0, 0);
+      drawFootage(footage, frame, view);
     },
-    drawMasked(frame) {
+    drawMasked(frame, view) {
       checkFrame(frame, size);
-      drawMaskedWith(ctx, speaker, frame);
+      drawMaskedWith(ctx, speaker, { frame, view });
     },
     drawLayer(layer) {
       checkRegion(layer, size);

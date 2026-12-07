@@ -1,26 +1,33 @@
+import { canvasSize, type Visual } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { syntheticSource } from '../../test/fakes/fake-frames.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
-import { DEFAULT_CAPTION_LOOK } from '../domain/caption-paint.js';
+import { captionLookFor } from '../domain/caption-paint.js';
+import { frameLayout } from '../domain/frame-layout.js';
+import { defaultTheme } from '../domain/visual-themes.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import { createPasses } from './frame-passes.js';
+import type { VisualFrameRequest } from '../ports/visual-frames.port.js';
+import { createPasses, type PassInput } from './frame-passes.js';
+import type { ScheduledVisual } from './visual-setup.js';
 
 async function firstFrame(mask: boolean): Promise<RgbaFrame> {
   for await (const frame of syntheticSource({ frameCount: 1, mask }).frames()) return frame;
   throw new Error('no frame');
 }
 
-function passes(maskReady: boolean) {
+function passes(maskReady: boolean, extra: Partial<PassInput> = {}) {
   const surface = createFakeSurface({ width: 1080, height: 1920 });
   const draw = createPasses({
+    ...extra,
     surface,
     painter: createFakePainter(),
     rate: { num: 30, den: 1 },
     cues: [],
     captions: { pages: [], layouts: [] },
-    look: DEFAULT_CAPTION_LOOK,
+    look: captionLookFor(frameLayout(canvasSize('9:16'), canvasSize('9:16'))),
     maskReady,
+    ...extra,
   });
   return { surface, draw };
 }
@@ -44,5 +51,65 @@ describe('createPasses', () => {
     draw.draw(await firstFrame(false), 0);
     expect(surface.calls).toEqual(['frame']);
     expect(draw.maskMisses).toBe(1);
+  });
+});
+
+function scheduled(id: string, layout: Visual['layout']): ScheduledVisual {
+  const visual: Visual = {
+    id,
+    template: 'counter',
+    anchor: { startWord: 0, endWord: 0 },
+    layout,
+    data: {},
+    theme: 'style-default',
+  };
+  return { visual, theme: defaultTheme(), window: { startMs: 0, endMs: 1000 }, words: [] };
+}
+
+describe('createPasses with a camera and visuals', () => {
+  it('moves only the footage and the speaker with the camera', async () => {
+    const view = { x: 100, y: 200, width: 540, height: 960 };
+    const { surface, draw } = passes(true, { camera: { viewAt: () => view } });
+    draw.draw(await firstFrame(true), 0);
+    expect(surface.calls).toEqual(['frame+camera', 'masked+camera']);
+  });
+
+  it('draws behind-speaker visuals under the speaker and the rest on top', async () => {
+    const asked: VisualFrameRequest[] = [];
+    const frames = (request: VisualFrameRequest) => {
+      asked.push(request);
+      return {
+        items: [
+          { kind: 'rect' as const, x: 10, y: 10, width: 20, height: 20, fill: 'accent' as const },
+        ],
+      };
+    };
+    const visuals = {
+      frames,
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('behind', 'behind-speaker'), scheduled('plate', 'lower-plate')],
+    };
+    const { surface, draw } = passes(true, { visuals });
+    draw.draw(await firstFrame(true), 3);
+    expect(surface.calls).toEqual(['frame', 'layer', 'masked', 'layer']);
+    expect(asked.map((request) => [request.visual.id, request.atMs])).toEqual([
+      ['behind', 100],
+      ['plate', 100],
+    ]);
+  });
+
+  it('reports display-list images it could not find', async () => {
+    const visuals = {
+      frames: () => ({
+        items: [{ kind: 'image' as const, ref: 'flag:in', x: 0, y: 0, width: 9, height: 9 }],
+      }),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('v', 'full-screen')],
+    };
+    const { draw } = passes(false, { visuals });
+    draw.draw(await firstFrame(true), 0);
+    expect(draw.missingImages).toEqual(['flag:in']);
   });
 });

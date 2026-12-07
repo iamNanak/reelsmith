@@ -1,0 +1,116 @@
+import { canvasSize } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { fakePaintDisplayList } from '../../test/fakes/fake-display-list.js';
+import { defaultTheme } from '../domain/visual-themes.js';
+import type { DisplayListPainter, ImageSource } from '../ports/display-list-painter.port.js';
+import type { RgbaRegion } from '../ports/surface.port.js';
+import type { DisplayItem, DisplayRect } from '../ports/visual-frames.port.js';
+import { createCanvasKitPainter } from './canvaskit-painter.adapter.js';
+import { createFsFontProvider } from './fs-font-provider.adapter.js';
+
+const SIZE = canvasSize('16:9');
+const NO_IMAGES: ImageSource = { image: () => undefined };
+const DOT = { width: 2, height: 2, data: new Uint8Array(16).fill(255) };
+const IMAGES: ImageSource = { image: (ref: string) => (ref === 'dot' ? DOT : undefined) };
+
+async function real(): Promise<DisplayListPainter> {
+  const fonts = await createFsFontProvider({ stylesDir: '/nonexistent' }).bundled();
+  if (!fonts.ok) throw new Error(fonts.error.message);
+  return createCanvasKitPainter({ fonts: fonts.value, size: SIZE });
+}
+
+const fake = (): Promise<DisplayListPainter> =>
+  Promise.resolve({ paintDisplayList: (paint) => fakePaintDisplayList(paint, SIZE) });
+
+function paint(painter: DisplayListPainter, items: DisplayItem[], images = NO_IMAGES) {
+  return painter.paintDisplayList({ list: { items }, theme: defaultTheme(), images });
+}
+
+function ink(region: RgbaRegion | undefined): number {
+  let sum = 0;
+  for (let i = 3; i < (region?.data.length ?? 0); i += 4) sum += region?.data[i] ?? 0;
+  return sum;
+}
+
+function pixel(region: RgbaRegion | undefined, x: number, y: number): number[] {
+  if (region === undefined) return [];
+  const at = ((y - region.box.y) * region.box.width + (x - region.box.x)) * 4;
+  return Array.from(region.data.subarray(at, at + 4));
+}
+
+function span(region: RgbaRegion | undefined): { start: number; end: number } {
+  if (region === undefined) throw new Error('expected a region');
+  return { start: region.box.x, end: region.box.x + region.box.width };
+}
+
+const RECT: DisplayRect = { kind: 'rect', x: 100, y: 100, width: 200, height: 80, fill: 'accent' };
+const LINE: DisplayItem = {
+  kind: 'path',
+  d: 'M 100 500 L 1100 500',
+  stroke: { color: '#FFFFFFFF', widthPx: 10 },
+};
+
+function contract(name: string, create: () => Promise<DisplayListPainter>) {
+  describe(`DisplayListPainter contract: ${name}`, { timeout: 30_000 }, () => {
+    it('paints a rect in its theme colour, only around what it drew', async () => {
+      const { region } = paint(await create(), [RECT]);
+      expect(region?.box.width).toBeLessThan(260);
+      expect(pixel(region, 200, 140)).toEqual([255, 214, 0, 255]);
+    });
+
+    it('multiplies opacity into alpha', async () => {
+      const { region } = paint(await create(), [{ ...RECT, opacity: 0.5 }]);
+      expect(pixel(region, 200, 140)[3]).toBeGreaterThanOrEqual(126);
+      expect(pixel(region, 200, 140)[3]).toBeLessThanOrEqual(129);
+    });
+
+    it('draws nothing for an empty list or an unknown colour', async () => {
+      const painter = await create();
+      expect(paint(painter, []).region).toBeUndefined();
+      expect(paint(painter, [{ ...RECT, fill: 'shiny' as 'accent' }]).region).toBeUndefined();
+    });
+
+    it('reports image refs it cannot find, and draws known ones', async () => {
+      const painter = await create();
+      const image: DisplayItem = { kind: 'image', ref: 'nope', x: 0, y: 0, width: 10, height: 10 };
+      expect(paint(painter, [image]).missingImages).toEqual(['nope']);
+      const known = paint(painter, [{ ...image, ref: 'dot' }], IMAGES);
+      expect(known.missingImages).toEqual([]);
+      expect(ink(known.region)).toBeGreaterThan(0);
+    });
+  });
+}
+
+contract('fake', fake);
+contract('canvaskit', real);
+
+describe('canvaskit display lists', { timeout: 30_000 }, () => {
+  it('trims a path to part of its length', async () => {
+    const painter = await real();
+    const full = paint(painter, [LINE]).region;
+    const half = paint(painter, [{ ...LINE, trim: { start: 0, end: 0.5 } }]).region;
+    expect(half?.box.width).toBeLessThan((full?.box.width ?? 0) * 0.6);
+    expect(paint(painter, [{ ...LINE, trim: { start: 0.5, end: 0.5 } }]).region).toBeUndefined();
+  });
+
+  it('shapes text with bundled fonts, aligned about x, the same bytes every time', async () => {
+    const painter = await real();
+    const text = (align: 'left' | 'center' | 'right'): DisplayItem => ({
+      kind: 'text',
+      text: '₹1,00,000 बहुत',
+      x: 960,
+      y: 300,
+      font: { family: 'Inter', weight: 800, sizePx: 64 },
+      align,
+      color: 'text',
+    });
+    const left = span(paint(painter, [text('left')]).region);
+    const center = span(paint(painter, [text('center')]).region);
+    const right = span(paint(painter, [text('right')]).region);
+    expect(left.start).toBeGreaterThanOrEqual(956);
+    expect(right.end).toBeLessThanOrEqual(964);
+    expect(Math.abs((center.start + center.end) / 2 - 960)).toBeLessThan(4);
+    const again = paint(painter, [text('center')]).region;
+    expect(again?.data).toEqual(paint(painter, [text('center')]).region?.data);
+  });
+});

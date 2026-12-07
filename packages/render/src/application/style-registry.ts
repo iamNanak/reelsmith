@@ -1,0 +1,68 @@
+import { closestKey, engineError, err, type EngineError, type Result } from '@reelsmith/schema';
+import { isObject, stringField } from '../domain/lottie-json.js';
+import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
+
+/**
+ * Every style the engine can render. Styles register themselves by existing: each source
+ * (a styles folder on disk in production) lists its style folders, and the registry merges
+ * the sources in order. Adding a style is adding a folder; nothing here or in the render core
+ * changes. When two sources have the same id, the first source wins.
+ */
+export interface StyleSummary {
+  readonly id: string;
+  readonly title: string;
+  /** The style's slots.schema.json (JSON Schema 2020-12). */
+  readonly slots: unknown;
+}
+
+export interface StyleRegistry extends StyleSource {
+  /** Every readable style with its title (the slot schema's `title`, else its id). */
+  summaries(): Promise<StyleSummary[]>;
+}
+
+async function owners(sources: readonly StyleSource[]): Promise<Map<string, StyleSource>> {
+  const found = new Map<string, StyleSource>();
+  for (const source of sources) {
+    for (const id of await source.listStyleIds()) if (!found.has(id)) found.set(id, source);
+  }
+  return found;
+}
+
+function unknownStyle(id: string, known: readonly string[]): EngineError {
+  const guess = closestKey(id, known);
+  return engineError(
+    'STYLE_UNKNOWN',
+    `There is no style "${id}".`,
+    guess === undefined
+      ? `Available styles: ${known.join(', ') || 'none'}.`
+      : `Did you mean \`${guess}\`?`,
+  );
+}
+
+function summary(style: StyleFiles): StyleSummary {
+  const schema = style.slotSchema;
+  const title = isObject(schema) ? stringField(schema, 'title') : undefined;
+  return { id: style.id, title: title ?? style.id, slots: schema };
+}
+
+export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegistry {
+  const listStyleIds = async () => [...(await owners(sources)).keys()].sort();
+  const readStyle = async (id: string): Promise<Result<StyleFiles, EngineError>> => {
+    const found = await owners(sources);
+    const source = found.get(id);
+    if (source === undefined) return err(unknownStyle(id, [...found.keys()].sort()));
+    return source.readStyle(id);
+  };
+  return {
+    listStyleIds,
+    readStyle,
+    async summaries() {
+      const result: StyleSummary[] = [];
+      for (const id of await listStyleIds()) {
+        const style = await readStyle(id);
+        if (style.ok) result.push(summary(style.value));
+      }
+      return result;
+    },
+  };
+}

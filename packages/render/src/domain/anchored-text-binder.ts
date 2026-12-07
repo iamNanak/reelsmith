@@ -1,12 +1,13 @@
 import {
+  engineError,
+  err,
+  ok,
   resolveAnchor,
-  type Analysis,
   type PlanIssue,
-  type Timeline,
   type WordAnchor,
 } from '@reelsmith/schema';
-import type { CueRequest } from './cue-schedule.js';
-import { isObject, numberField, stringField } from './lottie-json.js';
+import type { BindInput, BindResult, BinderConfig, BoundCue, SlotBinder } from './binder.js';
+import { isObject, numberField, stringField, type JsonObject } from './lottie-json.js';
 import { graphemeCount } from './scripts.js';
 import { checkSlotAnchors, type AnchoredEntry } from './slot-anchors.js';
 
@@ -14,28 +15,9 @@ import { checkSlotAnchors, type AnchoredEntry } from './slot-anchors.js';
  * The Billboard binder: each slot entry `{ id, anchor, text? }` becomes one cue that shows a
  * word (or `text`) in the template's `slot:<textLayer>` while those words are spoken.
  */
-export interface AnchoredTextConfig {
+export interface AnchoredTextConfig extends BinderConfig {
   readonly binder: 'anchored-text';
-  /** The slot array in plan.style.slots, e.g. 'featured'. */
-  readonly slot: string;
-  /** The text layer to fill, without the `slot:` prefix, e.g. 'hero'. */
-  readonly textLayer: string;
   readonly maxChars: number;
-}
-
-export interface BindInput {
-  readonly slots: unknown;
-  readonly timeline: Timeline;
-  readonly analysis: Analysis;
-}
-
-export interface BoundCue extends CueRequest {
-  readonly texts: Readonly<Record<string, string>>;
-}
-
-export interface BindResult {
-  readonly cues: readonly BoundCue[];
-  readonly issues: readonly PlanIssue[];
 }
 
 interface Entry extends AnchoredEntry {
@@ -127,3 +109,30 @@ export function bindAnchoredText(input: BindInput, config: AnchoredTextConfig): 
   }
   return { cues, issues };
 }
+
+function textMaxLength(property: JsonObject): number | undefined {
+  const items = isObject(property.items) ? property.items : undefined;
+  const properties = items !== undefined && isObject(items.properties) ? items.properties : {};
+  const text = isObject(properties.text) ? properties.text : undefined;
+  return text === undefined ? undefined : numberField(text, 'maxLength');
+}
+
+function readAnchoredText(slot: string, property: JsonObject, note: JsonObject) {
+  const textLayer = stringField(note, 'textLayer');
+  const maxChars = numberField(note, 'maxChars') ?? textMaxLength(property);
+  if (textLayer === undefined || maxChars === undefined) {
+    return err(
+      engineError(
+        'SLOT_SCHEMA_INVALID',
+        `Slot "${slot}" (anchored-text) needs textLayer and maxChars (or text.maxLength).`,
+      ),
+    );
+  }
+  return ok<AnchoredTextConfig>({ binder: 'anchored-text', slot, textLayer, maxChars });
+}
+
+export const ANCHORED_TEXT_BINDER: SlotBinder<AnchoredTextConfig> = {
+  name: 'anchored-text',
+  readConfig: readAnchoredText,
+  bind: bindAnchoredText,
+};

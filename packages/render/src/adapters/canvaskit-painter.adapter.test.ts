@@ -1,6 +1,8 @@
+import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import {
   fixtureCueLottie,
+  FULL_FRAME,
   layerPainterContract,
 } from '../../test/contract/layer-painter.contract.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
@@ -13,14 +15,19 @@ async function bundledFonts() {
   return fonts.value;
 }
 
-const createReal = async () => createCanvasKitPainter(await bundledFonts());
+const createReal = async (size = canvasSize('9:16')) =>
+  createCanvasKitPainter({ fonts: await bundledFonts(), size });
 
 layerPainterContract('fake', () => Promise.resolve(createFakePainter()));
-layerPainterContract('canvaskit', createReal);
+layerPainterContract('canvaskit', () => createReal());
 
 describe('canvaskit painter', () => {
   it('moves only the cue bounding box, not the whole frame', async () => {
-    const cue = (await createReal()).loadCue({ lottie: fixtureCueLottie(), fonts: {} });
+    const cue = (await createReal()).loadCue({
+      lottie: fixtureCueLottie(),
+      fonts: {},
+      dest: FULL_FRAME,
+    });
     if (!cue.ok) throw new Error(cue.error.message);
     const box = cue.value.paint(30)?.box;
     expect(box).toBeDefined();

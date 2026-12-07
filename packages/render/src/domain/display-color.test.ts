@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { parseHexColor, resolveColor } from './display-color.js';
+import { defaultTheme, findTheme } from './visual-themes.js';
+
+describe('display colours', () => {
+  it('parses #rrggbbaa and reads #rrggbb as opaque', () => {
+    expect(parseHexColor('#11223380')).toEqual([17, 34, 51, 128]);
+    expect(parseHexColor('#112233')).toEqual([17, 34, 51, 255]);
+    expect(parseHexColor('#1122')).toBeUndefined();
+    expect(parseHexColor('red')).toBeUndefined();
+  });
+
+  it('resolves theme tokens and multiplies opacity into alpha', () => {
+    const { colors } = defaultTheme();
+    expect(resolveColor('accent', colors)).toEqual([255, 214, 0, 255]);
+    expect(resolveColor('accent', colors, 0.5)).toEqual([255, 214, 0, 128]);
+    expect(resolveColor('#FFFFFF80', colors, 0.5)).toEqual([255, 255, 255, 64]);
+    expect(resolveColor('#000000', colors, 7)).toEqual([0, 0, 0, 255]);
+    expect(resolveColor('nope', colors)).toBeUndefined();
+  });
+
+  it('has every token as #rrggbbaa in every theme', () => {
+    for (const id of ['style-default', 'light']) {
+      const theme = findTheme(id);
+      expect(theme).toBeDefined();
+      for (const hex of Object.values(theme?.colors ?? {})) expect(hex).toMatch(/^#[0-9A-F]{8}$/);
+    }
+  });
+});

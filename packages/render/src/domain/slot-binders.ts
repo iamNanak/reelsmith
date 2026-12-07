@@ -1,78 +1,72 @@
-import { closestKey, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import {
-  bindAnchoredText,
-  type AnchoredTextConfig,
-  type BindInput,
-  type BindResult,
-  type BoundCue,
-} from './anchored-text-binder.js';
-import { isObject, numberField, stringField, type JsonObject } from './lottie-json.js';
+import { closestKey, engineError, err, type EngineError, type Result } from '@reelsmith/schema';
+import { ANCHORED_TEXT_BINDER } from './anchored-text-binder.js';
+import type { BindInput, BindResult, BinderConfig, BoundCue, SlotBinder } from './binder.js';
+import { isObject, stringField, type JsonObject } from './lottie-json.js';
 
 /**
- * A style's slots.schema.json says which code turns each slot into cues with an
+ * A style's slots.schema.json says which binder turns each slot into cues with an
  * `x-reelsmith` annotation on the slot property, e.g.
  *   "featured": { "type": "array", "x-reelsmith": { "binder": "anchored-text", "textLayer": "hero" } }
- * New binders are added to BINDER_NAMES and `bindOne`; the render core does not change.
+ * Binders are registered, not switched on (open/closed): a new binder is a new module plus one
+ * line in BUILTIN_BINDERS; the template check, preparation and the render core never change.
  */
-export type BinderConfig = AnchoredTextConfig;
-
-const BINDER_NAMES = ['anchored-text'] as const;
+const BUILTIN_BINDERS: readonly SlotBinder[] = [ANCHORED_TEXT_BINDER];
 
 function schemaInvalid(message: string, hint?: string): EngineError {
   return engineError('SLOT_SCHEMA_INVALID', message, hint);
 }
 
-function textMaxLength(property: JsonObject): number | undefined {
-  const items = isObject(property.items) ? property.items : undefined;
-  const properties = items !== undefined && isObject(items.properties) ? items.properties : {};
-  const text = isObject(properties.text) ? properties.text : undefined;
-  return text === undefined ? undefined : numberField(text, 'maxLength');
+function unknownBinder(slot: string, name: string, binders: readonly SlotBinder[]): EngineError {
+  const names = binders.map((binder) => binder.name);
+  const guess = closestKey(name, names);
+  const hint = `Known binders: ${names.join(', ')}.${guess === undefined ? '' : ` Did you mean \`${guess}\`?`}`;
+  return schemaInvalid(`Slot "${slot}" has unknown binder "${name}".`, hint);
 }
 
-function anchoredText(slot: string, property: JsonObject, note: JsonObject) {
-  const textLayer = stringField(note, 'textLayer');
-  const maxChars = numberField(note, 'maxChars') ?? textMaxLength(property);
-  if (textLayer === undefined || maxChars === undefined) {
-    return err(
-      schemaInvalid(
-        `Slot "${slot}" (anchored-text) needs textLayer and maxChars (or text.maxLength).`,
-      ),
-    );
-  }
-  return ok({ binder: 'anchored-text', slot, textLayer, maxChars } as const);
-}
-
-function readOne(slot: string, property: JsonObject): Result<BinderConfig, EngineError> {
+function readOne(
+  slot: string,
+  property: JsonObject,
+  binders: readonly SlotBinder[],
+): Result<BinderConfig, EngineError> {
   const note = property['x-reelsmith'];
-  const binder = isObject(note) ? stringField(note, 'binder') : undefined;
-  if (!isObject(note) || binder !== 'anchored-text') {
-    const guess = closestKey(binder ?? '', BINDER_NAMES);
-    const hint = `Known binders: ${BINDER_NAMES.join(', ')}.${guess === undefined ? '' : ` Did you mean \`${guess}\`?`}`;
-    return err(schemaInvalid(`Slot "${slot}" has unknown binder "${binder ?? ''}".`, hint));
+  const name = isObject(note) ? stringField(note, 'binder') : undefined;
+  const binder = binders.find((candidate) => candidate.name === name);
+  if (!isObject(note) || binder === undefined) {
+    return err(unknownBinder(slot, name ?? '', binders));
   }
-  return anchoredText(slot, property, note);
+  return binder.readConfig(slot, property, note);
 }
 
 /** Every annotated slot in a slots.schema.json, in property order. */
-export function readBinderConfigs(slotSchema: unknown): Result<BinderConfig[], EngineError> {
+export function readBinderConfigs(
+  slotSchema: unknown,
+  binders: readonly SlotBinder[] = BUILTIN_BINDERS,
+): Result<BinderConfig[], EngineError> {
   const properties =
     isObject(slotSchema) && isObject(slotSchema.properties) ? slotSchema.properties : {};
   const configs: BinderConfig[] = [];
   for (const [slot, property] of Object.entries(properties)) {
     if (!isObject(property) || property['x-reelsmith'] === undefined) continue;
-    const config = readOne(slot, property);
+    const config = readOne(slot, property, binders);
     if (!config.ok) return config;
     configs.push(config.value);
   }
-  return ok(configs);
+  return { ok: true, value: configs };
 }
 
-function bindOne(input: BindInput, config: BinderConfig): BindResult {
-  return bindAnchoredText(input, config);
-}
-
-export function bindSlots(input: BindInput, configs: readonly BinderConfig[]): BindResult {
-  const results = configs.map((config) => bindOne(input, config));
+/** Runs each config's binder over the plan's slots. A config with no binder binds nothing. */
+export function bindSlots(
+  input: BindInput,
+  configs: readonly BinderConfig[],
+  binders: readonly SlotBinder[] = BUILTIN_BINDERS,
+): BindResult {
+  const results = configs.map(
+    (config) =>
+      binders.find((binder) => binder.name === config.binder)?.bind(input, config) ?? {
+        cues: [],
+        issues: [],
+      },
+  );
   const cues: BoundCue[] = results.flatMap((result) => result.cues);
   return { cues, issues: results.flatMap((result) => result.issues) };
 }

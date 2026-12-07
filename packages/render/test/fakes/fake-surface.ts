@@ -1,4 +1,4 @@
-import type { Size } from '../../src/domain/geometry.js';
+import type { Rect, Size } from '../../src/domain/geometry.js';
 import type { RgbaFrame } from '../../src/ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../../src/ports/surface.port.js';
 
@@ -38,6 +38,22 @@ function blendRegion(pixels: Uint8Array, layer: RgbaRegion, size: Size): void {
   }
 }
 
+/** The camera: `view` of the frame scaled to fill it, nearest pixel (the real one filters). */
+function viewed(frame: RgbaFrame, view: Rect | undefined): Uint8Array {
+  if (view === undefined) return frame.data;
+  const { width, height } = frame;
+  const out = new Uint8Array(frame.data.length);
+  for (let y = 0; y < height; y += 1) {
+    const sy = Math.min(height - 1, Math.floor(view.y + ((y + 0.5) * view.height) / height));
+    for (let x = 0; x < width; x += 1) {
+      const sx = Math.min(width - 1, Math.floor(view.x + ((x + 0.5) * view.width) / width));
+      const from = (sy * width + sx) * 4;
+      out.set(frame.data.subarray(from, from + 4), (y * width + x) * 4);
+    }
+  }
+  return out;
+}
+
 export function createFakeSurface(size: Size): FakeSurface {
   const pixels = new Uint8Array(size.width * size.height * 4);
   const calls: string[] = [];
@@ -51,16 +67,16 @@ export function createFakeSurface(size: Size): FakeSurface {
       pixels.fill(0);
       for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
     },
-    drawFrame(frame) {
+    drawFrame(frame, view) {
       checkFrame(frame, size);
-      calls.push('frame');
-      pixels.set(frame.data);
+      calls.push(view === undefined ? 'frame' : 'frame+camera');
+      pixels.set(viewed(frame, view));
       for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
     },
-    drawMasked(frame) {
+    drawMasked(frame, view) {
       checkFrame(frame, size);
-      calls.push('masked');
-      blendRegion(pixels, { box: full, data: frame.data }, size);
+      calls.push(view === undefined ? 'masked' : 'masked+camera');
+      blendRegion(pixels, { box: full, data: viewed(frame, view) }, size);
     },
     drawLayer(layer) {
       calls.push('layer');

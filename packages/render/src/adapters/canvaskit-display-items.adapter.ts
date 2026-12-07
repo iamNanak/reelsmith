@@ -1,0 +1,205 @@
+import type { Canvas, Paint, Path, TypefaceFontProvider } from 'canvaskit-wasm';
+import { resolveColor } from '../domain/display-color.js';
+import type { Rect } from '../domain/geometry.js';
+import type { ImageSource } from '../ports/display-list-painter.port.js';
+import type {
+  DisplayColor,
+  DisplayImage,
+  DisplayItem,
+  DisplayPath,
+  DisplayRect,
+  DisplayText,
+  Theme,
+} from '../ports/visual-frames.port.js';
+import { BUNDLED_FAMILIES } from './canvaskit-text.adapter.js';
+import type { CkStage } from './canvaskit-runtime.adapter.js';
+
+/**
+ * One display-list item made ready to draw with CanvasKit: its bounds (for the layer region)
+ * and a draw call. Each kind has its own small builder; `buildDrawable` picks it by `kind`.
+ */
+export interface Drawable {
+  readonly bounds: Rect;
+  draw(canvas: Canvas): void;
+  dispose(): void;
+}
+
+export interface ItemContext {
+  readonly stage: CkStage;
+  readonly fonts: TypefaceFontProvider;
+  readonly theme: Theme;
+  readonly images: ImageSource;
+  /** Image refs the ImageSource did not know. */
+  readonly missingImages: string[];
+}
+
+const WIDE = 100_000;
+
+function makePaint(ctx: ItemContext, color: DisplayColor, opacity?: number): Paint | undefined {
+  const rgba = resolveColor(color, ctx.theme.colors, opacity);
+  if (rgba === undefined) return undefined;
+  const paint = new ctx.stage.ck.Paint();
+  paint.setAntiAlias(true);
+  paint.setColor(ctx.stage.ck.Color(rgba[0], rgba[1], rgba[2], rgba[3] / 255));
+  return paint;
+}
+
+function rectDrawable(ctx: ItemContext, item: DisplayRect): Drawable | undefined {
+  const paint = makePaint(ctx, item.fill, item.opacity);
+  if (paint === undefined) return undefined;
+  const { ck } = ctx.stage;
+  const rect = ck.XYWHRect(item.x, item.y, item.width, item.height);
+  const radius = item.radius ?? 0;
+  return {
+    bounds: { x: item.x, y: item.y, width: item.width, height: item.height },
+    draw: (canvas) => {
+      if (radius > 0) canvas.drawRRect(ck.RRectXY(rect, radius, radius), paint);
+      else canvas.drawRect(rect, paint);
+    },
+    dispose: () => {
+      paint.delete();
+    },
+  };
+}
+
+function strokePaint(ctx: ItemContext, item: DisplayPath): Paint | undefined {
+  if (item.stroke === undefined) return undefined;
+  const paint = makePaint(ctx, item.stroke.color, item.opacity);
+  if (paint === undefined) return undefined;
+  const { ck } = ctx.stage;
+  const caps = { butt: ck.StrokeCap.Butt, round: ck.StrokeCap.Round, square: ck.StrokeCap.Square };
+  paint.setStyle(ck.PaintStyle.Stroke);
+  paint.setStrokeWidth(item.stroke.widthPx);
+  paint.setStrokeCap(caps[item.stroke.cap ?? 'butt']);
+  return paint;
+}
+
+function trimmed(ctx: ItemContext, item: DisplayPath): Path | undefined {
+  const path = ctx.stage.ck.Path.MakeFromSVGString(item.d) ?? undefined;
+  if (path === undefined || item.trim === undefined) return path;
+  const start = Math.min(1, Math.max(0, item.trim.start));
+  const end = Math.min(1, Math.max(0, item.trim.end));
+  const part = end > start ? (path.makeTrimmed(start, end, false) ?? undefined) : undefined;
+  path.delete();
+  return part;
+}
+
+function pathDrawable(ctx: ItemContext, item: DisplayPath): Drawable | undefined {
+  const path = trimmed(ctx, item);
+  if (path === undefined) return undefined;
+  const fill = item.fill === undefined ? undefined : makePaint(ctx, item.fill, item.opacity);
+  const stroke = strokePaint(ctx, item);
+  const [left = 0, top = 0, right = 0, bottom = 0] = path.computeTightBounds();
+  const pad = (item.stroke?.widthPx ?? 0) / 2 + 1;
+  return {
+    bounds: {
+      x: left - pad,
+      y: top - pad,
+      width: right - left + 2 * pad,
+      height: bottom - top + 2 * pad,
+    },
+    draw: (canvas) => {
+      if (fill !== undefined) canvas.drawPath(path, fill);
+      if (stroke !== undefined) canvas.drawPath(path, stroke);
+    },
+    dispose: () => {
+      path.delete();
+      fill?.delete();
+      stroke?.delete();
+    },
+  };
+}
+
+function fontWeight(ctx: ItemContext, weight: number) {
+  const w = ctx.stage.ck.FontWeight;
+  const scale = [
+    w.Thin,
+    w.ExtraLight,
+    w.Light,
+    w.Normal,
+    w.Medium,
+    w.SemiBold,
+    w.Bold,
+    w.ExtraBold,
+    w.Black,
+  ];
+  const index = Math.min(scale.length - 1, Math.max(0, Math.round(weight / 100) - 1));
+  return scale[index] ?? w.Bold;
+}
+
+function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined {
+  const rgba = resolveColor(item.color, ctx.theme.colors, item.opacity);
+  if (rgba === undefined || item.text.length === 0) return undefined;
+  const { ck } = ctx.stage;
+  const textStyle = {
+    color: ck.Color(rgba[0], rgba[1], rgba[2], rgba[3] / 255),
+    fontFamilies: [item.font.family, ...BUNDLED_FAMILIES],
+    fontSize: item.font.sizePx,
+    fontStyle: { weight: fontWeight(ctx, item.font.weight) },
+  };
+  const builder = ck.ParagraphBuilder.MakeFromFontProvider(
+    new ck.ParagraphStyle({ textStyle }),
+    ctx.fonts,
+  );
+  builder.addText(item.text);
+  const paragraph = builder.build();
+  builder.delete();
+  paragraph.layout(WIDE);
+  const width = paragraph.getMaxIntrinsicWidth();
+  const shift = { left: 0, center: width / 2, right: width }[item.align];
+  const bounds = { x: item.x - shift, y: item.y, width, height: paragraph.getHeight() };
+  return {
+    bounds,
+    draw: (canvas) => {
+      canvas.drawParagraph(paragraph, bounds.x, bounds.y);
+    },
+    dispose: () => {
+      paragraph.delete();
+    },
+  };
+}
+
+function imageDrawable(ctx: ItemContext, item: DisplayImage): Drawable | undefined {
+  const pixels = ctx.images.image(item.ref);
+  if (pixels === undefined) {
+    ctx.missingImages.push(item.ref);
+    return undefined;
+  }
+  const { ck } = ctx.stage;
+  const info = {
+    width: pixels.width,
+    height: pixels.height,
+    colorType: ck.ColorType.RGBA_8888,
+    alphaType: ck.AlphaType.Unpremul,
+    colorSpace: ck.ColorSpace.SRGB,
+  };
+  const image = ck.MakeImage(info, pixels.data, pixels.width * 4);
+  if (image === null) return undefined;
+  const paint = new ck.Paint();
+  paint.setAlphaf(Math.min(1, Math.max(0, item.opacity ?? 1)));
+  const src = ck.XYWHRect(0, 0, pixels.width, pixels.height);
+  const bounds = { x: item.x, y: item.y, width: item.width, height: item.height };
+  return {
+    bounds,
+    draw: (canvas) => {
+      canvas.drawImageRect(image, src, ck.XYWHRect(item.x, item.y, item.width, item.height), paint);
+    },
+    dispose: () => {
+      image.delete();
+      paint.delete();
+    },
+  };
+}
+
+export function buildDrawable(ctx: ItemContext, item: DisplayItem): Drawable | undefined {
+  switch (item.kind) {
+    case 'rect':
+      return rectDrawable(ctx, item);
+    case 'path':
+      return pathDrawable(ctx, item);
+    case 'text':
+      return textDrawable(ctx, item);
+    case 'image':
+      return imageDrawable(ctx, item);
+  }
+}

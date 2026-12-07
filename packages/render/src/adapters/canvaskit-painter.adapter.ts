@@ -1,25 +1,32 @@
-import { CANVAS_9X16, type Size } from '../domain/geometry.js';
+import type { Size } from '../domain/geometry.js';
 import { padAndClip } from '../domain/alpha-bounds.js';
+import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont } from '../ports/font-provider.port.js';
 import type { CueAnimation, LayerPainter } from '../ports/layer-painter.port.js';
 import { loadCkCue } from './canvaskit-cue.adapter.js';
+import { createCkDisplayListPainter } from './canvaskit-display-list.adapter.js';
 import { createStage, deleteStage, loadCanvasKit } from './canvaskit-runtime.adapter.js';
 import { createCkText } from './canvaskit-text.adapter.js';
 
 /**
  * The layer painter of the hybrid renderer (0006): CanvasKit (`bin/full`) draws Lottie cues
  * with Skottie and captions with Paragraph onto a transparent surface, using only the
- * bundled fonts, and returns just each layer's bounding region for napi to blend.
+ * bundled fonts, and returns just each layer's bounding region for napi to blend. It also
+ * paints data-visual display lists with the same fonts.
  */
-export async function createCanvasKitPainter(
-  fonts: readonly BundledFont[],
-  size: Size = CANVAS_9X16,
-): Promise<LayerPainter> {
+export async function createCanvasKitPainter(options: {
+  readonly fonts: readonly BundledFont[];
+  /** The output canvas, from `canvasSize()`. */
+  readonly size: Size;
+}): Promise<LayerPainter & DisplayListPainter> {
+  const { fonts, size } = options;
   const ck = await loadCanvasKit();
   const stage = createStage(ck, size);
   const text = createCkText(stage, fonts);
   const cues: CueAnimation[] = [];
+  const visuals = createCkDisplayListPainter(stage, text.fonts);
   return {
+    paintDisplayList: (paint) => visuals.paintDisplayList(paint),
     measurer: text.measurer,
     missingGlyphs: (value) => text.missingGlyphs(value),
     loadCue(template) {

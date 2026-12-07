@@ -15,6 +15,8 @@ import {
  * sequences) with only the bundled fonts, falling back latin → Devanagari → emoji.
  */
 const FAMILIES = ['RS Latin', 'RS Devanagari', 'RS Emoji'];
+/** The bundled fallback chain, for other text painters that share this font provider. */
+export const BUNDLED_FAMILIES: readonly string[] = FAMILIES;
 const FAMILY_OF = { latin: 'RS Latin', devanagari: 'RS Devanagari', emoji: 'RS Emoji' } as const;
 /** Joiners and variation selectors need no glyph of their own. */
 const NO_GLYPH = new Set(['\u200C', '\u200D', '\uFE0E', '\uFE0F']);
@@ -22,6 +24,8 @@ const SPACE = /^\s$/u;
 const WIDE = 100_000;
 
 export interface CkText {
+  /** The bundled fonts, registered under BUNDLED_FAMILIES. */
+  readonly fonts: TypefaceFontProvider;
   readonly measurer: TextMeasurer;
   missingGlyphs(text: string): string[];
   paint(paint: CaptionPaint): Uint8Array;
@@ -91,6 +95,7 @@ export function createCkText(stage: CkStage, fonts: readonly BundledFont[]): CkT
     if (face !== null) typefaces.push(face);
   }
   return {
+    fonts: provider,
     measurer: createMeasurer(stage, provider),
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
     paint(paint) {

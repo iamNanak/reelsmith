@@ -30,7 +30,7 @@ describe('readBinderConfigs', () => {
   it('lets the annotation set maxChars', () => {
     const schema = billboardSchema({ binder: 'anchored-text', textLayer: 'hero', maxChars: 12 });
     const result = readBinderConfigs(schema);
-    expect(result.ok && result.value[0]?.maxChars).toBe(12);
+    expect(result.ok && result.value[0]).toMatchObject({ maxChars: 12 });
   });
 
   it('rejects an unknown binder with a did-you-mean hint', () => {

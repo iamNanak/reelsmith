@@ -8,12 +8,29 @@ export { createAjvSlotValidator } from './adapters/ajv-slot-validator.adapter.js
 export { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 export type { SlotSchemaValidator } from './ports/slot-schema-validator.port.js';
 export type { StyleFiles, StyleSource } from './ports/style-source.port.js';
+export { createRenderer, type Renderer, type RendererDeps } from './create-renderer.js';
 export {
-  createRenderer,
-  type Renderer,
-  type RendererDeps,
+  createStyleRegistry,
+  type StyleRegistry,
   type StyleSummary,
-} from './create-renderer.js';
+} from './application/style-registry.js';
 export type { RenderFn, RenderRequest } from './application/render-job.js';
 export type { ProgressFn } from './application/render-timeline.js';
 export type { FrameSink, FrameSource, RgbaFrame } from './ports/frame.port.js';
+export type { ImageSource, RgbaImage } from './ports/display-list-painter.port.js';
+export type {
+  DisplayColor,
+  DisplayFont,
+  DisplayImage,
+  DisplayItem,
+  DisplayList,
+  DisplayPath,
+  DisplayRect,
+  DisplayStroke,
+  DisplayText,
+  Theme,
+  ThemeFont,
+  ThemeToken,
+  VisualFrameFn,
+  VisualFrameRequest,
+} from './ports/visual-frames.port.js';

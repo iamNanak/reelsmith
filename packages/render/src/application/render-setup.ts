@@ -1,6 +1,7 @@
 import { err, ok, type EngineError, type PlanIssue, type Result } from '@reelsmith/schema';
 import { layoutCaptionPage, type CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
+import type { Rect } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
 import { planCueFonts, type CueFontSource } from '../domain/lottie-fonts.js';
 import type { BundledFont, FontRole } from '../ports/font-provider.port.js';
@@ -32,13 +33,15 @@ function cueFonts(sources: Readonly<Record<string, CueFontSource>>, files: FontF
 export function loadCues(
   painter: LayerPainter,
   prepared: PreparedRender,
-  files: FontFiles,
+  place: { readonly files: FontFiles; readonly dest: Rect },
 ): Result<PassCue[], EngineError> {
+  const { files, dest } = place;
   const styleNames = new Set(files.style.keys());
   const cues: PassCue[] = [];
   for (const cue of prepared.cues) {
     const plan = planCueFonts(cue.lottie, styleNames);
-    const animation = painter.loadCue({ lottie: plan.lottie, fonts: cueFonts(plan.fonts, files) });
+    const fonts = cueFonts(plan.fonts, files);
+    const animation = painter.loadCue({ lottie: plan.lottie, fonts, dest });
     if (!animation.ok) return err(animation.error);
     cues.push({ key: cue.key, schedule: cue.schedule, animation: animation.value });
   }

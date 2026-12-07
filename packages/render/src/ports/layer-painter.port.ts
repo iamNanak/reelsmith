@@ -1,5 +1,6 @@
 import type { EngineError, Result } from '@reelsmith/schema';
 import type { CaptionPaint } from '../domain/caption-paint.js';
+import type { Rect } from '../domain/geometry.js';
 import type { RgbaRegion } from './surface.port.js';
 import type { TextMeasurer } from './text-measurer.port.js';
 
@@ -7,6 +8,8 @@ import type { TextMeasurer } from './text-measurer.port.js';
 export interface CueTemplate {
   readonly lottie: unknown;
   readonly fonts: Readonly<Record<string, Uint8Array>>;
+  /** Where the Lottie's whole frame is drawn on the canvas (FrameLayout.designDest). */
+  readonly dest: Rect;
 }
 
 export interface CueAnimation {

@@ -1,17 +1,21 @@
 import { engineError, err, ok } from '@reelsmith/schema';
 import { padAndClip } from '../../src/domain/alpha-bounds.js';
 import type { CaptionPaint } from '../../src/domain/caption-paint.js';
-import { CANVAS_9X16, type Rect } from '../../src/domain/geometry.js';
+import type { Rect, Size } from '../../src/domain/geometry.js';
 import { isObject } from '../../src/domain/lottie-json.js';
 import { graphemeCount, graphemes } from '../../src/domain/scripts.js';
+import type { DisplayListPainter } from '../../src/ports/display-list-painter.port.js';
 import type { LayerPainter } from '../../src/ports/layer-painter.port.js';
 import type { RgbaRegion } from '../../src/ports/surface.port.js';
+import { fakePaintDisplayList } from './fake-display-list.js';
 
 /**
  * Painter without fonts or Lottie: every grapheme is half the font size wide, Han characters
  * count as missing, a cue is a box whose opacity follows the frame, and captions are boxes.
  */
+/** The cue box on the 1080-wide design frame; it scales with the cue's destination. */
 const CUE_BOX: Rect = { x: 90, y: 560, width: 900, height: 400 };
+const NINE_SIXTEEN: Size = { width: 1080, height: 1920 };
 const HAN = /\p{Script=Han}/u;
 
 function fill(box: Rect, rgba: readonly number[]): Uint8Array {
@@ -41,31 +45,44 @@ function drawRuns(paint: CaptionPaint, box: Rect): Uint8Array {
   return data;
 }
 
-function fakeCue() {
+function cueBox(dest: Rect, size: Size): Rect | undefined {
+  const s = dest.width / NINE_SIXTEEN.width;
+  const placed = {
+    x: dest.x + CUE_BOX.x * s,
+    y: dest.y + CUE_BOX.y * s,
+    width: CUE_BOX.width * s,
+    height: CUE_BOX.height * s,
+  };
+  return padAndClip(placed, 0, size);
+}
+
+function fakeCue(box: Rect | undefined) {
   let last: { frame: number; region: RgbaRegion } | undefined;
   return {
     paint(frame: number) {
+      if (box === undefined) return undefined;
       if (last?.frame === frame) return last.region;
       const alpha = Math.min(255, Math.round(frame * 10));
-      last = { frame, region: { box: CUE_BOX, data: fill(CUE_BOX, [255, 0, 0, alpha]) } };
+      last = { frame, region: { box, data: fill(box, [255, 0, 0, alpha]) } };
       return last.region;
     },
     dispose: () => undefined,
   };
 }
 
-export function createFakePainter(): LayerPainter {
+export function createFakePainter(size: Size = NINE_SIXTEEN): LayerPainter & DisplayListPainter {
   return {
+    paintDisplayList: (paint) => fakePaintDisplayList(paint, size),
     measurer: { measure: (text, fontPx) => graphemeCount(text) * fontPx * 0.5 },
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => HAN.test(g)))],
     loadCue(template) {
       if (!isObject(template.lottie) || !Array.isArray(template.lottie.layers)) {
         return err(engineError('TEMPLATE_INVALID', 'The fake player could not read it.'));
       }
-      return ok(fakeCue());
+      return ok(fakeCue(cueBox(template.dest, size)));
     },
     paintCaption(paint) {
-      const box = padAndClip(paint.box, 0, CANVAS_9X16);
+      const box = padAndClip(paint.box, 0, size);
       if (box === undefined || paint.runs.length === 0) return undefined;
       return { box, data: drawRuns(paint, box) };
     },

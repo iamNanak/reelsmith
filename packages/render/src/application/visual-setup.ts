@@ -1,0 +1,83 @@
+import {
+  resolveAnchor,
+  type EditPlan,
+  type PlanIssue,
+  type TimeRange,
+  type Timeline,
+  type Visual,
+} from '@reelsmith/schema';
+import { defaultTheme, findTheme, themeIds } from '../domain/visual-themes.js';
+import type { Theme, VisualFrameFn } from '../ports/visual-frames.port.js';
+
+/**
+ * Places plan.visuals on the output timeline for the visual pass: each one's anchored window,
+ * its kept words, its theme, and when it must be gone (the next visual's start). viz draws
+ * the frames; this only decides what to ask it.
+ */
+export interface ScheduledVisual {
+  readonly visual: Visual;
+  readonly theme: Theme;
+  readonly window: TimeRange;
+  readonly words: Timeline['words'];
+  readonly exitByMs?: number;
+}
+
+export interface VisualSetup {
+  readonly visuals: readonly ScheduledVisual[];
+  readonly issues: readonly PlanIssue[];
+}
+
+function warning(issue: Omit<PlanIssue, 'severity'>): PlanIssue {
+  return { severity: 'warning', ...issue };
+}
+
+function themeFor(visual: Visual, at: string): { theme: Theme; issues: PlanIssue[] } {
+  const found = findTheme(visual.theme);
+  if (found !== undefined) return { theme: found, issues: [] };
+  const hint = `Known themes: ${themeIds().join(', ')}.`;
+  const message = `Visual "${visual.id}" asks for theme "${visual.theme}", which does not exist; it uses the default.`;
+  return {
+    theme: defaultTheme(),
+    issues: [warning({ code: 'VISUAL_THEME_UNKNOWN', path: `${at}.theme`, message, hint })],
+  };
+}
+
+function placed(visual: Visual, at: string, timeline: Timeline) {
+  const window = resolveAnchor(timeline, visual.anchor);
+  if (window === undefined) {
+    const message = `Every word visual "${visual.id}" is anchored to was cut, so it is not shown.`;
+    return { issues: [warning({ code: 'VISUAL_WORDS_CUT', path: `${at}.anchor`, message })] };
+  }
+  const { theme, issues } = themeFor(visual, at);
+  const words = timeline.words.filter(
+    (word) => word.i >= visual.anchor.startWord && word.i <= visual.anchor.endWord,
+  );
+  return { visual: { visual, theme, window, words }, issues };
+}
+
+function withExits(visuals: ScheduledVisual[]): ScheduledVisual[] {
+  const sorted = [...visuals].sort((a, b) => a.window.startMs - b.window.startMs);
+  return sorted.map((item, i) => {
+    const next = sorted[i + 1];
+    return next === undefined ? item : { ...item, exitByMs: next.window.startMs };
+  });
+}
+
+export function setUpVisuals(
+  plan: EditPlan,
+  timeline: Timeline,
+  frames: VisualFrameFn | undefined,
+): VisualSetup {
+  const planned = plan.visuals ?? [];
+  if (planned.length === 0) return { visuals: [], issues: [] };
+  if (frames === undefined) {
+    const message = `${String(planned.length)} data visuals were skipped: no visual engine is installed.`;
+    return {
+      visuals: [],
+      issues: [warning({ code: 'VISUALS_UNAVAILABLE', path: 'visuals', message })],
+    };
+  }
+  const results = planned.map((visual, i) => placed(visual, `visuals[${String(i)}]`, timeline));
+  const visuals = results.flatMap((result) => (result.visual === undefined ? [] : [result.visual]));
+  return { visuals: withExits(visuals), issues: results.flatMap((result) => result.issues) };
+}

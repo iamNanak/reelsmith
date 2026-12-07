@@ -96,9 +96,13 @@ describe('render loop failures', { timeout: 60_000 }, () => {
     expect(sink.state).toEqual({ closed: false, aborted: true });
   });
 
-  it('throws on a frame of the wrong size (a bug), after aborting the sink', async () => {
+  it('fails SOURCE_SIZE_MISMATCH on frames not at the canvas size, and aborts the sink', async () => {
     const { sink, result } = render({ frameCount: 2, size: { width: 720, height: 1280 } });
-    await expect(result).rejects.toThrow(/720×1280/);
+    const done = await result;
+    expect(done.ok ? undefined : done.error).toMatchObject({
+      code: 'SOURCE_SIZE_MISMATCH',
+      message: expect.stringContaining('720×1280') as unknown,
+    });
     expect(sink.state).toEqual({ closed: false, aborted: true });
   });
 
