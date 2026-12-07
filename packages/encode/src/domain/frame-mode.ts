@@ -1,8 +1,8 @@
 import type { FrameRate } from '@reelsmith/schema';
-import type { HdrStrategy } from './colour-steps.js';
+import type { ColourWarning, HdrStrategy } from './colour-steps.js';
 import { coverFitFilters, REEL_SIZE } from './cover-fit.js';
 import { outputArgs } from './encoder-args.js';
-import { filter, FilterGraphBuilder } from './filter-graph.js';
+import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
 import type { VideoFacts } from './probe-facts.js';
@@ -20,8 +20,33 @@ export interface SourceFramesSpec {
   readonly plan: FrameSpanPlan;
   readonly rate: FrameRate;
   /** Person mask (gray8, same frame grid as the clip). Its luma becomes the alpha channel. */
-  readonly maskPath?: string;
+  readonly mask?: MaskInput;
   readonly hdr?: HdrStrategy;
+}
+
+export interface MaskInput {
+  readonly path: string;
+  /** Opaque frames appended when the mask is short (see maskFit). */
+  readonly padFrames: number;
+}
+
+export interface SourceFramesCommand {
+  readonly args: string[];
+  readonly warnings: readonly ColourWarning[];
+}
+
+/** gray first, so the white pad is exactly 255 whatever the file's pixel format. */
+function maskFilters(spec: SourceFramesSpec, mask: MaskInput): Filter[] {
+  const display = { width: spec.video.displayWidth, height: spec.video.displayHeight };
+  const pad = mask.padFrames > 0;
+  return [
+    filter('format', ['gray']),
+    ...(pad ? [filter('tpad', { stop_mode: 'add', stop: mask.padFrames, color: 'white' })] : []),
+    ...frameGridFilters(spec.plan, spec.rate),
+    filter('scale', { w: display.width, h: display.height }),
+    ...coverFitFilters(display, REEL_SIZE),
+    filter('format', ['gray']),
+  ];
 }
 
 /**
@@ -33,7 +58,7 @@ export interface SourceFramesSpec {
  * scaling it to the display size makes it pixel-for-pixel the auto-rotated picture; it is
  * scaled after `select` (same result, fewer frames to scale). Pinned by mask-alignment test.
  */
-export function sourceFramesCommand(spec: SourceFramesSpec): string[] {
+export function sourceFramesCommand(spec: SourceFramesSpec): SourceFramesCommand {
   const graph = new FilterGraphBuilder();
   const chain = buildVideoChain(graph, {
     input: '0:v:0',
@@ -44,28 +69,19 @@ export function sourceFramesCommand(spec: SourceFramesSpec): string[] {
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
   });
   let out = chain.label;
-  if (spec.maskPath !== undefined) {
-    const display = { width: spec.video.displayWidth, height: spec.video.displayHeight };
+  if (spec.mask !== undefined) {
     const mask = graph.label('mask');
-    graph.chain({
-      inputs: ['1:v:0'],
-      filters: [
-        ...frameGridFilters(spec.plan, spec.rate),
-        filter('scale', { w: display.width, h: display.height }),
-        ...coverFitFilters(display, REEL_SIZE),
-        filter('format', ['gray']),
-      ],
-      outputs: [mask],
-    });
+    graph.chain({ inputs: ['1:v:0'], filters: maskFilters(spec, spec.mask), outputs: [mask] });
     out = graph.label('frames');
     graph.chain({ inputs: [chain.label, mask], filters: [filter('alphamerge')], outputs: [out] });
   }
-  return [
+  const args = [
     ...['-hide_banner', '-nostdin', '-nostats', '-v', 'error', '-i', spec.sourcePath],
-    ...(spec.maskPath === undefined ? [] : ['-i', spec.maskPath]),
+    ...(spec.mask === undefined ? [] : ['-i', spec.mask.path]),
     ...['-filter_complex', graph.build(), '-map', `[${out}]`, '-an'],
     ...['-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
   ];
+  return { args, warnings: chain.warnings };
 }
 
 export interface ReelEncoderSpec {

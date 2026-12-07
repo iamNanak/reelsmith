@@ -14,8 +14,10 @@ import { REEL_SIZE } from '../domain/cover-fit.js';
 import { RGBA_FRAME_BYTES, sourceFramesCommand } from '../domain/frame-mode.js';
 import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
+import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnings.js';
 import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
+import { resolveMask } from './source-mask.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
 export interface RgbaFrame {
@@ -37,6 +39,11 @@ export interface SourceFramesRequest {
   readonly maskPath?: string;
   readonly signal?: AbortSignal;
   readonly hdr?: HdrStrategy;
+  /**
+   * Called before the first frame of each `frames()` run for each thing worked around
+   * (HDR_APPROXIMATE, MASK_SHORT, MASK_NOT_FOUND, MASK_UNREADABLE). The frames still come.
+   */
+  readonly onWarning?: (warning: SourceWarning) => void;
 }
 
 export function frameRateOf(analysis: Analysis): Result<FrameRate, EngineError> {
@@ -66,14 +73,17 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
   if (video === undefined) {
     throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip has no video stream.'));
   }
-  return sourceFramesCommand({
+  const mask = await resolveMask(deps.probe, { ...req, ...ctx });
+  const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
     video,
     plan: ctx.plan,
     rate: ctx.rate,
-    ...(req.maskPath === undefined ? {} : { maskPath: req.maskPath }),
+    ...(mask.input === undefined ? {} : { mask: mask.input }),
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
   });
+  const colour = command.warnings.map((code) => ({ code, message: SOURCE_WARNING_TEXT[code] }));
+  return { args: command.args, warnings: [...colour, ...mask.warnings] };
 }
 
 async function* streamFrames(
@@ -81,7 +91,8 @@ async function* streamFrames(
   req: SourceFramesRequest,
   ctx: StreamContext,
 ): AsyncGenerator<RgbaFrame> {
-  const args = await commandFor(deps, req, ctx);
+  const { args, warnings } = await commandFor(deps, req, ctx);
+  for (const warning of warnings) req.onWarning?.(warning);
   const stop = linkedAbort(req.signal);
   const running = deps.runner.spawn({ file: deps.ffmpegPath, args }, { signal: stop.signal });
   const stdout = running.stdout as AsyncIterable<Uint8Array>;
