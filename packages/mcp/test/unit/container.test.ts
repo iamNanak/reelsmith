@@ -21,19 +21,66 @@ async function temp(): Promise<string> {
 }
 
 describe('createContainer', () => {
-  it("returns a clear EngineError in 'real' mode until the engine is wired", () => {
-    const result = createContainer({ mode: 'real', env: {} });
+  it("answers TOOL_MISSING with the install hint in 'real' mode when ffmpeg is not found", async () => {
+    const home = await temp();
+    const lines: string[] = [];
+    const result = await createContainer({
+      mode: 'real',
+      env: { REELSMITH_HOME: home },
+      homeDir: home,
+      logStream: { write: (line: string) => lines.push(line) },
+      findBinary: () => Promise.resolve(undefined),
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error.code).toBe('ENGINE_NOT_WIRED');
-      expect(result.error.hint).toContain('REELSMITH_FAKE=1');
+      expect(result.error.code).toBe('TOOL_MISSING');
+      expect(result.error.hint).toContain('brew install ffmpeg');
     }
+    expect(lines.some((line) => line.includes('TOOL_MISSING'))).toBe(true);
+  });
+
+  it("answers TOOL_MISSING in 'real' mode when the ffmpeg found lacks what encode needs", async () => {
+    const home = await temp();
+    const result = await createContainer({
+      mode: 'real',
+      env: { REELSMITH_HOME: home },
+      homeDir: home,
+      logStream: { write: () => undefined },
+      // `echo` answers every ffmpeg question with no encoders and no filters.
+      findBinary: () => Promise.resolve('/bin/echo'),
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('TOOL_MISSING');
+      expect(result.error.message).toContain('h264_videotoolbox');
+    }
+  });
+
+  it("uses engine overrides in 'real' mode without looking for any binary", async () => {
+    const home = await temp();
+    const fake = await createContainer({
+      mode: 'fake',
+      env: {},
+      homeDir: home,
+      logStream: { write: () => undefined },
+    });
+    if (!fake.ok) throw new Error(fake.error.message);
+    const { analyzer, renderer, grabber, validator, styles, music } = fake.value.services;
+    const result = await createContainer({
+      mode: 'real',
+      env: { REELSMITH_HOME: home },
+      homeDir: home,
+      logStream: { write: () => undefined },
+      findBinary: () => Promise.reject(new Error('must not look up binaries')),
+      overrides: { analyzer, renderer, grabber, validator, styles, music },
+    });
+    expect(result.ok).toBe(true);
   });
 
   it("builds a working container in 'fake' mode and logs config warnings to the log stream", async () => {
     const home = await temp();
     const lines: string[] = [];
-    const result = createContainer({
+    const result = await createContainer({
       mode: 'fake',
       env: { REELSMITH_HOME: home, REELSMITH_WAIT_MS: 'soon' },
       homeDir: home,
@@ -50,7 +97,7 @@ describe('createContainer', () => {
 describe('createUnavailableServer', () => {
   it('answers every tool with the start-up error', async () => {
     const server = createUnavailableServer({
-      code: 'ENGINE_NOT_WIRED',
+      code: 'TOOL_MISSING',
       message: 'not wired',
       hint: 'fix',
     });
@@ -61,7 +108,7 @@ describe('createUnavailableServer', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([...TOOL_NAMES].sort());
     const result = await client.callTool({ name: 'render', arguments: { planId: 'x' } });
     expect(result.isError).toBe(true);
-    expect(JSON.stringify(result.content)).toContain('ENGINE_NOT_WIRED: not wired');
+    expect(JSON.stringify(result.content)).toContain('TOOL_MISSING: not wired');
     await client.close();
   });
 });

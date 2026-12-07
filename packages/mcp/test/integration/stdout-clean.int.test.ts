@@ -5,7 +5,7 @@
  *
  * Why the built file and not the sources: hosts run dist/main.js, and Node cannot run our
  * TypeScript sources directly (they import `.js` paths that exist only after a build).
- * tsc builds @reelsmith/schema and @reelsmith/mcp once in beforeAll (a few seconds).
+ * tsc builds mcp and the packages it loads in real mode once in beforeAll (a few seconds).
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeSpeechClip, realEngineMissing, realEnv } from '../real-engine.js';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 const mainJs = join(repo, 'packages/mcp/dist/main.js');
@@ -20,7 +21,7 @@ let home: string;
 
 beforeAll(async () => {
   const tsc = join(repo, 'node_modules/.bin/tsc');
-  for (const pkg of ['schema', 'mcp']) {
+  for (const pkg of ['schema', 'platform', 'analyze', 'encode', 'render', 'mcp']) {
     execFileSync(tsc, ['-p', join(repo, 'packages', pkg, 'tsconfig.build.json')], {
       stdio: 'pipe',
     });
@@ -141,10 +142,21 @@ describe('stdout carries only JSON-RPC', () => {
     }
   }, 60_000);
 
-  it('in real mode (not wired yet), tools explain the problem and stdout stays clean', async () => {
-    const env = { REELSMITH_FAKE: '', REELSMITH_HOME: home };
-    const session = await drive(env, [...handshake, call(3, 'render', { planId: 'pl-x' })]);
-    expectCleanStdout(session);
-    expect(JSON.stringify(session.responses.get(3))).toContain('ENGINE_NOT_WIRED');
-  }, 60_000);
+  it.skipIf(realEngineMissing() !== undefined)(
+    'in real mode, through a real analyze, a failing call and logging',
+    async () => {
+      const clipPath = await makeSpeechClip(home, { name: 'real-take.mp4' });
+      const env = realEnv({ REELSMITH_FAKE: '', REELSMITH_HOME: home, REELSMITH_WAIT_MS: '50000' });
+      const session = await drive(env, [
+        ...handshake,
+        call(3, 'analyze', { clipPath, language: 'en' }),
+        call(4, 'render', { planId: 'pl-missing' }),
+      ]);
+      expectCleanStdout(session);
+      expect(JSON.stringify(session.responses.get(3))).toContain('analysisId');
+      expect(JSON.stringify(session.responses.get(4))).toContain('PLAN_NOT_FOUND');
+      expect(session.stderrLines.some((line) => line.includes('real engine ready'))).toBe(true);
+    },
+    90_000,
+  );
 });

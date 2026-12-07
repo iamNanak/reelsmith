@@ -1,4 +1,5 @@
-import { ok } from '@reelsmith/schema';
+import { access } from 'node:fs/promises';
+import { engineError, err, ok, type EngineError, type PlanIssue } from '@reelsmith/schema';
 import type { MusicLibrary, SlotValidator, StyleCatalog } from '../../ports/catalog.port.js';
 import type { FrameGrabber } from '../../ports/frame-grabber.port.js';
 
@@ -6,19 +7,55 @@ import type { FrameGrabber } from '../../ports/frame-grabber.port.js';
 const TINY_JPEG_BASE64 =
   '/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6srLZ2eD/////xABMAAEBAAAAAAAAAAAAAAAAAAAABgEBAQAAAAAAAAAAAAAAAAAAAAQQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAgABIDASIAAhEAAxEA/9oADAMBAAIRAxEAPwCAAVpAAAAAAH//2Q==';
 
+/** The one style the fake engine knows. */
+export const FAKE_STYLE_ID = 'billboard';
+
 function tinyJpeg(): Uint8Array {
   return Uint8Array.from(Buffer.from(TINY_JPEG_BASE64, 'base64'));
 }
 
-/** Returns the same tiny JPEG for every requested moment; never reads the file. */
+/** CLIP_NOT_FOUND when nothing is at `path`, as the real engine answers. */
+export async function missingFile(path: string): Promise<EngineError | undefined> {
+  try {
+    await access(path);
+    return undefined;
+  } catch {
+    return engineError('CLIP_NOT_FOUND', `There is no file at ${path}.`, 'Check the path.');
+  }
+}
+
+/** Returns the same tiny JPEG for every requested moment of a file that exists. */
 export function createFakeFrameGrabber(): FrameGrabber {
   return {
-    grab: (req) => Promise.resolve(ok(req.atMs.map((atMs) => ({ atMs, jpeg: tinyJpeg() })))),
+    grab: async (req) => {
+      if (req.signal?.aborted === true) {
+        return err(engineError('ABORTED', 'The frame grab was cancelled.'));
+      }
+      const missing = await missingFile(req.path);
+      if (missing !== undefined) {
+        return err(missing);
+      }
+      return ok(req.atMs.map((atMs) => ({ atMs, jpeg: tinyJpeg() })));
+    },
   };
 }
 
+/** Accepts any slots of the fake style; any other style is STYLE_UNKNOWN, as render says. */
 export function createFakeSlotValidator(): SlotValidator {
-  return { validate: () => Promise.resolve([]) };
+  return {
+    validate: (plan) =>
+      Promise.resolve(plan.style.id === FAKE_STYLE_ID ? [] : [unknownStyle(plan.style.id)]),
+  };
+}
+
+export function unknownStyle(id: string): PlanIssue {
+  return {
+    severity: 'error',
+    code: 'STYLE_UNKNOWN',
+    path: 'style.id',
+    message: `There is no style "${id}".`,
+    hint: `Available styles: ${FAKE_STYLE_ID}.`,
+  };
 }
 
 export function createFakeStyleCatalog(): StyleCatalog {
@@ -26,7 +63,7 @@ export function createFakeStyleCatalog(): StyleCatalog {
     listStyles: () =>
       Promise.resolve([
         {
-          id: 'billboard',
+          id: FAKE_STYLE_ID,
           title: 'Billboard (fake)',
           slots: { type: 'object', properties: { featured: { type: 'array' } } },
         },

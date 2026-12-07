@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { nextFreeName, planIdFromHash, reelFileName, shouldSendProgress } from './naming.js';
+import { planIdFromHash, reelFileName, shouldSendProgress } from './naming.js';
 
 describe('reelFileName', () => {
   it('keeps the stem and switches to .mp4', () => {
     expect(reelFileName('/x/My Take.final.mov')).toBe('My Take.final.mp4');
     expect(reelFileName('/x/टेक')).toBe('टेक.mp4');
     expect(reelFileName('/x/.hidden')).toBe('.hidden.mp4');
-  });
-});
-
-describe('nextFreeName', () => {
-  it('numbers duplicates from 2', () => {
-    expect(nextFreeName('take1.mp4', new Set())).toBe('take1.mp4');
-    expect(nextFreeName('take1.mp4', new Set(['take1.mp4', 'take1 (2).mp4']))).toBe(
-      'take1 (3).mp4',
-    );
   });
 });
 

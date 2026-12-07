@@ -1,21 +1,17 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { createNodeWorkFs } from '@reelsmith/platform';
+
+const workFs = createNodeWorkFs();
 
 /**
- * Writes via a temporary file in the same folder and a rename, which is atomic on one file
- * system: another process reading the file sees the old content or the new, never half.
+ * platform's atomic write (temp file in the same folder, fsync, rename): another process
+ * reading the file sees the old content or the new, never half. platform does not create the
+ * folder, so this does that first.
  */
 export async function writeFileAtomic(path: string, data: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const temp = `${path}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temp, data, 'utf8');
-    await rename(temp, path);
-  } catch (error) {
-    await rm(temp, { force: true });
-    throw error;
-  }
+  await workFs.ensureDir(dirname(path));
+  await workFs.writeFileAtomic(path, data);
 }
 
 /** Parsed JSON, or undefined when the file is missing or not JSON. */

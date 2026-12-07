@@ -1,13 +1,14 @@
 /**
  * Composition root: the only place concrete adapters are created and wired to ports.
- * Tools and use cases receive their dependencies from here. When the engine packages land,
- * 'real' mode wires @reelsmith/analyze, render and encode here and nowhere else.
+ * Tools and use cases receive their dependencies from here. 'fake' mode uses in-package fakes
+ * (the default for tool tests); 'real' mode wires @reelsmith/analyze, render and encode
+ * through container-real.ts.
  */
-import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { findBinary } from '@reelsmith/platform';
+import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
 import {
   createFakeFrameGrabber,
@@ -31,21 +32,18 @@ import { JobBook } from './application/job-book.js';
 import { JobQueue } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-reel.js';
 import type { Services } from './application/services.js';
+import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
-import type { MusicLibrary, SlotValidator, StyleCatalog } from './ports/catalog.port.js';
-import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { Clock } from './ports/clock.port.js';
-import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { EngineLock, JobStore, ProcessInfo } from './ports/job-store.port.js';
 import type { Logger } from './ports/logger.port.js';
-import type { ReelRenderer } from './ports/reel-renderer.port.js';
 import type { FileInspector, Hasher, WorkStore } from './ports/work-store.port.js';
 
 export const SERVER_NAME = 'reelsmith';
 export const SERVER_VERSION = '0.0.0';
 
 /** Every port; tests replace any of them through `overrides`. */
-export interface Adapters {
+export interface Adapters extends EngineAdapters {
   readonly logger: Logger;
   readonly clock: Clock;
   readonly processInfo: ProcessInfo;
@@ -54,12 +52,6 @@ export interface Adapters {
   readonly work: WorkStore;
   readonly jobStore: JobStore;
   readonly lock: EngineLock;
-  readonly analyzer: ClipAnalyzer;
-  readonly renderer: ReelRenderer;
-  readonly grabber: FrameGrabber;
-  readonly validator: SlotValidator;
-  readonly styles: StyleCatalog;
-  readonly music: MusicLibrary;
 }
 
 export interface ContainerOptions {
@@ -73,6 +65,8 @@ export interface ContainerOptions {
   readonly overrides?: Partial<Adapters>;
   /** Fake engine speed: pause per progress step; defaults to REELSMITH_FAKE_STEP_MS. */
   readonly fakeStepMs?: number;
+  /** Real mode: how ffmpeg and ffprobe are found. Tests use it to simulate a machine without them. */
+  readonly findBinary?: BinaryLookup;
   /** How often waiters re-read jobs from another process, and lock retries (ms). */
   readonly pollMs?: number;
 }
@@ -85,32 +79,66 @@ export interface Container {
   start(): Promise<void>;
 }
 
-export function createContainer(options: ContainerOptions): Result<Container, EngineError> {
-  if (options.mode === 'real') {
-    return err(
-      engineError(
-        'ENGINE_NOT_WIRED',
-        'The real engine (analyze, render, encode) is not wired into the Reelsmith MCP server yet.',
-        'Start the server with REELSMITH_FAKE=1 to use the fake engine until the engine packages land.',
-      ),
-    );
-  }
+/**
+ * Builds every adapter for the mode. Real mode finds ffmpeg and checks it once here; when it
+ * is missing or unfit the result is that TOOL_MISSING error, and main.ts serves tools that
+ * all answer with it (the server still starts). Engine adapters in `overrides` replace the
+ * real ones before anything is looked up, so tests can run real mode without the engine.
+ */
+export async function createContainer(
+  options: ContainerOptions,
+): Promise<Result<Container, EngineError>> {
   const homeDir = options.homeDir ?? homedir();
-  const config = readConfig(options.env ?? process.env, homeDir);
-  const adapters = { ...fakeAdapters({ config, options }), ...options.overrides };
+  const env = options.env ?? process.env;
+  const config = readConfig(env, homeDir);
+  const infra = { ...infraAdapters(config, options), ...options.overrides };
   for (const warning of config.warnings) {
-    adapters.logger.warn(warning);
+    infra.logger.warn(warning);
   }
-  return ok(assemble({ adapters, config, homeDir, pollMs: options.pollMs }));
+  const engine =
+    options.mode === 'real'
+      ? await realEngine({ options, env, homeDir, infra })
+      : ok(await fakeAdapters({ config, options, infra }));
+  if (!engine.ok) {
+    infra.logger.error('reelsmith mcp cannot start its engine', { ...engine.error });
+    return err(engine.error);
+  }
+  const adapters: Adapters = { ...infra, ...engine.value, ...options.overrides };
+  return ok(
+    assemble({ adapters, config, homeDir, pollMs: options.pollMs, fake: options.mode === 'fake' }),
+  );
 }
 
-function fakeAdapters(req: { config: ServerConfig; options: ContainerOptions }): Adapters {
-  const { config, options } = req;
-  const infra = infraAdapters(config, options);
+const ENGINE_PORTS = ['analyzer', 'renderer', 'grabber', 'validator', 'styles', 'music'] as const;
+
+async function realEngine(req: {
+  options: ContainerOptions;
+  env: Readonly<Record<string, string | undefined>>;
+  homeDir: string;
+  infra: InfraAdapters;
+}): Promise<Result<EngineAdapters, EngineError>> {
+  const { overrides, findBinary: lookup } = req.options;
+  if (overrides !== undefined && ENGINE_PORTS.every((port) => overrides[port] !== undefined)) {
+    return ok(overrides as EngineAdapters);
+  }
+  return createRealEngine({
+    env: req.env,
+    homeDir: req.homeDir,
+    workDir: req.infra.work.workDir,
+    logger: req.infra.logger,
+    ...(lookup === undefined ? {} : { findBinary: lookup }),
+  });
+}
+
+async function fakeAdapters(req: {
+  config: ServerConfig;
+  options: ContainerOptions;
+  infra: InfraAdapters;
+}): Promise<EngineAdapters> {
+  const { config, options, infra } = req;
   const stepMs = options.fakeStepMs ?? config.fakeStepMs;
-  const ffmpegPath = findBinary('ffmpeg');
+  const ffmpegPath = await findBinary('ffmpeg');
   return {
-    ...infra,
     analyzer: createFakeClipAnalyzer({
       examplePath: exampleAnalysisPath(),
       files: infra.files,
@@ -130,10 +158,7 @@ function fakeAdapters(req: { config: ServerConfig; options: ContainerOptions }):
   };
 }
 
-type InfraAdapters = Omit<
-  Adapters,
-  'analyzer' | 'renderer' | 'grabber' | 'validator' | 'styles' | 'music'
->;
+type InfraAdapters = Omit<Adapters, keyof EngineAdapters>;
 
 function infraAdapters(config: ServerConfig, options: ContainerOptions): InfraAdapters {
   const work = createFsWorkStore(config.home);
@@ -159,6 +184,7 @@ function assemble(req: {
   config: ServerConfig;
   homeDir: string;
   pollMs: number | undefined;
+  fake: boolean;
 }): Container {
   const { adapters: a, config, homeDir } = req;
   const pollMs = req.pollMs ?? 500;
@@ -184,7 +210,7 @@ function assemble(req: {
       a.logger.info('reelsmith mcp ready', {
         home: config.home,
         waitMs: config.waitMs,
-        fake: true,
+        fake: req.fake,
       });
     },
   };
@@ -205,12 +231,4 @@ function exampleAnalysisPath(): string {
   return fileURLToPath(
     new URL('../../../docs/examples/billboard-analysis.json', new URL('.', import.meta.url)),
   );
-}
-
-function findBinary(name: string): string | undefined {
-  const dirs = [...(process.env['PATH'] ?? '').split(':'), '/opt/homebrew/bin', '/usr/local/bin'];
-  return dirs
-    .filter((dir) => dir !== '')
-    .map((dir) => join(dir, name))
-    .find((path) => existsSync(path));
 }

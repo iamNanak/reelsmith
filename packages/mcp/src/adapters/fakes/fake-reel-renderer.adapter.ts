@@ -10,6 +10,7 @@ import {
   type RenderReport,
 } from '@reelsmith/schema';
 import type { Clock } from '../../ports/clock.port.js';
+import { FAKE_STYLE_ID, missingFile, unknownStyle } from './fake-engine.adapter.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
 
 const run = promisify(execFile);
@@ -45,18 +46,15 @@ export function createFakeReelRenderer(options: FakeRendererOptions): ReelRender
 }
 
 async function renderFake(options: FakeRendererOptions, req: RenderRequest) {
+  const refused = await preflight(req);
+  if (refused !== undefined) {
+    return err(refused);
+  }
   const part = `${req.outPath}.part`;
   await writeFile(part, 'reelsmith fake render in progress\n');
-  const steps = options.steps ?? 10;
-  for (let i = 0; i < steps; i++) {
-    req.onProgress?.({ stage: i < steps / 2 ? 'render' : 'encode', percent: (i / steps) * 100 });
-    await options.clock.delay(options.stepMs ?? 0, req.signal);
-    if (req.signal?.aborted === true) {
-      return err(engineError('ABORTED', 'Render was cancelled.'));
-    }
-    if (options.failWith !== undefined && i >= steps / 2) {
-      return err(options.failWith);
-    }
+  const stopped = await simulateSteps(options, req);
+  if (stopped !== undefined) {
+    return err(stopped);
   }
   const timeline = buildTimeline(req.plan, req.analysis);
   await writeOutput(options.ffmpegPath, {
@@ -66,6 +64,38 @@ async function renderFake(options: FakeRendererOptions, req: RenderRequest) {
   });
   await rename(part, req.outPath);
   return ok(reportFor(req, timeline));
+}
+
+/** Progress through render and encode stages; the error that stopped it, if any. */
+async function simulateSteps(
+  options: FakeRendererOptions,
+  req: RenderRequest,
+): Promise<EngineError | undefined> {
+  const steps = options.steps ?? 10;
+  for (let i = 0; i < steps; i++) {
+    req.onProgress?.({ stage: i < steps / 2 ? 'render' : 'encode', percent: (i / steps) * 100 });
+    await options.clock.delay(options.stepMs ?? 0, req.signal);
+    if (req.signal?.aborted === true) {
+      return engineError('ABORTED', 'Render was cancelled.');
+    }
+    if (options.failWith !== undefined && i >= steps / 2) {
+      return options.failWith;
+    }
+  }
+  return undefined;
+}
+
+/** The real renderer's checks before ffmpeg starts: the clip is there, the style is known. */
+async function preflight(req: RenderRequest): Promise<EngineError | undefined> {
+  const missing = await missingFile(req.analysis.media.path);
+  if (missing !== undefined) {
+    return missing;
+  }
+  if (req.plan.style.id !== FAKE_STYLE_ID) {
+    const issue = unknownStyle(req.plan.style.id);
+    return engineError(issue.code, `${issue.message} at ${issue.path}`, issue.hint);
+  }
+  return undefined;
 }
 
 async function writeOutput(

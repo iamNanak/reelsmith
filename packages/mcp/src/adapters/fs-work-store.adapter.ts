@@ -1,5 +1,6 @@
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { nextFreeName } from '@reelsmith/platform';
 import {
   AnalysisSchema,
   EditPlanSchema,
@@ -11,7 +12,6 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { z } from 'zod';
-import { nextFreeName } from '../domain/naming.js';
 import { isInside, normalizePath } from '../domain/resolve-user-path.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { readJson, writeFileAtomic } from './fs-atomic.js';
