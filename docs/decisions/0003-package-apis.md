@@ -1,14 +1,15 @@
-# 0003: Package APIs for Phase 1
+# 0003: Package APIs
 
-Status: accepted (Dec 7); revised Dec 8 to match the merged code. Change only through the lead.
+Status: accepted (Dec 7); revised Dec 8 to match the merged code; Phase 2 additions (P2-1 to P2-7,
+P2-9) added from the merged code. Change only through the lead.
 
 Before building anything, check the work board in [`../progress.md`](../progress.md).
 
 Packages are built in parallel by separate agents, so each one codes against these signatures.
-Shared types (`EditPlan`, `Analysis`, `Timeline`, `PlanIssue`, `Result`, `EngineError`,
-`FrameRate`, `RenderReport`) come from `@reelsmith/schema`. Expected failures return
-`Result<T, EngineError>`; exceptions are for bugs only. Every long call takes an `AbortSignal`
-and an optional progress callback `(p: { stage: string; percent: number; note?: string }) => void`.
+Shared types (`EditPlan`, `Analysis`, `Timeline`, `PlanIssue`, `Result`, `EngineError`, `FrameRate`,
+`RenderReport`) come from `@reelsmith/schema`. Expected failures return `Result<T, EngineError>`;
+exceptions are for bugs only. Every long call takes an `AbortSignal` and an optional progress
+callback `(p: { stage: string; percent: number; note?: string }) => void`.
 
 ## `@reelsmith/platform` (new, shared adapters)
 
@@ -48,10 +49,10 @@ createNodeWorkFs(): WorkFs
 findBinary(name: string, env?: NodeJS.ProcessEnv): Promise<string | undefined> // PATH + /opt/homebrew/bin
 ```
 
-Rules: `Command.env` REPLACES the child's whole environment (Node behaviour); to add one
-variable pass `{ ...process.env, X }`. `writeFileAtomic` throws on disk-full, so callers check
-`freeBytes` before large writes. Arguments are always an array, never a shell string. Child stdio is always piped; nothing
-is inherited (stdout of the MCP server is the protocol).
+Rules: `Command.env` REPLACES the child's whole environment (Node behaviour); to add one variable
+pass `{ ...process.env, X }`. `writeFileAtomic` throws on disk-full, so callers check `freeBytes`
+before large writes. Arguments are always an array, never a shell string. Child stdio is always
+piped; nothing is inherited (stdout of the MCP server is the protocol).
 
 ## `@reelsmith/analyze`
 
@@ -73,19 +74,43 @@ Analysis always includes `media.frameRate`. A mask failure never fails the analy
 `masks.person: 'unavailable'` and calls `onWarning` with `TOOL_MISSING` (helper not built),
 `HELPER_BLOCKED`, `UNSUPPORTED_OS`, `MASK_FAILED`, `DISK_FULL` or `FRAME_RATE_UNKNOWN`. Only
 `ABORTED` fails the analysis. Helper lookup: `REELSMITH_VISION_BIN`, then
-`native/vision/bin/reelsmith-vision`, then PATH. `pipelineVersion` is 2 (ids end in `-v2`). Codes: `CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s),
-`CLIP_TOO_LONG` (> 180 s), `CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `TOOL_MISSING`, `MODEL_MISSING`,
-`TRANSCRIBE_FAILED`, `VAD_FAILED`, `HELPER_BLOCKED`, `FRAME_RATE_UNKNOWN`, `ABORTED`.
+`native/vision/bin/reelsmith-vision`, then PATH. `pipelineVersion` is 2 (ids end in `-v2`). Codes:
+`CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s), `CLIP_TOO_LONG` (> 180 s), `CLIP_NO_VIDEO`,
+`INPUT_CORRUPT`, `TOOL_MISSING`, `MODEL_MISSING`, `TRANSCRIBE_FAILED`, `VAD_FAILED`,
+`HELPER_BLOCKED`, `FRAME_RATE_UNKNOWN`, `ABORTED`.
 
 ### Person mask file (decision, Dec 8)
 
-`person-mask.mkv`: FFV1, `gray` pixels, one frame per **video** frame on `media.frameRate` (when audio runs past the video, the mask is
-shorter than `durationMs` × fps),
-**not cropped**, at the source's display aspect (rotation applied), scaled so the longest side
-is at most 960 px. encode scales it to the source's display size and then runs the same
-select/cover-fit graph as the video, so mask and picture always line up. A mask more than one
-frame short is padded: up to 2 missing frames repeat the last mask frame; beyond that the
-missing frames get alpha 255 and encode warns `MASK_SHORT`.
+`person-mask.mkv`: FFV1, `gray` pixels, one frame per **video** frame on `media.frameRate` (when
+audio runs past the video, the mask is shorter than `durationMs` × fps), **not cropped**, at the
+source's display aspect (rotation applied), scaled so the longest side is at most 960 px. encode
+scales it to the source's display size and then runs the same select/cover-fit graph as the video,
+so mask and picture always line up. A mask more than one frame short is padded: up to 2 missing
+frames repeat the last mask frame; beyond that the missing frames get alpha 255 and encode warns
+`MASK_SHORT`.
+
+### Phase 2: ONNX masks and face track (P2-1, `7e8844a`)
+
+```ts
+createNodeOnnxAdapters(opts?: { modelDirs?: readonly string[] /* default defaultModelDirs() */ })
+  : Promise<{ masker: Masker; faces: FaceTracker }>
+interface FaceTracker { track(req: FaceTrackRequest /* = MaskRequest */)
+  : Promise<Result<'none' | 'ready' | 'unavailable', EngineError>> }
+// AnalyzeDeps.faces?: FaceTracker  (left out → the analysis has no `faces` field)
+MODEL_CATALOG: readonly ModelEntry[]  // whisper, Silero VAD, ONNX models: file, size, sha256, pinned URL, licence
+SELFIE_SEGMENTATION_MODEL = 'mediapipe-selfie-segmentation'; FACE_DETECTION_MODEL = 'blazeface-short-range'
+FACE_TRACK_FILE = 'face-track.json'
+```
+
+Runtime: `onnxruntime-node` 1.31.1 (MIT). The ONNX masker writes the same `person-mask.mkv` as the
+Apple Vision masker (same file rules as above). The face tracker writes
+`<workDir>/<id>/face-track.json` (`FaceTrackSchema`) and sets `analysis.faces`; `'none'` means no
+face was seen and no file is written. A face-track failure never fails the analysis: it is a warning
+and `faces: 'unavailable'` (only `ABORTED` fails). ONNX codes: `MODEL_MISSING`, `TOOL_MISSING`
+(runtime cannot load), `MASK_FAILED`, `FACE_TRACK_FAILED`, `DISK_FULL`, `ABORTED`. A cached analysis
+without a face track is redone when a face tracker is wired. Scripts:
+`pnpm --filter @reelsmith/analyze models:fetch` (sha256-checked download into `models/`) and
+`parity` (ONNX vs Vision IoU per frame). See [0005](0005-person-masks.md).
 
 ## `@reelsmith/encode`
 
@@ -102,14 +127,37 @@ createEncode(deps: { runner: ProcessRunner; ffmpegPath: string; ffprobePath: str
 }
 ```
 
-`openSourceFrames` also takes `onWarning?: (w: { code; message }) => void`, called before the
-first frame: `MASK_SHORT`, `MASK_NOT_FOUND`, `MASK_UNREADABLE` (render goes on without a mask),
-`HDR_APPROXIMATE`. mcp copies these into `RenderReport.issues`. grabFrames codes:
-`GRAB_TOO_MANY` (> 8), `GRAB_TIME_INVALID`, `GRAB_SIZE_INVALID` (maxSize 16–4096),
-`GRAB_TOO_LARGE`, `CLIP_NOT_FOUND`, `CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `ABORTED`.
-`createNodeOutputFs(work?)` wraps platform's WorkFs (platform has no `rename` yet).
+`openSourceFrames` also takes `onWarning?: (w: { code; message }) => void`, called before the first
+frame: `MASK_SHORT`, `MASK_NOT_FOUND`, `MASK_UNREADABLE` (render goes on without a mask),
+`HDR_APPROXIMATE`. mcp copies these into `RenderReport.issues`. grabFrames codes: `GRAB_TOO_MANY` (>
+8), `GRAB_TIME_INVALID`, `GRAB_SIZE_INVALID` (maxSize 16–4096), `GRAB_TOO_LARGE`, `CLIP_NOT_FOUND`,
+`CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `ABORTED`. `createNodeOutputFs(work?)` wraps platform's WorkFs
+(platform has no `rename` yet).
 
 The caller picks a free output name (`nextFreeName`); encode never overwrites.
+
+### Phase 2: canvases, grades, sound effects (P2-3, `aca120b`)
+
+```ts
+// EncodeDeps.assets?: AssetLibrary   (default: the bundled CC0 packages/encode/assets)
+// openSourceFrames:  + canvas?: Canvas; grade?: Grade   (grade on the footage only)
+// openReelEncoder:   + canvas?: Canvas; sfx?: readonly Sfx[]; onWarning?: (w: AudioWarning) => void
+// encodeSourceReel:  + canvas?; grade?; sfx?; onWarning?
+interface AssetLibrary {
+  lutPath(lutId: string): Result<string, AssetError>;      // LUT_UNKNOWN | LUT_MISSING | ASSETS_UNREADABLE
+  soundPath(trackId: string): Result<string, AssetError>;  // SFX_UNKNOWN | SFX_MISSING | ASSETS_UNREADABLE
+}
+interface AudioWarning { code: AssetErrorCode | 'SFX_CUT'; message: string }
+createFolderAssetLibrary(dir = BUNDLED_ASSETS_DIR): AssetLibrary
+```
+
+`canvas` defaults to 9:16, so 9:16 commands are unchanged; sizes come only from schema's
+`canvasSize()`, and `verifyOutput` checks the canvas size. A grade is `lut3d` (tetrahedral) in
+planar RGB, blended over the source at `strength`; an unknown `lutId` is an error (`LUT_UNKNOWN`).
+Sound effects are placed with `toOutputMs`, mixed after ducking at their `gainDb`, and go through
+the same two-pass loudness (−14 LUFS, ≤ −1 dBTP); an unknown, missing or cut sound is a warning, not
+an error. Bundled assets (generated by `pnpm --filter @reelsmith/encode assets:generate`): LUTs
+`neutral`, `warm`; SFX `whoosh`, `click`, `pop`, `ding`.
 
 ## Frame ports (render defines them; encode exports the same shapes)
 
@@ -147,12 +195,12 @@ createRenderer(deps: { stylesDir: string; fontsDir?: string }): {
 }
 ```
 
-`render` never closes the sink on failure; it calls `sink.abort()` and returns the error. It
-renders `source.frameCount` frames (encode's count), not the timeline length. Codes:
-`STYLE_UNKNOWN` (with did-you-mean), `TEMPLATE_INVALID`, `FONT_MISSING`, `SOURCE_SHORT`
-(source more than 1 frame short), `ENCODE_FAILED` (a sink rejection with no code), `ABORTED`,
-plus plan-issue codes such as `FEATURED_WORD_CUT` (the first error's code). Report warnings:
-`MASK_UNAVAILABLE`, `CAPTION_GLYPH_MISSING`.
+`render` never closes the sink on failure; it calls `sink.abort()` and returns the error. It renders
+`source.frameCount` frames (encode's count), not the timeline length. Codes: `STYLE_UNKNOWN` (with
+did-you-mean), `TEMPLATE_INVALID`, `FONT_MISSING`, `SOURCE_SHORT` (source more than 1 frame short),
+`ENCODE_FAILED` (a sink rejection with no code), `ABORTED`, plus plan-issue codes such as
+`FEATURED_WORD_CUT` (the first error's code). Report warnings: `MASK_UNAVAILABLE`,
+`CAPTION_GLYPH_MISSING`.
 
 **Rejection shape across packages:** `FrameSource.frames()` and `FrameSink.write()` reject with an
 `Error` that carries `error: EngineError` (encode's `EncodeFailure`). render reads that shape
@@ -160,23 +208,173 @@ without importing encode, and keeps the code.
 
 **Style fonts:** a style's `fonts/<fName>.ttf|otf` is loaded for the matching Lottie font name.
 Captions use a fixed default look for now (88 px, white, yellow highlight); a style-level caption
-look is needed before Billboard v0. Fonts
-are bundled (Noto Sans Bold, Noto Sans Devanagari Bold, Noto Emoji; OFL) in
-`packages/render/assets/fonts/`; system fonts are never used.
+look is needed before Billboard v0. Fonts are bundled (Noto Sans Bold, Noto Sans Devanagari Bold,
+Noto Emoji; OFL) in `packages/render/assets/fonts/`; system fonts are never used.
+
+### Phase 2: canvases, registries, camera and visuals (P2-2, `3fce26d`)
+
+```ts
+interface RendererDeps {
+  stylesDir: string; fontsDir?: string;
+  visualFrames?: VisualFrameFn;  // viz's frame function; without it plan.visuals are skipped (VISUALS_UNAVAILABLE)
+  images?: ImageSource;          // images that display lists refer to; none by default
+}
+interface RenderRequest {
+  plan; analysis; source: FrameSource /* already at this canvas's size */; sink: FrameSink;
+  canvas?: Canvas;               // the plan's first when absent; not in the plan → CANVAS_NOT_IN_PLAN
+  faceTrackPath?: string;        // analyze's face-track.json, for camera moves aimed at the face
+  onProgress?; signal?;
+}
+createStyleRegistry(sources: StyleSource[]): StyleRegistry  // StyleSource + summaries(): { id, title, slots }[]
+createFsStyleSource({ stylesDir }): StyleSource
+createValidateStyleSlots({ styles, validator }); createAjvSlotValidator()
+// Display-list types (DisplayItem, DisplayRect, DisplayPath, DisplayText, DisplayImage, Theme, …)
+// and VisualFrameFn are render's own port; viz exports the same shapes.
+```
+
+Sizes come only from `canvasSize()`; safe zones and the minimum text size scale with the frame, and
+the design safe box is fitted into each canvas. A wrong-size source frame fails
+`SOURCE_SIZE_MISMATCH`. 9:16 output is byte-identical to Phase 1. Camera moves (`punch-in`, eased
+`zoom`) move the footage and the speaker cut-out together; captions and graphics stay fixed.
+`target: 'face'` reads the face track (smoothed), else the frame centre with a `FACE_TRACK_MISSING`
+warning (`FACE_TRACK_UNREADABLE` when the file is bad). The visual pass paints display lists (rects,
+SVG paths with trim, text, images, theme tokens or `#rrggbbaa`, opacity). Styles, slot binders and
+SkSL effects (`EFFECT_UNKNOWN`, `EFFECT_INVALID`) are registries. New visual codes:
+`VISUALS_UNAVAILABLE`, `VISUAL_WORDS_CUT`, `VISUAL_THEME_UNKNOWN`, `VISUAL_IMAGE_MISSING`.
+(`CAPTION_WORD_SPLIT` and `CAPTION_RTL_UNSUPPORTED` come from the Phase 1 caption work, `9c24d37`
+and `f25d6e6`.)
+
+### Phase 2: font library (P2-9, `c0805c0`)
+
+```ts
+createFontLibrary(deps: { stylesDir: string; fontsDir?: string }): FontLibrary
+interface FontLibrary {
+  families(styleId?: string): Promise<Result<FontFamilyInfo[], EngineError>>;            // FONT_INDEX_INVALID
+  resolve(req: FontRequest & { styleId?: string }): Promise<Result<ResolvedFont, EngineError>>; // FONT_UNKNOWN + did-you-mean
+}
+```
+
+36 OFL/Apache-2.0 families, 80 static faces in `assets/fonts/library/` (each with its licence,
+pinned source and sha256 in `SOURCES.md`, listed in `library/index.json`). Every render registers
+them in CanvasKit under their real family names after the style's own `fonts/` families (which win),
+with the Noto chain behind every family. `resolve` gives the nearest bundled weight, so CanvasKit
+never fakes one. Static files only: CanvasKit 0.42 draws a variable font's weight only with
+`fontVariations`, which Skottie cannot pass. `FontProvider` gains `libraryIndex()` and
+`libraryFont()` (`FONT_MISSING`).
+
+## `@reelsmith/viz` (P2-4, `63d02cc`, `ffd8a65`)
+
+```ts
+visualFrame(req: { visual: VizSpec; theme: VizTheme; size: CanvasSize; atMs: number /* output ms */ }
+  & MotionTiming): DisplayList
+validateVisual(visual: VizSpec, opts?: { size?: CanvasSize /* default 9:16, the tightest */ }): VizIssue[] // = PlanIssue[]
+listTemplates(): readonly VisualTemplate[]  // { id, summary, layouts, slots (zod), example, validate, frame }
+findVisualMoments(transcript: readonly MomentWord[]): VisualMoment[]
+// VisualMoment: { startWord, endWord, kind, template, text, reason, numbers?, places? }
+// MomentKind: steps | years | change | comparison | route | percent | multiplier | number | place
+visualActiveRange(...); ENTRY_MS = 400; EXIT_MS = 300; LEAD_MS = 200; HOLD_MS = 800
+DEFAULT_VIZ_FONTS = { display: Inter 800, body: Inter 600 }; safeBox(...); formatForSpeech(...)
+```
+
+Pure: viz returns display lists in output canvas pixels and never draws; render depends on viz,
+never the reverse. Eight templates self-register from their folders: `before-after`,
+`comparison-bars`, `line-reveal`, `map-highlight`, `progress-ring`, `stat-counter`, `steps-list`,
+`timeline`. Each has an example, a test and a contract test on all five canvases and every layout it
+supports (text ≥ 4% of the frame, safe area, colours, purity, 300–500 ms ease-out entry, fade-out).
+`findVisualMoments` uses plain heuristics with spoken-number parsing and never invents numbers.
+Dependencies: d3-scale, d3-shape, d3-interpolate, d3-ease, d3-geo, topojson-client, world-atlas
+(ISC/BSD-3-Clause).
+
+## `@reelsmith/clone` (P2-5, `55cdbc8`)
+
+```ts
+createCloner(deps: CloneDeps): {
+  learnStyle(req: { files: readonly string[] /* 3–5 local reels */; name: string; id: string;
+    signal?: AbortSignal }): Promise<Result<LearnedStyle, readonly PlanIssue[]>>;
+}
+// LearnedStyle: { profile: StyleProfile; warnings: readonly PlanIssue[]; reels: readonly ReelSummary[] }
+// ReelSummary: { path, durationMs, cuts, cutsPerMinute, captionFrames, bpm? }
+// CloneDeps: { probe, scenes, frames, audio, captionText: CaptionTextReader /* optional OCR */, settings? }
+createNodeCloneDeps(opts?: { settings? }): Promise<CloneDeps>   // FFmpeg through @reelsmith/platform
+createUnavailableCaptionText()                                   // the bundled reader: 'unavailable'
+```
+
+Cut pace from FFmpeg per-frame scene scores and a local-peak detector; caption position from a
+pure-TS text-band heuristic (case is `mixed` unless an OCR reader is given); tempo from a pure-TS
+onset envelope and autocorrelation. Request checks: `NO_FILES`, `TOO_MANY_FILES` (> 10),
+`URL_NOT_SUPPORTED` (nothing is downloaded), `DUPLICATE_FILE`, `INVALID_PROFILE`, and `FEW_REELS` /
+`MANY_REELS` warnings. `TOOL_MISSING` and `ABORTED` stop the whole run. No third-party dependencies.
+
+## `@reelsmith/edit` (P2-6, `058906c`)
+
+```ts
+interface EditCommand {
+  readonly description: string;                        // plain words, e.g. "Removed cut cut-3"
+  apply(plan: EditPlan): Result<EditPlan, PlanIssue[]>;
+  undo(plan: EditPlan): Result<EditPlan, PlanIssue[]>;
+}
+type EditStep = (plan: EditPlan) => Result<EditCommand, PlanIssue[]>;
+// Factories (plan, options) → Result<EditCommand, PlanIssue[]>, addressed by id:
+//   addCut removeCut retimeCut · setCaptionsEnabled setCaptionEmphasis setCaptionOverride
+//   clearCaptionOverride · swapStyle setStyleSlot clearStyleSlot · addVisual removeVisual
+//   updateVisual · addCameraMove removeCameraMove · setMusic clearMusic addSfx removeSfx ·
+//   setGrade clearGrade setCanvases
+buildComposite(plan, edit: CompositeEdit): Result<EditCommand, PlanIssue[]>  // several commands, one undo step
+compositeCommand(description, commands): EditCommand; prepareEdit(plan, sliceEdit)
+class EditHistory {
+  constructor(plan: EditPlan, opts?: { analysis?: Analysis });
+  readonly plan: EditPlan; readonly canUndo: boolean; readonly canRedo: boolean;
+  entries(): HistoryEntry[];                           // { description, undone }
+  apply(cmd: EditCommand): Result<EditOutcome, PlanIssue[]>;  // EditOutcome: { plan, description, issues }
+  undo(): Result<EditOutcome, PlanIssue[]>;            // NOTHING_TO_UNDO
+  redo(): Result<EditOutcome, PlanIssue[]>;            // NOTHING_TO_REDO
+}
+```
+
+Both directions are pure and every result goes through `parseEditPlan` and the plan checks. With an
+analysis, `EditHistory` also runs `checkPlanAgainstAnalysis`: errors reject the edit, warnings come
+back on the outcome. A shared contract test runs on every factory.
 
 ## `@reelsmith/mcp`
 
-Composition root only (`src/container.ts`): it is the one place that imports analyze, render,
-encode and platform together. `createContainer({ mode: 'real' | 'fake', findBinary?, overrides? })
-: Promise<Result<Container, EngineError>>` (async: real mode looks up binaries and checks ffmpeg).
-Fake mode stays the default for tool tests. Real mode never crashes on a missing tool: ffmpeg
-missing or unfit → every tool answers `TOOL_MISSING` with the install hint; whisper or a model
-missing → only `analyze` fails (`TOOL_MISSING` / `MODEL_MISSING`); Vision helper missing → a
-logged warning. Styles come from `REELSMITH_STYLES_DIR`, else the repo's `styles/` (never from
-test fixtures). Analyze warnings go to the server log (the `ClipAnalyzer` port has no warnings
-field). `plan_edit` rejects Phase 2 plan fields the engine cannot draw yet (`visuals`,
-`camera`, `grade`, `audio.sfx`) with `FEATURE_NOT_YET`, like `CANVAS_NOT_YET` for canvases. The finished `RenderReport` is kept in the job record, not next to
-the MP4. mcp resolves music track ids to files (no bundled music in Phase 1).
+Composition root only (`src/container.ts`): it is the one place that imports analyze, render, encode
+and platform together.
+`createContainer({ mode: 'real' | 'fake', env?, homeDir?, logStream?, overrides?, fakeStepMs?, findBinary? }): Promise<Result<Container, EngineError>>`
+(async: real mode looks up binaries and checks ffmpeg). Exports `createServer`,
+`createUnavailableServer`, `TOOL_NAMES` and `readConfig`. Fake mode stays the default for tool
+tests. Real mode never crashes on a missing tool: ffmpeg missing or unfit → every tool answers
+`TOOL_MISSING` with the install hint; whisper or a model missing → only `analyze` fails
+(`TOOL_MISSING` / `MODEL_MISSING`); Vision helper missing → a logged warning. Styles come from
+`REELSMITH_STYLES_DIR`, else the repo's `styles/` (never from test fixtures). The finished
+`RenderReport` is kept in the job record, not next to the MP4. mcp resolves music track ids to files
+(no music is bundled yet).
+
+### Phase 2 wiring and tools (P2-7, `2be1695`)
+
+Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
+`find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`.
+
+- `render` writes one file per canvas in `plan.canvases` (`take1 16x9.mp4`); 9:16 keeps its Phase 1
+  name and decodes to the same frames and audio as before. `look` takes `canvas`.
+- `analyze`: ONNX face track on every OS; person masks from Apple Vision on macOS, ONNX on other
+  systems and on macOS when the Vision helper is missing (`TOOL_MISSING` falls back). Missing ONNX
+  models warn with the `models:fetch` command; they never stop an analysis.
+- render gets the face track, viz visual frames and the style registry; encode gets the grade and
+  sound effects. Render and encode warnings land on the job.
+- `plan_edit` no longer answers `CANVAS_NOT_YET` / `FEATURE_NOT_YET`; it validates visuals with viz
+  and gives did-you-mean hints for LUT, SFX and style-profile ids.
+- `find_visual_moments`: analysisId → viz moments with the suggested templates.
+- `clone_style`: 1–10 local files (3–5 advised) + `name` (+ `profileId`) → a saved profile in
+  `<home>/.work/styles/<profileId>.json`; long runs return a jobId.
+- `revise`: planId + 1–30 commands `{ op, … }` → a new planId as one undo step. Ops: `add_cut`,
+  `remove_cut`, `retime_cut`, `set_captions_enabled`, `set_caption_emphasis`,
+  `set_caption_override`, `clear_caption_override`, `swap_style`, `set_style_slot`,
+  `clear_style_slot`, `add_visual`, `remove_visual`, `update_visual`, `add_camera_move`,
+  `remove_camera_move`, `set_music`, `clear_music`, `add_sfx`, `remove_sfx`, `set_grade`,
+  `clear_grade`, `set_canvases`. `undo` / `redo` take a planId; the history is kept on disk in
+  `<home>/.work/<analysisId>/revisions.json`.
+- Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to
+  `~/Videos/Reelsmith` off macOS.
 
 ## Native helper `native/vision` → `reelsmith-vision`
 

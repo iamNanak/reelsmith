@@ -7,8 +7,8 @@
 ## Context
 
 Phase 2 (parity, see `docs/brief.md`) is built by parallel Claude agents, one per package, while
-Phase 1 finishes. Every agent codes against the same contract, so the lead fixes it here first.
-All additions are optional within edit-plan v1: every plan written before still parses unchanged.
+Phase 1 finishes. Every agent codes against the same contract, so the lead fixes it here first. All
+additions are optional within edit-plan v1: every plan written before still parses unchanged.
 
 ## Edit-plan additions (`packages/schema`)
 
@@ -22,14 +22,14 @@ All additions are optional within edit-plan v1: every plan written before still 
 
 Also in schema:
 
-- `canvasSize(canvas)`: 9:16 1080×1920, 16:9 1920×1080, 1:1 1080×1080, 4:5 1080×1350, 4:3
-  1440×1080. Render and encode must take sizes only from here.
-- `StyleProfileSchema`: what clone learns (cuts per minute, median shot, caption position and
-  case, music bpm). Saved on its own, never inside a plan.
+- `canvasSize(canvas)`: 9:16 1080×1920, 16:9 1920×1080, 1:1 1080×1080, 4:5 1080×1350, 4:3 1440×1080.
+  Render and encode must take sizes only from here.
+- `StyleProfileSchema`: what clone learns (cuts per minute, median shot, caption position and case,
+  music bpm). Saved on its own, never inside a plan.
 - `FaceTrackSchema` and `analysis.faces?`: analyze writes `face-track.json` next to
   `person-mask.mkv`; boxes are fractions of the rotated source frame.
-- Checks: `DUPLICATE_ID` across every id, `CAMERA_OVERLAP`, `CAMERA_NOT_SORTED`, out-of-range
-  visual words, camera ranges and sound times, and an `SFX_CUT` warning.
+- Checks: `DUPLICATE_ID` across every id, `CAMERA_OVERLAP`, `CAMERA_NOT_SORTED`, out-of-range visual
+  words, camera ranges and sound times, and an `SFX_CUT` warning.
 
 Deferred: the story-mode source (`source.kind: 'script'`). Making `source` a union breaks every
 reader of `source.path`, and timing without speech needs a decision (text-to-speech or a fixed
@@ -37,29 +37,64 @@ reading pace). It lands with P2-8.
 
 ## Package handoffs
 
-- **viz → render.** `@reelsmith/viz` exports a pure function that turns a `Visual`, a theme and
-  the output time into a display list for one frame: rectangles, SVG paths (with optional trim),
-  text runs (font family, weight, size in px, alignment) and image references, all in output
-  canvas pixels for a given `canvasSize`. Colours are theme tokens (`accent`, `neutral`, `text`,
-  `background`) or `#rrggbbaa`. Render paints display lists; viz never draws pixels. Render
-  depends on viz, never the other way round.
+- **viz → render.** `@reelsmith/viz` exports a pure function that turns a `Visual`, a theme and the
+  output time into a display list for one frame: rectangles, SVG paths (with optional trim), text
+  runs (font family, weight, size in px, alignment) and image references, all in output canvas
+  pixels for a given `canvasSize`. Colours are theme tokens (`accent`, `neutral`, `text`,
+  `background`) or `#rrggbbaa`. Render paints display lists; viz never draws pixels. Render depends
+  on viz, never the other way round.
 - **Camera.** Render applies camera moves to the footage and the person-mask layers only (the
-  speaker cut-out moves with the footage); captions and graphics stay fixed. `target: 'face'`
-  uses `face-track.json`, smoothed; with no face track it falls back to the frame centre and
-  reports a warning.
-- **Canvases.** One template adapts by placing its safe box inside `canvasSize`; the 9:16 safe
-  zones scale with the frame. Render and encode drop their hard-coded 1080×1920 constants.
+  speaker cut-out moves with the footage); captions and graphics stay fixed. `target: 'face'` uses
+  `face-track.json`, smoothed; with no face track it falls back to the frame centre and reports a
+  warning.
+- **Canvases.** One template adapts by placing its safe box inside `canvasSize`; the 9:16 safe zones
+  scale with the frame. Render and encode drop their hard-coded 1080×1920 constants.
 - **Encode.** Grades go through `FilterGraphBuilder` (`lut3d`, blended by `strength`); SFX join
   `buildMix` and stay under the −14 LUFS / −1 dBTP targets; an SFX inside a cut is dropped.
 - **Clone.** Works only on files the user supplies; nothing is downloaded. TypeScript and FFmpeg
   only by default; OCR is an optional sidecar.
-- **Edit.** `@reelsmith/edit` holds edit commands (`apply`/`undo` on an `EditPlan`, addressed
-  by ids) and a history with undo/redo. Commands never bypass `parseEditPlan` and the checks.
+- **Edit.** `@reelsmith/edit` holds edit commands (`apply`/`undo` on an `EditPlan`, addressed by
+  ids) and a history with undo/redo. Commands never bypass `parseEditPlan` and the checks.
 
 ## Wiring and order
 
-- No agent edits `packages/mcp/src/container.ts` or adds MCP tools in wave 1. P2-7 wires
-  everything after wave 1 merges.
+- No agent edits `packages/mcp/src/container.ts` or adds MCP tools in wave 1. P2-7 wires everything
+  after wave 1 merges.
 - No Phase 2 agent edits `tests/golden` until W5 (golden runner) has merged.
 - Assets (LUTs, SFX, ONNX models) are CC0 or owned. Models download to the gitignored `models/`
   folder with a checksum, never into git.
+
+## What landed
+
+Wave 1 and the wiring are merged on `main`. Public APIs are in [0003](0003-package-apis.md); masks
+and the face track in [0005](0005-person-masks.md).
+
+| Id   | Commit               | Package | What landed                                                                                                                              |
+| ---- | -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-1 | `7e8844a`            | analyze | ONNX person masks (MediaPipe selfie segmentation) and face track (BlazeFace short range), `models:fetch`, `parity`                       |
+| P2-2 | `3fce26d`            | render  | Five canvases from `canvasSize()`; style, slot-binder and effect registries; camera pass (face target); visual pass for display lists    |
+| P2-3 | `aca120b`            | encode  | Five canvases; LUT grades (`lut3d`, blended by strength); SFX in the mix; bundled CC0 LUTs and SFX                                       |
+| P2-4 | `63d02cc`, `ffd8a65` | viz     | Display list and `visualFrame`; 8 templates; `validateVisual`; `findVisualMoments`                                                       |
+| P2-5 | `55cdbc8`            | clone   | `learnStyle` on 3–5 local reels → `StyleProfile` (cut pace, caption position, tempo); no downloads                                       |
+| P2-6 | `058906c`            | edit    | 22 id-addressed edit commands, composite edits, `EditHistory` with undo/redo                                                             |
+| P2-9 | `c0805c0`            | render  | Bundled font library: 36 families, 80 static faces, `createFontLibrary()`                                                                |
+| P2-7 | `2be1695`            | mcp     | Wiring of all of the above; one file per canvas; new tools `list_assets`, `find_visual_moments`, `clone_style`, `revise`, `undo`, `redo` |
+
+How it matches the contract above:
+
+- **viz → render** as agreed: viz returns display lists, render paints them
+  (`RendererDeps.visualFrames`). Render keeps its own copy of the display-list types as a port.
+- **Camera** as agreed: footage and the speaker cut-out move together; `target: 'face'` reads
+  `face-track.json`, else the frame centre with `FACE_TRACK_MISSING`.
+- **Canvases**: render and encode take sizes only from `canvasSize()`; 9:16 output is unchanged from
+  Phase 1.
+- **Encode**: grades through `lut3d` and SFX in `buildMix`, both under −14 LUFS / −1 dBTP; an SFX
+  inside a cut is dropped with `SFX_CUT`.
+- **Clone**: local files only (`URL_NOT_SUPPORTED`); FFmpeg and TypeScript only; OCR is an optional
+  `CaptionTextReader`.
+- **Edit**: every command goes through `parseEditPlan` and the checks; mcp's `revise` uses it.
+- **Wiring order** held: P2-7 changed `packages/mcp/src/container.ts` and added the tools after wave
+  1 merged.
+
+Not landed yet (see [`../progress.md`](../progress.md)): story mode moved from P2-8 to P2-10 (in
+progress; no schema change); Windows CI is P2-8; visuals that never overlap captions are P2-11.
