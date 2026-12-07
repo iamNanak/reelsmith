@@ -43,6 +43,8 @@ export interface HarnessOptions {
   readonly home?: string;
   /** Runs after the home folder exists and before the server starts (restart tests). */
   readonly beforeStart?: (home: string) => Promise<void>;
+  /** Real mode (createContainer({ mode: 'real' })) with these extra variables (styles, models). */
+  readonly realEnv?: Record<string, string>;
 }
 
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
@@ -85,18 +87,19 @@ async function buildContainer(
   options: HarnessOptions,
   at: { home: string; logs: string[] },
 ): Promise<Container> {
+  const env = { REELSMITH_HOME: at.home, REELSMITH_WAIT_MS: String(options.waitMs ?? 5_000) };
+  const real = options.realEnv !== undefined;
   const created = await createContainer({
-    mode: 'fake',
-    env: { REELSMITH_HOME: at.home, REELSMITH_WAIT_MS: String(options.waitMs ?? 5_000) },
+    mode: real ? 'real' : 'fake',
+    env: { ...options.realEnv, ...env },
     homeDir: at.home,
     logStream: { write: (line: string) => at.logs.push(line) },
     fakeStepMs: options.fakeStepMs ?? 0,
     pollMs: 10,
-    // Placeholder output: tests never depend on ffmpeg being installed.
-    overrides: {
-      renderer: createFakeReelRenderer({ clock: createSystemClock() }),
-      ...options.overrides,
-    },
+    // Fake mode gets placeholder output: tool tests never depend on ffmpeg being installed.
+    overrides: real
+      ? { ...options.overrides }
+      : { renderer: createFakeReelRenderer({ clock: createSystemClock() }), ...options.overrides },
   });
   if (!created.ok) {
     throw new Error(created.error.message);

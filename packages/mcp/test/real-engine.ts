@@ -62,11 +62,24 @@ export function realEnv(over: Record<string, string> = {}): Record<string, strin
 export const SPEECH =
   'Reelsmith turns a raw phone clip into a finished vertical reel. Nobody edits by hand anymore.';
 
-/** A short clip with real speech (macOS `say`) over a moving test picture: fast to analyse. */
-export async function makeSpeechClip(dir: string, name = 'speech.mp4'): Promise<string> {
+/**
+ * A short clip with real speech (macOS `say`) over a moving test picture: fast to analyse.
+ * `repeat` says the text that many times (about 6 s each) for a longer clip.
+ */
+export async function makeSpeechClip(
+  dir: string,
+  clip: { name?: string; repeat?: number } = {},
+): Promise<string> {
+  const name = clip.name ?? 'speech.mp4';
   const speech = join(dir, `${name}.aiff`);
   const out = join(dir, name);
-  await run('say', ['-o', speech, SPEECH]);
+  await run('say', [
+    '-o',
+    speech,
+    Array(clip.repeat ?? 1)
+      .fill(SPEECH)
+      .join(' '),
+  ]);
   const ffmpeg = ffmpegPath();
   await run(ffmpeg, [
     ...['-hide_banner', '-loglevel', 'error', '-y'],
