@@ -13,7 +13,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -22,7 +23,9 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "@reelsmith/schema": "workspace:*",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "canvaskit-wasm": "0.42.0"
   }
 }
