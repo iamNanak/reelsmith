@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -19,11 +19,12 @@ describe.skipIf(ffmpeg === undefined)('fake renderer with ffmpeg', () => {
       clock: createSystemClock(),
       ...(ffmpeg === undefined ? {} : { ffmpegPath: ffmpeg }),
     });
-    const result = await renderer.render({
-      plan: examplePlan(),
-      analysis: exampleAnalysis(),
-      outPath,
-    });
+    // The fake checks the clip exists, as the real renderer does; it never decodes it.
+    const clipPath = join(dir, 'take1.mov');
+    await writeFile(clipPath, 'fake clip bytes');
+    const example = exampleAnalysis();
+    const analysis = { ...example, media: { ...example.media, path: clipPath } };
+    const result = await renderer.render({ plan: examplePlan(), analysis, outPath });
     expect(result.ok).toBe(true);
     expect(existsSync(`${outPath}.part`)).toBe(false);
     const bytes = await readFile(outPath);

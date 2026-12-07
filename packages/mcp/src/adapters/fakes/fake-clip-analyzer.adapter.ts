@@ -59,6 +59,8 @@ function rewrite(
     id,
     media: {
       ...example.media,
+      // The real analyzer always sets the frame grid (0003); the example predates it.
+      frameRate: example.media.frameRate ?? { num: Math.round(example.media.fps), den: 1 },
       path: clip.path,
       sha256: clip.sha256,
       sizeBytes: Math.max(1, clip.sizeBytes),
