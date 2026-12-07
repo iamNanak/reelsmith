@@ -1,6 +1,6 @@
 import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
-import { outputArgs } from './encoder-args.js';
+import { outputArgs, type OutputEncoders } from './encoder-args.js';
 import { filter, FilterGraphBuilder } from './filter-graph.js';
 import type { LutGrade } from './grade-chain.js';
 import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
@@ -16,6 +16,8 @@ export interface SourceReelCommandSpec {
   readonly size: CanvasSize;
   readonly loudness: LoudnormMeasurement;
   readonly partPath: string;
+  /** The machine's encoders, from checkToolchain. */
+  readonly encoders: OutputEncoders;
   readonly hdr?: HdrStrategy;
   readonly grade?: LutGrade;
 }
@@ -57,7 +59,7 @@ export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelC
     ...reelInputArgs(spec.audio),
     ...['-filter_complex', graph.build()],
     ...['-map', `[${chain.label}]`, '-map', '[reel_audio]'],
-    ...outputArgs(spec.rate),
+    ...outputArgs(spec.rate, spec.encoders),
     spec.partPath,
   ];
   return { args, warnings: chain.warnings };

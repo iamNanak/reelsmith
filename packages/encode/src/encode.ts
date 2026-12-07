@@ -1,4 +1,4 @@
-import type { EngineError, Result } from '@reelsmith/schema';
+import { ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
 import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
@@ -26,7 +26,8 @@ import {
 } from './application/open-source-frames.js';
 import type { FrameSink } from './application/reel-sink.js';
 import type { ToolDeps } from './application/run-tool.js';
-import type { ToolchainInfo } from './domain/toolchain.js';
+import type { OutputEncoders } from './domain/encoder-args.js';
+import { hostOs, type HostOs, type ToolchainInfo } from './domain/toolchain.js';
 import type { AssetLibrary } from './ports/asset-library.port.js';
 import type { FaceTrackReader } from './ports/face-track-reader.port.js';
 import type { OutputFs } from './ports/output-fs.port.js';
@@ -37,6 +38,8 @@ export interface EncodeDeps extends ToolDeps {
   readonly assets?: AssetLibrary;
   /** face-track.json reader for auto-reframe; default: from disk. */
   readonly faceTracks?: FaceTrackReader;
+  /** Picks the allowed encoders; default: this machine's OS. */
+  readonly os?: HostOs;
 }
 
 export interface Encode {
@@ -53,9 +56,31 @@ export interface Encode {
   makeBackdrop(req: BackdropRequest): Promise<Result<BackdropResult, EngineError>>;
 }
 
+type ToolchainCheck = (signal?: AbortSignal) => Promise<Result<ToolchainInfo, EngineError>>;
+
+/** Checks the toolchain once per Encode; a failed check is retried next time. */
+function onceToolchain(deps: EncodeDeps): ToolchainCheck {
+  const os = deps.os ?? hostOs(process.platform);
+  let cached: Promise<Result<ToolchainInfo, EngineError>> | undefined;
+  return (signal) => {
+    cached ??= checkToolchain({ ...deps, os }, signal).then((result) => {
+      if (!result.ok) cached = undefined;
+      return result;
+    });
+    return cached;
+  };
+}
+
+async function encodersFrom(check: ToolchainCheck): Promise<Result<OutputEncoders, EngineError>> {
+  const toolchain = await check();
+  if (!toolchain.ok) return toolchain;
+  return ok({ video: toolchain.value.videoEncoder, audio: toolchain.value.audioEncoder });
+}
+
 /**
  * Binds encode's use cases to their dependencies. Called once by the mcp composition root
- * with platform's ProcessRunner, binary paths from findBinary, and an OutputFs.
+ * with platform's ProcessRunner, binary paths from findBinary, and an OutputFs. The encoders
+ * come from the first toolchain check (VideoToolbox, Media Foundation or OpenH264 by OS).
  */
 export function createEncode(deps: EncodeDeps): Encode {
   const reelDeps = {
@@ -64,11 +89,22 @@ export function createEncode(deps: EncodeDeps): Encode {
     assets: deps.assets ?? createFolderAssetLibrary(),
     faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
   };
+  const toolchain = onceToolchain(deps);
   return {
-    checkToolchain: (signal) => checkToolchain(deps, signal),
+    checkToolchain: toolchain,
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),
-    openReelEncoder: (req) => openReelEncoder(reelDeps, req),
-    encodeSourceReel: (req) => encodeSourceReel(reelDeps, req),
+    openReelEncoder: async (req) => {
+      const encoders = await encodersFrom(toolchain);
+      return encoders.ok
+        ? openReelEncoder({ ...reelDeps, encoders: encoders.value }, req)
+        : encoders;
+    },
+    encodeSourceReel: async (req) => {
+      const encoders = await encodersFrom(toolchain);
+      return encoders.ok
+        ? encodeSourceReel({ ...reelDeps, encoders: encoders.value }, req)
+        : encoders;
+    },
     grabFrames: (req) => grabFrames(reelDeps, req),
     makeBackdrop: (req) => makeBackdrop(reelDeps, req),
   };

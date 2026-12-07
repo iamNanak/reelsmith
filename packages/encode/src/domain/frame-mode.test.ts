@@ -6,6 +6,7 @@ import type { FrameSpanPlan } from './frame-spans.js';
 import type { VideoFacts } from './probe-facts.js';
 
 const ntsc = { num: 30000, den: 1001 };
+const mac = { video: 'h264_videotoolbox', audio: 'aac_at' } as const;
 const size = canvasSize('9:16');
 
 const video: VideoFacts = {
@@ -149,6 +150,7 @@ describe('reelEncoderCommand', () => {
     size,
     loudness: { inputI: -20, inputTp: -10, inputLra: 4, inputThresh: -30, targetOffset: 0 },
     partPath: '/out/reel.mp4.part',
+    encoders: mac,
   });
 
   it('reads RGBA frames from stdin at the exact rate, then the clip for audio', () => {
@@ -195,6 +197,7 @@ describe('frame mode on other canvases', () => {
       size: canvasSize('16:9'),
       loudness: { inputI: -20, inputTp: -10, inputLra: 4, inputThresh: -30, targetOffset: 0 },
       partPath: '/out/reel.mp4.part',
+      encoders: mac,
     });
     expect(wide.slice(wide.indexOf('-s'), wide.indexOf('-s') + 2)).toEqual(['-s', '1920x1080']);
   });

@@ -10,6 +10,7 @@ import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 import { frameSpans } from '../../src/domain/frame-spans.js';
 import { frameToMs, SAMPLE_RATE } from '../../src/domain/rational.js';
 import {
+  encoders,
   ffmpegPresent,
   ffmpegStderr,
   ffmpegSync,
@@ -82,6 +83,7 @@ function deps(): SourceReelDeps {
     probe: createFfprobeSourceProbe(tools),
     fs: createNodeOutputFs(),
     assets: createFolderAssetLibrary(),
+    encoders,
   };
 }
 

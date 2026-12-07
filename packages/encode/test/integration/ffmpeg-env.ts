@@ -1,32 +1,42 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
-import { createNodeProcessRunner } from '@reelsmith/platform';
+import { join } from 'node:path';
+import { createNodeProcessRunner, findBinary } from '@reelsmith/platform';
+import { checkToolchain } from '../../src/application/check-toolchain.js';
 import type { ToolDeps } from '../../src/application/run-tool.js';
+import type { OutputEncoders } from '../../src/domain/encoder-args.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
+import { hostOs, type HostOs } from '../../src/domain/toolchain.js';
 
 /** Shared setup for encode's integration tests (they need a real ffmpeg). */
 
-function findTool(name: string): string | undefined {
-  const dirs = [
-    ...(process.env.PATH ?? '').split(delimiter),
-    '/opt/homebrew/bin',
-    '/usr/local/bin',
-  ];
-  return dirs.map((dir) => join(dir, name)).find((path) => existsSync(path));
-}
-
-const ffmpegPath = findTool('ffmpeg');
-const ffprobePath = findTool('ffprobe');
+// platform's findBinary: PATH (`;` and `.exe` on Windows), then the Homebrew folders.
+const ffmpegPath = await findBinary('ffmpeg');
+const ffprobePath = await findBinary('ffprobe');
 
 export const ffmpegPresent = ffmpegPath !== undefined && ffprobePath !== undefined;
 
-export function toolDeps(): ToolDeps {
+/** The OS of this machine: it decides which encoders encode may use. */
+export const os: HostOs = hostOs(process.platform);
+
+export function toolDeps(): ToolDeps & { readonly os: HostOs } {
   if (ffmpegPath === undefined || ffprobePath === undefined) throw new Error('ffmpeg missing');
-  return { runner: createNodeProcessRunner(), ffmpegPath, ffprobePath };
+  return { runner: createNodeProcessRunner(), ffmpegPath, ffprobePath, os };
 }
+
+/**
+ * This machine's encoders, chosen by the real checkToolchain (VideoToolbox on macOS, Media
+ * Foundation or OpenH264 on Windows, OpenH264 on Linux). The toolchain test fails loudly if
+ * the check fails; the fallback only keeps the other suites importable.
+ */
+export const encoders: OutputEncoders = await (async () => {
+  const fallback: OutputEncoders = { video: 'h264_videotoolbox', audio: 'aac_at' };
+  if (!ffmpegPresent) return fallback;
+  const toolchain = await checkToolchain(toolDeps());
+  if (!toolchain.ok) return fallback;
+  return { video: toolchain.value.videoEncoder, audio: toolchain.value.audioEncoder };
+})();
 
 export async function makeTempDir(): Promise<{ dir: string; cleanup: () => Promise<void> }> {
   const dir = await mkdtemp(join(tmpdir(), 'reelsmith-encode-'));

@@ -7,10 +7,11 @@ import { createFolderAssetLibrary } from '../../src/adapters/folder-asset-librar
 import { createNodeOutputFs } from '../../src/adapters/node-output-fs.adapter.js';
 import { openReelEncoder } from '../../src/application/open-reel-encoder.js';
 import { openSourceFrames, type RgbaFrame } from '../../src/application/open-source-frames.js';
-import type { ReelDeps } from '../../src/application/output-checks.js';
+import type { EncoderDeps } from '../../src/application/output-checks.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 import { frameToMs } from '../../src/domain/rational.js';
 import {
+  encoders,
   ffmpegPresent,
   ffmpegSync,
   ffprobeJson,
@@ -71,13 +72,14 @@ const timeline: Timeline = {
   words: [],
 };
 
-function deps(): ReelDeps {
+function deps(): EncoderDeps {
   const tools = toolDeps();
   return {
     ...tools,
     probe: createFfprobeSourceProbe(tools),
     fs: createNodeOutputFs(),
     assets: createFolderAssetLibrary(),
+    encoders,
   };
 }
 

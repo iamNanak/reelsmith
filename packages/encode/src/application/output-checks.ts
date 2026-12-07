@@ -5,6 +5,7 @@ import {
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
+import type { OutputEncoders } from '../domain/encoder-args.js';
 import type { FrameSpanPlan } from '../domain/frame-spans.js';
 import { frameToMs } from '../domain/rational.js';
 import { verifyOutput, type VerifiedOutput } from '../domain/verify-output.js';
@@ -31,13 +32,21 @@ export interface ReelDeps extends ToolDeps {
   readonly faceTracks?: FaceTrackReader;
 }
 
+/** The use cases that write an MP4 also need the machine's encoders (from checkToolchain). */
+export interface EncoderDeps extends ReelDeps {
+  readonly encoders: OutputEncoders;
+}
+
 /** Peak video + audio bitrate in bytes per second, and the free-space safety factor. */
 const PEAK_BYTES_PER_SECOND = (14_000_000 + 192_000) / 8;
 const SPACE_FACTOR = 2;
 
-function parentDir(path: string): string {
-  const at = path.lastIndexOf('/');
-  return at <= 0 ? '/' : path.slice(0, at);
+/** The folder of an absolute path, with `/` or (Windows) `\` separators. */
+export function parentDir(path: string): string {
+  const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+  if (at <= 0) return path.startsWith('\\') ? '\\' : '/';
+  const dir = path.slice(0, at);
+  return /^[A-Za-z]:$/.test(dir) ? `${dir}\\` : dir;
 }
 
 /** Refuses to start when the output folder has less than 2× the reel's worst-case size. */

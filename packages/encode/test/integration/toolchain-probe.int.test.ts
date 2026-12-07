@@ -4,15 +4,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-probe.adapter.js';
 import { createNodeProcessRunner } from '@reelsmith/platform';
 import { checkToolchain } from '../../src/application/check-toolchain.js';
-import { ffmpegPresent, ffmpegSync, makeTempDir, toolDeps } from './ffmpeg-env.js';
+import {
+  AUDIO_ENCODER_PREFERENCE,
+  REQUIRED_FILTERS,
+  VIDEO_ENCODER_PREFERENCE,
+} from '../../src/domain/toolchain.js';
+import { ffmpegPresent, ffmpegSync, makeTempDir, os, toolDeps } from './ffmpeg-env.js';
 
 describe.skipIf(!ffmpegPresent)('checkToolchain (real ffmpeg)', () => {
-  it('finds VideoToolbox, aac_at and every filter', async () => {
+  it("finds this OS's encoders (VideoToolbox, Media Foundation or OpenH264) and every filter", async () => {
     const result = await checkToolchain(toolDeps());
-    expect(result.ok).toBe(true);
+    expect(result.ok ? result.value : result.error).toMatchObject({ filters: REQUIRED_FILTERS });
     if (!result.ok) return;
-    expect(result.value.videoEncoder).toBe('h264_videotoolbox');
-    expect(result.value.audioEncoder).toBe('aac_at');
+    expect(VIDEO_ENCODER_PREFERENCE[os]).toContain(result.value.videoEncoder);
+    expect(result.value.audioEncoder).toBe(AUDIO_ENCODER_PREFERENCE[os][0]);
+    if (os === 'darwin') expect(result.value.videoEncoder).toBe('h264_videotoolbox');
     expect(result.value.ffmpegVersion).not.toBe('unknown');
   });
 

@@ -26,13 +26,13 @@ import {
   checkSpace,
   nothingKept,
   verifyPart,
+  type EncoderDeps,
   type ProgressFn,
-  type ReelDeps,
 } from './output-checks.js';
 import { prepareSounds, resolveGrade, type AudioWarning } from './reel-assets.js';
 import { runTool } from './run-tool.js';
 
-export type SourceReelDeps = ReelDeps;
+export type SourceReelDeps = EncoderDeps;
 
 export interface SourceReelRequest {
   readonly sourcePath: string;
@@ -106,6 +106,7 @@ async function encodeToPart(
     size: prepared.size,
     loudness: prepared.loudness,
     partPath: prepared.partPath,
+    encoders: deps.encoders,
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(prepared.grade === undefined ? {} : { grade: prepared.grade }),
   });

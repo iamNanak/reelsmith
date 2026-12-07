@@ -19,7 +19,7 @@ import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { linkedAbort } from './frame-stream.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
-import { checkSpace, nothingKept, type ProgressFn, type ReelDeps } from './output-checks.js';
+import { checkSpace, nothingKept, type EncoderDeps, type ProgressFn } from './output-checks.js';
 import { prepareSounds, type AudioWarning } from './reel-assets.js';
 import { createReelSink, type FrameSink } from './reel-sink.js';
 
@@ -71,12 +71,13 @@ interface EncoderStart {
 }
 
 /** Spawns ffmpeg reading RGBA frames on stdin and wraps it in a FrameSink. */
-function startEncoder(deps: ReelDeps, req: ReelEncoderRequest, start: EncoderStart): FrameSink {
+function startEncoder(deps: EncoderDeps, req: ReelEncoderRequest, start: EncoderStart): FrameSink {
   const partPath = `${req.outPath}.part`;
   const args = reelEncoderCommand({
     ...start,
     audio: { ...start.audio, sourceInput: 1 },
     partPath,
+    encoders: deps.encoders,
   });
   const stop = linkedAbort(req.signal);
   const running = deps.runner.spawn(
@@ -101,7 +102,7 @@ function startEncoder(deps: ReelDeps, req: ReelEncoderRequest, start: EncoderSta
  * close verifies and renames it. Loudness pass 1 runs before the sink is returned.
  */
 export async function openReelEncoder(
-  deps: ReelDeps,
+  deps: EncoderDeps,
   req: ReelEncoderRequest,
 ): Promise<Result<FrameSink, EngineError>> {
   const rate = frameRateOf(req.analysis);

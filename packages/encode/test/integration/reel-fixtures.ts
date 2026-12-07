@@ -4,15 +4,16 @@ import type { Analysis } from '@reelsmith/schema';
 import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from '../../src/adapters/folder-asset-library.adapter.js';
 import { createNodeOutputFs } from '../../src/adapters/node-output-fs.adapter.js';
-import type { ReelDeps } from '../../src/application/output-checks.js';
+import type { EncoderDeps } from '../../src/application/output-checks.js';
 import type { AssetLibrary } from '../../src/ports/asset-library.port.js';
-import { ffmpegSync, ffprobeJson, toolDeps } from './ffmpeg-env.js';
+import { encoders, ffmpegSync, ffprobeJson, toolDeps } from './ffmpeg-env.js';
 
 /** Shared setup for the canvas, grade and SFX integration tests. */
 
-export function reelDeps(assets: AssetLibrary = createFolderAssetLibrary()): ReelDeps {
+export function reelDeps(assets: AssetLibrary = createFolderAssetLibrary()): EncoderDeps {
   const tools = toolDeps();
-  return { ...tools, probe: createFfprobeSourceProbe(tools), fs: createNodeOutputFs(), assets };
+  const probe = createFfprobeSourceProbe(tools);
+  return { ...tools, probe, fs: createNodeOutputFs(), assets, encoders };
 }
 
 export interface ClipShape {

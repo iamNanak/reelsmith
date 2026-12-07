@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { aacArgs, ENCODER_IDS, mp4Args, outputArgs, videoToolboxH264 } from './encoder-args.js';
+import {
+  aacArgs,
+  ENCODER_IDS,
+  mediaFoundationH264,
+  mp4Args,
+  openH264,
+  outputArgs,
+  videoEncoderArgs,
+  videoToolboxH264,
+  type OutputEncoders,
+} from './encoder-args.js';
 
 const ntsc = { num: 30000, den: 1001 };
 const GPL_ENCODERS = /libx26[45]/;
+const mac: OutputEncoders = { video: 'h264_videotoolbox', audio: 'aac_at' };
 
 function valueAfter(args: readonly string[], flag: string): string | undefined {
   const at = args.indexOf(flag);
@@ -40,6 +51,35 @@ describe('videoToolboxH264', () => {
   });
 });
 
+describe('Windows and Linux encoders', () => {
+  it('uses Media Foundation with unconstrained VBR at the same bitrate and grid', () => {
+    const args = mediaFoundationH264(ntsc);
+    expect(valueAfter(args, '-c:v')).toBe('h264_mf');
+    expect(valueAfter(args, '-rate_control')).toBe('u_vbr');
+    expect(valueAfter(args, '-b:v')).toBe('10M');
+    expect(valueAfter(args, '-g')).toBe('60');
+    expect(valueAfter(args, '-r')).toBe('30000/1001');
+    expect(valueAfter(args, '-colorspace')).toBe('bt709');
+  });
+
+  it('uses OpenH264 in bitrate mode without skipped frames', () => {
+    const args = openH264(ntsc);
+    expect(valueAfter(args, '-c:v')).toBe('libopenh264');
+    expect(valueAfter(args, '-rc_mode')).toBe('bitrate');
+    expect(valueAfter(args, '-allow_skip_frames')).toBe('0');
+    expect(valueAfter(args, '-maxrate')).toBe('14M');
+    expect(valueAfter(args, '-fps_mode')).toBe('cfr');
+  });
+
+  it('picks the args by encoder id, with shared settings for NVENC and QSV', () => {
+    expect(videoEncoderArgs('h264_videotoolbox', ntsc)).toEqual(videoToolboxH264(ntsc));
+    expect(videoEncoderArgs('libopenh264', ntsc)).toEqual(openH264(ntsc));
+    const nvenc = videoEncoderArgs('h264_nvenc', ntsc);
+    expect(valueAfter(nvenc, '-c:v')).toBe('h264_nvenc');
+    expect(valueAfter(nvenc, '-b:v')).toBe('10M');
+  });
+});
+
 describe('audio and container', () => {
   it('encodes AAC with Apple AudioToolbox at 192k, 48 kHz stereo', () => {
     const args = aacArgs();
@@ -53,8 +93,17 @@ describe('audio and container', () => {
     expect(mp4Args()).toEqual(['-movflags', '+faststart', '-f', 'mp4']);
   });
 
+  it('uses the FFmpeg AAC encoder off macOS with the same settings', () => {
+    expect(aacArgs('aac')).toEqual(['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2']);
+  });
+
   it('combines video, audio and container args', () => {
-    expect(outputArgs(ntsc)).toEqual([...videoToolboxH264(ntsc), ...aacArgs(), ...mp4Args()]);
+    expect(outputArgs(ntsc, mac)).toEqual([...videoToolboxH264(ntsc), ...aacArgs(), ...mp4Args()]);
+    expect(outputArgs(ntsc, { video: 'h264_mf', audio: 'aac' })).toEqual([
+      ...mediaFoundationH264(ntsc),
+      ...aacArgs('aac'),
+      ...mp4Args(),
+    ]);
   });
 });
 
@@ -65,7 +114,9 @@ describe('licence guard: no GPL encoders', () => {
 
   it('no produced arg list contains libx264 or libx265', () => {
     for (const rate of [ntsc, { num: 24, den: 1 }, { num: 60, den: 1 }]) {
-      expect(outputArgs(rate).join(' ')).not.toMatch(GPL_ENCODERS);
+      for (const video of ENCODER_IDS) {
+        expect(outputArgs(rate, { video, audio: 'aac' }).join(' ')).not.toMatch(GPL_ENCODERS);
+      }
     }
   });
 });

@@ -4,8 +4,8 @@ import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-prob
 import { createFolderAssetLibrary } from '../../src/adapters/folder-asset-library.adapter.js';
 import { createNodeOutputFs } from '../../src/adapters/node-output-fs.adapter.js';
 import type { RgbaFrame } from '../../src/application/open-source-frames.js';
-import type { ReelDeps } from '../../src/application/output-checks.js';
-import { toolDeps } from './ffmpeg-env.js';
+import type { EncoderDeps } from '../../src/application/output-checks.js';
+import { encoders, toolDeps } from './ffmpeg-env.js';
 
 /*
  * Fixtures for the person-mask tests: a clip and a mask that both show the same white
@@ -66,13 +66,14 @@ export const timeline: Timeline = {
   words: [],
 };
 
-export function deps(): ReelDeps {
+export function deps(): EncoderDeps {
   const tools = toolDeps();
   return {
     ...tools,
     probe: createFfprobeSourceProbe(tools),
     fs: createNodeOutputFs(),
     assets: createFolderAssetLibrary(),
+    encoders,
   };
 }
 

@@ -5,6 +5,7 @@ import type { ProbeFacts } from './probe-facts.js';
 import { buildSourceReelCommand, progressPercent } from './source-reel-command.js';
 
 const ntsc = { num: 30000, den: 1001 };
+const mac = { video: 'h264_videotoolbox', audio: 'aac_at' } as const;
 
 const source: ProbeFacts = {
   formatName: 'matroska,webm',
@@ -47,6 +48,7 @@ function command(overrides: Partial<{ inputI: number }> = {}) {
     size: canvasSize('9:16'),
     loudness: { ...loudness, ...overrides },
     partPath: '/out/reel.mp4.part',
+    encoders: mac,
   });
 }
 
@@ -87,6 +89,7 @@ describe('buildSourceReelCommand', () => {
         size: canvasSize('9:16'),
         loudness,
         partPath: '/out/x.part',
+        encoders: mac,
       }),
     ).toThrow(/no video/);
   });
