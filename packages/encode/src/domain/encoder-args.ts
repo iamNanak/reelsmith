@@ -14,8 +14,6 @@ export const ENCODER_IDS = [
   'libopenh264',
 ] as const;
 
-export type EncoderId = (typeof ENCODER_IDS)[number];
-
 const GOP_SECONDS = 2;
 
 /**

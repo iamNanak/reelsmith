@@ -1,6 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 
-export interface Fraction {
+interface Fraction {
   readonly num: number;
   readonly den: number;
 }

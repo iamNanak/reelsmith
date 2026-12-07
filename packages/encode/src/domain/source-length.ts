@@ -31,7 +31,7 @@ export function videoFramesOnGrid(video: LengthFacts, rate: FrameRate): number |
 }
 
 /** Extra held frames beyond the estimate, so a count one or two off never leaves a gap. */
-export const HOLD_MARGIN = 2;
+const HOLD_MARGIN = 2;
 
 /**
  * Frames to repeat at the end of the video (tpad clone) so a cut that keeps frames past the

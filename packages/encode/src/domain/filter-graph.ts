@@ -9,7 +9,7 @@
  * The graph is passed as one argv entry (never through a shell), so no third level exists.
  */
 
-export type FilterArg = string | number;
+type FilterArg = string | number;
 
 export interface Filter {
   readonly name: string;

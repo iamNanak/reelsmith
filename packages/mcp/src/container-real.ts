@@ -139,7 +139,7 @@ function reelRenderer(parts: {
  * test fixtures: a test style must never show up in a real style list. Tests and the smoke
  * command point REELSMITH_STYLES_DIR at packages/render/test/fixtures/static-style instead.
  */
-export function stylesDirFrom(env: Env): string {
+function stylesDirFrom(env: Env): string {
   const fromEnv = env['REELSMITH_STYLES_DIR'];
   if (fromEnv !== undefined && fromEnv.trim() !== '') {
     return resolve(fromEnv);

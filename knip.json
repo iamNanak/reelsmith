@@ -1,8 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["spikes/**"],
+  "ignoreBinaries": ["ffmpeg"],
   "workspaces": {
     ".": {
-      "entry": ["tests/**/*.test.ts"]
+      "entry": ["tests/**/*.test.ts", "tests/smoke/mcp-smoke.ts"]
+    },
+    "packages/analyze": {
+      "entry": ["scripts/*.ts"]
     },
     "packages/*": {
       "entry": ["src/main.ts"]
