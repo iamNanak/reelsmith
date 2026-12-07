@@ -13,19 +13,26 @@ const base = {
   frameCount: 90,
   colors: ['0x0B1026', '0x3A1C71', '0x0E7C86'],
   partPath: '/w/story-1/sleep.mp4.part',
-};
+  encoders: { video: 'h264_videotoolbox', audio: 'aac_at' },
+} as const;
 
 const VIDEO =
   'gradients=s=1080x1920:r=30/1:n=3:c0=0x0B1026:c1=0x3A1C71:c2=0x0E7C86:x0=0:y0=0:x1=1080:y1=1920:speed=0.0015:seed=1,' +
   'vignette=angle=0.5,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1[backdrop_video]';
 
-const ENCODER = [
-  ...['-c:v', 'h264_videotoolbox', '-allow_sw', '0', '-profile:v', 'high', '-level', '4.2'],
+// Bitrate, 2 s GOP at 30 fps, constant frame rate, 4:2:0 and BT.709 tags: shared by every encoder.
+const GRID = [
   ...['-b:v', '10M', '-maxrate', '14M', '-bufsize', '28M', '-g', '60', '-r', '30/1'],
   ...['-fps_mode', 'cfr', '-pix_fmt', 'yuv420p', '-color_range', 'tv'],
   ...['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'],
+];
+const MP4 = ['-movflags', '+faststart', '-f', 'mp4'];
+
+const ENCODER = [
+  ...['-c:v', 'h264_videotoolbox', '-allow_sw', '0', '-profile:v', 'high', '-level', '4.2'],
+  ...GRID,
   ...['-c:a', 'aac_at', '-b:a', '192k', '-ar', '48000', '-ac', '2'],
-  ...['-movflags', '+faststart', '-f', 'mp4'],
+  ...MP4,
 ];
 
 const HEAD = ['-hide_banner', '-nostdin', '-nostats', '-progress', 'pipe:2', '-y'];
@@ -52,6 +59,30 @@ describe('buildBackdropCommand', () => {
         'adelay=delays=500:all=1,apad=whole_len=144000,atrim=end_sample=144000,asetpts=N/SR/TB[voice0]',
       ...['-map', '[backdrop_video]', '-map', '[voice0]', '-frames:v', '90'],
       ...ENCODER,
+      '/w/story-1/sleep.mp4.part',
+    ]);
+  });
+
+  it('encodes with Media Foundation and FFmpeg AAC on Windows', () => {
+    const win32 = { ...base, encoders: { video: 'h264_mf', audio: 'aac' } } as const;
+    const args = buildBackdropCommand(win32);
+    expect(args.slice(args.indexOf('-c:v'))).toEqual([
+      ...['-c:v', 'h264_mf', '-rate_control', 'u_vbr'],
+      ...GRID,
+      ...['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'],
+      ...MP4,
+      '/w/story-1/sleep.mp4.part',
+    ]);
+  });
+
+  it('encodes with OpenH264 and FFmpeg AAC on Linux', () => {
+    const linux = { ...base, encoders: { video: 'libopenh264', audio: 'aac' } } as const;
+    const args = buildBackdropCommand(linux);
+    expect(args.slice(args.indexOf('-c:v'))).toEqual([
+      ...['-c:v', 'libopenh264', '-rc_mode', 'bitrate', '-allow_skip_frames', '0'],
+      ...GRID,
+      ...['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'],
+      ...MP4,
       '/w/story-1/sleep.mp4.part',
     ]);
   });

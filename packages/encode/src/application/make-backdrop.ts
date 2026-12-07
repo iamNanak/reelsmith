@@ -18,7 +18,7 @@ import { reelSize } from '../domain/canvas.js';
 import { frameToMs } from '../domain/rational.js';
 import { progressPercent } from '../domain/source-reel-command.js';
 import type { VerifiedOutput } from '../domain/verify-output.js';
-import { verifyPart, type ProgressFn, type ReelDeps } from './output-checks.js';
+import { verifyPart, type EncoderDeps, type ProgressFn, type ReelDeps } from './output-checks.js';
 import { runTool } from './run-tool.js';
 
 /** How long the backdrop runs: a fixed length, or the voiceover's length plus padding. */
@@ -105,7 +105,7 @@ function checkLength(timing: Timing, req: BackdropRequest): Result<Timing, Engin
 }
 
 async function encodePart(
-  deps: ReelDeps,
+  deps: EncoderDeps,
   req: BackdropRequest,
   spec: { colors: string[]; timing: Timing; frameCount: number; partPath: string },
 ): Promise<Result<void, EngineError>> {
@@ -115,6 +115,7 @@ async function encodePart(
     frameCount: spec.frameCount,
     colors: spec.colors,
     partPath: spec.partPath,
+    encoders: deps.encoders,
     ...(spec.timing.voiceover === undefined ? {} : { voiceover: spec.timing.voiceover }),
   });
   const onStderrLine = (line: string): void => {
@@ -132,7 +133,7 @@ async function encodePart(
  * checked with ffprobe like a reel, then renamed; on any failure the `.part` is removed.
  */
 export async function makeBackdrop(
-  deps: ReelDeps,
+  deps: EncoderDeps,
   req: BackdropRequest,
 ): Promise<Result<BackdropResult, EngineError>> {
   const colors = ffmpegColours(req.colors);

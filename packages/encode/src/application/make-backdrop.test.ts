@@ -4,7 +4,7 @@ import type { ProbeFacts } from '../domain/probe-facts.js';
 import type { AssetLibrary } from '../ports/asset-library.port.js';
 import type { Command, ProcessRunner } from '../ports/process-runner.port.js';
 import { makeBackdrop, type BackdropRequest } from './make-backdrop.js';
-import type { ReelDeps } from './output-checks.js';
+import type { EncoderDeps } from './output-checks.js';
 
 const RATE = { num: 30, den: 1 };
 
@@ -37,7 +37,7 @@ const voice: ProbeFacts = {
 };
 
 interface Fake {
-  readonly deps: ReelDeps;
+  readonly deps: EncoderDeps;
   readonly ffmpegArgs: string[][];
   readonly fsCalls: string[];
 }
@@ -58,7 +58,7 @@ function fake(opts: { probes: Record<string, Result<ProbeFacts, EngineError>>; f
       throw new Error('not used');
     },
   };
-  const deps: ReelDeps = {
+  const deps: EncoderDeps = {
     runner,
     ffmpegPath: '/bin/ffmpeg',
     ffprobePath: '/bin/ffprobe',
@@ -72,6 +72,7 @@ function fake(opts: { probes: Record<string, Result<ProbeFacts, EngineError>>; f
       freeBytes: () => Promise.resolve(1e12),
     },
     assets: {} as AssetLibrary,
+    encoders: { video: 'h264_videotoolbox', audio: 'aac_at' },
   };
   return { deps, ffmpegArgs, fsCalls } satisfies Fake;
 }
@@ -152,7 +153,7 @@ describe('makeBackdrop', () => {
     const f = fake({ probes: { '/w/story-1/sleep.mp4.part': ok(encoded(91)) } });
     const seen: number[] = [];
     const runner = f.deps.runner;
-    const deps: ReelDeps = {
+    const deps: EncoderDeps = {
       ...f.deps,
       runner: {
         ...runner,

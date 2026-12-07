@@ -7,7 +7,7 @@ import {
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
-import { outputArgs } from './encoder-args.js';
+import { outputArgs, type OutputEncoders } from './encoder-args.js';
 import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import { frameToSample, SAMPLE_RATE } from './rational.js';
 import { buildSilence } from './speech-chain.js';
@@ -39,6 +39,8 @@ export interface BackdropCommandSpec {
   readonly colors: readonly string[];
   readonly voiceover?: BackdropVoiceover;
   readonly partPath: string;
+  /** This machine's encoders, from checkToolchain. */
+  readonly encoders: OutputEncoders;
 }
 
 /** `#0b1026` → `0x0B1026`, ffmpeg's colour syntax; anything else is BACKDROP_INVALID. */
@@ -132,7 +134,7 @@ export function buildBackdropCommand(spec: BackdropCommandSpec): string[] {
     ...['-filter_complex', graph.build()],
     ...['-map', '[backdrop_video]', '-map', `[${audio}]`],
     ...['-frames:v', String(spec.frameCount)],
-    ...outputArgs(spec.rate),
+    ...outputArgs(spec.rate, spec.encoders),
     spec.partPath,
   ];
 }

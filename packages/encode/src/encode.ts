@@ -106,6 +106,9 @@ export function createEncode(deps: EncodeDeps): Encode {
         : encoders;
     },
     grabFrames: (req) => grabFrames(reelDeps, req),
-    makeBackdrop: (req) => makeBackdrop(reelDeps, req),
+    makeBackdrop: async (req) => {
+      const encoders = await encodersFrom(toolchain);
+      return encoders.ok ? makeBackdrop({ ...reelDeps, encoders: encoders.value }, req) : encoders;
+    },
   };
 }
