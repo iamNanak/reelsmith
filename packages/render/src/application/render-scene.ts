@@ -19,6 +19,7 @@ import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
 import { setUpCamera, type CameraRig } from './camera-setup.js';
+import { anchorCues } from './cue-anchors.js';
 import type { PassVisuals } from './frame-passes.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
@@ -34,6 +35,8 @@ export interface RenderScene {
   readonly look: CaptionLook;
   readonly camera: CameraRig;
   readonly visuals: PassVisuals | undefined;
+  /** Cue key → vertical move in frame pixels for slots placed from the head (cue-anchors.ts). */
+  readonly cueShifts: ReadonlyMap<string, number>;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -88,6 +91,48 @@ async function captionFace(
   return faceSpan(boxes, { source: { width, height }, frame });
 }
 
+/** The data visuals scheduled and placed clear of the speaker; undefined draws none. */
+async function sceneVisuals(
+  deps: SceneDeps,
+  req: SceneRequest,
+  context: { prepared: PreparedRender; size: Size },
+): Promise<{ visuals: PassVisuals | undefined; issues: PlanIssue[] }> {
+  const { size } = context;
+  const scheduled = setUpVisuals(req.plan, context.prepared.timeline, deps.visualFrames);
+  const speakers = await placeSpeakers({
+    visuals: scheduled.visuals,
+    analysis: req.analysis,
+    frame: size,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+  const issues = [...scheduled.issues, ...speakers.issues];
+  const frames = deps.visualFrames;
+  if (frames === undefined || speakers.visuals.length === 0) return { visuals: undefined, issues };
+  const images = deps.images ?? NO_IMAGES;
+  return { visuals: { frames, images, size, scheduled: speakers.visuals }, issues };
+}
+
+/** Moves the cues of slots placed from the head (cue-anchors.ts). */
+function placeCues(
+  deps: SceneDeps,
+  req: SceneRequest,
+  context: { prepared: PreparedRender; layout: FrameLayout; look: CaptionLook },
+) {
+  const { prepared } = context;
+  return anchorCues({
+    cues: prepared.cues,
+    rules: prepared.anchorRules,
+    timeline: prepared.timeline,
+    analysis: req.analysis,
+    layout: context.layout,
+    look: context.look,
+    captions: prepared.captionUnits.length > 0,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -103,26 +148,17 @@ export async function setUpScene(
     faceTracks: deps.faceTracks,
     ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
   });
-  const scheduled = setUpVisuals(req.plan, prepared.timeline, deps.visualFrames);
-  const speakers = await placeSpeakers({
-    visuals: scheduled.visuals,
-    analysis: req.analysis,
-    frame: size,
-    faceTracks: deps.faceTracks,
-    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
-  });
-  const visuals = { visuals: speakers.visuals, issues: [...scheduled.issues, ...speakers.issues] };
-  const frames = deps.visualFrames;
+  const visuals = await sceneVisuals(deps, req, { prepared, size });
   const face = await captionFace(deps, req, size);
+  const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
+  const anchors = await placeCues(deps, req, { prepared, layout, look });
   return {
     canvas: req.canvas,
     layout,
-    look: keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face),
+    look,
     camera: camera.rig,
-    visuals:
-      frames === undefined || visuals.visuals.length === 0
-        ? undefined
-        : { frames, images: deps.images ?? NO_IMAGES, size, scheduled: visuals.visuals },
-    issues: [...camera.issues, ...visuals.issues],
+    visuals: visuals.visuals,
+    cueShifts: anchors.shifts,
+    issues: [...camera.issues, ...visuals.issues, ...anchors.issues],
   };
 }

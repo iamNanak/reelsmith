@@ -37,10 +37,20 @@ export function faceSpan(
   return { top: percentile(tops, 0.1), bottom: percentile(bottoms, 0.9) };
 }
 
+/** Height of the tallest caption page (two lines), frame pixels. */
+function blockHeight(look: CaptionLook): number {
+  return MAX_LINES * Math.round(look.fontPx * look.lineHeight);
+}
+
+/** The top of the caption band: where the tallest page starts, frame pixels. */
+export function captionBlockTop(look: CaptionLook): number {
+  return look.bottomY - blockHeight(look);
+}
+
 /** The look with `bottomY` moved off the face band, when it covers the caption band. */
 export function keepCaptionsOffFace(look: CaptionLook, face: FaceSpan | undefined): CaptionLook {
   if (face === undefined) return look;
-  const block = MAX_LINES * Math.round(look.fontPx * look.lineHeight);
+  const block = blockHeight(look);
   const gap = look.padPx;
   const overlaps = face.bottom + gap > look.bottomY - block && face.top - gap < look.bottomY;
   if (!overlaps) return look;

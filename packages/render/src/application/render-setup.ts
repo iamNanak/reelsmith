@@ -79,12 +79,24 @@ function fitCue(
   });
 }
 
+/** Where cues are drawn: the design frame on this canvas, moved per cue by `shifts` (y px). */
+export interface CuePlace {
+  readonly files: FontFiles;
+  readonly dest: Rect;
+  readonly shifts?: ReadonlyMap<string, number>;
+}
+
+function cueDest(place: CuePlace, key: string): Rect {
+  const shift = place.shifts?.get(key);
+  return shift === undefined ? place.dest : { ...place.dest, y: place.dest.y + shift };
+}
+
 export function loadCues(
   painter: LayerPainter,
   job: CueJob,
-  place: { readonly files: FontFiles; readonly dest: Rect },
+  place: CuePlace,
 ): Result<CueSetup, EngineError> {
-  const { files, dest } = place;
+  const { files } = place;
   const styleNames = new Set(files.style.keys());
   const cues: PassCue[] = [];
   const issues: PlanIssue[] = [];
@@ -93,6 +105,7 @@ export function loadCues(
     const fonts = cueFonts(plan.fonts, files);
     const fitted = fitCue(painter, plan.lottie, { job, fonts });
     issues.push(...fitted.overflows.map((overflow) => overflowIssue(cue, overflow)));
+    const dest = cueDest(place, cue.key);
     const animation = painter.loadCue({ lottie: fitted.lottie, fonts, dest });
     if (!animation.ok) return err(animation.error);
     cues.push({ key: cue.key, schedule: cue.schedule, animation: animation.value });

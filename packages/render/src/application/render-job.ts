@@ -28,7 +28,7 @@ import { loadFontFaces, requireInstalled, styleFaces } from './font-faces.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
-import { layoutCaptions, loadCues, type FontFiles } from './render-setup.js';
+import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
 
@@ -143,6 +143,11 @@ async function namedFonts(
   return ok(caption.value === undefined ? { faces } : { faces, captionFont: caption.value });
 }
 
+/** Cues draw into the design frame on this canvas, each moved by its head placement. */
+function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
+  return { files, dest: scene.layout.designDest, shifts: scene.cueShifts };
+}
+
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
@@ -160,7 +165,7 @@ async function draw(
     ...named.value,
   });
   try {
-    const cues = loadCues(painter, prepared, { files, dest: scene.layout.designDest });
+    const cues = loadCues(painter, prepared, cuePlace(files, scene));
     if (!cues.ok) return cues;
     const captions = layoutCaptions(painter, prepared, scene.look);
     const issues = [...cues.value.issues, ...captions.issues];

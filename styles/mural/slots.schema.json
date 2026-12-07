@@ -16,7 +16,8 @@
         "binder": "anchored-text",
         "textLayer": "hero",
         "fitWidthPx": 820,
-        "minSizePx": 77
+        "minSizePx": 77,
+        "placement": { "to": "head", "overlapPx": 40 }
       },
       "items": {
         "type": "object",
