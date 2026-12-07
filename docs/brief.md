@@ -3,17 +3,17 @@
 > Local copy of the engineering brief (Claude Doc, 6 Dec 2026), so agents and contributors can read
 > it without access to claude.ai. Original: https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ
 >
-> Copied from the rendered doc on 6 Dec 2026. Link targets in the original (sources, "docs", "X
-> post") were not carried over. In the workstream table, `↑` marks a cell left empty in the copied
-> text; it was probably a merged cell meaning "same as the row above". If this file and the original
-> disagree, update this file — this copy is now the one the repo uses.
+> Re-exported from the doc on 7 Dec 2026 (doc revision 19), links included. The doc's two drawn
+> diagrams (architecture, build timeline) are written out here as a text diagram and a table. The
+> doc is the source of truth: if this file and the doc disagree, re-pull this file from the doc.
 
 ## Goal
 
 We are building an open-source, local-first AI reels editor: a user hands a raw phone clip to their
 own AI agent (Claude Code, Claude Desktop, Codex, OpenCode) and gets back a finished,
-hand-edited-looking vertical video. The target is feature parity with OrionEdits in about 10 weeks,
-then beating it on quality and Windows support.
+hand-edited-looking vertical video. The target is feature parity with
+[OrionEdits](https://orionedits.com/) in about 10 weeks, then beating it on quality and Windows
+support.
 
 ### What "done" means for v1.0
 
@@ -41,18 +41,18 @@ then beating it on quality and Windows support.
 
 OrionEdits is not a web editor: it is a local MCP server plus a render engine that plugs into the
 user's AI coding agent, which does all the reasoning. Its maker reports $8,706 revenue in its first
-month, November 2026 (X post).
+month, November 2026 ([X post](https://x.com/Nishanttiwaari/status/2127422801028272148)).
 
 ### How it works
 
 1. User buys, then runs a one-line installer (`curl … | bash` on Mac, `irm … | iex` on Windows);
-   download is about 320 MB, no admin rights (docs).
+   download is about 320 MB, no admin rights ([docs](https://orionedits.com/docs/)).
 2. The installer registers the MCP with every supported agent it finds; first edit triggers a
-   one-time Google sign-in (MCP page).
+   one-time Google sign-in ([MCP page](https://orionedits.com/mcp)).
 3. User asks in plain words, e.g. "make ~/Desktop/take1.mov into a Layercut short", or runs a slash
    command such as `/orionedits-layercut`.
 4. The agent reads the transcript and a few stills, calls the editing tools, and a local engine
-   renders the MP4 into `Movies/OrionEdits` (Mac) or `Videos\OrionEdits` (Windows).
+   renders the MP4 into Movies/OrionEdits (Mac) or Videos\OrionEdits (Windows).
 5. A `look` tool returns stills of the edit so the agent can check its own work; this is why a
    vision-capable model is required.
 
@@ -72,24 +72,24 @@ month, November 2026 (X post).
 
 ### What we observed on the live site (checked 6 Dec 2026)
 
-- **Billboard sample:** one huge glowing lime word per phrase ("store", "nobody", "orders") sits
-  behind the speaker's head, with small context words above it. The speaker's cap overlaps the
-  word, confirming per-frame person segmentation.
-- **Layercut sample:** an italic serif caption word, heavy motion-blur zoom transitions, a
-  full-screen kinetic type card ("SUDDENLY YOU'RE HUNGRY") with pill chips, and a dotted globe
-  graphic behind the speaker.
-- Every sample MP4 is H.264 + AAC, muxed by FFmpeg (Lavf62.12.100) with libx264 (core 165,
+- Billboard sample: one huge glowing lime word per phrase ("store", "nobody", "orders") sits behind
+  the speaker's head, with small context words above it. The speaker's cap overlaps the word,
+  confirming per-frame person segmentation.
+- Layercut sample: an italic serif caption word, heavy motion-blur zoom transitions, a full-screen
+  kinetic type card ("SUDDENLY YOU'RE HUNGRY") with pill chips, and a dotted globe graphic behind
+  the speaker.
+- Every sample MP4 is H.264 + AAC, muxed by FFmpeg (`Lavf62.12.100`) with libx264 (core 165,
   slow-preset settings, CRF 24–27). These may be web re-encodes, but they show an FFmpeg/x264
   pipeline, not browser MediaRecorder output.
-- Marketing site: Astro, Cloudflare, PostHog, Meta Pixel; backend at api.orionedits.com.
+- Marketing site: Astro, Cloudflare, PostHog, Meta Pixel; backend at `api.orionedits.com`.
 
 ### Inferred internals (not confirmed by OrionEdits)
 
-- The 320 MB bundle with a .app, an `orionedits-mcp` launcher and a .cmd shim on Windows points to
-  a bundled Node/Electron runtime plus FFmpeg and ML models.
-- Text-behind-you is "Mac first" and some looks put graphics in front on Windows (Otto comparison).
-  With a macOS 12 minimum, this strongly suggests Apple Vision person segmentation, which has no
-  built-in Windows equivalent.
+- The 320 MB bundle with a `.app`, an `orionedits-mcp` launcher and a `.cmd` shim on Windows points
+  to a bundled Node/Electron runtime plus FFmpeg and ML models.
+- Text-behind-you is "Mac first" and some looks put graphics in front on Windows
+  ([Otto comparison](https://ottoreel.com/alternatives/orionedits/)). With a macOS 12 minimum, this
+  strongly suggests Apple Vision person segmentation, which has no built-in Windows equivalent.
 - Styles are fixed templates the agent fills in; the agent does not design motion from scratch.
 
 ## Architecture and language
@@ -139,8 +139,8 @@ stills with `look` and revises until it is satisfied.
   system shares the edit-plan schema across all modules.
 - Native binaries called as child processes: FFmpeg, whisper.cpp, a small Swift helper for Apple
   Vision, ONNX Runtime models.
-- Compositor starts on skia-canvas in Node; only if profiling shows it is the bottleneck, port that
-  one module to Rust (skia-safe + ort).
+- Compositor starts on `skia-canvas` in Node; only if profiling shows it is the bottleneck, port
+  that one module to Rust (`skia-safe` + `ort`).
 - Python is optional, only for pro sidecars (WhisperX, high-quality matting).
 - Go was considered and rejected: cgo for Skia, ONNX and whisper removes its cross-compile
   advantage, and its UI and Lottie ecosystem is thin.
@@ -152,8 +152,8 @@ stills with `look` and revises until it is satisfied.
 - `packages/analyze` — transcription, VAD, filler detection, face and person masks
 - `packages/render` — Skia compositor, Lottie playback, caption renderer
 - `packages/encode` — FFmpeg graph builder, audio mix
-- `packages/clone` — creator style extraction; `packages/viz` — motion-graphics data visuals
-  (charts, counters, maps, timelines)
+- `packages/clone` — creator style extraction; packages/viz — motion-graphics data visuals (charts,
+  counters, maps, timelines)
 - `native/` — Swift Vision helper, prebuilt binaries per OS
 - `styles/` — one folder per designer template
 - `apps/desktop` — optional timeline editor
@@ -167,13 +167,13 @@ rules enforce this, so agents cannot drift from it.
 
 ### SOLID, applied to this project
 
-| Principle             | Rule here                                                                         | Example                                                                   |
-| --------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Single responsibility | One reason to change per module                                                   | `CaptionLayout` computes word positions; `CaptionPainter` only draws them |
-| Open/closed           | New styles and effects are added by registering them, never by editing the core   | `styleRegistry.register(billboardStyle)`                                  |
-| Liskov substitution   | Every implementation of an interface passes the same contract tests               | `AppleVisionMasker` and `OnnxMasker` both pass `masker.contract.test.ts`  |
-| Interface segregation | Small, focused interfaces, no god objects                                         | `Transcriber`, `Masker`, `Encoder`, `StyleTemplate`, `Effect`             |
-| Dependency inversion  | Domain and use cases depend on interfaces; adapters wired in one composition root | `packages/mcp/src/container.ts` builds the object graph                   |
+| Principle             | Rule here                                                                                      | Example                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Single responsibility | One reason to change per module                                                                | `CaptionLayout` computes word positions; `CaptionPainter` only draws them |
+| Open/closed           | New styles and effects are added by registering them, never by editing the render core         | `styleRegistry.register(billboardStyle)`                                  |
+| Liskov substitution   | Every implementation of an interface passes the same contract tests                            | `AppleVisionMasker` and `OnnxMasker` both pass `masker.contract.test.ts`  |
+| Interface segregation | Small, focused interfaces, no god objects                                                      | `Transcriber`, `Masker`, `Encoder`, `StyleTemplate`, `Effect`             |
+| Dependency inversion  | Domain and use cases depend on interfaces; concrete adapters are wired in one composition root | `packages/mcp/src/container.ts` builds the object graph                   |
 
 ### Design patterns to use
 
@@ -183,8 +183,8 @@ rules enforce this, so agents cannot drift from it.
 - **Factory:** `createPlatformAdapters(os)` returns the right strategy set.
 - **Registry / plugin:** styles, effects, transitions and caption presets self-register;
   contributors add a folder, not a switch case.
-- **Pipeline:** rendering is an ordered list of layer passes (background → big text → masked
-  speaker → captions → graphics), each a small class with one `render(frame, ctx)` method.
+- **Pipeline:** rendering is an ordered list of layer passes (background → big text → masked speaker
+  → captions → graphics), each a small class with one `render(frame, ctx)` method.
 - **Command:** every user edit ("remove this cut", "swap style") is a command object with `apply`
   and `undo`; this gives undo/redo for free.
 - **Builder:** `FilterGraphBuilder` assembles FFmpeg filter graphs step by step instead of string
@@ -195,7 +195,7 @@ rules enforce this, so agents cannot drift from it.
 
 ### Folder structure inside every package
 
-```
+```text
 packages/render/
   src/
     domain/                 # pure types and rules, no I/O, no imports from adapters
@@ -225,7 +225,7 @@ packages/render/
   package.json
 ```
 
-The same shape repeats in analyze, encode, clone and mcp. Styles live outside code in
+The same shape repeats in `analyze`, `encode`, `clone` and `mcp`. Styles live outside code in
 `styles/<name>/` with `template.json` (Lottie), `slots.schema.json`, `fonts/`, `preview.mp4` and
 `README.md`.
 
@@ -233,27 +233,27 @@ The same shape repeats in analyze, encode, clone and mcp. Styles live outside co
 
 - No long one-liners: Prettier with `printWidth: 100`; one statement per line; no nested ternaries;
   chained calls broken one per line.
-- Small units: functions ≤ 40 lines, files ≤ 300 lines, cyclomatic complexity ≤ 10, nesting depth
-  ≤ 3, at most 3 parameters (pass an options object beyond that).
+- Small units: functions ≤ 40 lines, files ≤ 300 lines, cyclomatic complexity ≤ 10, nesting depth ≤
+  3, at most 3 parameters (pass an options object beyond that).
 - Named exports only, no default exports; no barrel files except each package's `index.ts`.
 - TypeScript strict mode plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
-- Layer boundaries checked by dependency-cruiser: domain imports nothing from adapters, packages
+- Layer boundaries checked by dependency-cruiser: `domain` imports nothing from `adapters`, packages
   import each other only through `index.ts`, and no import cycles.
 - File names in kebab-case with a role suffix: `*.port.ts`, `*.adapter.ts`, `*.effect.ts`,
   `*.test.ts`.
 
 ### Tooling (all open source)
 
-| Tool                                       | Purpose                                            | License  |
-| ------------------------------------------ | -------------------------------------------------- | -------- |
-| pnpm workspaces + Turborepo                | Monorepo installs and cached builds                | MIT; MIT |
-| typescript-eslint (flat config) + Prettier | Lint and format                                    | MIT; MIT |
-| dependency-cruiser                         | Enforce layers and forbid cycles                   | MIT      |
-| Knip                                       | Find unused files, exports and dependencies        | ISC      |
-| Vitest                                     | Unit and contract tests                            | MIT      |
-| zod                                        | Runtime validation of the edit plan and MCP inputs | MIT      |
-| Changesets                                 | Versioning and changelogs per package              | MIT      |
-| Lefthook                                   | Pre-commit lint, format and typecheck              | MIT      |
+| Tool                                                                                                                                         | Purpose                                            | License  |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | -------- |
+| [pnpm](https://github.com/pnpm/pnpm) workspaces + [Turborepo](https://github.com/vercel/turborepo)                                           | Monorepo installs and cached builds                | MIT; MIT |
+| [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint) (flat config) + [Prettier](https://github.com/prettier/prettier) | Lint and format                                    | MIT; MIT |
+| [dependency-cruiser](https://github.com/sverweij/dependency-cruiser)                                                                         | Enforce layers and forbid cycles                   | MIT      |
+| [Knip](https://github.com/webpro-nl/knip)                                                                                                    | Find unused files, exports and dependencies        | ISC      |
+| [Vitest](https://github.com/vitest-dev/vitest)                                                                                               | Unit and contract tests                            | MIT      |
+| [zod](https://github.com/colinhacks/zod)                                                                                                     | Runtime validation of the edit plan and MCP inputs | MIT      |
+| [Changesets](https://github.com/changesets/changesets)                                                                                       | Versioning and changelogs per package              | MIT      |
+| [Lefthook](https://github.com/evilmartians/lefthook)                                                                                         | Pre-commit lint, format and typecheck              | MIT      |
 
 ## What to use
 
@@ -261,28 +261,28 @@ Every core dependency below is permissively licensed (MIT, BSD, Apache or simila
 itself can ship under Apache-2.0. Anything copyleft or non-commercial is an optional download, never
 bundled by default. Verify each license at the pinned version before release.
 
-| Area                         | Use                                                                                  | Where to get it                                                      | License                            | Notes                                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
-| Agent integration            | MCP TypeScript SDK                                                                   | modelcontextprotocol/typescript-sdk, npm `@modelcontextprotocol/sdk` | MIT / Apache-2.0                   | stdio transport; tools can return base64 images (our `look` tool)          |
-| App language                 | TypeScript on Node 22 LTS                                                            | nodejs.org                                                           | MIT                                | MCP server, planner, timeline model, orchestration, UI                     |
-| Desktop shell                | Electron (default) or Tauri 2                                                        | electron/electron, tauri-apps/tauri                                  | MIT; MIT/Apache-2.0                | Electron if UI and preview need Chromium; Tauri for a smaller install      |
-| Decode, cut, mix, encode     | FFmpeg (LGPL build)                                                                  | ffmpeg.org                                                           | LGPL-2.1+                          | loudnorm, sidechaincompress ducking, lut3d grades; call as a child process |
-| H.264 encode                 | VideoToolbox (Mac), Media Foundation/NVENC/QSV (Windows), OpenH264 fallback          | OS APIs; cisco/openh264                                              | OS; BSD-2                          | Keeps the FFmpeg build LGPL; offer libx264 only as a user-installed option |
-| Compositor                   | Skia via skia-canvas (Node); later skia-safe (Rust) if speed demands                 | google/skia, samizdatco/skia-canvas, rust-skia/rust-skia             | BSD-3; MIT; MIT                    | GPU blur, glass, blend modes, masks                                        |
-| Designer motion              | After Effects + Bodymovin export to Lottie; render with Skottie (in Skia) or rlottie | airbnb/lottie-web (Bodymovin), Samsung/rlottie                       | MIT                                | AI fills text, colour, timing slots; never authors motion                  |
-| Text shaping                 | HarfBuzz (bundled in Skia) + licensed display fonts                                  | harfbuzz/harfbuzz, Google Fonts                                      | MIT; OFL                           | Captions are drawn by us, not by a subtitle filter                         |
-| Transcription (default)      | whisper.cpp                                                                          | ggml-org/whisper.cpp                                                 | MIT                                | Single binary, Metal/CPU/Vulkan; no Python                                 |
-| Transcription (pro mode)     | WhisperX                                                                             | m-bain/whisperX                                                      | BSD-2 (check pyannote model terms) | wav2vec2 forced alignment for word timing; optional Python sidecar         |
-| Speech detection             | Silero VAD                                                                           | snakers4/silero-vad                                                  | MIT                                | Dead-air cuts; ONNX model                                                  |
-| Cut-list reference           | auto-editor                                                                          | WyattBlue/auto-editor                                                | Unlicense                          | Study its thresholds and padding; we reimplement in TS                     |
-| ML runtime                   | ONNX Runtime                                                                         | microsoft/onnxruntime                                                | MIT                                | CoreML on Mac, DirectML on Windows, CPU fallback                           |
-| Person mask (Mac)            | Apple Vision person segmentation                                                     | Apple SDK (macOS 12+)                                                | OS                                 | Small Swift helper binary called from Node                                 |
-| Person mask (all OS)         | MediaPipe selfie segmentation, BiRefNet for stills                                   | google-ai-edge/mediapipe, ZhengPeng7/BiRefNet                        | Apache-2.0; MIT                    | Run through ONNX Runtime; this closes OrionEdits' Windows gap              |
-| Promptable masks             | SAM 2                                                                                | facebookresearch/sam2                                                | Apache-2.0                         | Fix-up tool when auto-mask fails                                           |
-| Face tracking                | MediaPipe face detection                                                             | same as above                                                        | Apache-2.0                         | Centre punch-ins and zooms on the face                                     |
-| Creator cloning              | yt-dlp, PySceneDetect, PaddleOCR, librosa                                            | yt-dlp, Breakthrough/PySceneDetect, PaddlePaddle/PaddleOCR, librosa  | Unlicense; BSD-3; Apache-2.0; ISC  | Cut rate, caption font/position, music tempo                               |
-| Music and SFX                | Commissioned or CC0 packs                                                            | e.g. Freesound filtered to CC0                                       | CC0 / owned                        | Never ship tracks without clear redistribution rights                      |
-| Licensing backend (optional) | Cloudflare Workers + D1, Google OAuth loopback flow                                  | cloudflare.com                                                       | Service                            | Only if a paid tier exists                                                 |
+| Area                         | Use                                                                                  | Where to get it                                                                                                                                                                                                                             | License                            | Notes                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------- |
+| Agent integration            | MCP TypeScript SDK                                                                   | [modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk), npm `@modelcontextprotocol/sdk`                                                                                                              | MIT / Apache-2.0                   | stdio transport; tools can return base64 images (our `look` tool)                |
+| App language                 | TypeScript on Node 22 LTS                                                            | nodejs.org                                                                                                                                                                                                                                  | MIT                                | MCP server, planner, timeline model, orchestration, UI                           |
+| Desktop shell                | Electron (default) or Tauri 2                                                        | [electron/electron](https://github.com/electron/electron), [tauri-apps/tauri](https://github.com/tauri-apps/tauri)                                                                                                                          | MIT; MIT/Apache-2.0                | Electron if UI and preview need Chromium; Tauri for a smaller install            |
+| Decode, cut, mix, encode     | FFmpeg (LGPL build)                                                                  | [ffmpeg.org](https://ffmpeg.org)                                                                                                                                                                                                            | LGPL-2.1+                          | `loudnorm`, `sidechaincompress` ducking, `lut3d` grades; call as a child process |
+| H.264 encode                 | VideoToolbox (Mac), Media Foundation/NVENC/QSV (Windows), OpenH264 fallback          | OS APIs; [cisco/openh264](https://github.com/cisco/openh264)                                                                                                                                                                                | OS; BSD-2                          | Keeps the FFmpeg build LGPL; offer libx264 only as a user-installed option       |
+| Compositor                   | Skia via `skia-canvas` (Node); later `skia-safe` (Rust) if speed demands             | [google/skia](https://skia.org), [samizdatco/skia-canvas](https://github.com/samizdatco/skia-canvas), [rust-skia/rust-skia](https://github.com/rust-skia/rust-skia)                                                                         | BSD-3; MIT; MIT                    | GPU blur, glass, blend modes, masks                                              |
+| Designer motion              | After Effects + Bodymovin export to Lottie; render with Skottie (in Skia) or rlottie | [airbnb/lottie-web](https://github.com/airbnb/lottie-web) (Bodymovin), [Samsung/rlottie](https://github.com/Samsung/rlottie)                                                                                                                | MIT                                | AI fills text, colour, timing slots; never authors motion                        |
+| Text shaping                 | HarfBuzz (bundled in Skia) + licensed display fonts                                  | [harfbuzz/harfbuzz](https://github.com/harfbuzz/harfbuzz), [Google Fonts](https://fonts.google.com)                                                                                                                                         | MIT; OFL                           | Captions are drawn by us, not by a subtitle filter                               |
+| Transcription (default)      | whisper.cpp                                                                          | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)                                                                                                                                                                             | MIT                                | Single binary, Metal/CPU/Vulkan; no Python                                       |
+| Transcription (pro mode)     | WhisperX                                                                             | [m-bain/whisperX](https://github.com/m-bain/whisperX)                                                                                                                                                                                       | BSD-2 (check pyannote model terms) | wav2vec2 forced alignment for word timing; optional Python sidecar               |
+| Speech detection             | Silero VAD                                                                           | [snakers4/silero-vad](https://github.com/snakers4/silero-vad)                                                                                                                                                                               | MIT                                | Dead-air cuts; ONNX model                                                        |
+| Cut-list reference           | auto-editor                                                                          | [WyattBlue/auto-editor](https://github.com/WyattBlue/auto-editor)                                                                                                                                                                           | Unlicense                          | Study its thresholds and padding; we reimplement in TS                           |
+| ML runtime                   | ONNX Runtime                                                                         | [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)                                                                                                                                                                           | MIT                                | CoreML on Mac, DirectML on Windows, CPU fallback                                 |
+| Person mask (Mac)            | Apple Vision person segmentation                                                     | Apple SDK (macOS 12+)                                                                                                                                                                                                                       | OS                                 | Small Swift helper binary called from Node                                       |
+| Person mask (all OS)         | MediaPipe selfie segmentation, BiRefNet for stills                                   | [google-ai-edge/mediapipe](https://github.com/google-ai-edge/mediapipe), [ZhengPeng7/BiRefNet](https://github.com/ZhengPeng7/BiRefNet)                                                                                                      | Apache-2.0; MIT                    | Run through ONNX Runtime; this closes OrionEdits' Windows gap                    |
+| Promptable masks             | SAM 2                                                                                | [facebookresearch/sam2](https://github.com/facebookresearch/sam2)                                                                                                                                                                           | Apache-2.0                         | Fix-up tool when auto-mask fails                                                 |
+| Face tracking                | MediaPipe face detection                                                             | same as above                                                                                                                                                                                                                               | Apache-2.0                         | Centre punch-ins and zooms on the face                                           |
+| Creator cloning              | yt-dlp, PySceneDetect, PaddleOCR, librosa                                            | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Breakthrough/PySceneDetect](https://github.com/Breakthrough/PySceneDetect), [PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), [librosa](https://github.com/librosa/librosa) | Unlicense; BSD-3; Apache-2.0; ISC  | Cut rate, caption font/position, music tempo                                     |
+| Music and SFX                | Commissioned or CC0 packs                                                            | e.g. Freesound filtered to CC0                                                                                                                                                                                                              | CC0 / owned                        | Never ship tracks without clear redistribution rights                            |
+| Licensing backend (optional) | Cloudflare Workers + D1, Google OAuth loopback flow                                  | cloudflare.com                                                                                                                                                                                                                              | Service                            | Only if a paid tier exists                                                       |
 
 **Mac vs Windows parity rule:** every style must render identically on both. Where Apple Vision is
 used on Mac, the ONNX path must be validated against it on the same test clips.
@@ -295,33 +295,34 @@ Skia renderer draws them, so everything looks consistent.
 
 ### Code libraries (bundled)
 
-| Need                                                                      | Use                                                                                                    | Where                                                         | License                              | How we use it                                                             |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
-| Charts in videos (bars, lines, counters, chart races)                     | D3 modules (d3-scale, d3-shape, d3-interpolate, d3-ease)                                               | d3/d3                                                         | ISC                                  | Compute chart geometry and tweened values per frame; draw with Skia       |
-| Declarative chart specs                                                   | Vega-Lite (render to SVG)                                                                              | vega/vega-lite                                                | BSD-3                                | AI picks a chart spec; we render static frames to SVG and animate in Skia |
-| Rich chart types                                                          | Apache ECharts (server-side SVG mode)                                                                  | apache/echarts                                                | Apache-2.0                           | Pies, gauges, radar, heatmaps as SVG layers                               |
-| Map animations                                                            | d3-geo + world-atlas TopoJSON + Natural Earth                                                          | d3/d3-geo, topojson/world-atlas, naturalearthdata.com         | ISC; ISC; public domain              | Country highlights and zoom-ins                                           |
-| Transitions                                                               | gl-transitions, ported to SkSL                                                                         | gl-transitions/gl-transitions                                 | MIT (check each transition's header) | Wipes, zoom blur, glitch, ripple between cuts                             |
-| Shader effects (glow, grain, chromatic aberration, light leaks, vignette) | Skia runtime effects (SkSL), written in-house                                                          | skia.org/docs/user/sksl                                       | BSD-3                                | Procedural, so no stock overlay footage to license                        |
-| Lottie playback                                                           | Skottie (in Skia), lottie-web for in-app preview                                                       | google/skia, airbnb/lottie-web                                | BSD-3; MIT                           | Designer templates, animated stickers, lower thirds                       |
-| Particles and confetti                                                    | Small in-house particle system (reference: canvas-confetti)                                            | catdad/canvas-confetti                                        | ISC                                  | Bursts on key words                                                       |
-| Icons                                                                     | Lucide, Tabler Icons, Phosphor                                                                         | lucide-icons/lucide, tabler/tabler-icons, phosphor-icons/core | ISC; MIT; MIT                        | SVG icons on cards and chips                                              |
-| Emoji                                                                     | Noto Emoji                                                                                             | googlefonts/noto-emoji                                        | OFL-1.1 / Apache-2.0                 | Emoji in captions                                                         |
-| Fonts                                                                     | Google Fonts under OFL (e.g. Inter, Anton, Bebas Neue, Archivo Black, Instrument Serif, Space Grotesk) | google/fonts                                                  | OFL-1.1                              | Bundle per style; OFL allows embedding and redistribution                 |
+| Need                                                                      | Use                                                                                                    | Where                                                                                                                                                                                       | License                              | How we use it                                                             |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| Charts in videos (bars, lines, counters, chart races)                     | D3 modules (`d3-scale`, `d3-shape`, `d3-interpolate`, `d3-ease`)                                       | [d3/d3](https://github.com/d3/d3)                                                                                                                                                           | ISC                                  | Compute chart geometry and tweened values per frame; draw with Skia       |
+| Declarative chart specs                                                   | Vega-Lite (render to SVG)                                                                              | [vega/vega-lite](https://github.com/vega/vega-lite)                                                                                                                                         | BSD-3                                | AI picks a chart spec; we render static frames to SVG and animate in Skia |
+| Rich chart types                                                          | Apache ECharts (server-side SVG mode)                                                                  | [apache/echarts](https://github.com/apache/echarts)                                                                                                                                         | Apache-2.0                           | Pies, gauges, radar, heatmaps as SVG layers                               |
+| Map animations                                                            | `d3-geo` + world-atlas TopoJSON + Natural Earth                                                        | [d3/d3-geo](https://github.com/d3/d3-geo), [topojson/world-atlas](https://github.com/topojson/world-atlas), [naturalearthdata.com](https://www.naturalearthdata.com)                        | ISC; ISC; public domain              | Country highlights and zoom-ins                                           |
+| Transitions                                                               | gl-transitions, ported to SkSL                                                                         | [gl-transitions/gl-transitions](https://github.com/gl-transitions/gl-transitions)                                                                                                           | MIT (check each transition's header) | Wipes, zoom blur, glitch, ripple between cuts                             |
+| Shader effects (glow, grain, chromatic aberration, light leaks, vignette) | Skia runtime effects (SkSL), written in-house                                                          | [skia.org/docs/user/sksl](https://skia.org/docs/user/sksl/)                                                                                                                                 | BSD-3                                | Procedural, so no stock overlay footage to license                        |
+| Lottie playback                                                           | Skottie (in Skia), lottie-web for in-app preview                                                       | [google/skia](https://skia.org), [airbnb/lottie-web](https://github.com/airbnb/lottie-web)                                                                                                  | BSD-3; MIT                           | Designer templates, animated stickers, lower thirds                       |
+| Particles and confetti                                                    | Small in-house particle system (reference: canvas-confetti)                                            | [catdad/canvas-confetti](https://github.com/catdad/canvas-confetti)                                                                                                                         | ISC                                  | Bursts on key words                                                       |
+| Icons                                                                     | Lucide, Tabler Icons, Phosphor                                                                         | [lucide-icons/lucide](https://github.com/lucide-icons/lucide), [tabler/tabler-icons](https://github.com/tabler/tabler-icons), [phosphor-icons/core](https://github.com/phosphor-icons/core) | ISC; MIT; MIT                        | SVG icons on cards and chips                                              |
+| Emoji                                                                     | Noto Emoji                                                                                             | [googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)                                                                                                                         | OFL-1.1 / Apache-2.0                 | Emoji in captions                                                         |
+| Fonts                                                                     | Google Fonts under OFL (e.g. Inter, Anton, Bebas Neue, Archivo Black, Instrument Serif, Space Grotesk) | [google/fonts](https://github.com/google/fonts)                                                                                                                                             | OFL-1.1                              | Bundle per style; OFL allows embedding and redistribution                 |
 
 ### Assets (CC0 or owned, safe to bundle)
 
-| Asset                                | Source                                                            | License            | Notes                                                           |
-| ------------------------------------ | ----------------------------------------------------------------- | ------------------ | --------------------------------------------------------------- |
-| Textures, paper, grain plates, HDRIs | Poly Haven, ambientCG                                             | CC0                | Paper board for Explainer-type styles, studio backdrops         |
-| UI clicks, whooshes, impacts         | Kenney audio packs, Freesound filtered to CC0                     | CC0                | Check every Freesound file's license individually               |
-| Background music                     | Commissioned tracks, or CC0-only picks from Free Music Archive    | CC0 / owned        | No CC-BY-NC or "free for YouTube" tracks in the bundle          |
-| Colour looks                         | LUTs we author in DaVinci Resolve or darktable, exported as .cube | Owned              | Applied with FFmpeg lut3d or in Skia                            |
-| B-roll and photos                    | Pexels / Pixabay APIs, fetched on demand at the user's request    | Their own licenses | Never bundle; their terms forbid redistributing a stock library |
+| Asset                                | Source                                                                                             | License            | Notes                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------- |
+| Textures, paper, grain plates, HDRIs | [Poly Haven](https://polyhaven.com), [ambientCG](https://ambientcg.com)                            | CC0                | Paper board for Explainer-type styles, studio backdrops         |
+| UI clicks, whooshes, impacts         | [Kenney audio packs](https://kenney.nl/assets), [Freesound](https://freesound.org) filtered to CC0 | CC0                | Check every Freesound file's license individually               |
+| Background music                     | Commissioned tracks, or CC0-only picks from [Free Music Archive](https://freemusicarchive.org)     | CC0 / owned        | No CC-BY-NC or "free for YouTube" tracks in the bundle          |
+| Colour looks                         | LUTs we author in DaVinci Resolve or darktable, exported as `.cube`                                | Owned              | Applied with FFmpeg `lut3d` or in Skia                          |
+| B-roll and photos                    | Pexels / Pixabay APIs, fetched on demand at the user's request                                     | Their own licenses | Never bundle; their terms forbid redistributing a stock library |
 
 ### Open-source tools for the designer
 
-- Glaxnimate (Lottie editor), Inkscape (SVG), Blender (3D loops rendered with alpha), Krita
+- [Glaxnimate](https://glaxnimate.org) (Lottie editor), [Inkscape](https://inkscape.org) (SVG),
+  [Blender](https://www.blender.org) (3D loops rendered with alpha), [Krita](https://krita.org)
   (textures). The tools are GPL, but files made with them belong to the designer, so templates stay
   Apache-licensed.
 - After Effects + Bodymovin remains acceptable if the designer prefers it; only the exported Lottie
@@ -340,14 +341,14 @@ OrionEdits' plates, charts and cards and goes further with a full visual catalog
 
 ### What the user gets
 
-- **Automatic:** the agent spots "visual moments" in the transcript ("revenue grew 3x", "three
-  steps", "from Delhi to Dubai") and places a visual exactly on the spoken words.
-- **On request:** "add a bar chart comparing our price to the competitors", "show a timeline of 2019
-  to 2026", or a pasted CSV.
-- **No-footage mode:** a topic or script becomes a full explainer built only from visuals, cards and
+- Automatic: the agent spots "visual moments" in the transcript ("revenue grew 3x", "three steps",
+  "from Delhi to Dubai") and places a visual exactly on the spoken words.
+- On request: "add a bar chart comparing our price to the competitors", "show a timeline of 2019 to
+  2026", or a pasted CSV.
+- No-footage mode: a topic or script becomes a full explainer built only from visuals, cards and
   captions.
-- Every visual is editable later in plain words ("make the bars blue", "slow the counter"), using the
-  same command/undo system as cuts.
+- Every visual is editable later in plain words ("make the bars blue", "slow the counter"), using
+  the same command/undo system as cuts.
 
 ### Visual catalog (v1.0 ships the first 8)
 
@@ -399,7 +400,7 @@ OrionEdits' plates, charts and cards and goes further with a full visual catalog
 }
 ```
 
-The agent never writes drawing or animation code; it only fills this spec. The theme inherits
+The agent never writes drawing or animation code; it only fills this spec. The `theme` inherits
 colours and fonts from the active reel style, so visuals match the rest of the edit.
 
 ### Design rules built into every template
@@ -419,7 +420,7 @@ colours and fonts from the active reel style, so visuals match the rest of the e
 
 ### Code layout
 
-```
+```text
 packages/viz/
   src/
     domain/          # VizSpec types, slot schemas, design rules
@@ -446,20 +447,20 @@ under ISC or MIT). It is built in Phase 2 by its own agent, and a project skill
 The biggest risk is output that looks AI-generated, so anything that lets the model author motion or
 styling is out.
 
-| Avoid                                                                      | Why                                                                                                                                              | Use instead                                                                                             |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Remotion                                                                   | Output from AI-written React compositions looks templated; free only for companies of up to 3 people, then per-render or per-seat fees (pricing) | Skia compositor + designer Lottie templates                                                             |
-| AI-written CSS/GSAP animation (including HyperFrames as an authoring tool) | Same default easing, gradients and card layouts every time; GSAP's license is free but not OSI open source                                       | HyperFrames is acceptable only as a renderer for designer-built templates, never for AI-authored motion |
-| libx264 / FFmpeg GPL builds in the default bundle                          | GPL obligations on every distributor                                                                                                             | LGPL FFmpeg + OS hardware encoders + OpenH264                                                           |
-| RobustVideoMatting in the default bundle                                   | GPL-3.0                                                                                                                                          | MediaPipe / BiRefNet via ONNX; RVM as an optional user download                                         |
-| MatAnyone / MatAnyone 2 in the default bundle                              | Research license that restricts commercial use                                                                                                   | Optional "studio quality" download with the license shown; default stays permissive                     |
-| Python as a hard requirement                                               | Breaks one-line installs, adds hundreds of MB, version conflicts                                                                                 | Native binaries; Python only for optional pro sidecars (WhisperX)                                       |
-| Raw OpenAI Whisper timestamps                                              | Segment-level timing drifts, so word-by-word captions go out of sync                                                                             | whisper.cpp word timestamps, or WhisperX alignment                                                      |
-| FFmpeg drawtext / ASS subtitles for styled captions                        | Limited typography, no per-word animation curves                                                                                                 | Captions drawn in Skia with HarfBuzz                                                                    |
-| Random "shake" and stock zooms                                             | Reads as cheap; ignores where the face is                                                                                                        | Keyframed moves driven by face tracking                                                                 |
-| Cloud upload of footage or selling AI credits                              | Breaks the local-first promise; adds cost and privacy risk                                                                                       | All processing on device; reasoning on the user's own agent                                             |
-| Scraped music or SFX                                                       | Takedowns and legal exposure                                                                                                                     | Owned or CC0 audio only                                                                                 |
-| Go as the main language                                                    | cgo is needed for Skia/ONNX/whisper, losing Go's easy cross-compile; weak UI and Lottie ecosystem                                                | TypeScript app layer + native libraries (Rust only for a hot compositor path)                           |
+| Avoid                                                                      | Why                                                                                                                                                                                               | Use instead                                                                                             |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Remotion                                                                   | Output from AI-written React compositions looks templated; free only for companies of up to 3 people, then per-render or per-seat fees ([pricing](https://www.remotion.dev/docs/license/pricing)) | Skia compositor + designer Lottie templates                                                             |
+| AI-written CSS/GSAP animation (including HyperFrames as an authoring tool) | Same default easing, gradients and card layouts every time; GSAP's license is free but not OSI open source                                                                                        | HyperFrames is acceptable only as a renderer for designer-built templates, never for AI-authored motion |
+| libx264 / FFmpeg GPL builds in the default bundle                          | GPL obligations on every distributor                                                                                                                                                              | LGPL FFmpeg + OS hardware encoders + OpenH264                                                           |
+| RobustVideoMatting in the default bundle                                   | GPL-3.0                                                                                                                                                                                           | MediaPipe / BiRefNet via ONNX; RVM as an optional user download                                         |
+| MatAnyone / MatAnyone 2 in the default bundle                              | Research license that restricts commercial use                                                                                                                                                    | Optional "studio quality" download with the license shown; default stays permissive                     |
+| Python as a hard requirement                                               | Breaks one-line installs, adds hundreds of MB, version conflicts                                                                                                                                  | Native binaries; Python only for optional pro sidecars (WhisperX)                                       |
+| Raw OpenAI Whisper timestamps                                              | Segment-level timing drifts, so word-by-word captions go out of sync                                                                                                                              | whisper.cpp word timestamps, or WhisperX alignment                                                      |
+| FFmpeg `drawtext` / ASS subtitles for styled captions                      | Limited typography, no per-word animation curves                                                                                                                                                  | Captions drawn in Skia with HarfBuzz                                                                    |
+| Random "shake" and stock zooms                                             | Reads as cheap; ignores where the face is                                                                                                                                                         | Keyframed moves driven by face tracking                                                                 |
+| Cloud upload of footage or selling AI credits                              | Breaks the local-first promise; adds cost and privacy risk                                                                                                                                        | All processing on device; reasoning on the user's own agent                                             |
+| Scraped music or SFX                                                       | Takedowns and legal exposure                                                                                                                                                                      | Owned or CC0 audio only                                                                                 |
+| Go as the main language                                                    | cgo is needed for Skia/ONNX/whisper, losing Go's easy cross-compile; weak UI and Lottie ecosystem                                                                                                 | TypeScript app layer + native libraries (Rust only for a hot compositor path)                           |
 
 ## Build plan
 
@@ -485,34 +486,34 @@ A phase starts only when the previous gate's exit criteria pass on the golden-cl
 
 ### Phase 1: first version (weeks 1–3)
 
-- Week 1: freeze the edit-plan schema in `packages/schema`; this is the contract every agent codes
-  against. Spike Apple Vision vs MediaPipe masks and whisper.cpp timing on 10 clips.
-- MCP server with `analyze`, `plan_edit`, `render`, `look`; registered in Claude Code, Codex and
-  OpenCode.
-- Pipeline: transcription, dead-air and filler cuts, word-by-word captions, FFmpeg encode, music
-  ducking.
-- Text-behind-speaker via Apple Vision; 2 designer styles (Billboard, Layercut).
-- **Exit criteria:** a 30 s raw clip becomes a postable Billboard reel on an M1 Mac in under 3
-  minutes, with no manual steps.
+1. Week 1: freeze the edit-plan schema in `packages/schema`; this is the contract every agent codes
+   against. Spike Apple Vision vs MediaPipe masks and whisper.cpp timing on 10 clips.
+2. MCP server with `analyze`, `plan_edit`, `render`, `look`; registered in Claude Code, Codex and
+   OpenCode.
+3. Pipeline: transcription, dead-air and filler cuts, word-by-word captions, FFmpeg encode, music
+   ducking.
+4. Text-behind-speaker via Apple Vision; 2 designer styles (Billboard, Layercut).
+5. Exit criteria: a 30 s raw clip becomes a postable Billboard reel on an M1 Mac in under 3 minutes,
+   with no manual steps.
 
 ### Phase 2: parity (weeks 4–7)
 
-- Windows and Linux masks through ONNX Runtime, matched against the Mac output.
-- Remaining 7 styles, including a no-footage story mode (topic or script in, video out).
-- Face-tracked zooms, SFX library, colour LUTs, all five canvases, and the motion-graphics
-  visualization engine with its first 8 templates.
-- Creator cloning from user-supplied reels: cut rate, caption style, music tempo saved as a style
-  profile.
-- Revisions in plain words with undo/redo on the timeline model.
-- **Exit criteria:** all 9 styles pass the definition of done on Mac and Windows.
+1. Windows and Linux masks through ONNX Runtime, matched against the Mac output.
+2. Remaining 7 styles, including a no-footage story mode (topic or script in, video out).
+3. Face-tracked zooms, SFX library, colour LUTs, all five canvases, and the motion-graphics
+   visualization engine with its first 8 templates.
+4. Creator cloning from user-supplied reels: cut rate, caption style, music tempo saved as a style
+   profile.
+5. Revisions in plain words with undo/redo on the timeline model.
+6. Exit criteria: all 9 styles pass the definition of done on Mac and Windows.
 
 ### Phase 3: ship (weeks 8–10)
 
-- One-line installers for Mac and Windows, Apple notarization, Windows code signing, auto-update.
-- Optional desktop timeline app; docs site; contributor guide for adding styles.
-- Nightly CI smoke tests against each host agent.
-- **Exit criteria:** clean install on fresh Mac and Windows machines, golden suite green, reviewer
-  sign-off.
+1. One-line installers for Mac and Windows, Apple notarization, Windows code signing, auto-update.
+2. Optional desktop timeline app; docs site; contributor guide for adding styles.
+3. Nightly CI smoke tests against each host agent.
+4. Exit criteria: clean install on fresh Mac and Windows machines, golden suite green, reviewer
+   sign-off.
 
 ### Agent workstreams
 
@@ -522,16 +523,16 @@ Run 5–6 at once on core modules; the rest on tests, installers and docs.
 | --- | ------------------------------------- | ------------------ | ----------------- | ------------------- |
 | 1   | MCP server and tool design            | `packages/mcp`     | 1–3, then upkeep  | schema              |
 | 2   | Edit-plan schema and timeline model   | `packages/schema`  | 1, then revisions | none                |
-| 3   | FFmpeg graph, cuts, audio mix         | `packages/encode`  | 1–4               | ↑                   |
-| 4   | Transcription and word alignment      | `packages/analyze` | 1–3               | ↑                   |
-| 5   | Dead-air and filler detection         | ↑                  | 2–4               | ↑                   |
-| 6   | Person masks on Mac (Swift helper)    | `native/vision`    | ↑                 | ↑                   |
-| 7   | Person masks on Windows/Linux (ONNX)  | ↑                  | 3–6               | 6 for parity checks |
+| 3   | FFmpeg graph, cuts, audio mix         | `packages/encode`  | 1–4               | schema              |
+| 4   | Transcription and word alignment      | `packages/analyze` | 1–3               | none                |
+| 5   | Dead-air and filler detection         | `packages/analyze` | 2–4               | 4                   |
+| 6   | Person masks on Mac (Swift helper)    | `native/vision`    | 1–3               | none                |
+| 7   | Person masks on Windows/Linux (ONNX)  | `packages/analyze` | 3–6               | 6 for parity checks |
 | 8   | Skia compositor and Lottie playback   | `packages/render`  | 1–6               | schema, styles      |
-| 9   | Caption renderer                      | ↑                  | 2–5               | 4, 8                |
-| 10  | Creator cloning                       | `packages/clone`   | 5–7               | ↑                   |
-| 11  | Installers, signing, updates          | `apps/`, CI        | 6–10              | ↑                   |
-| 12  | Golden-clip harness and frame-diff CI | `tests/golden`     | 1–10              | ↑                   |
+| 9   | Caption renderer                      | `packages/render`  | 2–5               | 4, 8                |
+| 10  | Creator cloning                       | `packages/clone`   | 5–7               | 4, 8                |
+| 11  | Installers, signing, updates          | `apps/`, CI        | 6–10              | 1                   |
+| 12  | Golden-clip harness and frame-diff CI | `tests/golden`     | 1–10              | none                |
 
 ### Rules for the agents
 
@@ -544,13 +545,16 @@ Run 5–6 at once on core modules; the rest on tests, installers and docs.
 
 ## Running parallel agents
 
-Start in one Claude Code session directly on main until the scaffold and schema are committed. Then
-fan out: one agent per package, each in its own git worktree, merging back to main through pull
-requests. Commands below follow the current Claude Code docs on worktrees, agent teams and settings.
+Start in one Claude Code session directly on `main` until the scaffold and schema are committed.
+Then fan out: one agent per package, each in its own git worktree, merging back to `main` through
+pull requests. Commands below follow the current Claude Code docs on
+[worktrees](https://code.claude.com/docs/en/worktrees.md),
+[agent teams](https://code.claude.com/docs/en/agent-teams.md) and
+[settings](https://code.claude.com/docs/en/settings.md).
 
 ### Step 1: work directly on main (days 1–3, one lead session)
 
-New worktrees branch from the remote default branch by default, so main must already hold the
+New worktrees branch from the remote default branch by default, so `main` must already hold the
 contract every agent codes against.
 
 1. `git init`, push an empty repo, then run `claude` in the main checkout and accept the trust
@@ -558,7 +562,7 @@ contract every agent codes against.
 2. Have the lead session create the monorepo scaffold, `packages/schema` (edit-plan types),
    `CLAUDE.md`, `.claude/settings.json`, `.worktreeinclude`, and the golden-clip test harness.
 3. Add `.claude/worktrees/` to `.gitignore`.
-4. Commit and push main. From here on, only the lead changes `packages/schema`.
+4. Commit and push `main`. From here on, only the lead changes `packages/schema`.
 
 ### Step 2: shared settings (commit as `.claude/settings.json`)
 
@@ -593,19 +597,18 @@ and deletes to prompt. Each teammate's allow rules apply after they trust the fo
 
 `.worktreeinclude` (copies gitignored files into every new worktree):
 
-```
+```text
 .env.local
 models/
 ```
 
-### Step 3: CLAUDE.md rules every agent loads
+### Step 3: `CLAUDE.md` rules every agent loads
 
 ```markdown
 # Project rules
 
 - Open source first. Allowed licenses for bundled code and assets: MIT, BSD, Apache-2.0, ISC,
-  Unlicense, OFL, CC0.
-- GPL, AGPL, non-commercial or custom licenses only as optional user downloads.
+  Unlicense, OFL, CC0. GPL, AGPL, non-commercial or custom licenses only as optional user downloads.
 - Before adding any dependency, search the web for its latest version and license and note both in
   the PR.
 - You own only your package. Never edit packages/schema; ask the lead.
@@ -630,12 +633,12 @@ claude --worktree golden-tests
 Give each session its workstream brief from the table above as its first message. In a worktree a
 fresh checkout has no `node_modules`, so the first instruction is `pnpm install`.
 
-**Option B, an agent team from the lead session** (experimental; enabled by the env key above).
+**Option B, an agent team from the lead session** (experimental; enabled by the `env` key above).
 Teammates share the lead's checkout rather than getting their own worktrees, so start the lead
 inside a worktree (for example `claude --worktree team`) and name owners so no two teammates edit
 the same files:
 
-```
+```text
 Spawn 4 teammates; each edits only the folder it owns:
 - "caption" owns packages/render/captions
 - "clone" owns packages/clone
@@ -645,7 +648,7 @@ Each opens a PR to main when its task passes the golden suite.
 ```
 
 **Option C, subagents for short jobs** (tests, refactors, license audits). Add `isolation: worktree`
-to the agent file so its edits stay off main:
+to the agent file so its edits stay off `main`:
 
 ```markdown
 ---
@@ -662,10 +665,10 @@ use grow with every teammate.
 
 ### Step 5: merge back and keep in sync
 
-- Each worktree commits, pushes its branch, and opens a PR to main.
-- CI runs the golden suite; the lead reviews and squash-merges.
-- Every other worktree runs `git fetch origin` and `git rebase origin/main` at least daily.
-- Schema changes land on main first, from the lead session, before any package uses them.
+1. Each worktree commits, pushes its branch, and opens a PR to `main`.
+2. CI runs the golden suite; the lead reviews and squash-merges.
+3. Every other worktree runs `git fetch origin` and `git rebase origin/main` at least daily.
+4. Schema changes land on `main` first, from the lead session, before any package uses them.
 
 ### Step 6: clean up
 
@@ -680,7 +683,7 @@ Install the open-source Superpowers plugin for every engineer and agent, add a f
 and write project skills for the procedures this codebase repeats. Skills are Markdown playbooks
 Claude loads automatically when a task matches.
 
-### Superpowers (MIT, obra/superpowers)
+### Superpowers (MIT, [obra/superpowers](https://github.com/obra/superpowers))
 
 Install in Claude Code with `/plugin install superpowers@claude-plugins-official`, or
 `/plugin marketplace add obra/superpowers-marketplace` then
@@ -700,7 +703,7 @@ OpenCode.
 | requesting-code-review / receiving-code-review | Review against the plan, findings ranked by severity                                |
 | finishing-a-development-branch                 | Verifies tests, then opens the PR or merges, and cleans up the worktree             |
 
-### Anthropic skills (anthropics/skills; check each skill's license)
+### Anthropic skills ([anthropics/skills](https://github.com/anthropics/skills); check each skill's license)
 
 - **mcp-builder:** guidance for designing MCP tools and servers; use it for `packages/mcp`.
 - **skill-creator:** for writing and testing our own project skills below.
@@ -709,18 +712,18 @@ OpenCode.
 
 ### Project skills to write (commit in `.claude/skills/`)
 
-| Skill                 | What it teaches the agent                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| add-style             | Folder layout for `styles/<name>/`, slot schema, registry entry, golden renders, Mac/Windows parity check |
-| add-effect            | New SkSL effect folder, self-registration, contract test, preview still                                   |
-| ffmpeg-graph          | Use `FilterGraphBuilder`, never raw strings; loudness and ducking presets; encoder choice per OS          |
-| golden-render         | Run the golden suite, compare SSIM and caption timing, attach before/after stills to the PR               |
-| dependency-check      | Search the web for latest version and license, compare with the allowed list, record both in the PR       |
-| native-binary-release | Build, sign and checksum whisper.cpp, the Swift Vision helper and ONNX models per OS                      |
-| code-standards        | The SOLID table, folder shape and size limits above, with a short checklist to run before every commit    |
+| Skill                   | What it teaches the agent                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `add-style`             | Folder layout for `styles/<name>/`, slot schema, registry entry, golden renders, Mac/Windows parity check |
+| `add-effect`            | New SkSL effect folder, self-registration, contract test, preview still                                   |
+| `ffmpeg-graph`          | Use `FilterGraphBuilder`, never raw strings; loudness and ducking presets; encoder choice per OS          |
+| `golden-render`         | Run the golden suite, compare SSIM and caption timing, attach before/after stills to the PR               |
+| `dependency-check`      | Search the web for latest version and license, compare with the allowed list, record both in the PR       |
+| `native-binary-release` | Build, sign and checksum whisper.cpp, the Swift Vision helper and ONNX models per OS                      |
+| `code-standards`        | The SOLID table, folder shape and size limits above, with a short checklist to run before every commit    |
 
-Make `CLAUDE.md` point to these: "Before starting a task, check .claude/skills/ and the Superpowers
-skills, and follow the matching one."
+Make `CLAUDE.md` point to these: "Before starting a task, check `.claude/skills/` and the
+Superpowers skills, and follow the matching one."
 
 ## Quality bar and testing
 
@@ -748,11 +751,11 @@ approves every style side by side with the OrionEdits samples.
 
 ### Definition of done for a style
 
-- Designer-authored template exported to Lottie and checked into `styles/<name>/`
-- Slot schema documented (which words, colours, timings the AI may fill)
-- Renders identically on Mac and Windows on the golden suite
-- Works in all five canvases (9:16, 16:9, 1:1, 4:5, 4:3)
-- Reviewer sign-off against the OrionEdits equivalent
+- [ ] Designer-authored template exported to Lottie and checked into `styles/<name>/`
+- [ ] Slot schema documented (which words, colours, timings the AI may fill)
+- [ ] Renders identically on Mac and Windows on the golden suite
+- [ ] Works in all five canvases (9:16, 16:9, 1:1, 4:5, 4:3)
+- [ ] Reviewer sign-off against the OrionEdits equivalent
 
 ## Risks and open questions
 
@@ -775,13 +778,12 @@ approves every style side by side with the OrionEdits samples.
 
 ## Sources
 
-Listed in the original; link targets were not carried over in this copy.
-
-- OrionEdits home, docs, MCP install page, inspected live in a browser on 6 Dec 2026
-- Otto vs OrionEdits comparison
-- Founder's revenue post on X
-- HyperFrames repository
-- Remotion license and pricing
-- MCP TypeScript SDK server docs
-- WhisperX repository
-- MatAnyone 2 paper
+- [OrionEdits home](https://orionedits.com/), [docs](https://orionedits.com/docs/),
+  [MCP install page](https://orionedits.com/mcp), inspected live in a browser on 6 Dec 2026
+- [Otto vs OrionEdits comparison](https://ottoreel.com/alternatives/orionedits/)
+- [Founder's revenue post on X](https://x.com/Nishanttiwaari/status/2127422801028272148)
+- [HyperFrames repository](https://github.com/heygen-com/hyperframes)
+- [Remotion license and pricing](https://www.remotion.dev/docs/license/pricing)
+- [MCP TypeScript SDK server docs](https://ts.sdk.modelcontextprotocol.io/documents/server.html)
+- [WhisperX repository](https://github.com/m-bain/whisperx)
+- [MatAnyone 2 paper](https://arxiv.org/html/2512.11782v2)
