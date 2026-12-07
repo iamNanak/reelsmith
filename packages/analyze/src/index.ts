@@ -18,6 +18,26 @@ export {
   type ModelEntry,
 } from './domain/model-catalog.js';
 export { FACE_TRACK_FILE } from './domain/face-track.js';
+// Story mode (P2-10): a script read at a fixed pace becomes an ordinary analysis. Pure.
+export {
+  COMMA_PAUSE_MS,
+  DEFAULT_WPM,
+  MAX_WPM,
+  MIN_WPM,
+  paceScript,
+  SENTENCE_PAUSE_MS,
+  STORY_LEAD_IN_MS,
+  STORY_TAIL_MS,
+  type PacedScript,
+} from './domain/script-pace.js';
+export { spokenWordCount } from './domain/spoken-length.js';
+export {
+  asStoryAnalysis,
+  buildStoryAnalysis,
+  storyMediaInfo,
+  type StoryAnalysisInput,
+  type StoryBackdropFacts,
+} from './domain/story-analysis.js';
 export type { FaceTracker, FaceTrackRequest } from './ports/face.port.js';
 // Real adapters, for the mcp composition root.
 export { createNodeAnalyzeDeps, defaultModelDirs } from './adapters/node-deps.adapter.js';

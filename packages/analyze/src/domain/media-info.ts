@@ -12,7 +12,8 @@ import type { ProbeFacts } from './probe.js';
 import { isVariableRate } from './variable-rate.js';
 
 const MIN_CLIP_MS = 1000;
-const MAX_CLIP_MS = 180_000;
+/** Longest clip (and story) the engine accepts. */
+export const MAX_CLIP_MS = 180_000;
 
 type MediaInfo = Analysis['media'];
 
