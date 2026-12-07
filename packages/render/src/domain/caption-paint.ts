@@ -98,7 +98,7 @@ interface TextRun {
   readonly text: string;
   readonly x: number;
   readonly y: number;
-  /** '#RRGGBB'. */
+  /** '#RRGGBB' or '#RRGGBBAA'. */
   readonly color: string;
 }
 
@@ -108,10 +108,13 @@ export interface CaptionPaint {
   readonly box: Rect;
   readonly fontPx: number;
   readonly runs: readonly TextRun[];
+  /** Drawn under every run's fill; absent for no outline. */
+  readonly stroke?: CaptionStroke;
 }
 
 function colorFor(unit: CaptionUnit, highlight: CaptionUnit | undefined, look: CaptionLook) {
-  return unit === highlight || unit.emphasis ? look.highlightColor : look.textColor;
+  if (unit === highlight) return look.highlightColor;
+  return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
 }
 
 /** `highlight` is compared by identity with the units the layout was built from. */
@@ -136,5 +139,6 @@ export function captionPaintFor(
     width: look.safeBox.width + 2 * look.padPx,
     height: layout.lines.length * lineHeightPx + 2 * look.padPx,
   };
-  return { box, fontPx: layout.fontPx, runs };
+  const paint = { box, fontPx: layout.fontPx, runs };
+  return look.stroke === undefined ? paint : { ...paint, stroke: look.stroke };
 }

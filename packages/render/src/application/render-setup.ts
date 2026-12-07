@@ -1,5 +1,5 @@
 import { err, ok, type EngineError, type PlanIssue, type Result } from '@reelsmith/schema';
-import { layoutCaptionPage, type CaptionLayout } from '../domain/caption-layout.js';
+import { layoutCaptionPage, shownText, type CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import type { Rect } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
@@ -59,10 +59,18 @@ export function layoutCaptions(
   prepared: PreparedRender,
   look: CaptionLook,
 ): CaptionSetup {
-  const options = { maxWidth: look.safeBox.width, fontPx: look.fontPx, minFontPx: look.minFontPx };
+  const { uppercase } = look;
+  const options = {
+    maxWidth: look.safeBox.width,
+    fontPx: look.fontPx,
+    minFontPx: look.minFontPx,
+    uppercase,
+  };
   const layouts = prepared.captionPages.map((page) =>
     layoutCaptionPage(page, painter.measurer, options),
   );
-  const glyphs = captionGlyphIssues(prepared.captionUnits, (text) => painter.missingGlyphs(text));
+  const glyphs = captionGlyphIssues(prepared.captionUnits, (text) =>
+    painter.missingGlyphs(shownText(text, uppercase)),
+  );
   return { layouts, issues: [...layouts.flatMap((layout) => layout.issues), ...glyphs] };
 }

@@ -70,4 +70,21 @@ describe('layoutCaptionPage', () => {
     const words = layout.lines.flatMap((line) => line.pieces.map((p) => p.unit.words[0]));
     expect(words).toEqual([0, 0]);
   });
+
+  it('upper-cases before layout, so measuring and splitting see the final text', () => {
+    const layout = layoutCaptionPage(page([['straße', 'नमस्ते']]), halfEm, {
+      ...OPTIONS,
+      uppercase: true,
+    });
+    // 'ß' becomes 'SS' (one grapheme more); Devanagari has no case and is unchanged.
+    expect(layout.lines[0]?.pieces.map((piece) => [piece.text, piece.width])).toEqual([
+      ['STRASSE', 7 * 48],
+      ['नमस्ते', graphemeCount('नमस्ते') * 48],
+    ]);
+  });
+
+  it('keeps the text as written without uppercase', () => {
+    const layout = layoutCaptionPage(page([['straße']]), halfEm, OPTIONS);
+    expect(layout.lines[0]?.pieces[0]?.text).toBe('straße');
+  });
 });

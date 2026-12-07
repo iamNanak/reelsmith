@@ -24,8 +24,9 @@ function fill(box: Rect, rgba: readonly number[]): Uint8Array {
   return data;
 }
 
+/** '#RRGGBB' or '#RRGGBBAA' (the fake ignores alpha). */
 function rgb(hex: string): number[] {
-  const value = Number.parseInt(hex.slice(1), 16);
+  const value = Number.parseInt(hex.slice(1, 7), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 

@@ -13,6 +13,16 @@ export interface CaptionLayoutOptions {
   readonly maxWidth: number;
   readonly fontPx: number;
   readonly minFontPx: number;
+  /** Lay out (and so draw) the upper-cased text. */
+  readonly uppercase?: boolean;
+}
+
+/**
+ * The text a caption shows. Upper-casing is locale-independent, so it is the same on every
+ * machine: 'ß' → 'SS', and scripts without case (Devanagari) are unchanged.
+ */
+export function shownText(text: string, uppercase: boolean | undefined): string {
+  return uppercase === true ? text.toUpperCase() : text;
 }
 
 export interface PlacedPiece {
@@ -125,7 +135,7 @@ export function layoutCaptionPage(
   options: CaptionLayoutOptions,
 ): CaptionLayout {
   const lines: Token[][] = page.lines.map((line) =>
-    line.map((unit) => ({ unit, text: unit.text })),
+    line.map((unit) => ({ unit, text: shownText(unit.text, options.uppercase) })),
   );
   const sizing = { measurer, fontPx: fittingSize(lines, measurer, options) };
   const tooWide = (line: readonly Token[]) => lineWidth(line, sizing) > options.maxWidth;
