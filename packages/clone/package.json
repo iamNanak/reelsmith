@@ -20,5 +20,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint ."
+  },
+  "dependencies": {
+    "@reelsmith/platform": "workspace:*",
+    "@reelsmith/schema": "workspace:*"
   }
 }

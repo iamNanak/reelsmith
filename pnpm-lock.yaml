@@ -246,7 +246,14 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/clone: {}
+  packages/clone:
+    dependencies:
+      '@reelsmith/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@reelsmith/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/edit:
     dependencies:
