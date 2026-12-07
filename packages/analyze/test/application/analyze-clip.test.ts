@@ -77,6 +77,7 @@ interface Setup {
   readonly speech?: TimeRange[];
   readonly settings?: Partial<AnalyzeSettings>;
   readonly masker?: Masker;
+  readonly store?: ReturnType<typeof createMemoryAnalysisStore>;
 }
 
 function setup(options: Setup = {}) {
@@ -87,7 +88,7 @@ function setup(options: Setup = {}) {
     speech: options.speech ?? voice,
     models: Object.values(models),
   });
-  const store = createMemoryAnalysisStore();
+  const store = options.store ?? createMemoryAnalysisStore();
   const analyzer = createAnalyzer({
     probe: media.probe,
     files: media.inspector,
@@ -118,7 +119,7 @@ describe('analyzeClip against fakes', () => {
     if (!result.ok) return;
     const analysis = result.value;
     expect(AnalysisSchema.safeParse(analysis).success).toBe(true);
-    expect(analysis.id).toBe('an-0123456789ab-whisper-small-v1');
+    expect(analysis.id).toBe('an-0123456789ab-whisper-small-v2');
     expect(analysis.media.frameRate).toEqual({ num: 30000, den: 1001 });
     expect(analysis.transcript).toMatchObject({ language: 'en', model: 'whisper-small' });
     expect(analysis.transcript.words.filter((w) => w.filler).map((w) => w.text)).toEqual(['um']);
@@ -258,5 +259,20 @@ describe('analyzeClip person masks', () => {
     const { masker } = recordingMasker(err(engineError('ABORTED', 'cancelled')));
     const result = await setup({ masker }).analyzer.analyzeClip(request());
     expect(!result.ok && result.error.code).toBe('ABORTED');
+  });
+
+  it('re-uses a cached mask only when the clip hash and pipeline version both match', async () => {
+    const { masker, requests } = recordingMasker(ok('ready'));
+    // One store across runs, so a cache hit shows up as no new masker request.
+    const store = createMemoryAnalysisStore();
+    const runWith = (options: Setup) =>
+      setup({ masker, store, ...options }).analyzer.analyzeClip(request());
+    const first = await runWith({});
+    expect(await runWith({})).toEqual(first);
+    expect(requests).toHaveLength(1);
+    await runWith({ settings: { pipelineVersion: 99 } });
+    expect(requests).toHaveLength(2);
+    await runWith({ clip: { ...clip(), file: { sizeBytes: 1, sha256: 'f'.repeat(64) } } });
+    expect(requests).toHaveLength(3);
   });
 });

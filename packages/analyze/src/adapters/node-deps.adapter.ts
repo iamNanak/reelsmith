@@ -8,8 +8,10 @@ import {
 } from './ffmpeg.adapter.js';
 import { createJsonAnalysisStore, createNodeFileInspector } from './fs-files.adapter.js';
 import { createFsModelStore } from './fs-model-store.adapter.js';
-import { createNodeProcessRunner, findBinary } from '@reelsmith/platform';
+import { createNodeProcessRunner, createNodeWorkFs, findBinary } from '@reelsmith/platform';
+import { createAppleVisionMasker } from './apple-vision-masker.adapter.js';
 import { createNoopMasker, createSystemClock } from './support.adapter.js';
+import { findVisionHelper } from './vision-helper.js';
 import { createWhisperTranscriber, createWhisperVad } from './whisper.adapter.js';
 
 /** Where models are looked for: REELSMITH_MODELS_DIR first, then Application Support. */
@@ -22,6 +24,8 @@ export function defaultModelDirs(env: NodeJS.ProcessEnv = process.env, home = ho
 export interface NodeDepsOptions {
   readonly modelDirs?: readonly string[];
   readonly settings?: Partial<AnalyzeSettings>;
+  /** Person masks with Apple Vision (default true). False reports every clip 'unavailable'. */
+  readonly masks?: boolean;
 }
 
 /**
@@ -42,7 +46,16 @@ export async function createNodeAnalyzeDeps(options: NodeDepsOptions = {}): Prom
     stills: createFfmpegStillExtractor({ runner, ffmpeg }),
     transcriber: createWhisperTranscriber({ runner, whisperCli }),
     vad: createWhisperVad({ runner, vadTool }),
-    masker: createNoopMasker(),
+    masker:
+      options.masks === false
+        ? createNoopMasker()
+        : createAppleVisionMasker({
+            runner,
+            ffmpeg,
+            ffprobe,
+            helper: await findVisionHelper(),
+            fs: createNodeWorkFs(),
+          }),
     models: createFsModelStore({ dirs: options.modelDirs ?? defaultModelDirs() }),
     store: createJsonAnalysisStore(),
     clock: createSystemClock(),
