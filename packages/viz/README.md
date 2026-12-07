@@ -1,0 +1,98 @@
+# @reelsmith/viz
+
+Data visuals for reels: counters, bars, lines, rings, before/after, steps, timelines and maps.
+The agent fills a `VizSpec` (template id, word anchor, layout, `data`); viz computes layout and
+motion with D3 and hands render a **display list** per frame. Viz never draws pixels, and render
+depends on viz, never the other way round (decision 0007).
+
+## Public API
+
+| Export                        | What it does                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `visualFrame(request)`        | One frame of one visual as a `DisplayList`. Pure; never throws                   |
+| `visualActiveRange(timing)`   | Output ms during which a visual draws anything (skip frames cheaply)             |
+| `validateVisual(visual, opt)` | Typed `PlanIssue`s for the agent: template, layout, slot data, readability       |
+| `listTemplates()`             | Every template: `id`, `summary`, `layouts`, zod `slots`, an `example` `data`     |
+| `findVisualMoments(words)`    | Candidate spans in a transcript, with word indexes and a suggested template      |
+| `formatForSpeech(n, unit)`    | Numbers as they are read: `3.2M`, `$2,000`, `68%`                                |
+| `safeBox(size)`               | The part of a frame visuals may use                                              |
+| Types                         | `DisplayList`, `DisplayItem`, `DisplayColor`, `VizTheme`, `VisualFrameRequest` … |
+
+### `visualFrame` request
+
+```ts
+interface VisualFrameRequest {
+  visual: VizSpec; // or a Visual from EditPlan.visuals
+  theme: VizTheme; // { id, colors?, fonts?: { display?, body? } }; fonts default to Inter 800/600
+  size: CanvasSize; // canvasSize(canvas) from @reelsmith/schema
+  atMs: number; // output ms from the start of the reel
+  window: TimeRange; // resolveAnchor(timeline, visual.anchor), output ms
+  words?: TimelineWord[]; // timeline.words inside the anchor: values settle on the stressed one
+  exitByMs?: number; // the next visual's window.startMs: this one is gone by then
+}
+```
+
+An unknown template, a layout the template does not support, data that fails the slot schema or
+a time outside the active range all give `{ items: [] }`. Call `validateVisual` to see why.
+
+## Display list
+
+Painted in order. All coordinates are output-canvas pixels for `request.size`.
+
+| Item    | Fields                                                                                                     |
+| ------- | ---------------------------------------------------------------------------------------------------------- |
+| `rect`  | `x, y, width, height, fill, radius?`                                                                       |
+| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length) |
+| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`      |
+| `image` | `ref` (from the visual's data), `x, y, width, height`                                                      |
+
+Every item may carry `opacity` (0–1, multiplied into the paint alpha). Colours are theme tokens
+(`accent`, `neutral`, `text`, `background`), resolved by render from the reel style, or literal
+`#rrggbbaa`. `text` is horizontally anchored at `x` by `align` (`left`, `center`, `right`).
+Full-screen visuals start with a full-canvas `background` rect; lower-plate visuals with a
+rounded plate; behind-speaker visuals with nothing (render draws them under the speaker cut-out).
+
+## Design rules (built in)
+
+- **Motion**: the visual enters `LEAD_MS` (200) before its first word over `ENTRY_MS` (400, ease-out
+  cubic) with a small rise; data values (counts, bar lengths, line draw) ease out and land at the
+  end of the stressed word (the emphasised word, else the first word with a digit, else the last);
+  the visual holds `HOLD_MS` (800) after its last word and fades out over `EXIT_MS` (300), ending
+  by `exitByMs`. Nothing overshoots, bounces or wiggles.
+- **Readability**: no text under 4% of the frame height (77 px at 9:16); labels go 30% larger on
+  wide frames. At most 5 bars, 6 steps or milestones, 5 places. Numbers are rounded for speech.
+- **Safe area**: a 9:16 frame keeps clear of the bottom 20% and right 12% (captions and app
+  buttons), and 8% top / 6% left; 4:5 and 1:1 and the wide canvases use smaller margins that scale
+  with the frame. Lower-plate uses the bottom 42% of the safe box, behind-speaker the top 62%.
+- **One point per visual**: one item is drawn in `accent` (`highlight: true`, else a sensible
+  default per template); everything else is `neutral` or `text`.
+
+## Templates
+
+| id                | Layouts                                  | Data                                                        |
+| ----------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| `stat-counter`    | full-screen, lower-plate, behind-speaker | `value, unit?, label, from?`                                |
+| `comparison-bars` | full-screen, behind-speaker              | `title?, unit?, items[2–5]{label, value, highlight?}`       |
+| `line-reveal`     | full-screen, behind-speaker              | `title?, unit?, points[2–24]{x, y}`                         |
+| `progress-ring`   | full-screen, lower-plate, behind-speaker | `value, max? (100), label`                                  |
+| `before-after`    | full-screen, lower-plate, behind-speaker | `title?, unit?, before/after{label, value? , image?}`       |
+| `steps-list`      | full-screen, behind-speaker              | `title?, steps[2–6]`                                        |
+| `timeline`        | full-screen, behind-speaker              | `title?, items[2–6]{date, label, highlight?}`               |
+| `map-highlight`   | full-screen, behind-speaker              | `title?, places[1–5]{name, highlight?, lon?, lat?}, route?` |
+
+Each template lives in `src/templates/<id>/` and registers itself; see
+`.claude/skills/add-visual-template/SKILL.md` to add one.
+
+## Proof frames
+
+Until render paints display lists, `test/proof` rasterises each template's settled frame to SVG
+(placeholder footage, safe area outlined in red):
+
+```sh
+VIZ_PROOF_DIR=packages/viz/test/proof/out pnpm vitest run --project unit packages/viz/test/proof
+```
+
+## Dependencies
+
+d3-scale, d3-shape, d3-interpolate, d3-geo (ISC), d3-ease (BSD-3-Clause), topojson-client (ISC),
+world-atlas 110m countries (ISC; Natural Earth data, public domain).

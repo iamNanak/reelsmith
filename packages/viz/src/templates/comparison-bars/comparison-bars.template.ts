@@ -120,6 +120,15 @@ export const comparisonBarsTemplate = defineTemplate({
     'Horizontal bars comparing 2–5 items; one highlighted. Data: title?, unit?, items[{label, value, highlight?}]',
   layouts: ['full-screen', 'behind-speaker'],
   slots: ComparisonBarsSlots,
+  example: {
+    title: 'Monthly cost',
+    unit: 'USD',
+    items: [
+      { label: 'Agency', value: 2000 },
+      { label: 'Freelancer', value: 600 },
+      { label: 'Our tool', value: 29, highlight: true },
+    ],
+  },
   check: (data) => checkOneHighlight(data.items, 'data.items'),
   frame,
 });

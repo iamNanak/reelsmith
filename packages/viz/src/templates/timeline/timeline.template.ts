@@ -51,20 +51,22 @@ function milestoneItems(m: Milestone): DisplayItem[] {
   return [marker, ...date.items, ...label.items];
 }
 
+/** Stacked down the frame when it is tall or each column would hold under 6 em of text. */
+function isVertical(ctx: FrameContext, count: number): boolean {
+  return ctx.box.height > ctx.box.width || ctx.box.width / count < ctx.bodyPx * 6;
+}
+
 /** Room one milestone's text needs: the date and up to two label lines. */
 function rowHeight(ctx: FrameContext): number {
   return lineHeight(ctx.bodyPx) * 3 + ctx.minTextPx * 0.5;
 }
 
 function contentHeight(ctx: FrameContext, count: number): number {
-  return ctx.box.height > ctx.box.width
-    ? rowHeight(ctx) * count
-    : ctx.minTextPx * 1.3 + rowHeight(ctx);
+  return isVertical(ctx, count) ? rowHeight(ctx) * count : ctx.minTextPx * 1.3 + rowHeight(ctx);
 }
 
 function checkDensity(ctx: FrameContext, body: Box, count: number): void {
-  if (ctx.box.height <= ctx.box.width || body.height / count >= lineHeight(ctx.bodyPx) * 2.2)
-    return;
+  if (!isVertical(ctx, count) || body.height / count >= lineHeight(ctx.bodyPx) * 2.2) return;
   ctx.report({
     severity: 'error',
     code: 'TOO_DENSE',
@@ -76,8 +78,8 @@ function checkDensity(ctx: FrameContext, body: Box, count: number): void {
 
 /** Milestones are stacked down the frame when it is tall, spread across when it is wide. */
 function placements(data: TimelineData, ctx: FrameContext, body: Box) {
-  const vertical = ctx.box.height > ctx.box.width;
   const count = data.items.length;
+  const vertical = isVertical(ctx, count);
   const row = rowHeight(ctx);
   const indexes = data.items.map((_, i) => i);
   if (vertical) {
@@ -141,6 +143,13 @@ export const timelineTemplate = defineTemplate({
     'Dated milestones along an axis; one highlighted. Data: title?, items[{date, label, highlight?}]',
   layouts: ['full-screen', 'behind-speaker'],
   slots: TimelineSlots,
+  example: {
+    items: [
+      { date: '2019', label: 'First video' },
+      { date: '2021', label: '100K followers' },
+      { date: '2026', label: 'Launched the app', highlight: true },
+    ],
+  },
   check: (data) => checkOneHighlight(data.items, 'data.items'),
   frame,
 });

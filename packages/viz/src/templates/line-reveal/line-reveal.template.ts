@@ -110,5 +110,14 @@ export const lineRevealTemplate = defineTemplate({
     'A trend drawn left to right, end value highlighted. Data: title?, unit?, points[{x, y}]',
   layouts: ['full-screen', 'behind-speaker'],
   slots: LineRevealSlots,
+  example: {
+    title: 'Subscribers',
+    points: [
+      { x: 2019, y: 1200 },
+      { x: 2021, y: 9100 },
+      { x: 2023, y: 41_000 },
+      { x: 2024, y: 96_000 },
+    ],
+  },
   frame,
 });

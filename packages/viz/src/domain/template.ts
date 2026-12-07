@@ -35,6 +35,8 @@ export interface TemplateSpec<D> {
   readonly layouts: readonly [VizLayout, ...VizLayout[]];
   /** The slot schema `data` must match. */
   readonly slots: z.ZodType<D>;
+  /** Sample `data` that passes the slot schema: shown to the agent and used by contract tests. */
+  readonly example: Readonly<Record<string, unknown>>;
   /** Checks beyond the schema (one highlight, unknown place names). */
   readonly check?: (data: D) => VizIssue[];
   /** Display items for one frame. Pure: same input, same output. */
@@ -47,6 +49,7 @@ export interface VisualTemplate {
   readonly summary: string;
   readonly layouts: readonly VizLayout[];
   readonly slots: z.ZodType;
+  readonly example: Readonly<Record<string, unknown>>;
   /** Slot-schema and template checks; empty when the data is usable. */
   readonly validate: (data: unknown) => VizIssue[];
   /** Display items for one frame; empty when the data does not parse. */
@@ -54,7 +57,7 @@ export interface VisualTemplate {
 }
 
 /** Turns zod issues into issues under `data`. */
-export function slotIssues(error: z.ZodError): VizIssue[] {
+function slotIssues(error: z.ZodError): VizIssue[] {
   return error.issues.map((issue) => ({
     severity: 'error' as const,
     code: 'SLOT_INVALID',
@@ -71,6 +74,7 @@ export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
     summary: spec.summary,
     layouts: spec.layouts,
     slots: spec.slots,
+    example: spec.example,
     validate(data) {
       const parsed = spec.slots.safeParse(data);
       if (!parsed.success) return slotIssues(parsed.error);

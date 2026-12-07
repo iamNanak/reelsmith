@@ -58,7 +58,7 @@ export function frameContext(options: ContextOptions): FrameContext {
 }
 
 /** The template for a visual, when it exists and supports the visual's layout. */
-export function usableTemplate(visual: VizSpec): VisualTemplate | undefined {
+function usableTemplate(visual: VizSpec): VisualTemplate | undefined {
   const template = findTemplate(visual.template);
   return template?.layouts.includes(visual.layout) === true ? template : undefined;
 }

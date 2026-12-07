@@ -1,0 +1,2 @@
+# Proof frames written by test/proof (VIZ_PROOF_DIR=test/proof/out pnpm vitest run packages/viz)
+test/proof/out/

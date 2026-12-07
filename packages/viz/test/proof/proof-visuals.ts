@@ -9,7 +9,7 @@ export interface ProofCase {
 }
 
 /** Words spaced 300 ms apart from 1 s, one of them emphasised. */
-export function spokenWords(text: string, emphasis: number): TimelineWord[] {
+function spokenWords(text: string, emphasis: number): TimelineWord[] {
   return text.split(' ').map((word, i) => {
     const startMs = 1000 + i * 300;
     return {
@@ -22,14 +22,12 @@ export function spokenWords(text: string, emphasis: number): TimelineWord[] {
   });
 }
 
-function spec(template: string, data: Record<string, unknown>): VizSpec {
-  return {
-    template,
-    anchor: { startWord: 0, endWord: 5 },
-    layout: 'full-screen',
-    data,
-    theme: 'style-default',
-  };
+function spec(
+  template: string,
+  data: Record<string, unknown>,
+  layout: VizSpec['layout'] = 'full-screen',
+): VizSpec {
+  return { template, anchor: { startWord: 0, endWord: 5 }, layout, data, theme: 'style-default' };
 }
 
 export const PROOF_CASES: readonly ProofCase[] = [
@@ -117,5 +115,25 @@ export const PROOF_CASES: readonly ProofCase[] = [
       places: [{ name: 'India', highlight: true }, { name: 'Pakistan' }, { name: 'Bangladesh' }],
     }),
     words: spokenWords('india pakistan and bangladesh together', 0),
+  },
+  {
+    name: 'stat-counter-lower-plate',
+    visual: spec('stat-counter', { value: 29, unit: 'USD', label: 'a month' }, 'lower-plate'),
+    words: spokenWords('it costs just twenty nine dollars', 4),
+  },
+  {
+    name: 'comparison-bars-behind-speaker',
+    visual: spec(
+      'comparison-bars',
+      {
+        unit: '%',
+        items: [
+          { label: 'Hook', value: 82, highlight: true },
+          { label: 'No hook', value: 31 },
+        ],
+      },
+      'behind-speaker',
+    ),
+    words: spokenWords('eighty two percent versus thirty one', 1),
   },
 ];

@@ -27,3 +27,5 @@ export type { VisualTemplate, VizIssue } from './domain/template.js';
 export { visualFrame, type VisualFrameRequest } from './application/visual-frame.js';
 export { validateVisual, type ValidateVisualOptions } from './application/validate-visual.js';
 export { listTemplates } from './application/templates.js';
+export { findVisualMoments, type MomentWord } from './application/find-visual-moments.js';
+export type { MomentKind, VisualMoment } from './domain/visual-moment.js';

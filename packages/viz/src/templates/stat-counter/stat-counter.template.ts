@@ -49,5 +49,6 @@ export const statCounterTemplate = defineTemplate({
   summary: 'One big number rolling up to its value, with a label. Data: value, unit?, label, from?',
   layouts: ['full-screen', 'lower-plate', 'behind-speaker'],
   slots: StatCounterSlots,
+  example: { value: 3_200_000, label: 'people watched the launch' },
   frame,
 });

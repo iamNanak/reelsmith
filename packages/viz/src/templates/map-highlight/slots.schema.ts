@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { highlightSlot, slotText, titleSlot } from '../../domain/slots.js';
 
-export const MapPlaceSlots = z
+const MapPlaceSlots = z
   .strictObject({
     /** A country or major city as spoken: "India", "UAE", "Dubai". Also the label. */
     name: slotText(24),

@@ -24,11 +24,18 @@ function percentText(share: number): string {
 }
 
 /** Wide boxes put the label beside the ring; tall ones put it underneath. */
+function isSide(box: Box): boolean {
+  return box.width > box.height * 1.4;
+}
+
+/** Ring diameter when the label sits beside it. */
+function sideDiameter(box: Box): number {
+  return Math.min(box.height, box.width * 0.32);
+}
+
 function placeRing(box: Box, labelHeight: number): { ring: Ring; side: boolean } {
-  const side = box.width > box.height * 1.4;
-  const diameter = side
-    ? Math.min(box.height, box.width * 0.4)
-    : Math.min(box.width * 0.7, box.height - labelHeight);
+  const side = isSide(box);
+  const diameter = side ? sideDiameter(box) : Math.min(box.width * 0.7, box.height - labelHeight);
   const r = (diameter * 0.9) / 2;
   const cx = side ? box.x + diameter / 2 : box.x + box.width / 2;
   const cy = side
@@ -37,16 +44,17 @@ function placeRing(box: Box, labelHeight: number): { ring: Ring; side: boolean }
   return { ring: { cx, cy, r, stroke: diameter * 0.09 }, side };
 }
 
-function label(data: ProgressRingData, ctx: FrameContext, maxWidth: number): TextBlock {
+function label(data: ProgressRingData, ctx: FrameContext): TextBlock {
+  const side = isSide(ctx.box);
   return textBlock(ctx, {
     text: data.label,
     path: 'data.label',
     x: 0,
     y: 0,
-    maxWidth,
+    maxWidth: side ? ctx.box.width - sideDiameter(ctx.box) - ctx.minTextPx : ctx.box.width,
     preferredPx: ctx.bodyPx * 1.1,
     font: bodyFont(ctx.theme),
-    maxLines: 3,
+    maxLines: side ? 4 : 3,
   });
 }
 
@@ -77,8 +85,7 @@ function frame(data: ProgressRingData, ctx: FrameContext): DisplayItem[] {
   const { box } = ctx;
   const final = data.value / data.max;
   const share = final * ctx.motion.value;
-  const sideBySide = box.width > box.height * 1.4;
-  const text = label(data, ctx, sideBySide ? box.width * 0.55 : box.width);
+  const text = label(data, ctx);
   const { ring, side } = placeRing(box, text.height + ctx.minTextPx * 0.6);
   const center = textBlock(ctx, {
     text: percentText(final),
@@ -95,7 +102,7 @@ function frame(data: ProgressRingData, ctx: FrameContext): DisplayItem[] {
     text: percentText(share),
     y: ring.cy - center.sizePx / 2,
   }));
-  const labelX = side ? box.x + ring.r * 2 + ring.stroke + ctx.minTextPx : ring.cx;
+  const labelX = side ? box.x + sideDiameter(box) + ctx.minTextPx : ring.cx;
   const labelY = side
     ? ring.cy - text.height / 2
     : ring.cy + ring.r + ring.stroke + ctx.minTextPx * 0.6;
@@ -114,5 +121,6 @@ export const progressRingTemplate = defineTemplate({
     'A ring filling to a share of a whole, percentage in the middle. Data: value, max?, label',
   layouts: ['full-screen', 'lower-plate', 'behind-speaker'],
   slots: ProgressRingSlots,
+  example: { value: 68, label: 'of viewers leave in 3 seconds' },
   frame,
 });

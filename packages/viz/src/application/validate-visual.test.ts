@@ -1,0 +1,74 @@
+import { canvasSize } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { visualOf } from '../../test/support/frames.js';
+import { validateVisual } from './validate-visual.js';
+import { visualFrame } from './visual-frame.js';
+
+describe('validateVisual', () => {
+  it('suggests the closest template for an unknown one', () => {
+    expect(validateVisual(visualOf('comparison-bar', {}))).toEqual([
+      expect.objectContaining({
+        code: 'UNKNOWN_TEMPLATE',
+        path: 'template',
+        hint: expect.stringContaining('Did you mean "comparison-bars"?') as string,
+      }),
+    ]);
+  });
+
+  it('rejects a layout the template does not support and names the allowed ones', () => {
+    const issues = validateVisual(visualOf('steps-list', { steps: ['a', 'b'] }, 'lower-plate'));
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: 'LAYOUT_NOT_SUPPORTED',
+        path: 'layout',
+        hint: 'Use layout "full-screen" or "behind-speaker".',
+      }),
+    ]);
+  });
+
+  it('checks readability on the frame it is given', () => {
+    const visual = visualOf(
+      'stat-counter',
+      { value: 1, label: 'a label that is fine on a wide frame' },
+      'lower-plate',
+    );
+    expect(validateVisual(visual, { size: canvasSize('16:9') })).toEqual([]);
+    expect(validateVisual(visual).map((i) => i.code)).toContain('TEXT_TOO_LONG');
+  });
+});
+
+describe('visualFrame', () => {
+  const request = {
+    theme: { id: 't' },
+    size: canvasSize('9:16'),
+    atMs: 1500,
+    window: { startMs: 1000, endMs: 2000 },
+  };
+
+  it('never throws: bad input gives an empty frame', () => {
+    expect(visualFrame({ ...request, visual: visualOf('nope', {}) }).items).toEqual([]);
+    expect(
+      visualFrame({ ...request, visual: visualOf('stat-counter', { value: 'x' }) }).items,
+    ).toEqual([]);
+    const plate = visualOf('steps-list', { steps: ['a', 'b'] }, 'lower-plate');
+    expect(visualFrame({ ...request, visual: plate }).items).toEqual([]);
+  });
+
+  it('puts a full-canvas card behind full-screen visuals and nothing behind the speaker', () => {
+    const data = { value: 5, label: 'x' };
+    const full = visualFrame({ ...request, visual: visualOf('stat-counter', data) });
+    expect(full.items[0]).toMatchObject({
+      kind: 'rect',
+      x: 0,
+      y: 0,
+      width: 1080,
+      height: 1920,
+      fill: 'background',
+    });
+    const behind = visualFrame({
+      ...request,
+      visual: visualOf('stat-counter', data, 'behind-speaker'),
+    });
+    expect(behind.items[0]?.kind).toBe('text');
+  });
+});

@@ -28,6 +28,11 @@ function newestStep(ctx: FrameContext, count: number): number {
   return newest;
 }
 
+/** The numbered circle: big enough for a number at the 4% minimum. */
+function badgeSize(ctx: FrameContext): number {
+  return Math.round(Math.max(ctx.bodyPx * 1.35, ctx.minTextPx * 1.6));
+}
+
 interface StepOptions {
   readonly ctx: FrameContext;
   readonly text: string;
@@ -39,7 +44,7 @@ interface StepOptions {
 
 function stepItems(options: StepOptions): DisplayItem[] {
   const { ctx, index, top, body } = options;
-  const badge = Math.round(ctx.bodyPx * 1.35);
+  const badge = badgeSize(ctx);
   const label = textBlock(ctx, {
     text: options.text,
     path: `data.steps[${String(index)}]`,
@@ -54,8 +59,8 @@ function stepItems(options: StepOptions): DisplayItem[] {
     kind: 'text',
     text: String(index + 1),
     x: body.x + badge / 2,
-    y: top + badge * 0.18,
-    font: { ...displayFont(ctx.theme), sizePx: Math.round(badge * 0.62) },
+    y: top + (badge - ctx.minTextPx) / 2,
+    font: { ...displayFont(ctx.theme), sizePx: ctx.minTextPx },
     align: 'center',
     color: options.accent ? 'background' : 'text',
   };
@@ -75,7 +80,7 @@ function frame(data: StepsListData, ctx: FrameContext): DisplayItem[] {
   const band = scaleBand<number>()
     .domain(data.steps.map((_, i) => i))
     .range([titled.body.y, titled.body.y + titled.body.height]);
-  if (band.bandwidth() < ctx.bodyPx * 1.35 * 1.15) {
+  if (band.bandwidth() < badgeSize(ctx) * 1.1) {
     ctx.report({
       severity: 'error',
       code: 'TOO_DENSE',
@@ -105,5 +110,9 @@ export const stepsListTemplate = defineTemplate({
     'Numbered steps that tick in one by one; the newest is highlighted. Data: title?, steps[2–6]',
   layouts: ['full-screen', 'behind-speaker'],
   slots: StepsListSlots,
+  example: {
+    title: 'Three steps',
+    steps: ['Hook in one second', 'Cut every pause', 'End on a question'],
+  },
   frame,
 });

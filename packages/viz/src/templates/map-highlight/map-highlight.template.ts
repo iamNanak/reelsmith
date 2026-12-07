@@ -128,6 +128,7 @@ export const mapHighlightTemplate = defineTemplate({
     'Countries or cities lit up on a map, optional route line. Data: title?, places[{name, highlight?, lon?, lat?}], route?',
   layouts: ['full-screen', 'behind-speaker'],
   slots: MapHighlightSlots,
+  example: { places: [{ name: 'Delhi' }, { name: 'Dubai', highlight: true }], route: true },
   check: (data) => [...checkPlaces(data), ...checkOneHighlight(data.places, 'data.places')],
   frame,
 });

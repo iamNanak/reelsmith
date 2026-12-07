@@ -60,7 +60,7 @@ export function roundForSpeech(value: number): string {
 }
 
 /** Adds a unit: "$29", "68%", "3x", "12K users". */
-export function withUnit(number: string, unit: string | undefined): string {
+function withUnit(number: string, unit: string | undefined): string {
   if (unit === undefined || unit === '') return number;
   const prefix = CURRENCY_PREFIX[unit];
   if (prefix !== undefined) {

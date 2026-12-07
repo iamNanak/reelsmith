@@ -7,7 +7,7 @@ import { safeBox } from '../../src/domain/safe-area.js';
  * paints display lists itself. Not part of the package API.
  */
 
-export const PROOF_PALETTE: Readonly<Record<ThemeToken, string>> = {
+const PROOF_PALETTE: Readonly<Record<ThemeToken, string>> = {
   accent: '#ffc83dff',
   neutral: '#8a93a3ff',
   text: '#ffffffff',
