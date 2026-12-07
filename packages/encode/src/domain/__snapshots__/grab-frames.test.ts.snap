@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ffmpeg arguments > seeks on the input and writes one full-range JPEG to stdout 1`] = `
+[
+  "-hide_banner",
+  "-nostdin",
+  "-nostats",
+  "-v",
+  "error",
+  "-ss",
+  "1.234",
+  "-i",
+  "/clips/a b.mov",
+  "-vf",
+  "scale=w=288:h=512:flags=lanczos:out_range=full:out_color_matrix=bt601,format=yuv420p",
+  "-frames:v",
+  "1",
+  "-an",
+  "-sn",
+  "-dn",
+  "-c:v",
+  "mjpeg",
+  "-q:v",
+  "3",
+  "-f",
+  "image2pipe",
+  "pipe:1",
+]
+`;
+
+exports[`ffmpeg arguments > takes the last frame by reading the final frames backwards 1`] = `
+[
+  "-hide_banner",
+  "-nostdin",
+  "-nostats",
+  "-v",
+  "error",
+  "-sseof",
+  "-0.100",
+  "-i",
+  "/clips/a.mov",
+  "-vf",
+  "scale=w=288:h=512:flags=lanczos:out_range=full:out_color_matrix=bt601,reverse,format=yuv420p",
+  "-frames:v",
+  "1",
+  "-an",
+  "-sn",
+  "-dn",
+  "-c:v",
+  "mjpeg",
+  "-q:v",
+  "5",
+  "-f",
+  "image2pipe",
+  "pipe:1",
+]
+`;

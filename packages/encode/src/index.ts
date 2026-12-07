@@ -7,6 +7,7 @@ export type {
   RgbaFrame,
   SourceFramesRequest,
 } from './application/open-source-frames.js';
+export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
 export type { FrameSink } from './application/reel-sink.js';
 export { EncodeFailure } from './application/frame-stream.js';
