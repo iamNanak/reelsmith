@@ -1,7 +1,8 @@
-import { closestKey, engineError, err, type EngineError, type Result } from '@reelsmith/schema';
+import { closestKey, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { ANCHORED_TEXT_BINDER } from './anchored-text-binder.js';
 import type { BindInput, BindResult, BinderConfig, BoundCue, SlotBinder } from './binder.js';
 import { isObject, stringField, type JsonObject } from './lottie-json.js';
+import type { TextFitRule } from './text-fit.js';
 
 /**
  * A style's slots.schema.json says which binder turns each slot into cues with an
@@ -23,6 +24,22 @@ function unknownBinder(slot: string, name: string, binders: readonly SlotBinder[
   return schemaInvalid(`Slot "${slot}" has unknown binder "${name}".`, hint);
 }
 
+const FIT_FIELDS = ['fitWidthPx', 'minSizePx'] as const;
+
+/** The optional fit fields any binder's note may carry: positive numbers when present. */
+function readFit(slot: string, note: JsonObject): Result<TextFitRule | undefined, EngineError> {
+  const fit: Record<string, number> = {};
+  for (const field of FIT_FIELDS) {
+    const value = note[field];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      return err(schemaInvalid(`Slot "${slot}": x-reelsmith.${field} must be a number above 0.`));
+    }
+    fit[field] = value;
+  }
+  return ok(Object.keys(fit).length === 0 ? undefined : fit);
+}
+
 function readOne(
   slot: string,
   property: JsonObject,
@@ -34,7 +51,10 @@ function readOne(
   if (!isObject(note) || binder === undefined) {
     return err(unknownBinder(slot, name ?? '', binders));
   }
-  return binder.readConfig(slot, property, note);
+  const config = binder.readConfig(slot, property, note);
+  const fit = readFit(slot, note);
+  if (!config.ok || !fit.ok) return config.ok ? (fit as Result<never, EngineError>) : config;
+  return ok(fit.value === undefined ? config.value : { ...config.value, fit: fit.value });
 }
 
 /** Every annotated slot in a slots.schema.json, in property order. */

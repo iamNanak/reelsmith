@@ -67,4 +67,13 @@ describe('bindSlots', () => {
     expect(bound.cues.map((cue) => cue.texts.hero)).toEqual(['Nobody', 'store', 'orders']);
     expect(bound.issues).toEqual([]);
   });
+
+  it('reads the optional fit fields and rejects bad ones', () => {
+    const note = { binder: 'anchored-text', textLayer: 'hero', fitWidthPx: 820, minSizePx: 90 };
+    const result = readBinderConfigs(billboardSchema(note));
+    expect(result.ok && result.value[0]?.fit).toEqual({ fitWidthPx: 820, minSizePx: 90 });
+    const bad = readBinderConfigs(billboardSchema({ ...note, fitWidthPx: '820' }));
+    expect(bad.ok ? undefined : bad.error.code).toBe('SLOT_SCHEMA_INVALID');
+    expect(bad.ok ? undefined : bad.error.message).toContain('fitWidthPx');
+  });
 });

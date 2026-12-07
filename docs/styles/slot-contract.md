@@ -59,8 +59,9 @@ Rules:
 
 - Names are lowercase letters, digits and dashes after the prefix.
 - Every `slot:` and `color:` name used in the template appears in your README.
-- Keep the text layer's font, size and animation as you designed them; only the characters change.
-  Design for the longest allowed text (see `maxLength` below) so it never overflows.
+- Keep the text layer's font, size and animation as you designed them; the engine changes the
+  characters, and may **shrink** the size to fit the box (see "Text that fits its box" below).
+  It never grows the size, and never changes position, motion or colour.
 - Layers without these prefixes are never changed.
 
 ## Timing: words, not seconds
@@ -159,17 +160,34 @@ The engine plays your `slot:hero` animation once per entry, with the word's text
 `x-reelsmith` on a slot property tells the engine which built-in code ("binder") turns that slot
 into animation cues. JSON Schema ignores it when checking the plan.
 
-| Field       | Meaning                                                                        |
-| ----------- | ------------------------------------------------------------------------------ |
-| `binder`    | `anchored-text` (Billboard). `card-lines` (Layercut) comes later.              |
-| `textLayer` | The text layer to fill, without the `slot:` prefix, e.g. `hero` → `slot:hero`. |
-| `maxChars`  | Optional. Longest text that fits; defaults to the item's `text.maxLength`.     |
+| Field        | Meaning                                                                        |
+| ------------ | ------------------------------------------------------------------------------ |
+| `binder`     | `anchored-text` (Billboard). `card-lines` (Layercut) comes later.              |
+| `textLayer`  | The text layer to fill, without the `slot:` prefix, e.g. `hero` → `slot:hero`. |
+| `maxChars`   | Optional. Longest text that fits; defaults to the item's `text.maxLength`.     |
+| `fitWidthPx` | Optional. Box width for point text; the text shrinks to fit it (see below).    |
+| `minSizePx`  | Optional. Smallest size it may shrink to; default half the designed size.      |
+
+### Text that fits its box
+
+A long word ("collaboration") must not run off your card. Before the cue plays, the engine
+measures the filled text in the exact font file the Lottie player will use (your `fonts/` file,
+or the bundled Noto fallback for Devanagari or emoji text) and, if it is too wide, scales the
+text document's size `s` and line height `lh` down by the same factor.
+
+- **The box.** Box (paragraph) text uses its own width `sz[0]`; there each word must fit, since
+  the player wraps lines itself. Point text uses `fitWidthPx` from the binder annotation, and
+  each line must fit. With neither, nothing changes.
+- **The floor.** `minSizePx`, default half the designed size, never below 77 px (and never
+  above the designed size). Text still too wide at the floor is drawn at the floor and the
+  render report warns `CUE_TEXT_OVERFLOW` with the slot and the text.
+- Only `s` and `lh` change, and only downwards. Short text keeps the designed size.
 
 The markers for the slot are `<slot>.in/hold/out` (here `featured.in` …). Before rendering, the
 engine checks that the template has the text layer and the markers, and reports a clear error
 (`TEMPLATE_SLOT_MISSING`, `TEMPLATE_INVALID`) if not.
 
-## Caption look: `captions.json` (proposal)
+## Caption look: `captions.json`
 
 Word-by-word captions are drawn by the engine, not by Lottie, so they stay exactly on the spoken
 words. The style chooses how they look:
@@ -187,6 +205,24 @@ words. The style chooses how they look:
   "uppercase": false
 }
 ```
+
+The file is optional; without it captions use the default look (Noto Sans Bold 88 px, white,
+yellow `#FFD600` highlight, no stroke). With it, every field is checked before any render:
+
+| Field                     | Rule                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `font`                    | Required. `fonts/<file>.ttf` or `.otf` in this style folder, else `FONT_MISSING`.    |
+| `sizePx`                  | Required. At least 77.                                                               |
+| `lineHeight`              | Required. Above 0, a share of `sizePx`.                                              |
+| `color`, `highlightColor` | Required. `#RRGGBB` or `#RRGGBBAA`. The spoken word uses `highlightColor`.           |
+| `emphasisColor`           | Optional. Words the plan marks as emphasis; `highlightColor` when absent.            |
+| `stroke`                  | Optional. `{ color, widthPx }`, drawn under the fill; `widthPx: 0` means no stroke.  |
+| `bottomY`                 | Required. Two lines of `sizePx × lineHeight` must fit between y 0 and 1536 above it. |
+| `uppercase`               | Required. `true` upper-cases the text before layout (`ß` → `SS`; Devanagari as is).  |
+
+Any other key, or a bad value, is `CAPTIONS_INVALID` with the field name. Your caption font is
+tried first; characters it lacks fall back to the bundled Noto Sans, Noto Sans Devanagari and
+Noto Emoji (never system fonts).
 
 Fixed by the engine for every style: at most 2 lines of 18 characters; a new page after a pause
 of 400 ms or a sentence end; text shrinks to fit the safe box but never below 77 px; a word that

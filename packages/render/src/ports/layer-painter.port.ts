@@ -23,6 +23,13 @@ export interface PainterFonts {
   readonly caption?: FontFace;
 }
 
+export interface CueTextRequest {
+  readonly text: string;
+  readonly sizePx: number;
+  /** The Lottie font name (fName) and its bytes. */
+  readonly font: { readonly name: string; readonly bytes: Uint8Array };
+}
+
 export interface CueAnimation {
   /** The cue at a (fractional) Lottie frame; undefined when it draws nothing. */
   paint(frame: number): RgbaRegion | undefined;
@@ -36,6 +43,11 @@ export interface CueAnimation {
 export interface LayerPainter {
   /** Shapes with the caption font chain (style font first, then bundled), for caption layout. */
   readonly measurer: TextMeasurer;
+  /**
+   * Shaped width in px of one line of cue text in exactly `font` (the file Skottie gets for
+   * that Lottie font name, no fallback), for fitting slot text to its box.
+   */
+  measureCueText(request: CueTextRequest): number;
   /** Characters in `text` that none of the caption fonts can draw. */
   missingGlyphs(text: string): string[];
   /** TEMPLATE_INVALID when the Lottie player cannot read the template. */

@@ -3,7 +3,7 @@ import type { CaptionPaint, CaptionStroke } from '../domain/caption-paint.js';
 import { nearestWeight } from '../domain/font-catalog.js';
 import { graphemes } from '../domain/scripts.js';
 import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
-import type { PainterFonts } from '../ports/layer-painter.port.js';
+import type { CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
 import {
   beginLayer,
@@ -41,6 +41,7 @@ export interface CkText {
    */
   readonly match: (family: string, weight: number) => FontMatch;
   readonly measurer: TextMeasurer;
+  measureCueText(request: CueTextRequest): number;
   missingGlyphs(text: string): string[];
   paint(paint: CaptionPaint): Uint8Array;
   dispose(): void;
@@ -176,6 +177,35 @@ function drawRuns(stage: CkStage, canvas: Canvas, context: { fonts: Fonts; paint
   }
 }
 
+/**
+ * Measures cue text in one Lottie font with no fallback, as Skottie draws it: each font name
+ * is registered once as its own family. Cached by font name, size and text.
+ */
+function createCueMeasurer(stage: CkStage) {
+  const provider = stage.ck.TypefaceFontProvider.Make();
+  const families = new Set<string>();
+  const cache = new Map<string, number>();
+  return {
+    measure({ text, sizePx, font }: CueTextRequest): number {
+      const family = `RS Cue ${font.name}`;
+      const key = `${family}|${String(sizePx)}|${text}`;
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+      if (!families.has(family)) provider.registerFont(toArrayBuffer(font.bytes), family);
+      families.add(family);
+      const run = { text, fontPx: sizePx, color: '#FFFFFF', shadow: false };
+      const paragraph = makeParagraph(stage, { provider, families: [family] }, run);
+      const width = paragraph.getMaxIntrinsicWidth();
+      paragraph.delete();
+      cache.set(key, width);
+      return width;
+    },
+    dispose: () => {
+      provider.delete();
+    },
+  };
+}
+
 /** Registers each named face under its family and returns how to match a request to them. */
 function registerFaces(provider: TypefaceFontProvider, faces: readonly FontFace[]) {
   const families = new Map<string, { family: string; weights: number[] }>();
@@ -237,10 +267,12 @@ export function createCkText(
   const named = registerFaces(base.provider, faces);
   const chain = captionChain(stage, { ...base, named }, fonts.caption);
   const { typefaces } = base;
+  const cue = createCueMeasurer(stage);
   return {
     fonts: chain.provider,
     match: named.match,
     measurer: createMeasurer(stage, chain),
+    measureCueText: (request) => cue.measure(request),
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
     paint(paint) {
       const canvas = beginLayer(stage, paint.box);
@@ -253,6 +285,7 @@ export function createCkText(
         face.delete();
       });
       chain.provider.delete();
+      cue.dispose();
     },
   };
 }

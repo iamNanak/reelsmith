@@ -1,9 +1,10 @@
 import { err, ok, type EngineError, type PlanIssue, type Result } from '@reelsmith/schema';
 import { layoutCaptionPage, shownText, type CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
-import type { Rect } from '../domain/geometry.js';
+import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
 import { planCueFonts, type CueFontSource } from '../domain/lottie-fonts.js';
+import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text-fit.js';
 import type { BundledFont, FontRole } from '../ports/font-provider.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { PassCue } from './frame-passes.js';
@@ -30,22 +31,67 @@ function cueFonts(sources: Readonly<Record<string, CueFontSource>>, files: FontF
   return fonts;
 }
 
+/** The cues to load and the fit rule of each slot text layer (by layer name). */
+export interface CueJob {
+  readonly cues: PreparedRender['cues'];
+  readonly fitRules: Readonly<Record<string, TextFitRule>>;
+  /** The template's design canvas: the fit works in its pixels and minimum text size. */
+  readonly designSize: Size;
+}
+
+export interface CueSetup {
+  readonly cues: PassCue[];
+  /** CUE_TEXT_OVERFLOW warnings. */
+  readonly issues: PlanIssue[];
+}
+
+function overflowIssue(cue: CueJob['cues'][number], overflow: TextOverflow): PlanIssue {
+  const { slot, id } = cue.schedule;
+  return {
+    severity: 'warning',
+    code: 'CUE_TEXT_OVERFLOW',
+    path: `style.slots.${slot}`,
+    message: `"${overflow.text}" (${slot} entry ${id}) is too wide for slot:${overflow.layer} even at ${String(Math.round(overflow.sizePx))} px, so it may run past its box.`,
+    hint: 'Set a shorter `text` for this entry.',
+  };
+}
+
+/** Shrinks slot text to its box, measured in the exact font Skottie will use. */
+function fitCue(
+  painter: LayerPainter,
+  lottie: unknown,
+  context: { job: CueJob; fonts: Record<string, Uint8Array> },
+) {
+  return fitSlotText(lottie, {
+    rules: context.job.fitRules,
+    minTextPx: minTextPx(context.job.designSize.height),
+    measure: ({ text, fontName, sizePx }) => {
+      const bytes = context.fonts[fontName];
+      if (bytes === undefined) return 0;
+      return painter.measureCueText({ text, sizePx, font: { name: fontName, bytes } });
+    },
+  });
+}
+
 export function loadCues(
   painter: LayerPainter,
-  prepared: PreparedRender,
+  job: CueJob,
   place: { readonly files: FontFiles; readonly dest: Rect },
-): Result<PassCue[], EngineError> {
+): Result<CueSetup, EngineError> {
   const { files, dest } = place;
   const styleNames = new Set(files.style.keys());
   const cues: PassCue[] = [];
-  for (const cue of prepared.cues) {
+  const issues: PlanIssue[] = [];
+  for (const cue of job.cues) {
     const plan = planCueFonts(cue.lottie, styleNames);
     const fonts = cueFonts(plan.fonts, files);
-    const animation = painter.loadCue({ lottie: plan.lottie, fonts, dest });
+    const fitted = fitCue(painter, plan.lottie, { job, fonts });
+    issues.push(...fitted.overflows.map((overflow) => overflowIssue(cue, overflow)));
+    const animation = painter.loadCue({ lottie: fitted.lottie, fonts, dest });
     if (!animation.ok) return err(animation.error);
     cues.push({ key: cue.key, schedule: cue.schedule, animation: animation.value });
   }
-  return ok(cues);
+  return ok({ cues, issues });
 }
 
 export interface CaptionSetup {

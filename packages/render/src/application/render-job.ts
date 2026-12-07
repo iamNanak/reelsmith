@@ -19,6 +19,8 @@ import type { Size } from '../domain/geometry.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
+import { readBinderConfigs } from '../domain/slot-binders.js';
+import type { TextFitRule } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
@@ -68,6 +70,17 @@ export type RenderFn = (req: RenderRequest) => Promise<Result<RenderReport, Engi
 /** The prepared render plus its caption design: the style's captions.json, else the default. */
 interface Job extends PreparedRender {
   readonly captionDesign: CaptionDesign;
+  /** Slot text layer → how it shrinks to fit (from the binders' x-reelsmith fit fields). */
+  readonly fitRules: Readonly<Record<string, TextFitRule>>;
+}
+
+function fitRules(slotSchema: unknown): Record<string, TextFitRule> {
+  const configs = readBinderConfigs(slotSchema);
+  const rules: Record<string, TextFitRule> = {};
+  for (const config of configs.ok ? configs.value : []) {
+    if (config.fit !== undefined) rules[config.textLayer] = config.fit;
+  }
+  return rules;
 }
 
 interface Drawn {
@@ -85,7 +98,8 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   if (!style.ok) return style;
   const prepared = prepareRender(req.plan, req.analysis, style.value);
   if (!prepared.ok) return prepared;
-  return ok({ ...prepared.value, captionDesign: style.value.captions ?? deps.captionDesign });
+  const captionDesign = style.value.captions ?? deps.captionDesign;
+  return ok({ ...prepared.value, captionDesign, fitRules: fitRules(style.value.slotSchema) });
 }
 
 /** The style's caption font bytes, when its look names one. */
@@ -122,7 +136,7 @@ async function namedFonts(
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
-  context: { prepared: PreparedRender; scene: RenderScene },
+  context: { prepared: Job; scene: RenderScene },
 ): Promise<Result<Drawn, EngineError>> {
   const { prepared, scene } = context;
   const bundled = await deps.fonts.bundled();
@@ -139,12 +153,13 @@ async function draw(
     const cues = loadCues(painter, prepared, { files, dest: scene.layout.designDest });
     if (!cues.ok) return cues;
     const captions = layoutCaptions(painter, prepared, scene.look);
+    const issues = [...cues.value.issues, ...captions.issues];
     const surface = deps.createSurface(scene.layout.size);
     const passes = createPasses({
       surface,
       painter,
       rate: req.source.frameRate,
-      cues: cues.value,
+      cues: cues.value.cues,
       captions: { pages: prepared.captionPages, layouts: captions.layouts },
       look: scene.look,
       maskReady: prepared.maskReady,
@@ -153,7 +168,7 @@ async function draw(
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
     const frames = await renderTimeline(run);
-    return frames.ok ? ok({ frames: frames.value, passes, issues: captions.issues }) : frames;
+    return frames.ok ? ok({ frames: frames.value, passes, issues }) : frames;
   } finally {
     painter.dispose();
   }

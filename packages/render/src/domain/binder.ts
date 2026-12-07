@@ -1,6 +1,7 @@
 import type { Analysis, EngineError, PlanIssue, Result, Timeline } from '@reelsmith/schema';
 import type { CueRequest } from './cue-schedule.js';
 import type { JsonObject } from './lottie-json.js';
+import type { TextFitRule } from './text-fit.js';
 
 /**
  * The slot-binder contract. A binder is the built-in code a style names in its
@@ -13,6 +14,11 @@ export interface BinderConfig {
   readonly slot: string;
   /** The template text layer it fills, without the `slot:` prefix, e.g. 'hero'. */
   readonly textLayer: string;
+  /**
+   * `x-reelsmith.fitWidthPx` / `minSizePx`, read for every binder: shrink the text layer to
+   * fit its box (text-fit.ts).
+   */
+  readonly fit?: TextFitRule;
 }
 
 export interface BindInput {

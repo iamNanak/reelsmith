@@ -37,6 +37,7 @@ export async function createCanvasKitPainter(options: {
   return {
     paintDisplayList: (paint) => visuals.paintDisplayList(paint),
     measurer: text.measurer,
+    measureCueText: (request) => text.measureCueText(request),
     missingGlyphs: (value) => text.missingGlyphs(value),
     loadCue(template) {
       const cue = loadCkCue(stage, template);
