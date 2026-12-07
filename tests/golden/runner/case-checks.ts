@@ -35,7 +35,7 @@ export async function ssimCheck(actual: string, expected: string): Promise<Check
     : verdict('ssim', { pass: false, detail: frames.error });
 }
 
-export function readReport(file: string): RenderReport | undefined {
+function readReport(file: string): RenderReport | undefined {
   if (!existsSync(file)) return undefined;
   const parsed = RenderReportSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
   return parsed.success ? parsed.data : undefined;

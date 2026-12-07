@@ -24,13 +24,19 @@ The designer rules (layer names, markers, safe zones, fonts) are in `docs/styles
    add a module in `packages/render/src/domain/` that implements `SlotBinder` (`binder.ts`), add
    it to `BUILTIN_BINDERS` in `slot-binders.ts` (one line), and test it like
    `anchored-text-binder.test.ts`. Nothing else in render changes.
-3. **Check it loads**: `listStyles()` shows the id and title, and `validateStyleSlots` passes for
-   an example plan. `TEMPLATE_SLOT_MISSING` / `TEMPLATE_INVALID` / `SLOT_SCHEMA_INVALID` name what
-   the folder is missing.
+3. **Check it loads**: run `pnpm style:check <id>` until no line is `fail`. It checks that
+   `template.json` and `slots.schema.json` parse, the fonts the template names are in `fonts/`
+   (no `fonts/` folder is a warning: render falls back to Noto Sans), `captions.json` is valid, and
+   slots, binders, text layers and markers match (render's `validateStyleSlots`, which names
+   `TEMPLATE_SLOT_MISSING` / `TEMPLATE_INVALID` / `SLOT_SCHEMA_INVALID`). It then renders
+   talking-head-01 and saves preview stills under `tests/golden/output/style-<id>-<run>/`.
 4. **All five canvases**: the engine places the design's safe box inside each canvas's safe box
    (`frameLayout`), so one template serves 9:16, 16:9, 1:1, 4:5 and 4:3. Render a still of each
    (see `packages/render/test/render-stills.test.ts`, `RENDER_STILLS_DIR=<dir>`) and check that
    no text sits in the bottom 20% or right 12%, and nothing is cropped.
-5. **Golden suite**: run `pnpm test:golden` (skill `golden-render`) and put before/after stills
-   in your report. Check Mac/Windows parity on the same clips before the style ships.
+5. **Golden suite**: add recipes `tests/golden/recipes/<clip>.<id>.recipe.json` for the smoke
+   clips (talking-head-01, fillers-pauses-02, hinglish-hindi-01) with featured words that exist in
+   each transcript, run `pnpm golden:run --set smoke --style <id>` (skill `golden-render`) and put
+   the stills in your report; the lead approves the baseline. Check Mac/Windows parity on the
+   same clips before the style ships.
 6. `pnpm check`, a changeset if a package changed, then the "ready to merge" report.

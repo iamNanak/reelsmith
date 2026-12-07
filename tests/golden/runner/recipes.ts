@@ -5,7 +5,7 @@ import { err, ok, type Result } from '@reelsmith/schema';
 import { goldenDir } from '../manifest.js';
 import { RecipeSchema, type Recipe } from '../harness/recipe.js';
 
-export const RECIPES_DIR = join(goldenDir, 'recipes');
+const RECIPES_DIR = join(goldenDir, 'recipes');
 
 /** The clips `--set smoke` runs: a quick check before merging a render, encode or analyze change. */
 export const SMOKE_SET: readonly string[] = [

@@ -43,7 +43,7 @@ function fail(step: string, outcome: ToolOutcome): never {
   throw new Error(`${step} failed:\n${outcome.text}`);
 }
 
-export interface ClipRequest {
+interface ClipRequest {
   readonly clip: string;
   readonly language: string | undefined;
 }
@@ -67,7 +67,7 @@ export async function analyzeClip(client: SmokeClient, req: ClipRequest): Promis
 }
 
 /** `<home>/.work/<analysisId>/analysis.json`, written by analyze as { analysis, stamp }. */
-export function analysisFile(home: string, analysisId: string): string {
+function analysisFile(home: string, analysisId: string): string {
   return join(home, '.work', analysisId, 'analysis.json');
 }
 
