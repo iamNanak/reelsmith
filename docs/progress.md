@@ -34,6 +34,30 @@ when it merges. Workers report status to the lead, not by editing this file.
 
 Phase 2 work that can start now, and what it must not touch: [`phase2-early-work.md`](phase2-early-work.md).
 
+## Next session: start here (Dec 7)
+
+All Phase 2 code workstreams P2-1…P2-15 are merged. No agents are running and no worktrees are
+left. The next session builds; nothing is waiting to merge.
+
+What is still open for Phase 2 exit (all 9 styles on Mac and Windows, on the golden suite):
+
+1. **Styles need designer Lottie files.** `styles/mural/` (S1, ex-Billboard v0) first, then
+   Golden, Punch, Countdown, Quote, Glass, Studio, Notebook and Docu. The engine side (style
+   registry, slots, caption look per style) is done; names are in
+   [`research/style-catalogue.md`](research/style-catalogue.md).
+2. **Listen to the 20 music tracks** (`packages/encode/assets/music/index.json`); none has been
+   heard yet. `trepidation` is 5.5 LU quieter than the rest.
+3. **Golden baselines:** no `golden-expected-v1` release exists, so `golden:sync` 404s. The lead's
+   local `tests/golden/expected/` (approved after P2-12 reframe and P2-13 faces) is the reference
+   until a release is cut; cut one so CI and other machines can compare.
+4. **Small follow-ups:** mcp doesn't pass `captionBox` to `validateVisual` (P2-11); optional
+   `reframe?: 'face' | 'center'` plan field and source-mode reframe (P2-12, lead schema call);
+   ONNX edge choke for the 1–2 px hair fringe (P2-13); `pnpm knip` unused exports.
+5. **For Nanak:** `render-canvases.test.ts` times out under load; Hindi whisper U+FFFD test fails
+   with real models (skips in CI).
+6. **Lead:** the `CLAUDE.md` line freezing `container.ts`, MCP tools and `tests/golden` is out of
+   date (W5 and P2-7 merged); update it by hand.
+
 ## Phase 2 board
 
 **P2-2 and P2-3:** Phase 1 rows P1-F and P1-A1 change the render and encode files named in the
@@ -46,23 +70,23 @@ The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the f
 P2-2 and P2-3 were merged before the Phase 1 gate on rishabh21g's call; Phase 1 rows that touch
 render or encode (P1-F, P1-A1) rebase on them.
 
-| Id    | Work                                                                                            | Owner                  | Branch       | Status      | Blocked on    |
-| ----- | ----------------------------------------------------------------------------------------------- | ---------------------- | ------------ | ----------- | ------------- |
-| P2-1  | `packages/analyze`: ONNX person masks, face track                                               | agent `p2-analyze`     | merged Dec 7 | merged      | —             |
-| P2-2  | `packages/render`: canvases, registries, camera, visual pass                                    | agent `p2-render`      | merged Dec 7 | merged      | —             |
-| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                                    | agent `p2-encode`      | merged Dec 7 | merged      | —             |
-| P2-4  | `packages/viz`: engine and 8 templates                                                          | agent `p2-viz`         | merged Dec 7 | merged      | —             |
-| P2-5  | `packages/clone`: style profiles                                                                | agent `p2-clone`       | merged Dec 7 | merged      | —             |
-| P2-6  | `packages/edit`: edit commands and undo                                                         | agent `p2-edit`        | merged Dec 7 | merged      | —             |
-| P2-7  | `packages/mcp`: wiring and new tools                                                            | agent `p2-mcp`         | merged Dec 7 | merged      | —             |
-| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows`     | merged Dec 7 | merged      | —             |
-| P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`       | merged Dec 7 | merged      | —             |
-| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`       | merged Dec 7 | merged      | —             |
-| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`      | merged Dec 7 | merged      | —             |
-| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe`     | merged Dec 7 | merged      | —             |
-| P2-14 | CC0 music catalogue (20 tracks, fetched on demand)                                              | agent `p2-music`       | merged Dec 7 | merged      | —             |
-| P2-13 | analyze: dim-frame mask retry, long-range face model, halo check                                | session `reelsmith-06` | merged Dec 7 | merged      | —             |
-| P2-15 | On-demand asset store (fonts, models, music) and `install_assets`                               | agent `p2-assets`      | worktree     | in progress | music fold-in |
+| Id    | Work                                                                                            | Owner                  | Branch       | Status | Blocked on |
+| ----- | ----------------------------------------------------------------------------------------------- | ---------------------- | ------------ | ------ | ---------- |
+| P2-1  | `packages/analyze`: ONNX person masks, face track                                               | agent `p2-analyze`     | merged Dec 7 | merged | —          |
+| P2-2  | `packages/render`: canvases, registries, camera, visual pass                                    | agent `p2-render`      | merged Dec 7 | merged | —          |
+| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                                    | agent `p2-encode`      | merged Dec 7 | merged | —          |
+| P2-4  | `packages/viz`: engine and 8 templates                                                          | agent `p2-viz`         | merged Dec 7 | merged | —          |
+| P2-5  | `packages/clone`: style profiles                                                                | agent `p2-clone`       | merged Dec 7 | merged | —          |
+| P2-6  | `packages/edit`: edit commands and undo                                                         | agent `p2-edit`        | merged Dec 7 | merged | —          |
+| P2-7  | `packages/mcp`: wiring and new tools                                                            | agent `p2-mcp`         | merged Dec 7 | merged | —          |
+| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows`     | merged Dec 7 | merged | —          |
+| P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`       | merged Dec 7 | merged | —          |
+| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`       | merged Dec 7 | merged | —          |
+| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`      | merged Dec 7 | merged | —          |
+| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe`     | merged Dec 7 | merged | —          |
+| P2-14 | CC0 music catalogue (20 tracks, fetched on demand)                                              | agent `p2-music`       | merged Dec 7 | merged | —          |
+| P2-13 | analyze: dim-frame mask retry, long-range face model, halo check                                | session `reelsmith-06` | merged Dec 7 | merged | —          |
+| P2-15 | On-demand asset store (fonts, models, music) and `install_assets`                               | agent `p2-assets`      | merged Dec 7 | merged | —          |
 
 ## Phase 1 goal
 
@@ -232,6 +256,14 @@ them.
 - **For Nanak:** with real models, `whisper.int.test.ts` "decodes Hindi to words without
   U+FFFD" fails on main too (whisper-cli from Homebrew, ggml-small). It skips without models,
   so CI never sees it.
+- assets (P2-15): one on-demand store in `@reelsmith/platform` for fonts, models and music
+  (sha256-checked, resumable, per-asset lock, proxy-aware). Per-OS folder, `REELSMITH_ASSETS_DIR`
+  overrides. Bundled fonts: Inter, Montserrat, Poppins, Bebas Neue, Anton (6.2 MB, was 17 MB);
+  31 families on demand. New MCP tool `install_assets`; render refuses a missing asset with the
+  exact install call and size, never a silent download.
+- encode: source mode (stream copy) now holds the last frame when the audio outlasts the video,
+  like frame mode; the real `-t 30 -c copy` trim failed `OUTPUT_INVALID` before. **For Nanak:**
+  this finishes P1-G for source mode; test in `av-length.int.test.ts`.
 
 ## Rules that keep `main` working
 
