@@ -63,6 +63,7 @@ export async function checkStyleFolder(stylesDir: string, id: string): Promise<C
   if (!style.ok)
     return [
       verdict('files', { pass: false, detail: `${style.error.code}: ${style.error.message}` }),
+      checkCaptionsFile(join(dir, 'captions.json')),
     ];
   return [
     verdict('files', { pass: true, detail: 'template.json and slots.schema.json parse' }),
