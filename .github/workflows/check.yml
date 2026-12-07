@@ -1,24 +1,36 @@
 # Runs on every push and pull request so a broken change never lands unnoticed.
+# `ci/**` branches run it too, so a worktree branch can be checked on every OS before it merges.
 name: check
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   pull_request:
 
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+# FFmpeg on Linux and Windows CI: BtbN's LGPL 8.1 build (OpenH264 and, on Windows, Media
+# Foundation; no x264). It is the licence we would bundle; CI only downloads it, never ships it.
+env:
+  FFMPEG_RELEASE: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+  FFMPEG_BUILD: ffmpeg-n8.1-latest
+  FFMPEG_SUFFIX: lgpl-8.1
+
 jobs:
   check:
-    name: pnpm check (ubuntu)
+    name: pnpm check + integration + ONNX (ubuntu)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Install ffmpeg (golden synthetic clips)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install ffmpeg (BtbN LGPL build, CI only)
+        run: |
+          curl -fsSL "$FFMPEG_RELEASE/$FFMPEG_BUILD-linux64-$FFMPEG_SUFFIX.tar.xz" -o "$RUNNER_TEMP/ffmpeg.tar.xz"
+          tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$FFMPEG_BUILD-linux64-$FFMPEG_SUFFIX/bin" >> "$GITHUB_PATH"
+      - run: ffmpeg -hide_banner -version | head -1 && ffmpeg -hide_banner -encoders | grep -E 'h264|aac'
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -26,9 +38,61 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - &models-cache
+        name: Cache ONNX models (keyed on the model catalog's checksums)
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: onnx-models-${{ hashFiles('packages/analyze/src/domain/model-catalog.ts') }}
+          enableCrossOsArchive: true
+      - &models-fetch
+        name: Fetch ONNX models (person masks, face track)
+        run: pnpm --filter @reelsmith/analyze models:fetch
+      - &clips-cache
+        name: Cache golden clips (keyed on the manifest's checksums)
+        uses: actions/cache@v4
+        with:
+          path: tests/golden/clips
+          key: golden-clips-${{ hashFiles('tests/golden/manifest.json') }}
+          enableCrossOsArchive: true
+      - &clips-fetch
+        name: Fetch sample clips from the golden-clips-v1 release
+        run: pnpm golden:fetch
+      # Whisper models are not downloaded here; their tests skip themselves.
+      - run: pnpm test:integration
+
+  windows:
+    name: pnpm check + integration + ONNX (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg (BtbN LGPL build, CI only)
+        shell: pwsh
+        run: |
+          $name = "$env:FFMPEG_BUILD-win64-$env:FFMPEG_SUFFIX"
+          Invoke-WebRequest "$env:FFMPEG_RELEASE/$name.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+          Expand-Archive "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath "$env:RUNNER_TEMP"
+          "$env:RUNNER_TEMP\$name\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - run: ffmpeg -hide_banner -version | head -1 && ffmpeg -hide_banner -encoders | grep -E 'h264|aac'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - *models-cache
+      - *models-fetch
+      - *clips-cache
+      - *clips-fetch
+      - run: pnpm test:integration
 
   macos:
-    name: integration + Swift helper (macOS)
+    name: integration + ONNX + Swift helper (macOS)
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -41,8 +105,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Fetch sample clips from the golden-clips-v1 release
-        run: pnpm golden:fetch
+      - *models-cache
+      - *models-fetch
+      - *clips-cache
+      - *clips-fetch
       # Whisper models are not downloaded here; their tests skip themselves.
       - run: pnpm test:integration
       # Real Vision requests hang on GitHub's virtual Macs; they run on developer Macs instead.
