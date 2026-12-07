@@ -1,0 +1,8 @@
+{
+  "clip": "fillers-pauses-02",
+  "style": "mural",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "emphasis": [{ "text": "amazing" }],
+  "featured": [{ "id": "f-1", "text": "information" }]
+}

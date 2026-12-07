@@ -129,11 +129,14 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 
 Code side is done on `main`. What is left, in order:
 
-1. **Mural golden baseline (lead).** Add recipes `tests/golden/recipes/<clip>.mural.recipe.json`
-   for talking-head-01, fillers-pauses-02, hinglish-hindi-01 (copy the `billboard-fixture` ones),
-   then `pnpm golden:run --set smoke --fresh`, look at the stills, `pnpm golden:approve --yes`,
-   and a `--pinned` run. Face models must be present: `REELSMITH_MODELS_DIR=$PWD/models pnpm
---filter @reelsmith/analyze models:fetch`.
+1. **Mural golden baseline (lead).** Recipes `tests/golden/recipes/<clip>.mural.recipe.json` are
+   on `main` (Dec 7) for talking-head-01, fillers-pauses-02, hinglish-hindi-01. A fresh run
+   (`pnpm golden:run --set smoke --style mural --fresh`) passes every check (loudness −14.0 to
+   −14.6 LUFS, peaks ≤ −1.7 dBTP, cut padding, durations). Devanagari draws in the Mural hero
+   word through font fallback. On talking-head-01 the hijab hides the middle of "COLLABORATION"
+   (the known one-head-top-factor limit). **Still to do:** the lead looks at the stills, runs
+   `pnpm golden:approve --yes` (local `expected/` only), then a `--pinned` run. Face models must
+   be present: `REELSMITH_MODELS_DIR=$PWD/models pnpm --filter @reelsmith/analyze models:fetch`.
 2. **Gate rehearsal.** A 30 s raw clip → postable Mural reel through `pnpm mcp:smoke <clip>`
    (default style is now `mural`), under 3 min, every check green.
 3. **Owner inputs (Nanak):** `gate-01` iPhone HDR clip (then `tests/golden/hdr/compare.sh`);

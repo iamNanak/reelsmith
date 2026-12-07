@@ -72,11 +72,10 @@ describe('the checked-in recipes', () => {
   const clipIds = new Set(readManifest().clips.map((clip) => clip.id));
 
   it('cover the smoke set and name clips from the manifest', () => {
-    expect(
-      selectCases(cases, { set: 'smoke' })
-        .map((c) => c.clipId)
-        .sort(),
-    ).toEqual([...SMOKE_SET].sort());
+    // A clip may have one recipe per style; each smoke clip needs at least one.
+    expect([...new Set(selectCases(cases, { set: 'smoke' }).map((c) => c.clipId))].sort()).toEqual(
+      [...SMOKE_SET].sort(),
+    );
     expect(cases.every((c) => clipIds.has(c.clipId))).toBe(true);
   });
 
