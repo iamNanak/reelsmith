@@ -54,7 +54,8 @@ Plan one cue per beat or payoff, not one per sentence.
 Rules:
 
 1. **The first cue lands on the hook,** inside the first 3 seconds. That frame is effectively the
-   reel's thumbnail.
+   reel's thumbnail, so anchor the hook cue from the first spoken word: an empty first frame wastes
+   the thumbnail.
 2. **A number beats an adjective.** "2X" says more than "FASTER". Write numbers as digits in
    `text` ("hundred" → `100`, "two times" → `2X`) and add the same override to
    `captions.overrides` so the caption matches.
@@ -62,8 +63,9 @@ Rules:
    want it typed. This is the single most useful Mural cue for creators.
 4. **Spacing:** about one cue every 4–6 seconds of the finished reel. Never two cues within 1.5 s.
    12 cues (the slot's maximum) fit about 60 s; a 30 s reel wants 5–7.
-5. **Short wins.** 1–2 words. Up to about 8 letters shows at full size; longer words shrink to fit
-   (16 characters at most). Prefer `MOTION` over `MOTIONCONTROL` if both make the point.
+5. **Short wins.** 1–2 words, **7 letters or fewer** where you can. Longer words shrink to fit
+   (16 characters at most), and a shrunk word sits lower, so the head hides its middle. Prefer
+   `MOTION` over `MOTIONCONTROL`, `COLLAB` over `COLLABORATION`, `CULTURE` over `YAKAAN CULTURE`.
 6. **Never feature filler or glue words:** "so", "and", "really", "basically", "the".
 7. **Don't repeat a cue word** unless the repetition is the point (a callback in the twist).
 8. **Anchor on the spoken word,** with `startWord`/`endWord` from the transcript. The word holds
@@ -79,7 +81,9 @@ You can't change what was said, but you can cut it so the beats land.
 - **Start on the hook.** Cut warm-up before it ("Hey guys, so today…", "In this video I'll show
   you…") with `add_cut`, reason `manual`. The reel should never announce what's coming.
 - **Cut retakes and fumbles,** reason `retake`. Keep 120–200 ms between a cut edge and the
-  nearest kept word (`plan_edit` flags cuts that don't).
+  nearest kept word (`plan_edit` flags cuts that don't). Some clips have no gap at all between
+  words: then put the cut exactly on the word edges, accept the `CUT_TOO_TIGHT` warning, and tell
+  the user which output times to listen to, because you cannot hear them.
 - **Cut any summary after the CTA.** The last line should land, then the reel ends.
 - **Keep the sceptical beat.** It reads as honest and keeps news reels credible.
 
@@ -103,13 +107,16 @@ Look at the real output, not your memory of the plan.
    - `CUE_TEXT_OVERFLOW`: the text is too wide. Shorten it.
    - `CUE_PLACEMENT_NO_FACE`: no face track, so words keep the template height and the speaker may
      cover them. Analyse again with face tracking, or check every cue closely in step 2.
-2. Call `look` with the output time of the middle of each cue (up to 8 per call; times are after
-   cuts). For each frame, check:
+2. Call `look` with the output time of the middle of each cue **and of every caption change**
+   (up to 8 per call; times are after cuts; call it several times). A cue can look fine in its
+   middle and still clash with a caption as it enters or leaves. For each frame, check:
    - **Hidden:** the head covers most of the word. A short word behind a wide head is the usual
      case; use a longer word or another word.
    - **Low contrast:** lime on a bright green or yellow background. Pick another moment for that
      cue.
-   - **Wrong moment:** the word appears before or after its idea is said.
+   - **Wrong moment:** every cue, punch and visual lands within ±0.1 s of its spoken word.
+   - **"What is this?":** cover the captions in your head. Does each visual and big word read on its
+     own? If it only makes sense with a label, the choice is wrong, not the label.
 3. Check the first frame: would a stranger scrolling past know what this reel is about?
 4. Fix with `revise` (`set_style_slot` for `featured`, `add_cut` for pacing) and render again. Don't
    tell the user it's done until the frames pass.
@@ -183,3 +190,17 @@ generate the assets, a location sheet for the environment plus any other element
 it through Genjutsu, upload the shot, the location sheet and the extra elements. … A big shout out to
 our friends over at Higgsfield for partnering with us on today's video."
 Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
+
+## 8. Pitfalls and fixes
+
+| What you see                                         | Fix                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| The head hides the middle of the big word            | Use a shorter word (7 letters or fewer); never a long phrase       |
+| The first frame has no big word                      | Anchor the hook cue from the first spoken word                     |
+| Lime word on a bright green or yellow background     | Move that cue to another moment or another word                    |
+| `CUE_TEXT_OVERFLOW`                                  | Shorten `text`                                                     |
+| `CUE_PLACEMENT_NO_FACE`                              | Analyse again with face tracking, or check every cue frame closely |
+| A name or brand is misheard ("Wicked Club")          | Fix the spelling everywhere it appears, captions and big word      |
+| `CUT_SPLITS_WORD`                                    | Move the cut edge to the word's start or end                       |
+| `CUT_TOO_TIGHT` on a clip with no gaps between words | Keep the cut on the word edges and ask the user to listen there    |
+| The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                            |
