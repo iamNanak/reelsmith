@@ -178,7 +178,8 @@ text document's size `s` and line height `lh` down by the same factor.
 - **The box.** Box (paragraph) text uses its own width `sz[0]`; there each word must fit, since
   the player wraps lines itself. Point text uses `fitWidthPx` from the binder annotation, and
   each line must fit. With neither, nothing changes.
-- **The floor.** `minSizePx`, default half the designed size, never below 77 px (and never
+- **The floor.** `minSizePx`, default half the designed size, never below 4% of the design
+  height (77 px on 1080 × 1920; and never
   above the designed size). Text still too wide at the floor is drawn at the floor and the
   render report warns `CUE_TEXT_OVERFLOW` with the slot and the text.
 - Only `s` and `lh` change, and only downwards. Short text keeps the designed size.
@@ -209,18 +210,20 @@ words. The style chooses how they look:
 The file is optional; without it captions use the default look (Noto Sans Bold 88 px, white,
 yellow `#FFD600` highlight, no stroke). With it, every field is checked before any render:
 
-| Field                     | Rule                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `font`                    | Required. `fonts/<file>.ttf` or `.otf` in this style folder, else `FONT_MISSING`.    |
-| `sizePx`                  | Required. At least 77.                                                               |
-| `lineHeight`              | Required. Above 0, a share of `sizePx`.                                              |
-| `color`, `highlightColor` | Required. `#RRGGBB` or `#RRGGBBAA`. The spoken word uses `highlightColor`.           |
-| `emphasisColor`           | Optional. Words the plan marks as emphasis; `highlightColor` when absent.            |
-| `stroke`                  | Optional. `{ color, widthPx }`, drawn under the fill; `widthPx: 0` means no stroke.  |
-| `bottomY`                 | Required. Two lines of `sizePx × lineHeight` must fit between y 0 and 1536 above it. |
-| `uppercase`               | Required. `true` upper-cases the text before layout (`ß` → `SS`; Devanagari as is).  |
+| Field                     | Rule                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `font`                    | Required. `fonts/<file>.ttf` or `.otf` in this style folder, else `FONT_MISSING`.                         |
+| `sizePx`                  | Required. At least 4% of the design height (77 on 1080 × 1920).                                           |
+| `lineHeight`              | Required. Above 0, a share of `sizePx`.                                                                   |
+| `color`, `highlightColor` | Required. `#RRGGBB` or `#RRGGBBAA`. The spoken word uses `highlightColor`.                                |
+| `emphasisColor`           | Optional. Words the plan marks as emphasis; `highlightColor` when absent.                                 |
+| `stroke`                  | Optional. `{ color, widthPx }`, drawn under the fill; `widthPx: 0` means no stroke.                       |
+| `bottomY`                 | Required. Two lines of `sizePx × lineHeight` must fit in the safe box above it (y 0–1536 on 1080 × 1920). |
+| `uppercase`               | Required. `true` upper-cases the text before layout (`ß` → `SS`; Devanagari as is).                       |
 
-Any other key, or a bad value, is `CAPTIONS_INVALID` with the field name. Your caption font is
+All sizes are design pixels on the style's design canvas (its template's `w × h`), checked
+there; each output canvas scales the look like the rest of the style. Any other key, or a bad
+value, is `CAPTIONS_INVALID` with the field name. Your caption font is
 tried first; characters it lacks fall back to the bundled Noto Sans, Noto Sans Devanagari and
 Noto Emoji (never system fonts).
 

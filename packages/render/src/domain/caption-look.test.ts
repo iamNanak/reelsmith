@@ -1,6 +1,9 @@
+import { canvasSize, CanvasSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { parseCaptionLook } from './caption-look.js';
-import { DEFAULT_CAPTION_DESIGN } from './caption-paint.js';
+import { captionLookFor, DEFAULT_CAPTION_DESIGN } from './caption-paint.js';
+import { frameLayout } from './frame-layout.js';
+import { isInsideBox } from './geometry.js';
 
 const DESIGN_9X16 = { width: 1080, height: 1920 };
 const ctx = {
@@ -135,5 +138,19 @@ describe('parseCaptionLook', () => {
     expect(low.ok ? undefined : low.error.message).toContain('bottomY');
     const small = parseCaptionLook({ ...draft, sizePx: 53 }, square);
     expect(small.ok ? undefined : small.error.message).toContain('at least 54');
+  });
+
+  it.each(CanvasSchema.options)('scales a captions.json look onto the %s canvas', (canvas) => {
+    const design = parse(draft);
+    if (!design.ok) throw new Error(design.error.message);
+    const layout = frameLayout(canvasSize(canvas), DESIGN_9X16);
+    const look = captionLookFor(layout, design.value);
+    expect(look.fontPx).toBeGreaterThanOrEqual(layout.minTextPx);
+    // The bottom edge stays inside this canvas's safe box, with room for two lines above it.
+    const lines = 2 * Math.round(look.fontPx * look.lineHeight);
+    const block = { x: layout.safeBox.x, y: look.bottomY - lines, width: 1, height: lines };
+    expect(isInsideBox(block, layout.safeBox)).toBe(true);
+    expect(look.stroke?.widthPx).toBe(Math.max(1, Math.round(6 * layout.designScale)));
+    expect(look).toMatchObject({ uppercase: false, fontFamily: 'Anton-Regular' });
   });
 });
