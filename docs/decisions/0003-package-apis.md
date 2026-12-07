@@ -63,18 +63,24 @@ createAnalyzer(deps: AnalyzeDeps): { analyzeClip(req: AnalyzeRequest): Promise<R
 createNodeAnalyzeDeps(opts: NodeDepsOptions): AnalyzeDeps   // real adapters, for the mcp container
 defaultModelDirs(env?, home?): string[]                      // REELSMITH_MODELS_DIR, then ~/Library/Application Support/Reelsmith/models
 personMaskPath(analysis, workDir): string | undefined        // <workDir>/<id>/person-mask.mkv when masks.person === 'ready'
-interface Masker { mask(req: { input: string; outDir: string; signal?: AbortSignal })
-  : Promise<Result<'none' | 'ready' | 'unavailable', EngineError>> }
+interface Masker { mask(req: { input: string; outDir: string; media: Analysis['media'];
+  signal?: AbortSignal }): Promise<Result<'none' | 'ready' | 'unavailable', EngineError>> }
+// AnalyzeRequest also takes onWarning?: (w: EngineError) => void (mask problems arrive here)
+// NodeDepsOptions.masks?: boolean (default true; false = no-op masker)
 ```
 
 Analysis always includes `media.frameRate`. A mask failure never fails the analysis: it sets
-`masks.person: 'unavailable'`. Codes: `CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s),
+`masks.person: 'unavailable'` and calls `onWarning` with `TOOL_MISSING` (helper not built),
+`HELPER_BLOCKED`, `UNSUPPORTED_OS`, `MASK_FAILED`, `DISK_FULL` or `FRAME_RATE_UNKNOWN`. Only
+`ABORTED` fails the analysis. Helper lookup: `REELSMITH_VISION_BIN`, then
+`native/vision/bin/reelsmith-vision`, then PATH. `pipelineVersion` is 2 (ids end in `-v2`). Codes: `CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s),
 `CLIP_TOO_LONG` (> 180 s), `CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `TOOL_MISSING`, `MODEL_MISSING`,
 `TRANSCRIBE_FAILED`, `VAD_FAILED`, `HELPER_BLOCKED`, `FRAME_RATE_UNKNOWN`, `ABORTED`.
 
 ### Person mask file (decision, Dec 8)
 
-`person-mask.mkv`: FFV1, `gray` pixels, one frame per source frame on `media.frameRate`,
+`person-mask.mkv`: FFV1, `gray` pixels, one frame per **video** frame on `media.frameRate` (when audio runs past the video, the mask is
+shorter than `durationMs` × fps),
 **not cropped**, at the source's display aspect (rotation applied), scaled so the longest side
 is at most 960 px. encode scales it to the source's display size and then runs the same
 select/cover-fit graph as the video, so mask and picture always line up. A mask more than one
