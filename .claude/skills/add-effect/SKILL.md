@@ -10,4 +10,4 @@ Status: stub.
 1. Create `packages/render/src/effects/<name>/` with `<name>.effect.ts`, `<name>.sksl`, `<name>.test.ts`, `index.ts`.
 2. The effect self-registers; no switch cases in the core.
 3. Pass the shared effect contract test in `packages/render/test/contract/`.
-4. Attach a preview still to the PR.
+4. Put a preview still in your report to the engineer monitoring the work.
