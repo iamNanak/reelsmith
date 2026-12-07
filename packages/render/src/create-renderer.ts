@@ -53,5 +53,5 @@ export function createRenderer(deps: RendererDeps): Renderer {
     ...(deps.images === undefined ? {} : { images: deps.images }),
     now: () => performance.now(),
   });
-  return { render, listStyles: () => styles.summaries(), validateStyleSlots };
+  return { render, listStyles: () => styles.catalog(), validateStyleSlots };
 }

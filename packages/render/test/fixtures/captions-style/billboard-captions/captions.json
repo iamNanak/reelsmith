@@ -1,0 +1,11 @@
+{
+  "font": "fonts/NotoSans-Bold.ttf",
+  "sizePx": 96,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#C6FF00",
+  "emphasisColor": "#FF4FD8",
+  "stroke": { "color": "#000000", "widthPx": 6 },
+  "bottomY": 1400,
+  "uppercase": true
+}
