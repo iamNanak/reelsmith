@@ -130,7 +130,7 @@ render expects its ports, so `tsc` fails if the shapes drift.
 
 ## `@reelsmith/render`
 
-Today: `createValidateStyleSlots`, `createAjvSlotValidator`, `createFsStyleSource`. To build (W1):
+Built (W1, Dec 7):
 
 ```ts
 createRenderer(deps: { stylesDir: string; fontsDir?: string }): {
@@ -141,7 +141,20 @@ createRenderer(deps: { stylesDir: string; fontsDir?: string }): {
 }
 ```
 
-`render` never closes the sink on failure; it calls `sink.abort()` and returns the error. Fonts
+`render` never closes the sink on failure; it calls `sink.abort()` and returns the error. It
+renders `source.frameCount` frames (encode's count), not the timeline length. Codes:
+`STYLE_UNKNOWN` (with did-you-mean), `TEMPLATE_INVALID`, `FONT_MISSING`, `SOURCE_SHORT`
+(source more than 1 frame short), `ENCODE_FAILED` (a sink rejection with no code), `ABORTED`,
+plus plan-issue codes such as `FEATURED_WORD_CUT` (the first error's code). Report warnings:
+`MASK_UNAVAILABLE`, `CAPTION_GLYPH_MISSING`.
+
+**Rejection shape across packages:** `FrameSource.frames()` and `FrameSink.write()` reject with an
+`Error` that carries `error: EngineError` (encode's `EncodeFailure`). render reads that shape
+without importing encode, and keeps the code.
+
+**Style fonts:** a style's `fonts/<fName>.ttf|otf` is loaded for the matching Lottie font name.
+Captions use a fixed default look for now (88 px, white, yellow highlight); a style-level caption
+look is needed before Billboard v0. Fonts
 are bundled (Noto Sans Bold, Noto Sans Devanagari Bold, Noto Emoji; OFL) in
 `packages/render/assets/fonts/`; system fonts are never used.
 

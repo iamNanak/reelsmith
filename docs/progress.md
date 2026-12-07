@@ -14,7 +14,7 @@ when it merges. Workers report status to the lead, not by editing this file.
 | Id    | Work                                                                                  | Owner                 | Branch              | Status      | Blocked on     |
 | ----- | ------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------- |
 | L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                         | lead                  | `phase1/part2-lead` | merged      | —              |
-| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | worktree            | in progress | —              |
+| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | merged Dec 7        | merged      | —              |
 | W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | worktree            | in progress | —              |
 | W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | merged Dec 7        | merged      | —              |
 | W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | —                     | —                   | waiting     | W1, W2, W3     |
@@ -60,7 +60,7 @@ You cannot make a reel end to end yet.
 
 ## Next
 
-Phase 1 part 2 joins the parts into one flow. Order: W1 ∥ W2 ∥ ~~W3~~ (merged) → W4 → W5 + D6 →
+Phase 1 part 2 joins the parts into one flow. Order: ~~W1~~ ∥ W2 ∥ ~~W3~~ (W1, W3 merged) → W4 → W5 + D6 →
 Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1, W4, W5.
 
 ## Rules that keep `main` working
@@ -72,6 +72,8 @@ Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1,
 - Each mcp port has one contract test suite that runs against both the fake and the real
   adapter.
 - Schema v1 is frozen; only the lead adds optional fields.
+- Integration tests can time out when several heavy jobs run at once on one machine; rerun
+  on a quiet machine before calling a failure real.
 
 ## Help wanted
 
