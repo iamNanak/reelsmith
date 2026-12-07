@@ -1,4 +1,5 @@
 import {
+  engineError,
   err,
   hasErrors,
   ok,
@@ -11,20 +12,23 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { captionEvents } from '../domain/caption-frame.js';
+import type { CaptionDesign, CaptionLook } from '../domain/caption-paint.js';
 import { cueEvents } from '../domain/cue-schedule.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
+import { readBinderConfigs } from '../domain/slot-binders.js';
+import type { TextFitRule } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
-import { loadFontFaces } from './font-faces.js';
+import { loadFontFaces, styleFaces } from './font-faces.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
-import { layoutCaptions, loadCues } from './render-setup.js';
+import { layoutCaptions, loadCues, type FontFiles } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
 
@@ -34,6 +38,8 @@ interface PainterOptions {
   readonly faces?: readonly FontFace[];
   /** The output canvas, from `canvasSize()`. */
   readonly size: Size;
+  /** The style's caption font (captions.json), tried before the bundled fallbacks. */
+  readonly captionFont?: FontFace;
 }
 
 export interface RenderDeps extends SceneDeps {
@@ -61,49 +67,99 @@ export interface RenderRequest {
 
 export type RenderFn = (req: RenderRequest) => Promise<Result<RenderReport, EngineError>>;
 
+/** The prepared render plus its caption design: the style's captions.json, else the default. */
+interface Job extends PreparedRender {
+  readonly captionDesign: CaptionDesign;
+  /** Slot text layer → how it shrinks to fit (from the binders' x-reelsmith fit fields). */
+  readonly fitRules: Readonly<Record<string, TextFitRule>>;
+}
+
+function fitRules(slotSchema: unknown): Record<string, TextFitRule> {
+  const configs = readBinderConfigs(slotSchema);
+  const rules: Record<string, TextFitRule> = {};
+  for (const config of configs.ok ? configs.value : []) {
+    if (config.fit !== undefined) rules[config.textLayer] = config.fit;
+  }
+  return rules;
+}
+
 interface Drawn {
   readonly frames: number;
   readonly passes: FramePasses;
   readonly issues: readonly PlanIssue[];
 }
 
-async function prepare(deps: RenderDeps, req: RenderRequest) {
+async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job, EngineError>> {
   const issues = await deps.validateStyleSlots(req.plan, req.analysis);
   if (hasErrors(issues)) {
     return err(issuesToError(issues.filter((issue) => issue.severity === 'error')) ?? ABORTED);
   }
   const style = await deps.styles.readStyle(req.plan.style.id);
   if (!style.ok) return style;
-  return prepareRender(req.plan, req.analysis, style.value);
+  const prepared = prepareRender(req.plan, req.analysis, style.value);
+  if (!prepared.ok) return prepared;
+  const captionDesign = style.value.captions ?? deps.captionDesign;
+  return ok({ ...prepared.value, captionDesign, fitRules: fitRules(style.value.slotSchema) });
+}
+
+/** The style's caption font bytes, when its look names one. */
+/** The caption file under the family name inside it, as `loadFontFaces` registers it. */
+function captionFace(fileName: string, bytes: Uint8Array): FontFace {
+  const [face] = styleFaces(new Map([[fileName, bytes]]));
+  return face ?? { family: `RS Caption ${fileName}`, weight: 400, bytes };
+}
+
+function captionFont(
+  files: FontFiles,
+  look: CaptionLook,
+): Result<FontFace | undefined, EngineError> {
+  if (look.fontFamily === undefined) return ok(undefined);
+  const bytes = files.style.get(look.fontFamily);
+  if (bytes !== undefined) return ok(captionFace(look.fontFamily, bytes));
+  return err(engineError('FONT_MISSING', `The caption font ${look.fontFamily} could not be read.`));
+}
+
+/** P2-9's named faces (style then library), and the caption face looked up among them. */
+async function namedFonts(
+  deps: RenderDeps,
+  files: FontFiles,
+  look: CaptionLook,
+): Promise<Result<Pick<PainterOptions, 'faces' | 'captionFont'>, EngineError>> {
+  const named = await loadFontFaces(deps.fonts, files.style);
+  if (!named.ok) return named;
+  const caption = captionFont(files, look);
+  if (!caption.ok) return caption;
+  const faces = named.value.faces;
+  return ok(caption.value === undefined ? { faces } : { faces, captionFont: caption.value });
 }
 
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
-  context: { prepared: PreparedRender; scene: RenderScene },
+  context: { prepared: Job; scene: RenderScene },
 ): Promise<Result<Drawn, EngineError>> {
   const { prepared, scene } = context;
   const bundled = await deps.fonts.bundled();
   if (!bundled.ok) return bundled;
   const files = { bundled: bundled.value, style: await deps.fonts.styleFonts(req.plan.style.id) };
-  const named = await loadFontFaces(deps.fonts, files.style);
+  const named = await namedFonts(deps, files, scene.look);
   if (!named.ok) return named;
-  const faces = named.value.faces;
   const painter = await deps.createPainter({
     fonts: bundled.value,
-    faces,
     size: scene.layout.size,
+    ...named.value,
   });
   try {
     const cues = loadCues(painter, prepared, { files, dest: scene.layout.designDest });
     if (!cues.ok) return cues;
     const captions = layoutCaptions(painter, prepared, scene.look);
+    const issues = [...cues.value.issues, ...captions.issues];
     const surface = deps.createSurface(scene.layout.size);
     const passes = createPasses({
       surface,
       painter,
       rate: req.source.frameRate,
-      cues: cues.value,
+      cues: cues.value.cues,
       captions: { pages: prepared.captionPages, layouts: captions.layouts },
       look: scene.look,
       maskReady: prepared.maskReady,
@@ -112,7 +168,7 @@ async function draw(
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
     const frames = await renderTimeline(run);
-    return frames.ok ? ok({ frames: frames.value, passes, issues: captions.issues }) : frames;
+    return frames.ok ? ok({ frames: frames.value, passes, issues }) : frames;
   } finally {
     painter.dispose();
   }
@@ -175,7 +231,8 @@ async function run(
   if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
-  const scene = await setUpScene(deps, { ...req, canvas: canvas.value }, prepared.value);
+  const sceneDeps = { ...deps, captionDesign: prepared.value.captionDesign };
+  const scene = await setUpScene(sceneDeps, { ...req, canvas: canvas.value }, prepared.value);
   const drawn = await draw(deps, req, { prepared: prepared.value, scene });
   if (!drawn.ok) return drawn;
   const renderMs = Math.max(0, deps.now() - startedAt);

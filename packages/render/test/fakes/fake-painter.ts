@@ -24,8 +24,9 @@ function fill(box: Rect, rgba: readonly number[]): Uint8Array {
   return data;
 }
 
+/** '#RRGGBB' or '#RRGGBBAA' (the fake ignores alpha). */
 function rgb(hex: string): number[] {
-  const value = Number.parseInt(hex.slice(1), 16);
+  const value = Number.parseInt(hex.slice(1, 7), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
@@ -74,6 +75,7 @@ export function createFakePainter(size: Size = NINE_SIXTEEN): LayerPainter & Dis
   return {
     paintDisplayList: (paint) => fakePaintDisplayList(paint, size),
     measurer: { measure: (text, fontPx) => graphemeCount(text) * fontPx * 0.5 },
+    measureCueText: ({ text, sizePx }) => graphemeCount(text) * sizePx * 0.5,
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => HAN.test(g)))],
     loadCue(template) {
       if (!isObject(template.lottie) || !Array.isArray(template.lottie.layers)) {

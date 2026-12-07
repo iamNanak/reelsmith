@@ -11,8 +11,9 @@ import { createCkText } from './canvaskit-text.adapter.js';
 /**
  * The layer painter of the hybrid renderer (0006): CanvasKit (`bin/full`) draws Lottie cues
  * with Skottie and captions with Paragraph onto a transparent surface, using only the
- * bundled fonts, and returns just each layer's bounding region for napi to blend. It also
- * paints data-visual display lists with the same fonts.
+ * bundled fonts and the style's own caption font (never system fonts), and returns just each
+ * layer's bounding region for napi to blend. It also paints data-visual display lists with
+ * the same fonts.
  */
 export async function createCanvasKitPainter(options: {
   readonly fonts: readonly BundledFont[];
@@ -20,16 +21,23 @@ export async function createCanvasKitPainter(options: {
   readonly faces?: readonly FontFace[];
   /** The output canvas, from `canvasSize()`. */
   readonly size: Size;
+  /** The style's caption font, tried before the bundled fallbacks for captions. */
+  readonly captionFont?: FontFace;
 }): Promise<LayerPainter & DisplayListPainter> {
-  const { fonts, size } = options;
+  const { fonts, size, captionFont } = options;
   const ck = await loadCanvasKit();
   const stage = createStage(ck, size);
-  const text = createCkText(stage, fonts, options.faces);
+  const text = createCkText(
+    stage,
+    captionFont === undefined ? { bundled: fonts } : { bundled: fonts, caption: captionFont },
+    options.faces,
+  );
   const cues: CueAnimation[] = [];
   const visuals = createCkDisplayListPainter(stage, text.fonts, text.match);
   return {
     paintDisplayList: (paint) => visuals.paintDisplayList(paint),
     measurer: text.measurer,
+    measureCueText: (request) => text.measureCueText(request),
     missingGlyphs: (value) => text.missingGlyphs(value),
     loadCue(template) {
       const cue = loadCkCue(stage, template);

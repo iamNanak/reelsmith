@@ -1,8 +1,9 @@
-import type { Paragraph, Typeface, TypefaceFontProvider } from 'canvaskit-wasm';
-import type { CaptionPaint } from '../domain/caption-paint.js';
+import type { Canvas, Paragraph, Typeface, TypefaceFontProvider } from 'canvaskit-wasm';
+import type { CaptionPaint, CaptionStroke } from '../domain/caption-paint.js';
 import { nearestWeight } from '../domain/font-catalog.js';
 import { graphemes } from '../domain/scripts.js';
 import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
+import type { CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
 import {
   beginLayer,
@@ -13,7 +14,8 @@ import {
 
 /**
  * Caption text with CanvasKit's Paragraph: real shaping (Devanagari conjuncts, emoji ZWJ
- * sequences) with only the bundled fonts, falling back latin → Devanagari → emoji.
+ * sequences) with only the style's caption font and the bundled fonts, falling back
+ * caption → latin → Devanagari → emoji.
  */
 const FAMILIES = ['RS Latin', 'RS Devanagari', 'RS Emoji'];
 /** The bundled fallback chain, for other text painters that share this font provider. */
@@ -39,38 +41,98 @@ export interface CkText {
    */
   readonly match: (family: string, weight: number) => FontMatch;
   readonly measurer: TextMeasurer;
+  measureCueText(request: CueTextRequest): number;
   missingGlyphs(text: string): string[];
   paint(paint: CaptionPaint): Uint8Array;
   dispose(): void;
 }
 
-function hexColor(stage: CkStage, hex: string) {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return stage.ck.Color((value >> 16) & 255, (value >> 8) & 255, value & 255, 1);
+interface Fonts {
+  readonly provider: TypefaceFontProvider;
+  readonly families: readonly string[];
+  /** The caption face's weight; absent for the bundled chain (each family has one face). */
+  readonly weight?: number;
 }
 
-function makeParagraph(
-  stage: CkStage,
-  provider: TypefaceFontProvider,
-  run: { text: string; fontPx: number; color: string },
-): Paragraph {
+interface RunStyle {
+  readonly text: string;
+  readonly fontPx: number;
+  readonly color: string;
+  /** Draw this run as an outline (under the fill) instead of filled. */
+  readonly stroke?: CaptionStroke | undefined;
+  readonly shadow: boolean;
+}
+
+/** '#RRGGBB' or '#RRGGBBAA'. */
+function hexColor(stage: CkStage, hex: string) {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7), 16) / 255 : 1;
+  return stage.ck.Color((value >> 16) & 255, (value >> 8) & 255, value & 255, alpha);
+}
+
+function addStroked(stage: CkStage, builder: ReturnType<typeof makeBuilder>, run: RunStyle) {
+  const { ck } = stage;
+  const fg = new ck.Paint();
+  fg.setStyle(ck.PaintStyle.Stroke);
+  // The outline is centred on the glyph edge; the fill on top hides the inner half.
+  fg.setStrokeWidth(2 * (run.stroke?.widthPx ?? 0));
+  fg.setStrokeJoin(ck.StrokeJoin.Round);
+  fg.setAntiAlias(true);
+  fg.setColor(hexColor(stage, run.stroke?.color ?? '#000000'));
+  const bg = new ck.Paint();
+  bg.setColor(ck.TRANSPARENT);
+  builder.builder.pushPaintStyle(builder.textStyle, fg, bg);
+  builder.builder.addText(run.text);
+  builder.builder.pop();
+  fg.delete();
+  bg.delete();
+}
+
+function makeBuilder(stage: CkStage, fonts: Fonts, run: RunStyle) {
   const { ck } = stage;
   const shadow = { color: ck.Color(0, 0, 0, 0.6), offset: [0, 4], blurRadius: 10 };
-  const textStyle = {
+  const textStyle = new ck.TextStyle({
     color: hexColor(stage, run.color),
-    fontFamilies: FAMILIES,
+    fontFamilies: [...fonts.families],
+    ...(fonts.weight === undefined
+      ? {}
+      : { fontStyle: { weight: ckFontWeight(ck, fonts.weight) } }),
     fontSize: run.fontPx,
-    shadows: [shadow],
-  };
+    shadows: run.shadow ? [shadow] : [],
+  });
   const builder = ck.ParagraphBuilder.MakeFromFontProvider(
     new ck.ParagraphStyle({ textStyle }),
-    provider,
+    fonts.provider,
   );
-  builder.addText(run.text);
-  const paragraph = builder.build();
-  builder.delete();
+  return { builder, textStyle };
+}
+
+function makeParagraph(stage: CkStage, fonts: Fonts, run: RunStyle): Paragraph {
+  const made = makeBuilder(stage, fonts, run);
+  if (run.stroke === undefined) made.builder.addText(run.text);
+  else addStroked(stage, made, run);
+  const paragraph = made.builder.build();
+  made.builder.delete();
   paragraph.layout(WIDE);
   return paragraph;
+}
+
+/** A CSS-style weight (100–900) as CanvasKit's FontWeight, for paragraph text styles. */
+export function ckFontWeight(ck: CkStage['ck'], weight: number) {
+  const w = ck.FontWeight;
+  const scale = [
+    w.Thin,
+    w.ExtraLight,
+    w.Light,
+    w.Normal,
+    w.Medium,
+    w.SemiBold,
+    w.Bold,
+    w.ExtraBold,
+    w.Black,
+  ];
+  const index = Math.min(scale.length - 1, Math.max(0, Math.round(weight / 100) - 1));
+  return scale[index] ?? w.Bold;
 }
 
 function covers(typefaces: readonly Typeface[], grapheme: string): boolean {
@@ -82,18 +144,64 @@ function covers(typefaces: readonly Typeface[], grapheme: string): boolean {
   );
 }
 
-function createMeasurer(stage: CkStage, provider: TypefaceFontProvider): TextMeasurer {
+function createMeasurer(stage: CkStage, fonts: Fonts): TextMeasurer {
   const cache = new Map<string, number>();
+  const chain = `${fonts.families.join(',')}@${String(fonts.weight ?? '')}`;
   return {
     measure(text, fontPx) {
-      const key = `${String(fontPx)}|${text}`;
+      const key = `${chain}|${String(fontPx)}|${text}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
-      const paragraph = makeParagraph(stage, provider, { text, fontPx, color: '#FFFFFF' });
+      const run = { text, fontPx, color: '#FFFFFF', shadow: true };
+      const paragraph = makeParagraph(stage, fonts, run);
       const width = paragraph.getMaxIntrinsicWidth();
       paragraph.delete();
       cache.set(key, width);
       return width;
+    },
+  };
+}
+
+function drawRuns(stage: CkStage, canvas: Canvas, context: { fonts: Fonts; paint: CaptionPaint }) {
+  const { fonts, paint } = context;
+  const { stroke, fontPx } = paint;
+  // All outlines first, so one word's outline never covers its neighbour's fill.
+  const outlines = stroke === undefined ? [] : paint.runs.map((run) => ({ ...run, stroke }));
+  const fills = paint.runs.map((run) => ({ ...run, stroke: undefined }));
+  for (const run of [...outlines, ...fills]) {
+    // The shadow goes on the lowest layer only, so it is never drawn twice.
+    const shadow = stroke === undefined || run.stroke !== undefined;
+    const paragraph = makeParagraph(stage, fonts, { ...run, fontPx, shadow });
+    canvas.drawParagraph(paragraph, run.x, run.y);
+    paragraph.delete();
+  }
+}
+
+/**
+ * Measures cue text in one Lottie font with no fallback, as Skottie draws it: each font name
+ * is registered once as its own family. Cached by font name, size and text.
+ */
+function createCueMeasurer(stage: CkStage) {
+  const provider = stage.ck.TypefaceFontProvider.Make();
+  const families = new Set<string>();
+  const cache = new Map<string, number>();
+  return {
+    measure({ text, sizePx, font }: CueTextRequest): number {
+      const family = `RS Cue ${font.name}`;
+      const key = `${family}|${String(sizePx)}|${text}`;
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+      if (!families.has(family)) provider.registerFont(toArrayBuffer(font.bytes), family);
+      families.add(family);
+      const run = { text, fontPx: sizePx, color: '#FFFFFF', shadow: false };
+      const paragraph = makeParagraph(stage, { provider, families: [family] }, run);
+      const width = paragraph.getMaxIntrinsicWidth();
+      paragraph.delete();
+      cache.set(key, width);
+      return width;
+    },
+    dispose: () => {
+      provider.delete();
     },
   };
 }
@@ -107,18 +215,16 @@ function registerFaces(provider: TypefaceFontProvider, faces: readonly FontFace[
     const known = families.get(key) ?? { family: face.family, weights: [] };
     families.set(key, { family: known.family, weights: [...known.weights, face.weight] });
   }
-  return (family: string, weight: number): FontMatch => {
+  const match = (family: string, weight: number): FontMatch => {
     const known = families.get(family.toLowerCase());
     if (known === undefined) return { family, weight };
     return { family: known.family, weight: nearestWeight(known.weights, weight) };
   };
+  return { match, has: (family: string) => families.has(family.toLowerCase()) };
 }
 
-export function createCkText(
-  stage: CkStage,
-  fonts: readonly BundledFont[],
-  faces: readonly FontFace[] = [],
-): CkText {
+/** The bundled fonts under BUNDLED_FAMILIES, plus the typefaces used to check glyph coverage. */
+function registerBundled(stage: CkStage, fonts: readonly BundledFont[]) {
   const provider = stage.ck.TypefaceFontProvider.Make();
   const typefaces: Typeface[] = [];
   for (const font of fonts) {
@@ -126,19 +232,51 @@ export function createCkText(
     const face = stage.ck.Typeface.MakeTypefaceFromData(toArrayBuffer(font.bytes));
     if (face !== null) typefaces.push(face);
   }
-  const match = registerFaces(provider, faces);
+  return { provider, typefaces };
+}
+
+/**
+ * The caption family chain: the style's caption face first (found through the same family
+ * lookup as every named face, registered under its own name if the lookup lacks it), then
+ * the bundled Noto chain. Never system fonts.
+ */
+function captionChain(
+  stage: CkStage,
+  base: ReturnType<typeof registerBundled> & { named: ReturnType<typeof registerFaces> },
+  caption: FontFace | undefined,
+): Fonts {
+  if (caption === undefined) return { provider: base.provider, families: FAMILIES };
+  const face = stage.ck.Typeface.MakeTypefaceFromData(toArrayBuffer(caption.bytes));
+  if (face !== null) base.typefaces.unshift(face);
+  if (!base.named.has(caption.family)) {
+    // Not among the named faces: its own family with one face, so no weight to pick.
+    base.provider.registerFont(toArrayBuffer(caption.bytes), caption.family);
+    return { provider: base.provider, families: [caption.family, ...FAMILIES] };
+  }
+  const resolved = base.named.match(caption.family, caption.weight);
+  const families = [resolved.family, ...FAMILIES];
+  return { provider: base.provider, families, weight: resolved.weight };
+}
+
+export function createCkText(
+  stage: CkStage,
+  fonts: PainterFonts,
+  faces: readonly FontFace[] = [],
+): CkText {
+  const base = registerBundled(stage, fonts.bundled);
+  const named = registerFaces(base.provider, faces);
+  const chain = captionChain(stage, { ...base, named }, fonts.caption);
+  const { typefaces } = base;
+  const cue = createCueMeasurer(stage);
   return {
-    fonts: provider,
-    match,
-    measurer: createMeasurer(stage, provider),
+    fonts: chain.provider,
+    match: named.match,
+    measurer: createMeasurer(stage, chain),
+    measureCueText: (request) => cue.measure(request),
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
     paint(paint) {
       const canvas = beginLayer(stage, paint.box);
-      for (const run of paint.runs) {
-        const paragraph = makeParagraph(stage, provider, { ...run, fontPx: paint.fontPx });
-        canvas.drawParagraph(paragraph, run.x, run.y);
-        paragraph.delete();
-      }
+      drawRuns(stage, canvas, { fonts: chain, paint });
       canvas.restore();
       return readRegion(stage, canvas, paint.box);
     },
@@ -146,7 +284,8 @@ export function createCkText(
       typefaces.forEach((face) => {
         face.delete();
       });
-      provider.delete();
+      chain.provider.delete();
+      cue.dispose();
     },
   };
 }

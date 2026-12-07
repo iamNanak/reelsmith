@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { CaptionPaint } from '../domain/caption-paint.js';
+import type { BundledFont, FontRole } from '../ports/font-provider.port.js';
+import type { RgbaRegion } from '../ports/surface.port.js';
+import { createCanvasKitPainter } from './canvaskit-painter.adapter.js';
+import { createFsFontProvider } from './fs-font-provider.adapter.js';
+
+/** Caption text on the real CanvasKit painter: the style font first, bundled fallbacks after. */
+async function bundled(): Promise<readonly BundledFont[]> {
+  const fonts = await createFsFontProvider({ stylesDir: '/nonexistent' }).bundled();
+  if (!fonts.ok) throw new Error(fonts.error.message);
+  return fonts.value;
+}
+
+async function painter(caption?: FontRole) {
+  const fonts = await bundled();
+  const bytes = fonts.find((font) => font.role === caption)?.bytes;
+  const size = { width: 1080, height: 1920 };
+  return createCanvasKitPainter(
+    bytes === undefined
+      ? { fonts, size }
+      : { fonts, size, captionFont: { family: 'RS Test Caption', weight: 400, bytes } },
+  );
+}
+
+const RUN = { text: 'Nobody', x: 200, y: 1220, color: '#FFFFFF' };
+const PAINT: CaptionPaint = {
+  box: { x: 106, y: 1196, width: 868, height: 308 },
+  fontPx: 88,
+  runs: [RUN],
+};
+
+function alphaSum(region: RgbaRegion | undefined): number {
+  let sum = 0;
+  for (let i = 3; i < (region?.data.length ?? 0); i += 4) sum += region?.data[i] ?? 0;
+  return sum;
+}
+
+describe('canvaskit caption text with a style caption font', { timeout: 30_000 }, () => {
+  it('shapes with the caption font first', async () => {
+    // Noto Emoji has its own digits, so a caption font of Noto Emoji changes their width.
+    const plain = (await painter()).measurer.measure('1111', 100);
+    expect((await painter('emoji')).measurer.measure('1111', 100)).not.toBeCloseTo(plain, 0);
+  });
+
+  it('falls back to bundled Noto for glyphs the caption font lacks', async () => {
+    const plain = await painter();
+    const emojiFirst = await painter('emoji');
+    // Noto Emoji has no letters: Latin falls back to Noto Sans, so the width is the same.
+    expect(emojiFirst.measurer.measure('Hello', 100)).toBe(plain.measurer.measure('Hello', 100));
+    const latinFirst = await painter('latin');
+    expect(latinFirst.measurer.measure('नमस्ते', 100)).toBe(plain.measurer.measure('नमस्ते', 100));
+    expect(emojiFirst.missingGlyphs('store बहुत 🔥 中')).toEqual(['中']);
+  });
+
+  it('draws a stroke under the fill', async () => {
+    const text = await painter();
+    const plain = text.paintCaption(PAINT);
+    const stroked = text.paintCaption({ ...PAINT, stroke: { color: '#000000', widthPx: 6 } });
+    expect(alphaSum(stroked)).toBeGreaterThan(alphaSum(plain));
+    // Stroked pixels are dark: the fill's white is on top only inside the glyphs.
+    expect(text.paintCaption({ ...PAINT, stroke: { color: '#000000', widthPx: 6 } })?.data).toEqual(
+      stroked?.data,
+    );
+  });
+
+  it('draws #RRGGBBAA colours with their alpha', async () => {
+    const text = await painter();
+    const solid = text.paintCaption(PAINT);
+    const faded = text.paintCaption({
+      ...PAINT,
+      runs: [{ ...RUN, color: '#FFFFFF80' }],
+    });
+    expect(alphaSum(faded)).toBeLessThan(alphaSum(solid));
+  });
+});

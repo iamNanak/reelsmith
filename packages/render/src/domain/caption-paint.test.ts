@@ -55,4 +55,24 @@ describe('captionPaintFor', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(1080);
     expect(box.y + box.height).toBeLessThanOrEqual(1536);
   });
+
+  it('colours emphasised units with emphasisColor when the look has one', () => {
+    const look = { ...DEFAULT_CAPTION_LOOK, emphasisColor: '#FF00AA' };
+    const paint = captionPaintFor(layout, tells, look);
+    expect(paint.runs.map((run) => run.color)).toEqual(['#FFFFFF', '#FFD600', '#FF00AA']);
+    // The spoken word wins over emphasis.
+    expect(captionPaintFor(layout, store, look).runs.map((run) => run.color)).toEqual([
+      '#FFFFFF',
+      '#FFFFFF',
+      '#FFD600',
+    ]);
+  });
+
+  it('passes the stroke on, and leaves it out for the default look', () => {
+    const stroke = { color: '#000000', widthPx: 6 };
+    expect(captionPaintFor(layout, undefined, { ...DEFAULT_CAPTION_LOOK, stroke }).stroke).toEqual(
+      stroke,
+    );
+    expect('stroke' in captionPaintFor(layout, undefined, DEFAULT_CAPTION_LOOK)).toBe(false);
+  });
 });

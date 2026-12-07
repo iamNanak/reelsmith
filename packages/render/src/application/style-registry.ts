@@ -11,13 +11,20 @@ import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 export interface StyleSummary {
   readonly id: string;
   readonly title: string;
-  /** The style's slots.schema.json (JSON Schema 2020-12). */
+  /** The style's slots.schema.json (JSON Schema 2020-12); null when the style is broken. */
   readonly slots: unknown;
+  /** Why the style cannot render (TEMPLATE_INVALID, CAPTIONS_INVALID, FONT_MISSING, ...). */
+  readonly problem?: EngineError;
 }
 
 export interface StyleRegistry extends StyleSource {
   /** Every readable style with its title (the slot schema's `title`, else its id). */
   summaries(): Promise<StyleSummary[]>;
+  /**
+   * Every style, broken ones included with their `problem`, so plan checks can report why a
+   * style cannot render instead of "no such style". createRenderer's listStyles uses this.
+   */
+  catalog(): Promise<StyleSummary[]>;
 }
 
 async function owners(sources: readonly StyleSource[]): Promise<Map<string, StyleSource>> {
@@ -61,6 +68,16 @@ export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegis
       for (const id of await listStyleIds()) {
         const style = await readStyle(id);
         if (style.ok) result.push(summary(style.value));
+      }
+      return result;
+    },
+    async catalog() {
+      const result: StyleSummary[] = [];
+      for (const id of await listStyleIds()) {
+        const style = await readStyle(id);
+        result.push(
+          style.ok ? summary(style.value) : { id, title: id, slots: null, problem: style.error },
+        );
       }
       return result;
     },

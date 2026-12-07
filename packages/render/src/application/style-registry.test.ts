@@ -54,4 +54,15 @@ describe('style registry', () => {
     styles.fresh = { title: 'Fresh' };
     expect(await registry.listStyleIds()).toEqual(['billboard', 'fresh']);
   });
+
+  it('catalogs broken styles too, with their problem', async () => {
+    const broken = memory('x', { zzz: 'broken' });
+    const catalog = await createStyleRegistry([builtIn, broken]).catalog();
+    expect(catalog.map((style) => [style.id, style.problem?.code])).toEqual([
+      ['billboard', undefined],
+      ['layercut', undefined],
+      ['zzz', 'TEMPLATE_INVALID'],
+    ]);
+    expect(catalog[2]?.slots).toBeNull();
+  });
 });

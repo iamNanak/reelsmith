@@ -11,7 +11,7 @@ import type {
   DisplayText,
   Theme,
 } from '../ports/visual-frames.port.js';
-import { BUNDLED_FAMILIES } from './canvaskit-text.adapter.js';
+import { BUNDLED_FAMILIES, ckFontWeight } from './canvaskit-text.adapter.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
 
 /**
@@ -119,20 +119,7 @@ function pathDrawable(ctx: ItemContext, item: DisplayPath): Drawable | undefined
 }
 
 function fontWeight(ctx: ItemContext, weight: number) {
-  const w = ctx.stage.ck.FontWeight;
-  const scale = [
-    w.Thin,
-    w.ExtraLight,
-    w.Light,
-    w.Normal,
-    w.Medium,
-    w.SemiBold,
-    w.Bold,
-    w.ExtraBold,
-    w.Black,
-  ];
-  const index = Math.min(scale.length - 1, Math.max(0, Math.round(weight / 100) - 1));
-  return scale[index] ?? w.Bold;
+  return ckFontWeight(ctx.stage.ck, weight);
 }
 
 function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined {

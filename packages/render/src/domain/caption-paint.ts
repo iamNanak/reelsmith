@@ -17,11 +17,25 @@ export interface CaptionLook {
   readonly safeBox: Rect;
   /** Extra room around the text for the shadow. */
   readonly padPx: number;
+  /** '#RRGGBB' or '#RRGGBBAA', like every colour below. */
   readonly textColor: string;
   readonly highlightColor: string;
+  /** Plan-emphasised words that are not the spoken one; highlightColor when absent. */
+  readonly emphasisColor?: string;
+  /** A style font (file name without extension) tried before the bundled fallbacks. */
+  readonly fontFamily?: string;
+  /** An outline drawn under the fill; absent means none (a width of 0 is never stored). */
+  readonly stroke?: CaptionStroke;
+  /** Upper-case the text before layout, so measuring and splitting see the final text. */
+  readonly uppercase: boolean;
 }
 
-/** A caption look in design pixels (the 9:16 design canvas); scaled per canvas. */
+export interface CaptionStroke {
+  readonly color: string;
+  readonly widthPx: number;
+}
+
+/** A caption look in design pixels (the style's design canvas); scaled per canvas. */
 export interface CaptionDesign {
   readonly fontPx: number;
   readonly lineHeight: number;
@@ -30,9 +44,13 @@ export interface CaptionDesign {
   readonly padPx: number;
   readonly textColor: string;
   readonly highlightColor: string;
+  readonly emphasisColor?: string;
+  readonly fontFamily?: string;
+  readonly stroke?: CaptionStroke;
+  readonly uppercase: boolean;
 }
 
-/** Phase 1 caption look until styles carry their own (white, yellow highlight). */
+/** The look for a style without captions.json (white, yellow highlight, no stroke). */
 export const DEFAULT_CAPTION_DESIGN: CaptionDesign = {
   fontPx: 88,
   lineHeight: 1.3,
@@ -40,7 +58,20 @@ export const DEFAULT_CAPTION_DESIGN: CaptionDesign = {
   padPx: 24,
   textColor: '#FFFFFF',
   highlightColor: '#FFD600',
+  uppercase: false,
 };
+
+/** The optional parts of a design, carried over as they are (the stroke width scales). */
+function extras(layout: FrameLayout, design: CaptionDesign) {
+  const { emphasisColor, fontFamily, stroke } = design;
+  return {
+    ...(emphasisColor === undefined ? {} : { emphasisColor }),
+    ...(fontFamily === undefined ? {} : { fontFamily }),
+    ...(stroke === undefined
+      ? {}
+      : { stroke: { color: stroke.color, widthPx: Math.max(1, scaled(layout, stroke.widthPx)) } }),
+  };
+}
 
 /** The caption look on one canvas: sizes scale with it, text never below its minimum. */
 export function captionLookFor(
@@ -57,6 +88,8 @@ export function captionLookFor(
     padPx: scaled(layout, design.padPx),
     textColor: design.textColor,
     highlightColor: design.highlightColor,
+    uppercase: design.uppercase,
+    ...extras(layout, design),
   };
 }
 
@@ -65,7 +98,7 @@ interface TextRun {
   readonly text: string;
   readonly x: number;
   readonly y: number;
-  /** '#RRGGBB'. */
+  /** '#RRGGBB' or '#RRGGBBAA'. */
   readonly color: string;
 }
 
@@ -75,10 +108,13 @@ export interface CaptionPaint {
   readonly box: Rect;
   readonly fontPx: number;
   readonly runs: readonly TextRun[];
+  /** Drawn under every run's fill; absent for no outline. */
+  readonly stroke?: CaptionStroke;
 }
 
 function colorFor(unit: CaptionUnit, highlight: CaptionUnit | undefined, look: CaptionLook) {
-  return unit === highlight || unit.emphasis ? look.highlightColor : look.textColor;
+  if (unit === highlight) return look.highlightColor;
+  return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
 }
 
 /** `highlight` is compared by identity with the units the layout was built from. */
@@ -103,5 +139,6 @@ export function captionPaintFor(
     width: look.safeBox.width + 2 * look.padPx,
     height: layout.lines.length * lineHeightPx + 2 * look.padPx,
   };
-  return { box, fontPx: layout.fontPx, runs };
+  const paint = { box, fontPx: layout.fontPx, runs };
+  return look.stroke === undefined ? paint : { ...paint, stroke: look.stroke };
 }

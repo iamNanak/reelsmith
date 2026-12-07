@@ -1,6 +1,9 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { canvasSize, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { parseCaptionLook } from '../domain/caption-look.js';
+import type { CaptionDesign } from '../domain/caption-paint.js';
+import { designSizeOf } from '../domain/frame-layout.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 
 /** Style ids are folder names: lowercase letters, digits and dashes. */
@@ -17,7 +20,47 @@ async function readJson(
   }
 }
 
-/** Reads styles from `<stylesDir>/<id>/template.json` and `slots.schema.json`. */
+/** captions.json when the style has one: undefined when absent, an error when wrong. */
+async function readCaptions(
+  dir: string,
+  style: { id: string; template: unknown },
+): Promise<Result<CaptionDesign | undefined, EngineError>> {
+  const { id } = style;
+  const path = join(dir, 'captions.json');
+  const present = await access(path).then(
+    () => true,
+    () => false,
+  );
+  if (!present) return ok(undefined);
+  const json = await readJson(path, (detail) =>
+    engineError('CAPTIONS_INVALID', `Style "${id}": captions.json unreadable: ${detail}`),
+  );
+  if (!json.ok) return json;
+  const fontFiles = await readdir(join(dir, 'fonts')).catch(() => []);
+  // Checked on the style's design canvas, the same one prepareRender lays the style out on.
+  const designSize = designSizeOf(style.template, canvasSize('9:16'));
+  return parseCaptionLook(json.value, { styleId: id, fontFiles, designSize });
+}
+
+async function readFiles(dir: string, id: string): Promise<Result<StyleFiles, EngineError>> {
+  const template = await readJson(join(dir, 'template.json'), (detail) =>
+    engineError('TEMPLATE_INVALID', `Style "${id}": template.json unreadable: ${detail}`),
+  );
+  if (!template.ok) return template;
+  const slotSchema = await readJson(join(dir, 'slots.schema.json'), (detail) =>
+    engineError('SLOT_SCHEMA_INVALID', `Style "${id}": slots.schema.json unreadable: ${detail}`),
+  );
+  if (!slotSchema.ok) return slotSchema;
+  const captions = await readCaptions(dir, { id, template: template.value });
+  if (!captions.ok) return captions;
+  const files = { id, template: template.value, slotSchema: slotSchema.value };
+  return ok(captions.value === undefined ? files : { ...files, captions: captions.value });
+}
+
+/**
+ * Reads styles from `<stylesDir>/<id>/template.json`, `slots.schema.json` and, when present,
+ * `captions.json` (checked against the files in `<id>/fonts/`).
+ */
 export function createFsStyleSource(deps: { stylesDir: string }): StyleSource {
   return {
     async listStyleIds() {
@@ -27,20 +70,6 @@ export function createFsStyleSource(deps: { stylesDir: string }): StyleSource {
         .map((entry) => entry.name)
         .sort();
     },
-    async readStyle(id): Promise<Result<StyleFiles, EngineError>> {
-      const dir = join(deps.stylesDir, id);
-      const template = await readJson(join(dir, 'template.json'), (detail) =>
-        engineError('TEMPLATE_INVALID', `Style "${id}": template.json unreadable: ${detail}`),
-      );
-      if (!template.ok) return template;
-      const slotSchema = await readJson(join(dir, 'slots.schema.json'), (detail) =>
-        engineError(
-          'SLOT_SCHEMA_INVALID',
-          `Style "${id}": slots.schema.json unreadable: ${detail}`,
-        ),
-      );
-      if (!slotSchema.ok) return slotSchema;
-      return ok({ id, template: template.value, slotSchema: slotSchema.value });
-    },
+    readStyle: (id) => readFiles(join(deps.stylesDir, id), id),
   };
 }

@@ -4,7 +4,9 @@ import { collectSlotSites, type SlotSite } from './lottie-layers.js';
 
 /**
  * Fills a template's slots by editing the Lottie JSON itself, so any Lottie player renders the
- * result. Only the characters and colours change; font, size and animation stay as designed.
+ * result. Only the characters and colours change here; font and animation stay as designed.
+ * Before the cue loads, text-fit.ts may shrink a slot's size (and line height) so the text
+ * fits its box; size never grows, and motion, position and colour never change.
  */
 export interface SlotValues {
   /** `slot:<name>` → text, e.g. { hero: 'store' }. */
