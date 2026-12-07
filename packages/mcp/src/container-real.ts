@@ -25,6 +25,7 @@ import { createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { visualFrame } from '@reelsmith/viz';
 import { createEmptyMusicLibrary } from './adapters/real/empty-music-library.adapter.js';
+import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
@@ -33,6 +34,7 @@ import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapt
 import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
+import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type {
   AssetCatalog,
   MusicLibrary,
@@ -57,6 +59,8 @@ export interface EngineAdapters {
   readonly assets: AssetCatalog;
   readonly visuals: VisualCatalog;
   readonly learner: StyleLearner;
+  /** Story mode's no-footage clip (encode's makeBackdrop). */
+  readonly backdrops: BackdropMaker;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -102,6 +106,7 @@ export async function createRealEngine(
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog(),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
+    backdrops: createRealBackdropMaker(encode.value, fs),
   });
 }
 

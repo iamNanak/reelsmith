@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findBinary } from '@reelsmith/platform';
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { createFakeBackdropMaker } from './adapters/fakes/fake-backdrop-maker.adapter.js';
 import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
 import {
   createFakeAssetCatalog,
@@ -35,6 +36,7 @@ import { createCloneWorker } from './application/clone-style.js';
 import { JobBook } from './application/job-book.js';
 import { JobQueue } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-worker.js';
+import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
@@ -123,6 +125,7 @@ const ENGINE_PORTS = [
   'assets',
   'visuals',
   'learner',
+  'backdrops',
 ] as const;
 
 async function realEngine(req: {
@@ -172,6 +175,7 @@ async function fakeAdapters(req: {
     assets: createFakeAssetCatalog(),
     visuals: createVizVisualCatalog(),
     learner: createFakeStyleLearner(),
+    backdrops: createFakeBackdropMaker(),
   };
 }
 
@@ -216,6 +220,7 @@ function assemble(req: {
     analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
     render: createRenderWorker({ renderer: a.renderer, files: a.files, work: a.work }),
     clone: createCloneWorker({ learner: a.learner, work: a.work }),
+    story: createStoryWorker(a),
   };
   const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };

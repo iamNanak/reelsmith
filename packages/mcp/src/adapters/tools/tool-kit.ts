@@ -109,7 +109,7 @@ export function describeJob(services: Services, job: Job): CallToolResult {
 function jobLines(services: Services, job: Job, ahead: number | undefined): string[] {
   const lines = [`jobId: ${job.id} (${job.kind})`, `state: ${stateText(job, ahead)}`];
   if (job.result !== undefined) {
-    lines.push(...resultLines(job.result));
+    lines.push(...resultLines(job.result, job.kind));
   }
   if (job.error !== undefined) {
     lines.push(`error: ${errorText(job.error)}`);

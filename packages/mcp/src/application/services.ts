@@ -16,9 +16,10 @@ import type { CloneDeps } from './clone-style.js';
 import type { JobQueue } from './job-queue.js';
 import type { PlanEditDeps } from './plan-edit.js';
 import type { RenderDeps } from './render-reel.js';
+import type { StoryDeps } from './story.js';
 
 /** Everything the MCP tools need, built once by the composition root (container.ts). */
-export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDeps {
+export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDeps, StoryDeps {
   readonly config: ServerConfig;
   readonly logger: Logger;
   readonly clock: Clock;

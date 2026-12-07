@@ -1,13 +1,13 @@
 import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
-import type { JobResult } from '../../domain/job.js';
+import type { JobKind, JobResult } from '../../domain/job.js';
 
 /**
  * Everything the agent should hear about a finished job: every rendered canvas, the analysis
  * or style profile id, and the warnings that did not stop it (render's FACE_TRACK_MISSING,
  * VISUAL_*, encode's SFX_* and MASK_*, analyze's missing models), each with its hint.
  */
-export function resultLines(result: JobResult): string[] {
+export function resultLines(result: JobResult, kind?: JobKind): string[] {
   const lines: string[] = [];
   const outputs = result.outputs ?? [];
   if (outputs.length > 1) {
@@ -19,20 +19,21 @@ export function resultLines(result: JobResult): string[] {
   if (warnings.length > 0) {
     lines.push(`warnings: ${formatIssues(warnings)}`);
   }
-  lines.push(...nextLines(result, outputs.length));
+  lines.push(...nextLines(result, outputs.length, kind));
   return lines;
 }
 
-function nextLines(result: JobResult, canvases: number): string[] {
+function nextLines(result: JobResult, canvases: number, kind: JobKind | undefined): string[] {
   if (result.outputPath !== undefined) {
     const which = canvases > 1 ? ' (pass canvas to see the other shapes)' : '';
     return [`next: call look with this jobId to check the reel${which}.`];
   }
   if (result.analysisId !== undefined) {
-    return [
-      `analysisId: ${result.analysisId}`,
-      'next: call analyze again with the same clipPath to get the transcript (instant now).',
-    ];
+    const again =
+      kind === 'story'
+        ? 'call story again with the same arguments to get the words and starter plan'
+        : 'call analyze again with the same clipPath to get the transcript';
+    return [`analysisId: ${result.analysisId}`, `next: ${again} (instant now).`];
   }
   if (result.profileId !== undefined) {
     return [

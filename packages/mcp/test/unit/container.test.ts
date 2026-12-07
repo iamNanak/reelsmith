@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createFakeBackdropMaker } from '../../src/adapters/fakes/fake-backdrop-maker.adapter.js';
 import { createJsonLogger } from '../../src/adapters/json-logger.adapter.js';
 import { createContainer } from '../../src/container.js';
 import { createUnavailableServer, TOOL_NAMES } from '../../src/server.js';
@@ -72,6 +73,7 @@ describe('createContainer', () => {
     if (!fake.ok) throw new Error(fake.error.message);
     const { analyzer, renderer, grabber, validator, styles, music, assets, visuals, learner } =
       fake.value.services;
+    const backdrops = createFakeBackdropMaker();
     const result = await createContainer({
       mode: 'real',
       env: { REELSMITH_HOME: home },
@@ -88,6 +90,7 @@ describe('createContainer', () => {
         assets,
         visuals,
         learner,
+        backdrops,
       },
     });
     expect(result.ok).toBe(true);

@@ -8,7 +8,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 
-export type JobKind = 'analyze' | 'render' | 'clone';
+export type JobKind = 'analyze' | 'render' | 'clone' | 'story';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -21,6 +21,23 @@ export interface JobInput {
   readonly files?: readonly string[];
   readonly name?: string;
   readonly profileId?: string;
+  /** story: the script and how to time and colour it. */
+  readonly story?: StoryJobInput;
+}
+
+/** A story to turn into a backdrop clip plus an analysis (the story tool). */
+export interface StoryJobInput {
+  /** `story-<hash>`: the work folder of the backdrop, and the analysisId of a paced story. */
+  readonly storyId: string;
+  readonly script: string;
+  /** The backdrop's file name (and so the reel's), e.g. "Why sleep matters.mp4". */
+  readonly fileName: string;
+  /** Backdrop colours, `#rrggbb`, dark first. */
+  readonly colors: readonly string[];
+  /** Paced story: words per minute. */
+  readonly wpm?: number;
+  /** Voiceover story: the resolved, real path of the user's own audio. */
+  readonly voiceoverPath?: string;
 }
 
 /** One rendered canvas of a reel. */
@@ -126,7 +143,12 @@ function progressed(job: Job, event: { stage: string; percent: number }): Job {
   return { ...job, stage: event.stage, percent };
 }
 
-const JOB_PREFIX: Readonly<Record<JobKind, string>> = { analyze: 'aj', render: 'rj', clone: 'cj' };
+const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
+  analyze: 'aj',
+  render: 'rj',
+  clone: 'cj',
+  story: 'sj',
+};
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */
 export function jobIdFor(kind: JobKind, keyHash: string, attempt: number): string {

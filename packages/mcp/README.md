@@ -2,20 +2,33 @@
 
 The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 
-| Tool                  | What it does                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills |
-| `list_assets`         | Style ids, visual templates, LUT ids, sound-effect ids, music, saved style profiles, canvases    |
-| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template  |
-| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)             |
-| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint               |
-| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step  |
-| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render           |
-| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                 |
-| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it          |
-| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word   |
+| Tool                  | What it does                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills        |
+| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan |
+| `list_assets`         | Style ids, visual templates, LUT ids, sound-effect ids, music, saved style profiles, canvases           |
+| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template         |
+| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                    |
+| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                      |
+| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step         |
+| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                  |
+| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                        |
+| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                 |
+| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word          |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
+
+### Story mode (`story`)
+
+For a topic or a script with no footage. The agent writes the script; `story` makes a 30 fps
+1080×1920 backdrop clip (a three-colour gradient turning slowly at a fixed speed, colours picked
+from the style) in `.work/<storyId>/<title>.mp4`, and saves an ordinary analysis for it, so
+`plan_edit`, `revise`, `render` and `look` work unchanged. Words are timed at a fixed reading pace
+(`pace`, 120–220 words per minute, default 160; 250 ms more at a comma, 450 ms at a sentence end,
+numbers timed as spoken), 0.5 s in, with 1 s at the end. A paced story has no suggested cuts, no
+person mask and no face track. With `voiceoverPath` (the user's own local recording) the backdrop
+carries the voice and the normal analyzer times the words with whisper. A story is at most 3 minutes
+(about 430 words at 160 wpm).
 
 ## Status
 

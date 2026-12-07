@@ -42,7 +42,7 @@ async function findMoments(services: Services, analysisId: string): Promise<Call
   return textResult(lines.join('\n'), { analysisId, moments });
 }
 
-function momentLine(moment: VisualMomentInfo, i: number): string {
+export function momentLine(moment: VisualMomentInfo, i: number): string {
   const read = [
     moment.numbers === undefined ? '' : ` numbers [${moment.numbers.join(', ')}]`,
     moment.places === undefined ? '' : ` places [${moment.places.join(', ')}]`,
@@ -51,7 +51,7 @@ function momentLine(moment: VisualMomentInfo, i: number): string {
 }
 
 /** The suggested templates' summaries and layouts, so the agent can fill their data. */
-function templateLines(
+export function templateLines(
   moments: readonly VisualMomentInfo[],
   templates: readonly VisualTemplateInfo[],
 ): string[] {

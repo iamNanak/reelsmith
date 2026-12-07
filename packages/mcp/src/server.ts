@@ -9,11 +9,13 @@ import { registerLookTool } from './adapters/tools/look.tool.js';
 import { registerPlanEditTool } from './adapters/tools/plan-edit.tool.js';
 import { registerRenderTool } from './adapters/tools/render.tool.js';
 import { registerReviseTools } from './adapters/tools/revise.tool.js';
+import { registerStoryTool } from './adapters/tools/story.tool.js';
 import { errorResult } from './adapters/tools/tool-kit.js';
 import { SERVER_NAME, SERVER_VERSION, type Container } from './container.js';
 
 const INSTRUCTIONS = `Reelsmith turns a raw phone clip into finished reels (9:16, and 16:9, 1:1, 4:5 or 4:3 when the plan lists them).
 Flow: analyze (clipPath) → write an edit plan using the analysisId and word indexes → plan_edit (fix any issues it lists) → render (planId) → job_status until done → look to check frames.
+No footage (a topic or a script): write the script yourself, call story (script, optional title, pace, voiceoverPath, styleId) → it returns an analysisId, the timed words, visual moments and a starter plan → plan_edit → render as above.
 Optional: list_assets (style, visual template, LUT, sound and profile ids), find_visual_moments (where data visuals fit), clone_style (learn a style from the user's own 3–5 local reels). To change a saved plan use revise with edit commands, then render the new planId; undo and redo step back and forth.
 You only write the plan; Reelsmith draws every pixel.`;
 
@@ -29,6 +31,7 @@ export const TOOL_NAMES = [
   'revise',
   'undo',
   'redo',
+  'story',
 ] as const;
 
 /** Builds the MCP server with every tool (TOOL_NAMES). */
@@ -47,6 +50,7 @@ export function createServer(container: Container): McpServer {
   registerFindVisualMomentsTool(server, services);
   registerCloneStyleTool(server, services);
   registerReviseTools(server, services);
+  registerStoryTool(server, services);
   return server;
 }
 
