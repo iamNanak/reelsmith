@@ -1,4 +1,5 @@
 import type { CanvasSize, TimeRange, TimelineWord, Visual } from '@reelsmith/schema';
+import type { Rect } from '../domain/geometry.js';
 
 /**
  * The viz → render handoff from decision 0007. @reelsmith/viz turns a Visual, a theme and the
@@ -106,6 +107,11 @@ export interface VisualFrameRequest {
   readonly words?: readonly TimelineWord[];
   /** Output ms the visual must be gone by: the next visual's window start. */
   readonly exitByMs?: number;
+  /**
+   * Where captions sit on this canvas (every caption page's box, together), in canvas pixels;
+   * absent when the reel has no captions. viz keeps visuals clear of it.
+   */
+  readonly captionBox?: Rect;
 }
 
 /** viz's pure frame function. */

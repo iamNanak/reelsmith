@@ -1,4 +1,5 @@
 import type { CanvasSize } from '@reelsmith/schema';
+import type { Rect } from '../../domain/geometry.js';
 import type { DisplayListPainter, ImageSource } from '../../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
@@ -12,8 +13,10 @@ export interface VisualPassInput {
   readonly frames: VisualFrameFn;
   readonly images: ImageSource;
   readonly size: CanvasSize;
-  /** The visuals this pass draws (behind the speaker, or on top of everything). */
+  /** The visuals this pass draws (behind the speaker, or over the speaker). */
   readonly visuals: readonly ScheduledVisual[];
+  /** Where the captions sit, passed on so viz lays visuals out clear of them. */
+  readonly captionBox?: Rect;
 }
 
 interface Painted {
@@ -46,8 +49,13 @@ export class VisualPass implements LayerPass {
 
   private request(item: ScheduledVisual, atMs: number): VisualFrameRequest {
     const { visual, theme, window, words, exitByMs } = item;
-    const base = { visual, theme, size: this.input.size, atMs, window, words };
-    return exitByMs === undefined ? base : { ...base, exitByMs };
+    const { size, captionBox } = this.input;
+    const base = { visual, theme, size, atMs, window, words };
+    return {
+      ...base,
+      ...(exitByMs === undefined ? {} : { exitByMs }),
+      ...(captionBox === undefined ? {} : { captionBox }),
+    };
   }
 
   private paint(item: ScheduledVisual, atMs: number): RgbaRegion | undefined {

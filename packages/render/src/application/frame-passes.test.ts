@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { syntheticSource } from '../../test/fakes/fake-frames.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
+import { captionBoxFor } from '../domain/caption-box.js';
 import { captionLookFor } from '../domain/caption-paint.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import { defaultTheme } from '../domain/visual-themes.js';
@@ -97,6 +98,32 @@ describe('createPasses with a camera and visuals', () => {
       ['behind', 100],
       ['plate', 100],
     ]);
+  });
+
+  it('tells viz where the captions sit, and nothing when there are none', async () => {
+    const asked: VisualFrameRequest[] = [];
+    const visuals = {
+      frames: (request: VisualFrameRequest) => (asked.push(request), { items: [] }),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('plate', 'lower-plate')],
+    };
+    const unit = {
+      words: [0],
+      text: 'Hi',
+      emphasis: false,
+      startMs: 0,
+      endMs: 1,
+      highlightEndMs: 1,
+    };
+    const page = { lines: [[unit]], startMs: 0, endMs: 1000 };
+    const layout = { fontPx: 88, issues: [], lines: [{ width: 90, pieces: [] }] };
+    const captions = { pages: [page], layouts: [layout] };
+    passes(true, { visuals, captions }).draw.draw(await firstFrame(true), 0);
+    passes(true, { visuals }).draw.draw(await firstFrame(true), 0);
+    const look = captionLookFor(frameLayout(canvasSize('9:16'), canvasSize('9:16')));
+    expect(asked[0]?.captionBox).toEqual(captionBoxFor([layout], look));
+    expect(asked[1]?.captionBox).toBeUndefined();
   });
 
   it('reports display-list images it could not find', async () => {

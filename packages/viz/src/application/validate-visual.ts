@@ -1,9 +1,9 @@
 import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmith/schema';
 import type { DisplayItem } from '../domain/display-list.js';
+import { itemBox } from '../domain/item-box.js';
 import type { Motion } from '../domain/motion.js';
-import { boxContains, safeBox, type Box } from '../domain/safe-area.js';
+import { boxContains, visualArea, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate, VizIssue } from '../domain/template.js';
-import { estimateTextWidth } from '../domain/text-fit.js';
 import { DEFAULT_VIZ_FONTS } from '../domain/theme.js';
 import { findTemplate, listTemplates } from './templates.js';
 import { frameContext } from './visual-frame.js';
@@ -11,6 +11,8 @@ import { frameContext } from './visual-frame.js';
 export interface ValidateVisualOptions {
   /** Frame size to check readability on; 9:16 (the tightest) by default. */
   readonly size?: CanvasSize;
+  /** Where captions sit on that frame (render's caption box); the visual must keep clear. */
+  readonly captionBox?: Box;
 }
 
 /** The last frame before the fade-out: values settled and every part on screen. */
@@ -52,19 +54,12 @@ function layoutIssue(visual: VizSpec, template: VisualTemplate): VizIssue[] {
   ];
 }
 
-function itemBox(item: DisplayItem): Box | undefined {
-  if (item.kind === 'rect' || item.kind === 'image') return item;
-  if (item.kind === 'path') return undefined;
-  const width = estimateTextWidth(item.text, item.font.sizePx);
-  const offset = { left: 0, center: width / 2, right: width }[item.align];
-  return { x: item.x - offset, y: item.y, width, height: item.font.sizePx };
-}
-
-function safeAreaIssues(items: readonly DisplayItem[], size: CanvasSize): VizIssue[] {
-  const safe = safeBox(size);
+function safeAreaIssues(items: readonly DisplayItem[], frame: Frame): VizIssue[] {
+  const { size } = frame;
+  const area = visualArea(size, frame.captionBox);
   const outside = items.some((item) => {
     const box = itemBox(item);
-    return box !== undefined && !boxContains(safe, box);
+    return box !== undefined && !boxContains(area, box);
   });
   if (!outside) return [];
   return [
@@ -78,23 +73,25 @@ function safeAreaIssues(items: readonly DisplayItem[], size: CanvasSize): VizIss
   ];
 }
 
-function readabilityIssues(
-  visual: VizSpec,
-  template: VisualTemplate,
-  size: CanvasSize,
-): VizIssue[] {
+/** The frame a visual is checked on. */
+interface Frame {
+  readonly size: CanvasSize;
+  readonly captionBox?: Box;
+}
+
+function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Frame): VizIssue[] {
   const issues = new Map<string, VizIssue>();
   const report = (issue: VizIssue): void => {
     issues.set(`${issue.code} ${issue.path}`, issue);
   };
-  const request = { visual, theme: { id: visual.theme, fonts: DEFAULT_VIZ_FONTS }, size };
+  const request = { visual, theme: { id: visual.theme, fonts: DEFAULT_VIZ_FONTS }, ...frame };
   const ctx = frameContext({
     request: { ...request, atMs: 0, window: { startMs: 0, endMs: 0 } },
     motion: SETTLED,
     report,
   });
   const items = template.frame(visual.data, ctx);
-  return [...issues.values(), ...safeAreaIssues(items, size)];
+  return [...issues.values(), ...safeAreaIssues(items, frame)];
 }
 
 /**
@@ -107,5 +104,8 @@ export function validateVisual(visual: VizSpec, options: ValidateVisualOptions =
   if (template === undefined) return [unknownTemplate(visual.template)];
   const issues = [...layoutIssue(visual, template), ...template.validate(visual.data)];
   if (issues.some((issue) => issue.severity === 'error')) return issues;
-  return [...issues, ...readabilityIssues(visual, template, options.size ?? canvasSize('9:16'))];
+  const size = options.size ?? canvasSize('9:16');
+  const frame =
+    options.captionBox === undefined ? { size } : { size, captionBox: options.captionBox };
+  return [...issues, ...readabilityIssues(visual, template, frame)];
 }
