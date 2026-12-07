@@ -19,11 +19,14 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "models:fetch": "turbo run build --filter=@reelsmith/analyze^... --output-logs=errors-only && tsc -p scripts/tsconfig.json && node scripts/dist/scripts/fetch-models.js",
+    "parity": "turbo run build --filter=@reelsmith/analyze^... --output-logs=errors-only && tsc -p scripts/tsconfig.json && node scripts/dist/scripts/mask-parity.js"
   },
   "dependencies": {
     "@reelsmith/platform": "workspace:*",
     "@reelsmith/schema": "workspace:*",
+    "onnxruntime-node": "1.31.1",
     "zod": "^4.6.7"
   }
 }

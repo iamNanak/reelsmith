@@ -13,3 +13,5 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   lefthook: true
+  # Its postinstall only fetches CUDA/TensorRT providers (Linux); CPU/CoreML/DirectML binaries ship in the package.
+  onnxruntime-node: false
