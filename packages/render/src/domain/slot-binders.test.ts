@@ -76,4 +76,16 @@ describe('bindSlots', () => {
     expect(bad.ok ? undefined : bad.error.code).toBe('SLOT_SCHEMA_INVALID');
     expect(bad.ok ? undefined : bad.error.message).toContain('fitWidthPx');
   });
+
+  it('reads the optional placement field and rejects a bad one', () => {
+    const note = { binder: 'anchored-text', textLayer: 'hero' };
+    const placed = readBinderConfigs(
+      billboardSchema({ ...note, placement: { to: 'head', overlapPx: 60 } }),
+    );
+    expect(placed.ok && placed.value[0]?.placement).toEqual({ to: 'head', overlapPx: 60 });
+    const plain = readBinderConfigs(billboardSchema(note));
+    expect(plain.ok && plain.value[0]).not.toHaveProperty('placement');
+    const bad = readBinderConfigs(billboardSchema({ ...note, placement: { to: 'feet' } }));
+    expect(bad.ok ? undefined : bad.error.code).toBe('SLOT_SCHEMA_INVALID');
+  });
 });

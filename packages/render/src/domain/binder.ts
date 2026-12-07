@@ -1,4 +1,5 @@
 import type { Analysis, EngineError, PlanIssue, Result, Timeline } from '@reelsmith/schema';
+import type { CuePlacement } from './cue-placement.js';
 import type { CueRequest } from './cue-schedule.js';
 import type { JsonObject } from './lottie-json.js';
 import type { TextFitRule } from './text-fit.js';
@@ -19,6 +20,8 @@ export interface BinderConfig {
    * fit its box (text-fit.ts).
    */
   readonly fit?: TextFitRule;
+  /** `x-reelsmith.placement`, read for every binder: place the cue from the head (cue-placement.ts). */
+  readonly placement?: CuePlacement;
 }
 
 export interface BindInput {

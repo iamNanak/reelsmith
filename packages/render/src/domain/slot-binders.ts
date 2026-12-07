@@ -1,5 +1,6 @@
 import { closestKey, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { ANCHORED_TEXT_BINDER } from './anchored-text-binder.js';
+import { readPlacement } from './cue-placement.js';
 import type { BindInput, BindResult, BinderConfig, BoundCue, SlotBinder } from './binder.js';
 import { isObject, stringField, type JsonObject } from './lottie-json.js';
 import type { TextFitRule } from './text-fit.js';
@@ -53,8 +54,15 @@ function readOne(
   }
   const config = binder.readConfig(slot, property, note);
   const fit = readFit(slot, note);
-  if (!config.ok || !fit.ok) return config.ok ? (fit as Result<never, EngineError>) : config;
-  return ok(fit.value === undefined ? config.value : { ...config.value, fit: fit.value });
+  const placement = readPlacement(slot, note);
+  if (!config.ok) return config;
+  if (!fit.ok) return fit;
+  if (!placement.ok) return placement;
+  return ok({
+    ...config.value,
+    ...(fit.value === undefined ? {} : { fit: fit.value }),
+    ...(placement.value === undefined ? {} : { placement: placement.value }),
+  });
 }
 
 /** Every annotated slot in a slots.schema.json, in property order. */

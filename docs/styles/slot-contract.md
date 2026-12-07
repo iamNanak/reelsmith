@@ -61,7 +61,9 @@ Rules:
 - Every `slot:` and `color:` name used in the template appears in your README.
 - Keep the text layer's font, size and animation as you designed them; the engine changes the
   characters, and may **shrink** the size to fit the box (see "Text that fits its box" below).
-  It never grows the size, and never changes position, motion or colour.
+  It never grows the size, and never changes motion or colour. It changes position only when
+  the slot asks for placement from the head (see "Placing the cue from the head" below), and then
+  it moves the whole cue up or down and nothing else.
 - Layers without these prefixes are never changed.
 
 ## Timing: words, not seconds
@@ -167,6 +169,7 @@ into animation cues. JSON Schema ignores it when checking the plan.
 | `maxChars`   | Optional. Longest text that fits; defaults to the item's `text.maxLength`.     |
 | `fitWidthPx` | Optional. Box width for point text; the text shrinks to fit it (see below).    |
 | `minSizePx`  | Optional. Smallest size it may shrink to; default half the designed size.      |
+| `placement`  | Optional. `{ "to": "head", "overlapPx": 40 }`: place each cue from the head.   |
 
 ### Text that fits its box
 
@@ -183,6 +186,37 @@ text document's size `s` and line height `lh` down by the same factor.
   above the designed size). Text still too wide at the floor is drawn at the floor and the
   render report warns `CUE_TEXT_OVERFLOW` with the slot and the text.
 - Only `s` and `lh` change, and only downwards. Short text keeps the designed size.
+
+### Placing the cue from the head
+
+A word drawn at a fixed height suits a mid-shot, but in a close-up the head sits higher and the
+person cut-out hides the word. With `"placement": { "to": "head", "overlapPx": 40 }` the engine
+moves each cue of the slot so that the text layer's baseline sits `overlapPx` (design pixels)
+below the top of the speaker's head: the head overlaps the word a little but does not hide it.
+
+- **Only a move.** The whole cue (every layer, glow included) shifts up or down. Size, motion,
+  timing and colour stay as you designed them. Without `placement`, nothing changes.
+- **Your baseline.** The engine reads it from the `slot:<textLayer>` text layer: its position y
+  (the first keyframe if it moves), taken as unmoved by the precomp or group around it at the
+  hold. How tall the letters are comes from the font's `ascent` share of the text size (the whole
+  size when the font has none). A placed text layer without a readable position or size is
+  `TEMPLATE_INVALID`.
+- **The head top** comes from analyze's face track: the face box top minus 0.42 face heights for
+  hair or a headscarf (measured against the person mask on the golden clips: 0.33 for short hair,
+  0.51 for a hijab; 0.42 is the midpoint, so a head is off by at most about 0.09 face heights).
+  Pick `overlapPx` with that in mind; Mural uses 40.
+- **One place per cue.** The head top is the median over the time the cue is on screen, so the
+  word never jitters while it shows.
+- **Limits.** The word's top stays at least 4% of the frame height below the top edge, and its
+  baseline stays above the caption block (two caption lines) with the captions' padding to spare,
+  or above the safe box bottom when the reel has no captions.
+- **No face.** Without a face track the cues keep your height and the render report warns
+  `CUE_PLACEMENT_NO_FACE`; a cue with no face seen while it shows keeps your height silently. The
+  render never fails for this.
+- **Other canvases.** The face goes through the same cover fit as the footage, and `overlapPx`
+  scales with the design like everything else, so 16:9, 1:1, 4:5 and 4:3 work the same way.
+- **Camera moves** (punch-ins) are not taken into account yet: a zoomed shot moves the head while
+  the word stays put.
 
 The markers for the slot are `<slot>.in/hold/out` (here `featured.in` …). Before rendering, the
 engine checks that the template has the text layer and the markers, and reports a clear error

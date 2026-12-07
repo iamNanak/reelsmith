@@ -19,6 +19,7 @@ import type { Size } from '../domain/geometry.js';
 import { injectSlots } from '../domain/lottie-inject.js';
 import { readCueMarkers } from '../domain/lottie-markers.js';
 import type { BinderConfig, BoundCue } from '../domain/binder.js';
+import { cueAnchorRules, type CueAnchorRule } from '../domain/slot-baseline.js';
 import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
@@ -40,6 +41,8 @@ export interface PreparedRender {
    */
   readonly captionUnits: readonly CaptionUnit[];
   readonly cues: readonly PreparedCue[];
+  /** Slots placed from the head (`x-reelsmith.placement`); empty keeps every cue as designed. */
+  readonly anchorRules: readonly CueAnchorRule[];
   /** False when analyze has no person mask: the masked speaker pass is skipped. */
   readonly maskReady: boolean;
   /** The style's design canvas (its template's size; 9:16 when it has none). */
@@ -84,6 +87,8 @@ function prepareCues(style: StyleFiles, input: { plan: EditPlan; analysis: Analy
   if (!configs.ok) return configs;
   const [problem] = checkTemplateForBinders(style.template, configs.value);
   if (problem !== undefined) return err(problem);
+  const anchorRules = cueAnchorRules(configs.value, style.template);
+  if (!anchorRules.ok) return anchorRules;
   const timeline = buildTimeline(input.plan, input.analysis);
   const bindInput = { slots: input.plan.style.slots, timeline, analysis: input.analysis };
   const bound = bindSlots(bindInput, configs.value);
@@ -96,7 +101,7 @@ function prepareCues(style: StyleFiles, input: { plan: EditPlan; analysis: Analy
     if (!group.ok) return group;
     cues.push(...group.value);
   }
-  return ok({ timeline, cues, issues: bound.issues });
+  return ok({ timeline, cues, anchorRules: anchorRules.value, issues: bound.issues });
 }
 
 function maskIssue(analysis: Analysis): PlanIssue[] {
@@ -128,6 +133,7 @@ export function prepareRender(
     timeline: cues.value.timeline,
     captionUnits: units,
     cues: cues.value.cues,
+    anchorRules: cues.value.anchorRules,
     maskReady: analysis.masks.person === 'ready',
     designSize: designSizeOf(style.template, canvasSize('9:16')),
     issues: [...cues.value.issues, ...captionScriptIssues(units), ...maskIssue(analysis)],
