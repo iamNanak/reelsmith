@@ -43,18 +43,18 @@ The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the f
 P2-2 and P2-3 were merged before the Phase 1 gate on rishabh21g's call; Phase 1 rows that touch
 render or encode (P1-F, P1-A1) rebase on them.
 
-| Id    | Work                                                                           | Owner              | Branch       | Status      | Blocked on                                      |
-| ----- | ------------------------------------------------------------------------------ | ------------------ | ------------ | ----------- | ----------------------------------------------- |
-| P2-1  | `packages/analyze`: ONNX person masks, face track                              | agent `p2-analyze` | merged Dec 7 | merged      | —                                               |
-| P2-2  | `packages/render`: canvases, registries, camera, visual pass                   | agent `p2-render`  | merged Dec 7 | merged      | —                                               |
-| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                   | agent `p2-encode`  | merged Dec 7 | merged      | —                                               |
-| P2-4  | `packages/viz`: engine and 8 templates                                         | agent `p2-viz`     | merged Dec 7 | merged      | —                                               |
-| P2-5  | `packages/clone`: style profiles                                               | agent `p2-clone`   | merged Dec 7 | merged      | —                                               |
-| P2-6  | `packages/edit`: edit commands and undo                                        | agent `p2-edit`    | merged Dec 7 | merged      | —                                               |
-| P2-7  | `packages/mcp`: wiring and new tools                                           | agent `p2-mcp`     | worktree     | in progress | —                                               |
-| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                           | agent `p2-windows` | worktree     | in progress | —                                               |
-| P2-9  | `packages/render`: font library (~30 popular OFL families)                     | agent `p2-fonts`   | merged Dec 7 | merged      | —                                               |
-| P2-10 | Story mode (script in, video out): schema `source` change, render, encode, mcp | —                  | —            | waiting     | P2-7 and P2-9 merged; schema change by the lead |
+| Id    | Work                                                                           | Owner              | Branch       | Status      | Blocked on                |
+| ----- | ------------------------------------------------------------------------------ | ------------------ | ------------ | ----------- | ------------------------- |
+| P2-1  | `packages/analyze`: ONNX person masks, face track                              | agent `p2-analyze` | merged Dec 7 | merged      | —                         |
+| P2-2  | `packages/render`: canvases, registries, camera, visual pass                   | agent `p2-render`  | merged Dec 7 | merged      | —                         |
+| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                   | agent `p2-encode`  | merged Dec 7 | merged      | —                         |
+| P2-4  | `packages/viz`: engine and 8 templates                                         | agent `p2-viz`     | merged Dec 7 | merged      | —                         |
+| P2-5  | `packages/clone`: style profiles                                               | agent `p2-clone`   | merged Dec 7 | merged      | —                         |
+| P2-6  | `packages/edit`: edit commands and undo                                        | agent `p2-edit`    | merged Dec 7 | merged      | —                         |
+| P2-7  | `packages/mcp`: wiring and new tools                                           | agent `p2-mcp`     | merged Dec 7 | merged      | —                         |
+| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                           | agent `p2-windows` | worktree     | in progress | —                         |
+| P2-9  | `packages/render`: font library (~30 popular OFL families)                     | agent `p2-fonts`   | merged Dec 7 | merged      | —                         |
+| P2-10 | Story mode (script in, video out): schema `source` change, render, encode, mcp | —                  | —            | waiting     | schema change by the lead |
 
 ## Phase 1 goal
 
@@ -169,6 +169,12 @@ them.
   variable fonts unless `fontVariations` is passed, and Lottie can't pass it. Captions still use
   Noto until P1-A1 reads the family from `captions.json` (see the P2-9 commit); Lottie cue text
   still needs a style's `fonts/`. An unknown visual font falls back to Noto without a warning.
+- mcp (P2-7): all Phase 2 features reach a reel; new tools `list_assets`, `find_visual_moments`,
+  `clone_style`, `revise`, `undo`, `redo`; one file per canvas (`take1 16x9.mp4`). Linux default
+  home moved from `~/Movies/Reelsmith` to `~/Videos/Reelsmith`. Open: a lower-plate visual draws
+  over the captions (P2-11); `VISUAL_THEME_UNKNOWN` only at render; before-after images not
+  passed to render; music library empty; face track not yet seen end to end on a real face; the
+  real-engine integration tests still need macOS (`say`).
 
 ## Rules that keep `main` working
 
