@@ -9,6 +9,11 @@ export type {
 } from './application/open-source-frames.js';
 export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
+export type {
+  BackdropLength,
+  BackdropRequest,
+  BackdropResult,
+} from './application/make-backdrop.js';
 export type { FrameSink } from './application/reel-sink.js';
 export { EncodeFailure } from './application/frame-stream.js';
 export type { ToolchainInfo } from './domain/toolchain.js';

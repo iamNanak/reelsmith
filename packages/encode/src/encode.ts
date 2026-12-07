@@ -12,6 +12,11 @@ import {
   type GrabbedFrame,
   type GrabFramesRequest,
 } from './application/grab-frames.js';
+import {
+  makeBackdrop,
+  type BackdropRequest,
+  type BackdropResult,
+} from './application/make-backdrop.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
   openSourceFrames,
@@ -40,6 +45,8 @@ export interface Encode {
   encodeSourceReel(req: SourceReelRequest): Promise<Result<SourceReelResult, EngineError>>;
   /** Up to 8 JPEG stills (≤ 400 KB each) of a clip or reel, in request order. */
   grabFrames(req: GrabFramesRequest): Promise<Result<GrabbedFrame[], EngineError>>;
+  /** Story mode: a no-footage clip (turning gradient + silence or the user's voiceover). */
+  makeBackdrop(req: BackdropRequest): Promise<Result<BackdropResult, EngineError>>;
 }
 
 /**
@@ -58,5 +65,6 @@ export function createEncode(deps: EncodeDeps): Encode {
     openReelEncoder: (req) => openReelEncoder(reelDeps, req),
     encodeSourceReel: (req) => encodeSourceReel(reelDeps, req),
     grabFrames: (req) => grabFrames(reelDeps, req),
+    makeBackdrop: (req) => makeBackdrop(reelDeps, req),
   };
 }

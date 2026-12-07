@@ -4,6 +4,7 @@ export const REQUIRED_ENCODERS = ['h264_videotoolbox', 'aac_at'] as const;
 
 /** Every filter the encode graphs use. */
 export const REQUIRED_FILTERS = [
+  'adelay',
   'afade',
   'aformat',
   'alphamerge',
@@ -18,12 +19,14 @@ export const REQUIRED_FILTERS = [
   'concat',
   'crop',
   'fps',
+  'gradients',
   'loudnorm',
   'scale',
   'select',
   'setpts',
   'setsar',
   'sidechaincompress',
+  'vignette',
 ] as const;
 
 export interface ToolchainInfo {
