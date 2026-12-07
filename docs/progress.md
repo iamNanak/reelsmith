@@ -63,12 +63,39 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 | D5    | HDR → SDR without zscale            | Not started; needs an iPhone HDR clip                                                                                                                     |
 | D6    | End-to-end speed on M1              | lead                                                                                                                                                      | —   | in progress | quiet machine |
 
-## Next
+## Phase 1: where it stands (Dec 7)
 
-Phase 1 part 2 joins the parts into one flow. Order: ~~W1 ∥ W2 ∥ W3 → W4~~ (all merged Dec 7) → W5 + D6 →
-Billboard v0 → gate rehearsal → Phase 1 gate. Merge order: W3, W2, W1, W4, W5.
+About 78% done (lead's estimate). Engineering is close to done; the rest mostly waits on the
+owner's inputs.
 
-## Known follow-ups (for W4 unless noted)
+**Done and on `main`:** analyze with person masks, render engine, encode, the five MCP tools on
+the real engine, CI. `pnpm mcp:smoke` makes a real reel end to end, and every golden check
+passes on it.
+
+**Code still to do (lead and agents):**
+
+| #   | Work                                                                                  | Blocked on     |
+| --- | ------------------------------------------------------------------------------------- | -------------- |
+| 1   | W5 golden runner: re-render the golden clips on every change and compare              | —              |
+| 2   | D6 speed: three smoke runs on a quiet machine (one run was 25× slower, cause unknown) | —              |
+| 3   | Fit long words inside a style's text box ("collaboration" overflows the fixture card) | —              |
+| 4   | Caption look per style (font, size, colours, position)                                | —              |
+| 5   | Small follow-ups (list below)                                                         | —              |
+| 6   | Wire in Billboard v0: check slots, render, golden                                     | S1 template    |
+| 7   | D5 HDR colour on iPhone clips                                                         | `gate-01` clip |
+
+**Owner still to do:** Billboard v0 template (the biggest blocker: the gate asks for a
+"Billboard short"); record `gate-01` on an iPhone; try the server in Claude Desktop, Codex and
+OpenCode (D4); check the Hindi shaping; label words in three clips.
+
+**Order:** W5 + D6 → Billboard v0 → gate rehearsal → Phase 1 gate.
+
+**Phase 2 fields in the schema (Dec 7):** the schema now allows `visuals`, `camera`, `grade` and
+`audio.sfx` (see the schema commit for Phase 2). The Phase 1 engine does not draw them, so
+`plan_edit` rejects a plan that uses them with `FEATURE_NOT_YET` instead of silently ignoring
+them.
+
+## Known follow-ups
 
 - encode warns `MASK_SHORT` when a cut keeps the tail of a clip whose audio outlasts its video
   (e.g. `talking-head-02`). Render is still right; the warning is not. Compare against the video

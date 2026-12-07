@@ -16,6 +16,30 @@ describe('capabilityIssues', () => {
     expect(issues).toMatchObject([{ code: 'CANVAS_NOT_YET', path: 'canvases[1]' }]);
   });
 
+  it('rejects Phase 2 plan fields this engine would silently ignore', () => {
+    const base0 = plan({
+      camera: { moves: [{ id: 'z1', range: { startMs: 0, endMs: 1000 } }] },
+      grade: { lutId: 'warm-01' },
+    });
+    const withAll: typeof base0 = {
+      ...base0,
+      visuals: [{ id: 'v1' } as never],
+      audio: { ...base0.audio, sfx: [{ id: 's1', trackId: 'whoosh', atMs: 500, gainDb: -6 }] },
+    };
+    const issues = capabilityIssues({ ...base, plan: withAll });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['FEATURE_NOT_YET', 'visuals'],
+      ['FEATURE_NOT_YET', 'camera'],
+      ['FEATURE_NOT_YET', 'grade'],
+      ['FEATURE_NOT_YET', 'audio.sfx'],
+    ]);
+  });
+
+  it('accepts empty Phase 2 lists', () => {
+    const empty = plan({ camera: { moves: [] } });
+    expect(capabilityIssues({ ...base, plan: { ...empty, visuals: [] } })).toEqual([]);
+  });
+
   it('suggests the closest style', () => {
     const issues = capabilityIssues({
       ...base,

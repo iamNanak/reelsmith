@@ -20,10 +20,33 @@ export interface CapabilityFacts {
 export function capabilityIssues(facts: CapabilityFacts): PlanIssue[] {
   return [
     ...canvasIssues(facts.plan),
+    ...phase2Issues(facts.plan),
     ...styleIssues(facts.plan, facts.styleIds),
     ...musicIssues(facts.plan, facts.trackIds),
     ...maskIssues(facts.analysis),
   ];
+}
+
+/**
+ * Plan fields the schema already allows for Phase 2 but this engine does not draw yet. Without
+ * this check plan_edit would accept them and the reel would silently lack them.
+ */
+function phase2Issues(plan: EditPlan): PlanIssue[] {
+  const asked: [path: string, used: boolean][] = [
+    ['visuals', (plan.visuals?.length ?? 0) > 0],
+    ['camera', (plan.camera?.moves.length ?? 0) > 0],
+    ['grade', plan.grade !== undefined],
+    ['audio.sfx', (plan.audio.sfx?.length ?? 0) > 0],
+  ];
+  return asked
+    .filter(([, used]) => used)
+    .map(([path]) => ({
+      severity: 'error' as const,
+      code: 'FEATURE_NOT_YET',
+      path,
+      message: `${path} is not supported by this engine yet.`,
+      hint: `Remove ${path} from the plan for now.`,
+    }));
 }
 
 function canvasIssues(plan: EditPlan): PlanIssue[] {

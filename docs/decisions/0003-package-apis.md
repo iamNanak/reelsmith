@@ -174,7 +174,8 @@ missing or unfit → every tool answers `TOOL_MISSING` with the install hint; wh
 missing → only `analyze` fails (`TOOL_MISSING` / `MODEL_MISSING`); Vision helper missing → a
 logged warning. Styles come from `REELSMITH_STYLES_DIR`, else the repo's `styles/` (never from
 test fixtures). Analyze warnings go to the server log (the `ClipAnalyzer` port has no warnings
-field). The finished `RenderReport` is kept in the job record, not next to
+field). `plan_edit` rejects Phase 2 plan fields the engine cannot draw yet (`visuals`,
+`camera`, `grade`, `audio.sfx`) with `FEATURE_NOT_YET`, like `CANVAS_NOT_YET` for canvases. The finished `RenderReport` is kept in the job record, not next to
 the MP4. mcp resolves music track ids to files (no bundled music in Phase 1).
 
 ## Native helper `native/vision` → `reelsmith-vision`
