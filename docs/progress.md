@@ -58,7 +58,7 @@ render or encode (P1-F, P1-A1) rebase on them.
 | P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows` | worktree     | in progress | —          |
 | P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`   | merged Dec 7 | merged      | —          |
 | P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | merged Dec 7 | merged      | —          |
-| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | worktree     | in progress | —          |
+| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | merged Dec 7 | merged      | —          |
 | P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | worktree     | in progress | —          |
 
 ## Phase 1 goal
@@ -197,6 +197,14 @@ them.
   baselines were approved from main on the lead's Mac; Hindi needs `ggml-small.bin`.
 - Style research: `docs/research/style-catalogue.md` (16 original styles, 21 engine features
   F1–F21, decisions in section 5).
+- layout (P2-11): visuals stay clear of the real caption box on every canvas; captions draw
+  last; behind-speaker visuals move beside the speaker (face track) or draw in front with
+  `VISUAL_OVER_SPEAKER`. Open: mcp doesn't pass `captionBox` to `validateVisual`; placement
+  ignores mask coverage and punch-ins; face track is read three times per render.
+- **For Nanak:** `render-canvases.test.ts` (P1-C) times out under heavy load (passes alone,
+  13/13); give its CanvasKit tests a longer timeout.
+- Style names: the brief now uses our own names (Mural, Golden; Punch, Countdown, Quote, Glass,
+  Studio, Notebook, Docu). S1 Billboard v0 lands as `styles/mural/`.
 
 ## Rules that keep `main` working
 

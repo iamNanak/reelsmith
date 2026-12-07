@@ -169,7 +169,7 @@ rules enforce this, so agents cannot drift from it.
 | Principle             | Rule here                                                                                      | Example                                                                   |
 | --------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Single responsibility | One reason to change per module                                                                | `CaptionLayout` computes word positions; `CaptionPainter` only draws them |
-| Open/closed           | New styles and effects are added by registering them, never by editing the render core         | `styleRegistry.register(billboardStyle)`                                  |
+| Open/closed           | New styles and effects are added by registering them, never by editing the render core         | `styleRegistry.register(muralStyle)`                                      |
 | Liskov substitution   | Every implementation of an interface passes the same contract tests                            | `AppleVisionMasker` and `OnnxMasker` both pass `masker.contract.test.ts`  |
 | Interface segregation | Small, focused interfaces, no god objects                                                      | `Transcriber`, `Masker`, `Encoder`, `StyleTemplate`, `Effect`             |
 | Dependency inversion  | Domain and use cases depend on interfaces; concrete adapters are wired in one composition root | `packages/mcp/src/container.ts` builds the object graph                   |
@@ -312,7 +312,7 @@ Skia renderer draws them, so everything looks consistent.
 
 | Asset                                | Source                                                                                             | License            | Notes                                                           |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------- |
-| Textures, paper, grain plates, HDRIs | [Poly Haven](https://polyhaven.com), [ambientCG](https://ambientcg.com)                            | CC0                | Paper board for Explainer-type styles, studio backdrops         |
+| Textures, paper, grain plates, HDRIs | [Poly Haven](https://polyhaven.com), [ambientCG](https://ambientcg.com)                            | CC0                | Paper board for Notebook-type styles, studio backdrops          |
 | UI clicks, whooshes, impacts         | [Kenney audio packs](https://kenney.nl/assets), [Freesound](https://freesound.org) filtered to CC0 | CC0                | Check every Freesound file's license individually               |
 | Background music                     | Commissioned tracks, or CC0-only picks from [Free Music Archive](https://freemusicarchive.org)     | CC0 / owned        | No CC-BY-NC or "free for YouTube" tracks in the bundle          |
 | Colour looks                         | LUTs we author in DaVinci Resolve or darktable, exported as `.cube`                                | Owned              | Applied with FFmpeg `lut3d` or in Skia                          |
@@ -478,14 +478,17 @@ A phase starts only when the previous gate's exit criteria pass on the golden-cl
    OpenCode.
 3. Pipeline: transcription, dead-air and filler cuts, word-by-word captions, FFmpeg encode, music
    ducking.
-4. Text-behind-speaker via Apple Vision; 2 designer styles (Billboard, Layercut).
-5. Exit criteria: a 30 s raw clip becomes a postable Billboard reel on an M1 Mac in under 3 minutes,
+4. Text-behind-speaker via Apple Vision; 2 designer styles: Mural and Golden (OrionEdits parity
+   codenames Billboard and Layercut).
+5. Exit criteria: a 30 s raw clip becomes a postable Mural reel on an M1 Mac in under 3 minutes,
    with no manual steps.
 
 ### Phase 2: parity
 
 1. Windows and Linux masks through ONNX Runtime, matched against the Mac output.
-2. Remaining 7 styles, including a no-footage story mode (topic or script in, video out).
+2. Remaining 7 styles: Punch, Countdown, Quote, Glass, Studio, Notebook and Docu, the no-footage
+   story mode (topic or script in, video out). Styles ship under our own names; OrionEdits names are
+   parity codenames only (see docs/research/style-catalogue.md).
 3. Face-tracked zooms, SFX library, colour LUTs, all five canvases, and the motion-graphics
    visualization engine with its first 8 templates.
 4. Creator cloning from user-supplied reels: cut rate, caption style, music tempo saved as a style
@@ -749,7 +752,7 @@ approves every style side by side with the OrionEdits samples.
 
 - Project license: Apache-2.0 (recommended) or AGPL with a paid tier?
 - Electron or Tauri for the optional timeline app?
-- Which 3 styles ship first? Proposed: Billboard, Layercut, Aurora (all text-behind-speaker, the
+- Which 3 styles ship first? Proposed: Mural, Golden, Glass (all text-behind-speaker, the
   highest-value effect).
 - Do we offer a paid hosted tier later, or stay fully free and local?
 
