@@ -8,6 +8,7 @@ import {
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
+import { brightenDim, isEmptyMask, personShare } from '../domain/dim-frame.js';
 import { MASK_FILE } from '../domain/mask-commands.js';
 import { expectedMaskFrames, maskGeometry, type MaskSize } from '../domain/mask-geometry.js';
 import { SELFIE_SEGMENTATION_MODEL } from '../domain/model-catalog.js';
@@ -116,8 +117,25 @@ async function writeMask(job: MaskJob, model: TensorModel): Promise<Result<void,
   });
 }
 
-/** RGB24 frame at the model size → gray8 person mask at the model size. */
+/**
+ * RGB24 frame at the model size → gray8 person mask at the model size. A dim frame where the
+ * model sees no one gets a second look on a brightened copy (fade-ins from black; see
+ * domain/dim-frame.ts); the second mask is kept only when it finds more person.
+ */
 async function segmentFrame(
+  model: TensorModel,
+  rgb: Uint8Array,
+): Promise<Result<Uint8Array, EngineError>> {
+  const first = await segmentOnce(model, rgb);
+  if (!first.ok || !isEmptyMask(first.value)) return first;
+  const brighter = brightenDim(rgb);
+  if (brighter === undefined) return first;
+  const second = await segmentOnce(model, brighter);
+  if (!second.ok) return second;
+  return personShare(second.value) > personShare(first.value) ? second : first;
+}
+
+async function segmentOnce(
   model: TensorModel,
   rgb: Uint8Array,
 ): Promise<Result<Uint8Array, EngineError>> {

@@ -35,18 +35,45 @@ export interface FaceDecodeInput {
   readonly durationMs: number;
 }
 
-/** ffmpeg: first video stream, upright, sampled at 10 fps, letterboxed into 128x128 RGB24. */
+/**
+ * The face pass decodes once into a stacked frame: on top the 256 square for the long-range
+ * model (twice `letterboxFor`, so a box fraction means the same in both), below it a 256x128
+ * strip whose left half is the 128 square for short range, scaled by ffmpeg exactly as before
+ * long range existed. Short-range detections stay what they were (P2-13 golden check).
+ */
+export const FACE_DECODE_SIDE = FACE_INPUT_SIDE * 2;
+export const FACE_FRAME_BYTES = FACE_DECODE_SIDE * (FACE_DECODE_SIDE + FACE_INPUT_SIDE) * 3;
+
+function letterboxChain(box: Letterbox, side: number, factor: number): string {
+  const scale = `scale=${String(box.width * factor)}:${String(box.height * factor)}:flags=bilinear`;
+  const at = `${String(box.left * factor)}:${String(box.top * factor)}`;
+  return `${scale},pad=${String(side)}:${String(side)}:${at}:black`;
+}
+
+/** ffmpeg: first video stream, upright, sampled at 10 fps, as stacked RGB24 (see above). */
 export function faceDecodeArgs({ input, display, durationMs }: FaceDecodeInput): string[] {
   const box = letterboxFor(display);
-  const side = String(FACE_INPUT_SIDE);
-  const scale = `scale=${String(box.width)}:${String(box.height)}:flags=bilinear`;
-  const pad = `pad=${side}:${side}:${String(box.left)}:${String(box.top)}:black`;
+  const long = letterboxChain(box, FACE_DECODE_SIDE, 2);
+  const short = `${letterboxChain(box, FACE_INPUT_SIDE, 1)},pad=${String(FACE_DECODE_SIDE)}:${String(FACE_INPUT_SIDE)}:0:0:black`;
+  const graph = `fps=${String(FACE_SAMPLE_FPS)},split[a][b];[a]${long}[l];[b]${short}[s];[l][s]vstack`;
   return [
     ...['-v', 'error', '-nostdin', '-i', input, '-map', '0:v:0'],
-    ...['-vf', `fps=${String(FACE_SAMPLE_FPS)},${scale},${pad}`],
+    ...['-vf', graph],
     ...['-frames:v', String(faceSampleCount(durationMs))],
     ...['-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
   ];
+}
+
+/** Splits a stacked face frame into the 256 long-range square and the 128 short-range square. */
+export function splitFaceFrame(frame: Uint8Array): { long: Uint8Array; short: Uint8Array } {
+  const row = FACE_DECODE_SIDE * 3;
+  const longBytes = FACE_DECODE_SIDE * row;
+  const short = new Uint8Array(FACE_INPUT_SIDE * FACE_INPUT_SIDE * 3);
+  for (let y = 0; y < FACE_INPUT_SIDE; y += 1) {
+    const from = longBytes + y * row;
+    short.set(frame.subarray(from, from + FACE_INPUT_SIDE * 3), y * FACE_INPUT_SIDE * 3);
+  }
+  return { long: frame.subarray(0, longBytes), short };
 }
 
 /** A detector box (fractions of the 128 square) → fractions of the upright source frame. */

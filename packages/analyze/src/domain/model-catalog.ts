@@ -21,9 +21,15 @@ const SELFIE_BASE =
 const FACE_BASE =
   'https://huggingface.co/unity/inference-engine-blaze-face/resolve/6b3dcfdd87c36a157477329821bab552eddc8f79';
 
+/** Long-range face model, pinned to a Tensor46/mpface commit so the hash never drifts. */
+const MPFACE_BASE =
+  'https://raw.githubusercontent.com/tensor46/mpface/1d109856c099c05794c53c51b3eec63f0caa348a';
+
 /** Catalog ids of the ONNX models (person masks and face track on every OS). */
 export const SELFIE_SEGMENTATION_MODEL = 'mediapipe-selfie-segmentation';
 export const FACE_DETECTION_MODEL = 'blazeface-short-range';
+/** Optional second face model for wide shots; the tracker works without it. */
+export const FACE_LONG_RANGE_MODEL = 'blazeface-long-range';
 
 /** Official ggml conversions (MIT). Hashes match the Hugging Face LFS sha256. */
 export const MODEL_CATALOG: readonly ModelEntry[] = [
@@ -92,6 +98,18 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
     sizeBytes: 418_465,
     sha256: '587fa34c93de9a523e691669d2405671d67faad86e595e9a63c6d3db401f18f4',
     url: `${FACE_BASE}/models/blaze_face_short_range.onnx`,
+    license: 'Apache-2.0',
+  },
+  {
+    // MediaPipe's long-range BlazeFace (256x256, 896 anchors; the "back camera" model) as ONNX
+    // with box decoding in the graph, from Tensor46/mpface. Model files are under MediaPipe's
+    // Apache-2.0 (src/mpface/assets/README.md); the repo's own code is MIT and not used.
+    id: FACE_LONG_RANGE_MODEL,
+    kind: 'face',
+    file: 'blazeface-long-range.onnx',
+    sizeBytes: 651_010,
+    sha256: 'e6e64a5399d3e841504d7fedda3af60d0e8f7299c77223c89ddd31528c389a37',
+    url: `${MPFACE_BASE}/src/mpface/assets/long.onnx`,
     license: 'Apache-2.0',
   },
 ];

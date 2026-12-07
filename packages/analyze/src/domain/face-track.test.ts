@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFaceTrack,
   faceDecodeArgs,
+  FACE_FRAME_BYTES,
   faceSampleCount,
   letterboxFor,
+  splitFaceFrame,
   toFrameBox,
 } from './face-track.js';
 
@@ -29,13 +31,16 @@ describe('letterboxFor', () => {
 });
 
 describe('faceDecodeArgs', () => {
-  it('samples at 10 fps, scales and pads into the 128 square as RGB24, up to the clip end', () => {
+  it('samples at 10 fps into a stacked frame: the 256 square over the 128 square, as RGB24', () => {
     const args = faceDecodeArgs({
       input: '/c.mov',
       display: { width: 1080, height: 1920 },
       durationMs: 2050,
     });
-    expect(args).toContain('fps=10,scale=72:128:flags=bilinear,pad=128:128:28:0:black');
+    expect(args).toContain(
+      'fps=10,split[a][b];[a]scale=144:256:flags=bilinear,pad=256:256:56:0:black[l];' +
+        '[b]scale=72:128:flags=bilinear,pad=128:128:28:0:black,pad=256:128:0:0:black[s];[l][s]vstack',
+    );
     expect(args.slice(args.indexOf('-frames:v'), args.indexOf('-frames:v') + 2)).toEqual([
       '-frames:v',
       '21',
@@ -47,6 +52,24 @@ describe('faceDecodeArgs', () => {
     expect(faceSampleCount(0)).toBe(1);
     expect(faceSampleCount(100)).toBe(1);
     expect(faceSampleCount(101)).toBe(2);
+  });
+});
+
+describe('splitFaceFrame', () => {
+  it('takes the top 256 square and the left half of the strip below it', () => {
+    const frame = new Uint8Array(FACE_FRAME_BYTES);
+    const longBytes = 256 * 256 * 3;
+    frame.fill(1, 0, longBytes);
+    frame[longBytes] = 7; // short square, first pixel
+    frame[longBytes + 128 * 3] = 9; // right half of the strip: padding, not short input
+    frame[longBytes + 256 * 3 * 127 + 127 * 3] = 5; // short square, last pixel
+    const { long, short } = splitFaceFrame(frame);
+    expect(long).toHaveLength(longBytes);
+    expect(long.every((v) => v === 1)).toBe(true);
+    expect(short).toHaveLength(128 * 128 * 3);
+    expect(short[0]).toBe(7);
+    expect(short.includes(9)).toBe(false);
+    expect(short[short.length - 3]).toBe(5);
   });
 });
 

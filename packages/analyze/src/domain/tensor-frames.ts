@@ -28,3 +28,9 @@ export function alphasToGray(alphas: Float32Array): Uint8Array {
   }
   return out;
 }
+
+/** RGB24 (interleaved) → planar NCHW floats in 0–255, as the long-range face detector expects. */
+export function rgbToPlanarBytes(rgb: Uint8Array): Float32Array {
+  const unit = rgbToPlanar(rgb);
+  return unit.map((value) => value * 255);
+}

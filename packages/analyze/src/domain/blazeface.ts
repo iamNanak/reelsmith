@@ -44,7 +44,7 @@ export function blazeFaceAnchors(): Anchor[] {
 
 const ANCHORS = blazeFaceAnchors();
 
-interface Candidate {
+export interface Candidate {
   readonly score: number;
   readonly box: Box;
 }
@@ -93,7 +93,8 @@ export function iou(a: Box, b: Box): number {
   return inter / (a.w * a.h + b.w * b.h - inter);
 }
 
-function weightedBox(cluster: readonly Candidate[]): Box {
+/** The score-weighted mean of a cluster of overlapping detections. */
+export function weightedBox(cluster: readonly Candidate[]): Box {
   let total = 0;
   const sum = { x: 0, y: 0, w: 0, h: 0 };
   for (const { score, box } of cluster) {
