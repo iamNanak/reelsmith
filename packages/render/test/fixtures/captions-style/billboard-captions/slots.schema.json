@@ -8,7 +8,7 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 12,
-      "x-reelsmith": { "binder": "anchored-text", "textLayer": "hero" },
+      "x-reelsmith": { "binder": "anchored-text", "textLayer": "hero", "fitWidthPx": 820 },
       "items": {
         "type": "object",
         "additionalProperties": false,
