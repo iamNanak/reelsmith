@@ -32,9 +32,15 @@ export { StyleSchema, type Style } from './domain/style.js';
 export { VizLayoutSchema, VizSpecSchema, type VizSpec } from './domain/viz-spec.js';
 export { VisualSchema, type Visual } from './domain/visual.js';
 export {
+  ACCENT_KINDS,
+  ACCENT_LENGTH_MS,
+  ACCENT_SCALES,
   CameraMoveSchema,
   CameraSchema,
   CameraTargetSchema,
+  isAccentKind,
+  PUNCH_LEAD_MS,
+  type AccentKind,
   type Camera,
   type CameraMove,
 } from './domain/camera.js';

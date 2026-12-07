@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { barePlan, richPlan } from '../../../test/fixtures/plans.js';
 import type { EditCommand } from '../edit-command.js';
 import { addSfx, clearMusic, setMusic } from './audio.command.js';
-import { removeCameraMove } from './camera.command.js';
+import { addCameraMove, removeCameraMove } from './camera.command.js';
 import { clearCaptionOverride, setCaptionEmphasis, setCaptionOverride } from './caption.command.js';
 import { addCut, removeCut, retimeCut } from './cut.command.js';
 import { setGrade, setReframe } from './look.command.js';
@@ -117,6 +117,32 @@ describe('optional sections', () => {
     plan = applied(plan, removeCameraMove(plan, { id: 'cam-hook' }));
     plan = applied(plan, clearMusic(plan));
     expect('visuals' in plan || 'camera' in plan || 'music' in plan.audio).toBe(false);
+  });
+
+  it('adds a camera accent inside a punch-in, in start order, with its own default scale', () => {
+    const plan = richPlan();
+    const hook = plan.camera?.moves[0];
+    if (hook === undefined) throw new Error('fixture needs a camera move');
+    const at = hook.range.startMs + 100;
+    const move = { id: 'acc-1', kind: 'punch' as const, range: { startMs: at, endMs: at + 400 } };
+    const next = applied(plan, addCameraMove(plan, { move }));
+    expect(next.camera?.moves.map((m) => m.id)).toEqual([hook.id, 'acc-1']);
+    expect(next.camera?.moves[1]).toMatchObject({ kind: 'punch', scale: 1.04, target: 'face' });
+  });
+
+  it('refuses an accent that is too strong', () => {
+    const plan = barePlan();
+    const move = {
+      id: 'acc-1',
+      kind: 'hit' as const,
+      range: { startMs: 0, endMs: 400 },
+      scale: 1.3,
+    };
+    const prepared = addCameraMove(plan, { move });
+    expect(prepared.ok).toBe(false);
+    expect(prepared.ok ? [] : prepared.error.map((issue) => issue.code)).toContain(
+      'CAMERA_SCALE_RANGE',
+    );
   });
 
   it('fills schema defaults on added items', () => {

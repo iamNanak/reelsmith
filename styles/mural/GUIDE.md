@@ -98,6 +98,11 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   `captions.emphasis`.
 - **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one
   on the twist. Nothing on the tutorial steps, where the viewer needs to read.
+- **Camera accents:** at most three, each on one stressed word. Use `punch` on the hook word (it
+  eases in 120 ms early) and `hit` on the twist or a key number (it lands on the frame). Set
+  `range.startMs` to the word's start and `range.endMs` about 400 ms later; leave `scale` out
+  (1.04 and 1.06). Keep them 1 s or more apart in the reel. An accent may sit inside a
+  `punch-in`; never put one on a word that is cut.
 - **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
@@ -207,3 +212,4 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `CUT_SPLITS_WORD`                                    | Move the cut edge to the word's start or end                                                                |
 | `CUT_TOO_TIGHT` on a clip with no gaps between words | Keep the cut on the word edges and ask the user to listen there                                             |
 | The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                                                                     |
+| `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |

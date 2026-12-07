@@ -1,4 +1,5 @@
 import type { TranscriptWord } from './analysis.js';
+import { cameraAccentIssues } from './analysis-check-camera.js';
 import { isInsideSpans } from './cut-spans.js';
 import type { EditPlan } from './edit-plan.js';
 import { formatPath, type PlanIssue } from './issues.js';
@@ -32,8 +33,9 @@ function visualIssues({ plan, words }: ExtrasInput): PlanIssue[] {
   });
 }
 
-function cameraIssues({ plan, durationMs }: ExtrasInput): PlanIssue[] {
-  return (plan.camera?.moves ?? [])
+function cameraIssues({ plan, durationMs, spans }: ExtrasInput): PlanIssue[] {
+  const moves = plan.camera?.moves ?? [];
+  const past = moves
     .map((move, i) => ({ move, i }))
     .filter(({ move }) => move.range.endMs > durationMs)
     .map(({ move, i }) =>
@@ -43,6 +45,7 @@ function cameraIssues({ plan, durationMs }: ExtrasInput): PlanIssue[] {
         `Set endMs to ${String(durationMs)} or less.`,
       ),
     );
+  return [...past, ...cameraAccentIssues(moves, spans)];
 }
 
 function sfxIssues({ plan, durationMs, spans }: ExtrasInput): PlanIssue[] {

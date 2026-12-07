@@ -12,13 +12,13 @@ additions are optional within edit-plan v1: every plan written before still pars
 
 ## Edit-plan additions (`packages/schema`)
 
-| Field             | Shape                                                                           | Built by           |
-| ----------------- | ------------------------------------------------------------------------------- | ------------------ |
-| `visuals?`        | `Visual[]` = `VizSpec` + `id`; anchored to transcript words                     | viz, render        |
-| `camera?`         | `{ moves: CameraMove[] }`; `range` in source ms, `kind` punch-in/zoom, `target` | render (+ analyze) |
-| `audio.sfx?`      | `Sfx[]` = `{ id, trackId, atMs, gainDb }`; `atMs` in source ms                  | encode             |
-| `grade?`          | `{ lutId, strength }`; an owned `.cube` LUT                                     | encode             |
-| `style.profileId` | id of a saved `StyleProfile`                                                    | clone, mcp         |
+| Field             | Shape                                                                                     | Built by           |
+| ----------------- | ----------------------------------------------------------------------------------------- | ------------------ |
+| `visuals?`        | `Visual[]` = `VizSpec` + `id`; anchored to transcript words                               | viz, render        |
+| `camera?`         | `{ moves: CameraMove[] }`; `range` in source ms, `kind` punch-in/zoom/punch/hit, `target` | render (+ analyze) |
+| `audio.sfx?`      | `Sfx[]` = `{ id, trackId, atMs, gainDb }`; `atMs` in source ms                            | encode             |
+| `grade?`          | `{ lutId, strength }`; an owned `.cube` LUT                                               | encode             |
+| `style.profileId` | id of a saved `StyleProfile`                                                              | clone, mcp         |
 
 Also in schema:
 
@@ -47,6 +47,13 @@ reading pace). It lands with P2-8.
   speaker cut-out moves with the footage); captions and graphics stay fixed. `target: 'face'` uses
   `face-track.json`, smoothed; with no face track it falls back to the frame centre and reports a
   warning.
+  The accents `punch` and `hit` (Mirage Step 3) are a second layer on one stressed word:
+  `range.startMs` is the moment, `range.endMs` the end of the effect (200–1500 ms). A punch
+  eases in over the 120 ms before its moment, a hit peaks on it; both decay exponentially and are
+  exactly 1 at the end. They run on output time from the moment, so a cut in the decay does not
+  jump. One accent at a time; an accent inside a punch-in or zoom multiplies its scale and uses
+  that move's aim; the product stops at 2. Checks: `CAMERA_SCALE_RANGE`, `CAMERA_ACCENT_RANGE`
+  (errors), `CAMERA_ACCENT_CUT`, `CAMERA_ACCENTS_CLOSE`, `CAMERA_ACCENTS_MANY` (warnings).
 - **Canvases.** One template adapts by placing its safe box inside `canvasSize`; the 9:16 safe zones
   scale with the frame. Render and encode drop their hard-coded 1080×1920 constants.
 - **Encode.** Grades go through `FilterGraphBuilder` (`lut3d`, blended by `strength`); SFX join

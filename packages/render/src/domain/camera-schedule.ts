@@ -1,4 +1,4 @@
-import { toOutputMs, type CameraMove, type Timeline } from '@reelsmith/schema';
+import { isAccentKind, toOutputMs, type CameraMove, type Timeline } from '@reelsmith/schema';
 
 /**
  * When camera moves happen in OUTPUT time. Plans write move ranges in source ms; a cut inside a
@@ -31,9 +31,10 @@ function windowsFor(move: CameraMove, timeline: Timeline): CameraWindow[] {
   });
 }
 
-/** Every move's kept stretches, in output order. */
+/** Every base move's (punch-in, zoom) kept stretches, in output order. Accents are separate. */
 export function cameraWindows(moves: readonly CameraMove[], timeline: Timeline): CameraWindow[] {
   return moves
+    .filter((move) => !isAccentKind(move.kind))
     .flatMap((move) => windowsFor(move, timeline))
     .sort((a, b) => a.outputStartMs - b.outputStartMs);
 }

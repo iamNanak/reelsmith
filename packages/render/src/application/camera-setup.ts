@@ -5,6 +5,12 @@ import {
   type PlanIssue,
   type Timeline,
 } from '@reelsmith/schema';
+import {
+  accentAt,
+  accentWindows,
+  toSourceMs,
+  type AccentWindow,
+} from '../domain/camera-accents.js';
 import { cameraAt, cameraWindows, type CameraWindow } from '../domain/camera-schedule.js';
 import { cameraView, sourceToCrop, sourceToFrame } from '../domain/camera-view.js';
 import { faceAt, smoothFacePath, type FacePoint } from '../domain/face-path.js';
@@ -60,7 +66,27 @@ async function loadFacePath(input: CameraInput): Promise<{ path: FacePoint[]; is
   return { path: smoothFacePath(track.samples) };
 }
 
-function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonly FacePoint[]) {
+/** The camera never zooms past 2× (a 2× punch-in with an accent on top stops there). */
+const MAX_SCALE = 2;
+
+interface Schedules {
+  readonly windows: readonly CameraWindow[];
+  readonly accents: readonly AccentWindow[];
+}
+
+/** What the camera does at one instant: the move that aims, its source moment, the scale. */
+function stateAt(input: CameraInput, schedules: Schedules, outputMs: number) {
+  const base = cameraAt(schedules.windows, outputMs);
+  const accent = accentAt(schedules.accents, outputMs);
+  if (base === undefined && accent === undefined) return undefined;
+  const factor = accent?.factor ?? 1;
+  const scale = Math.min(MAX_SCALE, (base?.scale ?? 1) * factor);
+  if (base !== undefined) return { move: base.move, sourceMs: base.sourceMs, scale };
+  const move = (accent as { move: CameraMove }).move;
+  return { move, sourceMs: toSourceMs(input.timeline, outputMs), scale };
+}
+
+function rig(input: CameraInput, schedules: Schedules, face: readonly FacePoint[]) {
   const media = { width: input.analysis.media.width, height: input.analysis.media.height };
   const aim = (move: CameraMove, sourceMs: number) => {
     if (move.target !== 'face') return move.target;
@@ -68,7 +94,7 @@ function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonl
   };
   return {
     viewAt(outputMs: number, crop?: FrameCrop) {
-      const state = cameraAt(windows, outputMs);
+      const state = stateAt(input, schedules, outputMs);
       if (state === undefined) return undefined;
       const point = aim(state.move, state.sourceMs);
       const target =
@@ -78,12 +104,22 @@ function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonl
   };
 }
 
+/** Whether any move would ever aim at the face (an accent inside a base move uses its aim). */
+function aimsAtFace(schedules: Schedules): boolean {
+  const moves = [...schedules.windows.map((w) => w.move), ...schedules.accents.map((a) => a.move)];
+  return moves.some((move) => move.target === 'face');
+}
+
 export async function setUpCamera(input: CameraInput): Promise<CameraSetup> {
   const moves = input.plan.camera?.moves ?? [];
-  const windows = cameraWindows(moves, input.timeline);
-  if (windows.length === 0) return { rig: STILL, issues: [] };
-  const aimsAtFace = windows.some((window) => window.move.target === 'face');
-  const face = aimsAtFace ? await loadFacePath(input) : { path: [] };
+  const schedules = {
+    windows: cameraWindows(moves, input.timeline),
+    accents: accentWindows(moves, input.timeline),
+  };
+  if (schedules.windows.length === 0 && schedules.accents.length === 0) {
+    return { rig: STILL, issues: [] };
+  }
+  const face = aimsAtFace(schedules) ? await loadFacePath(input) : { path: [] };
   const issues = face.issue === undefined ? [] : [face.issue];
-  return { rig: rig(input, windows, face.path), issues };
+  return { rig: rig(input, schedules, face.path), issues };
 }

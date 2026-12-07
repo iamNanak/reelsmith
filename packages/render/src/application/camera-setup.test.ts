@@ -124,3 +124,74 @@ describe('setUpCamera', () => {
     expect(camera.rig.viewAt(1000)).toEqual({ x: 360, y: 640, width: 720, height: 1280 });
   });
 });
+
+describe('setUpCamera with accents', () => {
+  const punchIn: CameraMove = {
+    id: 'base',
+    range: { startMs: 1000, endMs: 2000 },
+    kind: 'punch-in',
+    target: { x: 0.5, y: 0.5 },
+    scale: 1.5,
+  };
+
+  function hit(at: number, target: CameraMove['target'] = 'face', scale = 1.1): CameraMove {
+    return {
+      id: `hit-${String(at)}`,
+      range: { startMs: at, endMs: at + 400 },
+      kind: 'hit',
+      target,
+      scale,
+    };
+  }
+
+  async function rigFor(moves: CameraMove[], source = tracks(undefined), path?: string) {
+    return setUpCamera({
+      plan: { ...plan, camera: { moves } },
+      analysis,
+      timeline,
+      frame: FRAME,
+      faceTracks: source,
+      ...(path === undefined ? {} : { faceTrackPath: path }),
+    });
+  }
+
+  it("multiplies an accent into a punch-in and keeps the punch-in's aim", async () => {
+    // The accent aims at the top-left, but inside the punch-in the punch-in's centre aim wins.
+    const camera = await rigFor([punchIn, hit(1500, { x: 0, y: 0 })]);
+    expect(camera.issues).toEqual([]);
+    const view = camera.rig.viewAt(1500);
+    expect(view?.width).toBeCloseTo(1080 / 1.65, 6);
+    expect(view?.x).toBeCloseTo((1080 - 1080 / 1.65) / 2, 6);
+    expect(camera.rig.viewAt(1499)?.width).toBeCloseTo(720, 6);
+  });
+
+  it('aims an accent alone at the face, read from the source moment after the cuts', async () => {
+    const source = tracks(FACE_LEFT);
+    const camera = await rigFor([hit(1000)], source, '/f.json');
+    expect(source.reads).toEqual(['/f.json']);
+    const view = camera.rig.viewAt(1000);
+    expect(view?.width).toBeCloseTo(1080 / 1.1, 6);
+    expect(view).toMatchObject({ x: 0, y: 0 });
+    expect(camera.rig.viewAt(1400)).toBeUndefined();
+  });
+
+  it('uses the frame centre and FACE_TRACK_MISSING when an accent has no face track', async () => {
+    const camera = await rigFor([hit(1000)]);
+    expect(camera.issues.map((issue) => issue.code)).toEqual(['FACE_TRACK_MISSING']);
+    const view = camera.rig.viewAt(1000);
+    expect(view?.x).toBeCloseTo((1080 - 1080 / 1.1) / 2, 6);
+  });
+
+  it('never zooms past 2', async () => {
+    const camera = await rigFor([{ ...punchIn, scale: 2 }, hit(1500, 'face', 1.12)]);
+    expect(camera.rig.viewAt(1500)?.width).toBeCloseTo(540, 6);
+  });
+
+  it('gives the same view for the same instant every time', async () => {
+    const a = await rigFor([punchIn, hit(1200)]);
+    const b = await rigFor([punchIn, hit(1200)]);
+    for (const ms of [1100, 1200, 1250, 1599]) {
+      expect(a.rig.viewAt(ms)).toEqual(b.rig.viewAt(ms));
+    }
+  });
+});

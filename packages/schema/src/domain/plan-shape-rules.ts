@@ -2,7 +2,7 @@ import { replaceRuleKey } from './caption-replace.js';
 import type { EditPlan } from './edit-plan.js';
 import type { PlanIssue } from './issues.js';
 import { idOwners } from './plan-id-owners.js';
-import { checkCameraOrder } from './plan-shape-camera.js';
+import { checkCameraAccents, checkCameraOrder } from './plan-shape-camera.js';
 
 function error(code: string, path: string, text: { message: string; hint: string }): PlanIssue {
   return { severity: 'error', code, path, ...text };
@@ -96,5 +96,6 @@ export function checkPlanShape(plan: EditPlan): PlanIssue[] {
     ...checkOverrides(plan.captions.overrides),
     ...checkReplace(plan.captions.replace),
     ...checkCameraOrder(plan.camera),
+    ...checkCameraAccents(plan.camera),
   ];
 }
