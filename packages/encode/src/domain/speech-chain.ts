@@ -25,7 +25,14 @@ interface SpanFades {
   readonly fadeSamples: number;
 }
 
-/** atrim by exact sample, restart timestamps, and fade the edges that meet another span. */
+/**
+ * atrim by exact sample, restart timestamps, pad with silence to the span's exact length,
+ * and fade the edges that meet another span. The pad matters when the source audio ends
+ * before the kept frames do (a `-c copy` cut often leaves it a few ms short): atrim then
+ * stops early, and without the pad the reel's audio would end before its video. A span
+ * wholly past the audio's end comes out as pure silence. EBU R128 gating ignores silence,
+ * so loudness is unchanged.
+ */
 function spanFilters(span: FrameSpan, fades: SpanFades): Filter[] {
   const fade = Math.min(fades.fadeSamples, Math.floor(span.sampleCount / 2));
   const filters = [
@@ -34,6 +41,7 @@ function spanFilters(span: FrameSpan, fades: SpanFades): Filter[] {
       end_sample: span.sourceStartSample + span.sampleCount,
     }),
     filter('asetpts', ['PTS-STARTPTS']),
+    filter('apad', { whole_len: span.sampleCount }),
   ];
   if (fades.fadeIn && fade > 0) {
     filters.push(filter('afade', { t: 'in', start_sample: 0, nb_samples: fade }));
