@@ -1,0 +1,96 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AnalysisSchema } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { goldenDir, readManifest } from '../manifest.js';
+import { resolveRecipe } from '../harness/recipe.js';
+import { loadCases, parseRecipeFile, selectCases, SMOKE_SET } from './recipes.js';
+
+const recipe = (clip: string, style: string) =>
+  JSON.stringify({ clip, style, canvases: ['9:16'], cuts: 'suggested' });
+
+describe('parseRecipeFile', () => {
+  it('reads <clip>.<style>.recipe.json into a case', () => {
+    const parsed = parseRecipeFile(
+      'talking-head-01.billboard.recipe.json',
+      recipe('talking-head-01', 'billboard'),
+    );
+
+    expect(parsed.ok && parsed.value).toMatchObject({
+      id: 'talking-head-01.billboard',
+      clipId: 'talking-head-01',
+      style: 'billboard',
+    });
+  });
+
+  it('fails when the file name and the recipe disagree', () => {
+    const parsed = parseRecipeFile(
+      'talking-head-01.billboard.recipe.json',
+      recipe('other-01', 'billboard'),
+    );
+
+    expect(parsed).toEqual({
+      ok: false,
+      error:
+        'talking-head-01.billboard.recipe.json: recipe says clip "other-01" and style "billboard"',
+    });
+  });
+
+  it('fails with the schema problem for a broken recipe', () => {
+    const parsed = parseRecipeFile('a-01.b.recipe.json', '{"clip":"a-01"}');
+
+    expect(parsed.ok).toBe(false);
+  });
+});
+
+describe('selectCases', () => {
+  const cases = ['talking-head-01', 'fillers-pauses-02', 'noisy-room-01'].flatMap((clip) =>
+    ['billboard', 'layercut'].map((style) => ({ id: `${clip}.${style}`, clipId: clip, style })),
+  );
+
+  it('keeps the smoke clips for --set smoke', () => {
+    const ids = selectCases(cases, { set: 'smoke' }).map((c) => c.id);
+
+    expect(ids).toEqual([
+      'talking-head-01.billboard',
+      'talking-head-01.layercut',
+      'fillers-pauses-02.billboard',
+      'fillers-pauses-02.layercut',
+    ]);
+  });
+
+  it('narrows by clip and style', () => {
+    const picked = selectCases(cases, { set: 'all', clip: 'noisy-room-01', style: 'layercut' });
+
+    expect(picked.map((c) => c.id)).toEqual(['noisy-room-01.layercut']);
+  });
+});
+
+describe('the checked-in recipes', () => {
+  const cases = loadCases();
+  const clipIds = new Set(readManifest().clips.map((clip) => clip.id));
+
+  it('cover the smoke set and name clips from the manifest', () => {
+    expect(
+      selectCases(cases, { set: 'smoke' })
+        .map((c) => c.clipId)
+        .sort(),
+    ).toEqual([...SMOKE_SET].sort());
+    expect(cases.every((c) => clipIds.has(c.clipId))).toBe(true);
+  });
+
+  const approved = cases
+    .map((c) => ({ c, file: join(goldenDir, 'expected', c.id, 'analysis.json') }))
+    .filter(({ file }) => existsSync(file));
+
+  it.skipIf(approved.length === 0).each(approved)(
+    '$c.id resolves on its approved analysis',
+    ({ c, file }) => {
+      const analysis = AnalysisSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+
+      const resolved = resolveRecipe(c.recipe, analysis);
+
+      expect(resolved.ok ? [] : resolved.error).toEqual([]);
+    },
+  );
+});

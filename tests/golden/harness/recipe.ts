@@ -28,6 +28,8 @@ const PhraseRefSchema = z.strictObject({
 export const RecipeSchema = z.strictObject({
   clip: z.string().min(1),
   style: IdSchema,
+  /** Passed to analyze (e.g. "hi"); left out, whisper detects the language. */
+  language: z.string().min(2).optional(),
   canvases: z.array(CanvasSchema).min(1),
   /** Keep only the source before this time: becomes a `manual` cut to the end. */
   trimToMs: z.number().int().positive().optional(),

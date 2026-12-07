@@ -158,4 +158,10 @@ describe('RecipeSchema', () => {
     expect(RecipeSchema.safeParse({ ...billboard, extra: 1 }).success).toBe(false);
     expect(RecipeSchema.safeParse({ ...billboard, cuts: 'all' }).success).toBe(false);
   });
+
+  it('takes an optional analyze language, e.g. "hi" for a Hindi clip', () => {
+    expect(recipe({ language: 'hi' }).language).toBe('hi');
+    expect(recipe().language).toBeUndefined();
+    expect(RecipeSchema.safeParse({ ...billboard, language: 'h' }).success).toBe(false);
+  });
 });
