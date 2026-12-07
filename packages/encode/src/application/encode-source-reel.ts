@@ -18,6 +18,7 @@ import type { LutGrade } from '../domain/grade-chain.js';
 import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import type { ProbeFacts } from '../domain/probe-facts.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
+import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { buildSourceReelCommand, progressPercent } from '../domain/source-reel-command.js';
 import type { VerifiedOutput } from '../domain/verify-output.js';
@@ -99,9 +100,12 @@ async function encodeToPart(
   req: SourceReelRequest,
   prepared: Prepared & { loudness: LoudnormMeasurement; partPath: string },
 ): Promise<Result<readonly ColourWarning[], EngineError>> {
+  const { video } = prepared.source;
+  const videoFrames = video === undefined ? undefined : videoFramesOnGrid(video, req.frameRate);
   const command = buildSourceReelCommand({
     audio: prepared.audio,
     source: prepared.source,
+    holdFrames: holdFrames(prepared.audio.plan, videoFrames),
     rate: req.frameRate,
     size: prepared.size,
     loudness: prepared.loudness,

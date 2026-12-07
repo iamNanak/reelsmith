@@ -20,6 +20,8 @@ export interface SourceReelCommandSpec {
   readonly encoders: OutputEncoders;
   readonly hdr?: HdrStrategy;
   readonly grade?: LutGrade;
+  /** Grid frames to hold the last picture for when the audio outlasts the video (holdFrames). */
+  readonly holdFrames?: number;
 }
 
 export interface SourceReelCommand {
@@ -46,6 +48,7 @@ export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelC
     pixelFormat: 'yuv420p',
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
+    ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
   });
   const mix = reelAudioGraph(graph, spec.audio);
   const normalise = loudnormPass2(spec.loudness);

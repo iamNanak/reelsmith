@@ -95,6 +95,26 @@ describe('buildSourceReelCommand', () => {
   });
 });
 
+describe('buildSourceReelCommand when the audio outlasts the video', () => {
+  it('holds the last picture with tpad, like frame mode', () => {
+    const { args } = buildSourceReelCommand({
+      audio: { sourcePath: '/clips/a.webm', sourceHasAudio: true, plan },
+      source,
+      rate: ntsc,
+      size: canvasSize('9:16'),
+      loudness,
+      partPath: '/out/reel.mp4.part',
+      holdFrames: 3,
+      encoders: mac,
+    });
+    expect(args.join(' ')).toContain('fps=30000/1001,tpad=stop_mode=clone:stop=3,select=');
+  });
+
+  it('adds nothing when no frames need holding', () => {
+    expect(command().args.join(' ')).not.toContain('tpad');
+  });
+});
+
 describe('progressPercent', () => {
   it('reads frame lines from -progress output', () => {
     expect(progressPercent('frame=30', 60)).toBe(50);
