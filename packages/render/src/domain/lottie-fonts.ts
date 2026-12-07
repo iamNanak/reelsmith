@@ -47,6 +47,17 @@ function fontList(root: JsonObject): JsonObject[] {
   return fonts.list as JsonObject[];
 }
 
+/**
+ * Skottie matches a Lottie font by `fFamily` + `fStyle` against the names stored inside the
+ * font file, so these must be the bundled files' real names. A made-up family matches
+ * nothing and Skottie falls back to the template's font, drawing tofu boxes for Devanagari.
+ */
+const BUNDLED_FACE: Readonly<Record<CueFontRole, { fFamily: string; fStyle: string }>> = {
+  latin: { fFamily: 'Noto Sans', fStyle: 'Bold' },
+  devanagari: { fFamily: 'Noto Sans Devanagari', fStyle: 'Bold' },
+  emoji: { fFamily: 'Noto Emoji', fStyle: 'Regular' },
+};
+
 function retarget(root: JsonObject): CueFontRole[] {
   const used = new Set<CueFontRole>();
   for (const style of textLayers(root).flatMap(documents)) {
@@ -57,7 +68,7 @@ function retarget(root: JsonObject): CueFontRole[] {
   }
   const list = fontList(root);
   for (const role of used) {
-    list.push({ fName: `reelsmith-${role}`, fFamily: `Reelsmith ${role}`, fStyle: 'Regular' });
+    list.push({ fName: `reelsmith-${role}`, ...BUNDLED_FACE[role] });
   }
   return [...used];
 }
