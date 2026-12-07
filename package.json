@@ -16,6 +16,7 @@
     "test:golden": "vitest run --project golden",
     "golden:fetch": "node tests/golden/fetch-clips.js",
     "test:integration": "vitest run --project integration --passWithNoTests",
+    "mcp:smoke": "turbo run build --filter=@reelsmith/mcp... --output-logs=errors-only && tsc -p tests/smoke/tsconfig.build.json && node tests/smoke/dist/smoke/mcp-smoke.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@reelsmith/schema": "workspace:*",
     "@types/node": "^22.20.7",
     "dependency-cruiser": "^18.9.0",
