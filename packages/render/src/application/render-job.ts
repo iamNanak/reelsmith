@@ -11,6 +11,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { captionEvents } from '../domain/caption-frame.js';
+import type { CaptionDesign } from '../domain/caption-paint.js';
 import { cueEvents } from '../domain/cue-schedule.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
@@ -61,20 +62,27 @@ export interface RenderRequest {
 
 export type RenderFn = (req: RenderRequest) => Promise<Result<RenderReport, EngineError>>;
 
+/** The prepared render plus its caption design: the style's captions.json, else the default. */
+interface Job extends PreparedRender {
+  readonly captionDesign: CaptionDesign;
+}
+
 interface Drawn {
   readonly frames: number;
   readonly passes: FramePasses;
   readonly issues: readonly PlanIssue[];
 }
 
-async function prepare(deps: RenderDeps, req: RenderRequest) {
+async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job, EngineError>> {
   const issues = await deps.validateStyleSlots(req.plan, req.analysis);
   if (hasErrors(issues)) {
     return err(issuesToError(issues.filter((issue) => issue.severity === 'error')) ?? ABORTED);
   }
   const style = await deps.styles.readStyle(req.plan.style.id);
   if (!style.ok) return style;
-  return prepareRender(req.plan, req.analysis, style.value);
+  const prepared = prepareRender(req.plan, req.analysis, style.value);
+  if (!prepared.ok) return prepared;
+  return ok({ ...prepared.value, captionDesign: style.value.captions ?? deps.captionDesign });
 }
 
 async function draw(
@@ -175,7 +183,8 @@ async function run(
   if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
-  const scene = await setUpScene(deps, { ...req, canvas: canvas.value }, prepared.value);
+  const sceneDeps = { ...deps, captionDesign: prepared.value.captionDesign };
+  const scene = await setUpScene(sceneDeps, { ...req, canvas: canvas.value }, prepared.value);
   const drawn = await draw(deps, req, { prepared: prepared.value, scene });
   if (!drawn.ok) return drawn;
   const renderMs = Math.max(0, deps.now() - startedAt);
