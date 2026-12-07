@@ -13,10 +13,10 @@ when it merges. Workers report status to the lead, not by editing this file.
 
 | Id    | Work                                                                                  | Owner                 | Branch              | Status      | Blocked on     |
 | ----- | ------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------- |
-| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                         | lead                  | `phase1/part2-lead` | in progress | —              |
-| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | worktree            | not started | L1–L4          |
-| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | worktree            | not started | L1–L4          |
-| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | worktree            | not started | L1–L4          |
+| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                         | lead                  | `phase1/part2-lead` | merged      | —              |
+| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | worktree            | in progress | —              |
+| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | worktree            | in progress | —              |
+| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | worktree            | in progress | —              |
 | W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | —                     | —                   | waiting     | W1, W2, W3     |
 | W5    | `tests/golden`: runner, approve, sync                                                 | —                     | —                   | waiting     | W4             |
 | D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                     | owner                 | —                   | open        | owner time     |
