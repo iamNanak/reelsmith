@@ -1,0 +1,74 @@
+import type { Size } from '../../src/domain/geometry.js';
+import type { RgbaFrame } from '../../src/ports/frame.port.js';
+import type { RgbaRegion, Surface } from '../../src/ports/surface.port.js';
+
+/** Plain-JS compositor with the Surface contract's maths (source-over, unpremultiplied in). */
+export interface FakeSurface extends Surface {
+  /** Pass names in call order, for pass-order tests. */
+  readonly calls: string[];
+}
+
+function blendPixel(target: Uint8Array, at: number, source: { data: Uint8Array; at: number }) {
+  const alpha = source.data[source.at + 3] ?? 0;
+  for (let c = 0; c < 3; c += 1) {
+    const src = source.data[source.at + c] ?? 0;
+    const dst = target[at + c] ?? 0;
+    target[at + c] = Math.round((src * alpha + dst * (255 - alpha)) / 255);
+  }
+}
+
+function checkFrame(frame: RgbaFrame, size: Size): void {
+  if (frame.width !== size.width || frame.height !== size.height) {
+    throw new Error(`frame is ${String(frame.width)}×${String(frame.height)}`);
+  }
+  if (frame.data.length !== size.width * size.height * 4) throw new Error('frame bytes');
+}
+
+function blendRegion(pixels: Uint8Array, layer: RgbaRegion, size: Size): void {
+  const { x, y, width, height } = layer.box;
+  if (x < 0 || y < 0 || x + width > size.width || y + height > size.height) {
+    throw new Error('layer region does not fit the surface');
+  }
+  if (layer.data.length !== width * height * 4) throw new Error('layer bytes');
+  for (let row = 0; row < height; row += 1) {
+    for (let col = 0; col < width; col += 1) {
+      const at = ((y + row) * size.width + x + col) * 4;
+      blendPixel(pixels, at, { data: layer.data, at: (row * width + col) * 4 });
+    }
+  }
+}
+
+export function createFakeSurface(size: Size): FakeSurface {
+  const pixels = new Uint8Array(size.width * size.height * 4);
+  const calls: string[] = [];
+  const full = { x: 0, y: 0, width: size.width, height: size.height };
+  return {
+    width: size.width,
+    height: size.height,
+    calls,
+    clear() {
+      calls.push('clear');
+      pixels.fill(0);
+      for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
+    },
+    drawFrame(frame) {
+      checkFrame(frame, size);
+      calls.push('frame');
+      pixels.set(frame.data);
+      for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
+    },
+    drawMasked(frame) {
+      checkFrame(frame, size);
+      calls.push('masked');
+      blendRegion(pixels, { box: full, data: frame.data }, size);
+    },
+    drawLayer(layer) {
+      calls.push('layer');
+      blendRegion(pixels, layer, size);
+    },
+    readInto(target) {
+      if (target.length !== pixels.length) throw new Error('target size mismatch');
+      target.set(pixels);
+    },
+  };
+}
