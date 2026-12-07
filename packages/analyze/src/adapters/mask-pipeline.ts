@@ -9,10 +9,14 @@ import type { Result } from '@reelsmith/schema';
 
 type Exit = Result<ProcessExit, ProcessError>;
 
+/** Starts an in-process middle stage (an ONNX model) that behaves like a helper process. */
+type StageStarter = (opts: { readonly signal: AbortSignal }) => RunningProcess;
+
 export interface PipelineSpec {
   readonly runner: ProcessRunner;
   readonly decode: Command;
-  readonly segment: Command;
+  /** A helper binary (Apple Vision), or an in-process stage (ONNX). */
+  readonly segment: Command | StageStarter;
   readonly encode: Command;
   readonly signal?: AbortSignal;
   /** Each stderr line of the helper (JSON events). */
@@ -41,11 +45,14 @@ export async function runMaskPipeline(spec: PipelineSpec): Promise<PipelineOutco
   spec.signal?.addEventListener('abort', relay, { once: true });
   const { runner } = spec;
   const decoder = runner.spawn(spec.decode, { signal: stop.signal });
-  const helper = runner.spawn(spec.segment, {
-    signal: stop.signal,
-    stdin: 'pipe',
-    ...(spec.onHelperLine ? { onStderrLine: spec.onHelperLine } : {}),
-  });
+  const helper =
+    typeof spec.segment === 'function'
+      ? spec.segment({ signal: stop.signal })
+      : runner.spawn(spec.segment, {
+          signal: stop.signal,
+          stdin: 'pipe',
+          ...(spec.onHelperLine ? { onStderrLine: spec.onHelperLine } : {}),
+        });
   const encoder = runner.spawn(spec.encode, { signal: stop.signal, stdin: 'pipe' });
   link(decoder, helper);
   link(helper, encoder);

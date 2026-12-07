@@ -1,15 +1,13 @@
 import {
   AnalysisSchema,
   ANALYSIS_VERSION,
-  engineError,
-  err,
   ok,
   type Analysis,
   type EngineError,
   type Result,
 } from '@reelsmith/schema';
 import { findDeadAir } from '../domain/gaps.js';
-import { analysisIdOf, buildMediaInfo, pickStillTimes } from '../domain/media-info.js';
+import { analysisIdOf, buildMediaInfo } from '../domain/media-info.js';
 import { suggestCuts } from '../domain/suggest-cuts.js';
 import { DEFAULT_SETTINGS, type AnalyzeDeps, type AnalyzeSettings } from './analyze-deps.js';
 import {
@@ -19,6 +17,7 @@ import {
   type LocatedModel,
   type SpeechResult,
 } from './speech-stage.js';
+import { visualStage, type Visuals } from './visual-stage.js';
 
 export type ProgressFn = (p: { stage: string; percent: number; note?: string }) => void;
 
@@ -39,7 +38,6 @@ export interface Analyzer {
   analyzeClip(req: AnalyzeRequest): Promise<Result<Analysis, EngineError>>;
 }
 
-const ABORTED = err(engineError('ABORTED', 'Analysis was cancelled.'));
 const NO_SPEECH: SpeechResult = {
   transcript: { language: 'und', model: 'none', words: [] },
   speech: [],
@@ -81,11 +79,16 @@ async function run(ctx: RunContext): Promise<Result<Analysis, EngineError>> {
   });
   const dir = `${req.workDir}/${id}`;
   const cached = await deps.store.load({ id, dir });
-  if (cached.ok && cached.value.media.path === req.path) {
+  if (cached.ok && isReusable(cached.value, ctx)) {
     progress('done', 100);
     return cached;
   }
   return analyseFresh({ ctx, media: media.value, models: models.value, id, dir });
+}
+
+/** A cached analysis is reused for the same path, unless it lacks a now-wired face track. */
+function isReusable(cached: Analysis, { deps, req }: RunContext): boolean {
+  return cached.media.path === req.path && (deps.faces === undefined || cached.faces !== undefined);
 }
 
 async function probeStage({
@@ -131,66 +134,23 @@ async function analyseFresh(input: FreshInput): Promise<Result<Analysis, EngineE
   if (!speech.ok) {
     return speech;
   }
-  const visuals = await visualStage(input);
+  const { req } = ctx;
+  const visuals = await visualStage({
+    deps: ctx.deps,
+    path: req.path,
+    media: input.media,
+    dir,
+    ...(req.onProgress ? { onProgress: req.onProgress } : {}),
+    ...(req.onWarning ? { onWarning: req.onWarning } : {}),
+    ...withSignal(req.signal),
+  });
   if (!visuals.ok) {
     return visuals;
   }
-  const analysis = assemble({ input, speech: speech.value, ...visuals.value });
+  const analysis = assemble({ input, speech: speech.value, visuals: visuals.value });
   const saved = await ctx.deps.store.save({ analysis, dir });
-  ctx.req.onProgress?.({ stage: 'done', percent: 100 });
+  req.onProgress?.({ stage: 'done', percent: 100 });
   return saved.ok ? ok(analysis) : saved;
-}
-
-interface Visuals {
-  readonly stills: Analysis['stills'];
-  readonly person: Analysis['masks']['person'];
-}
-
-/** Stills, then person masks. */
-async function visualStage(input: FreshInput): Promise<Result<Visuals, EngineError>> {
-  const { ctx, media, dir } = input;
-  const { deps, req } = ctx;
-  if (req.signal?.aborted === true) {
-    return ABORTED;
-  }
-  req.onProgress?.({ stage: 'stills', percent: 70 });
-  const stills = await deps.stills.extract({
-    input: req.path,
-    atMs: pickStillTimes(media.durationMs),
-    outDir: `${dir}/stills`,
-    ...withSignal(req.signal),
-  });
-  if (!stills.ok) {
-    return stills;
-  }
-  const person = await maskStage(input);
-  return person.ok ? ok({ stills: stills.value, person: person.value }) : person;
-}
-
-/** A mask failure becomes 'unavailable' plus a warning; only a cancel stops the analysis. */
-async function maskStage({
-  ctx,
-  media,
-  dir,
-}: FreshInput): Promise<Result<Visuals['person'], EngineError>> {
-  const { deps, req } = ctx;
-  req.onProgress?.({ stage: 'masks', percent: 80 });
-  const person = await deps.masker.mask({
-    input: req.path,
-    outDir: dir,
-    media,
-    ...withSignal(req.signal),
-  });
-  if (person.ok || person.error.code === 'ABORTED') {
-    return person;
-  }
-  req.onWarning?.(person.error);
-  req.onProgress?.({
-    stage: 'masks',
-    percent: 90,
-    note: `Person masks unavailable (${person.error.code}): ${person.error.message}`,
-  });
-  return ok('unavailable');
 }
 
 async function runSpeech({
@@ -229,12 +189,11 @@ async function runSpeech({
 interface AssembleInput {
   readonly input: FreshInput;
   readonly speech: SpeechResult;
-  readonly stills: Analysis['stills'];
-  readonly person: Analysis['masks']['person'];
+  readonly visuals: Visuals;
 }
 
 /** A schema failure here is a bug in analyze, so it throws instead of returning an error. */
-function assemble({ input, speech, stills, person }: AssembleInput): Analysis {
+function assemble({ input, speech, visuals }: AssembleInput): Analysis {
   const { media } = input;
   const { words } = speech.transcript;
   const durationMs = media.durationMs;
@@ -250,7 +209,8 @@ function assemble({ input, speech, stills, person }: AssembleInput): Analysis {
     transcript: speech.transcript,
     speech: voice,
     suggestedCuts: suggestCuts({ words, deadAir, durationMs }),
-    stills,
-    masks: { person },
+    stills: visuals.stills,
+    masks: { person: visuals.person },
+    ...(visuals.faces === undefined ? {} : { faces: visuals.faces }),
   });
 }

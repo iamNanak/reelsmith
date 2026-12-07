@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { ProcessError, ProcessRunner, WorkFs } from '@reelsmith/platform';
+import type { ProcessRunner, WorkFs } from '@reelsmith/platform';
 import {
   engineError,
   err,
@@ -9,17 +9,12 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { classifyHelperFailure } from '../domain/helper-failure.js';
-import { checkMask, helperFramesDone, parseMaskFacts } from '../domain/mask-check.js';
-import { countFramesArgs, MASK_FILE, maskArgs } from '../domain/mask-commands.js';
-import {
-  expectedMaskFrames,
-  hasRoomForMask,
-  maskGeometry,
-  type MaskSize,
-} from '../domain/mask-geometry.js';
+import { helperFramesDone } from '../domain/mask-check.js';
+import { MASK_FILE, maskArgs } from '../domain/mask-commands.js';
+import { expectedMaskFrames, maskGeometry, type MaskSize } from '../domain/mask-geometry.js';
 import type { Masker, MaskRequest } from '../ports/support.port.js';
 import { runMaskPipeline, type PipelineOutcome } from './mask-pipeline.js';
-import { FFMPEG_INSTALL, toolError } from './tool-error.js';
+import { checkMaskRoom, ffmpegFailure, ownFailure, verifyMaskFile } from './mask-verify.js';
 
 export interface AppleVisionMaskerDeps {
   readonly runner: ProcessRunner;
@@ -56,7 +51,12 @@ async function maskClip(
   const job: MaskJob = { deps, req, size: maskGeometry(req.media), frameRate };
   const output = join(req.outDir, MASK_FILE);
   await deps.fs.ensureDir(req.outDir);
-  const room = await checkRoom(job);
+  const room = await checkMaskRoom({
+    fs: deps.fs,
+    outDir: req.outDir,
+    size: job.size,
+    durationMs: req.media.durationMs,
+  });
   if (!room.ok) return room;
   const made = await writeMask({ ...job, output });
   if (!made.ok) {
@@ -71,20 +71,6 @@ interface MaskJob {
   readonly req: MaskRequest;
   readonly size: MaskSize;
   readonly frameRate: FrameRate;
-}
-
-async function checkRoom({ deps, req, size }: MaskJob): Promise<Result<void, EngineError>> {
-  const freeBytes = await deps.fs.freeBytes(req.outDir);
-  if (hasRoomForMask({ geometry: size, durationMs: req.media.durationMs, freeBytes })) {
-    return ok(undefined);
-  }
-  return err(
-    engineError(
-      'DISK_FULL',
-      'Not enough free disk space for the person mask.',
-      'Free some disk space and analyse the clip again.',
-    ),
-  );
 }
 
 async function writeMask(job: MaskJob & { output: string }): Promise<Result<void, EngineError>> {
@@ -104,63 +90,23 @@ async function writeMask(job: MaskJob & { output: string }): Promise<Result<void
   });
   const failure = pipelineFailure(outcome, deps.helper);
   if (failure !== undefined) return err(failure);
-  return verifyMask({ ...job, expectedFrames: Math.min(masked ?? frames, frames) });
+  return verifyMaskFile({
+    runner: deps.runner,
+    ffprobe: deps.ffprobe,
+    output,
+    size,
+    expectedFrames: Math.min(masked ?? frames, frames),
+    ...(req.signal ? { signal: req.signal } : {}),
+  });
 }
 
 /** The most telling failure: cancel, then the helper, then decode, then encode. */
 function pipelineFailure(outcome: PipelineOutcome, helper: string): EngineError | undefined {
   if (outcome.cancelled) return engineError('ABORTED', 'Analysis was cancelled.');
-  const own = (exit: PipelineOutcome['decode']): ProcessError | undefined =>
-    exit.ok || exit.error.kind === 'aborted' ? undefined : exit.error;
-  const helperError = own(outcome.segment);
+  const helperError = ownFailure(outcome.segment);
   if (helperError !== undefined) return classifyHelperFailure(helperError, helper);
-  const ffmpegError = own(outcome.decode) ?? own(outcome.encode);
-  if (ffmpegError !== undefined) {
-    return toolError(ffmpegError, {
-      tool: 'ffmpeg',
-      install: FFMPEG_INSTALL,
-      exitCode: 'MASK_FAILED',
-      exitMessage: 'ffmpeg failed while making the person mask.',
-    });
-  }
+  const ffmpegError = ffmpegFailure(outcome);
+  if (ffmpegError !== undefined) return ffmpegError;
   const anyFailed = !outcome.decode.ok || !outcome.segment.ok || !outcome.encode.ok;
   return anyFailed ? engineError('MASK_FAILED', 'The person-mask pipeline stopped.') : undefined;
-}
-
-/**
- * Decodes the written mask and checks its size and frame count: one mask per video frame on the
- * grid (what the helper reports it masked, capped at the durationMs grid count), ±1.
- */
-async function verifyMask(
-  job: MaskJob & { output: string; expectedFrames: number },
-): Promise<Result<void, EngineError>> {
-  const { deps, req, size, output, expectedFrames } = job;
-  const run = await deps.runner.run(
-    { file: deps.ffprobe, args: countFramesArgs(output) },
-    req.signal ? { signal: req.signal } : {},
-  );
-  if (!run.ok) {
-    return err(
-      toolError(run.error, {
-        tool: 'ffprobe',
-        install: FFMPEG_INSTALL,
-        exitCode: 'MASK_FAILED',
-        exitMessage: 'ffprobe could not read the person mask.',
-      }),
-    );
-  }
-  const facts = parseMaskFacts(parseJson(new TextDecoder().decode(run.value.stdout)));
-  return checkMask({
-    facts,
-    expectedFrames,
-    size,
-  });
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }

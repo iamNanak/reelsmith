@@ -1,7 +1,7 @@
 /** A model file analyze can use. Sizes and hashes were checked on download (Dec 7, 2026). */
 export interface ModelEntry {
   readonly id: string;
-  readonly kind: 'whisper' | 'vad';
+  readonly kind: 'whisper' | 'vad' | 'segmentation' | 'face';
   readonly file: string;
   readonly sizeBytes: number;
   readonly sha256: string;
@@ -15,6 +15,15 @@ export interface ModelEntry {
 
 const WHISPER_BASE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 const VAD_BASE = 'https://huggingface.co/ggml-org/whisper-vad/resolve/main';
+/** ONNX conversions of Google's MediaPipe models, pinned to a commit so the hash never drifts. */
+const SELFIE_BASE =
+  'https://huggingface.co/onnx-community/mediapipe_selfie_segmentation/resolve/be49485c8e027524be38591817fc5cd31bd9d00e';
+const FACE_BASE =
+  'https://huggingface.co/unity/inference-engine-blaze-face/resolve/6b3dcfdd87c36a157477329821bab552eddc8f79';
+
+/** Catalog ids of the ONNX models (person masks and face track on every OS). */
+export const SELFIE_SEGMENTATION_MODEL = 'mediapipe-selfie-segmentation';
+export const FACE_DETECTION_MODEL = 'blazeface-short-range';
 
 /** Official ggml conversions (MIT). Hashes match the Hugging Face LFS sha256. */
 export const MODEL_CATALOG: readonly ModelEntry[] = [
@@ -66,6 +75,24 @@ export const MODEL_CATALOG: readonly ModelEntry[] = [
     sha256: '29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf',
     url: `${VAD_BASE}/ggml-silero-v5.1.2.bin`,
     license: 'MIT',
+  },
+  {
+    id: SELFIE_SEGMENTATION_MODEL,
+    kind: 'segmentation',
+    file: 'mediapipe-selfie-segmentation.onnx',
+    sizeBytes: 462_352,
+    sha256: '3241ac4ad8aa35bdaf33946776db29f7c283a413aa0b0dacb9483594b4531aad',
+    url: `${SELFIE_BASE}/onnx/model.onnx`,
+    license: 'Apache-2.0',
+  },
+  {
+    id: FACE_DETECTION_MODEL,
+    kind: 'face',
+    file: 'blazeface-short-range.onnx',
+    sizeBytes: 418_465,
+    sha256: '587fa34c93de9a523e691669d2405671d67faad86e595e9a63c6d3db401f18f4',
+    url: `${FACE_BASE}/models/blaze_face_short_range.onnx`,
+    license: 'Apache-2.0',
   },
 ];
 

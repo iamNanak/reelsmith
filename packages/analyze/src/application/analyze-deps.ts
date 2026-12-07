@@ -1,3 +1,4 @@
+import type { FaceTracker } from '../ports/face.port.js';
 import type { ModelStore } from '../ports/model-store.port.js';
 import type {
   AudioExtractor,
@@ -17,6 +18,8 @@ export interface AnalyzeDeps {
   readonly vad: VoiceActivityDetector;
   readonly stills: StillExtractor;
   readonly masker: Masker;
+  /** Face track for camera moves (Phase 2). Left out: the analysis has no `faces` field. */
+  readonly faces?: FaceTracker;
   readonly models: ModelStore;
   readonly store: AnalysisStore;
   readonly clock: Clock;
