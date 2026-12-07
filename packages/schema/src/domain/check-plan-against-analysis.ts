@@ -3,6 +3,8 @@ import { checkCaptionWords } from './analysis-check-captions.js';
 import { checkPlanExtras } from './analysis-check-extras.js';
 import { checkCutsAgainstWords } from './analysis-check-cuts.js';
 import { checkCutRanges } from './analysis-check-ranges.js';
+import { checkCaptionReplace } from './analysis-check-replace.js';
+import { buildTimeline } from './build-timeline.js';
 import { mergeCutRanges } from './cut-spans.js';
 import type { EditPlan } from './edit-plan.js';
 import type { PlanIssue } from './issues.js';
@@ -29,8 +31,14 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
     ...checkCutRanges({ cuts, durationMs: media.durationMs }),
     ...checkCutsAgainstWords({ cuts, spans, words }),
     ...checkCaptionWords({ captions, spans, media, words }),
+    ...checkCaptionReplace({ captions, kept: keptWords(plan, analysis) }),
     ...checkPlanExtras({ plan, durationMs: media.durationMs, spans, words }),
   ];
+}
+
+function keptWords(plan: EditPlan, analysis: Analysis) {
+  const { words } = analysis.transcript;
+  return buildTimeline(plan, analysis).words.flatMap((word) => words[word.i] ?? []);
 }
 
 const RERUN_HINT = 'Run analyze again on this clip and use the new analysisId in the plan.';

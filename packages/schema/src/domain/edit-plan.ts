@@ -28,7 +28,7 @@ export const EditPlanSchema = z.strictObject({
   source: SourceSchema,
   canvases: z.array(CanvasSchema).min(1),
   cuts: z.array(CutSchema).default([]),
-  captions: CaptionsSchema.default({ enabled: true, emphasis: [], overrides: [] }),
+  captions: CaptionsSchema.default({ enabled: true, emphasis: [], overrides: [], replace: [] }),
   style: StyleSchema,
   audio: AudioPlanSchema.default({}),
   /** Phase 2, optional: data visuals, camera moves and a colour look. See decision 0007. */

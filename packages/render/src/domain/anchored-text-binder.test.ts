@@ -12,8 +12,19 @@ const CONFIG = {
 } as const;
 
 function bind(slots: unknown) {
-  const { timeline, analysis } = example;
-  return bindAnchoredText({ slots, timeline, analysis }, CONFIG);
+  const { timeline, analysis, plan } = example;
+  const captionOverrides = plan.captions.overrides;
+  return bindAnchoredText({ slots, timeline, analysis, captionOverrides }, CONFIG);
+}
+
+/** Binds one featured entry against the example plan with a caption dictionary. */
+function bindReplaced(anchor: { startWord: number; endWord: number }) {
+  const replace = [{ from: 'a store', to: 'Wiki Club' }];
+  const plan = { ...example.plan, captions: { ...example.plan.captions, replace } };
+  const timeline = buildTimeline(plan, example.analysis);
+  const slots = { featured: [{ id: 'f-1', anchor }] };
+  const input = { slots, timeline, analysis: example.analysis, captionOverrides: [] };
+  return bindAnchoredText(input, CONFIG).cues[0]?.texts.hero;
 }
 
 describe('bindAnchoredText on docs/examples/billboard-plan.json', () => {
@@ -46,6 +57,15 @@ describe('bindAnchoredText on docs/examples/billboard-plan.json', () => {
   it('uses the spoken words, not the caption override (word 11 is captioned "100")', () => {
     const bound = bind({ featured: [{ id: 'f-100', anchor: { startWord: 10, endWord: 12 } }] });
     expect(bound.cues[0]?.texts).toEqual({ hero: 'first hundred orders' });
+  });
+
+  it('uses the caption dictionary text, without its punctuation (store. → Wiki Club)', () => {
+    expect(bindReplaced({ startWord: 5, endWord: 7 })).toBe('running Wiki Club');
+  });
+
+  it('shows a replaced span once when the anchor starts or ends inside it', () => {
+    expect(bindReplaced({ startWord: 7, endWord: 7 })).toBe('Wiki Club');
+    expect(bindReplaced({ startWord: 4, endWord: 6 })).toBe('about running Wiki Club');
   });
 
   it('uses `text` when the plan sets it', () => {
@@ -105,7 +125,12 @@ describe('bindAnchoredText on docs/examples/billboard-plan.json', () => {
     };
     const timeline = buildTimeline(allCut, example.analysis);
     const bound = bindAnchoredText(
-      { slots: example.plan.style.slots, timeline, analysis: example.analysis },
+      {
+        slots: example.plan.style.slots,
+        timeline,
+        analysis: example.analysis,
+        captionOverrides: [],
+      },
       CONFIG,
     );
     expect(bound.cues).toEqual([]);

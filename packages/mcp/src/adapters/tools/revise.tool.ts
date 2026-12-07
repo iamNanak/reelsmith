@@ -9,7 +9,7 @@ import { textResult } from './tool-kit.js';
 const REVISE_DESCRIPTION = `Change a saved plan with edit commands, as one undoable step. Translate the user's words into commands ("drop the part about my cat" → add_cut; "make it warmer" → set_grade) and pass the planId to change.
 Ops and their fields:
 - cuts: add_cut { cut: { id, range: { startMs, endMs } (source ms), reason: "dead-air" | "filler" | "retake" | "manual" } }, remove_cut { id }, retime_cut { id, range }
-- captions: set_captions_enabled { enabled }, set_caption_emphasis { word, emphasized }, set_caption_override { word, text }, clear_caption_override { word }
+- captions: set_captions_enabled { enabled }, set_caption_emphasis { word, emphasized }, set_caption_override { word, text }, clear_caption_override { word }, set_caption_replace { from, to } (a dictionary fix applied everywhere the words are spoken, e.g. a misheard name: from "Wicked Club" to "Wiki Club"; also fixes featured text), clear_caption_replace { from }
 - style: swap_style { id, slots? }, set_style_slot { slot, value }, clear_style_slot { slot }
 - visuals: add_visual { visual }, remove_visual { id }, update_visual { id, changes }
 - camera: add_camera_move { move: { id, range, kind?, target?, scale? } }, remove_camera_move { id }

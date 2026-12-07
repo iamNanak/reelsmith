@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsedAnalysis, parsedPlan } from '../../test/fixtures.js';
 import { buildTimeline, resolveAnchor, toOutputMs } from './build-timeline.js';
 import type { Cut } from './cut.js';
+import type { EditPlanInput } from './edit-plan.js';
 
 function cut(startMs: number, endMs: number): Cut {
   return { id: `c-${String(startMs)}`, range: { startMs, endMs }, reason: 'manual' };
@@ -100,6 +101,48 @@ describe('buildTimeline words', () => {
     expect(byIndex.get(9)?.emphasis).toBe(true);
     expect(byIndex.get(8)?.emphasis).toBe(false);
     expect(byIndex.get(0)?.text).toBe('So');
+  });
+});
+
+describe('buildTimeline caption dictionary', () => {
+  function timelineWith(captions: EditPlanInput['captions']) {
+    return buildTimeline(parsedPlan({ captions }), parsedAnalysis());
+  }
+
+  it('shows the replacement on the first word and joins the rest to it', () => {
+    const timeline = timelineWith({
+      emphasis: [7],
+      replace: [{ from: 'show you', to: 'Show-you' }],
+    });
+    const byIndex = new Map(timeline.words.map((w) => [w.i, w]));
+    expect(byIndex.get(6)).toMatchObject({ text: 'Show-you', emphasis: true });
+    expect(byIndex.get(6)?.joinedTo).toBeUndefined();
+    expect(byIndex.get(7)).toMatchObject({ text: 'you', joinedTo: 6 });
+    expect(byIndex.get(7)?.output).toEqual({ startMs: 2350, endMs: 2500 });
+    expect(timeline.words).toHaveLength(9);
+  });
+
+  it('does not match across a cut word', () => {
+    const timeline = timelineWith({ replace: [{ from: 'today um I', to: 'today I' }] });
+    expect(timeline.words.map((w) => w.text)).toEqual(
+      buildTimeline(parsedPlan(), parsedAnalysis()).words.map((w) => w.text),
+    );
+  });
+
+  it('lets a per-word override on any word of the span win', () => {
+    const timeline = timelineWith({
+      overrides: [{ word: 9, text: 'BIG' }],
+      replace: [{ from: 'something big', to: 'a surprise' }],
+    });
+    expect(timeline.words.slice(-2).map((w) => [w.text, w.joinedTo])).toEqual([
+      ['something', undefined],
+      ['BIG', undefined],
+    ]);
+  });
+
+  it('leaves the timeline unchanged without rules (old plans)', () => {
+    const plain = buildTimeline(parsedPlan(), parsedAnalysis());
+    expect(plain.words.every((w) => !('joinedTo' in w))).toBe(true);
   });
 });
 

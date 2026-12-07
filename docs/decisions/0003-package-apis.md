@@ -348,7 +348,7 @@ interface EditCommand {
 type EditStep = (plan: EditPlan) => Result<EditCommand, PlanIssue[]>;
 // Factories (plan, options) → Result<EditCommand, PlanIssue[]>, addressed by id:
 //   addCut removeCut retimeCut · setCaptionsEnabled setCaptionEmphasis setCaptionOverride
-//   clearCaptionOverride · swapStyle setStyleSlot clearStyleSlot · addVisual removeVisual
+//   clearCaptionOverride setCaptionReplace clearCaptionReplace (by `from`) · swapStyle setStyleSlot clearStyleSlot · addVisual removeVisual
 //   updateVisual · addCameraMove removeCameraMove · setMusic clearMusic addSfx removeSfx ·
 //   setGrade clearGrade setCanvases
 buildComposite(plan, edit: CompositeEdit): Result<EditCommand, PlanIssue[]>  // several commands, one undo step
@@ -401,7 +401,8 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   `<home>/.work/styles/<profileId>.json`; long runs return a jobId.
 - `revise`: planId + 1–30 commands `{ op, … }` → a new planId as one undo step. Ops: `add_cut`,
   `remove_cut`, `retime_cut`, `set_captions_enabled`, `set_caption_emphasis`,
-  `set_caption_override`, `clear_caption_override`, `swap_style`, `set_style_slot`,
+  `set_caption_override`, `clear_caption_override`, `set_caption_replace`,
+  `clear_caption_replace`, `swap_style`, `set_style_slot`,
   `clear_style_slot`, `add_visual`, `remove_visual`, `update_visual`, `add_camera_move`,
   `remove_camera_move`, `set_music`, `clear_music`, `add_sfx`, `remove_sfx`, `set_grade`,
   `clear_grade`, `set_canvases`. `undo` / `redo` take a planId; the history is kept on disk in

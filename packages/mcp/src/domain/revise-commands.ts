@@ -35,6 +35,12 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   word.extend({ op: z.literal('set_caption_emphasis'), emphasized: z.boolean() }),
   word.extend({ op: z.literal('set_caption_override'), text: z.string().min(1) }),
   word.extend({ op: z.literal('clear_caption_override') }),
+  z.object({
+    op: z.literal('set_caption_replace'),
+    from: z.string().min(1),
+    to: z.string().min(1),
+  }),
+  z.object({ op: z.literal('clear_caption_replace'), from: z.string().min(1) }),
   id.extend({
     op: z.literal('swap_style'),
     slots: z.record(z.string(), z.unknown()).optional(),
@@ -91,6 +97,8 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
   set_caption_override: (c) => (plan) =>
     edit.setCaptionOverride(plan, { word: c.word, text: c.text }),
   clear_caption_override: (c) => (plan) => edit.clearCaptionOverride(plan, { word: c.word }),
+  set_caption_replace: (c) => (plan) => edit.setCaptionReplace(plan, { from: c.from, to: c.to }),
+  clear_caption_replace: (c) => (plan) => edit.clearCaptionReplace(plan, { from: c.from }),
   swap_style: (c) => (plan) =>
     edit.swapStyle(plan, c.slots === undefined ? { id: c.id } : { id: c.id, slots: c.slots }),
   set_style_slot: (c) => (plan) => edit.setStyleSlot(plan, { slot: c.slot, value: c.value }),

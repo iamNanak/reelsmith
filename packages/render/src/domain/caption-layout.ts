@@ -150,7 +150,7 @@ function splitWarning(words: readonly number[]): PlanIssue {
     code: 'CAPTION_WORD_SPLIT',
     path: 'captions',
     message: `Caption word(s) ${words.join(', ')} are too long for one line even at the smallest size, so they wrap mid-word.`,
-    hint: 'Add a caption override with a shorter spelling, or cut the word.',
+    hint: 'Add a caption override (or a `captions.replace` entry) with a shorter spelling, or cut the word.',
   };
 }
 

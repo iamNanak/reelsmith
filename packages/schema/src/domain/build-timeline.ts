@@ -1,5 +1,6 @@
 import type { Analysis, TranscriptWord } from './analysis.js';
 import type { WordAnchor } from './anchor.js';
+import { applyReplacements } from './caption-replace.js';
 import { mergeCutRanges } from './cut-spans.js';
 import type { EditPlan } from './edit-plan.js';
 import type { TimeRange } from './time.js';
@@ -35,13 +36,15 @@ function shift(segment: TimelineSegment, sourceMs: number): number {
   return segment.outputStartMs + sourceMs - segment.sourceStartMs;
 }
 
-function keptWords(
-  plan: EditPlan,
+interface KeptWord {
+  readonly word: TranscriptWord;
+  readonly output: TimeRange;
+}
+
+function keptOnly(
   words: readonly TranscriptWord[],
   segments: readonly TimelineSegment[],
-): TimelineWord[] {
-  const overrides = new Map(plan.captions.overrides.map((o) => [o.word, o.text]));
-  const emphasis = new Set(plan.captions.emphasis);
+): KeptWord[] {
   return words.flatMap((word) => {
     const segment = findSegment(segments, word.range);
     if (segment === undefined) return [];
@@ -49,8 +52,46 @@ function keptWords(
       startMs: shift(segment, word.range.startMs),
       endMs: shift(segment, word.range.endMs),
     };
-    const text = overrides.get(word.i) ?? word.text;
-    return [{ i: word.i, text, emphasis: emphasis.has(word.i), source: { ...word.range }, output }];
+    return [{ word, output }];
+  });
+}
+
+/** Per word index: the dictionary text of a span's first word, and the head of joined words. */
+function dictionary(captions: EditPlan['captions'], kept: readonly KeptWord[]) {
+  const spans = applyReplacements({
+    words: kept.map(({ word }) => word),
+    rules: captions.replace,
+    overridden: new Set(captions.overrides.map((o) => o.word)),
+  });
+  const heads = new Map(spans.map((span) => [span.words[0] ?? -1, span]));
+  const joined = new Map(
+    spans.flatMap((span) => span.words.slice(1).map((i) => [i, span.words[0] ?? i] as const)),
+  );
+  return { heads, joined };
+}
+
+function keptWords(
+  plan: EditPlan,
+  words: readonly TranscriptWord[],
+  segments: readonly TimelineSegment[],
+): TimelineWord[] {
+  const kept = keptOnly(words, segments);
+  const overrides = new Map(plan.captions.overrides.map((o) => [o.word, o.text]));
+  const emphasis = new Set(plan.captions.emphasis);
+  const { heads, joined } = dictionary(plan.captions, kept);
+  return kept.map(({ word, output }) => {
+    const head = heads.get(word.i);
+    const text = overrides.get(word.i) ?? head?.text ?? word.text;
+    const emphasized = (head?.words ?? [word.i]).some((i) => emphasis.has(i));
+    const timelineWord = {
+      i: word.i,
+      text,
+      emphasis: emphasized,
+      source: { ...word.range },
+      output,
+    };
+    const joinedTo = joined.get(word.i);
+    return joinedTo === undefined ? timelineWord : { ...timelineWord, joinedTo };
   });
 }
 

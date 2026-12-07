@@ -58,7 +58,10 @@ Rules:
    the thumbnail.
 2. **A number beats an adjective.** "2X" says more than "FASTER". Write numbers as digits in
    `text` ("hundred" → `100`, "two times" → `2X`) and add the same override to
-   `captions.overrides` so the caption matches.
+   `captions.overrides` so the caption matches. Use a per-word override here, not
+   `captions.replace`: a dictionary rule changes every place the words are spoken, and "two" or
+   "hundred" usually also appear where digits would read wrong. Misheard names and brands are
+   the opposite: fix them once in `captions.replace` (see the table below).
 3. **If the speaker gives a comment keyword, it is always the last cue,** shown exactly as they
    want it typed. This is the single most useful Mural cue for creators.
 4. **Spacing:** about one cue every 4–6 seconds of the finished reel. Never two cues within 1.5 s.
@@ -193,14 +196,14 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 
 ## 8. Pitfalls and fixes
 
-| What you see                                         | Fix                                                                |
-| ---------------------------------------------------- | ------------------------------------------------------------------ |
-| The head hides the middle of the big word            | Use a shorter word (7 letters or fewer); never a long phrase       |
-| The first frame has no big word                      | Anchor the hook cue from the first spoken word                     |
-| Lime word on a bright green or yellow background     | Move that cue to another moment or another word                    |
-| `CUE_TEXT_OVERFLOW`                                  | Shorten `text`                                                     |
-| `CUE_PLACEMENT_NO_FACE`                              | Analyse again with face tracking, or check every cue frame closely |
-| A name or brand is misheard ("Wicked Club")          | Fix the spelling everywhere it appears, captions and big word      |
-| `CUT_SPLITS_WORD`                                    | Move the cut edge to the word's start or end                       |
-| `CUT_TOO_TIGHT` on a clip with no gaps between words | Keep the cut on the word edges and ask the user to listen there    |
-| The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                            |
+| What you see                                         | Fix                                                                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The head hides the middle of the big word            | Use a shorter word (7 letters or fewer); never a long phrase                                                |
+| The first frame has no big word                      | Anchor the hook cue from the first spoken word                                                              |
+| Lime word on a bright green or yellow background     | Move that cue to another moment or another word                                                             |
+| `CUE_TEXT_OVERFLOW`                                  | Shorten `text`                                                                                              |
+| `CUE_PLACEMENT_NO_FACE`                              | Analyse again with face tracking, or check every cue frame closely                                          |
+| A name or brand is misheard ("Wicked Club")          | Add `captions.replace: [{ from: "Wicked Club", to: "Wiki Club" }]`: it fixes every caption and the big word |
+| `CUT_SPLITS_WORD`                                    | Move the cut edge to the word's start or end                                                                |
+| `CUT_TOO_TIGHT` on a clip with no gaps between words | Keep the cut on the word edges and ask the user to listen there                                             |
+| The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                                                                     |

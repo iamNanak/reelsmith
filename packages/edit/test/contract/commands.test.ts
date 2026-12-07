@@ -41,6 +41,14 @@ const CASES: Record<string, EditCommandSubject> = {
     step: (p) => edit.setCaptionOverride(p, { word: 11, text: 'hundred' }),
   },
   clearCaptionOverride: { plan: richPlan, step: (p) => edit.clearCaptionOverride(p, { word: 11 }) },
+  setCaptionReplace: {
+    plan: barePlan,
+    step: (p) => edit.setCaptionReplace(p, { from: 'Wicked Club', to: 'Wiki Club' }),
+  },
+  clearCaptionReplace: {
+    plan: richPlan,
+    step: (p) => edit.clearCaptionReplace(p, { from: 'WORD3 word4.' }),
+  },
   swapStyle: { plan: richPlan, step: (p) => edit.swapStyle(p, { id: 'layercut', slots: {} }) },
   setStyleSlot: {
     plan: barePlan,

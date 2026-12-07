@@ -55,11 +55,34 @@ function groupWords(words: readonly TimelineWord[]): Group[] {
   return groups;
 }
 
-function toUnit(group: Group, nextStartMs: number | undefined): CaptionUnit {
+/** Word indexes joined to a span's first word by a `captions.replace` rule. */
+type Joined = ReadonlyMap<number, readonly number[]>;
+
+/**
+ * A word joined to the span before it (`joinedTo`) adds no text: it only stretches that span's
+ * timing, so "3D-printed" stays one word. A joined word whose span start is missing shows alone.
+ */
+function foldJoined(words: readonly TimelineWord[]): { words: TimelineWord[]; joined: Joined } {
+  const folded: TimelineWord[] = [];
+  const joined = new Map<number, number[]>();
+  for (const word of words) {
+    const head = folded.at(-1);
+    if (word.joinedTo === undefined || head?.i !== word.joinedTo) {
+      folded.push(word);
+      continue;
+    }
+    const output = { startMs: head.output.startMs, endMs: word.output.endMs };
+    folded[folded.length - 1] = { ...head, output };
+    joined.set(head.i, [...(joined.get(head.i) ?? []), word.i]);
+  }
+  return { words: folded, joined };
+}
+
+function toUnit(group: Group, nextStartMs: number | undefined, joined: Joined): CaptionUnit {
   const { startMs, endMs } = span(group);
   const continues = nextStartMs !== undefined && closeTo(endMs, nextStartMs);
   return {
-    words: group.map((word) => word.i),
+    words: group.flatMap((word) => [word.i, ...(joined.get(word.i) ?? [])]),
     text: group.map((word) => word.text).join(' '),
     emphasis: group.some((word) => word.emphasis),
     startMs,
@@ -70,9 +93,10 @@ function toUnit(group: Group, nextStartMs: number | undefined): CaptionUnit {
 
 /** Turns the kept timeline words into highlight units, in order. */
 export function buildCaptionUnits(words: readonly TimelineWord[]): CaptionUnit[] {
-  const groups = groupWords(words);
+  const folded = foldJoined(words);
+  const groups = groupWords(folded.words);
   return groups.map((group, index) => {
     const next = groups[index + 1];
-    return toUnit(group, next === undefined ? undefined : span(next).startMs);
+    return toUnit(group, next === undefined ? undefined : span(next).startMs, folded.joined);
   });
 }

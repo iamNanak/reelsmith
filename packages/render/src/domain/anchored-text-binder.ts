@@ -4,6 +4,7 @@ import {
   ok,
   resolveAnchor,
   type PlanIssue,
+  type TimelineWord,
   type WordAnchor,
 } from '@reelsmith/schema';
 import type { BindInput, BindResult, BinderConfig, BoundCue, SlotBinder } from './binder.js';
@@ -57,12 +58,30 @@ function readEntries(input: BindInput, slot: string): { entries: Entry[]; issues
 /** Clause punctuation at word edges ("store." → "store"); apostrophes inside stay. */
 const EDGE_PUNCTUATION = /^[.,!?;:…"'“”‘’()[\]।॥-]+|[.,!?;:…"'“”‘’()[\]।॥-]+$/gu;
 
-/** The spoken (transcript) text of the kept words: caption overrides do not apply here. */
+/**
+ * What one kept word says in featured text: the transcript word, with `captions.replace` fixes
+ * (held by the timeline text) but without per-word overrides (often digits, e.g. "100").
+ */
+function spokenWord(input: BindInput, word: TimelineWord): string {
+  const overridden = input.captionOverrides.some((override) => override.word === word.i);
+  const spoken = overridden ? input.analysis.transcript.words[word.i]?.text : undefined;
+  return spoken ?? word.text;
+}
+
+/**
+ * The spoken text of the kept words in the anchor. A word joined to a replaced span adds
+ * nothing; when the anchor starts inside a span, the span's text shows once.
+ */
 function spokenText(input: BindInput, anchor: WordAnchor): string {
-  const kept = input.timeline.words.filter(
-    (word) => word.i >= anchor.startWord && word.i <= anchor.endWord,
-  );
-  const spoken = kept.map((word) => input.analysis.transcript.words[word.i]?.text ?? word.text);
+  const { words } = input.timeline;
+  const inside = words.filter((word) => word.i >= anchor.startWord && word.i <= anchor.endWord);
+  const shown = inside.flatMap((word, index) => {
+    if (word.joinedTo === undefined) return [word];
+    if (index > 0) return [];
+    const head = words.find((candidate) => candidate.i === word.joinedTo);
+    return head === undefined ? [word] : [head];
+  });
+  const spoken = shown.map((word) => spokenWord(input, word));
   return spoken.map((text) => text.replace(EDGE_PUNCTUATION, '')).join(' ');
 }
 

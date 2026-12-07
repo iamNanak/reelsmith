@@ -1,3 +1,4 @@
+import { replaceRuleKey } from './caption-replace.js';
 import type { EditPlan } from './edit-plan.js';
 import type { PlanIssue } from './issues.js';
 import { idOwners } from './plan-id-owners.js';
@@ -77,6 +78,15 @@ function checkOverrides(overrides: EditPlan['captions']['overrides']): PlanIssue
   );
 }
 
+function checkReplace(replace: EditPlan['captions']['replace']): PlanIssue[] {
+  return findRepeats(replace, (rule) => replaceRuleKey(rule.from)).map((i) =>
+    error('DUPLICATE_REPLACE', `captions.replace[${String(i)}].from`, {
+      message: `"${replace[i]?.from ?? ''}" already has a caption dictionary rule (case and punctuation are ignored)`,
+      hint: 'Keep one rule per phrase; remove the duplicate or change its `to`.',
+    }),
+  );
+}
+
 /** Rules about the plan's own shape that zod cannot express per field. All are errors. */
 export function checkPlanShape(plan: EditPlan): PlanIssue[] {
   return [
@@ -84,6 +94,7 @@ export function checkPlanShape(plan: EditPlan): PlanIssue[] {
     ...checkCutOrder(plan.cuts),
     ...checkIds(plan),
     ...checkOverrides(plan.captions.overrides),
+    ...checkReplace(plan.captions.replace),
     ...checkCameraOrder(plan.camera),
   ];
 }

@@ -121,6 +121,22 @@ async function writeOutput(
   await run(ffmpegPath, args, out.signal === undefined ? {} : { signal: out.signal });
 }
 
+type CaptionEvent = RenderReport['captionEvents'][number];
+
+/** One event per shown word; a word joined to a `captions.replace` span stretches that span. */
+function captionEvents(words: ReturnType<typeof buildTimeline>['words']): CaptionEvent[] {
+  const events: CaptionEvent[] = [];
+  for (const word of words) {
+    const last = events.at(-1);
+    if (word.joinedTo !== undefined && last?.word === word.joinedTo) {
+      events[events.length - 1] = { ...last, endMs: word.output.endMs };
+    } else {
+      events.push({ word: word.i, text: word.text, ...word.output });
+    }
+  }
+  return events;
+}
+
 function reportFor(req: RenderRequest, timeline: ReturnType<typeof buildTimeline>): RenderReport {
   return {
     version: 1,
@@ -128,12 +144,7 @@ function reportFor(req: RenderRequest, timeline: ReturnType<typeof buildTimeline
     durationMs: timeline.durationMs,
     frameRate: req.analysis.media.frameRate ?? { num: 30, den: 1 },
     frames: Math.round((timeline.durationMs / 1000) * 30),
-    captionEvents: timeline.words.map((word) => ({
-      word: word.i,
-      text: word.text,
-      startMs: word.output.startMs,
-      endMs: word.output.endMs,
-    })),
+    captionEvents: captionEvents(timeline.words),
     cueEvents: [],
     stageMs: { render: 0, encode: 0 },
     issues: [],

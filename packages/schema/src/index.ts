@@ -6,7 +6,21 @@ export { IdSchema } from './domain/ids.js';
 export { WordAnchorSchema, WordIndexSchema, type WordAnchor } from './domain/anchor.js';
 export { CanvasSchema, canvasSize, type Canvas, type CanvasSize } from './domain/canvas.js';
 export { CutReasonSchema, CutSchema, type Cut } from './domain/cut.js';
-export { CaptionOverrideSchema, CaptionsSchema, type Captions } from './domain/caption.js';
+export {
+  CaptionOverrideSchema,
+  CaptionReplaceSchema,
+  CaptionsSchema,
+  type CaptionReplace,
+  type Captions,
+} from './domain/caption.js';
+export {
+  applyReplacements,
+  replaceRuleKey,
+  replaceWordKey,
+  type ReplacedSpan,
+  type ReplaceRule,
+  type ReplaceWord,
+} from './domain/caption-replace.js';
 export {
   AudioPlanSchema,
   MusicSchema,

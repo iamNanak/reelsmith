@@ -56,6 +56,15 @@ function valueLine(name: string, before: string, after: string): string | undefi
   return before === after ? undefined : `${name}: ${before} → ${after}`;
 }
 
+const SHOWN_RULES = 5;
+
+function dictionaryPart(rules: EditPlan['captions']['replace']): string {
+  if (rules.length === 0) return 'dictionary emptied';
+  const shown = rules.slice(0, SHOWN_RULES).map((rule) => `"${rule.from}" → "${rule.to}"`);
+  const more = rules.length > SHOWN_RULES ? ` and ${String(rules.length - SHOWN_RULES)} more` : '';
+  return `dictionary ${shown.join(', ')}${more}`;
+}
+
 function captionsLine(before: EditPlan, after: EditPlan): string | undefined {
   const a = before.captions;
   const b = after.captions;
@@ -63,6 +72,7 @@ function captionsLine(before: EditPlan, after: EditPlan): string | undefined {
     a.enabled === b.enabled ? undefined : `turned ${b.enabled ? 'on' : 'off'}`,
     sameJson(a.emphasis, b.emphasis) ? undefined : `emphasis on words [${b.emphasis.join(', ')}]`,
     sameJson(a.overrides, b.overrides) ? undefined : `${String(b.overrides.length)} text overrides`,
+    sameJson(a.replace, b.replace) ? undefined : dictionaryPart(b.replace),
   ].filter((part): part is string => part !== undefined);
   return parts.length === 0 ? undefined : `captions: ${parts.join('; ')}`;
 }

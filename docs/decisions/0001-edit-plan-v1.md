@@ -29,8 +29,13 @@ time would shift whenever a cut changed, and the agent would have to redo that a
 
 **2. Captions point at transcript words; they do not copy them.** The `analyze` step produces a
 numbered word list with timings (`transcript.words[i]`). The plan's `captions` only says which
-word indexes to emphasise and which word's text to replace (`overrides`, for spelling fixes or
-Hinglish). Timings always come from the transcript. Why: our target is captions within 80 ms of
+word indexes to emphasise, which word's text to replace (`overrides`, for spelling fixes or
+Hinglish), and a dictionary of phrase fixes applied everywhere they are spoken (`replace`:
+`{ from, to }`, `from` being 1–6 transcript words matched case-insensitively, ignoring edge
+punctuation; the longest match wins and matches never overlap; a per-word override on any of
+the words wins over the rule). A multi-word match keeps every word's timing: its first word
+shows `to`, the others are marked `joinedTo` in the timeline. Timings always come from the
+transcript. Why: our target is captions within 80 ms of
 the spoken word. An AI that retypes hundreds of timings rounds them or invents them, and drifts
 past 80 ms. A reference cannot drift.
 
@@ -79,7 +84,9 @@ whole of v1: fields are only ever added as optional. `viz-spec.ts` stays in the 
 The zod schema only checks shape. Some rules need more information and live elsewhere:
 
 - **Plan against analysis** (`checkPlanAgainstAnalysis`, in schema, pure): the `analysisId`
-  matches; times are inside the clip; caption word indexes exist; a cut never splits a word
+  matches; times are inside the clip; caption word indexes exist; caption dictionary rules that
+  match nothing, are blocked by an override or overlap another rule are warnings
+  (`REPLACE_NO_MATCH`, `REPLACE_SKIPPED_OVERRIDE`, `REPLACE_OVERLAP`); a cut never splits a word
   (error); a cut edge closer than 120 ms to a kept word is a warning (target padding is
   120–200 ms); at least 1 s of footage is kept; captions on a clip with no speech is a warning.
 - **Canvas support**: all five canvases are valid in the schema, but Phase 1 renders only `9:16`.
@@ -107,7 +114,10 @@ The zod schema only checks shape. Some rules need more information and live else
 
 - **Which text wins for a featured word?** A Billboard `featured[].text` and a caption override
   can both change how word N reads. Proposal: they are separate layers. `featured.text` changes
-  only the big word behind the speaker; the override changes only the caption.
+  only the big word behind the speaker; the override changes only the caption. Decided later
+  (caption dictionary): `captions.replace` fixes apply to both the captions and the featured
+  spoken text, because a misheard name is wrong everywhere; per-word overrides still change only
+  the caption.
 - **How long a featured word stays on screen.** The anchor says when it appears; the in, hold and
   out timing comes from the template (proposal: Lottie markers; see the slot contract).
 - **Who fills colour slots** (`color:<name>` layers): the agent, or a user brand setting.

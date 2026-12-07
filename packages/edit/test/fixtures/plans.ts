@@ -14,7 +14,12 @@ const RICH_PLAN: EditPlanInput = {
     { id: 'cut-um', range: { startMs: 2900, endMs: 3450 }, reason: 'filler' },
     { id: 'cut-pause', range: { startMs: 5150, endMs: 6650 }, reason: 'dead-air' },
   ],
-  captions: { enabled: true, emphasis: [10, 18], overrides: [{ word: 11, text: '100' }] },
+  captions: {
+    enabled: true,
+    emphasis: [10, 18],
+    overrides: [{ word: 11, text: '100' }],
+    replace: [{ from: 'word3 word4', to: 'Word 3-4' }],
+  },
   style: {
     id: 'billboard',
     slots: { featured: [{ id: 'f-store', anchor: { startWord: 7, endWord: 7 } }] },

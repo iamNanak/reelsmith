@@ -13,7 +13,7 @@ import { examplePlan } from '../fixtures.js';
 
 describe('revision commands', () => {
   it('knows one op per @reelsmith/edit command', () => {
-    expect(REVISION_OPS).toHaveLength(22);
+    expect(REVISION_OPS).toHaveLength(24);
   });
 
   it('turns every command into an edit step that applies to the plan', () => {
@@ -49,6 +49,33 @@ describe('revision commands', () => {
     expect(!parsed.ok && parsed.error.map((issue) => issue.path)).toEqual(
       expect.arrayContaining(['commands[0].cut.id', 'commands[0].cut.range']),
     );
+  });
+});
+
+describe('caption dictionary ops', () => {
+  it('sets and clears a rule, and the diff names the rules', () => {
+    const plan = examplePlan();
+    const run = (raw: unknown[], from: typeof plan) => {
+      const commands = parseRevisionCommands(raw);
+      if (!commands.ok) throw new Error(JSON.stringify(commands.error));
+      const built = buildComposite(from, { steps: commands.value.map(revisionStep) });
+      const applied = built.ok ? built.value.apply(from) : built;
+      if (!applied.ok) throw new Error(JSON.stringify(applied.error));
+      return applied.value;
+    };
+    const fixed = run(
+      [
+        { op: 'set_caption_replace', from: 'Nobody tells', to: 'Wiki Club' },
+        { op: 'set_caption_replace', from: 'a store', to: 'a shop' },
+      ],
+      plan,
+    );
+    expect(planDiff(plan, fixed)).toEqual([
+      'captions: dictionary "Nobody tells" → "Wiki Club", "a store" → "a shop"',
+    ]);
+    const cleared = run([{ op: 'clear_caption_replace', from: 'A STORE' }], fixed);
+    expect(cleared.captions.replace).toEqual([{ from: 'Nobody tells', to: 'Wiki Club' }]);
+    expect(parseRevisionCommands([{ op: 'set_caption_replace', from: 'x' }]).ok).toBe(false);
   });
 });
 

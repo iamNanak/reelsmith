@@ -61,7 +61,9 @@ export function createValidateStyleSlots(deps: ValidateStyleSlotsDeps): Validate
     if (!configs.ok) return [styleIssue(configs.error)];
     const templateIssues = checkTemplateForBinders(style.value.template, configs.value);
     const timeline = buildTimeline(plan, analysis);
-    const bound = bindSlots({ slots: plan.style.slots, timeline, analysis }, configs.value);
+    const captionOverrides = plan.captions.overrides;
+    const bindInput = { slots: plan.style.slots, timeline, analysis, captionOverrides };
+    const bound = bindSlots(bindInput, configs.value);
     return [...templateIssues.map(styleIssue), ...bound.issues];
   };
 }

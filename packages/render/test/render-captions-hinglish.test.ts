@@ -39,7 +39,7 @@ function plan(captions: boolean): EditPlan {
   return {
     ...fixturePlan,
     cuts: [],
-    captions: { enabled: captions, emphasis: [], overrides: [] },
+    captions: { enabled: captions, emphasis: [], overrides: [], replace: [] },
     // The same cue in both renders, so the frames differ only by the captions.
     style: {
       id: 'billboard-fixture',

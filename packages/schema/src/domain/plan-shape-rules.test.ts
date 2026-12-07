@@ -64,6 +64,19 @@ describe('checkPlanShape', () => {
     ]);
   });
 
+  it('reports two dictionary rules for the same words, ignoring case and punctuation', () => {
+    const replace = [
+      { from: 'Wicked Club', to: 'Wiki Club' },
+      { from: 'Wiki', to: 'Wiki' },
+      { from: 'wicked  club.', to: 'WikiClub' },
+    ];
+    const plan = parsedPlan({ captions: { replace } });
+
+    expect(checkPlanShape(plan)).toEqual([
+      expect.objectContaining({ code: 'DUPLICATE_REPLACE', path: 'captions.replace[2].from' }),
+    ]);
+  });
+
   it('gives every issue a fix hint and error severity', () => {
     const plan = parsedPlan({
       canvases: ['9:16', '9:16'],

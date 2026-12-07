@@ -11,8 +11,10 @@ export {
 export { addCut, removeCut, retimeCut } from './domain/commands/cut.command.js';
 export {
   clearCaptionOverride,
+  clearCaptionReplace,
   setCaptionEmphasis,
   setCaptionOverride,
+  setCaptionReplace,
   setCaptionsEnabled,
 } from './domain/commands/caption.command.js';
 export { clearStyleSlot, setStyleSlot, swapStyle } from './domain/commands/style.command.js';

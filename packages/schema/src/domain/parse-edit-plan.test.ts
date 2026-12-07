@@ -25,7 +25,12 @@ describe('parseEditPlan', () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.value.captions).toEqual({ enabled: true, emphasis: [], overrides: [] });
+      expect(result.value.captions).toEqual({
+        enabled: true,
+        emphasis: [],
+        overrides: [],
+        replace: [],
+      });
       expect(result.value.audio.music).toBeUndefined();
     }
   });
@@ -113,6 +118,40 @@ describe('parseEditPlan', () => {
     const result = parseEditPlan({ ...planInput, captions });
 
     expect(result.ok && result.value.captions.overrides[0]?.text).toBe('café');
+  });
+
+  it('fills an empty dictionary on old captions without replace', () => {
+    const captions = { enabled: true, emphasis: [1], overrides: [] };
+    const result = parseEditPlan({ ...planInput, captions });
+
+    expect(result.ok && result.value.captions.replace).toEqual([]);
+  });
+
+  it('trims a dictionary rule and accepts six words', () => {
+    const replace = [{ from: '  one two three four five six ', to: ' 1–6 ' }];
+    const result = parseEditPlan({ ...planInput, captions: { replace } });
+
+    expect(result.ok && result.value.captions.replace).toEqual([
+      { from: 'one two three four five six', to: '1–6' },
+    ]);
+  });
+
+  it('rejects a blank, too long or seven-word dictionary from, and a blank to', () => {
+    const at = (rule: unknown, path: string) =>
+      codesAt({ ...planInput, captions: { replace: [rule] } }, `captions.replace[0].${path}`);
+
+    expect(at({ from: '  ', to: 'x' }, 'from')).toEqual(['TOO_SMALL']);
+    expect(at({ from: 'a'.repeat(61), to: 'x' }, 'from')).toEqual(['TOO_BIG']);
+    expect(at({ from: 'a b c d e f g', to: 'x' }, 'from')).toEqual(['CUSTOM']);
+    expect(at({ from: 'a', to: ' ' }, 'to')).toEqual(['TOO_SMALL']);
+  });
+
+  it('caps the dictionary at 50 rules', () => {
+    const replace = Array.from({ length: 51 }, (_, i) => ({ from: `w${String(i)}`, to: 'x' }));
+
+    expect(codesAt({ ...planInput, captions: { replace } }, 'captions.replace')).toEqual([
+      'TOO_BIG',
+    ]);
   });
 
   it('rejects an id with spaces or capitals', () => {

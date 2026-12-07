@@ -12,7 +12,7 @@ export function captionScriptIssues(units: readonly CaptionUnit[]): PlanIssue[] 
       code: 'CAPTION_RTL_UNSUPPORTED',
       path: 'captions',
       message: `Words ${words.join(', ')} are right-to-left text, which Phase 1 draws left-to-right.`,
-      hint: 'Turn captions off for this clip, or override those words with a transliteration.',
+      hint: 'Turn captions off for this clip, or give those words a transliteration with a caption override or a `captions.replace` entry.',
     },
   ];
 }
@@ -38,7 +38,7 @@ export function captionGlyphIssues(
       code: 'CAPTION_GLYPH_MISSING',
       path: 'captions',
       message: `No bundled font can draw ${[...missing].join(' ')} (words ${words.join(', ')}); they show as empty boxes.`,
-      hint: 'Add a caption override for those words using characters the fonts cover.',
+      hint: 'Add a caption override (or a `captions.replace` entry) for those words using characters the fonts cover.',
     },
   ];
 }

@@ -85,6 +85,21 @@ describe('look', () => {
     expect(result.structured['frames']).toEqual(['0.5s "Nobody"', '6.9s']);
   });
 
+  it('shows a caption dictionary fix in the rendered captions', async () => {
+    h = await startHarness();
+    const replace = [{ from: 'nobody TELLS', to: 'Wiki Club' }];
+    const captions = { enabled: true, emphasis: [], overrides: [], replace };
+    const { planId } = await analyzedAndPlanned(h, { captions });
+    const { structured } = await h.call('render', { planId });
+    // "Nobody" (0.4 s) and "tells" (0.8 s) are one caption now; "you" (1.08 s) follows.
+    const result = await h.call('look', { jobId: structured['jobId'], atMs: [500, 900, 1100] });
+    expect(result.structured['frames']).toEqual([
+      '0.5s "Wiki Club"',
+      '0.9s "Wiki Club"',
+      '1.1s "you"',
+    ]);
+  });
+
   it('keeps each image under 400 KB and the reply under 2.5 MB', async () => {
     const huge = new Uint8Array(500 * 1024);
     const big = new Uint8Array(390 * 1024);

@@ -1,4 +1,11 @@
-import type { Analysis, EngineError, PlanIssue, Result, Timeline } from '@reelsmith/schema';
+import type {
+  Analysis,
+  EditPlan,
+  EngineError,
+  PlanIssue,
+  Result,
+  Timeline,
+} from '@reelsmith/schema';
 import type { CuePlacement } from './cue-placement.js';
 import type { CueRequest } from './cue-schedule.js';
 import type { JsonObject } from './lottie-json.js';
@@ -28,6 +35,11 @@ export interface BindInput {
   readonly slots: unknown;
   readonly timeline: Timeline;
   readonly analysis: Analysis;
+  /**
+   * The plan's per-word caption overrides. Featured spoken text ignores them (it shows the
+   * transcript word) but keeps `captions.replace` fixes, which the timeline text already holds.
+   */
+  readonly captionOverrides: EditPlan['captions']['overrides'];
 }
 
 export interface BoundCue extends CueRequest {

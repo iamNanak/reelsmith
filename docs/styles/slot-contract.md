@@ -153,8 +153,10 @@ How a plan fills it (from [`docs/examples/billboard-plan.json`](../examples/bill
 The engine plays your `slot:hero` animation once per entry, with the word's text.
 
 - The text is the **spoken** word from the transcript with edge punctuation removed
-  (`store.` → `store`), or the entry's `text` when the agent sets one. Caption spelling fixes
-  (overrides) do not change it.
+  (`store.` → `store`), or the entry's `text` when the agent sets one. Caption dictionary fixes
+  (`captions.replace`) do apply, since a misheard name is wrong everywhere; an anchor that starts
+  inside a replaced phrase shows the whole phrase once. Per-word caption overrides do not
+  change it.
 - Text longer than `maxLength` (24 here) is an error that asks the agent to set a shorter `text`.
 
 ## Binder annotation: `x-reelsmith` (proposal)

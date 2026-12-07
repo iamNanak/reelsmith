@@ -90,7 +90,12 @@ function prepareCues(style: StyleFiles, input: { plan: EditPlan; analysis: Analy
   const anchorRules = cueAnchorRules(configs.value, style.template);
   if (!anchorRules.ok) return anchorRules;
   const timeline = buildTimeline(input.plan, input.analysis);
-  const bindInput = { slots: input.plan.style.slots, timeline, analysis: input.analysis };
+  const bindInput = {
+    slots: input.plan.style.slots,
+    timeline,
+    analysis: input.analysis,
+    captionOverrides: input.plan.captions.overrides,
+  };
   const bound = bindSlots(bindInput, configs.value);
   const failure = issuesToError(bound.issues.filter((issue) => issue.severity === 'error'));
   if (failure !== undefined) return err(failure);

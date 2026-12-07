@@ -14,6 +14,11 @@ export interface TimelineWord {
   readonly emphasis: boolean;
   readonly source: TimeRange;
   readonly output: TimeRange;
+  /**
+   * Set when a `captions.replace` rule spans several words: this word belongs to the span that
+   * starts at word `joinedTo`, whose text shows the whole replacement. It is not shown on its own.
+   */
+  readonly joinedTo?: number;
 }
 
 /** The OUTPUT timeline derived from a plan's cuts. Built only by buildTimeline. */

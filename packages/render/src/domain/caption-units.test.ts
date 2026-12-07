@@ -55,4 +55,31 @@ describe('buildCaptionUnits', () => {
   it('returns no units when no words are kept', () => {
     expect(buildCaptionUnits([])).toEqual([]);
   });
+
+  it('folds a word joined by a dictionary rule into its span, with no extra text', () => {
+    const joined = { ...word(2, '-printed', [600, 900]), joinedTo: 1 };
+    const units = buildCaptionUnits([
+      word(0, 'a', [0, 300]),
+      word(1, '3D-printed', [320, 580]),
+      joined,
+      word(3, 'case.', [950, 1300]),
+    ]);
+    expect(units.map((u) => u.text)).toEqual(['a', '3D-printed', 'case.']);
+    expect(units[1]).toMatchObject({ words: [1, 2], startMs: 320, endMs: 900 });
+  });
+
+  it('keeps a replaced span on one unit even across a pause that would break the page', () => {
+    const units = buildCaptionUnits([
+      word(4, 'Wiki Club.', [0, 300]),
+      { ...word(5, 'club.', [900, 1200]), joinedTo: 4 },
+      word(6, 'Next', [1250, 1600]),
+    ]);
+    expect(units[0]).toMatchObject({ words: [4, 5], text: 'Wiki Club.', endMs: 1200 });
+    expect(units[0]?.highlightEndMs).toBe(1250);
+  });
+
+  it('shows a joined word on its own when its span start is missing', () => {
+    const units = buildCaptionUnits([{ ...word(5, 'club', [0, 300]), joinedTo: 4 }]);
+    expect(units).toEqual([expect.objectContaining({ words: [5], text: 'club' })]);
+  });
 });

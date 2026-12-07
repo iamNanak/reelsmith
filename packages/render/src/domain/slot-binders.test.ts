@@ -63,7 +63,11 @@ describe('bindSlots', () => {
     const configs = [
       { binder: 'anchored-text', slot: 'featured', textLayer: 'hero', maxChars: 24 },
     ] as const;
-    const bound = bindSlots({ slots: plan.style.slots, timeline, analysis }, configs);
+    const captionOverrides = plan.captions.overrides;
+    const bound = bindSlots(
+      { slots: plan.style.slots, timeline, analysis, captionOverrides },
+      configs,
+    );
     expect(bound.cues.map((cue) => cue.texts.hero)).toEqual(['Nobody', 'store', 'orders']);
     expect(bound.issues).toEqual([]);
   });
