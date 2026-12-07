@@ -36,6 +36,7 @@ import { createRealSlotValidator } from './adapters/real/real-slot-validator.ada
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
 import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
+import { assetDirsFor } from './container-assets.js';
 import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type {
@@ -98,7 +99,9 @@ export async function createRealEngine(
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
   // viz's frame function is pure; render paints the display lists it returns (0007).
-  const renderer = createRenderer({ stylesDir, visualFrames: visualFrame });
+  // Font families downloaded with install_assets are read from the asset store's folder.
+  const installedFontsDir = assetDirsFor(options.env, options.homeDir).fonts;
+  const renderer = createRenderer({ stylesDir, visualFrames: visualFrame, installedFontsDir });
   // CC0 music is fetched on demand into REELSMITH_ASSETS_DIR (else the repo's assets-cache/).
   const music = createFolderMusicLibrary({ assetsDir: assetsDirFrom(options.env) });
   const parts = { encode: encode.value, renderer, music, fs, workDir: options.workDir };

@@ -8,7 +8,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 
-export type JobKind = 'analyze' | 'render' | 'clone' | 'story';
+export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -23,6 +23,8 @@ export interface JobInput {
   readonly profileId?: string;
   /** story: the script and how to time and colour it. */
   readonly story?: StoryJobInput;
+  /** install: the asset ids to download (only ones not installed when it was asked). */
+  readonly assetIds?: readonly string[];
 }
 
 /** A story to turn into a backdrop clip plus an analysis (the story tool). */
@@ -56,6 +58,9 @@ export interface JobResult {
   readonly outputs?: readonly ReelOutput[];
   /** clone: the saved StyleProfile's id. */
   readonly profileId?: string;
+  /** install: the asset ids now on disk, and the bytes this job downloaded. */
+  readonly installed?: readonly string[];
+  readonly downloadedBytes?: number;
   /** Things that did not stop the job but the agent should hear about (missing models…). */
   readonly warnings?: readonly PlanIssue[];
 }
@@ -148,6 +153,7 @@ const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
   render: 'rj',
   clone: 'cj',
   story: 'sj',
+  install: 'ij',
 };
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */

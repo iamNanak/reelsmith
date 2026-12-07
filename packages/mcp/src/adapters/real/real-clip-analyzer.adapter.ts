@@ -14,48 +14,53 @@ export interface AnalyzeEngine {
   }): Promise<Result<Analysis, EngineError>>;
 }
 
-/** Where the ONNX models (person masks off macOS, face track) are expected. */
-export interface OnnxModelFacts {
-  /** Catalog ids of the ONNX models, as analyze names them in MODEL_MISSING messages. */
-  readonly ids: readonly string[];
-  /** The first folder the server looks in (REELSMITH_MODELS_DIR, else the default). */
-  readonly dir: string;
+/** The models analyze can ask for: catalog ids and file names, as MODEL_MISSING names them. */
+export interface ModelFacts {
+  readonly models: readonly { readonly id: string; readonly file: string }[];
 }
 
 /**
  * ClipAnalyzer on @reelsmith/analyze. The language is passed through as given (the use case
  * leaves it out for 'auto'). Warnings that did not stop the analysis (no person mask, no face
- * track) go to the log and to the caller, which shows them to the agent. A missing ONNX model
- * gets the repo's fetch command as its hint instead of a raw download line.
+ * track) go to the log and to the caller, which shows them to the agent. A missing model (a
+ * warning for the ONNX ones, an error for whisper) gets the exact install_assets call as its
+ * hint, so the agent can fetch it after telling the user the size.
  */
 export function createRealClipAnalyzer(deps: {
   readonly engine: AnalyzeEngine;
   readonly logger: Logger;
-  readonly onnxModels?: OnnxModelFacts;
+  readonly models?: ModelFacts;
 }): ClipAnalyzer {
   return {
-    analyze: (req) =>
-      deps.engine.analyzeClip({
+    analyze: async (req) => {
+      const result = await deps.engine.analyzeClip({
         ...req,
         onWarning: (raw) => {
-          const warning = withFetchHint(raw, deps.onnxModels);
+          const warning = withInstallHint(raw, deps.models);
           deps.logger.warn('analyze warning', { path: req.path, ...warning });
           req.onWarning?.(warning);
         },
-      }),
+      });
+      return result.ok ? result : { ok: false, error: withInstallHint(result.error, deps.models) };
+    },
   };
 }
 
-function withFetchHint(warning: EngineError, models: OnnxModelFacts | undefined): EngineError {
-  const aboutOnnx =
-    models !== undefined &&
-    warning.code === 'MODEL_MISSING' &&
-    (models.ids.some((id) => warning.message.includes(id)) || warning.message.includes('.onnx'));
-  if (!aboutOnnx) {
-    return warning;
-  }
+function withInstallHint(error: EngineError, models: ModelFacts | undefined): EngineError {
+  if (models === undefined || error.code !== 'MODEL_MISSING') return error;
+  const named = models.models.filter(
+    (m) => names(error.message, m.id) || error.message.includes(m.file),
+  );
+  if (named.length === 0) return error;
+  const ids = named.map((model) => `model:${model.id}`);
   return {
-    ...warning,
-    hint: `Fetch the face-track and person-mask models (about 1 MB, Apache-2.0) with: REELSMITH_MODELS_DIR="${models.dir}" pnpm --filter @reelsmith/analyze models:fetch — then call analyze again.`,
+    ...error,
+    hint: `Tell the user the download size, then call install_assets ${JSON.stringify({ ids })} and call analyze again.`,
   };
+}
+
+/** `whisper-base` names itself, not `whisper-base.en`. */
+function names(message: string, id: string): boolean {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\w.-])${escaped}(?![\\w.-])`).test(message);
 }

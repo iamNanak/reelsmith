@@ -9,6 +9,7 @@ import type {
 import type { Clock } from '../ports/clock.port.js';
 import type { FrameGrabber } from '../ports/frame-grabber.port.js';
 import type { Logger } from '../ports/logger.port.js';
+import type { AssetInstaller } from '../ports/asset-installer.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
 import type { AnalyzeDeps } from './analyze-clip.js';
@@ -34,4 +35,5 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly assets: AssetCatalog;
   readonly visuals: VisualCatalog;
   readonly learner: StyleLearner;
+  readonly installer: AssetInstaller;
 }

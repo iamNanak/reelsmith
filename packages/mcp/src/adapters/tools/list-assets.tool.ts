@@ -1,12 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { formatBytes } from '@reelsmith/platform';
 import type { Services } from '../../application/services.js';
+import type { AssetStatus } from '../../ports/asset-installer.port.js';
 import type { AssetInfo, MusicLibrary, MusicTrackInfo } from '../../ports/catalog.port.js';
 import { textResult } from './tool-kit.js';
 
 const CANVASES = ['9:16', '16:9', '1:1', '4:5', '4:3'] as const;
 
-const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style) and canvases. Call it before writing a plan that uses any of them.`;
+const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style) and canvases. Call it before writing a plan that uses any of them.
+Also lists the optional downloads (font families, models): bundled, installed or available, with size and licence. Install what a plan needs with install_assets after telling the user the size.`;
 
 export function registerListAssetsTool(server: McpServer, services: Services): void {
   server.registerTool(
@@ -22,12 +25,13 @@ export function registerListAssetsTool(server: McpServer, services: Services): v
 }
 
 async function listAssets(services: Services): Promise<CallToolResult> {
-  const [styles, luts, sounds, tracks, profiles] = await Promise.all([
+  const [styles, luts, sounds, tracks, profiles, downloads] = await Promise.all([
     services.styles.listStyles(),
     services.assets.listLuts(),
     services.assets.listSounds(),
     services.music.listTracks(),
     services.work.listStyleProfileIds(),
+    services.installer.list(),
   ]);
   const templates = services.visuals.listTemplates();
   const lines = [
@@ -42,6 +46,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     ...musicLines(tracks, services.music),
     `style profiles (style.profileId): ${profiles.length === 0 ? 'none yet (make one with clone_style)' : profiles.join(', ')}`,
     `canvases: ${CANVASES.join(', ')}`,
+    ...downloadLines(downloads),
   ];
   return textResult(lines.join('\n'), {
     styles: styles.map((s) => ({ id: s.id, title: s.title })),
@@ -51,7 +56,28 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     musicTracks: tracks,
     profiles,
     canvases: CANVASES,
+    downloads,
   });
+}
+
+/**
+ * One line per kind (music has its own lines above): every asset with its state, and the
+ * download size when not installed.
+ */
+function downloadLines(downloads: readonly AssetStatus[]): string[] {
+  const listed = downloads.filter((asset) => asset.kind !== 'music');
+  const kinds = [...new Set(listed.map((asset) => asset.kind))];
+  const lines = kinds.map((kind) => {
+    const items = listed.filter((asset) => asset.kind === kind).map(downloadText);
+    return `${kind} downloads (install_assets ids): ${items.join(', ')}`;
+  });
+  return lines.length === 0 ? [] : ['optional downloads, each from its upstream source:', ...lines];
+}
+
+function downloadText(asset: AssetStatus): string {
+  const size =
+    asset.state === 'available' ? `available, ${formatBytes(asset.downloadBytes)}` : asset.state;
+  return `${asset.id} (${asset.title}, ${asset.licence}, ${size})`;
 }
 
 /** One line per track; a track that is not installed can be planned but must be fetched to render. */

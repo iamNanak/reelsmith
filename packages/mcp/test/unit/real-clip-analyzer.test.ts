@@ -1,4 +1,4 @@
-import { engineError, ok } from '@reelsmith/schema';
+import { engineError, err, ok } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import {
   createRealClipAnalyzer,
@@ -47,13 +47,22 @@ describe('real ClipAnalyzer adapter', () => {
     ]);
   });
 
-  it('forwards warnings to the caller, with the models:fetch command for a missing ONNX model', async () => {
+  const models = {
+    models: [
+      { id: 'whisper-base', file: 'ggml-base.bin' },
+      { id: 'whisper-base.en', file: 'ggml-base.en.bin' },
+      { id: 'blazeface-short-range', file: 'blazeface-short-range.onnx' },
+    ],
+  };
+  const logger: Logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
+
+  it('forwards warnings to the caller, with the install_assets call for a missing model', async () => {
     const engine: AnalyzeEngine = {
       analyzeClip: (req) => {
         req.onWarning?.(
           engineError(
             'MODEL_MISSING',
-            'The blazeface-short-range model is not downloaded.',
+            'The blazeface-short-range model is not downloaded. It is 0 MB (Apache-2.0).',
             'Download it with: curl …',
           ),
         );
@@ -61,21 +70,38 @@ describe('real ClipAnalyzer adapter', () => {
         return Promise.resolve(ok(exampleAnalysis()));
       },
     };
-    const logger: Logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
     const got: string[] = [];
-    const analyzer = createRealClipAnalyzer({
-      engine,
-      logger,
-      onnxModels: { ids: ['blazeface-short-range'], dir: '/models' },
-    });
+    const analyzer = createRealClipAnalyzer({ engine, logger, models });
     await analyzer.analyze({
       path: '/clips/take1.mov',
       workDir: '/home/.work',
       onWarning: (warning) => got.push(`${warning.code}: ${warning.hint ?? ''}`),
     });
     expect(got).toEqual([
-      'MODEL_MISSING: Fetch the face-track and person-mask models (about 1 MB, Apache-2.0) with: REELSMITH_MODELS_DIR="/models" pnpm --filter @reelsmith/analyze models:fetch — then call analyze again.',
+      'MODEL_MISSING: Tell the user the download size, then call install_assets {"ids":["model:blazeface-short-range"]} and call analyze again.',
       'TOOL_MISSING: build it',
     ]);
+  });
+
+  it('gives a failed analysis (whisper model missing) the exact model to install', async () => {
+    const engine: AnalyzeEngine = {
+      analyzeClip: () =>
+        Promise.resolve(
+          err(engineError('MODEL_MISSING', 'The whisper-base.en model is not downloaded.', 'curl')),
+        ),
+    };
+    const result = await createRealClipAnalyzer({ engine, logger, models }).analyze({
+      path: '/clips/take1.mov',
+      workDir: '/home/.work',
+    });
+    expect(!result.ok && result.error.hint).toContain('{"ids":["model:whisper-base.en"]}');
+    const damaged = engineError('MODEL_MISSING', '/m/ggml-base.bin failed its checksum.', 'curl');
+    const other = createRealClipAnalyzer({
+      engine: { analyzeClip: () => Promise.resolve(err(damaged)) },
+      logger,
+      models,
+    });
+    const again = await other.analyze({ path: '/c.mov', workDir: '/w' });
+    expect(!again.ok && again.error.hint).toContain('{"ids":["model:whisper-base"]}');
   });
 });

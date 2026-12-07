@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { findBinary } from '@reelsmith/platform';
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFakeBackdropMaker } from './adapters/fakes/fake-backdrop-maker.adapter.js';
+import { createMemoryAssetInstaller } from './adapters/fakes/fake-asset-installer.adapter.js';
 import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
 import {
   createFakeAssetCatalog,
@@ -33,13 +34,16 @@ import {
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
+import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
 import { JobQueue } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-worker.js';
 import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
+import { assetDirsFor, createRealAssetInstaller } from './container-assets.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
+import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { Clock } from './ports/clock.port.js';
 import type { EngineLock, JobStore, ProcessInfo } from './ports/job-store.port.js';
 import type { Logger } from './ports/logger.port.js';
@@ -58,6 +62,8 @@ export interface Adapters extends EngineAdapters {
   readonly work: WorkStore;
   readonly jobStore: JobStore;
   readonly lock: EngineLock;
+  /** Optional downloads (fonts, models): the real asset store, or in memory in fake mode. */
+  readonly installer: AssetInstaller;
 }
 
 export interface ContainerOptions {
@@ -97,7 +103,11 @@ export async function createContainer(
   const homeDir = options.homeDir ?? homedir();
   const env = options.env ?? process.env;
   const config = readConfig(env, homeDir, process.platform);
-  const infra = { ...infraAdapters(config, options), ...options.overrides };
+  const installer =
+    options.mode === 'real'
+      ? createRealAssetInstaller(assetDirsFor(env, homeDir))
+      : createMemoryAssetInstaller();
+  const infra = { ...infraAdapters(config, options), installer, ...options.overrides };
   for (const warning of config.warnings) {
     infra.logger.warn(warning);
   }
@@ -180,8 +190,9 @@ async function fakeAdapters(req: {
 }
 
 type InfraAdapters = Omit<Adapters, keyof EngineAdapters>;
+type BaseInfra = Omit<InfraAdapters, 'installer'>;
 
-function infraAdapters(config: ServerConfig, options: ContainerOptions): InfraAdapters {
+function infraAdapters(config: ServerConfig, options: ContainerOptions): BaseInfra {
   const work = createFsWorkStore(config.home);
   const processInfo = options.overrides?.processInfo ?? createNodeProcessInfo();
   const logStream = options.logStream ?? process.stderr;
@@ -221,6 +232,7 @@ function assemble(req: {
     render: createRenderWorker({ renderer: a.renderer, files: a.files, work: a.work }),
     clone: createCloneWorker({ learner: a.learner, work: a.work }),
     story: createStoryWorker(a),
+    install: createInstallWorker({ installer: a.installer }),
   };
   const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };

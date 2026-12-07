@@ -3,7 +3,7 @@
  * adapters from P2-1. Person masks: Apple Vision on macOS (unchanged; ONNX only when the Vision
  * helper is not installed), ONNX everywhere else.
  * Face track: ONNX on every OS. Missing ONNX models never stop an analysis: the clip gets
- * `faces: 'unavailable'` (or no person mask) and the analyze tool shows the fetch command.
+ * `faces: 'unavailable'` (or no person mask) and the analyze tool shows the install_assets call.
  */
 import { join } from 'node:path';
 import {
@@ -12,10 +12,9 @@ import {
   createNodeOnnxAdapters,
   defaultModelDirs,
   type AnalyzeDeps,
-  FACE_DETECTION_MODEL,
   FACE_TRACK_FILE,
   personMaskPath,
-  SELFIE_SEGMENTATION_MODEL,
+  MODEL_CATALOG,
 } from '@reelsmith/analyze';
 import type { Analysis } from '@reelsmith/schema';
 import { createRealClipAnalyzer } from './adapters/real/real-clip-analyzer.adapter.js';
@@ -39,10 +38,7 @@ export async function createRealAnalyzer(options: RealAnalyzeOptions): Promise<C
   return createRealClipAnalyzer({
     engine: createAnalyzer(deps),
     logger: options.logger,
-    onnxModels: {
-      ids: [SELFIE_SEGMENTATION_MODEL, FACE_DETECTION_MODEL],
-      dir: modelDirs[0] ?? join(options.homeDir, 'models'),
-    },
+    models: { models: MODEL_CATALOG },
   });
 }
 

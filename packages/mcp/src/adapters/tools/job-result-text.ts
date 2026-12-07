@@ -1,3 +1,4 @@
+import { formatBytes } from '@reelsmith/platform';
 import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
 import type { JobKind, JobResult } from '../../domain/job.js';
@@ -41,7 +42,15 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
       'next: call clone_style again with the same files to read the profile (instant now).',
     ];
   }
-  return [];
+  return result.installed === undefined ? [] : installedLines(result.installed, result);
+}
+
+function installedLines(ids: readonly string[], result: JobResult): string[] {
+  const bytes = formatBytes(result.downloadedBytes ?? 0);
+  return [
+    `installed: ${ids.join(', ')} (${bytes} downloaded, sha256-checked)`,
+    'next: carry on with plan_edit or render; these assets are ready.',
+  ];
 }
 
 export function resultFields(result: JobResult): Record<string, unknown> {
@@ -58,6 +67,7 @@ export function resultFields(result: JobResult): Record<string, unknown> {
         }),
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),
     ...(result.profileId === undefined ? {} : { profileId: result.profileId }),
+    ...(result.installed === undefined ? {} : { installed: result.installed }),
     ...(warnings.length === 0 ? {} : { warnings }),
   };
 }

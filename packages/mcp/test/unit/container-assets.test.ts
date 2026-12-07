@@ -1,0 +1,33 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { assetDirsFor, createRealAssetInstaller } from '../../src/container-assets.js';
+
+describe('real asset store wiring', () => {
+  it('puts fonts under the assets folder and models where analyze looks', () => {
+    const dirs = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a' }, '/home/u');
+    expect(dirs).toEqual({ root: '/a', fonts: '/a/fonts', models: '/a/models' });
+    const models = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a', REELSMITH_MODELS_DIR: '/m' }, '/h');
+    expect(models.models).toBe('/m');
+  });
+
+  it('lists the font library and the model catalog without downloading anything', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'reelsmith-assets-'));
+    try {
+      const installer = createRealAssetInstaller(
+        assetDirsFor({ REELSMITH_ASSETS_DIR: root }, root),
+      );
+      const listed = await installer.list();
+      const state = (id: string) => listed.find((asset) => asset.id === id)?.state;
+      expect(state('font:inter')).toBe('bundled');
+      expect(state('font:mukta')).toBe('available');
+      expect(state('model:whisper-base')).toBe('available');
+      expect(listed.filter((asset) => asset.kind === 'font')).toHaveLength(36);
+      const unknown = await installer.ensure(['font:nope']);
+      expect(!unknown.ok && unknown.error.code).toBe('ASSET_UNKNOWN');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
