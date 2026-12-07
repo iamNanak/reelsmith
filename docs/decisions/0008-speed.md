@@ -30,21 +30,31 @@ targets")?
 The median is 30.9 s, about 6× inside the 3-minute target. The spread is 9%, and no run was
 more than 2× the median.
 
-## The earlier 25× slow run
+## The 25× slow runs (cause unknown)
 
-On the same day, one smoke run on the full 72 s clip took 1486 s (analyze 287 s, render 1198 s)
-instead of about 62 s. That run happened on battery while 4–7 Claude agents were building and
-testing in parallel; the load average was 20–130. Quiet-machine runs never reproduced it. The
-likely cause is CPU contention plus battery power. This is an inference: no process sample was
-taken during that run. If it comes back on a quiet machine, sample the slow stage
-(`sample <pid>`) before changing anything.
+It happened twice on Dec 7, and quiet-machine runs before and after were normal:
+
+1. The full 72 s clip took 1486 s (analyze 287 s, render 1198 s) instead of about 62 s. It ran
+   on battery while 4–7 agents were building and testing (load 20–130).
+2. The 30 s `-c copy` clip spent more than 13 minutes in render instead of about 20 s. It ran
+   on mains power with no agents running. It was the first run straight after `pnpm build`;
+   load peaked at 24. The slow processes were the render's node server (about 160% CPU) and the
+   source-decode ffmpeg (about 140%). The run ended before a sample could be taken.
+
+Three more runs of the same clip took 26.8–27.4 s. So "battery plus CPU contention", the first
+guess, does not explain case 2. The real cause is still unknown.
+
+**Next time:** run with a watchdog: start the run, and if render passes 75 s,
+take `sample <pid> 3` of the node server and of each ffmpeg. Keep the samples with the run log.
 
 ## Found on the way
 
 A 30 s cut made with `-c copy` has audio that ends 36 ms before its video. That render failed its
 final check (`OUTPUT_INVALID: audio lasts 29994 ms but video 30030 ms`): encode did not pad the
-audio to the timeline. It is tracked as P1-G on the work board. The timings above come from a
-clip without this mismatch.
+audio to the timeline. Fixed in P1-G: each speech span is padded with silence to its planned length. The
+same clip then failed a hidden older check: true peak −0.7 dBTP after AAC. The encoder target is
+now −2 dBTP, and the clip passes at −14.1 LUFS and −1.2 dBTP. The timings above come from a clip
+without this mismatch.
 
 ## Still open
 

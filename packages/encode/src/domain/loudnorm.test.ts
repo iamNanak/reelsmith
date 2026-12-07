@@ -69,14 +69,14 @@ describe('parseLoudnorm', () => {
 
 describe('loudnormPass1', () => {
   it('measures against the reel target and prints JSON', () => {
-    expect(render([loudnormPass1()])).toBe('[a]loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json');
+    expect(render([loudnormPass1()])).toBe('[a]loudnorm=I=-14:TP=-2:LRA=11:print_format=json');
   });
 });
 
 describe('loudnormPass2', () => {
   it('applies the measured values linearly, back at 48 kHz with clean timestamps', () => {
     expect(render(loudnormPass2(measured))).toBe(
-      '[a]loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=-21.77:measured_TP=-20.89:' +
+      '[a]loudnorm=I=-14:TP=-2:LRA=11:measured_I=-21.77:measured_TP=-20.89:' +
         'measured_LRA=3.4:measured_thresh=-31.77:offset=-0.03:linear=true,' +
         'aresample=48000,asetpts=N/SR/TB',
     );
