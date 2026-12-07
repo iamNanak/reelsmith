@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaptionUnit } from './caption-units.js';
-import { captionScriptIssues } from './caption-warnings.js';
+import { captionGlyphIssues, captionScriptIssues } from './caption-warnings.js';
 
 function unit(text: string, word: number): CaptionUnit {
   return { words: [word], text, emphasis: false, startMs: 0, endMs: 1, highlightEndMs: 1 };
@@ -19,6 +19,29 @@ describe('captionScriptIssues', () => {
         code: 'CAPTION_RTL_UNSUPPORTED',
         path: 'captions',
         message: expect.stringContaining('1, 2') as unknown,
+      }),
+    ]);
+  });
+});
+
+describe('captionGlyphIssues', () => {
+  /** Fake font coverage: only § is missing. */
+  const onlySectionMissing = (text: string) => Array.from(text).filter((char) => char === '§');
+
+  it('is quiet when every character is covered', () => {
+    expect(captionGlyphIssues([unit('store 🔥', 0)], onlySectionMissing)).toEqual([]);
+  });
+
+  it('warns once, listing the characters and words', () => {
+    const issues = captionGlyphIssues(
+      [unit('a§', 0), unit('ok', 1), unit('§', 2)],
+      onlySectionMissing,
+    );
+    expect(issues).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'CAPTION_GLYPH_MISSING',
+        message: expect.stringContaining('words 0, 2') as unknown,
       }),
     ]);
   });

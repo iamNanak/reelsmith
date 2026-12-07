@@ -1,24 +1,7 @@
 import type { EngineError, Result } from '@reelsmith/schema';
-import type { Rect } from '../domain/geometry.js';
+import type { CaptionPaint } from '../domain/caption-paint.js';
 import type { RgbaRegion } from './surface.port.js';
 import type { TextMeasurer } from './text-measurer.port.js';
-
-/** One piece of caption text at its top-left corner, in frame pixels. */
-export interface TextRun {
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-  /** '#RRGGBB'. */
-  readonly color: string;
-}
-
-/** A caption page, already laid out by the domain: the painter only draws it. */
-export interface CaptionPaint {
-  /** The region to return, in frame pixels; runs outside it are clipped. */
-  readonly box: Rect;
-  readonly fontPx: number;
-  readonly runs: readonly TextRun[];
-}
 
 /** A filled Lottie plus the font bytes for each `fonts.list[].fName` it uses. */
 export interface CueTemplate {

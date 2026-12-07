@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { CaptionLayout } from './caption-layout.js';
+import { captionPaintFor, DEFAULT_CAPTION_LOOK } from './caption-paint.js';
+import type { CaptionUnit } from './caption-units.js';
+
+function unit(text: string, emphasis = false): CaptionUnit {
+  return { words: [0], text, emphasis, startMs: 0, endMs: 1, highlightEndMs: 1 };
+}
+
+const nobody = unit('Nobody');
+const tells = unit('tells');
+const store = unit('store', true);
+
+const layout: CaptionLayout = {
+  fontPx: 100,
+  issues: [],
+  lines: [
+    {
+      width: 500,
+      pieces: [
+        { unit: nobody, text: 'Nobody', x: 10.4, width: 300 },
+        { unit: tells, text: 'tells', x: 340, width: 200 },
+      ],
+    },
+    { width: 250, pieces: [{ unit: store, text: 'store', x: 285, width: 250 }] },
+  ],
+};
+
+describe('captionPaintFor', () => {
+  it('stacks lines up from the bottom edge, inside the safe box', () => {
+    const paint = captionPaintFor(layout, undefined, DEFAULT_CAPTION_LOOK);
+    // Line height 130 px; two lines end at y 1480, so they start at 1220 and 1350.
+    expect(paint.runs.map((run) => [run.text, run.x, run.y])).toEqual([
+      ['Nobody', 140, 1220],
+      ['tells', 470, 1220],
+      ['store', 415, 1350],
+    ]);
+    expect(paint.box).toEqual({ x: 106, y: 1196, width: 868, height: 308 });
+    expect(paint.fontPx).toBe(100);
+  });
+
+  it('colours the highlighted unit (by identity) and emphasised units', () => {
+    const paint = captionPaintFor(layout, tells, DEFAULT_CAPTION_LOOK);
+    expect(paint.runs.map((run) => run.color)).toEqual(['#FFFFFF', '#FFD600', '#FFD600']);
+  });
+
+  it('keeps the box inside a 1080 × 1920 frame', () => {
+    const { box } = captionPaintFor(layout, undefined, DEFAULT_CAPTION_LOOK);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1080);
+    expect(box.y + box.height).toBeLessThanOrEqual(1536);
+  });
+});
