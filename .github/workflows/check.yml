@@ -39,7 +39,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # The steps below run even when `pnpm check` fails, so one red unit test does not hide
+      # the integration and ONNX results on this OS (the job still fails).
       - &models-cache
+        if: ${{ !cancelled() }}
         name: Cache ONNX models (keyed on the model catalog's checksums)
         uses: actions/cache@v4
         with:
@@ -47,9 +50,11 @@ jobs:
           key: onnx-models-${{ hashFiles('packages/analyze/src/domain/model-catalog.ts') }}
           enableCrossOsArchive: true
       - &models-fetch
+        if: ${{ !cancelled() }}
         name: Fetch ONNX models (person masks, face track)
         run: pnpm --filter @reelsmith/analyze models:fetch
       - &clips-cache
+        if: ${{ !cancelled() }}
         name: Cache golden clips (keyed on the manifest's checksums)
         uses: actions/cache@v4
         with:
@@ -57,10 +62,14 @@ jobs:
           key: golden-clips-${{ hashFiles('tests/golden/manifest.json') }}
           enableCrossOsArchive: true
       - &clips-fetch
+        if: ${{ !cancelled() }}
         name: Fetch sample clips from the golden-clips-v1 release
         run: pnpm golden:fetch
       # Whisper models are not downloaded here; their tests skip themselves.
-      - run: pnpm test:integration
+      - &integration
+        name: Integration tests (ONNX masker and face-tracker contracts included)
+        if: ${{ !cancelled() }}
+        run: pnpm test:integration
 
   windows:
     name: pnpm check + integration + ONNX (Windows)
@@ -90,7 +99,7 @@ jobs:
       - *models-fetch
       - *clips-cache
       - *clips-fetch
-      - run: pnpm test:integration
+      - *integration
 
   macos:
     name: integration + ONNX + Swift helper (macOS)
