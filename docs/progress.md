@@ -69,13 +69,13 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 | ------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `packages/schema`   | Edit-plan and analysis contract (v1 + Phase 2 optional fields), plan checks, timeline, frame rate          | Done (v1 frozen; Phase 2 fields per 0007)                            |
 | `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes                                        | Done                                                                 |
-| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts                                     | Done, without person masks                                           |
+| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts, person masks (Apple Vision)        | Done                                                                 |
 | `native/vision`     | Swift helper: Apple Vision person masks from raw frames                                                    | Done (macOS, arm64)                                                  |
 | `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264, stills (`grabFrames`), mask alignment | Done (HDR path pending D5)                                           |
 | `packages/edit`     | Edit commands on a plan (apply/undo by id), undo/redo history                                              | Done: 22 commands, composite edits, undo/redo history, contract test |
-| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation                                           | Domain done; drawing engine not built yet                            |
-| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                                                   | Done over fake engines; real wiring next                             |
-| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner next                                             |
+| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation, drawing engine                           | Done; caption look per style in P1-A1                                |
+| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery, real engine wiring                               | Done                                                                 |
+| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner in P1-A2                                         |
 | `styles/billboard`  | Designer Lottie template                                                                                   | Waiting on the design                                                |
 
 ## Spike decisions
@@ -126,7 +126,9 @@ them.
 - encode warns `MASK_SHORT` when a cut keeps the tail of a clip whose audio outlasts its video
   (e.g. `talking-head-02`). Render is still right; the warning is not. Compare against the video
   stream's frame count.
-- analyze never reports `masks.person: 'none'`; an empty mask is `'ready'`.
+- analyze never reports `masks.person: 'none'`; an empty mask is `'ready'`. Not fixed in Phase 1
+  on purpose: render draws the full frame first, so an empty mask puts the text in front, which
+  is right when nobody is in the frame.
 - A cached analysis whose `person-mask.mkv` was deleted still says `'ready'`; encode then warns
   `MASK_NOT_FOUND` and renders without it.
 - A long featured word overflows the fixture style's hero box: text needs fit-to-box sizing

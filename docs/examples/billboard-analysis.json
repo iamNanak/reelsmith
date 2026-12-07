@@ -15,6 +15,10 @@
     "hasAudio": true,
     "colour": {
       "transfer": "sdr"
+    },
+    "frameRate": {
+      "num": 30000,
+      "den": 1001
     }
   },
   "transcript": {

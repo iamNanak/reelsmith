@@ -53,8 +53,8 @@ record on an iPhone with default settings (it records HDR) and once with 4K 60 f
    }
    ```
 
-   Other fields (`durationMs`, `width`, `height`, `fps`, `hasAudio`) can be left out; the tools
-   fill them in.
+   Every field is required (the manifest schema is strict). Read `durationMs`, `width`,
+   `height`, `fps` and `hasAudio` from `ffprobe -show_streams -show_format <file>`.
 
 3. Run `pnpm test:golden`. It checks the file exists and the id is unique.
 
