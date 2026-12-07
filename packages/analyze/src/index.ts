@@ -10,7 +10,7 @@ export {
   type AnalyzeDeps,
   type AnalyzeSettings,
 } from './application/analyze-deps.js';
-export { personMaskPath } from './domain/media-info.js';
+export { MAX_CLIP_MS, personMaskPath } from './domain/media-info.js';
 export {
   FACE_DETECTION_MODEL,
   MODEL_CATALOG,
@@ -25,6 +25,7 @@ export {
   MAX_WPM,
   MIN_WPM,
   paceScript,
+  scriptLanguage,
   SENTENCE_PAUSE_MS,
   STORY_LEAD_IN_MS,
   STORY_TAIL_MS,
