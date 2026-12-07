@@ -1,0 +1,10 @@
+{
+  "font": "fonts/Anton-Regular.ttf",
+  "sizePx": 88,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#FFE14D",
+  "stroke": { "color": "#111111", "widthPx": 5 },
+  "bottomY": 1480,
+  "uppercase": true
+}
