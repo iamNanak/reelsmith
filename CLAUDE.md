@@ -11,14 +11,22 @@ Current status is `docs/progress.md`: update it in the same change whenever work
 
 Before starting a task, check `.claude/skills/` and the Superpowers skills, and follow the matching one.
 
+## How we work
+
+- 2–3 engineers hand workstreams to Claude Code cloud agents and monitor them. Each engineer keeps
+  their own worktrees off `main` for checks and small fixes.
+- No pull requests: when the engineer monitoring the work says it is ready, the engineer, or Claude
+  Code on their go-ahead, merges it straight into `main` and pushes.
+- Rebase on `origin/main` at least daily. A red `main` is fixed before anything else merges.
+
 ## Project rules
 
 - Open source first. Allowed licenses for bundled code and assets: MIT, BSD, Apache-2.0, ISC,
   Unlicense, OFL, CC0. GPL, AGPL, non-commercial or custom licenses only as optional user downloads.
-- Before adding any dependency, search the web for its latest version and license and note both in the PR.
+- Before adding any dependency, search the web for its latest version and license and note both in the commit message.
 - You own only your package. Never edit packages/schema; ask the lead.
 - Never write animation code for styles; styles are designer Lottie templates with slots.
-- Every PR re-renders tests/golden and attaches before/after stills.
+- Every change re-renders tests/golden and attaches before/after stills before it merges into `main`.
 
 ## Layout
 
