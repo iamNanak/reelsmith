@@ -66,7 +66,9 @@ describe('AppleVisionMasker before any process runs', () => {
 describe('findVisionHelper', () => {
   const root = mkdtempSync(join(tmpdir(), 'rs-helper-'));
   const repoBuild = join(root, 'native/vision/bin/reelsmith-vision');
-  const onPath = join(root, 'path-bin/reelsmith-vision');
+  // A bare program name on PATH means `<name>.exe` on Windows.
+  const exe = process.platform === 'win32' ? '.exe' : '';
+  const onPath = join(root, `path-bin/reelsmith-vision${exe}`);
   for (const file of [repoBuild, onPath]) {
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, '#!/bin/sh\n');

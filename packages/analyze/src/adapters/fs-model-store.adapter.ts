@@ -56,7 +56,7 @@ function missing(entry: ModelEntry, dir: string, problem: string | undefined): E
   return engineError(
     'MODEL_MISSING',
     `${why} It is ${formatMegabytes(entry.sizeBytes)} (${entry.license}).`,
-    `Download it with: ${downloadCommand(entry, dir)}`,
+    `Download it with: ${downloadCommand(entry, dir, process.platform === 'win32' ? 'win32' : 'posix')}`,
   );
 }
 

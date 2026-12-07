@@ -103,8 +103,20 @@ export function findModel(
   return catalog.find((entry) => entry.id === id);
 }
 
-/** A copy-paste command that downloads the model into `dir`. */
-export function downloadCommand(entry: ModelEntry, dir: string): string {
+/**
+ * A copy-paste command that downloads the model into `dir`. On Windows it uses `curl.exe`
+ * (built into Windows 10 and 11) with a backslash path and `--create-dirs` instead of `mkdir -p`,
+ * so it works in both cmd and PowerShell.
+ */
+export function downloadCommand(
+  entry: ModelEntry,
+  dir: string,
+  style: 'posix' | 'win32' = 'posix',
+): string {
+  if (style === 'win32') {
+    const target = `${dir.replace(/[\\/]+$/, '')}\\${entry.file}`;
+    return `curl.exe -L --fail --create-dirs -o "${target}" ${entry.url}`;
+  }
   return `mkdir -p "${dir}" && curl -L --fail -o "${dir}/${entry.file}" ${entry.url}`;
 }
 

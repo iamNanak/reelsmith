@@ -41,7 +41,7 @@ describe('FsModelStore', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('MODEL_MISSING');
-      expect(result.error.hint).toContain('curl -L --fail');
+      expect(result.error.hint).toMatch(/curl(\.exe)? -L --fail/);
       expect(result.error.hint).toContain(join(dir, 'ggml-tiny-test.bin'));
       expect(result.error.message).toContain('0 MB');
     }
