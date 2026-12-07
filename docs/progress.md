@@ -24,7 +24,7 @@ when it merges. Workers report status to the lead, not by editing this file.
 | D6    | End-to-end speed on M1                                                                | lead                  | —                   | in progress | quiet machine  |
 | S1    | Billboard v0 Lottie template                                                          | owner                 | —                   | open        | —              |
 
-## Phase 1 goal (gate: Dec 27)
+## Phase 1 goal
 
 In Claude Code: "make ~/Desktop/take1.mov into a Billboard short" → analyze → plan_edit →
 render → look → a postable 9:16 MP4 in `~/Movies/Reelsmith/`, on an M1, in under 3 minutes,
@@ -60,8 +60,8 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 
 ## Next
 
-Phase 1 part 2 joins the parts into one flow. Order: ~~W1 ∥ W2 ∥ W3 → W4~~ (all merged Dec 7) → W5 + D6 → W5 + D6 →
-Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1, W4, W5.
+Phase 1 part 2 joins the parts into one flow. Order: ~~W1 ∥ W2 ∥ W3 → W4~~ (all merged Dec 7) → W5 + D6 →
+Billboard v0 → gate rehearsal → Phase 1 gate. Merge order: W3, W2, W1, W4, W5.
 
 ## Known follow-ups (for W4 unless noted)
 

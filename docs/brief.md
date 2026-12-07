@@ -1,19 +1,18 @@
 # Open-Source AI Reels Editor — Engineering Brief
 
-> Local copy of the engineering brief (Claude Doc, 6 Dec 2026), so agents and contributors can read
-> it without access to claude.ai. Original: https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ
+> Local copy of the engineering brief (Claude Doc), so agents and contributors can read it without
+> access to claude.ai. Original: https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ
 >
-> Re-exported from the doc on 7 Dec 2026 (doc revision 19), links included. The doc's two drawn
-> diagrams (architecture, build timeline) are written out here as a text diagram and a table. The
-> doc is the source of truth: if this file and the doc disagree, re-pull this file from the doc.
+> Re-exported from the doc on 7 Dec 2026 (doc revision 44), links included. The doc's drawn
+> architecture diagram is written out here as a text diagram. The doc is the source of truth: if
+> this file and the doc disagree, re-pull this file from the doc.
 
 ## Goal
 
 We are building an open-source, local-first AI reels editor: a user hands a raw phone clip to their
 own AI agent (Claude Code, Claude Desktop, Codex, OpenCode) and gets back a finished,
 hand-edited-looking vertical video. The target is feature parity with
-[OrionEdits](https://orionedits.com/) in about 10 weeks, then beating it on quality and Windows
-support.
+[OrionEdits](https://orionedits.com/), then beating it on quality and Windows support.
 
 ### What "done" means for v1.0
 
@@ -464,29 +463,16 @@ styling is out.
 
 ## Build plan
 
-The plan reaches a Mac-only v0.1 in 3 weeks and a cross-platform v1.0 in 10 weeks, with one lead
-engineer steering parallel Claude agents and one motion designer.
-
-### Timeline: v1.0 ships after 10 weeks in three gated phases
-
-Plan assumes work starts Monday 7 Dec 2026; shift all dates together.
-
-| Item                     | Dates           |
-| ------------------------ | --------------- |
-| Setup and spikes         | Dec 7 – Dec 13  |
-| Phase 1: first version   | Dec 7 – Dec 27  |
-| Golden-clip suite ready  | Dec 18          |
-| **Gate: v0.1 on Mac**    | **Dec 27**      |
-| Phase 2: parity          | Dec 28 – Jan 24 |
-| Phase 3: ship            | Jan 25 – Feb 14 |
-| Designer: 1 style a week | Dec 7 – Feb 7   |
-| **Gate: v1.0 release**   | **Feb 14**      |
+Two to three engineers and one motion designer build a Mac-only v0.1, then a cross-platform v1.0, in
+three gated phases. Cloud agents write the code; each engineer runs and monitors their own agents
+and merges finished work into main. One engineer acts as lead and is the only one who changes the
+schema.
 
 A phase starts only when the previous gate's exit criteria pass on the golden-clip suite.
 
-### Phase 1: first version (weeks 1–3)
+### Phase 1: first version
 
-1. Week 1: freeze the edit-plan schema in `packages/schema`; this is the contract every agent codes
+1. First: freeze the edit-plan schema in `packages/schema`; this is the contract every agent codes
    against. Spike Apple Vision vs MediaPipe masks and whisper.cpp timing on 10 clips.
 2. MCP server with `analyze`, `plan_edit`, `render`, `look`; registered in Claude Code, Codex and
    OpenCode.
@@ -496,7 +482,7 @@ A phase starts only when the previous gate's exit criteria pass on the golden-cl
 5. Exit criteria: a 30 s raw clip becomes a postable Billboard reel on an M1 Mac in under 3 minutes,
    with no manual steps.
 
-### Phase 2: parity (weeks 4–7)
+### Phase 2: parity
 
 1. Windows and Linux masks through ONNX Runtime, matched against the Mac output.
 2. Remaining 7 styles, including a no-footage story mode (topic or script in, video out).
@@ -507,7 +493,7 @@ A phase starts only when the previous gate's exit criteria pass on the golden-cl
 5. Revisions in plain words with undo/redo on the timeline model.
 6. Exit criteria: all 9 styles pass the definition of done on Mac and Windows.
 
-### Phase 3: ship (weeks 8–10)
+### Phase 3: ship
 
 1. One-line installers for Mac and Windows, Apple notarization, Windows code signing, auto-update.
 2. Optional desktop timeline app; docs site; contributor guide for adding styles.
@@ -517,42 +503,45 @@ A phase starts only when the previous gate's exit criteria pass on the golden-cl
 
 ### Agent workstreams
 
-Run 5–6 at once on core modules; the rest on tests, installers and docs.
+Each runs as a cloud agent; 5–6 at once on core modules, the rest on tests, installers and docs.
 
-| #   | Workstream                            | Package            | Weeks             | Depends on          |
-| --- | ------------------------------------- | ------------------ | ----------------- | ------------------- |
-| 1   | MCP server and tool design            | `packages/mcp`     | 1–3, then upkeep  | schema              |
-| 2   | Edit-plan schema and timeline model   | `packages/schema`  | 1, then revisions | none                |
-| 3   | FFmpeg graph, cuts, audio mix         | `packages/encode`  | 1–4               | schema              |
-| 4   | Transcription and word alignment      | `packages/analyze` | 1–3               | none                |
-| 5   | Dead-air and filler detection         | `packages/analyze` | 2–4               | 4                   |
-| 6   | Person masks on Mac (Swift helper)    | `native/vision`    | 1–3               | none                |
-| 7   | Person masks on Windows/Linux (ONNX)  | `packages/analyze` | 3–6               | 6 for parity checks |
-| 8   | Skia compositor and Lottie playback   | `packages/render`  | 1–6               | schema, styles      |
-| 9   | Caption renderer                      | `packages/render`  | 2–5               | 4, 8                |
-| 10  | Creator cloning                       | `packages/clone`   | 5–7               | 4, 8                |
-| 11  | Installers, signing, updates          | `apps/`, CI        | 6–10              | 1                   |
-| 12  | Golden-clip harness and frame-diff CI | `tests/golden`     | 1–10              | none                |
+| #   | Workstream                            | Package            | Depends on          |
+| --- | ------------------------------------- | ------------------ | ------------------- |
+| 1   | MCP server and tool design            | `packages/mcp`     | schema              |
+| 2   | Edit-plan schema and timeline model   | `packages/schema`  | none                |
+| 3   | FFmpeg graph, cuts, audio mix         | `packages/encode`  | schema              |
+| 4   | Transcription and word alignment      | `packages/analyze` | none                |
+| 5   | Dead-air and filler detection         | `packages/analyze` | 4                   |
+| 6   | Person masks on Mac (Swift helper)    | `native/vision`    | none                |
+| 7   | Person masks on Windows/Linux (ONNX)  | `packages/analyze` | 6 for parity checks |
+| 8   | Skia compositor and Lottie playback   | `packages/render`  | schema, styles      |
+| 9   | Caption renderer                      | `packages/render`  | 4, 8                |
+| 10  | Creator cloning                       | `packages/clone`   | 4, 8                |
+| 11  | Installers, signing, updates          | `apps/`, CI        | 1                   |
+| 12  | Golden-clip harness and frame-diff CI | `tests/golden`     | none                |
 
 ### Rules for the agents
 
 - One agent per package; changes to `packages/schema` go through the lead only.
-- Every PR must re-render the golden suite and attach before/after stills.
+- Every change must re-render the golden suite and attach before/after stills before it merges into
+  main.
 - Agents never write animation code for styles; they implement the template slot loader only.
 
-**Effort estimate:** about 10 weeks with agents; a solo developer without agents would need roughly
-4–6 months for the same scope. Style quality, not code, sets the pace.
+**Team:** 2–3 engineers and one motion designer. Cloud agents do the coding; engineers hand out
+workstreams, monitor the agents and merge their work. The plan sets no dates: a phase ends when its
+gate passes. Style quality, not code, sets the pace.
 
 ## Running parallel agents
 
 Start in one Claude Code session directly on `main` until the scaffold and schema are committed.
-Then fan out: one agent per package, each in its own git worktree, merging back to `main` through
-pull requests. Commands below follow the current Claude Code docs on
+Then fan out: each of the 2–3 engineers hands workstreams to Claude Code cloud agents and monitors
+them, and keeps their own git worktrees off `main` for checks and small fixes. Work merges straight
+into `main`, with no pull requests. Commands below follow the current Claude Code docs on
 [worktrees](https://code.claude.com/docs/en/worktrees.md),
 [agent teams](https://code.claude.com/docs/en/agent-teams.md) and
 [settings](https://code.claude.com/docs/en/settings.md).
 
-### Step 1: work directly on main (days 1–3, one lead session)
+### Step 1: work directly on main (one lead session)
 
 New worktrees branch from the remote default branch by default, so `main` must already hold the
 contract every agent codes against.
@@ -610,45 +599,27 @@ models/
 - Open source first. Allowed licenses for bundled code and assets: MIT, BSD, Apache-2.0, ISC,
   Unlicense, OFL, CC0. GPL, AGPL, non-commercial or custom licenses only as optional user downloads.
 - Before adding any dependency, search the web for its latest version and license and note both in
-  the PR.
+  the commit message.
 - You own only your package. Never edit packages/schema; ask the lead.
 - Never write animation code for styles; styles are designer Lottie templates with slots.
-- Every PR re-renders tests/golden and attaches before/after stills.
+- Every change re-renders tests/golden and attaches before/after stills before it merges.
 ```
 
-### Step 4: fan out into worktrees
+### Step 4: hand workstreams to cloud agents
 
-**Option A, one terminal per workstream** (recommended for the 5–6 core packages). Each command
-creates `.claude/worktrees/<name>/` on a branch `worktree-<name>`:
+**Cloud agents do the work.** Each engineer owns a few workstreams from the table above and starts
+one Claude Code cloud session per workstream, with that workstream's brief as its first message. The
+agent works on its own branch, runs `pnpm install` and `pnpm check`, and reports back with
+before/after stills. The engineer monitors each session, answers its questions and decides when its
+work is ready for `main`.
 
-```bash
-claude --worktree mcp
-claude --worktree encode
-claude --worktree analyze
-claude --worktree render
-claude --worktree vision-mac
-claude --worktree golden-tests
-```
+**Engineers keep their own worktrees.** `claude --worktree <name>` creates
+`.claude/worktrees/<name>/` on a branch `worktree-<name>`. Engineers use them to check an agent's
+branch, run the golden suite on a Mac and make small fixes; a fresh worktree needs `pnpm install`
+first.
 
-Give each session its workstream brief from the table above as its first message. In a worktree a
-fresh checkout has no `node_modules`, so the first instruction is `pnpm install`.
-
-**Option B, an agent team from the lead session** (experimental; enabled by the `env` key above).
-Teammates share the lead's checkout rather than getting their own worktrees, so start the lead
-inside a worktree (for example `claude --worktree team`) and name owners so no two teammates edit
-the same files:
-
-```text
-Spawn 4 teammates; each edits only the folder it owns:
-- "caption" owns packages/render/captions
-- "clone" owns packages/clone
-- "installer" owns apps/ and CI
-- "docs" owns docs/
-Each opens a PR to main when its task passes the golden suite.
-```
-
-**Option C, subagents for short jobs** (tests, refactors, license audits). Add `isolation: worktree`
-to the agent file so its edits stay off `main`:
+Subagents for short jobs (tests, refactors, license audits). Add `isolation: worktree` to the agent
+file so its edits stay off `main`:
 
 ```markdown
 ---
@@ -660,15 +631,19 @@ isolation: worktree
 Search the web for each dependency's current license, compare against the allowed list, and report.
 ```
 
-Start with 3–5 parallel agents; the docs advise this size because coordination overhead and token
-use grow with every teammate.
+Each engineer runs 3–5 cloud agents at once; coordination overhead and token use grow with every
+extra agent.
 
-### Step 5: merge back and keep in sync
+### Step 5: merge into main and keep in sync
 
-1. Each worktree commits, pushes its branch, and opens a PR to `main`.
-2. CI runs the golden suite; the lead reviews and squash-merges.
-3. Every other worktree runs `git fetch origin` and `git rebase origin/main` at least daily.
-4. Schema changes land on `main` first, from the lead session, before any package uses them.
+1. The cloud agent commits and pushes its branch, runs `pnpm check` and the golden suite, and
+   reports back with before/after stills.
+2. The engineer monitoring it decides when the work is ready. Then the engineer, or Claude Code on
+   the engineer's go-ahead, merges it straight into `main` and pushes; there are no pull requests.
+3. CI runs on every push to `main`; a red `main` is fixed before anything else merges.
+4. Every open agent branch and engineer worktree runs `git fetch origin` and
+   `git rebase origin/main` at least daily.
+5. Schema changes land on `main` first, from the lead engineer, before any package uses them.
 
 ### Step 6: clean up
 
@@ -701,7 +676,7 @@ OpenCode.
 | systematic-debugging                           | Root-cause process for render, sync and mask bugs                                   |
 | verification-before-completion                 | Forces a real re-render of the golden suite before claiming a fix works             |
 | requesting-code-review / receiving-code-review | Review against the plan, findings ranked by severity                                |
-| finishing-a-development-branch                 | Verifies tests, then opens the PR or merges, and cleans up the worktree             |
+| finishing-a-development-branch                 | Verifies tests, then merges into main and cleans up the worktree                    |
 
 ### Anthropic skills ([anthropics/skills](https://github.com/anthropics/skills); check each skill's license)
 
@@ -712,15 +687,15 @@ OpenCode.
 
 ### Project skills to write (commit in `.claude/skills/`)
 
-| Skill                   | What it teaches the agent                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `add-style`             | Folder layout for `styles/<name>/`, slot schema, registry entry, golden renders, Mac/Windows parity check |
-| `add-effect`            | New SkSL effect folder, self-registration, contract test, preview still                                   |
-| `ffmpeg-graph`          | Use `FilterGraphBuilder`, never raw strings; loudness and ducking presets; encoder choice per OS          |
-| `golden-render`         | Run the golden suite, compare SSIM and caption timing, attach before/after stills to the PR               |
-| `dependency-check`      | Search the web for latest version and license, compare with the allowed list, record both in the PR       |
-| `native-binary-release` | Build, sign and checksum whisper.cpp, the Swift Vision helper and ONNX models per OS                      |
-| `code-standards`        | The SOLID table, folder shape and size limits above, with a short checklist to run before every commit    |
+| Skill                   | What it teaches the agent                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `add-style`             | Folder layout for `styles/<name>/`, slot schema, registry entry, golden renders, Mac/Windows parity check       |
+| `add-effect`            | New SkSL effect folder, self-registration, contract test, preview still                                         |
+| `ffmpeg-graph`          | Use `FilterGraphBuilder`, never raw strings; loudness and ducking presets; encoder choice per OS                |
+| `golden-render`         | Run the golden suite, compare SSIM and caption timing, attach before/after stills to the agent's report         |
+| `dependency-check`      | Search the web for latest version and license, compare with the allowed list, record both in the commit message |
+| `native-binary-release` | Build, sign and checksum whisper.cpp, the Swift Vision helper and ONNX models per OS                            |
+| `code-standards`        | The SOLID table, folder shape and size limits above, with a short checklist to run before every commit          |
 
 Make `CLAUDE.md` point to these: "Before starting a task, check `.claude/skills/` and the
 Superpowers skills, and follow the matching one."
@@ -732,9 +707,10 @@ approves every style side by side with the OrionEdits samples.
 
 ### Golden-clip suite
 
-- 30 real clips by week 2: podcast, talking head, walk-and-talk, low light, backlit, two speakers,
-  Hinglish/Hindi, noisy room, hair and hands crossing the face.
-- Every PR re-renders the suite; frame-diff (SSIM) and caption-timing checks gate the merge.
+- 30 real clips before Phase 2 starts: podcast, talking head, walk-and-talk, low light, backlit, two
+  speakers, Hinglish/Hindi, noisy room, hair and hands crossing the face.
+- Every change re-renders the suite before it merges; frame-diff (SSIM) and caption-timing checks
+  gate the merge.
 - A reviewer watches each changed style at full speed on a phone before merge.
 
 ### Numeric targets
@@ -759,14 +735,14 @@ approves every style side by side with the OrionEdits samples.
 
 ## Risks and open questions
 
-| Risk                                                      | Impact                               | Mitigation                                                                                      |
-| --------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Style quality depends on a motion designer, not on agents | Output looks generic; parity slips   | Hire or contract a designer from week 1; about 1 week per style                                 |
-| Windows mask quality below Apple Vision                   | Text-behind effect breaks on Windows | Benchmark MediaPipe, BiRefNet and SAM 2 on the golden suite in week 2; pick per-style fallbacks |
-| Review bandwidth with 12 agents                           | Merged bugs, inconsistent code       | Run 5–6 agents on core modules; give the rest test, installer and docs work                     |
-| Code signing and notarization delays                      | Release blocked by OS warnings       | Buy Apple Developer and Windows signing certificates in week 1                                  |
-| Platform terms for downloading creators' reels            | Legal exposure for the clone feature | Clone only from files or URLs the user provides; analyse locally; never redistribute            |
-| Host apps change MCP behaviour                            | Tools stop loading after an update   | CI smoke test against Claude Code, Codex and OpenCode every night                               |
+| Risk                                                      | Impact                               | Mitigation                                                                                                       |
+| --------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Style quality depends on a motion designer, not on agents | Output looks generic; parity slips   | Hire or contract a designer before Phase 1 starts; styles are the slowest part of the plan                       |
+| Windows mask quality below Apple Vision                   | Text-behind effect breaks on Windows | Benchmark MediaPipe, BiRefNet and SAM 2 on the golden suite before Phase 2 starts; pick per-style fallbacks      |
+| Review bandwidth with 12 agents                           | Merged bugs, inconsistent code       | Run 5–6 agents on core modules; give the rest test, installer and docs work; split them across the 2–3 engineers |
+| Code signing and notarization delays                      | Release blocked by OS warnings       | Buy Apple Developer and Windows signing certificates at the start of Phase 1                                     |
+| Platform terms for downloading creators' reels            | Legal exposure for the clone feature | Clone only from files or URLs the user provides; analyse locally; never redistribute                             |
+| Host apps change MCP behaviour                            | Tools stop loading after an update   | CI smoke test against Claude Code, Codex and OpenCode every night                                                |
 
 ### Open questions for the next engineer
 
