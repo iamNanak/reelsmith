@@ -11,12 +11,13 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
-# FFmpeg on Linux and Windows CI: BtbN's LGPL 8.1 build (OpenH264 and, on Windows, Media
-# Foundation; no x264). It is the licence we would bundle; CI only downloads it, never ships it.
+# FFmpeg on Linux and Windows CI: BtbN's GPL 8.1 build. GPL is fine here because CI only
+# downloads it and nothing ships it; the golden harness makes its synthetic clips with libx264.
+# The engine itself must never pick libx264: it uses Media Foundation or OpenH264 off macOS.
 env:
   FFMPEG_RELEASE: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
   FFMPEG_BUILD: ffmpeg-n8.1-latest
-  FFMPEG_SUFFIX: lgpl-8.1
+  FFMPEG_SUFFIX: gpl-8.1
 
 jobs:
   check:
@@ -25,7 +26,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Install ffmpeg (BtbN LGPL build, CI only)
+      - name: Install ffmpeg (BtbN GPL build, CI only)
         run: |
           curl -fsSL "$FFMPEG_RELEASE/$FFMPEG_BUILD-linux64-$FFMPEG_SUFFIX.tar.xz" -o "$RUNNER_TEMP/ffmpeg.tar.xz"
           tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP"
@@ -70,7 +71,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Install ffmpeg (BtbN LGPL build, CI only)
+      - name: Install ffmpeg (BtbN GPL build, CI only)
         shell: pwsh
         run: |
           $name = "$env:FFMPEG_BUILD-win64-$env:FFMPEG_SUFFIX"

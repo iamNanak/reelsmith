@@ -41,13 +41,18 @@ describe('synthetic clip catalogue', () => {
   });
 });
 
+/** The output path (last arg) with `/` separators, so snapshots match on Windows too. */
+function posixOutput(args: readonly string[]): string[] {
+  return [...args.slice(0, -1), (args.at(-1) ?? '').replaceAll('\\', '/')];
+}
+
 describe('syntheticArgs', () => {
   it.each(SYNTHETIC_CLIPS)('builds stable ffmpeg arguments for $id', (entry) => {
-    expect(syntheticArgs(entry, '/out/dir')).toMatchSnapshot();
+    expect(posixOutput(syntheticArgs(entry, '/out/dir'))).toMatchSnapshot();
   });
 
   it('writes to the clip file inside the output folder, overwriting', () => {
-    const args = syntheticArgs(clip('landscape'), '/out/dir');
+    const args = posixOutput(syntheticArgs(clip('landscape'), '/out/dir'));
 
     expect(args.at(-1)).toBe('/out/dir/landscape.mp4');
     expect(args).toContain('-y');
