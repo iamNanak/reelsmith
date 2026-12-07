@@ -1,15 +1,25 @@
 # Runs on every push and pull request so a broken change never lands unnoticed.
 # `ci/**` branches run it too, so a worktree branch can be checked on every OS before it merges.
+# Docs-only changes are skipped: a push runs when at least one changed file is outside the
+# ignored paths, so code plus markdown still runs. Full Windows integration runs nightly and
+# on demand (Actions → check → Run workflow); a push runs only its ONNX contract tests.
 name: check
 
 on:
   push:
     branches: [main, 'ci/**']
+    paths-ignore: ['**/*.md', 'docs/**', '.claude/**']
   pull_request:
+    paths-ignore: ['**/*.md', 'docs/**', '.claude/**']
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
 
+# One run per ref and event. A newer push cancels an older run on a branch, but on main
+# every run finishes (the next one waits), so each main commit gets a result.
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # FFmpeg on Linux and Windows CI: BtbN's GPL 8.1 build. GPL is fine here because CI only
 # downloads it and nothing ships it; the golden harness makes its synthetic clips with libx264.
@@ -38,6 +48,13 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - &turbo-cache
+        name: Cache turbo's local task cache (typecheck and builds)
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
       - run: pnpm check
       # The steps below run even when `pnpm check` fails, so one red unit test does not hide
       # the integration and ONNX results on this OS (the job still fails).
@@ -72,12 +89,14 @@ jobs:
         run: pnpm test:integration
 
   windows:
-    name: pnpm check + integration + ONNX (Windows)
+    name: pnpm check + ONNX contracts (Windows; full integration nightly)
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
       run:
         shell: bash
+    env:
+      FULL_RUN: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install ffmpeg (BtbN GPL build, CI only)
@@ -94,12 +113,28 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - *turbo-cache
       - run: pnpm check
       - *models-cache
       - *models-fetch
-      - *clips-cache
-      - *clips-fetch
-      - *integration
+      # Every push: just the ONNX masker and face-tracker contracts (the full suite has them too).
+      - name: ONNX masker and face-tracker contract tests
+        if: ${{ !cancelled() && env.FULL_RUN != 'true' }}
+        run: pnpm exec vitest run --project integration packages/analyze/test/integration/masker-contracts.int.test.ts
+      # Nightly and on demand only: golden clips and the full integration suite.
+      - name: Cache golden clips (keyed on the manifest's checksums)
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: tests/golden/clips
+          key: golden-clips-${{ hashFiles('tests/golden/manifest.json') }}
+          enableCrossOsArchive: true
+      - name: Fetch sample clips from the golden-clips-v1 release
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        run: pnpm golden:fetch
+      - name: Full integration tests
+        if: ${{ !cancelled() && env.FULL_RUN == 'true' }}
+        run: pnpm test:integration
 
   macos:
     name: integration + ONNX + Swift helper (macOS)
@@ -115,6 +150,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - *turbo-cache
       - *models-cache
       - *models-fetch
       - *clips-cache
