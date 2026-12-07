@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { engineError, err, ok } from '@reelsmith/schema';
 import { parseProbe } from '../domain/probe.js';
+import { stillArgs } from '../domain/still-args.js';
 import type { AudioExtractor, MediaProbe, Still, StillExtractor } from '../ports/media.port.js';
 import type { ProcessRunner } from '@reelsmith/platform';
 import { FFMPEG_INSTALL, isFile, toolError } from './tool-error.js';
@@ -12,8 +13,6 @@ export interface FfmpegDeps {
   readonly ffprobe?: string;
   readonly ffmpeg?: string;
 }
-
-const STILL_MAX_WIDTH = 720;
 
 function notFound(path: string) {
   return err(engineError('CLIP_NOT_FOUND', `No file at ${path}.`, 'Check the path and try again.'));
@@ -70,30 +69,22 @@ export function createFfmpegAudioExtractor({
   };
 }
 
-/** One upright JPEG (ffmpeg autorotates) per time, at most 720 px wide. */
-export function createFfmpegStillExtractor({
-  runner,
-  ffmpeg = 'ffmpeg',
-}: FfmpegDeps): StillExtractor {
+/**
+ * One upright JPEG (ffmpeg autorotates) per time, at most 720 px wide. The clip is probed
+ * once per call, so every still reads its own colour tags (stillArgs) instead of ffmpeg's guess.
+ */
+export function createFfmpegStillExtractor(deps: FfmpegDeps): StillExtractor {
+  const { runner, ffmpeg = 'ffmpeg' } = deps;
+  const probe = createFfprobeMediaProbe(deps);
   return {
     async extract({ input, atMs, outDir, signal }) {
-      if (!(await isFile(input))) {
-        return notFound(input);
-      }
+      const facts = await probe.probe({ path: input, ...(signal ? { signal } : {}) });
+      if (!facts.ok) return facts;
       await mkdir(outDir, { recursive: true });
       const stills: Still[] = [];
       for (const at of atMs) {
         const path = join(outDir, `still-${String(at)}.jpg`);
-        const args = ['-nostdin', '-v', 'error', '-y', '-ss', (at / 1000).toFixed(3), '-i', input];
-        args.push(
-          '-map',
-          '0:v:0',
-          '-frames:v',
-          '1',
-          '-vf',
-          `scale='min(${String(STILL_MAX_WIDTH)},iw)':-2`,
-        );
-        args.push('-q:v', '3', path);
+        const args = stillArgs({ input, atMs: at, output: path, colour: facts.value.streamColour });
         const run = await runner.run({ file: ffmpeg, args }, signal ? { signal } : {});
         if (!run.ok) {
           return err(

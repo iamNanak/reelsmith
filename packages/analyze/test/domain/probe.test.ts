@@ -93,6 +93,23 @@ describe('parseProbe on synthetic clips', () => {
     expect(facts('synthetic-hlg').transfer).toBe('hlg');
     expect(facts('synthetic-pq').transfer).toBe('pq');
   });
+
+  it('keeps the colour tags and the coded height for stills', () => {
+    expect(facts('talking-head-01').streamColour).toEqual({
+      colorSpace: 'bt470bg',
+      colorRange: 'tv',
+      colorTransfer: 'bt709',
+      height: 640,
+    });
+    expect(facts('synthetic-hlg').streamColour).toEqual({
+      colorSpace: 'bt2020nc',
+      colorRange: 'tv',
+      colorTransfer: 'arib-std-b67',
+      height: 1080,
+    });
+    // Untagged: only the coded (not display) height, which decides the matrix guess.
+    expect(facts('synthetic-rotate-90').streamColour).toEqual({ height: 1080 });
+  });
 });
 
 describe('parseProbe failures', () => {

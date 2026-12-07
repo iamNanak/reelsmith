@@ -1,3 +1,4 @@
+import { inputMatrix, toBt709Steps, type ColourMatrix } from '@reelsmith/platform';
 import { filter, type Filter } from './filter-graph.js';
 
 /** Colour facts of the source video stream, from ffprobe. */
@@ -25,26 +26,6 @@ export interface ColourPlan {
   readonly warnings: readonly ColourWarning[];
 }
 
-/** Names understood by the colorspace filter's `iall` option. */
-export type ColourMatrix = 'bt709' | 'bt601-6-525' | 'bt601-6-625' | 'bt2020';
-
-const KNOWN_MATRICES: Readonly<Record<string, ColourMatrix>> = {
-  bt709: 'bt709',
-  smpte170m: 'bt601-6-525',
-  bt470bg: 'bt601-6-625',
-  bt2020nc: 'bt2020',
-  bt2020c: 'bt2020',
-};
-
-/** Below this height an untagged clip is treated as SD (BT.601), as ffmpeg does. */
-const HD_MIN_HEIGHT = 720;
-
-export function inputMatrix(colour: SourceColour): ColourMatrix {
-  const known = colour.matrix === undefined ? undefined : KNOWN_MATRICES[colour.matrix];
-  if (known !== undefined) return known;
-  return colour.height < HD_MIN_HEIGHT ? 'bt601-6-525' : 'bt709';
-}
-
 /**
  * Filters that bring any source to 8-bit BT.709 SDR. The fast path (8-bit BT.709 SDR)
  * adds nothing. Deeper sources are dithered (Floyd–Steinberg) so gradients do not band.
@@ -63,9 +44,7 @@ export function colourSteps(
 }
 
 function toBt709(matrix: ColourMatrix, deep: boolean): Filter[] {
-  const convert: Record<string, string> = { all: 'bt709', iall: matrix, format: 'yuv420p' };
-  if (deep) convert.dither = 'fsb';
-  return [filter('format', [deep ? 'yuv420p10le' : 'yuv420p']), filter('colorspace', convert)];
+  return toBt709Steps(matrix, deep).map((step) => filter(step.name, step.args));
 }
 
 const HDR_STRATEGIES: Readonly<Record<HdrStrategy, () => ColourPlan>> = {

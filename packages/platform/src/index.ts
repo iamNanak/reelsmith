@@ -51,3 +51,15 @@ export {
   type HttpClient,
   type HttpClientOptions,
 } from './adapters/http-get.adapter.js';
+// Colour rules shared by encode and analyze stills (pure).
+export {
+  inputMatrix,
+  stillColour,
+  STILL_SCALE_FLAGS,
+  toBt709Steps,
+  type ColourMatrix,
+  type ColourStep,
+  type StillColour,
+  type StillScaleColour,
+  type StreamColour,
+} from './domain/still-colour.js';

@@ -1,3 +1,4 @@
+import { stillColour, type StreamColour } from '@reelsmith/platform';
 import { describe, expect, it } from 'vitest';
 import {
   checkGrabRequest,
@@ -7,6 +8,7 @@ import {
   jpegAttempts,
   lastFrameArgs,
   lastFrameMs,
+  stillFilters,
   stillSize,
 } from './grab-frames.js';
 import type { VideoFacts } from './probe-facts.js';
@@ -74,15 +76,77 @@ describe('stillSize', () => {
   });
 });
 
+describe('stillFilters', () => {
+  const size = { width: 288, height: 512 };
+  const scaleOf = (tags: StreamColour) => {
+    const filters = stillFilters({ path: '/a.mov', size, qscale: 3, colour: stillColour(tags) });
+    return filters.find((f) => f.name === 'scale')?.args;
+  };
+  const reads = (in_color_matrix: string, in_range: string) => ({
+    w: 288,
+    h: 512,
+    flags: 'lanczos+accurate_rnd+full_chroma_int',
+    in_color_matrix,
+    in_range,
+    out_range: 'full',
+    out_color_matrix: 'bt601',
+  });
+
+  it('reads our reels (tagged BT.709, limited range) as tagged', () => {
+    expect(scaleOf({ colorSpace: 'bt709', colorRange: 'tv', height: 1920 })).toEqual(
+      reads('bt709', 'tv'),
+    );
+  });
+
+  it('reads untagged SD as BT.601 and untagged HD as BT.709, both limited range', () => {
+    expect(scaleOf({ height: 360 })).toEqual(reads('smpte170m', 'tv'));
+    expect(scaleOf({ height: 1080 })).toEqual(reads('bt709', 'tv'));
+  });
+
+  it('reads a tagged BT.601 stream and a full-range stream as tagged', () => {
+    expect(scaleOf({ colorSpace: 'smpte170m', colorRange: 'tv', height: 480 })).toEqual(
+      reads('smpte170m', 'tv'),
+    );
+    expect(scaleOf({ colorSpace: 'bt709', colorRange: 'pc', height: 1080 })).toEqual(
+      reads('bt709', 'pc'),
+    );
+  });
+
+  it('takes HDR through the reel’s colour approximation before the scale', () => {
+    const colour = stillColour({
+      colorSpace: 'bt2020nc',
+      colorTransfer: 'arib-std-b67',
+      height: 2160,
+    });
+    const filters = stillFilters({ path: '/a.mov', size, qscale: 3, colour }, ['reverse']);
+    expect(filters.map((f) => f.name)).toEqual([
+      'format',
+      'colorspace',
+      'scale',
+      'reverse',
+      'format',
+    ]);
+    expect(filters[1]?.args).toEqual({
+      all: 'bt709',
+      iall: 'bt2020',
+      format: 'yuv420p',
+      dither: 'fsb',
+    });
+    expect(filters[2]?.args).toEqual(reads('bt709', 'tv'));
+  });
+});
+
 describe('ffmpeg arguments', () => {
   const size = { width: 288, height: 512 };
+  const colour = stillColour({ colorSpace: 'bt709', colorRange: 'tv', height: 1920 });
 
   it('seeks on the input and writes one full-range JPEG to stdout', () => {
-    expect(grabArgs({ path: '/clips/a b.mov', atMs: 1234, size, qscale: 3 })).toMatchSnapshot();
+    const args = grabArgs({ path: '/clips/a b.mov', atMs: 1234, size, qscale: 3, colour });
+    expect(args).toMatchSnapshot();
   });
 
   it('takes the last frame by reading the final frames backwards', () => {
-    const args = lastFrameArgs({ path: '/clips/a.mov', windowMs: 100, size, qscale: 5 });
+    const args = lastFrameArgs({ path: '/clips/a.mov', windowMs: 100, size, qscale: 5, colour });
     expect(args).toMatchSnapshot();
     expect(args.slice(args.indexOf('-sseof'), args.indexOf('-sseof') + 2)).toEqual([
       '-sseof',

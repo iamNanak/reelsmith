@@ -1,29 +1,27 @@
 import { engineError, err, ok } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import type { ProbeFacts } from '../domain/probe-facts.js';
+import type { ProbeFacts, VideoFacts } from '../domain/probe-facts.js';
 import type { Command, ProcessRunner } from '../ports/process-runner.port.js';
 import { grabFrames, type GrabDeps } from './grab-frames.js';
 
-const facts: ProbeFacts = {
-  formatName: 'mov,mp4',
-  durationMs: 3000,
-  video: {
-    codec: 'h264',
-    width: 1920,
-    height: 1080,
-    displayWidth: 1920,
-    displayHeight: 1080,
-    rotation: 0,
-    pixFmt: 'yuv420p',
-    bitDepth: 8,
-    avgFrameRate: { num: 10, den: 1 },
-  },
+const video: VideoFacts = {
+  codec: 'h264',
+  width: 1920,
+  height: 1080,
+  displayWidth: 1920,
+  displayHeight: 1080,
+  rotation: 0,
+  pixFmt: 'yuv420p',
+  bitDepth: 8,
+  avgFrameRate: { num: 10, den: 1 },
 };
+const facts: ProbeFacts = { formatName: 'mov,mp4', durationMs: 3000, video };
 
 type Reply = (args: readonly string[]) => Uint8Array;
 
 function fakeDeps(reply: Reply, probed: ProbeFacts = facts) {
   const calls: string[][] = [];
+  const probes: string[] = [];
   const runner: ProcessRunner = {
     run: (cmd: Command) => {
       calls.push([...cmd.args]);
@@ -38,9 +36,14 @@ function fakeDeps(reply: Reply, probed: ProbeFacts = facts) {
     runner,
     ffmpegPath: '/bin/ffmpeg',
     ffprobePath: '/bin/ffprobe',
-    probe: { probe: () => Promise.resolve(ok(probed)) },
+    probe: {
+      probe: (path) => {
+        probes.push(path);
+        return Promise.resolve(ok(probed));
+      },
+    },
   };
-  return { deps, calls };
+  return { deps, calls, probes };
 }
 
 const argAfter = (args: readonly string[], flag: string): string | undefined =>
@@ -66,6 +69,20 @@ describe('grabFrames (fake ffmpeg)', () => {
       '2.900',
       '-0.300',
     ]);
+  });
+
+  it('probes once and reads every still with the stream’s own matrix and range', async () => {
+    const sd = { ...video, height: 360, colorSpace: 'smpte170m', colorRange: 'pc' };
+    const { deps, calls, probes } = fakeDeps(
+      (args) => (args.includes('-sseof') ? new Uint8Array(10) : new Uint8Array(0)),
+      { ...facts, video: sd },
+    );
+    await grabFrames(deps, { path: '/c.mov', atMs: [0, 500, 9999], maxSize: 512 });
+    expect(probes).toEqual(['/c.mov']);
+    expect(calls.length).toBeGreaterThan(1);
+    for (const args of calls) {
+      expect(argAfter(args, '-vf')).toContain('in_color_matrix=smpte170m:in_range=pc');
+    }
   });
 
   it('reports INPUT_CORRUPT when no frame decodes at all', async () => {

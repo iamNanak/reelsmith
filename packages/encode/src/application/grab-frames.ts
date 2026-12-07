@@ -1,3 +1,4 @@
+import { stillColour, type StillColour } from '@reelsmith/platform';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { Size } from '../domain/cover-fit.js';
 import {
@@ -41,6 +42,8 @@ interface GrabContext {
   readonly deps: GrabDeps;
   readonly path: string;
   readonly size: Size;
+  /** From the one probe per call: how every still reads the stream's colours. */
+  readonly colour: StillColour;
   readonly windowMs: number;
   readonly signal: AbortSignal;
 }
@@ -60,7 +63,7 @@ async function ffmpegJpeg(
 
 /** One JPEG at `atMs`; when the seek lands past the last frame, the last frame instead. */
 async function encodeStill(ctx: GrabContext, atMs: number, attempt: JpegAttempt) {
-  const spec = { path: ctx.path, ...attempt };
+  const spec = { path: ctx.path, colour: ctx.colour, ...attempt };
   const seeked = await ffmpegJpeg(ctx, grabArgs({ ...spec, atMs }));
   if (!seeked.ok || seeked.value.length > 0) return seeked;
   const last = await ffmpegJpeg(ctx, lastFrameArgs({ ...spec, windowMs: ctx.windowMs }));
@@ -117,7 +120,8 @@ async function contextFor(
   }
   const display = { width: video.displayWidth, height: video.displayHeight };
   const windowMs = Math.max(100, Math.ceil(3 * frameMsOf(video)));
-  const ctx = { deps, path: req.path, size: stillSize(display, req.maxSize), windowMs, signal };
+  const size = stillSize(display, req.maxSize);
+  const ctx = { deps, path: req.path, size, colour: stillColour(video), windowMs, signal };
   return ok({ ctx, lastMs: lastFrameMs(video, durationMs) });
 }
 

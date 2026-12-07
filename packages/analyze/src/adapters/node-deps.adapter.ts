@@ -54,7 +54,7 @@ export async function createNodeAnalyzeDeps(options: NodeDepsOptions = {}): Prom
     probe: createFfprobeMediaProbe({ runner, ffprobe }),
     files: createNodeFileInspector(),
     audio: createFfmpegAudioExtractor({ runner, ffmpeg }),
-    stills: createFfmpegStillExtractor({ runner, ffmpeg }),
+    stills: createFfmpegStillExtractor({ runner, ffmpeg, ffprobe }),
     transcriber: createWhisperTranscriber({ runner, whisperCli }),
     vad: createWhisperVad({ runner, vadTool }),
     masker:

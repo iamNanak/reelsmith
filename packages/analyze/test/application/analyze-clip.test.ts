@@ -31,6 +31,7 @@ const facts: ProbeFacts = {
   rFrameRate: { num: 30000, den: 1001 },
   hasAudio: true,
   transfer: 'sdr',
+  streamColour: { height: 1920 },
   videoCodec: 'h264',
   containerFormat: 'mov',
 };

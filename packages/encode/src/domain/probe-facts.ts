@@ -17,6 +17,8 @@ export interface VideoFacts {
   readonly pixFmt: string;
   readonly bitDepth: number;
   readonly colorSpace?: string;
+  /** ffprobe `color_range`: tv (limited) or pc (full); absent when untagged. */
+  readonly colorRange?: string;
   readonly colorTransfer?: string;
   readonly avgFrameRate?: Fraction;
   readonly rFrameRate?: Fraction;
@@ -121,6 +123,7 @@ function videoFacts(stream: Json): VideoFacts {
     pixFmt,
     bitDepth: bitDepthOf(stream, pixFmt),
     colorSpace: str(stream.color_space),
+    colorRange: str(stream.color_range),
     colorTransfer: str(stream.color_transfer),
     avgFrameRate: fraction(stream.avg_frame_rate),
     rFrameRate: fraction(stream.r_frame_rate),

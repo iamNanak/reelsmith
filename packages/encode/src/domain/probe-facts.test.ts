@@ -57,6 +57,7 @@ describe('parseProbeJson', () => {
           pixFmt: 'yuv420p',
           bitDepth: 8,
           colorSpace: 'bt709',
+          colorRange: 'tv',
           colorTransfer: 'bt709',
           avgFrameRate: { num: 30000, den: 1001 },
           rFrameRate: { num: 30000, den: 1001 },
@@ -92,6 +93,7 @@ describe('parseProbeJson', () => {
     expect(result.value.video?.bitDepth).toBe(10);
     expect(result.value.video?.avgFrameRate).toBeUndefined();
     expect(result.value.video?.colorSpace).toBeUndefined();
+    expect(result.value.video?.colorRange).toBeUndefined();
   });
 
   it('swaps display size for 90° rotation and applies the pixel aspect ratio', () => {

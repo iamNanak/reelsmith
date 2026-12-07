@@ -22,6 +22,7 @@ const clip: FakeClip = {
     avgFrameRate: { num: 30, den: 1 },
     hasAudio: true,
     transfer: 'sdr',
+    streamColour: { height: 1920 },
     videoCodec: 'h264',
     containerFormat: 'mov',
   },

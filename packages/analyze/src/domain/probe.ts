@@ -1,3 +1,4 @@
+import type { StreamColour } from '@reelsmith/platform';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { classifyTransfer, type Transfer } from './colour.js';
 import {
@@ -23,6 +24,8 @@ export interface ProbeFacts {
   readonly frameCount?: number;
   readonly hasAudio: boolean;
   readonly transfer: Transfer;
+  /** Colour tags and coded height: how stills read the clip's YUV (platform's stillColour). */
+  readonly streamColour: StreamColour;
   readonly videoCodec: string;
   readonly containerFormat: string;
 }
@@ -86,6 +89,12 @@ function toFacts({ json, video, durationMs }: FactsInput): ProbeFacts {
     ...optional('frameCount', parseCount(video.nb_frames)),
     hasAudio: json.streams.some((stream) => stream.codec_type === 'audio'),
     transfer: classifyTransfer(video.color_transfer),
+    streamColour: {
+      ...optional('colorSpace', video.color_space),
+      ...optional('colorRange', video.color_range),
+      ...optional('colorTransfer', video.color_transfer),
+      height: storedHeight,
+    },
     videoCodec: video.codec_name ?? 'unknown',
     containerFormat: json.format?.format_name ?? 'unknown',
   };

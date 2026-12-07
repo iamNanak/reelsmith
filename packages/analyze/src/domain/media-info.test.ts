@@ -12,6 +12,7 @@ const facts: ProbeFacts = {
   rFrameRate: { num: 359, den: 12 },
   hasAudio: true,
   transfer: 'sdr',
+  streamColour: { height: 1920 },
   videoCodec: 'vp9',
   containerFormat: 'matroska,webm',
 };
@@ -50,6 +51,7 @@ describe('buildMediaInfo', () => {
       rotation: 0,
       hasAudio: true,
       transfer: 'sdr',
+      streamColour: { height: 1920 },
       videoCodec: 'vp9',
       containerFormat: 'webm',
     };

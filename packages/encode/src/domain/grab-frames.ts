@@ -1,6 +1,7 @@
+import { STILL_SCALE_FLAGS, type StillColour } from '@reelsmith/platform';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { Size } from './cover-fit.js';
-import { filter, FilterGraphBuilder } from './filter-graph.js';
+import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import type { VideoFacts } from './probe-facts.js';
 
 /** At most this many stills per call (0003; mcp's `look` asks for ≤ 8). */
@@ -101,23 +102,28 @@ export function jpegAttempts(size: Size): JpegAttempt[] {
 
 export interface JpegSpec extends JpegAttempt {
   readonly path: string;
+  /** How to read the stream's colours: platform's `stillColour` of its probe tags. */
+  readonly colour: StillColour;
 }
 
-/** Scale to the still size, full-range BT.601 (what JPEG viewers expect), one frame out. */
+/**
+ * The reel's colour steps (HDR only), then a scale to the still size that reads the stream's
+ * own matrix and range (never ffmpeg's `auto`) and writes full-range BT.601, what JPEG
+ * viewers expect.
+ */
+export function stillFilters(spec: JpegSpec, extraFilters: readonly string[] = []): Filter[] {
+  const { width: w, height: h } = spec.size;
+  return [
+    ...spec.colour.steps.map((step) => filter(step.name, step.args)),
+    filter('scale', { w, h, flags: STILL_SCALE_FLAGS, ...spec.colour.scale }),
+    ...extraFilters.map((name) => filter(name)),
+    filter('format', ['yuv420p']),
+  ];
+}
+
+/** One frame out as a JPEG on stdout. */
 function jpegOutput(spec: JpegSpec, extraFilters: readonly string[]): string[] {
-  const graph = new FilterGraphBuilder().chain({
-    filters: [
-      filter('scale', {
-        w: spec.size.width,
-        h: spec.size.height,
-        flags: 'lanczos',
-        out_range: 'full',
-        out_color_matrix: 'bt601',
-      }),
-      ...extraFilters.map((name) => filter(name)),
-      filter('format', ['yuv420p']),
-    ],
-  });
+  const graph = new FilterGraphBuilder().chain({ filters: stillFilters(spec, extraFilters) });
   return [
     ...['-vf', graph.build(), '-frames:v', '1', '-an', '-sn', '-dn'],
     ...['-c:v', 'mjpeg', '-q:v', String(spec.qscale), '-f', 'image2pipe', 'pipe:1'],

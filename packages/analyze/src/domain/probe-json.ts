@@ -13,6 +13,8 @@ const StreamSchema = z.looseObject({
   avg_frame_rate: z.string().optional(),
   nb_frames: z.string().optional(),
   duration: z.string().optional(),
+  color_space: z.string().optional(),
+  color_range: z.string().optional(),
   color_transfer: z.string().optional(),
   disposition: z.looseObject({ attached_pic: z.number().optional() }).optional(),
   tags: z.looseObject({ rotate: z.string().optional() }).optional(),

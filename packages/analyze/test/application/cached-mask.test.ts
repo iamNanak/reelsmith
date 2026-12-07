@@ -23,6 +23,7 @@ const media = {
     rFrameRate: { num: 30, den: 1 },
     hasAudio: false,
     transfer: 'sdr' as const,
+    streamColour: { height: 1920 },
     videoCodec: 'h264',
     containerFormat: 'mov',
   },

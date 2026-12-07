@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colourSteps, inputMatrix, type SourceColour } from './colour-steps.js';
+import { colourSteps, type SourceColour } from './colour-steps.js';
 import { FilterGraphBuilder } from './filter-graph.js';
 
 function render(colour: SourceColour, hdr?: 'colour-approximate'): string {
@@ -9,20 +9,6 @@ function render(colour: SourceColour, hdr?: 'colour-approximate'): string {
 }
 
 const sdr709: SourceColour = { matrix: 'bt709', transfer: 'sdr', bitDepth: 8, height: 1080 };
-
-describe('inputMatrix', () => {
-  it('maps ffprobe colour spaces to colorspace filter names', () => {
-    expect(inputMatrix({ ...sdr709, matrix: 'smpte170m' })).toBe('bt601-6-525');
-    expect(inputMatrix({ ...sdr709, matrix: 'bt470bg' })).toBe('bt601-6-625');
-    expect(inputMatrix({ ...sdr709, matrix: 'bt2020nc' })).toBe('bt2020');
-    expect(inputMatrix(sdr709)).toBe('bt709');
-  });
-
-  it('guesses like ffmpeg when untagged: SD is BT.601, HD is BT.709', () => {
-    expect(inputMatrix({ ...sdr709, matrix: 'unknown', height: 360 })).toBe('bt601-6-525');
-    expect(inputMatrix({ ...sdr709, height: 1080, matrix: undefined })).toBe('bt709');
-  });
-});
 
 describe('colourSteps', () => {
   it('does nothing for 8-bit BT.709 SDR', () => {
