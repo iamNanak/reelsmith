@@ -65,6 +65,9 @@ const cases = listTemplates().flatMap((template) =>
   ),
 );
 
+/** Scanning every 20 ms of a heavy template (map-highlight) can take longer than the 5 s default under load. */
+const SCAN_TIMEOUT_MS = 30_000;
+
 describe.each(cases)('$id $layout at $canvas, captions $band', (c) => {
   const { id, layout, canvas, band, example } = c;
   const visual: VizSpec = visualOf(id, example, layout);
@@ -82,11 +85,15 @@ describe.each(cases)('$id $layout at $canvas, captions $band', (c) => {
     });
   const settled = frame(SETTLE_AT_MS + 100);
 
-  it('draws nothing over the captions at any moment', () => {
-    for (let atMs = range.startMs; atMs < range.endMs; atMs += 20) {
-      expect(overCaptions(frame(atMs), size, captionBox), `at ${String(atMs)} ms`).toEqual([]);
-    }
-  });
+  it(
+    'draws nothing over the captions at any moment',
+    () => {
+      for (let atMs = range.startMs; atMs < range.endMs; atMs += 20) {
+        expect(overCaptions(frame(atMs), size, captionBox), `at ${String(atMs)} ms`).toEqual([]);
+      }
+    },
+    SCAN_TIMEOUT_MS,
+  );
 
   const readable = () => {
     expect(validateVisual(visual, { size, captionBox })).toEqual([]);
