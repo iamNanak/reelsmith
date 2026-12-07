@@ -1,6 +1,8 @@
 # 0003: Package APIs for Phase 1
 
-Status: accepted (Dec 7). Change only through the lead.
+Status: accepted (Dec 7); revised Dec 8 to match the merged code. Change only through the lead.
+
+Before building anything, check the work board in [`../progress.md`](../progress.md).
 
 Packages are built in parallel by separate agents, so each one codes against these signatures.
 Shared types (`EditPlan`, `Analysis`, `Timeline`, `PlanIssue`, `Result`, `EngineError`,
@@ -54,36 +56,48 @@ is inherited (stdout of the MCP server is the protocol).
 ## `@reelsmith/analyze`
 
 ```ts
-analyzeClip(req: {
-  path: string;            // absolute, already resolved by mcp
-  workDir: string;         // <REELSMITH_HOME>/.work/<analysisId> is created inside
-  language?: string;       // 'auto' default
-  onProgress?: ProgressFn;
-  signal?: AbortSignal;
-}): Promise<Result<Analysis, EngineError>>
-personMaskPath(analysis: Analysis, workDir: string): string | undefined // FFV1 gray8 mkv when masks.person === 'ready'
+createAnalyzer(deps: AnalyzeDeps): { analyzeClip(req: AnalyzeRequest): Promise<Result<Analysis, EngineError>> }
+// AnalyzeRequest: { path /* absolute, resolved by mcp */; workDir /* <home>/.work */;
+//   language? /* whisper code or 'auto'; pass it when known: auto mislabels accented English */;
+//   onProgress?; signal? }
+createNodeAnalyzeDeps(opts: NodeDepsOptions): AnalyzeDeps   // real adapters, for the mcp container
+defaultModelDirs(env?, home?): string[]                      // REELSMITH_MODELS_DIR, then ~/Library/Application Support/Reelsmith/models
+personMaskPath(analysis, workDir): string | undefined        // <workDir>/<id>/person-mask.mkv when masks.person === 'ready'
+interface Masker { mask(req: { input: string; outDir: string; signal?: AbortSignal })
+  : Promise<Result<'none' | 'ready' | 'unavailable', EngineError>> }
 ```
 
-Analysis always includes `media.frameRate` (from `chooseFrameRate`). Codes: `CLIP_NOT_FOUND`,
-`CLIP_TOO_SHORT` (< 1 s), `CLIP_TOO_LONG` (> 180 s), `INPUT_CORRUPT`, `TOOL_MISSING`,
-`MODEL_MISSING`, `HELPER_BLOCKED`, `FRAME_RATE_UNKNOWN`, `ABORTED`.
+Analysis always includes `media.frameRate`. A mask failure never fails the analysis: it sets
+`masks.person: 'unavailable'`. Codes: `CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s),
+`CLIP_TOO_LONG` (> 180 s), `CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `TOOL_MISSING`, `MODEL_MISSING`,
+`TRANSCRIBE_FAILED`, `VAD_FAILED`, `HELPER_BLOCKED`, `FRAME_RATE_UNKNOWN`, `ABORTED`.
+
+### Person mask file (decision, Dec 8)
+
+`person-mask.mkv`: FFV1, `gray` pixels, one frame per source frame on `media.frameRate`,
+**not cropped**, at the source's display aspect (rotation applied), scaled so the longest side
+is at most 960 px. encode scales it to the source's display size and then runs the same
+select/cover-fit graph as the video, so mask and picture always line up. A mask more than one
+frame short is not used.
 
 ## `@reelsmith/encode`
 
 ```ts
-checkToolchain(): Promise<Result<ToolchainInfo, EngineError>> // ffmpeg version, h264_videotoolbox, aac_at, loudnorm
-openSourceFrames(req: {
-  analysis: Analysis; timeline: Timeline; maskPath?: string; signal?: AbortSignal;
-}): Result<FrameSource, EngineError>   // 1080×1920 RGBA, kept frames only, alpha = person mask (255 when no mask)
-openReelEncoder(req: {
-  plan: EditPlan; analysis: Analysis; timeline: Timeline; outPath: string;
-  musicDir?: string; onProgress?: ProgressFn; signal?: AbortSignal;
-}): Promise<Result<FrameSink, EngineError>> // writes outPath + '.part', verifies, renames on close
-grabFrames(req: { path: string; atMs: readonly number[]; maxSize: number; signal?: AbortSignal })
-  : Promise<Result<{ atMs: number; jpeg: Uint8Array }[], EngineError>>
+createEncode(deps: { runner: ProcessRunner; ffmpegPath: string; ffprobePath: string; fs: OutputFs }): {
+  checkToolchain(signal?): Promise<Result<ToolchainInfo, EngineError>>;
+  openSourceFrames(req: { analysis; timeline; maskPath?; hdr?: HdrStrategy; signal? })
+    : Result<FrameSource, EngineError>;   // 1080×1920 RGBA, kept frames only, alpha = mask (255 without)
+  openReelEncoder(req: { analysis; timeline; outPath; music?: ReelMusic /* file resolved by mcp */;
+    onProgress?; signal? }): Promise<Result<FrameSink, EngineError>>; // <outPath>.part, verified, renamed
+  encodeSourceReel(req): Promise<Result<SourceReelResult, EngineError>>; // no render pass (fallback)
+  grabFrames(req: { path; atMs: readonly number[] /* ≤ 8, clamped, de-duplicated */; maxSize; signal? })
+    : Promise<Result<{ atMs: number; jpeg: Uint8Array }[], EngineError>>; // TO BUILD (W3); ≤ 400 KB each
+}
 ```
 
-## Frame ports (defined in `@reelsmith/render`, implemented by encode adapters via mcp wiring)
+The caller picks a free output name (`nextFreeName`); encode never overwrites.
+
+## Frame ports (render defines them; encode exports the same shapes)
 
 ```ts
 interface RgbaFrame {
@@ -103,25 +117,32 @@ interface FrameSink {
 }
 ```
 
-encode must not import render (and vice versa). encode exports structurally identical types; the
-mcp container passes encode's objects where render expects its ports. TypeScript's structural
-typing checks the match at the wiring site.
+encode must not import render (and vice versa). The mcp container passes encode's objects where
+render expects its ports, so `tsc` fails if the shapes drift.
 
 ## `@reelsmith/render`
 
+Today: `createValidateStyleSlots`, `createAjvSlotValidator`, `createFsStyleSource`. To build (W1):
+
 ```ts
-listStyles(): Promise<{ id: string; title: string; slots: unknown /* JSON Schema */ }[]>
-validateStyleSlots(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>
-createRenderer(deps: { stylesDir: string }): {
+createRenderer(deps: { stylesDir: string; fontsDir?: string }): {
   render(req: { plan: EditPlan; analysis: Analysis; source: FrameSource; sink: FrameSink;
     onProgress?: ProgressFn; signal?: AbortSignal }): Promise<Result<RenderReport, EngineError>>;
+  listStyles(): Promise<{ id: string; title: string; slots: unknown /* JSON Schema */ }[]>;
+  validateStyleSlots(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
 }
 ```
+
+`render` never closes the sink on failure; it calls `sink.abort()` and returns the error. Fonts
+are bundled (Noto Sans Bold, Noto Sans Devanagari Bold, Noto Emoji; OFL) in
+`packages/render/assets/fonts/`; system fonts are never used.
 
 ## `@reelsmith/mcp`
 
 Composition root only (`src/container.ts`): it is the one place that imports analyze, render,
-encode and platform together. `createContainer({ mode: 'real' | 'fake' })`.
+encode and platform together. `createContainer({ mode: 'real' | 'fake' })`. Fake mode stays
+the default for tool tests. The finished `RenderReport` is kept in the job record, not next to
+the MP4. mcp resolves music track ids to files (no bundled music in Phase 1).
 
 ## Native helper `native/vision` → `reelsmith-vision`
 

@@ -3,7 +3,26 @@
 Where Reelsmith stands today. Updated after every merge to `main`. The plan of record is
 [`brief.md`](brief.md); package contracts are in [`decisions/0003-package-apis.md`](decisions/0003-package-apis.md).
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-08.
+
+## Work board
+
+**Before you start anything, read this table.** If your task already has a row, don't start
+it; talk to the owner. Only the lead edits this table, on `main`, when work is handed out and
+when it merges. Workers report status to the lead, not by editing this file.
+
+| Id    | Work                                                                                  | Owner                 | Branch              | Status      | Blocked on     |
+| ----- | ------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------- |
+| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                         | lead                  | `phase1/part2-lead` | in progress | —              |
+| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | worktree            | not started | L1–L4          |
+| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | worktree            | not started | L1–L4          |
+| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | worktree            | not started | L1–L4          |
+| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | —                     | —                   | waiting     | W1, W2, W3     |
+| W5    | `tests/golden`: runner, approve, sync                                                 | —                     | —                   | waiting     | W4             |
+| D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                     | owner                 | —                   | open        | owner time     |
+| D5    | HDR → SDR                                                                             | W3 owner              | —                   | waiting     | `gate-01` clip |
+| D6    | End-to-end speed on M1                                                                | lead                  | —                   | waiting     | W4             |
+| S1    | Billboard v0 Lottie template                                                          | owner                 | —                   | open        | —              |
 
 ## Phase 1 goal (gate: Dec 27)
 
@@ -41,11 +60,18 @@ You cannot make a reel end to end yet.
 
 ## Next
 
-1. Build the hybrid drawing engine in `packages/render`.
-2. Wire the real analyze, render and encode into `packages/mcp`, plus `pnpm mcp:smoke`.
-3. Golden runner and approved reference renders.
-4. Spikes D5 and D6.
-5. Billboard v0 template.
+Phase 1 part 2 joins the parts into one flow. Order: W1 ∥ W2 ∥ W3 → W4 → W5 + D6 →
+Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1, W4, W5.
+
+## Rules that keep `main` working
+
+- CI (`.github/workflows/check.yml`) runs `pnpm check` on ubuntu, and integration plus Swift
+  tests on macOS, for every push and pull request.
+- mcp tool tests always run on the fake engine; the real engine is a second mode in
+  `packages/mcp/src/container.ts` only.
+- Each mcp port has one contract test suite that runs against both the fake and the real
+  adapter.
+- Schema v1 is frozen; only the lead adds optional fields.
 
 ## Help wanted
 
