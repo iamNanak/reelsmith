@@ -18,6 +18,10 @@ describe.skipIf(!ffmpegPresent)('checkToolchain (real ffmpeg)', () => {
     if (!result.ok) return;
     expect(VIDEO_ENCODER_PREFERENCE[os]).toContain(result.value.videoEncoder);
     expect(result.value.audioEncoder).toBe(AUDIO_ENCODER_PREFERENCE[os][0]);
+    // Shown in CI logs: which encoder this OS ended up with.
+    console.info(
+      `checkToolchain on ${os}: ${result.value.videoEncoder} + ${result.value.audioEncoder}`,
+    );
     if (os === 'darwin') expect(result.value.videoEncoder).toBe('h264_videotoolbox');
     expect(result.value.ffmpegVersion).not.toBe('unknown');
   });
