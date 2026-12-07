@@ -5,8 +5,11 @@
 - [`progress.md`](progress.md) — where the project stands today; updated after every merge.
 - [`phase2-early-work.md`](phase2-early-work.md) — Phase 2 tasks that can start before the Phase 1 gate, and what they must not touch.
 
-The brief was first written as a Claude Doc (https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ).
-The copy in this repo is now the source of truth.
+The brief lives as a Claude Doc (https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ), which is
+the source of truth. `brief.md` is re-pulled from it by the lead; don't edit `brief.md` by hand.
+
+Agents start a workstream with the `start-workstream` skill and merge with `merge-to-main` (both
+in `.claude/skills/`).
 
 ## Decisions
 
@@ -21,6 +24,9 @@ The copy in this repo is now the source of truth.
 - [`decisions/0005-person-masks.md`](decisions/0005-person-masks.md) — spike D1: Apple Vision
   person masks.
 - [`decisions/0006-renderer.md`](decisions/0006-renderer.md) — spike D3: the hybrid renderer.
+- [`decisions/0007-phase-2-contracts.md`](decisions/0007-phase-2-contracts.md) — Phase 2
+  contracts: optional schema fields, package handoffs (viz → render, camera, canvases, encode,
+  clone, edit) and wiring order.
 
 ## Examples
 

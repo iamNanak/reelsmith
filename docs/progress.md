@@ -3,7 +3,7 @@
 Where Reelsmith stands today. Updated after every merge to `main`. The plan of record is
 [`brief.md`](brief.md); package contracts are in [`decisions/0003-package-apis.md`](decisions/0003-package-apis.md).
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-07.
 
 ## Work board
 
@@ -29,6 +29,22 @@ when it merges. Workers report status to the lead, not by editing this file.
 
 Phase 2 work that can start now, and what it must not touch: [`phase2-early-work.md`](phase2-early-work.md).
 
+## Phase 2 board
+
+Phase 2 started alongside the end of Phase 1 by the lead's decision; the schema additions are
+already merged ([0007](decisions/0007-phase-2-contracts.md)). Same rules as the work board above.
+
+| Id   | Work                                                         | Owner              | Branch   | Status      | Blocked on                               |
+| ---- | ------------------------------------------------------------ | ------------------ | -------- | ----------- | ---------------------------------------- |
+| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | worktree | in progress | —                                        |
+| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree | in progress | —                                        |
+| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree | in progress | —                                        |
+| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree | in progress | —                                        |
+| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | worktree | in progress | —                                        |
+| P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | worktree | in progress | —                                        |
+| P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —        | waiting     | P2-1…P2-6                                |
+| P2-8 | Windows CI, story mode                                       | —                  | —        | waiting     | open question: TTS or fixed reading pace |
+
 ## Phase 1 goal
 
 In Claude Code: "make ~/Desktop/take1.mov into a Billboard short" → analyze → plan_edit →
@@ -42,11 +58,12 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 
 | Part                | What it does                                                                                               | State                                     |
 | ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `packages/schema`   | Edit-plan and analysis contract (v1), plan checks, timeline, frame rate                                    | Done (v1 frozen)                          |
+| `packages/schema`   | Edit-plan and analysis contract (v1 + Phase 2 optional fields), plan checks, timeline, frame rate          | Done (v1 frozen; Phase 2 fields per 0007) |
 | `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes                                        | Done                                      |
 | `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts                                     | Done, without person masks                |
 | `native/vision`     | Swift helper: Apple Vision person masks from raw frames                                                    | Done (macOS, arm64)                       |
 | `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264, stills (`grabFrames`), mask alignment | Done (HDR path pending D5)                |
+| `packages/edit`     | Edit commands on a plan (apply/undo by id), undo/redo history                                              | Scaffold                                  |
 | `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation                                           | Domain done; drawing engine not built yet |
 | `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                                                   | Done over fake engines; real wiring next  |
 | `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner next                  |

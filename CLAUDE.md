@@ -13,11 +13,17 @@ Before starting a task, check `.claude/skills/` and the Superpowers skills, and 
 
 ## How we work
 
-- 2–3 engineers hand workstreams to Claude Code cloud agents and monitor them. Each engineer keeps
-  their own worktrees off `main` for checks and small fixes.
+- 2–3 engineers hand workstreams to Claude agents, one agent per git worktree, and monitor them.
+  Each engineer keeps their own worktrees off `main` for checks and small fixes.
+- Every agent starts with the `start-workstream` skill and merges only with `merge-to-main`, after
+  the monitoring engineer's go-ahead.
 - No pull requests: when the engineer monitoring the work says it is ready, the engineer, or Claude
   Code on their go-ahead, merges it straight into `main` and pushes.
 - Rebase on `origin/main` at least daily. A red `main` is fixed before anything else merges.
+- Phase 2 contracts (schema additions, package handoffs, wiring order) are in
+  `docs/decisions/0007-phase-2-contracts.md`.
+- Phase 2 agents do not edit `packages/mcp/src/container.ts`, add or change MCP tools, or touch
+  `tests/golden` until the lead says so (after W5 and P2-7).
 
 ## Project rules
 
@@ -37,6 +43,7 @@ Before starting a task, check `.claude/skills/` and the Superpowers skills, and 
 | `packages/analyze` | Transcription, VAD, fillers, face and person masks           |
 | `packages/render`  | Skia compositor, Lottie playback, captions, effects          |
 | `packages/encode`  | FFmpeg graph builder, audio mix                              |
+| `packages/edit`    | Edit commands on a plan, with undo/redo                      |
 | `packages/clone`   | Creator style extraction                                     |
 | `packages/viz`     | Data visuals (counters, charts, maps, timelines)             |
 | `native/`          | Swift Vision helper, prebuilt binaries per OS                |
