@@ -18,6 +18,7 @@ export function createNodeFileInspector(): FileInspector {
       }
       return hashFile(path, signal);
     },
+    exists: ({ path }) => isFile(path),
   };
 }
 

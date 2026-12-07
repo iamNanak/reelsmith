@@ -17,6 +17,8 @@ export interface FileFacts {
 export interface FileInspector {
   /** CLIP_NOT_FOUND when the path is missing or not a file. */
   inspect(req: { path: string; signal?: AbortSignal }): Promise<Result<FileFacts, EngineError>>;
+  /** True when a regular file is at `path`. Cheap: reads no content (e.g. the cached mask). */
+  exists(req: { path: string }): Promise<boolean>;
 }
 
 interface ExtractAudioRequest {

@@ -10,6 +10,7 @@ import { findDeadAir } from '../domain/gaps.js';
 import { analysisIdOf, buildMediaInfo } from '../domain/media-info.js';
 import { suggestCuts } from '../domain/suggest-cuts.js';
 import { DEFAULT_SETTINGS, type AnalyzeDeps, type AnalyzeSettings } from './analyze-deps.js';
+import { checkCachedMask } from './mask-stage.js';
 import {
   locateFirst,
   speechStage,
@@ -80,8 +81,9 @@ async function run(ctx: RunContext): Promise<Result<Analysis, EngineError>> {
   const dir = `${req.workDir}/${id}`;
   const cached = await deps.store.load({ id, dir });
   if (cached.ok && isReusable(cached.value, ctx)) {
-    progress('done', 100);
-    return cached;
+    const checked = await checkCachedMask({ deps, req, cached: cached.value, dir });
+    if (checked.ok) progress('done', 100);
+    return checked;
   }
   return analyseFresh({ ctx, media: media.value, models: models.value, id, dir });
 }

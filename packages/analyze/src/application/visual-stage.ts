@@ -44,12 +44,7 @@ export async function visualStage(input: VisualInput): Promise<Result<Visuals, E
     ...withSignal(signal),
   });
   if (!stills.ok) return stills;
-  input.onProgress?.({ stage: 'masks', percent: 80 });
-  const person = await softly(input, {
-    label: 'Person masks',
-    stage: 'masks',
-    run: (req) => deps.masker.mask(req),
-  });
+  const person = await personMaskStage(input);
   if (!person.ok) return person;
   const tracker = deps.faces;
   if (tracker === undefined)
@@ -61,6 +56,19 @@ export async function visualStage(input: VisualInput): Promise<Result<Visuals, E
     run: (req) => tracker.track(req),
   });
   return faces.ok ? ok({ stills: stills.value, person: person.value, faces: faces.value }) : faces;
+}
+
+/**
+ * The person-mask step alone (also re-run on a cache hit whose mask file was deleted).
+ * A failure becomes 'unavailable' plus a warning; only a cancel stops the analysis.
+ */
+export function personMaskStage(input: VisualInput): Promise<Result<Status, EngineError>> {
+  input.onProgress?.({ stage: 'masks', percent: 80 });
+  return softly(input, {
+    label: 'Person masks',
+    stage: 'masks',
+    run: (req) => input.deps.masker.mask(req),
+  });
 }
 
 type StepRequest = Parameters<AnalyzeDeps['masker']['mask']>[0];
