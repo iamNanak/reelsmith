@@ -1,6 +1,7 @@
 import type { FrameRate } from '@reelsmith/schema';
 import type { ColourWarning } from './colour-steps.js';
 import type { FrameSpanPlan } from './frame-spans.js';
+import { lastKeptFrame } from './source-length.js';
 
 /**
  * Things `openSourceFrames` worked around. The frames still come out; the caller (mcp)
@@ -39,21 +40,30 @@ export interface MaskFit {
 /**
  * How a mask of `maskFrames` frames covers the kept source frames. Up to MASK_REPEAT_LIMIT
  * short: alphamerge repeats the last mask frame. More: the missing frames get alpha 255
- * (as with no mask) plus a MASK_SHORT warning; the frames the mask has still use it.
+ * (as with no mask); the frames the mask has still use it.
+ *
+ * The mask has one frame per VIDEO frame (0003), so MASK_SHORT counts only kept frames the
+ * video really has: with `videoFrames` known, kept frames past the video's end (audio longer
+ * than video; the last picture is held) are padded but not warned about. Unknown → compared
+ * with the last kept frame, as before.
  */
 export function maskFit(input: {
   readonly maskFrames: number;
   readonly plan: FrameSpanPlan;
+  readonly videoFrames?: number;
 }): MaskFit {
-  const needed = Math.max(0, ...input.plan.spans.map((span) => span.endFrame));
+  const needed = lastKeptFrame(input.plan);
   const short = needed - input.maskFrames;
   if (short <= MASK_REPEAT_LIMIT) return { padFrames: 0 };
+  // A little extra so a frame-count estimate that is one or two off never leaves a gap.
+  const padFrames = short + MASK_REPEAT_LIMIT;
+  const missing = Math.min(needed, input.videoFrames ?? needed) - input.maskFrames;
+  if (missing <= MASK_REPEAT_LIMIT) return { padFrames };
   const warning: SourceWarning = {
     code: 'MASK_SHORT',
     message:
-      `The person mask ends ${String(short)} frames before the last kept frame; ` +
+      `The person mask ends ${String(missing)} frames before the last kept video frame; ` +
       'those frames have no person cut-out (alpha 255).',
   };
-  // A little extra so a frame-count estimate that is one or two off never leaves a gap.
-  return { padFrames: short + MASK_REPEAT_LIMIT, warning };
+  return { padFrames, warning };
 }

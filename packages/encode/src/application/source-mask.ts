@@ -11,6 +11,8 @@ export interface MaskRequest {
   readonly plan: FrameSpanPlan;
   readonly rate: FrameRate;
   readonly signal?: AbortSignal;
+  /** The source video's frames on the grid (videoFramesOnGrid); absent when unknown. */
+  readonly videoFrames?: number;
 }
 
 export interface ResolvedMask {
@@ -50,7 +52,11 @@ export async function resolveMask(probe: SourceProbe, req: MaskRequest): Promise
     { ...video, durationMs: video.durationMs ?? durationMs },
     req.rate,
   );
-  const fit = maskFit({ maskFrames, plan: req.plan });
+  const fit = maskFit({
+    maskFrames,
+    plan: req.plan,
+    ...(req.videoFrames === undefined ? {} : { videoFrames: req.videoFrames }),
+  });
   return {
     input: { path, padFrames: fit.padFrames },
     warnings: fit.warning === undefined ? [] : [fit.warning],
