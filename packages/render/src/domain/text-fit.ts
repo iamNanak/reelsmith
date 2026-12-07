@@ -90,10 +90,16 @@ function boxWidth(doc: JsonObject, rule: TextFitRule): number | undefined {
   return typeof box === 'number' && box > 0 ? box : rule.fitWidthPx;
 }
 
+/** Lottie's `ca: 1` (all caps) makes Skottie draw the text upper-cased; measure what it draws. */
+function drawnText(doc: JsonObject): string | undefined {
+  const text = stringField(doc, 't');
+  return numberField(doc, 'ca') === 1 ? text?.toUpperCase() : text;
+}
+
 /** Fits one text document in place; returns its size when it still overflows. */
 function fitDocument(doc: JsonObject, context: DocContext): number | undefined {
   const designedPx = numberField(doc, 's');
-  const text = stringField(doc, 't');
+  const text = drawnText(doc);
   const fontName = stringField(doc, 'f');
   const boxPx = boxWidth(doc, context.rule);
   if (designedPx === undefined || text === undefined || fontName === undefined) return undefined;

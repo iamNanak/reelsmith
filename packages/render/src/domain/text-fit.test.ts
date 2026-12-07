@@ -95,6 +95,17 @@ describe('fitSlotText', () => {
     expect(result.overflows).toEqual([]);
   });
 
+  it('measures all-caps text (ca: 1) upper-cased, as Skottie draws it; other ca values as written', () => {
+    const seen: string[] = [];
+    const spy: MeasureCueText = (request) => {
+      seen.push(request.text);
+      return measure(request);
+    };
+    fitSlotText(filled('straße', { ca: 1 }), { rules, measure: spy, minTextPx: 77 });
+    fitSlotText(filled('store', { ca: 0 }), { rules, measure: spy, minTextPx: 77 });
+    expect(new Set(seen)).toEqual(new Set(['STRASSE', 'store']));
+  });
+
   it('uses the widest line of multi-line text', () => {
     const result = fitSlotText(filled('ab\rcollabor'), { rules, measure, minTextPx: 77 });
     expect(sizes(result.lottie)[0]?.[0]).toBe(225);
