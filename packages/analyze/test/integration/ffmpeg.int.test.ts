@@ -1,6 +1,7 @@
 import { copyFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createFfmpegAudioExtractor,
@@ -49,7 +50,7 @@ describe.skipIf(!ready)('ffprobe MediaProbe (real)', () => {
 
   it('reports a file that is not media as INPUT_CORRUPT', async () => {
     const junk = join(work, 'junk.mov');
-    await copyFile(new URL(import.meta.url).pathname, junk);
+    await copyFile(fileURLToPath(import.meta.url), junk);
     const result = await createFfprobeMediaProbe(deps).probe({ path: junk });
     expect(!result.ok && result.error.code).toBe('INPUT_CORRUPT');
   });

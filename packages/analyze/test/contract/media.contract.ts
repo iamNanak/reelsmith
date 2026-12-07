@@ -1,5 +1,6 @@
 // Shared behaviour every MediaProbe / FileInspector / AudioExtractor / StillExtractor must
 // show. Run against the fakes (unit) and the real adapters (integration).
+import { isAbsolute } from 'node:path';
 import { expect, it } from 'vitest';
 import type {
   AudioExtractor,
@@ -86,7 +87,7 @@ export function stillExtractorContract(
     if (result.ok) {
       expect(result.value.map((still) => still.atMs)).toEqual([500, 1500]);
       for (const still of result.value) {
-        expect(still.path.startsWith('/')).toBe(true);
+        expect(isAbsolute(still.path)).toBe(true);
         expect(still.path).toMatch(/\.jpg$/);
       }
     }
