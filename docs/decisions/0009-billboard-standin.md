@@ -1,7 +1,7 @@
-# 0009: Billboard v0 is an engineering stand-in made by an agent
+# 0009: Mural v0 (codename Billboard) is an engineering stand-in made by an agent
 
 **Status:** accepted on 2026-12-07 by Nanak (Phase 1 lead). This is temporary: it ends when a
-human designer's Billboard template replaces the stand-in.
+human designer's Mural template replaces the stand-in.
 
 ## Context
 
@@ -17,7 +17,8 @@ better than generated motion, and the product's value is designer-made styles.
 ## Decision
 
 As a one-time exception, a Claude agent acting as the designer (`p1-billboard`) builds
-`styles/billboard/`. It follows the slot contract in `docs/styles/slot-contract.md` and the look
+`styles/mural/` (the brief's rename: Billboard is only the parity codename, see
+`docs/research/style-catalogue.md` §5). It follows the slot contract in `docs/styles/slot-contract.md` and the look
 seen in the brief: one huge glowing lime word behind the speaker's head.
 
 Limits on the exception:
@@ -36,3 +37,13 @@ Limits on the exception:
 - The golden baseline will change when the designer's template lands. That is expected: the
   golden runner allows approving after a look change.
 - Releasing still waits for the designer's template (owner: Nanak).
+
+## What landed (P1-S1, Dec 7)
+
+- `styles/mural/`: Anton (OFL, google/fonts `cee74d7`), lime featured word with glow and shadow,
+  in 367 ms / frozen hold / out 267 ms, `fitWidthPx` 820 (the safe box), `minSizePx` 77, text up
+  to 16 characters; captions Anton 88 px upper case with a yellow highlight and dark stroke.
+- An independent review found the safe-zone and long-text problems, fixed before merge.
+- **Known gap:** the word sits at a fixed height, so on close-ups (head high in the frame) the head
+  hides it. Engine fix in progress: place cues relative to the face box (P1-E).
+- `pnpm mcp:smoke` now defaults to `--style mural`.

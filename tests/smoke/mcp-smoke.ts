@@ -25,7 +25,7 @@ function readOptions(): Options {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      style: { type: 'string', default: 'billboard' },
+      style: { type: 'string', default: 'mural' },
       language: { type: 'string' },
       still: { type: 'string' },
     },
