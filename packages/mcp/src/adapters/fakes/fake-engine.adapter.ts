@@ -77,7 +77,16 @@ export function createFakeStyleCatalog(): StyleCatalog {
 }
 
 export function createFakeMusicLibrary(): MusicLibrary {
-  return { listTrackIds: () => Promise.resolve(['lofi-warm-01']) };
+  const installed = { title: 'Warm lofi (fake)', moods: ['chill', 'lofi'], bpm: 85 };
+  const missing = { title: 'Big trailer (fake)', moods: ['cinematic'], bpm: 100 };
+  return {
+    listTracks: () =>
+      Promise.resolve([
+        { id: 'lofi-warm-01', ...installed, durationMs: 60_000, installed: true, sizeBytes: 2e6 },
+        { id: 'trailer-01', ...missing, durationMs: 60_000, installed: false, sizeBytes: 4e6 },
+      ]),
+    fetchCommand: (ids) => ['pnpm --filter @reelsmith/encode music:fetch', ...ids].join(' '),
+  };
 }
 
 /** The same ids as encode's bundled assets, so plans in tool tests carry over to real mode. */

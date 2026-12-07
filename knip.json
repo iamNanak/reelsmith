@@ -16,6 +16,9 @@
     "packages/analyze": {
       "entry": ["scripts/*.ts"]
     },
+    "packages/encode": {
+      "entry": ["scripts/*.ts"]
+    },
     "packages/*": {
       "entry": ["src/main.ts"]
     }

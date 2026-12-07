@@ -1,0 +1,635 @@
+{
+  "version": 1,
+  "processing": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "codec": "flac",
+    "extension": ".flac",
+    "loudnessLufs": -18,
+    "truePeakDb": -1.5,
+    "durationToleranceMs": 50,
+    "loudnessToleranceLu": 1
+  },
+  "tracks": [
+    {
+      "id": "funky-house",
+      "title": "Funky House",
+      "author": "Of Far Different Nature",
+      "moods": ["upbeat", "pop", "happy", "summer"],
+      "bpm": 128,
+      "bpmAlternatives": [64],
+      "tempoConfidence": 0.66,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Four-on-the-floor beach house; bright and driving. Fits travel, lifestyle, product reveals and fast-cut montages.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/funky-house",
+        "downloadUrl": "https://opengameart.org/sites/default/files/Of%20Far%20Different%20Nature%20-%20Funky%20House%20%28CC0%29.wav",
+        "mirrorUrl": "https://web.archive.org/web/20250815001717id_/https://opengameart.org/sites/default/files/Of%20Far%20Different%20Nature%20-%20Funky%20House%20%28CC0%29.wav",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Beach party music!\"",
+        "retrieved": "2026-12-07",
+        "sha256": "63e07cb24cbed4681eb760067f7109c190eb0b16ec14ca8e5aeb2727ebb28034",
+        "bytes": 12121710,
+        "extension": ".wav"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "sunny-city",
+      "title": "Sunny City",
+      "author": "MintoDog",
+      "moods": ["upbeat", "pop", "happy", "jazz"],
+      "bpm": 120,
+      "bpmAlternatives": [60],
+      "tempoConfidence": 0.33,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Saxophone and piano over a steady 120 bpm groove; sunny and busy. Fits city vlogs, food, upbeat explainers.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/sunny-city",
+        "downloadUrl": "https://opengameart.org/sites/default/files/sunny_city_bpm120_0.ogg",
+        "mirrorUrl": "https://web.archive.org/web/20250816091932id_/https://opengameart.org/sites/default/files/sunny_city_bpm120_0.ogg",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Bright and joyful music. … This music is loopable.\"",
+        "retrieved": "2026-12-07",
+        "sha256": "76c025ea1ea5bce1d7f3fd881e64fca7d73e0f886e778c97c03af05d0614fde1",
+        "bytes": 2731622,
+        "extension": ".ogg"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "happy-wireframes",
+      "title": "Happy Wireframes",
+      "author": "Bobjt",
+      "moods": ["upbeat", "playful", "happy", "electronic"],
+      "bpm": 105,
+      "bpmAlternatives": [],
+      "tempoConfidence": 0.43,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 54000,
+      "note": "Light, bouncy synth tune in a major key; cheerful without being loud. Fits tips, how-tos and light tech content.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/happy-wireframes",
+        "downloadUrl": "https://opengameart.org/sites/default/files/happy-wireframes.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250813142757id_/https://opengameart.org/sites/default/files/happy-wireframes.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"None needed; bobjt if you'd like\"",
+        "retrieved": "2026-12-07",
+        "sha256": "0d16d43b223491a2e7ebd7821ac0ac58db5a8fc45ee4a3e27e3df126a4331ac1",
+        "bytes": 1102336,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "happy-lofi-day",
+      "title": "happy lofi day",
+      "author": "Tarush Singhal",
+      "moods": ["chill", "lofi", "happy"],
+      "bpm": 99,
+      "bpmAlternatives": [50],
+      "tempoConfidence": 0.53,
+      "energy": "low",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Rhodes keys over soft lofi drums at an even level; warm and unobtrusive. A safe bed under talking-head speech.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/happy-lofi-day",
+        "downloadUrl": "https://opengameart.org/sites/default/files/rhodes.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250812090229id_/https://opengameart.org/sites/default/files/rhodes.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Made by Tarush Singhal\"",
+        "retrieved": "2026-12-07",
+        "sha256": "50e70d0b7b7a2df31c6b6e900f66d77dee3302a0e631849edcc78fe628cf4c3a",
+        "bytes": 2793656,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "lofi-again",
+      "title": "Lofi again",
+      "author": "omfgdude",
+      "moods": ["chill", "lofi"],
+      "bpm": 122,
+      "bpmAlternatives": [61],
+      "tempoConfidence": 0.16,
+      "energy": "low",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Mono lofi hip-hop loop with room ambience (Korg Triton, four parts); loose and dusty. Fits study, desk, late-night content.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/lofi-again",
+        "downloadUrl": "https://opengameart.org/sites/default/files/lofiagain.ogg",
+        "mirrorUrl": "https://web.archive.org/web/20261123111623id_/https://opengameart.org/sites/default/files/lofiagain.ogg",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Omfgdude\"",
+        "retrieved": "2026-12-07",
+        "sha256": "d3b3410a186d45dadbcf87a8072b5a7f3b3f5a11fe38d9a7e9bdb3f66d5d86fa",
+        "bytes": 2419417,
+        "extension": ".ogg"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "legend-will-rise",
+      "title": "A Legend Will Rise (Orchestral)",
+      "author": "CodeManu",
+      "moods": ["cinematic", "epic", "inspiring"],
+      "bpm": 101,
+      "bpmAlternatives": [50],
+      "tempoConfidence": 0.34,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 69000,
+      "note": "Short orchestral uplifter with big brass and percussion. Fits transformations, launches and before/after reveals.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/a-legend-will-rise-orchestral",
+        "downloadUrl": "https://opengameart.org/sites/default/files/A%20Legend%20Will%20Rise.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250814025916id_/https://opengameart.org/sites/default/files/A%20Legend%20Will%20Rise.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"No attribution required but always appreciated.\"",
+        "retrieved": "2026-12-07",
+        "sha256": "6c38472a541777c3ac2826e8623f1424a1d2ccc3757e16cafb270b004e64a65b",
+        "bytes": 2785768,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 3000
+      }
+    },
+    {
+      "id": "trailer-drama",
+      "title": "Generic trailer music",
+      "author": "Emma_MA",
+      "moods": ["cinematic", "epic", "dramatic"],
+      "bpm": 101,
+      "bpmAlternatives": [51],
+      "tempoConfidence": 0.41,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "The build and climax of a dramatic trailer cue (70–130 s of the original). Fits hooks, stakes and big announcements.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/generic-trailer-music",
+        "downloadUrl": "https://opengameart.org/sites/default/files/Generic%20Trailer%20Music_0.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250813145753id_/https://opengameart.org/sites/default/files/Generic%20Trailer%20Music_0.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"This track has been released into the public domain as of January 2017\"",
+        "retrieved": "2026-12-07",
+        "sha256": "f1bbeeaa8155afc180fba14e0a3b127ffdc157ad3c0b35e7e679265306fad682",
+        "bytes": 3936416,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 70000,
+        "repeat": 1,
+        "fadeInMs": 1000,
+        "fadeOutMs": 3000
+      }
+    },
+    {
+      "id": "happy-clappy",
+      "title": "Happy Clappy Loop",
+      "author": "OwlishMedia",
+      "moods": ["corporate", "inspiring", "happy"],
+      "bpm": 55,
+      "bpmAlternatives": [110],
+      "tempoConfidence": 0.92,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 52000,
+      "note": "Cheerful piano and claps, a seamless 17 s loop played three times. Fits brand, small-business and team content.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/happy-clappy-loop",
+        "downloadUrl": "https://opengameart.org/sites/default/files/HappyClappyLoop.wav",
+        "mirrorUrl": "https://web.archive.org/web/20250813114943id_/https://opengameart.org/sites/default/files/HappyClappyLoop.wav",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/)",
+        "retrieved": "2026-12-07",
+        "sha256": "1ca66b4e4d41e14a4ccfcc3b758e061cf283b9d5e332c4ea8e00f94f4deb6554",
+        "bytes": 6162894,
+        "extension": ".wav"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 3,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "hopeful-piano-drums",
+      "title": "Piano & Drums, positive melancholy",
+      "author": "Dizzy Crow",
+      "moods": ["inspiring", "warm", "corporate"],
+      "bpm": 120,
+      "bpmAlternatives": [60],
+      "tempoConfidence": 0.45,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 63000,
+      "note": "Simple piano with a live-feel drummer; hopeful with a little melancholy. Fits personal stories and founder updates.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/piano-drums-positive-melancholy-212",
+        "downloadUrl": "https://opengameart.org/sites/default/files/Valentin.ogg",
+        "mirrorUrl": "https://web.archive.org/web/20250814200848id_/https://opengameart.org/sites/default/files/Valentin.ogg",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/)",
+        "retrieved": "2026-12-07",
+        "sha256": "07edf39dc2409fb1afc78da821b3e5992940a5903cef4015b1aa8905c9b72c83",
+        "bytes": 1557315,
+        "extension": ".ogg"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 3000
+      }
+    },
+    {
+      "id": "call-for-unity",
+      "title": "The Call For Unity",
+      "author": "vitalezzz",
+      "moods": ["cinematic", "epic", "electronic", "inspiring"],
+      "bpm": 106,
+      "bpmAlternatives": [53, 211],
+      "tempoConfidence": 0.35,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Wide electronic space-epic, the full-energy middle section (40–100 s). Fits tech, science and big-picture explainers.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/the-call-for-unity",
+        "downloadUrl": "https://opengameart.org/sites/default/files/the_call_for_unity.flac",
+        "mirrorUrl": "https://web.archive.org/web/20250815005812id_/https://opengameart.org/sites/default/files/the_call_for_unity.flac",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Vitalezzz - The Call For Unity\"",
+        "retrieved": "2026-12-07",
+        "sha256": "82e00f8f36994472dbe2faeacb862927add3d5457f27a9622cff79265b141d02",
+        "bytes": 17059724,
+        "extension": ".flac"
+      },
+      "cut": {
+        "startMs": 40000,
+        "repeat": 1,
+        "fadeInMs": 1000,
+        "fadeOutMs": 3000
+      }
+    },
+    {
+      "id": "acid-detective",
+      "title": "Acid Detective",
+      "author": "obscure music",
+      "moods": ["hiphop", "tension", "dark"],
+      "bpm": 135,
+      "bpmAlternatives": [68],
+      "tempoConfidence": 0.32,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Loud hip-hop beat with an acid line and a sleuthing mood. Fits mysteries, true-story hooks and myth-busting.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/acid-detective",
+        "downloadUrl": "https://opengameart.org/sites/default/files/l_0.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250814131046id_/https://opengameart.org/sites/default/files/l_0.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Description: \"Released under public domain\"",
+        "retrieved": "2026-12-07",
+        "sha256": "27ff490a1d902384dced4b12f57e065158d7365d2020879049a0b048cadcd217",
+        "bytes": 7025995,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 15000,
+        "repeat": 1,
+        "fadeInMs": 500,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "try-me-trap",
+      "title": "Try me!",
+      "author": "iamoneabe",
+      "moods": ["hiphop", "dark"],
+      "bpm": 174,
+      "bpmAlternatives": [87],
+      "tempoConfidence": 0.48,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Gritty half-time trap loop with steady level throughout. Fits sport, fitness, streetwear and confident hooks.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/try-me",
+        "downloadUrl": "https://opengameart.org/sites/default/files/tryme.wav",
+        "mirrorUrl": "https://web.archive.org/web/20250814225349id_/https://opengameart.org/sites/default/files/tryme.wav",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Creative Commons Zero // Public Domain\"",
+        "retrieved": "2026-12-07",
+        "sha256": "5ae29cc1474e9826e290a1099b82d0420f9c7d4bc46e4f748c83d07a7e2a93c7",
+        "bytes": 11679630,
+        "extension": ".wav"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "guitar-just-you-and-me",
+      "title": "Just you and me Guitar",
+      "author": "Pro Sensory (Alex McCulloch)",
+      "moods": ["acoustic", "warm", "jazz"],
+      "bpm": 160,
+      "bpmAlternatives": [80],
+      "tempoConfidence": 0.6,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Jazzy pop guitar piece, intimate and friendly. Fits couples, cafes, crafts and slow lifestyle content.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/just-you-and-me-guitar",
+        "downloadUrl": "https://opengameart.org/sites/default/files/Just%20you%20and%20me_2.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250813153223id_/https://opengameart.org/sites/default/files/Just%20you%20and%20me_2.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Just include my name Alex McCulloch. Attribution appreciated but not required.\"",
+        "retrieved": "2026-12-07",
+        "sha256": "9e541c7e797a8fec766e952e0549134cca945ff038a97f32ddb19b75b67ae9f1",
+        "bytes": 2378022,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "ukulele-island",
+      "title": "Happy Ukelele Island Surfing Theme",
+      "author": "Tarush Singhal",
+      "moods": ["acoustic", "happy", "summer", "playful"],
+      "bpm": 99,
+      "bpmAlternatives": [],
+      "tempoConfidence": 0.45,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 48000,
+      "note": "Ukulele with acoustic drums, sunny island feel. Fits beach, holiday, pets and feel-good clips.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/happy-ukelele-island-surfing-theme",
+        "downloadUrl": "https://opengameart.org/sites/default/files/ukele.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250813135836id_/https://opengameart.org/sites/default/files/ukele.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"[Name of theme]- Tarush Singhal\"",
+        "retrieved": "2026-12-07",
+        "sha256": "371bfc606045dbaadc234696049d474f1b3473dc336fda8d0e183c17d9f1533f",
+        "bytes": 3259523,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "summer-walk",
+      "title": "Summer Walk",
+      "author": "Tarush Singhal",
+      "moods": ["acoustic", "warm", "chill", "summer"],
+      "bpm": 101,
+      "bpmAlternatives": [],
+      "tempoConfidence": 0.38,
+      "energy": "low",
+      "vocals": false,
+      "durationMs": 55000,
+      "note": "Guitar, flute and light drums, relaxed walking pace (second half of the original). Fits nature, routines and day-in-the-life.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/summer-walk",
+        "downloadUrl": "https://opengameart.org/sites/default/files/lisa.mp3",
+        "mirrorUrl": "https://web.archive.org/web/20250812090143id_/https://opengameart.org/sites/default/files/lisa.mp3",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Tarush Singhal\"",
+        "retrieved": "2026-12-07",
+        "sha256": "acc352ff7ffdb4abab86e918c87451e5edc4e1ad255f42e626f4d1126c835269",
+        "bytes": 2738360,
+        "extension": ".mp3"
+      },
+      "cut": {
+        "startMs": 55000,
+        "repeat": 1,
+        "fadeInMs": 500,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "trepidation",
+      "title": "Trepidation",
+      "author": "Tsorthan Grove",
+      "moods": ["tension", "dark", "cinematic"],
+      "bpm": 103,
+      "bpmAlternatives": [],
+      "tempoConfidence": 0.27,
+      "energy": "low",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Sparse, uneasy ambient tension with no strong beat. Fits suspense build-ups, warnings and horror stories.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/trepidation",
+        "downloadUrl": "https://opengameart.org/sites/default/files/trepidation.flac",
+        "mirrorUrl": "https://web.archive.org/web/20250815053752id_/https://opengameart.org/sites/default/files/trepidation.flac",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"CC0 / Public Domain. No Rights Reserved. Free to use, no attribution required.\"",
+        "retrieved": "2026-12-07",
+        "sha256": "98973a13c73865bc41506bf897258e02639eee747b1dae52d27764ac57e5bafb",
+        "bytes": 28021021,
+        "extension": ".flac"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 3000
+      }
+    },
+    {
+      "id": "unsolved-investigation",
+      "title": "Unsolved Investigation",
+      "author": "isaiah658",
+      "moods": ["tension", "dark", "cinematic"],
+      "bpm": 140,
+      "bpmAlternatives": [],
+      "tempoConfidence": 0.31,
+      "energy": "low",
+      "vocals": false,
+      "durationMs": 47500,
+      "note": "Dark mystery score made to sit under dialogue; seamless loop. Fits true crime, investigations and reveals.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/unsolved-investigation",
+        "downloadUrl": "https://opengameart.org/sites/default/files/Unsolved-Investigation-isaiah658.wav",
+        "mirrorUrl": "https://web.archive.org/web/20250812042827id_/https://opengameart.org/sites/default/files/Unsolved-Investigation-isaiah658.wav",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"Credit to isaiah658 is not required, but is appreciated.\"",
+        "retrieved": "2026-12-07",
+        "sha256": "47c7db1ed04ba0e4ea62d2543aca3f961694bc0feca1b79126bef3f691371042",
+        "bytes": 8467244,
+        "extension": ".wav"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "catchy-swing",
+      "title": "Catchy Swing",
+      "author": "Doge",
+      "moods": ["playful", "jazz", "happy"],
+      "bpm": 120,
+      "bpmAlternatives": [60],
+      "tempoConfidence": 0.43,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 59500,
+      "note": "Swing with saxophone, bass and drums; busy and fun, loopable. Fits cooking, comedy and quick-fire lists.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/catchy-swing",
+        "downloadUrl": "https://opengameart.org/sites/default/files/catchyswing.ogg",
+        "mirrorUrl": "https://web.archive.org/web/20250815222906id_/https://opengameart.org/sites/default/files/catchyswing.ogg",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/)",
+        "retrieved": "2026-12-07",
+        "sha256": "ff9d565c27bf1075bd447e33c1943814b8b6d3c99166c48e851e20d3d7f83c0e",
+        "bytes": 1096963,
+        "extension": ".ogg"
+      },
+      "cut": {
+        "startMs": 0,
+        "repeat": 1,
+        "fadeInMs": 20,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "wishwash-bishbash",
+      "title": "Wishwash bishbash",
+      "author": "iamoneabe",
+      "moods": ["playful", "funk"],
+      "bpm": 120,
+      "bpmAlternatives": [60],
+      "tempoConfidence": 0.61,
+      "energy": "medium",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "Funky, groovy game-style tune, the fuller middle section (35–95 s). Fits pranks, cleaning, gadgets and quirky edits.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/wishwash-bishbash",
+        "downloadUrl": "https://opengameart.org/sites/default/files/wishwashbishbash.wav",
+        "mirrorUrl": "https://web.archive.org/web/20250816124544id_/https://opengameart.org/sites/default/files/wishwashbishbash.wav",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Page says: \"CC Zero // Public Domain\"",
+        "retrieved": "2026-12-07",
+        "sha256": "c3bed5e5a1af44ef56c2c5af1afded80928c6b1d5b164fe2c6a4430d8bcc2c04",
+        "bytes": 26813534,
+        "extension": ".wav"
+      },
+      "cut": {
+        "startMs": 35000,
+        "repeat": 1,
+        "fadeInMs": 500,
+        "fadeOutMs": 2500
+      }
+    },
+    {
+      "id": "raspberry-jam",
+      "title": "Raspberry Jam",
+      "author": "congusbongus",
+      "moods": ["funk", "upbeat", "playful"],
+      "bpm": 112,
+      "bpmAlternatives": [56],
+      "tempoConfidence": 0.52,
+      "energy": "high",
+      "vocals": false,
+      "durationMs": 60000,
+      "note": "New-jack-swing funk with punchy tracker drums; bright and retro. Fits fashion, dance and throwback content.",
+      "source": {
+        "pageUrl": "https://opengameart.org/content/raspberry-jam",
+        "downloadUrl": "https://opengameart.org/sites/default/files/raspberry_jam.ogg",
+        "mirrorUrl": "https://web.archive.org/web/20250811070011id_/https://opengameart.org/sites/default/files/raspberry_jam.ogg",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "licenceProof": "OpenGameArt \"License(s): CC0\" (the only licence listed; badge links to creativecommons.org/publicdomain/zero/1.0/). Description: \"New Jack Swing style funky tune, made with milkytracker\"",
+        "retrieved": "2026-12-07",
+        "sha256": "99d2ff8088f26abaf5bd0b492e870e46ab798eed4eb71bcad6eb310af1049c12",
+        "bytes": 2921627,
+        "extension": ".ogg"
+      },
+      "cut": {
+        "startMs": 15000,
+        "repeat": 1,
+        "fadeInMs": 500,
+        "fadeOutMs": 2500
+      }
+    }
+  ]
+}

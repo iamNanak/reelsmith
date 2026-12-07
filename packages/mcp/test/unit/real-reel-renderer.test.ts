@@ -65,6 +65,7 @@ function stub(over: Partial<ReelEngines<string, Sink>> = {}): Stub {
       return Promise.resolve(ok(report('/out/take1.mp4')));
     },
     validateStyleSlots: () => Promise.resolve([]),
+    musicPath: (trackId) => ok(`/assets/music/${trackId}.flac`),
     maskPath: () => '/work/an-1/person-mask.mkv',
     faceTrackPath: () => undefined,
     exists: () => Promise.resolve(true),
@@ -223,6 +224,48 @@ describe('real ReelRenderer adapter', () => {
     expect(!result.ok && result.error.hint).toContain(
       'pnpm --filter @reelsmith/encode assets:generate',
     );
+  });
+
+  it("gives encode the plan's music as an installed file, with its gain, fit, fade and ducking", async () => {
+    const seen: unknown[] = [];
+    const s = stub({
+      openReelEncoder: (req) => {
+        seen.push(req.music);
+        return Promise.resolve(ok(s.sink));
+      },
+    });
+    await createRealReelRenderer(s.engines).render(request);
+    expect(seen).toEqual([
+      {
+        path: '/assets/music/lofi-warm-01.flac',
+        fit: 'loop',
+        gainDb: -8,
+        fadeOutMs: 1500,
+        duckDb: 12,
+      },
+    ]);
+  });
+
+  it('fails with ASSET_NOT_INSTALLED and the fetch command before ffmpeg when the track is not installed', async () => {
+    const hint = 'Install it with: pnpm --filter @reelsmith/encode music:fetch lofi-warm-01';
+    const missing = engineError('ASSET_NOT_INSTALLED', 'not installed', hint);
+    const s = stub({ musicPath: () => err(missing) });
+    const result = await createRealReelRenderer(s.engines).render(request);
+    expect(result).toEqual(err(missing));
+    expect(s.calls).toEqual([]);
+  });
+
+  it('leaves music out when the plan has none', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const s = stub({
+      openReelEncoder: (req) => {
+        seen.push({ ...req });
+        return Promise.resolve(ok(s.sink));
+      },
+    });
+    const plan = examplePlan({ audio: {} });
+    await createRealReelRenderer(s.engines).render({ ...request, plan });
+    expect(seen[0]).not.toHaveProperty('music');
   });
 
   it('does not open the encoder when the source cannot be opened', async () => {

@@ -117,6 +117,32 @@ describe('plan_edit with Phase 2 fields', () => {
   });
 });
 
+describe('music tracks fetched on demand', () => {
+  it('accepts a catalogue track that is not installed, warning with the fetch command', async () => {
+    const clipPath = await h.clip('take1.mov');
+    const analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
+    const music = { id: 'music-1', trackId: 'trailer-01' };
+    const plan = h.plan(clipPath, analysisId, { audio: { music } });
+    const result = await h.call('plan_edit', { plan });
+    expect(result.isError).toBe(false);
+    expect(result.structured['planId']).toBeDefined();
+    expect(result.text).toContain('ASSET_NOT_INSTALLED');
+    expect(result.text).toContain('pnpm --filter @reelsmith/encode music:fetch trailer-01');
+  });
+
+  it('rejects a track that is not in the catalogue, with a did-you-mean', async () => {
+    const clipPath = await h.clip('take1.mov');
+    const analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
+    const music = { id: 'music-1', trackId: 'trailer-1' };
+    const result = await h.call('plan_edit', {
+      plan: h.plan(clipPath, analysisId, { audio: { music } }),
+    });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('MUSIC_TRACK_NOT_FOUND');
+    expect(result.text).toContain('Did you mean "trailer-01"?');
+  });
+});
+
 describe('list_assets and find_visual_moments', () => {
   it('lists every id a plan can name', async () => {
     const result = await h.call('list_assets', {});
@@ -130,6 +156,14 @@ describe('list_assets and find_visual_moments', () => {
     const templates = result.structured['templates'] as { id: string }[];
     expect(templates.map((t) => t.id)).toContain('stat-counter');
     expect(result.text).toContain('sound effects (audio.sfx[].trackId): whoosh');
+    expect(result.structured['musicTracks']).toMatchObject([
+      { id: 'lofi-warm-01', installed: true, sizeBytes: 2e6 },
+      { id: 'trailer-01', installed: false, sizeBytes: 4e6 },
+    ]);
+    expect(result.text).toContain(
+      'trailer-01 (Big trailer (fake); cinematic; 100 bpm; 60 s; not installed, 4.0 MB download)',
+    );
+    expect(result.text).toContain('pnpm --filter @reelsmith/encode music:fetch <id>');
   });
 
   it("suggests visual moments from an analysis's transcript", async () => {

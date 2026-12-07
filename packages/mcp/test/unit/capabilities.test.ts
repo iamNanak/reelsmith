@@ -91,6 +91,25 @@ describe('capabilityIssues', () => {
     expect(issues).toMatchObject([{ code: 'MUSIC_TRACK_NOT_FOUND', path: 'audio.music.trackId' }]);
   });
 
+  it('suggests the closest catalogue track for a typo', () => {
+    const typo = plan({ audio: { music: { id: 'm1', trackId: 'lofi-warm-1' } } });
+    const issues = capabilityIssues({ ...base, plan: typo });
+    expect(issues[0]?.hint).toContain('Did you mean "lofi-warm-01"?');
+  });
+
+  it('only warns, with the fetch command, when a catalogue track is not installed', () => {
+    const fetch = 'pnpm --filter @reelsmith/encode music:fetch lofi-warm-01';
+    const issues = capabilityIssues({
+      ...base,
+      trackFetch: { 'lofi-warm-01': fetch },
+      plan: plan(),
+    });
+    expect(issues).toMatchObject([
+      { severity: 'warning', code: 'ASSET_NOT_INSTALLED', path: 'audio.music.trackId' },
+    ]);
+    expect(issues[0]?.hint).toBe(`Install it with: ${fetch}`);
+  });
+
   it('warns when the person mask is missing', () => {
     const noMask: Analysis = { ...analysis, masks: { person: 'unavailable' } };
     const issues = capabilityIssues({ ...base, analysis: noMask, plan: plan() });

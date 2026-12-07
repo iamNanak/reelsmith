@@ -41,3 +41,12 @@ export {
   BUNDLED_ASSETS_DIR,
   createFolderAssetLibrary,
 } from './adapters/folder-asset-library.adapter.js';
+/** Music catalogue (CC0, fetched on demand): what is listed, what is installed, where it is. */
+export type { MusicLibrary, MusicTrackStatus } from './ports/music-library.port.js';
+export type { MusicMood, MusicTrack } from './domain/music-catalog.js';
+export { musicFetchCommand } from './domain/music-catalog.js';
+export {
+  assetsDirFrom,
+  createFolderMusicLibrary,
+  type FolderMusicLibraryOptions,
+} from './adapters/folder-music-library.adapter.js';

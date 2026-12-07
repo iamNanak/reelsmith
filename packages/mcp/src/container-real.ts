@@ -10,10 +10,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCloner, createNodeCloneDeps } from '@reelsmith/clone';
 import {
+  assetsDirFrom,
   BUNDLED_ASSETS_DIR,
   createEncode,
+  createFolderMusicLibrary,
   createNodeOutputFs,
   type Encode,
+  type MusicLibrary as EncodeMusicLibrary,
 } from '@reelsmith/encode';
 import {
   createNodeProcessRunner,
@@ -24,7 +27,7 @@ import {
 import { createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { visualFrame } from '@reelsmith/viz';
-import { createEmptyMusicLibrary } from './adapters/real/empty-music-library.adapter.js';
+import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
@@ -96,13 +99,16 @@ export async function createRealEngine(
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
   // viz's frame function is pure; render paints the display lists it returns (0007).
   const renderer = createRenderer({ stylesDir, visualFrames: visualFrame });
+  // CC0 music is fetched on demand into REELSMITH_ASSETS_DIR (else the repo's assets-cache/).
+  const music = createFolderMusicLibrary({ assetsDir: assetsDirFrom(options.env) });
+  const parts = { encode: encode.value, renderer, music, fs, workDir: options.workDir };
   return ok({
     analyzer: await createRealAnalyzer(options),
-    renderer: reelRenderer({ encode: encode.value, renderer, fs, workDir: options.workDir }),
+    renderer: reelRenderer(parts),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
     styles: createRealStyleCatalog(renderer),
-    music: createEmptyMusicLibrary(),
+    music: createEncodeMusicLibrary(music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog(),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
@@ -135,13 +141,15 @@ async function openEncode(
 function reelRenderer(parts: {
   encode: Encode;
   renderer: Renderer;
+  music: EncodeMusicLibrary;
   fs: WorkFs;
   workDir: string;
 }): ReelRenderer {
-  const { encode, renderer, fs, workDir } = parts;
+  const { encode, renderer, music, fs, workDir } = parts;
   return createRealReelRenderer({
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
+    musicPath: (trackId) => music.trackPath(trackId),
     render: (req) => renderer.render(req),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
     maskPath: (analysis) => maskPathIn(analysis, workDir),

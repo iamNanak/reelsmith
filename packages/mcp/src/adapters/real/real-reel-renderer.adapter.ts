@@ -23,6 +23,17 @@ interface SourceWarning {
   readonly message: string;
 }
 
+type Music = NonNullable<EditPlan['audio']['music']>;
+
+/** The plan's music resolved to a processed file, in encode's ReelMusic shape. */
+interface ResolvedMusic {
+  readonly path: string;
+  readonly fit: Music['fit'];
+  readonly gainDb: number;
+  readonly fadeOutMs: number;
+  readonly duckDb: number;
+}
+
 /** The minimum mcp needs from a frame sink: abort it on any failure. */
 interface AbortableSink {
   abort(): Promise<void>;
@@ -49,11 +60,14 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     timeline: Timeline;
     outPath: string;
     canvas?: Canvas;
+    music?: ResolvedMusic;
     sfx?: readonly Sfx[];
     onWarning?: (warning: SourceWarning) => void;
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<Sink, EngineError>>;
+  /** The installed music file: MUSIC_TRACK_NOT_FOUND or ASSET_NOT_INSTALLED (with the fetch command). */
+  musicPath(trackId: string): Result<string, EngineError>;
   render(req: {
     plan: EditPlan;
     analysis: Analysis;
@@ -106,6 +120,10 @@ async function renderReel<Source, Sink extends AbortableSink>(
   if (!checked.ok) {
     return checked;
   }
+  const music = resolveMusic(engines, req.plan.audio.music);
+  if (!music.ok) {
+    return music;
+  }
   const timeline = buildTimeline(req.plan, req.analysis);
   const warnings: SourceWarning[] = [];
   const onWarning = (warning: SourceWarning): void => {
@@ -121,7 +139,7 @@ async function renderReel<Source, Sink extends AbortableSink>(
     timeline,
     outPath: req.outPath,
     ...shape,
-    ...withOptional({ sfx: req.plan.audio.sfx }),
+    ...withOptional({ sfx: req.plan.audio.sfx, music: music.value }),
     onWarning,
     ...encoderOptions(req),
   });
@@ -131,6 +149,22 @@ async function renderReel<Source, Sink extends AbortableSink>(
   const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value };
   const drawn = await drawInto(engines, run);
   return drawn.ok ? ok(withWarnings(drawn.value, warnings)) : drawn;
+}
+
+/** The plan's track as a file; a track that is not installed stops the render before ffmpeg. */
+function resolveMusic(
+  engines: Pick<ReelEngines<unknown, AbortableSink>, 'musicPath'>,
+  music: Music | undefined,
+): Result<ResolvedMusic | undefined, EngineError> {
+  if (music === undefined) {
+    return ok(undefined);
+  }
+  const path = engines.musicPath(music.trackId);
+  if (!path.ok) {
+    return path;
+  }
+  const { fit, gainDb, fadeOutMs, duckDb } = music;
+  return ok({ path: path.value, fit, gainDb, fadeOutMs, duckDb });
 }
 
 /** encode's source frames for this canvas: person mask as alpha, colour grade applied. */

@@ -104,9 +104,9 @@ async function engineIssues(
   plan: EditPlan,
   stored: StoredAnalysis,
 ): Promise<PlanIssue[]> {
-  const [styles, trackIds, luts, sounds, profileIds, slotIssues] = await Promise.all([
+  const [styles, tracks, luts, sounds, profileIds, slotIssues] = await Promise.all([
     deps.styles.listStyles(),
-    deps.music.listTrackIds(),
+    deps.music.listTracks(),
     deps.assets.listLuts(),
     deps.assets.listSounds(),
     deps.work.listStyleProfileIds(),
@@ -116,7 +116,10 @@ async function engineIssues(
     plan,
     analysis: stored.analysis,
     styleIds: styles.map((style) => style.id),
-    trackIds,
+    trackIds: tracks.map((track) => track.id),
+    trackFetch: Object.fromEntries(
+      tracks.filter((t) => !t.installed).map((t) => [t.id, deps.music.fetchCommand([t.id])]),
+    ),
     lutIds: luts.map((lut) => lut.id),
     sfxIds: sounds.map((sound) => sound.id),
     profileIds,

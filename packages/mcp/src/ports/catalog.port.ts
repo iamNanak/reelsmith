@@ -24,9 +24,24 @@ export interface StyleCatalog {
   listStyles(): Promise<StyleInfo[]>;
 }
 
-/** Bundled background music that a plan's `audio.music.trackId` can name. */
+/** A catalogue music track (`audio.music.trackId`); CC0, fetched on demand. */
+export interface MusicTrackInfo {
+  readonly id: string;
+  readonly title: string;
+  readonly moods: readonly string[];
+  readonly bpm: number;
+  readonly durationMs: number;
+  /** Downloaded and processed on this machine; render needs it installed. */
+  readonly installed: boolean;
+  /** Size of the original download, in bytes. */
+  readonly sizeBytes: number;
+}
+
+/** Background music a plan's `audio.music.trackId` can name: every catalogue track. */
 export interface MusicLibrary {
-  listTrackIds(): Promise<string[]>;
+  listTracks(): Promise<MusicTrackInfo[]>;
+  /** The command that installs these tracks (said in plan_edit warnings and render errors). */
+  fetchCommand(trackIds: readonly string[]): string;
 }
 
 /** One bundled asset (a colour LUT or a sound effect) the plan can name by id. */

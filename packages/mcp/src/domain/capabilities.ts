@@ -9,7 +9,10 @@ export interface CapabilityFacts {
   readonly plan: EditPlan;
   readonly analysis: Analysis;
   readonly styleIds: readonly string[];
+  /** Every catalogue music track, installed or not. */
   readonly trackIds: readonly string[];
+  /** Catalogue tracks not downloaded yet → the command that installs each one. */
+  readonly trackFetch?: Readonly<Record<string, string>>;
   /** Bundled colour LUTs (`grade.lutId`). */
   readonly lutIds: readonly string[];
   /** Bundled sound effects (`audio.sfx[].trackId`). */
@@ -23,7 +26,7 @@ export function capabilityIssues(facts: CapabilityFacts): PlanIssue[] {
   const { plan } = facts;
   return [
     ...styleIssues(plan, facts.styleIds),
-    ...musicIssues(plan, facts.trackIds),
+    ...musicIssues(plan, facts),
     ...gradeIssues(plan, facts.lutIds),
     ...sfxIssues(plan, facts.sfxIds),
     ...profileIssues(plan, facts.profileIds),
@@ -66,10 +69,19 @@ function styleIssues(plan: EditPlan, styleIds: readonly string[]): PlanIssue[] {
   return [unknownId({ ...req, noun: 'style' })];
 }
 
-function musicIssues(plan: EditPlan, trackIds: readonly string[]): PlanIssue[] {
+/** An unknown track is an error; a catalogue track not downloaded yet only warns (render fails). */
+function musicIssues(
+  plan: EditPlan,
+  facts: Pick<CapabilityFacts, 'trackIds' | 'trackFetch'>,
+): PlanIssue[] {
   const music = plan.audio.music;
-  if (music === undefined || trackIds.includes(music.trackId)) {
+  const { trackIds } = facts;
+  if (music === undefined) {
     return [];
+  }
+  if (trackIds.includes(music.trackId)) {
+    const fetch = facts.trackFetch?.[music.trackId];
+    return fetch === undefined ? [] : [notInstalled(music.trackId, fetch)];
   }
   return [
     unknownId({
@@ -81,6 +93,16 @@ function musicIssues(plan: EditPlan, trackIds: readonly string[]): PlanIssue[] {
       fallback: 'Or remove audio.music.',
     }),
   ];
+}
+
+function notInstalled(trackId: string, fetchCommand: string): PlanIssue {
+  return {
+    severity: 'warning',
+    code: 'ASSET_NOT_INSTALLED',
+    path: 'audio.music.trackId',
+    message: `The music track "${trackId}" is not installed on this machine yet, so render will fail until it is.`,
+    hint: `Install it with: ${fetchCommand}`,
+  };
 }
 
 function gradeIssues(plan: EditPlan, lutIds: readonly string[]): PlanIssue[] {

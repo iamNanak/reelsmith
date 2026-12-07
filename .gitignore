@@ -12,6 +12,8 @@ coverage/
 
 # Large binaries: ML models, native builds, golden media
 models/
+# On-demand assets (music:fetch); REELSMITH_ASSETS_DIR overrides
+assets-cache/
 native/**/bin/
 native/**/.build/
 tests/golden/clips/*
