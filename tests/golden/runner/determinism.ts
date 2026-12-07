@@ -22,14 +22,23 @@ export function shortRecipe(recipe: Recipe, analysis: Analysis): Recipe {
     return found.ok ? [words[found.value.endWord]?.range.endMs ?? 0] : [];
   });
   const target = Math.max(MIN_TRIM_MS, ...ends.map((end) => end + TAIL_MS));
-  const next = words.find((word) => word.range.startMs >= target);
-  const previous = words.findLast((word) => word.range.endMs <= target);
-  const gapStart = Math.max(target, previous?.range.endMs ?? 0);
-  const trimToMs =
-    next === undefined
-      ? analysis.media.durationMs
-      : Math.round((gapStart + next.range.startMs) / 2);
+  const trimToMs = trimPoint(words, target) ?? analysis.media.durationMs;
   return trimToMs >= analysis.media.durationMs ? recipe : { ...recipe, trimToMs };
+}
+
+/**
+ * The middle of the first silence at or after `targetMs`: between the word before the next
+ * word to start and that word. A word still being spoken at `targetMs` is never split.
+ */
+export function trimPoint(
+  words: readonly { range: { startMs: number; endMs: number } }[],
+  targetMs: number,
+): number | undefined {
+  const index = words.findIndex((word) => word.range.startMs >= targetMs);
+  const next = words[index];
+  if (next === undefined) return undefined;
+  const gapStart = Math.max(targetMs, words[index - 1]?.range.endMs ?? 0);
+  return Math.round((gapStart + next.range.startMs) / 2);
 }
 
 async function hashesOf(file: string): Promise<string[]> {

@@ -4,6 +4,7 @@ import { AnalysisSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { goldenDir, readManifest } from '../manifest.js';
 import { resolveRecipe } from '../harness/recipe.js';
+import { shortRecipe } from './determinism.js';
 import { loadCases, parseRecipeFile, selectCases, SMOKE_SET } from './recipes.js';
 
 const recipe = (clip: string, style: string) =>
@@ -84,13 +85,15 @@ describe('the checked-in recipes', () => {
     .filter(({ file }) => existsSync(file));
 
   it.skipIf(approved.length === 0).each(approved)(
-    '$c.id resolves on its approved analysis',
+    '$c.id and its short determinism recipe resolve on the approved analysis',
     ({ c, file }) => {
       const analysis = AnalysisSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
 
       const resolved = resolveRecipe(c.recipe, analysis);
 
       expect(resolved.ok ? [] : resolved.error).toEqual([]);
+      const short = resolveRecipe(shortRecipe(c.recipe, analysis), analysis);
+      expect(short.ok ? [] : short.error).toEqual([]);
     },
   );
 });

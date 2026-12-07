@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { AnalysisSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { RecipeSchema, resolveRecipe } from '../harness/recipe.js';
-import { shortRecipe } from './determinism.js';
+import { shortRecipe, trimPoint } from './determinism.js';
 import { explainFailure, withTimeout } from './failure.js';
 import { stillTimes } from './still-times.js';
 
@@ -80,5 +80,25 @@ describe('shortRecipe', () => {
     expect(short.trimToMs).toBeGreaterThan((store?.range.endMs ?? 0) + 1000);
     expect(short.trimToMs).toBeLessThan(analysis.media.durationMs);
     expect(resolveRecipe(short, analysis).ok).toBe(true);
+  });
+});
+
+describe('trimPoint', () => {
+  const words = [
+    { range: { startMs: 0, endMs: 500 } },
+    { range: { startMs: 800, endMs: 1300 } },
+    { range: { startMs: 1600, endMs: 2000 } },
+  ];
+
+  it('never lands inside a word that is being spoken at the target time', () => {
+    expect(trimPoint(words, 1000)).toBe(1450);
+  });
+
+  it('uses the middle of the gap the target falls in', () => {
+    expect(trimPoint(words, 600)).toBe(700);
+  });
+
+  it('gives undefined past the last word', () => {
+    expect(trimPoint(words, 2500)).toBeUndefined();
   });
 });
