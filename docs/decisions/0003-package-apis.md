@@ -78,7 +78,8 @@ Analysis always includes `media.frameRate`. A mask failure never fails the analy
 **not cropped**, at the source's display aspect (rotation applied), scaled so the longest side
 is at most 960 px. encode scales it to the source's display size and then runs the same
 select/cover-fit graph as the video, so mask and picture always line up. A mask more than one
-frame short is not used.
+frame short is padded: up to 2 missing frames repeat the last mask frame; beyond that the
+missing frames get alpha 255 and encode warns `MASK_SHORT`.
 
 ## `@reelsmith/encode`
 
@@ -91,9 +92,16 @@ createEncode(deps: { runner: ProcessRunner; ffmpegPath: string; ffprobePath: str
     onProgress?; signal? }): Promise<Result<FrameSink, EngineError>>; // <outPath>.part, verified, renamed
   encodeSourceReel(req): Promise<Result<SourceReelResult, EngineError>>; // no render pass (fallback)
   grabFrames(req: { path; atMs: readonly number[] /* ≤ 8, clamped, de-duplicated */; maxSize; signal? })
-    : Promise<Result<{ atMs: number; jpeg: Uint8Array }[], EngineError>>; // TO BUILD (W3); ≤ 400 KB each
+    : Promise<Result<GrabbedFrame[] /* { atMs, jpeg } */, EngineError>>; // ≤ 400 KB each, never upscaled
 }
 ```
+
+`openSourceFrames` also takes `onWarning?: (w: { code; message }) => void`, called before the
+first frame: `MASK_SHORT`, `MASK_NOT_FOUND`, `MASK_UNREADABLE` (render goes on without a mask),
+`HDR_APPROXIMATE`. mcp copies these into `RenderReport.issues`. grabFrames codes:
+`GRAB_TOO_MANY` (> 8), `GRAB_TIME_INVALID`, `GRAB_SIZE_INVALID` (maxSize 16–4096),
+`GRAB_TOO_LARGE`, `CLIP_NOT_FOUND`, `CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `ABORTED`.
+`createNodeOutputFs(work?)` wraps platform's WorkFs (platform has no `rename` yet).
 
 The caller picks a free output name (`nextFreeName`); encode never overwrites.
 

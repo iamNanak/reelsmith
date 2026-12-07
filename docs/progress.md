@@ -16,7 +16,7 @@ when it merges. Workers report status to the lead, not by editing this file.
 | L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                         | lead                  | `phase1/part2-lead` | merged      | —              |
 | W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | worktree            | in progress | —              |
 | W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | worktree            | in progress | —              |
-| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | worktree            | in progress | —              |
+| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | merged Dec 7        | merged      | —              |
 | W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | —                     | —                   | waiting     | W1, W2, W3     |
 | W5    | `tests/golden`: runner, approve, sync                                                 | —                     | —                   | waiting     | W4             |
 | D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                     | owner                 | —                   | open        | owner time     |
@@ -35,17 +35,17 @@ You cannot make a reel end to end yet.
 
 ## Packages
 
-| Part                | What it does                                                            | State                                     |
-| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| `packages/schema`   | Edit-plan and analysis contract (v1), plan checks, timeline, frame rate | Done (v1 frozen)                          |
-| `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes     | Done                                      |
-| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts  | Done, without person masks                |
-| `native/vision`     | Swift helper: Apple Vision person masks from raw frames                 | Done (macOS, arm64)                       |
-| `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264     | Done (HDR path pending D5)                |
-| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation        | Domain done; drawing engine not built yet |
-| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                | Done over fake engines; real wiring next  |
-| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                     | Checks done; runner next                  |
-| `styles/billboard`  | Designer Lottie template                                                | Waiting on the design                     |
+| Part                | What it does                                                                                               | State                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `packages/schema`   | Edit-plan and analysis contract (v1), plan checks, timeline, frame rate                                    | Done (v1 frozen)                          |
+| `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes                                        | Done                                      |
+| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts                                     | Done, without person masks                |
+| `native/vision`     | Swift helper: Apple Vision person masks from raw frames                                                    | Done (macOS, arm64)                       |
+| `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264, stills (`grabFrames`), mask alignment | Done (HDR path pending D5)                |
+| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation                                           | Domain done; drawing engine not built yet |
+| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                                                   | Done over fake engines; real wiring next  |
+| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner next                  |
+| `styles/billboard`  | Designer Lottie template                                                                                   | Waiting on the design                     |
 
 ## Spike decisions
 
@@ -60,7 +60,7 @@ You cannot make a reel end to end yet.
 
 ## Next
 
-Phase 1 part 2 joins the parts into one flow. Order: W1 ∥ W2 ∥ W3 → W4 → W5 + D6 →
+Phase 1 part 2 joins the parts into one flow. Order: W1 ∥ W2 ∥ ~~W3~~ (merged) → W4 → W5 + D6 →
 Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1, W4, W5.
 
 ## Rules that keep `main` working
