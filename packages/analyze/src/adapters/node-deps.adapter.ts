@@ -8,7 +8,7 @@ import {
 } from './ffmpeg.adapter.js';
 import { createJsonAnalysisStore, createNodeFileInspector } from './fs-files.adapter.js';
 import { createFsModelStore } from './fs-model-store.adapter.js';
-import { createNodeProcessRunner, findBinary } from './node-process.adapter.js';
+import { createNodeProcessRunner, findBinary } from '@reelsmith/platform';
 import { createNoopMasker, createSystemClock } from './support.adapter.js';
 import { createWhisperTranscriber, createWhisperVad } from './whisper.adapter.js';
 

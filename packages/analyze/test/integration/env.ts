@@ -2,7 +2,7 @@
 // Every suite skips itself when something is missing.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { findBinary } from '../../src/adapters/node-process.adapter.js';
+import { findBinary } from '@reelsmith/platform';
 
 const repoRoot = resolve(import.meta.dirname, '../../../..');
 export const modelsDir = process.env.REELSMITH_MODELS_DIR ?? join(repoRoot, 'models');

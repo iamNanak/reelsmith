@@ -8,7 +8,7 @@ import {
   createFfprobeMediaProbe,
 } from '../../src/adapters/ffmpeg.adapter.js';
 import { createNodeFileInspector } from '../../src/adapters/fs-files.adapter.js';
-import { createNodeProcessRunner } from '../../src/adapters/node-process.adapter.js';
+import { createNodeProcessRunner } from '@reelsmith/platform';
 import {
   audioExtractorContract,
   fileInspectorContract,
