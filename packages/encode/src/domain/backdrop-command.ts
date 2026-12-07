@@ -20,7 +20,7 @@ import { buildSilence } from './speech-chain.js';
  */
 
 /** How fast the gradient turns: about 2.6° a second, so a 60 s story turns about 155°. */
-export const BACKDROP_TURN_RAD_PER_SECOND = 0.045;
+const BACKDROP_TURN_RAD_PER_SECOND = 0.045;
 /** Vignette angle (ffmpeg default π/5 is darker); 0.5 rad only shades the corners. */
 const VIGNETTE_ANGLE = 0.5;
 const HEX_COLOUR = /^#([0-9a-fA-F]{6})$/;

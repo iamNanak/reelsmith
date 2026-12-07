@@ -4,7 +4,7 @@ import { engineError, err, ok } from '@reelsmith/schema';
 import type { BackdropMaker } from '../../ports/backdrop-maker.port.js';
 
 /** Voiceover length the fake pretends every recording has. */
-export const FAKE_VOICEOVER_MS = 4_000;
+const FAKE_VOICEOVER_MS = 4_000;
 
 /**
  * Writes a small placeholder file instead of a video: enough for the story flow's freshness

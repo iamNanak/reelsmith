@@ -2,7 +2,7 @@ import type { EngineError, FrameRate, Result } from '@reelsmith/schema';
 import type { ProgressFn } from './clip-analyzer.port.js';
 
 /** A fixed length (paced script), or the voiceover's length plus quiet padding. */
-export type BackdropLength =
+type BackdropLength =
   | { readonly kind: 'fixed'; readonly durationMs: number }
   | {
       readonly kind: 'voiceover';

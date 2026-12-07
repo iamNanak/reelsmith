@@ -41,7 +41,7 @@ interface RunContext {
 }
 
 /** `<work>/<storyId>/<fileName>`: the backdrop sits with the story's own files. */
-export function backdropPath(workDir: string, story: StoryJobInput): string {
+function backdropPath(workDir: string, story: StoryJobInput): string {
   return joinPath(workDir, story.storyId, story.fileName);
 }
 
