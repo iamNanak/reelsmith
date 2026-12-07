@@ -38,16 +38,16 @@ The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the f
 `packages/render` and `packages/encode` are still changing for Phase 1, so P2-2 and P2-3 merge
 only after the Phase 1 gate or with Nanak's OK.
 
-| Id   | Work                                                         | Owner              | Branch   | Status      | Blocked on                               |
-| ---- | ------------------------------------------------------------ | ------------------ | -------- | ----------- | ---------------------------------------- |
-| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | worktree | in progress | —                                        |
-| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree | in progress | Phase 1 gate or Nanak's OK               |
-| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree | in progress | Phase 1 gate or Nanak's OK               |
-| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree | in progress | —                                        |
-| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | worktree | in progress | —                                        |
-| P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | worktree | in progress | —                                        |
-| P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —        | waiting     | P2-1…P2-6                                |
-| P2-8 | Windows CI, story mode                                       | —                  | —        | waiting     | open question: TTS or fixed reading pace |
+| Id   | Work                                                         | Owner              | Branch       | Status      | Blocked on                               |
+| ---- | ------------------------------------------------------------ | ------------------ | ------------ | ----------- | ---------------------------------------- |
+| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | worktree     | in progress | —                                        |
+| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
+| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
+| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree     | in progress | —                                        |
+| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | worktree     | in progress | —                                        |
+| P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | merged Dec 7 | merged      | —                                        |
+| P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —            | waiting     | P2-1…P2-6                                |
+| P2-8 | Windows CI, story mode                                       | —                  | —            | waiting     | open question: TTS or fixed reading pace |
 
 ## Phase 1 goal
 
@@ -60,18 +60,18 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 
 ## Packages
 
-| Part                | What it does                                                                                               | State                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `packages/schema`   | Edit-plan and analysis contract (v1 + Phase 2 optional fields), plan checks, timeline, frame rate          | Done (v1 frozen; Phase 2 fields per 0007) |
-| `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes                                        | Done                                      |
-| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts                                     | Done, without person masks                |
-| `native/vision`     | Swift helper: Apple Vision person masks from raw frames                                                    | Done (macOS, arm64)                       |
-| `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264, stills (`grabFrames`), mask alignment | Done (HDR path pending D5)                |
-| `packages/edit`     | Edit commands on a plan (apply/undo by id), undo/redo history                                              | Scaffold                                  |
-| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation                                           | Domain done; drawing engine not built yet |
-| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                                                   | Done over fake engines; real wiring next  |
-| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner next                  |
-| `styles/billboard`  | Designer Lottie template                                                                                   | Waiting on the design                     |
+| Part                | What it does                                                                                               | State                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `packages/schema`   | Edit-plan and analysis contract (v1 + Phase 2 optional fields), plan checks, timeline, frame rate          | Done (v1 frozen; Phase 2 fields per 0007)                            |
+| `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes                                        | Done                                                                 |
+| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts                                     | Done, without person masks                                           |
+| `native/vision`     | Swift helper: Apple Vision person masks from raw frames                                                    | Done (macOS, arm64)                                                  |
+| `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264, stills (`grabFrames`), mask alignment | Done (HDR path pending D5)                                           |
+| `packages/edit`     | Edit commands on a plan (apply/undo by id), undo/redo history                                              | Done: 22 commands, composite edits, undo/redo history, contract test |
+| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation                                           | Domain done; drawing engine not built yet                            |
+| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                                                   | Done over fake engines; real wiring next                             |
+| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner next                                             |
+| `styles/billboard`  | Designer Lottie template                                                                                   | Waiting on the design                                                |
 
 ## Spike decisions
 
