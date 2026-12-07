@@ -3,6 +3,7 @@
 - [`brief.md`](brief.md) — engineering brief: goal, architecture, build plan, quality bar, risks.
   This is the plan of record; read it before starting any workstream.
 - [`progress.md`](progress.md) — where the project stands today; updated after every merge.
+- [`phase2-early-work.md`](phase2-early-work.md) — Phase 2 tasks that can start before the Phase 1 gate, and what they must not touch.
 
 The brief was first written as a Claude Doc (https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ).
 The copy in this repo is now the source of truth.

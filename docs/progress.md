@@ -11,18 +11,23 @@ Last updated: 2026-12-08.
 it; talk to the owner. Only the lead edits this table, on `main`, when work is handed out and
 when it merges. Workers report status to the lead, not by editing this file.
 
-| Id    | Work                                                                                  | Owner                 | Branch              | Status      | Blocked on     |
-| ----- | ------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------- |
-| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                         | lead                  | `phase1/part2-lead` | merged      | —              |
-| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | merged Dec 7        | merged      | —              |
-| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | merged Dec 7        | merged      | —              |
-| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | merged Dec 7        | merged      | —              |
-| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | agent `mcp-wiring`    | merged Dec 7        | merged      | —              |
-| W5    | `tests/golden`: runner, approve, sync                                                 | —                     | —                   | ready       | —              |
-| D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                     | owner                 | —                   | open        | owner time     |
-| D5    | HDR → SDR                                                                             | W3 owner              | —                   | waiting     | `gate-01` clip |
-| D6    | End-to-end speed on M1                                                                | lead                  | —                   | in progress | quiet machine  |
-| S1    | Billboard v0 Lottie template                                                          | owner                 | —                   | open        | —              |
+| Id    | Work                                                                                   | Owner                 | Branch              | Status      | Blocked on           |
+| ----- | -------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------------- |
+| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                          | lead                  | `phase1/part2-lead` | merged      | —                    |
+| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles`  | agent `render-engine` | merged Dec 7        | merged      | —                    |
+| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`         | agent `analyze-masks` | merged Dec 7        | merged      | —                    |
+| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                    | agent `encode-grab`   | merged Dec 7        | merged      | —                    |
+| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                   | agent `mcp-wiring`    | merged Dec 7        | merged      | —                    |
+| W5    | `tests/golden`: runner, approve, sync                                                  | —                     | —                   | ready       | —                    |
+| D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                      | owner                 | —                   | open        | owner time           |
+| D5    | HDR → SDR                                                                              | W3 owner              | —                   | waiting     | `gate-01` clip       |
+| D6    | End-to-end speed on M1                                                                 | lead                  | —                   | in progress | quiet machine        |
+| S1    | Billboard v0 Lottie template                                                           | owner                 | —                   | open        | —                    |
+| P2-M1 | Phase 2 early: person masks on Windows/Linux (ONNX), new adapter in `packages/analyze` | `rishabh21g`          | `p2/onnx-masks`     | ready       | —                    |
+| P2-V1 | Phase 2 early: `packages/viz` domain and layout (no drawing yet)                       | `rishabh21g`          | `p2/viz-layout`     | ready       | after P2-M1          |
+| P2-C1 | Phase 2 early: `packages/clone` design note, then code                                 | `rishabh21g`          | —                   | ready       | lead approves format |
+
+Phase 2 work that can start now, and what it must not touch: [`phase2-early-work.md`](phase2-early-work.md).
 
 ## Phase 1 goal
 
