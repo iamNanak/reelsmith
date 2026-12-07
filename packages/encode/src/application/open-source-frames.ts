@@ -23,6 +23,7 @@ import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnin
 import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
+import { frameCrop, resolveReframe, type FrameCrop } from './reframe-source.js';
 import { resolveMask } from './source-mask.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
@@ -30,6 +31,8 @@ export interface RgbaFrame {
   readonly width: number;
   readonly height: number;
   readonly data: Uint8Array;
+  /** Set only when auto-reframe moved the crop: where this frame was cut from. */
+  readonly crop?: FrameCrop;
 }
 
 export interface FrameSource {
@@ -49,6 +52,12 @@ export interface SourceFramesRequest {
   readonly canvas?: Canvas;
   /** The plan's `grade`, applied to the footage only. Unknown id → LUT_UNKNOWN. */
   readonly grade?: Grade;
+  /**
+   * analyze's face-track.json. When given and usable, the crop follows the main face (auto-
+   * reframe) for the footage and the mask alike, and each frame carries its `crop`. Absent →
+   * the centre crop, exactly as before.
+   */
+  readonly faceTrackPath?: string;
   /**
    * Called before the first frame of each `frames()` run for each thing worked around
    * (HDR_APPROXIMATE, MASK_SHORT, MASK_NOT_FOUND, MASK_UNREADABLE). The frames still come.
@@ -91,6 +100,8 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
     ...ctx,
     ...(videoFrames === undefined ? {} : { videoFrames }),
   });
+  const display = { width: video.displayWidth, height: video.displayHeight };
+  const reframe = await resolveReframe({ ...ctx, ...req, reader: deps.faceTracks, display });
   const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
     video,
@@ -101,9 +112,10 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
     ...(mask.input === undefined ? {} : { mask: mask.input }),
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(ctx.grade === undefined ? {} : { grade: ctx.grade }),
+    ...(reframe === undefined ? {} : { reframe }),
   });
   const colour = command.warnings.map((code) => ({ code, message: SOURCE_WARNING_TEXT[code] }));
-  return { args: command.args, warnings: [...colour, ...mask.warnings] };
+  return { args: command.args, warnings: [...colour, ...mask.warnings], reframe };
 }
 
 async function* streamFrames(
@@ -111,20 +123,24 @@ async function* streamFrames(
   req: SourceFramesRequest,
   ctx: StreamContext,
 ): AsyncGenerator<RgbaFrame> {
-  const { args, warnings } = await commandFor(deps, req, ctx);
+  const { args, warnings, reframe } = await commandFor(deps, req, ctx);
   for (const warning of warnings) req.onWarning?.(warning);
   const stop = linkedAbort(req.signal);
   const running = deps.runner.spawn({ file: deps.ffmpegPath, args }, { signal: stop.signal });
   const stdout = running.stdout as AsyncIterable<Uint8Array>;
-  const frame = (data: Uint8Array): RgbaFrame => ({ ...ctx.size, data });
-  let last: Uint8Array | undefined;
   let count = 0;
+  const frame = (data: Uint8Array): RgbaFrame => {
+    const crop = frameCrop(reframe, count);
+    return crop === undefined ? { ...ctx.size, data } : { ...ctx.size, data, crop };
+  };
+  let last: Uint8Array | undefined;
   let drained = false;
   try {
     for await (const data of fixedSizeFrames(stdout, rgbaFrameBytes(ctx.size))) {
       last = data;
+      const next = frame(data);
       count += 1;
-      yield frame(data);
+      yield next;
     }
     drained = true;
   } finally {
@@ -140,7 +156,7 @@ async function* streamFrames(
       engineError('INPUT_CORRUPT', `The clip ended ${String(missing)} frames early.`),
     );
   }
-  for (let i = 0; i < missing; i += 1) yield frame(last.slice());
+  for (let i = 0; i < missing; i += 1, count += 1) yield frame(last.slice());
 }
 
 /**

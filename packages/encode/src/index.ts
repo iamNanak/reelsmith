@@ -7,6 +7,8 @@ export type {
   RgbaFrame,
   SourceFramesRequest,
 } from './application/open-source-frames.js';
+export type { FrameCrop } from './application/reframe-source.js';
+export type { FaceTrackReader } from './ports/face-track-reader.port.js';
 export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
 export type {

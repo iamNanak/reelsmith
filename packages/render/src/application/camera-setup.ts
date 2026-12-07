@@ -1,5 +1,4 @@
 import {
-  FaceTrackSchema,
   type Analysis,
   type CameraMove,
   type EditPlan,
@@ -7,10 +6,12 @@ import {
   type Timeline,
 } from '@reelsmith/schema';
 import { cameraAt, cameraWindows, type CameraWindow } from '../domain/camera-schedule.js';
-import { cameraView, sourceToFrame } from '../domain/camera-view.js';
+import { cameraView, sourceToCrop, sourceToFrame } from '../domain/camera-view.js';
 import { faceAt, smoothFacePath, type FacePoint } from '../domain/face-path.js';
 import type { Rect, Size } from '../domain/geometry.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
+import type { FrameCrop } from '../ports/frame.port.js';
+import { readFaceSamples } from './face-track.js';
 
 /**
  * The camera pass's set-up: plan.camera.moves on the output timeline, aimed at the smoothed
@@ -18,8 +19,11 @@ import type { FaceTrackSource } from '../ports/face-track-source.port.js';
  * centre and the render reports FACE_TRACK_MISSING.
  */
 export interface CameraRig {
-  /** The footage rect to show at `outputMs`; undefined means the whole frame. */
-  viewAt(outputMs: number): Rect | undefined;
+  /**
+   * The footage rect to show at `outputMs`; undefined means the whole frame. `crop` is the
+   * frame's own crop from encode's auto-reframe, so aim follows the moved crop.
+   */
+  viewAt(outputMs: number, crop?: FrameCrop): Rect | undefined;
 }
 
 export interface CameraSetup {
@@ -49,14 +53,9 @@ function missing(detail: string): PlanIssue {
 }
 
 async function loadFacePath(input: CameraInput): Promise<{ path: FacePoint[]; issue?: PlanIssue }> {
-  if (input.faceTrackPath === undefined) return { path: [], issue: missing('No face track.') };
-  const raw = await input.faceTracks.read(input.faceTrackPath);
-  if (!raw.ok) return { path: [], issue: missing(raw.error.message) };
-  const track = FaceTrackSchema.safeParse(raw.value);
-  if (!track.success)
-    return { path: [], issue: missing('face-track.json is not a valid face track.') };
-  const path = smoothFacePath(track.data.samples);
-  return path.length > 0 ? { path } : { path, issue: missing('The face track never saw a face.') };
+  const track = await readFaceSamples(input.faceTracks, input.faceTrackPath);
+  if ('problem' in track) return { path: [], issue: missing(track.problem) };
+  return { path: smoothFacePath(track.samples) };
 }
 
 function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonly FacePoint[]) {
@@ -66,10 +65,12 @@ function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonl
     return face.length > 0 ? faceAt(face, sourceMs) : { x: 0.5, y: 0.5 };
   };
   return {
-    viewAt(outputMs: number) {
+    viewAt(outputMs: number, crop?: FrameCrop) {
       const state = cameraAt(windows, outputMs);
       if (state === undefined) return undefined;
-      const target = sourceToFrame(aim(state.move, state.sourceMs), media, input.frame);
+      const point = aim(state.move, state.sourceMs);
+      const target =
+        crop === undefined ? sourceToFrame(point, media, input.frame) : sourceToCrop(point, crop);
       return cameraView(input.frame, { scale: state.scale, target });
     },
   };

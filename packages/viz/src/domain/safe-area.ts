@@ -60,23 +60,70 @@ export function bodyTextPx(size: CanvasSize): number {
 const LOWER_PLATE_SHARE = 0.42;
 const BEHIND_SPEAKER_SHARE = 0.62;
 
-/** Where the plate behind a lower-plate visual sits, or undefined for the other layouts. */
-export function plateBox(layout: VizLayout, size: CanvasSize): Box | undefined {
-  if (layout !== 'lower-plate') return undefined;
+/** True when the two boxes share any area. */
+export function boxesOverlap(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** How far below its place a visual starts its entry: 3% of the frame height. */
+export function entryRisePx(size: CanvasSize): number {
+  return Math.round(size.height * 0.03);
+}
+
+/**
+ * Room kept between a visual and the captions: half the minimum text size, plus the entry
+ * rise, so a visual sliding into place never reaches them either.
+ */
+export function captionGapPx(size: CanvasSize): number {
+  return Math.round(minTextPx(size) * 0.5) + entryRisePx(size);
+}
+
+/**
+ * The part of the safe box a visual may use when captions sit in `captionBox`: the taller of
+ * the parts above and below the captions, a gap away from them. Without captions, or when they
+ * sit clear of the safe box, it is the safe box itself.
+ */
+export function visualArea(size: CanvasSize, captionBox?: Box): Box {
   const safe = safeBox(size);
-  const height = Math.round(safe.height * LOWER_PLATE_SHARE);
-  return { x: safe.x, y: safe.y + safe.height - height, width: safe.width, height };
+  if (captionBox === undefined) return safe;
+  const gap = captionGapPx(size);
+  const keepOut = { ...captionBox, y: captionBox.y - gap, height: captionBox.height + 2 * gap };
+  if (!boxesOverlap(safe, keepOut)) return safe;
+  const bottom = safe.y + safe.height;
+  const above = Math.max(0, keepOut.y - safe.y);
+  const belowY = Math.min(bottom, keepOut.y + keepOut.height);
+  const below = bottom - belowY;
+  return above >= below ? { ...safe, height: above } : { ...safe, y: belowY, height: below };
+}
+
+/**
+ * How tall a placement is: its share of the safe box, so captions move it rather than shrink
+ * it, unless the room left beside the captions is smaller still.
+ */
+function placementHeight(share: number, size: CanvasSize, area: Box): number {
+  return Math.min(area.height, Math.round(safeBox(size).height * share));
+}
+
+/**
+ * Where the plate behind a lower-plate visual sits (at the bottom of the visual area, just
+ * above the captions), or undefined for the other layouts.
+ */
+export function plateBox(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box | undefined {
+  if (layout !== 'lower-plate') return undefined;
+  const area = visualArea(size, captionBox);
+  const height = placementHeight(LOWER_PLATE_SHARE, size, area);
+  return { x: area.x, y: area.y + area.height - height, width: area.width, height };
 }
 
 /** The box a template lays its content out in, for a placement mode. */
-export function contentBox(layout: VizLayout, size: CanvasSize): Box {
-  const safe = safeBox(size);
-  const plate = plateBox(layout, size);
+export function contentBox(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box {
+  const area = visualArea(size, captionBox);
+  const plate = plateBox(layout, size, captionBox);
   if (plate !== undefined) return insetBox(plate, Math.round(minTextPx(size) * 0.6));
   if (layout === 'behind-speaker') {
-    return { ...safe, height: Math.round(safe.height * BEHIND_SPEAKER_SHARE) };
+    return { ...area, height: placementHeight(BEHIND_SPEAKER_SHARE, size, area) };
   }
-  return safe;
+  return area;
 }
 
 export function insetBox(box: Box, by: number): Box {

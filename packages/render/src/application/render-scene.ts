@@ -21,6 +21,7 @@ import type { VisualFrameFn } from '../ports/visual-frames.port.js';
 import { setUpCamera, type CameraRig } from './camera-setup.js';
 import type { PassVisuals } from './frame-passes.js';
 import type { PreparedRender } from './prepare-render.js';
+import { placeSpeakers } from './speaker-setup.js';
 import { setUpVisuals } from './visual-setup.js';
 
 /**
@@ -102,7 +103,15 @@ export async function setUpScene(
     faceTracks: deps.faceTracks,
     ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
   });
-  const visuals = setUpVisuals(req.plan, prepared.timeline, deps.visualFrames);
+  const scheduled = setUpVisuals(req.plan, prepared.timeline, deps.visualFrames);
+  const speakers = await placeSpeakers({
+    visuals: scheduled.visuals,
+    analysis: req.analysis,
+    frame: size,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+  const visuals = { visuals: speakers.visuals, issues: [...scheduled.issues, ...speakers.issues] };
   const frames = deps.visualFrames;
   const face = await captionFace(deps, req, size);
   return {

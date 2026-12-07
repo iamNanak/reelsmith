@@ -1,4 +1,5 @@
 import type { CanvasSize, FrameRate } from '@reelsmith/schema';
+import { captionBoxFor } from '../domain/caption-box.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
@@ -12,7 +13,7 @@ import type { CameraRig } from './camera-setup.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
-import { VisualPass } from './passes/visual-pass.js';
+import { InFrontPass, VisualPass } from './passes/visual-pass.js';
 import type { ScheduledVisual } from './visual-setup.js';
 
 export type { PassCue } from './passes/overlay-passes.js';
@@ -46,18 +47,24 @@ export interface PassInput {
 export interface FramePasses {
   /**
    * Draws output frame `index` from its source frame: footage → cue → visuals behind the
-   * speaker → speaker → captions → other visuals. The camera moves only footage and speaker.
+   * speaker → speaker → behind-speaker visuals with no room clear of the speaker → other
+   * visuals → captions. Visuals are laid out clear of the captions;
+   * captions go last so a full-screen card never covers them. The camera moves only footage
+   * and speaker.
    */
   draw(frame: RgbaFrame, index: number): void;
   /** Frames where a mask was expected but the source frame had none. */
   readonly maskMisses: number;
   /** Display-list image refs that could not be found. */
   readonly missingImages: readonly string[];
+  /** Behind-speaker visuals drawn in front: no room clear of the speaker kept them readable. */
+  readonly visualsInFront: readonly string[];
 }
 
 function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass } | undefined {
   const { visuals } = input;
   if (visuals === undefined || visuals.scheduled.length === 0) return undefined;
+  const captionBox = captionBoxFor(input.captions.layouts, input.look);
   const make = (behind: boolean) =>
     new VisualPass({
       surface: input.surface,
@@ -68,6 +75,8 @@ function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass
       visuals: visuals.scheduled.filter(
         (item) => (item.visual.layout === 'behind-speaker') === behind,
       ),
+      ...(captionBox === undefined ? {} : { captionBox }),
+      behindSpeaker: behind,
     });
   return { behind: make(true), front: make(false) };
 }
@@ -81,6 +90,8 @@ export function createPasses(input: PassInput): FramePasses {
     new CuePass(input.surface, input.cues),
     ...(visuals === undefined ? [] : [visuals.behind]),
     speaker,
+    ...(visuals === undefined ? [] : [new InFrontPass(input.surface, visuals.behind)]),
+    ...(visuals === undefined ? [] : [visuals.front]),
     new CaptionPass({
       surface: input.surface,
       painter: input.painter,
@@ -88,7 +99,6 @@ export function createPasses(input: PassInput): FramePasses {
       layouts,
       look: input.look,
     }),
-    ...(visuals === undefined ? [] : [visuals.front]),
   ];
   return {
     get maskMisses() {
@@ -98,9 +108,12 @@ export function createPasses(input: PassInput): FramePasses {
       if (visuals === undefined) return [];
       return [...new Set([...visuals.behind.missingImages, ...visuals.front.missingImages])].sort();
     },
+    get visualsInFront() {
+      return visuals?.behind.inFront ?? [];
+    },
     draw(frame, index) {
       const atMs = frameStartMs(input.rate, index);
-      const ctx = { index, atMs, view: input.camera?.viewAt(atMs) };
+      const ctx = { index, atMs, view: input.camera?.viewAt(atMs, frame.crop) };
       for (const pass of passes) pass.render(frame, ctx);
     },
   };

@@ -1,4 +1,5 @@
 import type { CanvasSize } from '@reelsmith/schema';
+import type { Rect } from '../../domain/geometry.js';
 import type { DisplayListPainter, ImageSource } from '../../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
@@ -12,13 +13,21 @@ export interface VisualPassInput {
   readonly frames: VisualFrameFn;
   readonly images: ImageSource;
   readonly size: CanvasSize;
-  /** The visuals this pass draws (behind the speaker, or on top of everything). */
+  /** The visuals this pass draws (behind the speaker, or over the speaker). */
   readonly visuals: readonly ScheduledVisual[];
+  /** Where the captions sit, passed on so viz lays visuals out clear of them. */
+  readonly captionBox?: Rect;
+  /**
+   * The behind-speaker pass: a list viz marks `inFront` is not drawn here but kept for
+   * InFrontPass, which draws it over the speaker.
+   */
+  readonly behindSpeaker?: boolean;
 }
 
 interface Painted {
   readonly key: string;
   readonly region: RgbaRegion | undefined;
+  readonly inFront: boolean;
 }
 
 /**
@@ -29,6 +38,9 @@ interface Painted {
 export class VisualPass implements LayerPass {
   private readonly last = new Map<string, Painted>();
   private readonly missing = new Set<string>();
+  private readonly movedInFront = new Set<string>();
+  /** Regions to draw over the speaker this frame. */
+  deferred: RgbaRegion[] = [];
 
   constructor(private readonly input: VisualPassInput) {}
 
@@ -37,32 +49,62 @@ export class VisualPass implements LayerPass {
     return [...this.missing].sort();
   }
 
+  /** Ids of behind-speaker visuals drawn in front of the speaker, sorted. */
+  get inFront(): string[] {
+    return [...this.movedInFront].sort();
+  }
+
   render(_frame: RgbaFrame, ctx: PassContext): void {
+    this.deferred = [];
     for (const item of this.input.visuals) {
-      const region = this.paint(item, ctx.atMs);
-      if (region !== undefined) this.input.surface.drawLayer(region);
+      const painted = this.paint(item, ctx.atMs);
+      if (painted?.region === undefined) continue;
+      if (painted.inFront && this.input.behindSpeaker === true) {
+        this.movedInFront.add(item.visual.id);
+        this.deferred.push(painted.region);
+      } else this.input.surface.drawLayer(painted.region);
     }
   }
 
   private request(item: ScheduledVisual, atMs: number): VisualFrameRequest {
     const { visual, theme, window, words, exitByMs } = item;
-    const base = { visual, theme, size: this.input.size, atMs, window, words };
-    return exitByMs === undefined ? base : { ...base, exitByMs };
+    const { size, captionBox } = this.input;
+    const { speakerBoxes } = item;
+    const base = { visual, theme, size, atMs, window, words };
+    return {
+      ...base,
+      ...(exitByMs === undefined ? {} : { exitByMs }),
+      ...(captionBox === undefined ? {} : { captionBox }),
+      ...(speakerBoxes === undefined ? {} : { speakerBoxes }),
+    };
   }
 
-  private paint(item: ScheduledVisual, atMs: number): RgbaRegion | undefined {
+  private paint(item: ScheduledVisual, atMs: number): Painted | undefined {
     const list = this.input.frames(this.request(item, atMs));
     if (list.items.length === 0) return undefined;
     const key = JSON.stringify(list.items);
     const previous = this.last.get(item.visual.id);
-    if (previous?.key === key) return previous.region;
+    if (previous?.key === key) return previous;
     const painted = this.input.painter.paintDisplayList({
       list,
       theme: item.theme,
       images: this.input.images,
     });
     painted.missingImages.forEach((ref) => this.missing.add(ref));
-    this.last.set(item.visual.id, { key, region: painted.region });
-    return painted.region;
+    const result = { key, region: painted.region, inFront: list.inFront === true };
+    this.last.set(item.visual.id, result);
+    return result;
+  }
+}
+
+/** Draws, over the speaker, the behind-speaker visuals viz could not place clear of them. */
+export class InFrontPass implements LayerPass {
+  constructor(
+    private readonly surface: Surface,
+    private readonly behind: VisualPass,
+  ) {}
+
+  render(): void {
+    for (const region of this.behind.deferred) this.surface.drawLayer(region);
   }
 }

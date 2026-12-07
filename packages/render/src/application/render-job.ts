@@ -189,6 +189,10 @@ function passIssues(passes: FramePasses): PlanIssue[] {
     const message = `Visual images not found, so they were skipped: ${passes.missingImages.join(', ')}.`;
     issues.push(warning('VISUAL_IMAGE_MISSING', message));
   }
+  if (passes.visualsInFront.length > 0) {
+    const message = `No room clear of the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker.`;
+    issues.push(warning('VISUAL_OVER_SPEAKER', message));
+  }
   return issues;
 }
 

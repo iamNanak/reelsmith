@@ -9,6 +9,19 @@ export interface RgbaFrame {
   readonly height: number;
   /** Unpremultiplied RGBA, row by row. Alpha is the person mask (255 without one). */
   readonly data: Uint8Array;
+  /** Set by encode's auto-reframe: where this frame was cut from. Absent → the centre crop. */
+  readonly crop?: FrameCrop;
+}
+
+/**
+ * The source display frame was scaled to `width`×`height` (cover fit), then cropped to the
+ * canvas at (`x`, `y`). Points given as fractions of the source map through this.
+ */
+export interface FrameCrop {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface FrameSource {

@@ -25,7 +25,7 @@ export {
 } from './application/style-registry.js';
 export type { RenderFn, RenderRequest } from './application/render-job.js';
 export type { ProgressFn } from './application/render-timeline.js';
-export type { FrameSink, FrameSource, RgbaFrame } from './ports/frame.port.js';
+export type { FrameCrop, FrameSink, FrameSource, RgbaFrame } from './ports/frame.port.js';
 export type { ImageSource, RgbaImage } from './ports/display-list-painter.port.js';
 export type {
   DisplayColor,

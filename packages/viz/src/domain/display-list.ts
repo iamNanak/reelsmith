@@ -75,6 +75,11 @@ export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage
 /** One frame of one visual. Empty `items` means nothing is on screen this frame. */
 export interface DisplayList {
   readonly items: readonly DisplayItem[];
+  /**
+   * Set on a behind-speaker visual that has no room clear of the speaker: render draws it in
+   * front of the speaker instead (and warns), so it stays readable.
+   */
+  readonly inFront?: boolean;
 }
 
 const THEME_TOKENS: readonly string[] = ['accent', 'neutral', 'text', 'background'];

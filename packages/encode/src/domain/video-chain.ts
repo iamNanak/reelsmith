@@ -6,6 +6,7 @@ import {
   type SourceColour,
 } from './colour-steps.js';
 import { coverFitFilters } from './cover-fit.js';
+import type { CropPath } from './crop-path.js';
 import { filter, type Filter, type FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import {
@@ -58,6 +59,8 @@ export interface VideoChainSpec {
   readonly grade?: LutGrade;
   /** Grid frames to hold at the end when the video is shorter than the kept range. */
   readonly holdFrames?: number;
+  /** Auto-reframe: the crop follows this path instead of the centre (reframePath). */
+  readonly reframe?: CropPath;
 }
 
 /**
@@ -81,7 +84,7 @@ export function buildVideoChain(
     // The tail hold sits in the shared part, so every canvas and grade path gets it.
     ...frameGridFilters(spec.plan, spec.rate, spec.holdFrames),
     ...colour.filters,
-    ...coverFitFilters(display, spec.size),
+    ...coverFitFilters(display, spec.size, spec.reframe),
   ];
   const label = isVisibleGrade(spec.grade)
     ? gradedChain(graph, { spec, shaped, grade: spec.grade })

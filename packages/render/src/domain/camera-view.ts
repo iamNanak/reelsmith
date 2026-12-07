@@ -17,6 +17,17 @@ export function sourceToFrame(
   return { x: point.x * source.width * scale - cropX, y: point.y * source.height * scale - cropY };
 }
 
+/**
+ * The same as sourceToFrame when encode moved the crop (auto-reframe): `crop` says where this
+ * frame was cut from the scaled source, so the camera aims at the same face the crop follows.
+ */
+export function sourceToCrop(
+  point: { readonly x: number; readonly y: number },
+  crop: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+): { x: number; y: number } {
+  return { x: point.x * crop.width - crop.x, y: point.y * crop.height - crop.y };
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
