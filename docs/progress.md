@@ -59,7 +59,7 @@ render or encode (P1-F, P1-A1) rebase on them.
 | P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`   | merged Dec 7 | merged      | —          |
 | P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | merged Dec 7 | merged      | —          |
 | P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | merged Dec 7 | merged      | —          |
-| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | worktree     | in progress | —          |
+| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | merged Dec 7 | merged      | —          |
 
 ## Phase 1 goal
 
@@ -205,6 +205,13 @@ them.
   13/13); give its CanvasKit tests a longer timeout.
 - Style names: the brief now uses our own names (Mural, Golden; Punch, Countdown, Quote, Glass,
   Studio, Notebook, Docu). S1 Billboard v0 lands as `styles/mural/`.
+- reframe (P2-12): narrower canvases follow the face (±10 % dead zone, 250 ms confirm, 500 ms
+  ease, jump at cuts and shot changes); centre crop when there is no face track. Golden SSIM
+  changes on purpose on wide sources; local baselines re-approved. A/V padding moved to P1-G;
+  **for Nanak:** branch `p2-12-dropped-av-pad` (e11bb64) on the lead's Mac has a working
+  `apad` + source-mode hold with the real `-t 30 -c copy` regression test, and that trim's
+  reel peaks at −0.7 dBTP (over −1) because it needs +8 dB. Open: no on/off plan field
+  (suggested `reframe?: 'face' | 'center'`), source mode doesn't reframe, silent fallback.
 
 ## Rules that keep `main` working
 
