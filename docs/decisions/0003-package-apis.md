@@ -167,8 +167,14 @@ are bundled (Noto Sans Bold, Noto Sans Devanagari Bold, Noto Emoji; OFL) in
 ## `@reelsmith/mcp`
 
 Composition root only (`src/container.ts`): it is the one place that imports analyze, render,
-encode and platform together. `createContainer({ mode: 'real' | 'fake' })`. Fake mode stays
-the default for tool tests. The finished `RenderReport` is kept in the job record, not next to
+encode and platform together. `createContainer({ mode: 'real' | 'fake', findBinary?, overrides? })
+: Promise<Result<Container, EngineError>>` (async: real mode looks up binaries and checks ffmpeg).
+Fake mode stays the default for tool tests. Real mode never crashes on a missing tool: ffmpeg
+missing or unfit → every tool answers `TOOL_MISSING` with the install hint; whisper or a model
+missing → only `analyze` fails (`TOOL_MISSING` / `MODEL_MISSING`); Vision helper missing → a
+logged warning. Styles come from `REELSMITH_STYLES_DIR`, else the repo's `styles/` (never from
+test fixtures). Analyze warnings go to the server log (the `ClipAnalyzer` port has no warnings
+field). The finished `RenderReport` is kept in the job record, not next to
 the MP4. mcp resolves music track ids to files (no bundled music in Phase 1).
 
 ## Native helper `native/vision` → `reelsmith-vision`

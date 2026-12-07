@@ -17,11 +17,11 @@ when it merges. Workers report status to the lead, not by editing this file.
 | W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles` | agent `render-engine` | merged Dec 7        | merged      | —              |
 | W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`        | agent `analyze-masks` | merged Dec 7        | merged      | —              |
 | W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                   | agent `encode-grab`   | merged Dec 7        | merged      | —              |
-| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | agent `mcp-wiring`    | worktree            | in progress | —              |
-| W5    | `tests/golden`: runner, approve, sync                                                 | —                     | —                   | waiting     | W4             |
+| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                  | agent `mcp-wiring`    | merged Dec 7        | merged      | —              |
+| W5    | `tests/golden`: runner, approve, sync                                                 | —                     | —                   | ready       | —              |
 | D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                     | owner                 | —                   | open        | owner time     |
 | D5    | HDR → SDR                                                                             | W3 owner              | —                   | waiting     | `gate-01` clip |
-| D6    | End-to-end speed on M1                                                                | lead                  | —                   | waiting     | W4             |
+| D6    | End-to-end speed on M1                                                                | lead                  | —                   | in progress | quiet machine  |
 | S1    | Billboard v0 Lottie template                                                          | owner                 | —                   | open        | —              |
 
 ## Phase 1 goal (gate: Dec 27)
@@ -30,8 +30,8 @@ In Claude Code: "make ~/Desktop/take1.mov into a Billboard short" → analyze �
 render → look → a postable 9:16 MP4 in `~/Movies/Reelsmith/`, on an M1, in under 3 minutes,
 with no manual steps.
 
-**Status: the parts are built and tested on their own; they are not yet joined into one flow.**
-You cannot make a reel end to end yet.
+**Status: the full flow works.** `pnpm mcp:smoke <clip> --style <id>` makes a real 9:16 reel
+through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total 62 s). It uses the test style `billboard-fixture` until Billboard v0 exists.
 
 ## Packages
 
@@ -56,11 +56,11 @@ You cannot make a reel end to end yet.
 | D3    | Which renderer?                     | Hybrid: CanvasKit draws Lottie and captions, @napi-rs/canvas composites. 46.8 fps. [0006](decisions/0006-renderer.md)                                     |
 | D4    | MCP host time limits                | Design done (job + long-poll); host measurements pending. [0002](decisions/0002-mcp-long-calls.md)                                                        |
 | D5    | HDR → SDR without zscale            | Not started; needs an iPhone HDR clip                                                                                                                     |
-| D6    | End-to-end speed                    | Not started; needs the full flow                                                                                                                          |
+| D6    | End-to-end speed on M1              | lead                                                                                                                                                      | —   | in progress | quiet machine |
 
 ## Next
 
-Phase 1 part 2 joins the parts into one flow. Order: ~~W1 ∥ W2 ∥ W3~~ (all merged Dec 7) → W4 → W5 + D6 →
+Phase 1 part 2 joins the parts into one flow. Order: ~~W1 ∥ W2 ∥ W3 → W4~~ (all merged Dec 7) → W5 + D6 → W5 + D6 →
 Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1, W4, W5.
 
 ## Known follow-ups (for W4 unless noted)
@@ -71,6 +71,12 @@ Billboard v0 → gate rehearsal Dec 23 → gate Dec 27. Merge order: W3, W2, W1,
 - analyze never reports `masks.person: 'none'`; an empty mask is `'ready'`.
 - A cached analysis whose `person-mask.mkv` was deleted still says `'ready'`; encode then warns
   `MASK_NOT_FOUND` and renders without it.
+- A long featured word overflows the fixture style's hero box: text needs fit-to-box sizing
+  (render or style), before Billboard v0.
+- One smoke run on Dec 7 took 25× longer (analyze 287 s, render 1198 s) right after a full
+  integration run; the next run was 62 s. Cause not found. D6 must time 3 runs on a quiet machine.
+- `docs/examples/billboard-analysis.json` lacks `media.frameRate`.
+- Codex and OpenCode registration (mcp README) not tried by hand yet (D4).
 - Captions use one fixed look; styles need a caption-look field before Billboard v0 (S1).
 - platform `WorkFs` has no `rename`; encode keeps a small adapter until it does.
 - `pnpm knip` reports old unused exports in several packages (not part of `pnpm check`).
