@@ -259,6 +259,18 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
+      '@reelsmith/analyze':
+        specifier: workspace:*
+        version: link:../analyze
+      '@reelsmith/encode':
+        specifier: workspace:*
+        version: link:../encode
+      '@reelsmith/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@reelsmith/render':
+        specifier: workspace:*
+        version: link:../render
       '@reelsmith/schema':
         specifier: workspace:*
         version: link:../schema

@@ -49,7 +49,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   const home = options.home ?? (await realpath(await mkdtemp(join(tmpdir(), 'reelsmith-mcp-'))));
   await options.beforeStart?.(home);
   const logs: string[] = [];
-  const container = buildContainer(options, { home, logs });
+  const container = await buildContainer(options, { home, logs });
   await container.start();
   const server = createServer(container);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -81,8 +81,11 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   };
 }
 
-function buildContainer(options: HarnessOptions, at: { home: string; logs: string[] }): Container {
-  const created = createContainer({
+async function buildContainer(
+  options: HarnessOptions,
+  at: { home: string; logs: string[] },
+): Promise<Container> {
+  const created = await createContainer({
     mode: 'fake',
     env: { REELSMITH_HOME: at.home, REELSMITH_WAIT_MS: String(options.waitMs ?? 5_000) },
     homeDir: at.home,
