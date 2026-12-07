@@ -6,10 +6,11 @@ import {
   type Timeline,
 } from '@reelsmith/schema';
 import { cameraAt, cameraWindows, type CameraWindow } from '../domain/camera-schedule.js';
-import { cameraView, sourceToFrame } from '../domain/camera-view.js';
+import { cameraView, sourceToCrop, sourceToFrame } from '../domain/camera-view.js';
 import { faceAt, smoothFacePath, type FacePoint } from '../domain/face-path.js';
 import type { Rect, Size } from '../domain/geometry.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
+import type { FrameCrop } from '../ports/frame.port.js';
 import { readFaceSamples } from './face-track.js';
 
 /**
@@ -18,8 +19,11 @@ import { readFaceSamples } from './face-track.js';
  * centre and the render reports FACE_TRACK_MISSING.
  */
 export interface CameraRig {
-  /** The footage rect to show at `outputMs`; undefined means the whole frame. */
-  viewAt(outputMs: number): Rect | undefined;
+  /**
+   * The footage rect to show at `outputMs`; undefined means the whole frame. `crop` is the
+   * frame's own crop from encode's auto-reframe, so aim follows the moved crop.
+   */
+  viewAt(outputMs: number, crop?: FrameCrop): Rect | undefined;
 }
 
 export interface CameraSetup {
@@ -61,10 +65,12 @@ function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonl
     return face.length > 0 ? faceAt(face, sourceMs) : { x: 0.5, y: 0.5 };
   };
   return {
-    viewAt(outputMs: number) {
+    viewAt(outputMs: number, crop?: FrameCrop) {
       const state = cameraAt(windows, outputMs);
       if (state === undefined) return undefined;
-      const target = sourceToFrame(aim(state.move, state.sourceMs), media, input.frame);
+      const point = aim(state.move, state.sourceMs);
+      const target =
+        crop === undefined ? sourceToFrame(point, media, input.frame) : sourceToCrop(point, crop);
       return cameraView(input.frame, { scale: state.scale, target });
     },
   };

@@ -39,6 +39,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     maskPath?: string;
     canvas?: Canvas;
     grade?: Grade;
+    /** Auto-reframe: the crop follows the face for footage and mask alike. */
+    faceTrackPath?: string;
     onWarning?: (warning: SourceWarning) => void;
     signal?: AbortSignal;
   }): Result<Source, EngineError>;
@@ -145,7 +147,11 @@ function openSource<Source, Sink extends AbortableSink>(
   return engines.openSourceFrames({
     analysis: req.analysis,
     timeline: open.timeline,
-    ...withOptional({ maskPath: engines.maskPath(req.analysis), grade: req.plan.grade }),
+    ...withOptional({
+      maskPath: engines.maskPath(req.analysis),
+      grade: req.plan.grade,
+      faceTrackPath: engines.faceTrackPath(req.analysis),
+    }),
     ...open.shape,
     onWarning: open.onWarning,
     ...optional(req),

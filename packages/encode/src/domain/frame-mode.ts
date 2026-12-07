@@ -1,6 +1,7 @@
 import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
 import { coverFitFilters } from './cover-fit.js';
+import type { CropPath } from './crop-path.js';
 import { outputArgs } from './encoder-args.js';
 import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
@@ -26,6 +27,8 @@ export interface SourceFramesSpec {
   readonly grade?: LutGrade;
   /** Grid frames to hold the last picture for when the audio outlasts the video (holdFrames). */
   readonly holdFrames?: number;
+  /** Auto-reframe path: the video AND the mask crop follow it, frame for frame. */
+  readonly reframe?: CropPath;
 }
 
 export interface MaskInput {
@@ -48,7 +51,7 @@ function maskFilters(spec: SourceFramesSpec, mask: MaskInput): Filter[] {
     ...(pad ? [filter('tpad', { stop_mode: 'add', stop: mask.padFrames, color: 'white' })] : []),
     ...frameGridFilters(spec.plan, spec.rate),
     filter('scale', { w: display.width, h: display.height }),
-    ...coverFitFilters(display, spec.size),
+    ...coverFitFilters(display, spec.size, spec.reframe),
     filter('format', ['gray']),
   ];
 }
@@ -74,6 +77,7 @@ export function sourceFramesCommand(spec: SourceFramesSpec): SourceFramesCommand
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
     ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
+    ...(spec.reframe === undefined ? {} : { reframe: spec.reframe }),
   });
   let out = chain.label;
   if (spec.mask !== undefined) {

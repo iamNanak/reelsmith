@@ -1,8 +1,18 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { cameraView, sourceToFrame } from './camera-view.js';
+import { cameraView, sourceToCrop, sourceToFrame } from './camera-view.js';
 
 const PORTRAIT = canvasSize('9:16');
+
+describe('sourceToCrop', () => {
+  it("maps a source fraction through encode's reframe crop", () => {
+    const crop = { x: 1756, y: 0, width: 3414, height: 1920 };
+    // The pod01 speaker at 26.5 s: face centre x 0.703 → 2400 − 1756 = 644 px into the frame.
+    const point = sourceToCrop({ x: 0.703, y: 0.5 }, crop);
+    expect(point.x).toBeCloseTo(644.04, 2);
+    expect(point.y).toBe(960);
+  });
+});
 
 describe('sourceToFrame', () => {
   it('is a plain scale for a source of the same shape', () => {

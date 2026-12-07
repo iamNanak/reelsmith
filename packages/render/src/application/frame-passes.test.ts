@@ -75,6 +75,16 @@ describe('createPasses with a camera and visuals', () => {
     expect(surface.calls).toEqual(['frame+camera', 'masked+camera']);
   });
 
+  it("hands the camera each frame's reframe crop", async () => {
+    const seen: unknown[] = [];
+    const camera = { viewAt: (_ms: number, crop?: unknown) => (seen.push(crop), undefined) };
+    const { draw } = passes(true, { camera });
+    const crop = { x: 1756, y: 0, width: 3414, height: 1920 };
+    draw.draw({ ...(await firstFrame(true)), crop }, 0);
+    draw.draw(await firstFrame(true), 1);
+    expect(seen).toEqual([crop, undefined]);
+  });
+
   it('draws behind-speaker visuals under the speaker and the rest on top', async () => {
     const asked: VisualFrameRequest[] = [];
     const frames = (request: VisualFrameRequest) => {

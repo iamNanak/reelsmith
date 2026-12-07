@@ -86,6 +86,17 @@ describe('setUpCamera', () => {
     }
   });
 
+  it("aims through the frame's own crop when encode reframed it", async () => {
+    // Face centre (0.2, 0.15) on a source scaled to 3414×1920 and cropped at x 400:
+    // (683 − 400, 288) → the 720×1280 view is clamped to the left edge, y from the top.
+    const camera = await setup('face', tracks(FACE_LEFT), '/f.json');
+    const crop = { x: 400, y: 0, width: 3414, height: 1920 };
+    expect(camera.rig.viewAt(1500, crop)).toEqual({ x: 0, y: 0, width: 720, height: 1280 });
+    const right = { x: 0, y: 0, width: 5400, height: 1920 };
+    // 0.2 × 5400 = 1080 → the view's centre is clamped to the right edge (x 360).
+    expect(camera.rig.viewAt(1500, right)?.x).toBe(360);
+  });
+
   it('never reads the track for a fixed target', async () => {
     const source = tracks(FACE_LEFT);
     const camera = await setup({ x: 1, y: 1 }, source, '/f.json');

@@ -9,6 +9,7 @@ import type { FrameSpanPlan } from '../domain/frame-spans.js';
 import { frameToMs } from '../domain/rational.js';
 import { verifyOutput, type VerifiedOutput } from '../domain/verify-output.js';
 import type { AssetLibrary } from '../ports/asset-library.port.js';
+import type { FaceTrackReader } from '../ports/face-track-reader.port.js';
 import type { OutputFs } from '../ports/output-fs.port.js';
 import type { SourceProbe } from '../ports/source-probe.port.js';
 import type { ToolDeps } from './run-tool.js';
@@ -26,6 +27,8 @@ export interface ReelDeps extends ToolDeps {
   readonly fs: OutputFs;
   /** Owned LUTs and sound effects, looked up by id. */
   readonly assets: AssetLibrary;
+  /** Reads face-track.json for auto-reframe; absent → never reframe (centre crop). */
+  readonly faceTracks?: FaceTrackReader;
 }
 
 /** Peak video + audio bitrate in bytes per second, and the free-space safety factor. */

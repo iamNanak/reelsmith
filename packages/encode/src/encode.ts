@@ -1,6 +1,7 @@
 import type { EngineError, Result } from '@reelsmith/schema';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
+import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
 import { checkToolchain } from './application/check-toolchain.js';
 import {
   encodeSourceReel,
@@ -27,12 +28,15 @@ import type { FrameSink } from './application/reel-sink.js';
 import type { ToolDeps } from './application/run-tool.js';
 import type { ToolchainInfo } from './domain/toolchain.js';
 import type { AssetLibrary } from './ports/asset-library.port.js';
+import type { FaceTrackReader } from './ports/face-track-reader.port.js';
 import type { OutputFs } from './ports/output-fs.port.js';
 
 export interface EncodeDeps extends ToolDeps {
   readonly fs: OutputFs;
   /** LUTs and sound effects by id; default: the bundled `packages/encode/assets`. */
   readonly assets?: AssetLibrary;
+  /** face-track.json reader for auto-reframe; default: from disk. */
+  readonly faceTracks?: FaceTrackReader;
 }
 
 export interface Encode {
@@ -58,6 +62,7 @@ export function createEncode(deps: EncodeDeps): Encode {
     ...deps,
     probe: createFfprobeSourceProbe(deps),
     assets: deps.assets ?? createFolderAssetLibrary(),
+    faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
   };
   return {
     checkToolchain: (signal) => checkToolchain(deps, signal),

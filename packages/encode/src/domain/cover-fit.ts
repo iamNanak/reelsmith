@@ -1,3 +1,4 @@
+import { cropExpr, type CropPath } from './crop-path.js';
 import { filter, type Filter } from './filter-graph.js';
 
 export interface Size {
@@ -34,11 +35,19 @@ export function coverFit(source: Size, target: Size): CoverFit {
   };
 }
 
-export function coverFitFilters(source: Size, target: Size): Filter[] {
+/**
+ * Scale, crop, square pixels. Without `reframe` the crop is the fixed centre (as always);
+ * with it the crop window follows the reframe path, evaluated per output frame (`n`).
+ */
+export function coverFitFilters(source: Size, target: Size, reframe?: CropPath): Filter[] {
   const fit = coverFit(source, target);
+  const at =
+    reframe === undefined
+      ? { x: fit.cropX, y: fit.cropY }
+      : { x: cropExpr(reframe, 'x'), y: cropExpr(reframe, 'y') };
   return [
     filter('scale', { w: fit.scaleWidth, h: fit.scaleHeight, flags: 'lanczos' }),
-    filter('crop', { w: target.width, h: target.height, x: fit.cropX, y: fit.cropY }),
+    filter('crop', { w: target.width, h: target.height, ...at }),
     filter('setsar', ['1']),
   ];
 }

@@ -156,7 +156,11 @@ describe('real ReelRenderer adapter', () => {
     const seen: Record<string, unknown> = {};
     const s = stub({
       openSourceFrames: (req) => {
-        Object.assign(seen, { sourceCanvas: req.canvas, grade: req.grade });
+        Object.assign(seen, {
+          sourceCanvas: req.canvas,
+          grade: req.grade,
+          sourceFaceTrackPath: req.faceTrackPath,
+        });
         return ok('source');
       },
       openReelEncoder: (req) => {
@@ -184,6 +188,7 @@ describe('real ReelRenderer adapter', () => {
     expect(seen).toEqual({
       sourceCanvas: '16:9',
       grade: { lutId: 'warm', strength: 0.5 },
+      sourceFaceTrackPath: '/work/an-1/face-track.json',
       encoderCanvas: '16:9',
       sfx,
       renderCanvas: '16:9',
@@ -207,6 +212,7 @@ describe('real ReelRenderer adapter', () => {
     await createRealReelRenderer(s.engines).render(request);
     expect(seen[0]).toMatchObject({ canvas: '9:16' });
     expect(seen[0]).not.toHaveProperty('grade');
+    expect(seen[0]).not.toHaveProperty('faceTrackPath');
     expect(seen[1]).not.toHaveProperty('faceTrackPath');
   });
 

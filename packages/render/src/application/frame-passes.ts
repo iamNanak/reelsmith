@@ -113,7 +113,7 @@ export function createPasses(input: PassInput): FramePasses {
     },
     draw(frame, index) {
       const atMs = frameStartMs(input.rate, index);
-      const ctx = { index, atMs, view: input.camera?.viewAt(atMs) };
+      const ctx = { index, atMs, view: input.camera?.viewAt(atMs, frame.crop) };
       for (const pass of passes) pass.render(frame, ctx);
     },
   };
