@@ -1,0 +1,55 @@
+# Progress
+
+Where Reelsmith stands today. Updated after every merge to `main`. The plan of record is
+[`brief.md`](brief.md); package contracts are in [`decisions/0003-package-apis.md`](decisions/0003-package-apis.md).
+
+Last updated: 2026-12-07.
+
+## Phase 1 goal (gate: Dec 27)
+
+In Claude Code: "make ~/Desktop/take1.mov into a Billboard short" → analyze → plan_edit →
+render → look → a postable 9:16 MP4 in `~/Movies/Reelsmith/`, on an M1, in under 3 minutes,
+with no manual steps.
+
+**Status: the parts are built and tested on their own; they are not yet joined into one flow.**
+You cannot make a reel end to end yet.
+
+## Packages
+
+| Part                | What it does                                                            | State                                     |
+| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
+| `packages/schema`   | Edit-plan and analysis contract (v1), plan checks, timeline, frame rate | Done (v1 frozen)                          |
+| `packages/platform` | Runs external programs safely (abort, no shell), atomic file writes     | Done                                      |
+| `packages/analyze`  | ffprobe facts, whisper word timings, dead air, fillers, suggested cuts  | Done, without person masks                |
+| `native/vision`     | Swift helper: Apple Vision person masks from raw frames                 | Done (macOS, arm64)                       |
+| `packages/encode`   | FFmpeg graph: cuts, 1080×1920 fit, −14 LUFS mix, VideoToolbox H.264     | Done (HDR path pending D5)                |
+| `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation        | Domain done; drawing engine not built yet |
+| `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery                | Done over fake engines; real wiring next  |
+| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                     | Checks done; runner next                  |
+| `styles/billboard`  | Designer Lottie template                                                | Waiting on the design                     |
+
+## Spike decisions
+
+| Spike | Question                            | Result                                                                                                                                                    |
+| ----- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1    | Are Apple Vision masks good enough? | Yes at `balanced` (30+ fps), masks stored at 540×960. Flickers on backlit footage. [0005](decisions/0005-person-masks.md)                                 |
+| D2    | Whisper word timing and fillers     | Default timing (DTW off), filler prompt off; Hindi comes back in Devanagari. ±80 ms check waits for hand labels. [0004](decisions/0004-whisper-timing.md) |
+| D3    | Which renderer?                     | Hybrid: CanvasKit draws Lottie and captions, @napi-rs/canvas composites. 46.8 fps. [0006](decisions/0006-renderer.md)                                     |
+| D4    | MCP host time limits                | Design done (job + long-poll); host measurements pending. [0002](decisions/0002-mcp-long-calls.md)                                                        |
+| D5    | HDR → SDR without zscale            | Not started; needs an iPhone HDR clip                                                                                                                     |
+| D6    | End-to-end speed                    | Not started; needs the full flow                                                                                                                          |
+
+## Next
+
+1. Build the hybrid drawing engine in `packages/render`.
+2. Wire the real analyze, render and encode into `packages/mcp`, plus `pnpm mcp:smoke`.
+3. Golden runner and approved reference renders.
+4. Spikes D5 and D6.
+5. Billboard v0 template.
+
+## Help wanted
+
+- Phone-recorded vertical clips (see [`tests/golden/CLIPS.md`](../tests/golden/CLIPS.md)).
+- Word-timing labels for three clips (see [`tests/golden/LABELS.md`](../tests/golden/LABELS.md)).
+- A Hindi reader to check the Devanagari shaping in
+  [`spikes/d3/results/t2-contact-sheet.png`](../spikes/d3/results/t2-contact-sheet.png).

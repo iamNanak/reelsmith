@@ -18,6 +18,16 @@ export const GoldenClipSchema = z.strictObject({
   /** Clips are test data and never bundled, so any licence that allows local testing is fine. */
   license: z.string().min(1),
   notes: z.string(),
+  /**
+   * True when the licence lets us re-share the file. Those clips are published as assets of
+   * the GitHub release `golden-clips-v1`; the others must be downloaded from `source`.
+   */
+  redistributable: z.boolean(),
+  /** sha256 of the file, so a downloaded copy can be checked. Required when redistributable. */
+  sha256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 
 export const ManifestSchema = z.strictObject({

@@ -20,6 +20,17 @@ describe('golden manifest', () => {
     }
   });
 
+  it('gives every re-shareable clip a sha256, and never re-shares Mixkit clips', () => {
+    for (const clip of manifest.clips) {
+      if (clip.redistributable) {
+        expect(clip.sha256).toBeDefined();
+      }
+      if (clip.license.startsWith('Mixkit')) {
+        expect(clip.redistributable).toBe(false);
+      }
+    }
+  });
+
   // Clip media is gitignored, so it is only checked where it was synced (or when required).
   it.each(manifest.clips)('clip $id has its media file (skipped when not synced)', (clip) => {
     const present = existsSync(clipPath(clip));

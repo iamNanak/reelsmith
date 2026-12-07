@@ -2,6 +2,7 @@
 
 - [`brief.md`](brief.md) — engineering brief: goal, architecture, build plan, quality bar, risks.
   This is the plan of record; read it before starting any workstream.
+- [`progress.md`](progress.md) — where the project stands today; updated after every merge.
 
 The brief was first written as a Claude Doc (https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ).
 The copy in this repo is now the source of truth.
@@ -10,6 +11,15 @@ The copy in this repo is now the source of truth.
 
 - [`decisions/0001-edit-plan-v1.md`](decisions/0001-edit-plan-v1.md) — why the edit plan v1 looks
   the way it does: source time, captions by word reference, style slots, what was left out.
+- [`decisions/0002-mcp-long-calls.md`](decisions/0002-mcp-long-calls.md) — long MCP calls: jobs
+  plus long-poll instead of one call that may time out.
+- [`decisions/0003-package-apis.md`](decisions/0003-package-apis.md) — the signatures every
+  package implements, so packages can be built in parallel.
+- [`decisions/0004-whisper-timing.md`](decisions/0004-whisper-timing.md) — spike D2: whisper
+  models, word timing and fillers.
+- [`decisions/0005-person-masks.md`](decisions/0005-person-masks.md) — spike D1: Apple Vision
+  person masks.
+- [`decisions/0006-renderer.md`](decisions/0006-renderer.md) — spike D3: the hybrid renderer.
 
 ## Examples
 

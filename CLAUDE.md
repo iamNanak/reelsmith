@@ -7,6 +7,7 @@ Core split: the agent only writes a structured edit plan (`packages/schema`); a 
 engine we own turns that plan plus designer templates into pixels.
 
 The plan of record (goal, architecture, build plan, quality targets, risks) is `docs/brief.md`.
+Current status is `docs/progress.md`: update it in the same change whenever work merges to `main`.
 
 Before starting a task, check `.claude/skills/` and the Superpowers skills, and follow the matching one.
 

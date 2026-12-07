@@ -14,7 +14,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Wikinights_testimonial_by_Aisha.webm",
       "author": "LuzViMindaLife",
       "license": "CC-BY-SA-4.0",
-      "notes": "Vertical phone selfie-style testimonial, one woman speaking English to camera in a quiet classroom. Full source file. Frame rate 359/12 (non-integer, likely variable from phone)."
+      "notes": "Vertical phone selfie-style testimonial, one woman speaking English to camera in a quiet classroom. Full source file. Frame rate 359/12 (non-integer, likely variable from phone).",
+      "sha256": "6c2cac47557aec24733adda6f63d10f266fa1a903481c3e03ed07bdc55b37cf7",
+      "redistributable": true
     },
     {
       "id": "talking-head-02",
@@ -29,7 +31,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Mckensie_speaking_English.webm",
       "author": "Bogreudell (Wikitongues)",
       "license": "CC-BY-SA-4.0",
-      "notes": "One woman speaking English to camera, fluent pitch, indoor hotel lobby. Horizontal (crop test). Full source file."
+      "notes": "One woman speaking English to camera, fluent pitch, indoor hotel lobby. Horizontal (crop test). Full source file.",
+      "sha256": "f8ade3762e451da6cf680a03222f603ca5535230bc39c87720f57552436b2fa3",
+      "redistributable": true
     },
     {
       "id": "fillers-pauses-01",
@@ -44,7 +48,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Wikimedia_New_York_City_-_oral_history_April_2016_-_Tom_Lowenhaupt.ogv",
       "author": "Nadya Kadrevis",
       "license": "CC-BY-SA-4.0",
-      "notes": "Impromptu self-introduction at a meetup, older man seated; restarts, repeated phrases, pauses. Dim greenish room (also a soft low-light case). Theora/Vorbis Ogg; has an extra data stream. Full source file."
+      "notes": "Impromptu self-introduction at a meetup, older man seated; restarts, repeated phrases, pauses. Dim greenish room (also a soft low-light case). Theora/Vorbis Ogg; has an extra data stream. Full source file.",
+      "sha256": "0624bbdd7f0b10755b1bd8c636cf2c7aab6cf8cb0390ef9e7a2a32c9e0fc8228",
+      "redistributable": true
     },
     {
       "id": "fillers-pauses-02",
@@ -59,7 +65,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm",
       "author": "Bogreudell (Wikitongues)",
       "license": "CC-BY-SA-4.0",
-      "notes": "Unscripted man talking to camera with frequent 'you know' and 'so' fillers, a stutter ('what, what, what') and hand gestures near the face. Cut: source 0-60 s."
+      "notes": "Unscripted man talking to camera with frequent 'you know' and 'so' fillers, a stutter ('what, what, what') and hand gestures near the face. Cut: source 0-60 s.",
+      "sha256": "c844779bac7a263ba98224e6af80eded7967e7125235e0cfd6c9805560f3c3e5",
+      "redistributable": true
     },
     {
       "id": "hinglish-hindi-01",
@@ -74,7 +82,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Dr.ShwetaYadavInterview.webm",
       "author": "Sek2016",
       "license": "CC-BY-SA-4.0",
-      "notes": "Hindi conversation with English words (e.g. 'Wikipedia'), two people seated (also a two-speaker case), Devanagari banners behind. Stream-copy cut snapped to the only keyframe: source 0-64 s."
+      "notes": "Hindi conversation with English words (e.g. 'Wikipedia'), two people seated (also a two-speaker case), Devanagari banners behind. Stream-copy cut snapped to the only keyframe: source 0-64 s.",
+      "sha256": "9d4ee25d1137a0dcd5019312daf66d6711da033a64ab2a476fe7a94571b986f1",
+      "redistributable": true
     },
     {
       "id": "noisy-room-01",
@@ -89,7 +99,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Interview_at_Wikimania_2024_%E2%80%93_How_has_becoming_a_Wikimedian_changed_your_life%3F.webm",
       "author": "Zarah Ziadi (WMDE)",
       "license": "CC-BY-4.0",
-      "notes": "Vertical conference vox-pop: interviewer with handheld mic and several interviewees in a busy hall, constant crowd noise, accented English, two speakers per shot. Has burned-in captions and name lower-thirds. Full source file."
+      "notes": "Vertical conference vox-pop: interviewer with handheld mic and several interviewees in a busy hall, constant crowd noise, accented English, two speakers per shot. Has burned-in captions and name lower-thirds. Full source file.",
+      "sha256": "c0f6a7ac3d11c81813085867979c98a9ae3a75100b5b204e494e64710a7defde",
+      "redistributable": true
     },
     {
       "id": "noisy-room-02",
@@ -104,7 +116,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Entrevist%C2%AA.webm",
       "author": "Brununez",
       "license": "CC-BY-4.0",
-      "notes": "Vertical phone interview at a crowded street festival, handheld mic close to an older man's face, loud background. Spanish. Has burned-in Spanish captions. All-intra VP9. Cut: source 0-60 s."
+      "notes": "Vertical phone interview at a crowded street festival, handheld mic close to an older man's face, loud background. Spanish. Has burned-in Spanish captions. All-intra VP9. Cut: source 0-60 s.",
+      "sha256": "ebe4386f0b50f8b5999ec275bf6c7b08decb64ccf95701bbe8f2acc4f657b0f3",
+      "redistributable": true
     },
     {
       "id": "podcast-two-speakers-01",
@@ -119,7 +133,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:David_Korten,_The_Green_Interview.webm",
       "author": "The Green Interview",
       "license": "CC-BY-3.0",
-      "notes": "Seated two-person interview, lapel mics, cuts between guest and interviewer; repeated words ('the the', 'my my'). avg_frame_rate reads 1000/1 (broken timestamps; real rate 30000/1001), a useful VFR/timestamp edge case. Low resolution. Cut: source 85.085-145.085 s."
+      "notes": "Seated two-person interview, lapel mics, cuts between guest and interviewer; repeated words ('the the', 'my my'). avg_frame_rate reads 1000/1 (broken timestamps; real rate 30000/1001), a useful VFR/timestamp edge case. Low resolution. Cut: source 85.085-145.085 s.",
+      "sha256": "89da22837147205417318d36f89c9731edf05f95b54754cb104f924343fff6c4",
+      "redistributable": true
     },
     {
       "id": "walk-and-talk-01",
@@ -134,7 +150,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Javad_Zarif_walking_and_talking_to_a_journalist.webm",
       "author": "VOA Farsi",
       "license": "Public domain (US Government work)",
-      "notes": "Weak match: a group walking outdoors while a journalist asks a short question and the walking man answers in English. Filmed from a distance, not a selfie walk-and-talk; VOA logo burned in. Short. Full source file."
+      "notes": "Weak match: a group walking outdoors while a journalist asks a short question and the walking man answers in English. Filmed from a distance, not a selfie walk-and-talk; VOA logo burned in. Short. Full source file.",
+      "sha256": "0af138c6c79bb84f1819f0977be94c69fec7feb55e8204239be792892e5b10e1",
+      "redistributable": true
     },
     {
       "id": "low-light-01",
@@ -149,7 +167,8 @@
       "source": "https://mixkit.co/free-stock-video/a-young-man-sitting-in-a-dark-room-focuses-on-100112/",
       "author": "Mixkit (creator not named on the page)",
       "license": "Mixkit Stock Video Free License",
-      "notes": "Man seated in a dim library, dark clothes against dark background, hand moves to his head. No audio. Full source (720p free download)."
+      "notes": "Man seated in a dim library, dark clothes against dark background, hand moves to his head. No audio. Full source (720p free download).",
+      "redistributable": false
     },
     {
       "id": "backlit-01",
@@ -164,7 +183,8 @@
       "source": "https://mixkit.co/free-stock-video/a-woman-sitting-in-a-vintage-couch-looks-into-the-41508/",
       "author": "Mixkit (creator not named on the page)",
       "license": "Mixkit Stock Video Free License",
-      "notes": "Woman on a vintage couch with a bright green-lit window behind her, hands moving near the face. No audio. Full source (720p free download)."
+      "notes": "Woman on a vintage couch with a bright green-lit window behind her, hands moving near the face. No audio. Full source (720p free download).",
+      "redistributable": false
     },
     {
       "id": "backlit-02",
@@ -179,7 +199,9 @@
       "source": "https://commons.wikimedia.org/wiki/File:Voices_from_Wikimania_%E2%80%93_Wikimedian_Valentin.webm",
       "author": "Hauke Kleinschmidt for Wikimedia Deutschland e.V.",
       "license": "CC-BY-4.0",
-      "notes": "Man speaking English in front of a large bright glass wall (strong backlight, halo risk), edited interview with B-roll cuts. AV1 video + Vorbis audio. Cut: source 25.76-83.76 s."
+      "notes": "Man speaking English in front of a large bright glass wall (strong backlight, halo risk), edited interview with B-roll cuts. AV1 video + Vorbis audio. Cut: source 25.76-83.76 s.",
+      "sha256": "eb6ae2e8335ac588fc59b1440471e8970108e4ea124ee971b69fb6d1b4b9b6bd",
+      "redistributable": true
     },
     {
       "id": "hair-hands-face-01",
@@ -194,7 +216,8 @@
       "source": "https://mixkit.co/free-stock-video/face-of-a-woman-while-the-wind-moves-her-hair-32755/",
       "author": "Mixkit (creator not named on the page)",
       "license": "Mixkit Stock Video Free License",
-      "notes": "Close-up of a woman's face with wind blowing loose hair across it against a sky. No audio. Full source (720p free download)."
+      "notes": "Close-up of a woman's face with wind blowing loose hair across it against a sky. No audio. Full source (720p free download).",
+      "redistributable": false
     }
   ]
 }
