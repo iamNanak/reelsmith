@@ -28,6 +28,10 @@ export interface SourceFramesSpec {
  * Decode → kept frames → 1080×1920 RGBA on stdout. The mask runs through the SAME grid,
  * select and cover fit as the video, then `alphamerge` copies it into alpha. Without a
  * mask, alpha is 255 everywhere (format=rgba from YUV).
+ *
+ * The mask file (0003) is upright, uncropped, at the display aspect and at most 960 px, so
+ * scaling it to the display size makes it pixel-for-pixel the auto-rotated picture; it is
+ * scaled after `select` (same result, fewer frames to scale). Pinned by mask-alignment test.
  */
 export function sourceFramesCommand(spec: SourceFramesSpec): string[] {
   const graph = new FilterGraphBuilder();
