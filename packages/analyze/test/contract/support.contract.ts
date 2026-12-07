@@ -1,7 +1,7 @@
 // Shared behaviour for AnalysisStore and Masker.
 import type { Analysis } from '@reelsmith/schema';
 import { expect, it } from 'vitest';
-import type { AnalysisStore, Masker } from '../../src/ports/support.port.js';
+import type { AnalysisStore, Masker, MaskRequest } from '../../src/ports/support.port.js';
 
 export function analysisStoreContract(
   make: () => AnalysisStore,
@@ -21,9 +21,9 @@ export function analysisStoreContract(
   });
 }
 
-export function maskerContract(make: () => Masker, paths: { input: string; outDir: string }): void {
+export function maskerContract(make: () => Masker, req: MaskRequest): void {
   it('returns a person-mask status', async () => {
-    const result = await make().mask({ input: paths.input, outDir: paths.outDir });
+    const result = await make().mask(req);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(['none', 'ready', 'unavailable']).toContain(result.value);

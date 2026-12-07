@@ -30,6 +30,8 @@ export interface AnalyzeRequest {
   /** Whisper language code or 'auto' (default). */
   readonly language?: string;
   readonly onProgress?: ProgressFn;
+  /** Problems that did not stop the analysis, e.g. person masks could not be made. */
+  readonly onWarning?: (warning: EngineError) => void;
   readonly signal?: AbortSignal;
 }
 
@@ -145,7 +147,8 @@ interface Visuals {
 }
 
 /** Stills, then person masks. */
-async function visualStage({ ctx, media, dir }: FreshInput): Promise<Result<Visuals, EngineError>> {
+async function visualStage(input: FreshInput): Promise<Result<Visuals, EngineError>> {
+  const { ctx, media, dir } = input;
   const { deps, req } = ctx;
   if (req.signal?.aborted === true) {
     return ABORTED;
@@ -160,13 +163,34 @@ async function visualStage({ ctx, media, dir }: FreshInput): Promise<Result<Visu
   if (!stills.ok) {
     return stills;
   }
+  const person = await maskStage(input);
+  return person.ok ? ok({ stills: stills.value, person: person.value }) : person;
+}
+
+/** A mask failure becomes 'unavailable' plus a warning; only a cancel stops the analysis. */
+async function maskStage({
+  ctx,
+  media,
+  dir,
+}: FreshInput): Promise<Result<Visuals['person'], EngineError>> {
+  const { deps, req } = ctx;
   req.onProgress?.({ stage: 'masks', percent: 80 });
   const person = await deps.masker.mask({
     input: req.path,
     outDir: dir,
+    media,
     ...withSignal(req.signal),
   });
-  return person.ok ? ok({ stills: stills.value, person: person.value }) : person;
+  if (person.ok || person.error.code === 'ABORTED') {
+    return person;
+  }
+  req.onWarning?.(person.error);
+  req.onProgress?.({
+    stage: 'masks',
+    percent: 90,
+    note: `Person masks unavailable (${person.error.code}): ${person.error.message}`,
+  });
+  return ok('unavailable');
 }
 
 async function runSpeech({

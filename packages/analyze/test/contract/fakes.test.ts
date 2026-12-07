@@ -72,33 +72,33 @@ describe('fake Transcriber', () => {
 describe('fake VoiceActivityDetector', () => {
   vadContract(() => speech().vad, speechPaths);
 });
+const analysis = AnalysisSchema.parse({
+  version: 1,
+  id: 'an-0001',
+  createdAt: '2026-12-07T10:00:00Z',
+  media: {
+    path: paths.good,
+    sha256: clip.file.sha256,
+    sizeBytes: 1000,
+    durationMs: 8000,
+    width: 1080,
+    height: 1920,
+    rotation: 0,
+    fps: 30,
+    frameRate: { num: 30, den: 1 },
+    isVfr: false,
+    hasAudio: true,
+    colour: { transfer: 'sdr' },
+  },
+  transcript: { language: 'en', model: 'whisper-base', words: [] },
+  speech: [],
+  suggestedCuts: [],
+  stills: [],
+  masks: { person: 'unavailable' },
+});
 describe('memory AnalysisStore', () => {
-  const analysis = AnalysisSchema.parse({
-    version: 1,
-    id: 'an-0001',
-    createdAt: '2026-12-07T10:00:00Z',
-    media: {
-      path: paths.good,
-      sha256: clip.file.sha256,
-      sizeBytes: 1000,
-      durationMs: 8000,
-      width: 1080,
-      height: 1920,
-      rotation: 0,
-      fps: 30,
-      frameRate: { num: 30, den: 1 },
-      isVfr: false,
-      hasAudio: true,
-      colour: { transfer: 'sdr' },
-    },
-    transcript: { language: 'en', model: 'whisper-base', words: [] },
-    speech: [],
-    suggestedCuts: [],
-    stills: [],
-    masks: { person: 'unavailable' },
-  });
   analysisStoreContract(createMemoryAnalysisStore, { dir: () => '/work', analysis });
 });
 describe('NoopMasker', () => {
-  maskerContract(createNoopMasker, { input: paths.good, outDir: '/work' });
+  maskerContract(createNoopMasker, { input: paths.good, outDir: '/work', media: analysis.media });
 });

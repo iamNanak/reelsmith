@@ -1,4 +1,11 @@
-import { AnalysisSchema, type TimeRange } from '@reelsmith/schema';
+import {
+  AnalysisSchema,
+  engineError,
+  err,
+  ok,
+  type EngineError,
+  type TimeRange,
+} from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { createFakeMedia, type FakeClip } from '../../src/adapters/fake-media.adapter.js';
 import { createFakeSpeech } from '../../src/adapters/fake-speech.adapter.js';
@@ -11,6 +18,7 @@ import {
 import type { AnalyzeSettings } from '../../src/application/analyze-deps.js';
 import { createAnalyzer, type AnalyzeRequest } from '../../src/application/analyze-clip.js';
 import type { RawToken } from '../../src/domain/tokens-to-words.js';
+import type { Masker, MaskRequest } from '../../src/ports/support.port.js';
 import type { ProbeFacts } from '../../src/domain/probe.js';
 
 const CLIP = '/clips/take1.mov';
@@ -68,6 +76,7 @@ interface Setup {
   readonly models?: Record<string, string>;
   readonly speech?: TimeRange[];
   readonly settings?: Partial<AnalyzeSettings>;
+  readonly masker?: Masker;
 }
 
 function setup(options: Setup = {}) {
@@ -86,7 +95,7 @@ function setup(options: Setup = {}) {
     stills: media.stills,
     transcriber: speech.transcriber,
     vad: speech.vad,
-    masker: createNoopMasker(),
+    masker: options.masker ?? createNoopMasker(),
     models: createFakeModelStore(models),
     store,
     clock: createFixedClock('2026-12-07T10:00:00.000Z'),
@@ -203,5 +212,51 @@ describe('analyzeClip against fakes', () => {
     const second = await analyzer.analyzeClip(request());
     expect(second).toEqual(first);
     expect(speech.requests).toHaveLength(1);
+  });
+});
+
+describe('analyzeClip person masks', () => {
+  function recordingMasker(answer: Awaited<ReturnType<Masker['mask']>>) {
+    const requests: MaskRequest[] = [];
+    const masker: Masker = {
+      mask: (req) => {
+        requests.push(req);
+        return Promise.resolve(answer);
+      },
+    };
+    return { masker, requests };
+  }
+
+  it('passes the clip, its folder and its media facts to the masker', async () => {
+    const { masker, requests } = recordingMasker(ok('ready'));
+    const result = await setup({ masker }).analyzer.analyzeClip(request());
+    expect(result.ok && result.value.masks.person).toBe('ready');
+    const id = result.ok ? result.value.id : '';
+    expect(requests[0]).toMatchObject({ input: CLIP, outDir: `/home/.work/${id}` });
+    expect(requests[0]?.media.frameRate).toEqual({ num: 30000, den: 1001 });
+  });
+
+  it.each(['TOOL_MISSING', 'HELPER_BLOCKED', 'UNSUPPORTED_OS', 'MASK_FAILED'])(
+    'turns a %s mask failure into masks.person unavailable plus a warning',
+    async (code) => {
+      const { masker } = recordingMasker(err(engineError(code, 'no mask', 'a hint')));
+      const warnings: EngineError[] = [];
+      const notes: string[] = [];
+      const result = await setup({ masker }).analyzer.analyzeClip(
+        request({
+          onWarning: (w) => warnings.push(w),
+          onProgress: (p) => p.note !== undefined && notes.push(p.note),
+        }),
+      );
+      expect(result.ok && result.value.masks.person).toBe('unavailable');
+      expect(warnings).toEqual([{ code, message: 'no mask', hint: 'a hint' }]);
+      expect(notes.some((note) => note.includes(code))).toBe(true);
+    },
+  );
+
+  it('still fails with ABORTED when the masker was cancelled', async () => {
+    const { masker } = recordingMasker(err(engineError('ABORTED', 'cancelled')));
+    const result = await setup({ masker }).analyzer.analyzeClip(request());
+    expect(!result.ok && result.error.code).toBe('ABORTED');
   });
 });
