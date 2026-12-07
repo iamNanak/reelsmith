@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Analysis, Timeline } from '@reelsmith/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-probe.adapter.js';
+import { createFolderAssetLibrary } from '../../src/adapters/folder-asset-library.adapter.js';
 import { createNodeOutputFs } from '../../src/adapters/node-output-fs.adapter.js';
 import { openReelEncoder } from '../../src/application/open-reel-encoder.js';
 import { openSourceFrames, type RgbaFrame } from '../../src/application/open-source-frames.js';
@@ -72,7 +73,12 @@ const timeline: Timeline = {
 
 function deps(): ReelDeps {
   const tools = toolDeps();
-  return { ...tools, probe: createFfprobeSourceProbe(tools), fs: createNodeOutputFs() };
+  return {
+    ...tools,
+    probe: createFfprobeSourceProbe(tools),
+    fs: createNodeOutputFs(),
+    assets: createFolderAssetLibrary(),
+  };
 }
 
 interface Stream {

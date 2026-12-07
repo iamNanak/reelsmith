@@ -2,12 +2,13 @@ import {
   engineError,
   err,
   ok,
+  type CanvasSize,
   type EngineError,
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
 import { classifyFfmpegFailure } from '../domain/classify-failure.js';
-import { RGBA_FRAME_BYTES } from '../domain/frame-mode.js';
+import { rgbaFrameBytes } from '../domain/canvas.js';
 import type { RunningProcess } from '../ports/process-runner.port.js';
 import { EncodeFailure } from './frame-stream.js';
 import { verifyPart, type ProgressFn, type ReelDeps } from './output-checks.js';
@@ -25,6 +26,8 @@ export interface SinkSetup {
   readonly stop: AbortController;
   readonly frameCount: number;
   readonly frameRate: FrameRate;
+  /** Canvas size: every frame must be exactly width × height × 4 bytes. */
+  readonly size: CanvasSize;
   readonly partPath: string;
   readonly outPath: string;
   readonly onProgress?: ProgressFn;
@@ -43,7 +46,8 @@ async function finish(deps: ReelDeps, setup: SinkSetup, exit: Exit) {
     await deps.fs.remove(setup.partPath);
     return err(exitError(exit));
   }
-  const part = { path: setup.partPath, frameCount: setup.frameCount, frameRate: setup.frameRate };
+  const { partPath: path, frameCount, frameRate, size } = setup;
+  const part = { path, frameCount, frameRate, size };
   const verified = await verifyPart(deps, part);
   if (!verified.ok) {
     await deps.fs.remove(setup.partPath);
@@ -66,12 +70,11 @@ export function createReelSink(deps: ReelDeps, setup: SinkSetup): FrameSink {
     exited = result;
   });
   let written = 0;
+  const frameBytes = rgbaFrameBytes(setup.size);
   return {
     async write(frame) {
-      if (frame.length !== RGBA_FRAME_BYTES) {
-        throw new Error(
-          `frame is ${String(frame.length)} bytes, expected ${String(RGBA_FRAME_BYTES)}`,
-        );
+      if (frame.length !== frameBytes) {
+        throw new Error(`frame is ${String(frame.length)} bytes, expected ${String(frameBytes)}`);
       }
       if (exited !== undefined) throw new EncodeFailure(exitError(exited));
       if (!stdin.write(frame)) {

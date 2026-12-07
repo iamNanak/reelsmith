@@ -1,7 +1,8 @@
-import type { FrameRate } from '@reelsmith/schema';
+import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
 import { outputArgs } from './encoder-args.js';
 import { filter, FilterGraphBuilder } from './filter-graph.js';
+import type { LutGrade } from './grade-chain.js';
 import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
 import type { ProbeFacts } from './probe-facts.js';
 import { reelAudioGraph, reelInputArgs, type ReelAudioSpec } from './reel-audio.js';
@@ -11,9 +12,12 @@ export interface SourceReelCommandSpec {
   readonly audio: ReelAudioSpec;
   readonly source: ProbeFacts;
   readonly rate: FrameRate;
+  /** Output canvas size, from schema's `canvasSize`. */
+  readonly size: CanvasSize;
   readonly loudness: LoudnormMeasurement;
   readonly partPath: string;
   readonly hdr?: HdrStrategy;
+  readonly grade?: LutGrade;
 }
 
 export interface SourceReelCommand {
@@ -22,9 +26,10 @@ export interface SourceReelCommand {
 }
 
 /**
- * The full ffmpeg command for source mode (no render pass): cut + colour + cover-fit the
- * source video, mix and loudness-normalise the audio (pass 2), encode H.264 + AAC to the
- * `.part` path. Progress goes to stderr as `frame=N` lines (`-progress pipe:2`).
+ * The full ffmpeg command for source mode (no render pass): cut + colour + cover-fit (to the
+ * canvas) + grade the source video, mix (speech, music, SFX) and loudness-normalise the audio
+ * (pass 2), encode H.264 + AAC to the `.part` path. Progress goes to stderr as `frame=N`
+ * lines (`-progress pipe:2`).
  */
 export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelCommand {
   const { video } = spec.source;
@@ -35,8 +40,10 @@ export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelC
     plan: spec.audio.plan,
     rate: spec.rate,
     video,
+    size: spec.size,
     pixelFormat: 'yuv420p',
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
+    ...(spec.grade === undefined ? {} : { grade: spec.grade }),
   });
   const mix = reelAudioGraph(graph, spec.audio);
   const normalise = loudnormPass2(spec.loudness);

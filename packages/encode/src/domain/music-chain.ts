@@ -1,4 +1,5 @@
 import { filter, type Filter, type FilterGraphBuilder } from './filter-graph.js';
+import { mixSounds } from './sfx-chain.js';
 
 export type MusicFit = 'loop' | 'trim';
 
@@ -82,12 +83,21 @@ export interface MixSpec {
   readonly music?: string;
   /** Omit when the clip has no speech (silence or music only): nothing to duck under. */
   readonly duck?: DuckParams;
+  /** Full-length sound-effect tracks (see buildSoundChain), summed on top of the bed. */
+  readonly sounds?: readonly string[];
 }
 
 const amix = filter('amix', { inputs: 2, duration: 'first', normalize: 0 });
 
-/** Speech plus optional music, ducked under speech. Returns the mixed pad label. */
+/**
+ * Speech plus optional music, ducked under speech, plus optional sound effects on top
+ * (effects do not duck the music). Returns the mixed pad label.
+ */
 export function buildMix(graph: FilterGraphBuilder, spec: MixSpec): string {
+  return mixSounds(graph, buildBed(graph, spec), spec.sounds ?? []);
+}
+
+function buildBed(graph: FilterGraphBuilder, spec: MixSpec): string {
   if (spec.music === undefined) return spec.speech;
   if (spec.duck === undefined) {
     const out = graph.label('mix');

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { coverFit, coverFitFilters, REEL_SIZE } from './cover-fit.js';
+import { canvasSize } from '@reelsmith/schema';
+import { coverFit, coverFitFilters } from './cover-fit.js';
+
+const REEL_SIZE = canvasSize('9:16');
 
 describe('coverFit to 1080×1920', () => {
   it('scales 16:9 up to full height and crops the centre', () => {

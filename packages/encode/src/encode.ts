@@ -1,5 +1,6 @@
 import type { EngineError, Result } from '@reelsmith/schema';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
+import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
 import { checkToolchain } from './application/check-toolchain.js';
 import {
   encodeSourceReel,
@@ -20,15 +21,18 @@ import {
 import type { FrameSink } from './application/reel-sink.js';
 import type { ToolDeps } from './application/run-tool.js';
 import type { ToolchainInfo } from './domain/toolchain.js';
+import type { AssetLibrary } from './ports/asset-library.port.js';
 import type { OutputFs } from './ports/output-fs.port.js';
 
 export interface EncodeDeps extends ToolDeps {
   readonly fs: OutputFs;
+  /** LUTs and sound effects by id; default: the bundled `packages/encode/assets`. */
+  readonly assets?: AssetLibrary;
 }
 
 export interface Encode {
   checkToolchain(signal?: AbortSignal): Promise<Result<ToolchainInfo, EngineError>>;
-  /** Kept source frames as 1080×1920 RGBA for render (alpha = person mask). */
+  /** Kept source frames as canvas-size RGBA for render (alpha = person mask), graded. */
   openSourceFrames(req: SourceFramesRequest): Result<FrameSource, EngineError>;
   /** Rendered RGBA frames in → verified MP4 out (written as `.part`, renamed on close). */
   openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
@@ -43,7 +47,11 @@ export interface Encode {
  * with platform's ProcessRunner, binary paths from findBinary, and an OutputFs.
  */
 export function createEncode(deps: EncodeDeps): Encode {
-  const reelDeps = { ...deps, probe: createFfprobeSourceProbe(deps) };
+  const reelDeps = {
+    ...deps,
+    probe: createFfprobeSourceProbe(deps),
+    assets: deps.assets ?? createFolderAssetLibrary(),
+  };
   return {
     checkToolchain: (signal) => checkToolchain(deps, signal),
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),

@@ -8,6 +8,7 @@ import {
   type MusicFit,
 } from './music-chain.js';
 import { SAMPLE_RATE } from './rational.js';
+import { buildSoundChain, type PlacedSound } from './sfx-chain.js';
 import { buildSilence, buildSpeechChain } from './speech-chain.js';
 
 export interface ReelMusic {
@@ -31,37 +32,62 @@ export interface ReelAudioSpec {
    * pipe first, so the clip is input 1 there. Music is always the next input.
    */
   readonly sourceInput?: number;
+  /** Sound effects already placed on the output; each is one more input after the music. */
+  readonly sounds?: readonly PlacedSound[];
 }
 
-/** Inputs in order: the source clip, then the music when present (looped if asked). */
+/** Inputs in order: the source clip, the music when present (looped if asked), then each sound. */
 export function reelInputArgs(spec: ReelAudioSpec): string[] {
   const source = ['-i', spec.sourcePath];
-  if (spec.music === undefined) return source;
-  return [...source, ...musicInputArgs(spec.music.fit), '-i', spec.music.path];
+  const music =
+    spec.music === undefined ? [] : [...musicInputArgs(spec.music.fit), '-i', spec.music.path];
+  const sounds = (spec.sounds ?? []).flatMap((sound) => ['-i', sound.path]);
+  return [...source, ...music, ...sounds];
 }
 
-/** Builds speech (or silence) plus optional ducked music. Returns the pre-loudness mix label. */
-export function reelAudioGraph(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
-  const { plan, music } = spec;
-  const sourceInput = spec.sourceInput ?? 0;
-  const speech = spec.sourceHasAudio
+function speechOrSilence(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
+  const { plan } = spec;
+  return spec.sourceHasAudio
     ? buildSpeechChain(graph, {
-        input: `${String(sourceInput)}:a:0`,
+        input: `${String(spec.sourceInput ?? 0)}:a:0`,
         spans: plan.spans,
         sampleRate: SAMPLE_RATE,
       })
     : buildSilence(graph, { sampleCount: plan.sampleCount, sampleRate: SAMPLE_RATE });
-  if (music === undefined) return speech;
+}
+
+function musicBed(graph: FilterGraphBuilder, spec: ReelAudioSpec, music: ReelMusic) {
   const bed = buildMusicChain(graph, {
-    input: `${String(sourceInput + 1)}:a:0`,
-    sampleCount: plan.sampleCount,
+    input: `${String((spec.sourceInput ?? 0) + 1)}:a:0`,
+    sampleCount: spec.plan.sampleCount,
     sampleRate: SAMPLE_RATE,
     gainDb: music.gainDb,
     fadeOutMs: music.fadeOutMs,
   });
-  const duck = music.duckDb === undefined ? undefined : duckParams({ duckDb: music.duckDb });
-  return buildMix(
-    graph,
-    duck === undefined ? { speech, music: bed } : { speech, music: bed, duck },
+  return music.duckDb === undefined
+    ? { music: bed }
+    : { music: bed, duck: duckParams({ duckDb: music.duckDb }) };
+}
+
+function soundTracks(graph: FilterGraphBuilder, spec: ReelAudioSpec): string[] {
+  const first = (spec.sourceInput ?? 0) + (spec.music === undefined ? 1 : 2);
+  return (spec.sounds ?? []).map((sound, k) =>
+    buildSoundChain(graph, {
+      input: `${String(first + k)}:a:0`,
+      sound,
+      sampleCount: spec.plan.sampleCount,
+      sampleRate: SAMPLE_RATE,
+    }),
   );
+}
+
+/**
+ * Builds speech (or silence), optional ducked music and optional sound effects. Returns the
+ * pre-loudness mix label.
+ */
+export function reelAudioGraph(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
+  const speech = speechOrSilence(graph, spec);
+  const bed = spec.music === undefined ? {} : musicBed(graph, spec, spec.music);
+  const sounds = soundTracks(graph, spec);
+  return buildMix(graph, { speech, ...bed, ...(sounds.length === 0 ? {} : { sounds }) });
 }

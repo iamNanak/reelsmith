@@ -1,0 +1,72 @@
+import { err, ok, type Timeline } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { frameSpans } from '../domain/frame-spans.js';
+import type { AssetLibrary } from '../ports/asset-library.port.js';
+import { prepareSounds, resolveGrade } from './reel-assets.js';
+
+const assets: AssetLibrary = {
+  lutPath: (id) =>
+    id === 'warm'
+      ? ok('/a/luts/warm.cube')
+      : err({ code: 'LUT_UNKNOWN', message: `There is no colour look (LUT) "${id}".` }),
+  soundPath: (id) => {
+    if (id === 'whoosh') return ok('/a/sfx/whoosh.wav');
+    if (id === 'gone') return err({ code: 'SFX_MISSING', message: 'file is missing.' });
+    return err({ code: 'SFX_UNKNOWN', message: `There is no sound effect "${id}".` });
+  },
+};
+
+describe('resolveGrade', () => {
+  it('finds the LUT file and keeps the strength', () => {
+    expect(resolveGrade(assets, { lutId: 'warm', strength: 0.6 })).toEqual(
+      ok({ lutPath: '/a/luts/warm.cube', strength: 0.6 }),
+    );
+    expect(resolveGrade(assets, undefined)).toEqual(ok(undefined));
+  });
+
+  it('checks the id even at strength 0, but adds no grade', () => {
+    expect(resolveGrade(assets, { lutId: 'warm', strength: 0 })).toEqual(ok(undefined));
+    const unknown = resolveGrade(assets, { lutId: 'teal', strength: 0 });
+    expect(unknown.ok ? undefined : unknown.error.code).toBe('LUT_UNKNOWN');
+  });
+});
+
+describe('prepareSounds', () => {
+  const rate = { num: 30, den: 1 };
+  const timeline: Timeline = {
+    durationMs: 2000,
+    segments: [
+      { sourceStartMs: 0, sourceEndMs: 1000, outputStartMs: 0 },
+      { sourceStartMs: 2000, sourceEndMs: 3000, outputStartMs: 1000 },
+    ],
+    words: [],
+  };
+  const plan = frameSpans(timeline.segments, { rate, sampleRate: 48_000 });
+  const sfx = (id: string, trackId: string, atMs: number) => ({ id, trackId, atMs, gainDb: -6 });
+
+  it('places found sounds and turns every problem into a warning', () => {
+    const result = prepareSounds(assets, {
+      sfx: [
+        sfx('s1', 'whoosh', 2500),
+        sfx('s2', 'boom', 100),
+        sfx('s3', 'gone', 200),
+        sfx('s4', 'whoosh', 1500),
+      ],
+      timeline,
+      plan,
+      rate,
+    });
+    expect(result.sounds).toEqual([
+      { id: 's1', path: '/a/sfx/whoosh.wav', startSample: 72_000, gainDb: -6 },
+    ]);
+    expect(result.warnings.map((w) => w.code)).toEqual(['SFX_UNKNOWN', 'SFX_MISSING', 'SFX_CUT']);
+    expect(result.warnings[0]?.message).toBe(
+      'Sound "s2" was left out: There is no sound effect "boom".',
+    );
+    expect(result.warnings[2]?.message).toBe('Sound "s4" starts inside a cut, so it was left out.');
+  });
+
+  it('does nothing without sfx', () => {
+    expect(prepareSounds(assets, { timeline, plan, rate })).toEqual({ sounds: [], warnings: [] });
+  });
+});

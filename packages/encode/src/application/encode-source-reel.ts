@@ -2,13 +2,19 @@ import {
   engineError,
   err,
   ok,
+  type Canvas,
+  type CanvasSize,
   type EngineError,
   type FrameRate,
+  type Grade,
   type Result,
+  type Sfx,
   type Timeline,
 } from '@reelsmith/schema';
+import { reelSize } from '../domain/canvas.js';
 import type { ColourWarning, HdrStrategy } from '../domain/colour-steps.js';
 import { frameSpans } from '../domain/frame-spans.js';
+import type { LutGrade } from '../domain/grade-chain.js';
 import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import type { ProbeFacts } from '../domain/probe-facts.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
@@ -23,6 +29,7 @@ import {
   type ProgressFn,
   type ReelDeps,
 } from './output-checks.js';
+import { prepareSounds, resolveGrade, type AudioWarning } from './reel-assets.js';
 import { runTool } from './run-tool.js';
 
 export type SourceReelDeps = ReelDeps;
@@ -35,8 +42,16 @@ export interface SourceReelRequest {
   readonly outPath: string;
   readonly music?: ReelMusic;
   readonly hdr?: HdrStrategy;
+  /** Output aspect (default 9:16); the size comes from schema's `canvasSize`. */
+  readonly canvas?: Canvas;
+  /** The plan's `grade`: an owned LUT by id. Unknown id → LUT_UNKNOWN. */
+  readonly grade?: Grade;
+  /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
+  readonly sfx?: readonly Sfx[];
   readonly signal?: AbortSignal;
   readonly onProgress?: ProgressFn;
+  /** Called before encoding for each sound effect left out (SFX_UNKNOWN, SFX_MISSING, SFX_CUT). */
+  readonly onWarning?: (warning: AudioWarning) => void;
 }
 
 export interface SourceReelResult extends VerifiedOutput {
@@ -48,6 +63,8 @@ export interface SourceReelResult extends VerifiedOutput {
 interface Prepared {
   readonly source: ProbeFacts;
   readonly audio: ReelAudioSpec;
+  readonly size: CanvasSize;
+  readonly grade: LutGrade | undefined;
 }
 
 async function prepare(
@@ -61,15 +78,20 @@ async function prepare(
   }
   const plan = frameSpans(req.timeline.segments, { rate: req.frameRate, sampleRate: SAMPLE_RATE });
   if (plan.frameCount === 0) return err(nothingKept());
+  const grade = resolveGrade(deps.assets, req.grade);
+  if (!grade.ok) return grade;
   const space = await checkSpace(deps.fs, req, plan);
   if (space !== undefined) return err(space);
+  const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: req.frameRate });
+  for (const warning of warnings) req.onWarning?.(warning);
   const audio: ReelAudioSpec = {
     sourcePath: req.sourcePath,
     sourceHasAudio: probed.value.audio !== undefined,
     plan,
     ...(req.music === undefined ? {} : { music: req.music }),
+    ...(sounds.length === 0 ? {} : { sounds }),
   };
-  return ok({ source: probed.value, audio });
+  return ok({ source: probed.value, audio, size: reelSize(req.canvas), grade: grade.value });
 }
 
 async function encodeToPart(
@@ -81,9 +103,11 @@ async function encodeToPart(
     audio: prepared.audio,
     source: prepared.source,
     rate: req.frameRate,
+    size: prepared.size,
     loudness: prepared.loudness,
     partPath: prepared.partPath,
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
+    ...(prepared.grade === undefined ? {} : { grade: prepared.grade }),
   });
   const frames = prepared.audio.plan.frameCount;
   const onStderrLine = (line: string): void => {
@@ -116,7 +140,8 @@ export async function encodeSourceReel(
     loudness: loudness.value,
     partPath,
   });
-  const part = { path: partPath, frameCount, frameRate: req.frameRate };
+  const { size } = prepared.value;
+  const part = { path: partPath, frameCount, frameRate: req.frameRate, size };
   const verified = encoded.ok ? await verifyPart(deps, part, req.signal) : encoded;
   if (!encoded.ok || !verified.ok) {
     await deps.fs.remove(partPath);

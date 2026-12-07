@@ -26,3 +26,11 @@ export type {
 export type { OutputFs } from './ports/output-fs.port.js';
 /** OutputFs on platform's WorkFs (+ rename) for the mcp container. Runner: platform's. */
 export { createNodeOutputFs } from './adapters/node-output-fs.adapter.js';
+export type { AudioWarning } from './application/reel-assets.js';
+export type { AssetError, AssetErrorCode } from './domain/asset-index.js';
+export type { AssetLibrary } from './ports/asset-library.port.js';
+/** LUTs + SFX by id from a folder (default: the bundled CC0 `packages/encode/assets`). */
+export {
+  BUNDLED_ASSETS_DIR,
+  createFolderAssetLibrary,
+} from './adapters/folder-asset-library.adapter.js';

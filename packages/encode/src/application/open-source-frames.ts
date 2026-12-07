@@ -3,20 +3,25 @@ import {
   err,
   ok,
   type Analysis,
+  type Canvas,
+  type CanvasSize,
   type EngineError,
   type FrameRate,
+  type Grade,
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
 import { classifyFfmpegFailure } from '../domain/classify-failure.js';
 import type { HdrStrategy } from '../domain/colour-steps.js';
-import { REEL_SIZE } from '../domain/cover-fit.js';
-import { RGBA_FRAME_BYTES, sourceFramesCommand } from '../domain/frame-mode.js';
+import { reelSize, rgbaFrameBytes } from '../domain/canvas.js';
+import { sourceFramesCommand } from '../domain/frame-mode.js';
 import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
+import type { LutGrade } from '../domain/grade-chain.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnings.js';
 import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
+import { resolveGrade } from './reel-assets.js';
 import { resolveMask } from './source-mask.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
@@ -39,6 +44,10 @@ export interface SourceFramesRequest {
   readonly maskPath?: string;
   readonly signal?: AbortSignal;
   readonly hdr?: HdrStrategy;
+  /** Output aspect (default 9:16); frames are `canvasSize(canvas)` RGBA. */
+  readonly canvas?: Canvas;
+  /** The plan's `grade`, applied to the footage only. Unknown id → LUT_UNKNOWN. */
+  readonly grade?: Grade;
   /**
    * Called before the first frame of each `frames()` run for each thing worked around
    * (HDR_APPROXIMATE, MASK_SHORT, MASK_NOT_FOUND, MASK_UNREADABLE). The frames still come.
@@ -64,6 +73,8 @@ const SHORT_FRAME_TOLERANCE = 1;
 interface StreamContext {
   readonly plan: FrameSpanPlan;
   readonly rate: FrameRate;
+  readonly size: CanvasSize;
+  readonly grade: LutGrade | undefined;
 }
 
 async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamContext) {
@@ -79,8 +90,10 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
     video,
     plan: ctx.plan,
     rate: ctx.rate,
+    size: ctx.size,
     ...(mask.input === undefined ? {} : { mask: mask.input }),
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
+    ...(ctx.grade === undefined ? {} : { grade: ctx.grade }),
   });
   const colour = command.warnings.map((code) => ({ code, message: SOURCE_WARNING_TEXT[code] }));
   return { args: command.args, warnings: [...colour, ...mask.warnings] };
@@ -96,11 +109,11 @@ async function* streamFrames(
   const stop = linkedAbort(req.signal);
   const running = deps.runner.spawn({ file: deps.ffmpegPath, args }, { signal: stop.signal });
   const stdout = running.stdout as AsyncIterable<Uint8Array>;
-  const frame = (data: Uint8Array): RgbaFrame => ({ ...REEL_SIZE, data });
+  const frame = (data: Uint8Array): RgbaFrame => ({ ...ctx.size, data });
   let last: Uint8Array | undefined;
   let count = 0;
   try {
-    for await (const data of fixedSizeFrames(stdout, RGBA_FRAME_BYTES)) {
+    for await (const data of fixedSizeFrames(stdout, rgbaFrameBytes(ctx.size))) {
       last = data;
       count += 1;
       yield frame(data);
@@ -120,7 +133,7 @@ async function* streamFrames(
 }
 
 /**
- * Kept source frames as 1080×1920 RGBA (alpha = person mask, or 255), ready for render.
+ * Kept source frames as canvas-size RGBA (alpha = person mask, or 255), ready for render.
  * Nothing runs until `frames()` is iterated; breaking out of the loop stops ffmpeg.
  */
 export function openSourceFrames(
@@ -131,7 +144,9 @@ export function openSourceFrames(
   if (!rate.ok) return rate;
   const plan = frameSpans(req.timeline.segments, { rate: rate.value, sampleRate: SAMPLE_RATE });
   if (plan.frameCount === 0) return err(nothingKept());
-  const ctx = { plan, rate: rate.value };
+  const grade = resolveGrade(deps.assets, req.grade);
+  if (!grade.ok) return grade;
+  const ctx = { plan, rate: rate.value, size: reelSize(req.canvas), grade: grade.value };
   return ok({
     frameRate: rate.value,
     frameCount: plan.frameCount,

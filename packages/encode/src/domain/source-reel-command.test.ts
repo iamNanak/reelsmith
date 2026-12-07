@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canvasSize } from '@reelsmith/schema';
 import type { FrameSpanPlan } from './frame-spans.js';
 import type { ProbeFacts } from './probe-facts.js';
 import { buildSourceReelCommand, progressPercent } from './source-reel-command.js';
@@ -43,6 +44,7 @@ function command(overrides: Partial<{ inputI: number }> = {}) {
     audio: { sourcePath: '/clips/take 1.webm', sourceHasAudio: true, plan },
     source,
     rate: ntsc,
+    size: canvasSize('9:16'),
     loudness: { ...loudness, ...overrides },
     partPath: '/out/reel.mp4.part',
   });
@@ -82,6 +84,7 @@ describe('buildSourceReelCommand', () => {
         audio: { sourcePath: '/a.wav', sourceHasAudio: true, plan },
         source: { formatName: 'wav', durationMs: 1000 },
         rate: ntsc,
+        size: canvasSize('9:16'),
         loudness,
         partPath: '/out/x.part',
       }),

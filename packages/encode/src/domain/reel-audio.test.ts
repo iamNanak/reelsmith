@@ -76,4 +76,34 @@ describe('reelAudioGraph', () => {
     expect(graph.build()).not.toContain('sidechaincompress');
     expect(graph.build()).toContain('amix=inputs=2');
   });
+
+  it('opens each sound after the music and gives it its own chain', () => {
+    const sounds = [
+      { id: 'a', path: '/s/whoosh.wav', startSample: 1000, gainDb: -6 },
+      { id: 'b', path: '/s/click.wav', startSample: 50_000, gainDb: -3 },
+    ];
+    const spec = { sourcePath: '/c', sourceHasAudio: true, plan, music, sounds };
+    expect(reelInputArgs(spec)).toEqual([
+      ...['-i', '/c', '-stream_loop', '-1', '-i', '/m/track.mp3'],
+      ...['-i', '/s/whoosh.wav', '-i', '/s/click.wav'],
+    ]);
+    const graph = new FilterGraphBuilder();
+    const out = reelAudioGraph(graph, { ...spec, music: { ...music, duckDb: 12 }, sourceInput: 1 });
+    const text = graph.build();
+    expect(text).toContain('[3:a:0]aresample=48000');
+    expect(text).toContain('adelay=delays=1000S:all=1');
+    expect(text).toContain('[4:a:0]aresample=48000');
+    expect(text).toContain('adelay=delays=50000S:all=1');
+    expect(text).toMatch(new RegExp(`amix=inputs=3:duration=first:normalize=0\\[${out}\\]$`));
+  });
+
+  it('numbers sounds right after the clip when there is no music', () => {
+    const sounds = [{ id: 'a', path: '/s/pop.wav', startSample: 0, gainDb: -6 }];
+    const spec = { sourcePath: '/c', sourceHasAudio: false, plan, sounds };
+    expect(reelInputArgs(spec)).toEqual(['-i', '/c', '-i', '/s/pop.wav']);
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, spec);
+    expect(graph.build()).toContain('[1:a:0]aresample=48000');
+    expect(graph.build()).toContain('[silence0][sfx1]amix=inputs=2');
+  });
 });

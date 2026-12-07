@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Timeline, TimelineSegment } from '@reelsmith/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-probe.adapter.js';
+import { createFolderAssetLibrary } from '../../src/adapters/folder-asset-library.adapter.js';
 import { createNodeOutputFs } from '../../src/adapters/node-output-fs.adapter.js';
 import { encodeSourceReel, type SourceReelDeps } from '../../src/application/encode-source-reel.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
@@ -76,7 +77,12 @@ function fortyCuts(): Timeline {
 
 function deps(): SourceReelDeps {
   const tools = toolDeps();
-  return { ...tools, probe: createFfprobeSourceProbe(tools), fs: createNodeOutputFs() };
+  return {
+    ...tools,
+    probe: createFfprobeSourceProbe(tools),
+    fs: createNodeOutputFs(),
+    assets: createFolderAssetLibrary(),
+  };
 }
 
 function frameLumas(path: string): number[] {

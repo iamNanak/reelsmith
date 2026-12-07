@@ -1,3 +1,4 @@
+import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
@@ -5,6 +6,7 @@ import type { VideoFacts } from './probe-facts.js';
 import { buildVideoChain, sourceColourOf } from './video-chain.js';
 
 const ntsc = { num: 30000, den: 1001 };
+const size = canvasSize('9:16');
 
 const video: VideoFacts = {
   codec: 'vp9',
@@ -43,6 +45,7 @@ describe('buildVideoChain', () => {
       plan,
       rate: ntsc,
       video,
+      size,
       pixelFormat: 'yuv420p',
     });
     expect(result).toEqual({ label: 'video0', warnings: [] });
@@ -60,6 +63,7 @@ describe('buildVideoChain', () => {
       plan,
       rate: ntsc,
       video: { ...video, colorTransfer: 'arib-std-b67', bitDepth: 10, colorSpace: 'bt2020nc' },
+      size,
       pixelFormat: 'yuv420p',
     });
     expect(result.warnings).toEqual(['HDR_APPROXIMATE']);
@@ -68,7 +72,48 @@ describe('buildVideoChain', () => {
 
   it('can output RGBA for the render pipeline', () => {
     const graph = new FilterGraphBuilder();
-    buildVideoChain(graph, { input: '0:v:0', plan, rate: ntsc, video, pixelFormat: 'rgba' });
+    buildVideoChain(graph, { input: '0:v:0', plan, rate: ntsc, video, size, pixelFormat: 'rgba' });
     expect(graph.build()).toMatch(/format=rgba\[video0\]$/);
+  });
+
+  it.each([
+    ['16:9', 'scale=w=1920:h=1080:flags=lanczos,crop=w=1920:h=1080:x=0:y=0'],
+    ['1:1', 'scale=w=1920:h=1080:flags=lanczos,crop=w=1080:h=1080:x=420:y=0'],
+    ['4:5', 'scale=w=2400:h=1350:flags=lanczos,crop=w=1080:h=1350:x=660:y=0'],
+    ['4:3', 'scale=w=1920:h=1080:flags=lanczos,crop=w=1440:h=1080:x=240:y=0'],
+  ] as const)('cover-fits a 16:9 clip to the %s canvas', (canvas, fit) => {
+    const graph = new FilterGraphBuilder();
+    const spec = { input: '0:v:0', plan, rate: ntsc, video, size: canvasSize(canvas) };
+    buildVideoChain(graph, { ...spec, pixelFormat: 'yuv420p' });
+    expect(graph.build()).toContain(`${fit},setsar=1,format=yuv420p[video0]`);
+  });
+
+  it('grades in RGB after the cover fit, then returns to BT.709 4:2:0', () => {
+    const graph = new FilterGraphBuilder();
+    const result = buildVideoChain(graph, {
+      input: '0:v:0',
+      plan,
+      rate: ntsc,
+      video,
+      size,
+      pixelFormat: 'yuv420p',
+      grade: { lutPath: '/a/warm.cube', strength: 1 },
+    });
+    expect(result.label).toBe('video2');
+    expect(graph.build()).toMatch(
+      /crop=w=1080:h=1920:x=1167:y=0,setsar=1,scale=in_color_matrix=bt709,format=gbrp\[rgb0\];/,
+    );
+    expect(graph.build()).toMatch(
+      /\[graded1\]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p\[video2\]$/,
+    );
+  });
+
+  it('a strength-0 grade leaves the chain exactly as ungraded', () => {
+    const spec = { input: '0:v:0', plan, rate: ntsc, video, size, pixelFormat: 'rgba' as const };
+    const plain = new FilterGraphBuilder();
+    buildVideoChain(plain, spec);
+    const zero = new FilterGraphBuilder();
+    buildVideoChain(zero, { ...spec, grade: { lutPath: '/a/warm.cube', strength: 0 } });
+    expect(zero.build()).toBe(plain.build());
   });
 });

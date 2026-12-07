@@ -1,7 +1,14 @@
-import { engineError, type EngineError, type FrameRate, type Result } from '@reelsmith/schema';
+import {
+  engineError,
+  type CanvasSize,
+  type EngineError,
+  type FrameRate,
+  type Result,
+} from '@reelsmith/schema';
 import type { FrameSpanPlan } from '../domain/frame-spans.js';
 import { frameToMs } from '../domain/rational.js';
 import { verifyOutput, type VerifiedOutput } from '../domain/verify-output.js';
+import type { AssetLibrary } from '../ports/asset-library.port.js';
 import type { OutputFs } from '../ports/output-fs.port.js';
 import type { SourceProbe } from '../ports/source-probe.port.js';
 import type { ToolDeps } from './run-tool.js';
@@ -17,6 +24,8 @@ export type ProgressFn = (p: ProgressInfo) => void;
 export interface ReelDeps extends ToolDeps {
   readonly probe: SourceProbe;
   readonly fs: OutputFs;
+  /** Owned LUTs and sound effects, looked up by id. */
+  readonly assets: AssetLibrary;
 }
 
 /** Peak video + audio bitrate in bytes per second, and the free-space safety factor. */
@@ -47,14 +56,22 @@ export async function checkSpace(
 }
 
 /** Probes the freshly written `.part` file and checks it with verifyOutput. */
+export interface PartFile {
+  readonly path: string;
+  readonly frameCount: number;
+  readonly frameRate: FrameRate;
+  readonly size: CanvasSize;
+}
+
 export async function verifyPart(
   deps: ReelDeps,
-  part: { readonly path: string; readonly frameCount: number; readonly frameRate: FrameRate },
+  part: PartFile,
   signal?: AbortSignal,
 ): Promise<Result<VerifiedOutput, EngineError>> {
   const facts = await deps.probe.probe(part.path, signal);
   if (!facts.ok) return facts;
-  return verifyOutput(facts.value, { frameRate: part.frameRate, frameCount: part.frameCount });
+  const { frameRate, frameCount, size } = part;
+  return verifyOutput(facts.value, { frameRate, frameCount, size });
 }
 
 export const nothingKept = (): EngineError =>

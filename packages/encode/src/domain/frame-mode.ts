@@ -1,16 +1,14 @@
-import type { FrameRate } from '@reelsmith/schema';
+import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
-import { coverFitFilters, REEL_SIZE } from './cover-fit.js';
+import { coverFitFilters } from './cover-fit.js';
 import { outputArgs } from './encoder-args.js';
 import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
+import type { LutGrade } from './grade-chain.js';
 import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
 import type { VideoFacts } from './probe-facts.js';
 import { reelAudioGraph, reelInputArgs, type ReelAudioSpec } from './reel-audio.js';
 import { buildVideoChain, frameGridFilters } from './video-chain.js';
-
-/** Bytes in one 1080×1920 RGBA frame (8,294,400). */
-export const RGBA_FRAME_BYTES = REEL_SIZE.width * REEL_SIZE.height * 4;
 
 const rateText = (rate: FrameRate): string => `${String(rate.num)}/${String(rate.den)}`;
 
@@ -19,9 +17,13 @@ export interface SourceFramesSpec {
   readonly video: VideoFacts;
   readonly plan: FrameSpanPlan;
   readonly rate: FrameRate;
+  /** Output canvas size, from schema's `canvasSize`. */
+  readonly size: CanvasSize;
   /** Person mask (gray8, same frame grid as the clip). Its luma becomes the alpha channel. */
   readonly mask?: MaskInput;
   readonly hdr?: HdrStrategy;
+  /** Colour look on the footage (before alphamerge; the mask is never graded). */
+  readonly grade?: LutGrade;
 }
 
 export interface MaskInput {
@@ -44,13 +46,13 @@ function maskFilters(spec: SourceFramesSpec, mask: MaskInput): Filter[] {
     ...(pad ? [filter('tpad', { stop_mode: 'add', stop: mask.padFrames, color: 'white' })] : []),
     ...frameGridFilters(spec.plan, spec.rate),
     filter('scale', { w: display.width, h: display.height }),
-    ...coverFitFilters(display, REEL_SIZE),
+    ...coverFitFilters(display, spec.size),
     filter('format', ['gray']),
   ];
 }
 
 /**
- * Decode → kept frames → 1080×1920 RGBA on stdout. The mask runs through the SAME grid,
+ * Decode → kept frames → canvas-size RGBA on stdout. The mask runs through the SAME grid,
  * select and cover fit as the video, then `alphamerge` copies it into alpha. Without a
  * mask, alpha is 255 everywhere (format=rgba from YUV).
  *
@@ -65,8 +67,10 @@ export function sourceFramesCommand(spec: SourceFramesSpec): SourceFramesCommand
     plan: spec.plan,
     rate: spec.rate,
     video: spec.video,
+    size: spec.size,
     pixelFormat: 'rgba',
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
+    ...(spec.grade === undefined ? {} : { grade: spec.grade }),
   });
   let out = chain.label;
   if (spec.mask !== undefined) {
@@ -88,6 +92,8 @@ export interface ReelEncoderSpec {
   /** The clip must be input 1: input 0 is the RGBA pipe. */
   readonly audio: ReelAudioSpec & { readonly sourceInput: 1 };
   readonly rate: FrameRate;
+  /** Size of the RGBA frames render writes: the canvas size. */
+  readonly size: CanvasSize;
   readonly loudness: LoudnormMeasurement;
   readonly partPath: string;
 }
@@ -113,7 +119,7 @@ export function reelEncoderCommand(spec: ReelEncoderSpec): string[] {
     filters: normalise.length > 0 ? normalise : [filter('anull')],
     outputs: ['reel_audio'],
   });
-  const size = `${String(REEL_SIZE.width)}x${String(REEL_SIZE.height)}`;
+  const size = `${String(spec.size.width)}x${String(spec.size.height)}`;
   return [
     ...['-hide_banner', '-nostdin', '-nostats', '-v', 'error', '-y'],
     ...['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', size, '-framerate', rateText(spec.rate)],

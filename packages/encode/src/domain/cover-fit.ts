@@ -5,9 +5,6 @@ export interface Size {
   readonly height: number;
 }
 
-/** Every reel is 9:16 at 1080×1920. */
-export const REEL_SIZE: Size = { width: 1080, height: 1920 };
-
 export interface CoverFit {
   readonly scaleWidth: number;
   readonly scaleHeight: number;

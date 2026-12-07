@@ -95,4 +95,25 @@ describe('buildMix', () => {
     expect(buildMix(graph, { speech: 's' })).toBe('s');
     expect(graph.build()).toBe('');
   });
+
+  it('adds sound effects after ducking, so effects never duck the music', () => {
+    const graph = new FilterGraphBuilder();
+    const out = buildMix(graph, {
+      speech: 's',
+      music: 'm',
+      duck: duckParams({ duckDb: 12 }),
+      sounds: ['fx1', 'fx2'],
+    });
+    const text = graph.build();
+    expect(text).toContain('[m][sc1]sidechaincompress=');
+    expect(text.endsWith(`[mix3][fx1][fx2]amix=inputs=3:duration=first:normalize=0[${out}]`)).toBe(
+      true,
+    );
+  });
+
+  it('mixes sound effects over speech alone', () => {
+    const graph = new FilterGraphBuilder();
+    buildMix(graph, { speech: 's', sounds: ['fx'] });
+    expect(graph.build()).toBe('[s][fx]amix=inputs=2:duration=first:normalize=0[mixfx0]');
+  });
 });

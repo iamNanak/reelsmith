@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { reelEncoderCommand, RGBA_FRAME_BYTES, sourceFramesCommand } from './frame-mode.js';
+import { canvasSize } from '@reelsmith/schema';
+import { rgbaFrameBytes } from './canvas.js';
+import { reelEncoderCommand, sourceFramesCommand } from './frame-mode.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import type { VideoFacts } from './probe-facts.js';
 
 const ntsc = { num: 30000, den: 1001 };
+const size = canvasSize('9:16');
 
 const video: VideoFacts = {
   codec: 'vp9',
@@ -35,12 +38,13 @@ describe('sourceFramesCommand', () => {
       video,
       plan,
       rate: ntsc,
+      size,
     });
     expect(warnings).toEqual([]);
     expect(args.slice(-5)).toEqual(['-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
     expect(args).toContain('-an');
     expect(graphOf(args)).toMatch(/crop=w=1080:h=1920.*format=rgba\[video0\]$/);
-    expect(RGBA_FRAME_BYTES).toBe(8_294_400);
+    expect(rgbaFrameBytes(size)).toBe(8_294_400);
   });
 
   it('cuts and fits the mask exactly like the video, then merges it into alpha', () => {
@@ -49,6 +53,7 @@ describe('sourceFramesCommand', () => {
       video,
       plan,
       rate: ntsc,
+      size,
       mask: { path: '/w/person-mask.mkv', padFrames: 0 },
     });
     expect(args).toEqual(expect.arrayContaining(['-i', '/w/person-mask.mkv']));
@@ -68,6 +73,7 @@ describe('sourceFramesCommand', () => {
       video,
       plan,
       rate: ntsc,
+      size,
       mask: { path: '/w/person-mask.mkv', padFrames: 12 },
     });
     expect(graphOf(args)).toContain(
@@ -77,7 +83,13 @@ describe('sourceFramesCommand', () => {
 
   it('passes the HDR warning on', () => {
     const hdr: VideoFacts = { ...video, colorTransfer: 'arib-std-b67', bitDepth: 10 };
-    const command = sourceFramesCommand({ sourcePath: '/c.mov', video: hdr, plan, rate: ntsc });
+    const command = sourceFramesCommand({
+      sourcePath: '/c.mov',
+      video: hdr,
+      plan,
+      rate: ntsc,
+      size,
+    });
     expect(command.warnings).toEqual(['HDR_APPROXIMATE']);
   });
 });
@@ -86,6 +98,7 @@ describe('reelEncoderCommand', () => {
   const args = reelEncoderCommand({
     audio: { sourcePath: '/c.webm', sourceHasAudio: true, plan, sourceInput: 1 },
     rate: ntsc,
+    size,
     loudness: { inputI: -20, inputTp: -10, inputLra: 4, inputThresh: -30, targetOffset: 0 },
     partPath: '/out/reel.mp4.part',
   });
@@ -107,5 +120,34 @@ describe('reelEncoderCommand', () => {
     expect(graph).toContain('loudnorm=I=-14');
     expect(args.at(-1)).toBe('/out/reel.mp4.part');
     expect(args).toContain('h264_videotoolbox');
+  });
+});
+
+describe('frame mode on other canvases', () => {
+  it('streams 1:1 frames and grades the footage before alphamerge', () => {
+    const { args } = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+      size: canvasSize('1:1'),
+      mask: { path: '/w/person-mask.mkv', padFrames: 0 },
+      grade: { lutPath: '/a/warm.cube', strength: 0.5 },
+    });
+    const graph = graphOf(args);
+    expect(graph.match(/crop=w=1080:h=1080/g)).toHaveLength(2); // video and mask
+    expect(graph).toContain('blend=all_mode=normal:all_opacity=0.5');
+    expect(graph).toMatch(/format=rgba\[video\d+\];.*alphamerge\[frames\d+\]$/);
+  });
+
+  it('reads 16:9 RGBA frames from stdin', () => {
+    const wide = reelEncoderCommand({
+      audio: { sourcePath: '/c.webm', sourceHasAudio: true, plan, sourceInput: 1 },
+      rate: ntsc,
+      size: canvasSize('16:9'),
+      loudness: { inputI: -20, inputTp: -10, inputLra: 4, inputThresh: -30, targetOffset: 0 },
+      partPath: '/out/reel.mp4.part',
+    });
+    expect(wide.slice(wide.indexOf('-s'), wide.indexOf('-s') + 2)).toEqual(['-s', '1920x1080']);
   });
 });

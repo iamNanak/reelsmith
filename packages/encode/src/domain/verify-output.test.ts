@@ -1,3 +1,4 @@
+import { canvasSize, CanvasSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import type { ProbeFacts } from './probe-facts.js';
 import { verifyOutput } from './verify-output.js';
@@ -26,7 +27,7 @@ const good: ProbeFacts = {
   audio: { codec: 'aac', sampleRate: 48000, channels: 2, durationMs: 4004 },
 };
 
-const expected = { frameRate: ntsc, frameCount: 120 };
+const expected = { frameRate: ntsc, frameCount: 120, size: canvasSize('9:16') };
 
 function problems(facts: ProbeFacts, exp = expected): string {
   const result = verifyOutput(facts, exp);
@@ -82,5 +83,20 @@ describe('verifyOutput', () => {
     const message = problems({ ...good, video: { ...video, codec: 'hevc', pixFmt: 'nv12' } });
     expect(message).toContain('codec');
     expect(message).toContain('yuv420p');
+  });
+
+  it.each(CanvasSchema.options)('accepts a %s reel at its canvas size only', (canvas) => {
+    const size = canvasSize(canvas);
+    if (good.video === undefined) throw new Error('fixture');
+    const video = { ...good.video, width: size.width, height: size.height };
+    const exp = { ...expected, size };
+    expect(verifyOutput({ ...good, video }, exp).ok).toBe(true);
+    const nineSixteen = verifyOutput(good, exp);
+    expect(nineSixteen.ok).toBe(canvas === '9:16');
+    if (canvas !== '9:16') {
+      expect(problems(good, exp)).toContain(
+        `video is 1080×1920, expected ${String(size.width)}×${String(size.height)}`,
+      );
+    }
   });
 });

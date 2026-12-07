@@ -2,17 +2,19 @@ import {
   engineError,
   err,
   ok,
+  type CanvasSize,
   type EngineError,
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
-import { REEL_SIZE } from './cover-fit.js';
 import type { AudioFacts, ProbeFacts, VideoFacts } from './probe-facts.js';
 import { frameToMs, SAMPLE_RATE } from './rational.js';
 
 export interface ExpectedOutput {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
+  /** The canvas size the reel was encoded at. */
+  readonly size: CanvasSize;
 }
 
 export interface VerifiedOutput {
@@ -27,8 +29,10 @@ const FRAME_TOLERANCE = 1;
 function videoProblems(video: VideoFacts, expected: ExpectedOutput): string[] {
   const problems: string[] = [];
   if (video.codec !== 'h264') problems.push(`video codec is ${video.codec}, expected h264`);
-  if (video.width !== REEL_SIZE.width || video.height !== REEL_SIZE.height) {
-    problems.push(`video is ${String(video.width)}×${String(video.height)}, expected 1080×1920`);
+  const { width, height } = expected.size;
+  if (video.width !== width || video.height !== height) {
+    const actual = `${String(video.width)}×${String(video.height)}`;
+    problems.push(`video is ${actual}, expected ${String(width)}×${String(height)}`);
   }
   if (video.pixFmt !== 'yuv420p')
     problems.push(`pixel format is ${video.pixFmt}, expected yuv420p`);
@@ -63,9 +67,9 @@ const invalid = (problems: readonly string[]): EngineError =>
   );
 
 /**
- * Checks a freshly encoded `.part` file before it is renamed into place: H.264 1080×1920
- * 4:2:0, the expected frame count (±1), 48 kHz stereo AAC, audio and video lengths within
- * one frame of each other.
+ * Checks a freshly encoded `.part` file before it is renamed into place: H.264 4:2:0 at the
+ * canvas size, the expected frame count (±1), 48 kHz stereo AAC, audio and video lengths
+ * within one frame of each other.
  */
 export function verifyOutput(
   facts: ProbeFacts,
