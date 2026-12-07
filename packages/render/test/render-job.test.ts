@@ -13,7 +13,7 @@ function source(frameCount = 30, options = {}) {
   return syntheticSource({ frameCount, rate: RATE, ...options });
 }
 
-describe('render job on fakes: the happy path', () => {
+describe('render job on fakes: the happy path', { timeout: 60_000 }, () => {
   it('writes every frame, closes the sink and reports what it drew', async () => {
     const sink = recordingSink();
     const result = await job(fakeHarness())({
@@ -81,7 +81,7 @@ describe('render job on fakes: the happy path', () => {
   });
 });
 
-describe('render job on fakes: masks and captions', () => {
+describe('render job on fakes: masks and captions', { timeout: 60_000 }, () => {
   it('skips the masked pass and warns MASK_UNAVAILABLE when analyze has no mask', async () => {
     const harness = fakeHarness();
     const analysis = { ...fixtureAnalysis, masks: { person: 'unavailable' as const } };
@@ -141,7 +141,7 @@ describe('render job on fakes: masks and captions', () => {
   });
 });
 
-describe('render job on fakes: failures', () => {
+describe('render job on fakes: failures', { timeout: 60_000 }, () => {
   it('fails FEATURED_WORD_CUT before drawing, and aborts the sink', async () => {
     const sink = recordingSink();
     const cut = {

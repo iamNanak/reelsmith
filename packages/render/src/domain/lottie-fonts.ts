@@ -6,7 +6,7 @@ import { graphemes } from './scripts.js';
  * fallback, so a slot whose text is Devanagari (or only emoji) is switched to the bundled
  * font for that script; otherwise the style's own font file is used, else bundled Noto Sans.
  */
-export type CueFontRole = 'latin' | 'devanagari' | 'emoji';
+type CueFontRole = 'latin' | 'devanagari' | 'emoji';
 
 export type CueFontSource =
   | { readonly from: 'style'; readonly name: string }

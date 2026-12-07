@@ -12,7 +12,7 @@ const BUNDLED: readonly (readonly [FontRole, string])[] = [
 ];
 
 /** src/adapters/ and dist/adapters/ both sit two levels below the package root. */
-export const DEFAULT_FONTS_DIR = fileURLToPath(new URL('../../assets/fonts/', import.meta.url));
+const DEFAULT_FONTS_DIR = fileURLToPath(new URL('../../assets/fonts/', import.meta.url));
 
 const FONT_FILE = /^\.(ttf|otf)$/i;
 

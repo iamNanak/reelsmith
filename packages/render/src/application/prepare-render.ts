@@ -22,7 +22,7 @@ import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
 
 /** One cue ready to play: when it shows and the template filled with its words. */
-export interface PreparedCue {
+interface PreparedCue {
   /** Unique across cue groups: `<slot>/<id>`. */
   readonly key: string;
   readonly schedule: ScheduledCue;

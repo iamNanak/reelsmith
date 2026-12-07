@@ -33,7 +33,7 @@ export const DEFAULT_CAPTION_LOOK: CaptionLook = {
 };
 
 /** One piece of caption text at its top-left corner, in frame pixels. */
-export interface TextRun {
+interface TextRun {
   readonly text: string;
   readonly x: number;
   readonly y: number;

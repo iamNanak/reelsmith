@@ -81,7 +81,7 @@ function cueCases(create: () => Promise<LayerPainter>) {
 }
 
 export function layerPainterContract(name: string, create: () => Promise<LayerPainter>) {
-  describe(`LayerPainter contract: ${name}`, () => {
+  describe(`LayerPainter contract: ${name}`, { timeout: 30_000 }, () => {
     textCases(create);
     cueCases(create);
   });

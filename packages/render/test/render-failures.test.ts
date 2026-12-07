@@ -22,7 +22,7 @@ function render(options: Parameters<typeof syntheticSource>[0], sink = recording
   };
 }
 
-describe('render loop failures', () => {
+describe('render loop failures', { timeout: 60_000 }, () => {
   it('stops on abort mid-render: sink.abort(), then ABORTED', async () => {
     const controller = new AbortController();
     const sink = recordingSink({

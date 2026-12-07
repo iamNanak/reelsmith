@@ -6,8 +6,8 @@ import type { FrameSink, FrameSource, RgbaFrame } from '../../src/ports/frame.po
  * Synthetic footage like spike D3's: a colour gradient whose alpha is a soft ellipse (the
  * "person mask"). A few base frames are made once and cycled, so long runs cost no JS time.
  */
-export const W = 1080;
-export const H = 1920;
+const W = 1080;
+const H = 1920;
 const BASE_FRAMES = 4;
 
 function makeFrame(k: number, size: { width: number; height: number }, mask: boolean) {
