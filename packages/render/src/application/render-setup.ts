@@ -1,5 +1,11 @@
 import { err, ok, type EngineError, type PlanIssue, type Result } from '@reelsmith/schema';
-import { layoutCaptionPage, shownText, type CaptionLayout } from '../domain/caption-layout.js';
+import {
+  captionLineFits,
+  layoutCaptionPage,
+  shownText,
+  type CaptionLayout,
+} from '../domain/caption-layout.js';
+import { buildCaptionPages, type CaptionPage } from '../domain/caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
@@ -95,11 +101,17 @@ export function loadCues(
 }
 
 export interface CaptionSetup {
+  /** Pages and their layouts, index for index. */
+  readonly pages: readonly CaptionPage[];
   readonly layouts: readonly CaptionLayout[];
   readonly issues: readonly PlanIssue[];
 }
 
-/** Lays out every caption page with the real fonts and collects the caption warnings. */
+/**
+ * Breaks the caption units into pages and lays each out, all with the painter's own measurer,
+ * so a line is only ever as wide as the safe box (the painter draws each piece where layout
+ * put it and never wraps). Collects the caption warnings.
+ */
 export function layoutCaptions(
   painter: LayerPainter,
   prepared: PreparedRender,
@@ -112,11 +124,13 @@ export function layoutCaptions(
     minFontPx: look.minFontPx,
     uppercase,
   };
-  const layouts = prepared.captionPages.map((page) =>
-    layoutCaptionPage(page, painter.measurer, options),
+  const pages = buildCaptionPages(
+    prepared.captionUnits,
+    captionLineFits(painter.measurer, options),
   );
+  const layouts = pages.map((page) => layoutCaptionPage(page, painter.measurer, options));
   const glyphs = captionGlyphIssues(prepared.captionUnits, (text) =>
     painter.missingGlyphs(shownText(text, uppercase)),
   );
-  return { layouts, issues: [...layouts.flatMap((layout) => layout.issues), ...glyphs] };
+  return { pages, layouts, issues: [...layouts.flatMap((layout) => layout.issues), ...glyphs] };
 }

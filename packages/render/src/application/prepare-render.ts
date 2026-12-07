@@ -11,7 +11,6 @@ import {
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
-import { buildCaptionPages, type CaptionPage } from '../domain/caption-pages.js';
 import { buildCaptionUnits, type CaptionUnit } from '../domain/caption-units.js';
 import { captionScriptIssues } from '../domain/caption-warnings.js';
 import { scheduleCues, type ScheduledCue } from '../domain/cue-schedule.js';
@@ -35,9 +34,11 @@ interface PreparedCue {
 /** Everything the render needs that does not depend on pixels or fonts. */
 export interface PreparedRender {
   readonly timeline: Timeline;
-  /** Empty when captions are off or no word is kept. */
+  /**
+   * Empty when captions are off or no word is kept. Pages are built later, with the real
+   * fonts (`layoutCaptions`), so a line never outgrows the safe box.
+   */
   readonly captionUnits: readonly CaptionUnit[];
-  readonly captionPages: readonly CaptionPage[];
   readonly cues: readonly PreparedCue[];
   /** False when analyze has no person mask: the masked speaker pass is skipped. */
   readonly maskReady: boolean;
@@ -112,7 +113,7 @@ function maskIssue(analysis: Analysis): PlanIssue[] {
 }
 
 /**
- * Works out the whole render before any pixel: the output timeline, caption units and pages,
+ * Works out the whole render before any pixel: the output timeline, caption units,
  * the scheduled cues with their filled templates, and the warnings. Pure.
  */
 export function prepareRender(
@@ -126,7 +127,6 @@ export function prepareRender(
   return ok({
     timeline: cues.value.timeline,
     captionUnits: units,
-    captionPages: buildCaptionPages(units),
     cues: cues.value.cues,
     maskReady: analysis.masks.person === 'ready',
     designSize: designSizeOf(style.template, canvasSize('9:16')),

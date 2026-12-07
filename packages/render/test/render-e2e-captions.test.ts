@@ -67,12 +67,9 @@ describe('style caption look (real engine)', { timeout: 60_000 }, () => {
     const plan = { ...fixturePlan, style: { ...fixturePlan.style, id: 'billboard-captions' } };
     const first = await render(plan, CAPTIONS_DIR);
     expect((await render(plan, CAPTIONS_DIR)).hash).toBe(first.hash);
-    // Upper-case Noto Sans Bold lines of up to 18 characters are wider than the 820 px safe
-    // box even at 77 px, so the layout moves words to a third line and warns.
-    expect(first.report.issues.map((issue) => issue.code)).toEqual([
-      'CAPTION_WORD_SPLIT',
-      'CAPTION_WORD_SPLIT',
-    ]);
+    // Upper-case Noto Sans Bold lines of up to 18 characters can be wider than the 820 px
+    // safe box even at 77 px; pages are broken by width, so no word is split and no warning.
+    expect(first.report.issues).toEqual([]);
     // A different look from the default style.
     expect((await render(fixturePlan, STYLES_DIR)).hash).not.toBe(first.hash);
   });

@@ -160,7 +160,7 @@ async function draw(
       painter,
       rate: req.source.frameRate,
       cues: cues.value.cues,
-      captions: { pages: prepared.captionPages, layouts: captions.layouts },
+      captions: { pages: captions.pages, layouts: captions.layouts },
       look: scene.look,
       maskReady: prepared.maskReady,
       camera: scene.camera,
