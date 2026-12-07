@@ -79,6 +79,8 @@ export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage
 /** One frame of one visual, painted in order. No items: nothing shows this frame. */
 export interface DisplayList {
   readonly items: readonly DisplayItem[];
+  /** A behind-speaker visual with no room clear of the speaker: draw it in front instead. */
+  readonly inFront?: boolean;
 }
 
 export interface ThemeFont {
@@ -112,6 +114,8 @@ export interface VisualFrameRequest {
    * absent when the reel has no captions. viz keeps visuals clear of it.
    */
   readonly captionBox?: Rect;
+  /** Where the speaker is while this visual shows; viz places behind-speaker visuals clear of it. */
+  readonly speakerBoxes?: readonly Rect[];
 }
 
 /** viz's pure frame function. */

@@ -1,5 +1,4 @@
 import {
-  FaceTrackSchema,
   type Analysis,
   type CameraMove,
   type EditPlan,
@@ -11,6 +10,7 @@ import { cameraView, sourceToFrame } from '../domain/camera-view.js';
 import { faceAt, smoothFacePath, type FacePoint } from '../domain/face-path.js';
 import type { Rect, Size } from '../domain/geometry.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
+import { readFaceSamples } from './face-track.js';
 
 /**
  * The camera pass's set-up: plan.camera.moves on the output timeline, aimed at the smoothed
@@ -49,14 +49,9 @@ function missing(detail: string): PlanIssue {
 }
 
 async function loadFacePath(input: CameraInput): Promise<{ path: FacePoint[]; issue?: PlanIssue }> {
-  if (input.faceTrackPath === undefined) return { path: [], issue: missing('No face track.') };
-  const raw = await input.faceTracks.read(input.faceTrackPath);
-  if (!raw.ok) return { path: [], issue: missing(raw.error.message) };
-  const track = FaceTrackSchema.safeParse(raw.value);
-  if (!track.success)
-    return { path: [], issue: missing('face-track.json is not a valid face track.') };
-  const path = smoothFacePath(track.data.samples);
-  return path.length > 0 ? { path } : { path, issue: missing('The face track never saw a face.') };
+  const track = await readFaceSamples(input.faceTracks, input.faceTrackPath);
+  if ('problem' in track) return { path: [], issue: missing(track.problem) };
+  return { path: smoothFacePath(track.samples) };
 }
 
 function rig(input: CameraInput, windows: readonly CameraWindow[], face: readonly FacePoint[]) {

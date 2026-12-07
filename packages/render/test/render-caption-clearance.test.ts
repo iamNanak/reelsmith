@@ -52,7 +52,13 @@ async function frame20(canvas: Canvas, plan: EditPlan, frames?: VisualFrameFn) {
     sink,
   });
   if (!result.ok || sink.last.frame === undefined) throw new Error('render failed');
-  return { pixels: sink.last.frame, width: size.width, captionBox: asked.at(-1)?.captionBox };
+  const issues = result.value.issues.map((issue) => issue.code);
+  return {
+    pixels: sink.last.frame,
+    width: size.width,
+    captionBox: asked.at(-1)?.captionBox,
+    issues,
+  };
 }
 
 type Frame = Awaited<ReturnType<typeof frame20>>;
@@ -108,3 +114,17 @@ describe.each<Canvas>(['9:16', '16:9'])(
     });
   },
 );
+
+describe('a behind-speaker visual with no room clear of the speaker', { timeout: 60_000 }, () => {
+  const inFront: VisualFrameFn = ({ size }) => ({
+    items: [{ kind: 'rect', x: 0, y: 0, width: size.width, height: 200, fill: '#FF00FFFF' }],
+    inFront: true,
+  });
+
+  it('is drawn over the speaker, with a warning', async () => {
+    const frame = await frame20('9:16', planWith('behind-speaker'), inFront);
+    expect(frame.issues).toContain('VISUAL_OVER_SPEAKER');
+    expect(frame.issues).toContain('VISUAL_SPEAKER_UNKNOWN');
+    expect([...frame.pixels.subarray(0, 3)]).toEqual([255, 0, 255]);
+  });
+});

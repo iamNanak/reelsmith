@@ -126,6 +126,33 @@ describe('createPasses with a camera and visuals', () => {
     expect(asked[1]?.captionBox).toBeUndefined();
   });
 
+  it('draws a behind-speaker visual viz marks inFront over the speaker, and reports it', async () => {
+    const asked: VisualFrameRequest[] = [];
+    const rect = {
+      kind: 'rect' as const,
+      x: 0,
+      y: 0,
+      width: 9,
+      height: 9,
+      fill: 'accent' as const,
+    };
+    const speakerBoxes = [{ x: 1, y: 2, width: 3, height: 4 }];
+    const visuals = {
+      frames: (request: VisualFrameRequest) => (
+        asked.push(request),
+        { items: [rect], inFront: true }
+      ),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [{ ...scheduled('behind', 'behind-speaker'), speakerBoxes }],
+    };
+    const { surface, draw } = passes(true, { visuals });
+    draw.draw(await firstFrame(true), 0);
+    expect(surface.calls).toEqual(['frame', 'masked', 'layer']);
+    expect(draw.visualsInFront).toEqual(['behind']);
+    expect(asked[0]?.speakerBoxes).toEqual(speakerBoxes);
+  });
+
   it('reports display-list images it could not find', async () => {
     const visuals = {
       frames: () => ({

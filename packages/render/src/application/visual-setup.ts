@@ -6,6 +6,7 @@ import {
   type Timeline,
   type Visual,
 } from '@reelsmith/schema';
+import type { Rect } from '../domain/geometry.js';
 import { defaultTheme, findTheme, themeIds } from '../domain/visual-themes.js';
 import type { Theme, VisualFrameFn } from '../ports/visual-frames.port.js';
 
@@ -20,6 +21,8 @@ export interface ScheduledVisual {
   readonly window: TimeRange;
   readonly words: Timeline['words'];
   readonly exitByMs?: number;
+  /** Where the speaker is while it shows (behind-speaker visuals with a face track only). */
+  readonly speakerBoxes?: readonly Rect[];
 }
 
 export interface VisualSetup {

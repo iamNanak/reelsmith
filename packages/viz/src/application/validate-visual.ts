@@ -1,12 +1,11 @@
 import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmith/schema';
 import type { DisplayItem } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
-import type { Motion } from '../domain/motion.js';
 import { boxContains, visualArea, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate, VizIssue } from '../domain/template.js';
 import { DEFAULT_VIZ_FONTS } from '../domain/theme.js';
 import { findTemplate, listTemplates } from './templates.js';
-import { frameContext } from './visual-frame.js';
+import { frameContext, SETTLED } from './frame-context.js';
 
 export interface ValidateVisualOptions {
   /** Frame size to check readability on; 9:16 (the tightest) by default. */
@@ -14,17 +13,6 @@ export interface ValidateVisualOptions {
   /** Where captions sit on that frame (render's caption box); the visual must keep clear. */
   readonly captionBox?: Box;
 }
-
-/** The last frame before the fade-out: values settled and every part on screen. */
-const SETTLED: Motion = {
-  localMs: 10_000,
-  durationMs: 10_300,
-  settleMs: 1_000,
-  exitStartMs: 10_000,
-  entry: 1,
-  opacity: 1,
-  value: 1,
-};
 
 function unknownTemplate(id: string): VizIssue {
   const known = listTemplates().map((t) => t.id);

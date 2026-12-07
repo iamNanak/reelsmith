@@ -1,35 +1,14 @@
-import type { CanvasSize, VizSpec } from '@reelsmith/schema';
+import type { VizSpec } from '@reelsmith/schema';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
-import { motionAt, type Motion, type MotionTiming } from '../domain/motion.js';
 import { itemBox } from '../domain/item-box.js';
-import {
-  bodyTextPx,
-  boxesOverlap,
-  contentBox,
-  entryRisePx,
-  minTextPx,
-  plateBox,
-  type Box,
-} from '../domain/safe-area.js';
-import type { FrameContext, VisualTemplate, VizIssue } from '../domain/template.js';
-import type { VizTheme } from '../domain/theme.js';
+import { motionAt } from '../domain/motion.js';
+import { boxesOverlap, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
+import type { VisualTemplate } from '../domain/template.js';
+import { frameContext, type VisualFrameRequest } from './frame-context.js';
+import { speakerPlacement } from './speaker-placement.js';
 import { findTemplate } from './templates.js';
 
-/** What render passes for every visual on every frame. */
-export interface VisualFrameRequest extends MotionTiming {
-  /** A Visual (or VizSpec) from the plan. */
-  readonly visual: VizSpec;
-  readonly theme: VizTheme;
-  /** Output canvas size, from canvasSize(). */
-  readonly size: CanvasSize;
-  /** Output ms from the start of the reel. */
-  readonly atMs: number;
-  /**
-   * Where captions sit on this canvas, in canvas pixels. The visual keeps clear of it; a
-   * full-screen card still covers the frame, and render draws the captions on top.
-   */
-  readonly captionBox?: Box;
-}
+export { frameContext, type VisualFrameRequest } from './frame-context.js';
 
 const EMPTY: DisplayList = { items: [] };
 
@@ -45,29 +24,6 @@ function backdrop(request: VisualFrameRequest): DisplayItem[] {
   if (plate === undefined) return [];
   const radius = Math.round(minTextPx(size) * 0.5);
   return [{ kind: 'rect', ...plate, fill: 'background', radius, opacity: 0.88 }];
-}
-
-interface ContextOptions {
-  readonly request: VisualFrameRequest;
-  readonly motion: Motion;
-  readonly report: (issue: VizIssue) => void;
-}
-
-/** The frame context for a template, with the content box moved by the entry rise. */
-export function frameContext(options: ContextOptions): FrameContext {
-  const { request, motion } = options;
-  const box: Box = contentBox(request.visual.layout, request.size, request.captionBox);
-  const rise = Math.round((1 - motion.entry) * entryRisePx(request.size));
-  return {
-    box: { ...box, y: box.y + rise },
-    size: request.size,
-    layout: request.visual.layout,
-    theme: request.theme,
-    motion,
-    minTextPx: minTextPx(request.size),
-    bodyPx: bodyTextPx(request.size),
-    report: options.report,
-  };
 }
 
 /** The template for a visual, when it exists and supports the visual's layout. */
@@ -88,15 +44,18 @@ function reachesCaptions(items: readonly DisplayItem[], captionBox: Box | undefi
 /**
  * The display list for one visual at one output time. Pure, and never throws: an unknown
  * template, an unsupported layout, data that fails the slot schema, a time outside the
- * visual's active range, or content too big to fit beside the captions all give an empty list. Use validateVisual to see why.
+ * visual's active range, or content too big to fit beside the captions all give an empty list.
+ * Use validateVisual to see why. A behind-speaker visual is placed clear of `speakerBoxes`.
  */
 export function visualFrame(request: VisualFrameRequest): DisplayList {
   const template = usableTemplate(request.visual);
   const motion = motionAt(request, request.atMs);
   if (template === undefined || motion === undefined) return EMPTY;
-  const ctx = frameContext({ request, motion, report: () => undefined });
+  const placement = speakerPlacement(template, request);
+  const box = placement === undefined ? {} : { box: placement.box };
+  const ctx = frameContext({ request, motion, report: () => undefined, ...box });
   const content = template.frame(request.visual.data, ctx);
   if (content.length === 0 || reachesCaptions(content, request.captionBox)) return EMPTY;
-  const items = [...backdrop(request), ...content];
-  return { items: items.map((item) => fadeItem(item, motion.opacity)) };
+  const items = [...backdrop(request), ...content].map((item) => fadeItem(item, motion.opacity));
+  return placement?.inFront === true ? { items, inFront: true } : { items };
 }

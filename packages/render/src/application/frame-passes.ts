@@ -13,7 +13,7 @@ import type { CameraRig } from './camera-setup.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
-import { VisualPass } from './passes/visual-pass.js';
+import { InFrontPass, VisualPass } from './passes/visual-pass.js';
 import type { ScheduledVisual } from './visual-setup.js';
 
 export type { PassCue } from './passes/overlay-passes.js';
@@ -47,7 +47,8 @@ export interface PassInput {
 export interface FramePasses {
   /**
    * Draws output frame `index` from its source frame: footage → cue → visuals behind the
-   * speaker → speaker → other visuals → captions. Visuals are laid out clear of the captions;
+   * speaker → speaker → behind-speaker visuals with no room clear of the speaker → other
+   * visuals → captions. Visuals are laid out clear of the captions;
    * captions go last so a full-screen card never covers them. The camera moves only footage
    * and speaker.
    */
@@ -56,6 +57,8 @@ export interface FramePasses {
   readonly maskMisses: number;
   /** Display-list image refs that could not be found. */
   readonly missingImages: readonly string[];
+  /** Behind-speaker visuals drawn in front: no room clear of the speaker kept them readable. */
+  readonly visualsInFront: readonly string[];
 }
 
 function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass } | undefined {
@@ -73,6 +76,7 @@ function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass
         (item) => (item.visual.layout === 'behind-speaker') === behind,
       ),
       ...(captionBox === undefined ? {} : { captionBox }),
+      behindSpeaker: behind,
     });
   return { behind: make(true), front: make(false) };
 }
@@ -86,6 +90,7 @@ export function createPasses(input: PassInput): FramePasses {
     new CuePass(input.surface, input.cues),
     ...(visuals === undefined ? [] : [visuals.behind]),
     speaker,
+    ...(visuals === undefined ? [] : [new InFrontPass(input.surface, visuals.behind)]),
     ...(visuals === undefined ? [] : [visuals.front]),
     new CaptionPass({
       surface: input.surface,
@@ -102,6 +107,9 @@ export function createPasses(input: PassInput): FramePasses {
     get missingImages() {
       if (visuals === undefined) return [];
       return [...new Set([...visuals.behind.missingImages, ...visuals.front.missingImages])].sort();
+    },
+    get visualsInFront() {
+      return visuals?.behind.inFront ?? [];
     },
     draw(frame, index) {
       const atMs = frameStartMs(input.rate, index);
