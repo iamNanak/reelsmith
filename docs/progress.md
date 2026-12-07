@@ -46,20 +46,22 @@ The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the f
 P2-2 and P2-3 were merged before the Phase 1 gate on rishabh21g's call; Phase 1 rows that touch
 render or encode (P1-F, P1-A1) rebase on them.
 
-| Id    | Work                                                                                            | Owner              | Branch       | Status | Blocked on |
-| ----- | ----------------------------------------------------------------------------------------------- | ------------------ | ------------ | ------ | ---------- |
-| P2-1  | `packages/analyze`: ONNX person masks, face track                                               | agent `p2-analyze` | merged Dec 7 | merged | —          |
-| P2-2  | `packages/render`: canvases, registries, camera, visual pass                                    | agent `p2-render`  | merged Dec 7 | merged | —          |
-| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                                    | agent `p2-encode`  | merged Dec 7 | merged | —          |
-| P2-4  | `packages/viz`: engine and 8 templates                                                          | agent `p2-viz`     | merged Dec 7 | merged | —          |
-| P2-5  | `packages/clone`: style profiles                                                                | agent `p2-clone`   | merged Dec 7 | merged | —          |
-| P2-6  | `packages/edit`: edit commands and undo                                                         | agent `p2-edit`    | merged Dec 7 | merged | —          |
-| P2-7  | `packages/mcp`: wiring and new tools                                                            | agent `p2-mcp`     | merged Dec 7 | merged | —          |
-| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows` | merged Dec 7 | merged | —          |
-| P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`   | merged Dec 7 | merged | —          |
-| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | merged Dec 7 | merged | —          |
-| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | merged Dec 7 | merged | —          |
-| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | merged Dec 7 | merged | —          |
+| Id    | Work                                                                                            | Owner              | Branch       | Status      | Blocked on    |
+| ----- | ----------------------------------------------------------------------------------------------- | ------------------ | ------------ | ----------- | ------------- |
+| P2-1  | `packages/analyze`: ONNX person masks, face track                                               | agent `p2-analyze` | merged Dec 7 | merged      | —             |
+| P2-2  | `packages/render`: canvases, registries, camera, visual pass                                    | agent `p2-render`  | merged Dec 7 | merged      | —             |
+| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                                    | agent `p2-encode`  | merged Dec 7 | merged      | —             |
+| P2-4  | `packages/viz`: engine and 8 templates                                                          | agent `p2-viz`     | merged Dec 7 | merged      | —             |
+| P2-5  | `packages/clone`: style profiles                                                                | agent `p2-clone`   | merged Dec 7 | merged      | —             |
+| P2-6  | `packages/edit`: edit commands and undo                                                         | agent `p2-edit`    | merged Dec 7 | merged      | —             |
+| P2-7  | `packages/mcp`: wiring and new tools                                                            | agent `p2-mcp`     | merged Dec 7 | merged      | —             |
+| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows` | merged Dec 7 | merged      | —             |
+| P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`   | merged Dec 7 | merged      | —             |
+| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | merged Dec 7 | merged      | —             |
+| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | merged Dec 7 | merged      | —             |
+| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | merged Dec 7 | merged      | —             |
+| P2-14 | CC0 music catalogue (20 tracks, fetched on demand)                                              | agent `p2-music`   | merged Dec 7 | merged      | —             |
+| P2-15 | On-demand asset store (fonts, models, music) and `install_assets`                               | agent `p2-assets`  | worktree     | in progress | music fold-in |
 
 ## Phase 1 goal
 
@@ -217,6 +219,10 @@ them.
   Docs-only pushes skip CI; Windows push job is lean (2m20s), full Windows integration nightly.
   On main, CI no longer cancels a running job. **For Nanak:** `tests/golden/runner/lock.ts` keys
   now always use '/', so Mac and Windows locks match. `render-soak` RSS test flaked once on CI.
+- music (P2-14): 20 CC0 tracks from OpenGameArt in `packages/encode/assets/music/index.json`;
+  no audio in git, `music:fetch` downloads, checks and processes on the user's machine. Ducking
+  measured at 11.8 dB under speech. **Nobody has listened to the tracks yet**: a quick listening
+  pass is needed. `trepidation` sits 5.5 LU quieter than the rest.
 
 ## Rules that keep `main` working
 
