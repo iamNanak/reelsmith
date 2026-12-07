@@ -33,14 +33,23 @@ function corrupt(message: string): Result<never, EngineError> {
   return err(engineError('INPUT_CORRUPT', message, CORRUPT_HINT));
 }
 
-/** Turns raw ffprobe JSON into ProbeFacts, or INPUT_CORRUPT when it has no usable video. */
+/** Turns raw ffprobe JSON into ProbeFacts; CLIP_NO_VIDEO without video, else INPUT_CORRUPT. */
 export function parseProbe(json: unknown): Result<ProbeFacts, EngineError> {
   const parsed = ProbeJsonSchema.safeParse(json);
   if (!parsed.success) {
     return corrupt('ffprobe output was not in the expected shape.');
   }
   const video = firstVideoStream(parsed.data);
-  if (video?.width === undefined || video.height === undefined) {
+  if (video === undefined) {
+    return err(
+      engineError(
+        'CLIP_NO_VIDEO',
+        'The file has no video stream (audio only?).',
+        'Pass a video clip, not an audio file.',
+      ),
+    );
+  }
+  if (video.width === undefined || video.height === undefined) {
     return corrupt('The clip has no readable video stream.');
   }
   const durationMs = secondsToMs(parsed.data.format?.duration) ?? secondsToMs(video.duration);

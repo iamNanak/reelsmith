@@ -3,7 +3,7 @@ import type { ProbeFacts } from '../domain/probe.js';
 
 /** Reads container and stream facts (ffprobe). */
 export interface MediaProbe {
-  /** CLIP_NOT_FOUND, INPUT_CORRUPT, TOOL_MISSING or ABORTED on failure. */
+  /** CLIP_NOT_FOUND, CLIP_NO_VIDEO, INPUT_CORRUPT, TOOL_MISSING or ABORTED on failure. */
   probe(req: { path: string; signal?: AbortSignal }): Promise<Result<ProbeFacts, EngineError>>;
 }
 
