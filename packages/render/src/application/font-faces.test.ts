@@ -1,34 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { engineError, err, ok } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
+import { libraryFamily, SHA } from '../../test/fixtures/font-index.js';
 import type { FontLibraryIndex } from '../domain/font-library-index.js';
 import type { FontProvider } from '../ports/font-provider.port.js';
-import { loadFontFaces, styleFaces } from './font-faces.js';
+import { loadFontFaces, requireInstalled, styleFaces } from './font-faces.js';
 import { createFontLookup } from './font-lookup.js';
 
-const SHA = 'a'.repeat(64);
 const bytesOf = (file: string) =>
   new Uint8Array(readFileSync(new URL(`../../assets/fonts/library/${file}`, import.meta.url)));
+
+const face = (weight: number, file: string) => ({
+  weight,
+  file,
+  url: `https://x.org/${file}`,
+  sha256: SHA,
+  size: 1,
+});
 
 const INDEX: FontLibraryIndex = {
   version: 1,
   families: [
+    { ...libraryFamily('Anton', [400]), faces: [face(400, 'anton/Anton-Regular.ttf')] },
     {
-      family: 'Anton',
-      category: 'display',
-      scripts: ['latin'],
-      license: 'OFL-1.1',
-      faces: [{ weight: 400, file: 'anton/Anton-Regular.ttf', sha256: SHA }],
-    },
-    {
-      family: 'Inter',
-      category: 'sans',
-      scripts: ['latin'],
-      license: 'OFL-1.1',
-      faces: [
-        { weight: 400, file: 'inter/Inter-Regular.ttf', sha256: SHA },
-        { weight: 800, file: 'inter/Inter-ExtraBold.ttf', sha256: SHA },
-      ],
+      ...libraryFamily('Inter', [400, 800]),
+      faces: [face(400, 'inter/Inter-Regular.ttf'), face(800, 'inter/Inter-ExtraBold.ttf')],
     },
   ],
 };
@@ -44,6 +40,7 @@ function provider(overrides: Partial<FontProvider> = {}): FontProvider & { reads
       reads.push(file);
       return Promise.resolve(ok(bytesOf(file)));
     },
+    hasLibraryFont: () => Promise.resolve(true),
     ...overrides,
   };
 }
@@ -73,7 +70,26 @@ describe('loadFontFaces', () => {
       'Anton 400',
     ]);
     expect(fonts.reads).toEqual(['anton/Anton-Regular.ttf']);
-    expect(loaded.value.families[0]).toEqual({ family: 'Inter', weights: [400], source: 'style' });
+    expect(loaded.value.families[0]).toEqual({
+      family: 'Inter',
+      weights: [400],
+      source: 'style',
+      installed: true,
+    });
+  });
+
+  it('registers only installed library families; the others are listed as not installed', async () => {
+    const fonts = provider({
+      hasLibraryFont: (f) => Promise.resolve(!f.file.startsWith('anton/')),
+    });
+    const loaded = await loadFontFaces(fonts, new Map());
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    expect(fonts.reads).toEqual(['inter/Inter-Regular.ttf', 'inter/Inter-ExtraBold.ttf']);
+    const anton = loaded.value.families.find((f) => f.family === 'Anton');
+    expect(anton).toMatchObject({ installed: false, assetId: 'font:anton' });
+    expect(requireInstalled(loaded.value.families, ['Inter', 'Unknown Family']).ok).toBe(true);
+    const needed = requireInstalled(loaded.value.families, ['anton']);
+    expect(!needed.ok && needed.error.code).toBe('ASSET_NOT_INSTALLED');
   });
 
   it('returns FONT_MISSING when a library file is gone', async () => {
@@ -107,5 +123,13 @@ describe('createFontLookup', () => {
     const plain = await lookup.resolve({ family: 'inter', weight: 700 });
     expect(plain.ok && plain.value).toMatchObject({ weight: 800, source: 'library' });
     expect(fonts.reads).toEqual([]);
+  });
+
+  it('answers a family that is not downloaded with the install_assets call', async () => {
+    const lookup = createFontLookup(provider({ hasLibraryFont: () => Promise.resolve(false) }));
+    const listed = await lookup.families();
+    expect(listed.ok && listed.value.map((f) => f.installed)).toEqual([false, false]);
+    const resolved = await lookup.resolve({ family: 'Anton', weight: 400 });
+    expect(!resolved.ok && resolved.error.hint).toContain('install_assets {"ids":["font:anton"]}');
   });
 });

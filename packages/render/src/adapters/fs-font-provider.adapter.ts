@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
@@ -13,7 +13,7 @@ const BUNDLED: readonly (readonly [FontRole, string])[] = [
 ];
 
 /** src/adapters/ and dist/adapters/ both sit two levels below the package root. */
-const DEFAULT_FONTS_DIR = fileURLToPath(new URL('../../assets/fonts/', import.meta.url));
+export const DEFAULT_FONTS_DIR = fileURLToPath(new URL('../../assets/fonts/', import.meta.url));
 
 const FONT_FILE = /^\.(ttf|otf)$/i;
 /** The font library (OFL / Apache-2.0; see SOURCES.md): `library/index.json` and its files. */
@@ -51,19 +51,48 @@ async function readIndex(dir: string) {
   }
 }
 
-async function readLibraryFont(dir: string, file: string) {
-  const path = join(dir, LIBRARY, file);
-  try {
-    return ok(new Uint8Array(await readFile(path)));
-  } catch {
-    return err(
-      engineError('FONT_MISSING', `The library font ${file} is missing from ${dir}.`, REINSTALL),
-    );
-  }
+/** The bundled library first, then the downloaded fonts folder. */
+function libraryDirs(fontsDir: string, installedDir: string | undefined): string[] {
+  const bundled = join(fontsDir, LIBRARY);
+  return installedDir === undefined ? [bundled] : [bundled, installedDir];
 }
 
-export function createFsFontProvider(deps: { stylesDir: string; fontsDir?: string }): FontProvider {
+async function readLibraryFont(dirs: readonly string[], file: string) {
+  for (const dir of dirs) {
+    const bytes = await readFile(join(dir, file)).catch(() => undefined);
+    if (bytes !== undefined) return ok(new Uint8Array(bytes));
+  }
+  return err(
+    engineError(
+      'FONT_MISSING',
+      `The library font ${file} is missing from ${dirs.join(' and ')}.`,
+      'Install its family again with install_assets (bundled families: reinstall Reelsmith).',
+    ),
+  );
+}
+
+async function hasLibraryFont(dirs: readonly string[], face: { file: string; size: number }) {
+  for (const dir of dirs) {
+    const info = await stat(join(dir, face.file)).catch(() => undefined);
+    if (info?.size === face.size) return true;
+  }
+  return false;
+}
+
+export interface FsFontProviderDeps {
+  readonly stylesDir: string;
+  /** Bundled fonts; defaults to this package's assets/fonts. */
+  readonly fontsDir?: string;
+  /**
+   * Where library families downloaded on demand live (the asset store's `fonts` folder, files
+   * at their index paths). Left out, only the bundled families are installed.
+   */
+  readonly installedFontsDir?: string;
+}
+
+export function createFsFontProvider(deps: FsFontProviderDeps): FontProvider {
   const fontsDir = deps.fontsDir ?? DEFAULT_FONTS_DIR;
+  const dirs = libraryDirs(fontsDir, deps.installedFontsDir);
   return {
     async bundled(): Promise<Result<readonly BundledFont[], EngineError>> {
       const fonts: BundledFont[] = [];
@@ -76,6 +105,7 @@ export function createFsFontProvider(deps: { stylesDir: string; fontsDir?: strin
     },
     styleFonts: (styleId) => readStyleFonts(join(deps.stylesDir, styleId, 'fonts')),
     libraryIndex: () => readIndex(fontsDir),
-    libraryFont: (file) => readLibraryFont(fontsDir, file),
+    libraryFont: (file) => readLibraryFont(dirs, file),
+    hasLibraryFont: (face) => hasLibraryFont(dirs, face),
   };
 }

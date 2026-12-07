@@ -21,8 +21,16 @@ These three are about 2.9 MB.
 
 ## Font library (`library/`)
 
-36 families, 80 static faces: 13.4 MiB on disk, about 6.4 MiB compressed in the repository.
-Downloaded on 2026-12-07. `library/index.json` maps each family's real name to its weights and
+36 families, 80 static faces (13.4 MiB in all). Downloaded on 2026-12-07.
+
+**Bundled vs on demand (P2-15).** Only five families ship in `library/` (`"bundled": true` in
+the index, 12 faces, about 3.1 MiB): Inter (data visuals' default) and the caption workhorses
+Montserrat, Poppins, Bebas Neue and Anton. Every other family is listed in the index with its
+pinned upstream URL, size and sha256 from the table below, and is downloaded on the user's own
+computer only when asked for (`install_assets {"ids":["font:<folder>"]}` over MCP), straight
+from that URL into the asset store's `fonts/` folder, checked by sha256. Nothing is
+redistributed from a Reelsmith server. A family that is not installed is never drawn in a
+fallback font; asking for it gives `ASSET_NOT_INSTALLED` with the install call. `library/index.json` maps each family's real name to its weights and
 files (checked by `FontLibraryIndexSchema`, sha256 included); each family folder keeps its own
 licence file. Every family is SIL OFL 1.1 except Roboto, Luckiest Guy and Permanent Marker
 (Apache-2.0); each licence was checked in the family's google/fonts `METADATA.pb` and in the

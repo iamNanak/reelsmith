@@ -24,7 +24,7 @@ import type { TextFitRule } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
-import { loadFontFaces, styleFaces } from './font-faces.js';
+import { loadFontFaces, requireInstalled, styleFaces } from './font-faces.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
@@ -119,15 +119,25 @@ function captionFont(
   return err(engineError('FONT_MISSING', `The caption font ${look.fontFamily} could not be read.`));
 }
 
+/** Families the visuals' themes name; each must be installed before anything is drawn. */
+function themeFamilies(scene: RenderScene): string[] {
+  const themes = (scene.visuals?.scheduled ?? []).map((visual) => visual.theme.fonts);
+  return themes.flatMap((fonts) =>
+    [fonts?.display?.family, fonts?.body?.family].filter((f): f is string => f !== undefined),
+  );
+}
+
 /** P2-9's named faces (style then library), and the caption face looked up among them. */
 async function namedFonts(
   deps: RenderDeps,
   files: FontFiles,
-  look: CaptionLook,
+  scene: RenderScene,
 ): Promise<Result<Pick<PainterOptions, 'faces' | 'captionFont'>, EngineError>> {
   const named = await loadFontFaces(deps.fonts, files.style);
   if (!named.ok) return named;
-  const caption = captionFont(files, look);
+  const installed = requireInstalled(named.value.families, themeFamilies(scene));
+  if (!installed.ok) return installed;
+  const caption = captionFont(files, scene.look);
   if (!caption.ok) return caption;
   const faces = named.value.faces;
   return ok(caption.value === undefined ? { faces } : { faces, captionFont: caption.value });
@@ -142,7 +152,7 @@ async function draw(
   const bundled = await deps.fonts.bundled();
   if (!bundled.ok) return bundled;
   const files = { bundled: bundled.value, style: await deps.fonts.styleFonts(req.plan.style.id) };
-  const named = await namedFonts(deps, files, scene.look);
+  const named = await namedFonts(deps, files, scene);
   if (!named.ok) return named;
   const painter = await deps.createPainter({
     fonts: bundled.value,

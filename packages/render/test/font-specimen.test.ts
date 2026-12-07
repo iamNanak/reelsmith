@@ -29,15 +29,23 @@ interface Face {
 
 function faces(): Face[] {
   const index = JSON.parse(readFileSync(INDEX, 'utf8')) as {
-    families: { family: string; scripts: string[]; faces: { weight: number }[] }[];
+    families: {
+      family: string;
+      bundled: boolean;
+      scripts: string[];
+      faces: { weight: number }[];
+    }[];
   };
-  return index.families.flatMap((f) =>
-    f.faces.map((face) => ({
-      family: f.family,
-      weight: face.weight,
-      devanagari: f.scripts.includes('devanagari'),
-    })),
-  );
+  // Only bundled families are on disk here; the others download on demand.
+  return index.families
+    .filter((f) => f.bundled)
+    .flatMap((f) =>
+      f.faces.map((face) => ({
+        family: f.family,
+        weight: face.weight,
+        devanagari: f.scripts.includes('devanagari'),
+      })),
+    );
 }
 
 function text(value: string, at: { x: number; y: number }, font: Omit<Face, 'devanagari'>) {

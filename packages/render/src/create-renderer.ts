@@ -18,6 +18,8 @@ export interface RendererDeps {
   readonly stylesDir: string;
   /** Bundled fonts; defaults to this package's assets/fonts. */
   readonly fontsDir?: string;
+  /** Library families downloaded on demand (the asset store's `fonts` folder). */
+  readonly installedFontsDir?: string;
   /** @reelsmith/viz's frame function; without it plan.visuals are skipped with a warning. */
   readonly visualFrames?: VisualFrameFn;
   /** Images that display lists refer to; none by default. */

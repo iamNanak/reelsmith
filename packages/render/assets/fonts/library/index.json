@@ -6,11 +6,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": true,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/anton",
+      "licenseFile": {
+        "file": "anton/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/anton/OFL.txt",
+        "sha256": "ee67e6ee22790b7929f1a3769ca2801d565c64b5a9096942c1adf5596de9c9e4",
+        "size": 4484
+      },
       "faces": [
         {
           "weight": 400,
           "file": "anton/Anton-Regular.ttf",
-          "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/anton/Anton-Regular.ttf",
+          "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab",
+          "size": 170812
         }
       ]
     },
@@ -19,11 +29,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/archivoblack",
+      "licenseFile": {
+        "file": "archivo-black/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/archivoblack/OFL.txt",
+        "sha256": "3173acd82f8c6159b5b1037b539fcbd4edff68e65c2ea8b9412b5a5ca97b08ff",
+        "size": 4492
+      },
       "faces": [
         {
           "weight": 400,
           "file": "archivo-black/ArchivoBlack-Regular.ttf",
-          "sha256": "dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/archivoblack/ArchivoBlack-Regular.ttf",
+          "sha256": "dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180",
+          "size": 90988
         }
       ]
     },
@@ -32,16 +52,28 @@
       "category": "sans",
       "scripts": ["latin", "devanagari"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/ee334a51f96dcc7525fc9c0217f66309c4165ad1/ofl/baloo2",
+      "licenseFile": {
+        "file": "baloo-2/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ee334a51f96dcc7525fc9c0217f66309c4165ad1/ofl/baloo2/OFL.txt",
+        "sha256": "5fb0694694dc307d1eb0121689395e634b6329ff545acc53f55ad66a716b3cf1",
+        "size": 4346
+      },
       "faces": [
         {
           "weight": 400,
           "file": "baloo-2/Baloo2-Regular.ttf",
-          "sha256": "f624cbdca1a4311640f18e3d14e88d832cc8474b5f145a58fe3aeebb3f093e69"
+          "url": "https://raw.githubusercontent.com/google/fonts/ee334a51f96dcc7525fc9c0217f66309c4165ad1/ofl/baloo2/Baloo2-Regular.ttf",
+          "sha256": "f624cbdca1a4311640f18e3d14e88d832cc8474b5f145a58fe3aeebb3f093e69",
+          "size": 661704
         },
         {
           "weight": 800,
           "file": "baloo-2/Baloo2-ExtraBold.ttf",
-          "sha256": "9ec84c7892dbebffea1f57daa0ff619d8cdaf39888290470a0522341dfb012d8"
+          "url": "https://raw.githubusercontent.com/google/fonts/ee334a51f96dcc7525fc9c0217f66309c4165ad1/ofl/baloo2/Baloo2-ExtraBold.ttf",
+          "sha256": "9ec84c7892dbebffea1f57daa0ff619d8cdaf39888290470a0522341dfb012d8",
+          "size": 705952
         }
       ]
     },
@@ -50,11 +82,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bangers",
+      "licenseFile": {
+        "file": "bangers/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bangers/OFL.txt",
+        "sha256": "630dd5a307c0657b094d324e069b390edf90182fe5003639e06c02a0e5769af7",
+        "size": 4479
+      },
       "faces": [
         {
           "weight": 400,
           "file": "bangers/Bangers-Regular.ttf",
-          "sha256": "4160a7311de9342674cce9160cde9fcbb30f48190397d86ff1b70b455af65824"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bangers/Bangers-Regular.ttf",
+          "sha256": "4160a7311de9342674cce9160cde9fcbb30f48190397d86ff1b70b455af65824",
+          "size": 93148
         }
       ]
     },
@@ -63,21 +105,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/barlow",
+      "licenseFile": {
+        "file": "barlow/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/barlow/OFL.txt",
+        "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+        "size": 4377
+      },
       "faces": [
         {
           "weight": 400,
           "file": "barlow/Barlow-Regular.ttf",
-          "sha256": "95aa02c7c43096e0dd44d787ba6216864a67157e402adab59b35572e0c1577ea"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/barlow/Barlow-Regular.ttf",
+          "sha256": "95aa02c7c43096e0dd44d787ba6216864a67157e402adab59b35572e0c1577ea",
+          "size": 104068
         },
         {
           "weight": 700,
           "file": "barlow/Barlow-Bold.ttf",
-          "sha256": "84e6a4d61e7c3e21f3c50ea6a4f7e5303a3467864c038be6ea3759bab8d547f9"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/barlow/Barlow-Bold.ttf",
+          "sha256": "84e6a4d61e7c3e21f3c50ea6a4f7e5303a3467864c038be6ea3759bab8d547f9",
+          "size": 108220
         },
         {
           "weight": 900,
           "file": "barlow/Barlow-Black.ttf",
-          "sha256": "fc4f74e8475b181003f7597450c62d630622b417e367a6842972b286c49f9440"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/barlow/Barlow-Black.ttf",
+          "sha256": "fc4f74e8475b181003f7597450c62d630622b417e367a6842972b286c49f9440",
+          "size": 111116
         }
       ]
     },
@@ -86,11 +142,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": true,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bebasneue",
+      "licenseFile": {
+        "file": "bebas-neue/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bebasneue/OFL.txt",
+        "sha256": "72082f6cb4d04be2ecf7cc7d9e1e7d73787f0af8a5a278a47cade70c16b78341",
+        "size": 4337
+      },
       "faces": [
         {
           "weight": 400,
           "file": "bebas-neue/BebasNeue-Regular.ttf",
-          "sha256": "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bebasneue/BebasNeue-Regular.ttf",
+          "sha256": "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73",
+          "size": 61400
         }
       ]
     },
@@ -99,16 +165,28 @@
       "category": "hand",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/googlefonts/caveat",
+      "licenseFile": {
+        "file": "caveat/OFL.txt",
+        "url": "https://raw.githubusercontent.com/googlefonts/caveat/fc2a58c4d2ec864d8a2ab7e434f427b01dbe89e5/OFL.txt",
+        "sha256": "1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b",
+        "size": 4385
+      },
       "faces": [
         {
           "weight": 400,
           "file": "caveat/Caveat-Regular.ttf",
-          "sha256": "7af58d70e539c9195cc328617a68c9961ed804a4404b0b818989ba7c013e8776"
+          "url": "https://raw.githubusercontent.com/googlefonts/caveat/fc2a58c4d2ec864d8a2ab7e434f427b01dbe89e5/fonts/ttf/Caveat-Regular.ttf",
+          "sha256": "7af58d70e539c9195cc328617a68c9961ed804a4404b0b818989ba7c013e8776",
+          "size": 297900
         },
         {
           "weight": 700,
           "file": "caveat/Caveat-Bold.ttf",
-          "sha256": "29e5cf4177d79af56c256c24f687fd6a74c3d04c3c4660ccca87b0a6d1fa3452"
+          "url": "https://raw.githubusercontent.com/googlefonts/caveat/fc2a58c4d2ec864d8a2ab7e434f427b01dbe89e5/fonts/ttf/Caveat-Bold.ttf",
+          "sha256": "29e5cf4177d79af56c256c24f687fd6a74c3d04c3c4660ccca87b0a6d1fa3452",
+          "size": 303088
         }
       ]
     },
@@ -117,21 +195,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/googlefonts/dm-fonts",
+      "licenseFile": {
+        "file": "dm-sans/OFL.txt",
+        "url": "https://raw.githubusercontent.com/googlefonts/dm-fonts/4412393b7d2de9fe7a92064c2dce9b5af5d7fd26/Sans/OFL.txt",
+        "sha256": "9af36190332437f5ecd09974de43c1f7c77a310a996cdd8ceb25628b458840e1",
+        "size": 4482
+      },
       "faces": [
         {
           "weight": 400,
           "file": "dm-sans/DMSans-Regular.ttf",
-          "sha256": "a95a338942aa357145427be7c963ff691f9fe859c3512d9c0483e1914d57a208"
+          "url": "https://raw.githubusercontent.com/googlefonts/dm-fonts/4412393b7d2de9fe7a92064c2dce9b5af5d7fd26/Sans/fonts/ttf/DMSans-Regular.ttf",
+          "sha256": "a95a338942aa357145427be7c963ff691f9fe859c3512d9c0483e1914d57a208",
+          "size": 78256
         },
         {
           "weight": 700,
           "file": "dm-sans/DMSans-Bold.ttf",
-          "sha256": "6a6924b35d757e32b21d611733d5b9a7bb6234b07b75334b0e2d2359985b26ee"
+          "url": "https://raw.githubusercontent.com/googlefonts/dm-fonts/4412393b7d2de9fe7a92064c2dce9b5af5d7fd26/Sans/fonts/ttf/DMSans-Bold.ttf",
+          "sha256": "6a6924b35d757e32b21d611733d5b9a7bb6234b07b75334b0e2d2359985b26ee",
+          "size": 78356
         },
         {
           "weight": 900,
           "file": "dm-sans/DMSans-Black.ttf",
-          "sha256": "20193c838c797fd57e30364b99bac0e67fc10c3dac7675f9fb20b4fecf344527"
+          "url": "https://raw.githubusercontent.com/googlefonts/dm-fonts/4412393b7d2de9fe7a92064c2dce9b5af5d7fd26/Sans/fonts/ttf/DMSans-Black.ttf",
+          "sha256": "20193c838c797fd57e30364b99bac0e67fc10c3dac7675f9fb20b4fecf344527",
+          "size": 78884
         }
       ]
     },
@@ -140,11 +232,21 @@
       "category": "serif",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/dmserifdisplay",
+      "licenseFile": {
+        "file": "dm-serif-display/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/dmserifdisplay/OFL.txt",
+        "sha256": "a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231",
+        "size": 4605
+      },
       "faces": [
         {
           "weight": 400,
           "file": "dm-serif-display/DMSerifDisplay-Regular.ttf",
-          "sha256": "8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf",
+          "sha256": "8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616",
+          "size": 76580
         }
       ]
     },
@@ -153,11 +255,21 @@
       "category": "serif",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/instrumentserif",
+      "licenseFile": {
+        "file": "instrument-serif/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/instrumentserif/OFL.txt",
+        "sha256": "129ed7618959716959f2941fdd5b49e0ad6e6c1d78726761786a00253d865521",
+        "size": 4405
+      },
       "faces": [
         {
           "weight": 400,
           "file": "instrument-serif/InstrumentSerif-Regular.ttf",
-          "sha256": "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/instrumentserif/InstrumentSerif-Regular.ttf",
+          "sha256": "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88",
+          "size": 70012
         }
       ]
     },
@@ -166,26 +278,67 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": true,
+      "sourcePage": "https://github.com/rsms/inter",
+      "licenseFile": {
+        "file": "inter/LICENSE.txt",
+        "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+        "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+        "size": 4380,
+        "archive": {
+          "entry": "LICENSE.txt",
+          "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+          "size": 33707794
+        }
+      },
       "faces": [
         {
           "weight": 400,
           "file": "inter/Inter-Regular.ttf",
-          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+          "size": 411640,
+          "archive": {
+            "entry": "extras/ttf/Inter-Regular.ttf",
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "size": 33707794
+          }
         },
         {
           "weight": 600,
           "file": "inter/Inter-SemiBold.ttf",
-          "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3",
+          "size": 419744,
+          "archive": {
+            "entry": "extras/ttf/Inter-SemiBold.ttf",
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "size": 33707794
+          }
         },
         {
           "weight": 700,
           "file": "inter/Inter-Bold.ttf",
-          "sha256": "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f"
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f",
+          "size": 420428,
+          "archive": {
+            "entry": "extras/ttf/Inter-Bold.ttf",
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "size": 33707794
+          }
         },
         {
           "weight": 800,
           "file": "inter/Inter-ExtraBold.ttf",
-          "sha256": "e6756ad5690b77606aa62249a7b420d9902d45cae4b0048a24911fd4324b0a22"
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "e6756ad5690b77606aa62249a7b420d9902d45cae4b0048a24911fd4324b0a22",
+          "size": 421796,
+          "archive": {
+            "entry": "extras/ttf/Inter-ExtraBold.ttf",
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "size": 33707794
+          }
         }
       ]
     },
@@ -194,21 +347,35 @@
       "category": "mono",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/10a708073179c32928eb894e53465fca8106772f/ofl/jetbrainsmono",
+      "licenseFile": {
+        "file": "jetbrains-mono/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/jetbrainsmono/OFL.txt",
+        "sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d",
+        "size": 4399
+      },
       "faces": [
         {
           "weight": 400,
           "file": "jetbrains-mono/JetBrainsMono-Regular.ttf",
-          "sha256": "08546b840f12407615e5bdf257bfdd2b42fc49a020ee51e4fd766ad2587f4bc5"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/jetbrainsmono/static/JetBrainsMono-Regular.ttf",
+          "sha256": "08546b840f12407615e5bdf257bfdd2b42fc49a020ee51e4fd766ad2587f4bc5",
+          "size": 164176
         },
         {
           "weight": 700,
           "file": "jetbrains-mono/JetBrainsMono-Bold.ttf",
-          "sha256": "46fe456f11a4ebb5d8a621c033227dfd72a4783958e56f004057a7a3d884948e"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/jetbrainsmono/static/JetBrainsMono-Bold.ttf",
+          "sha256": "46fe456f11a4ebb5d8a621c033227dfd72a4783958e56f004057a7a3d884948e",
+          "size": 165372
         },
         {
           "weight": 800,
           "file": "jetbrains-mono/JetBrainsMono-ExtraBold.ttf",
-          "sha256": "e66b4bfe70f0e91fa9be2ea60373c574c3d06c0c597d43a3aa065936fa5f8ca7"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/jetbrainsmono/static/JetBrainsMono-ExtraBold.ttf",
+          "sha256": "e66b4bfe70f0e91fa9be2ea60373c574c3d06c0c597d43a3aa065936fa5f8ca7",
+          "size": 168092
         }
       ]
     },
@@ -217,21 +384,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/90abd17b4f97671435798b6147b698aa9087612f/ofl/lato",
+      "licenseFile": {
+        "file": "lato/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/90abd17b4f97671435798b6147b698aa9087612f/ofl/lato/OFL.txt",
+        "sha256": "74ba064d03f1f1c4a952da936c3eb71866c34404916734de3cae73b34357e59e",
+        "size": 4407
+      },
       "faces": [
         {
           "weight": 400,
           "file": "lato/Lato-Regular.ttf",
-          "sha256": "7ae714b63c2c8b940bdd211a0cc678f01168a34eea8aa13c0df25364f29238a7"
+          "url": "https://raw.githubusercontent.com/google/fonts/90abd17b4f97671435798b6147b698aa9087612f/ofl/lato/Lato-Regular.ttf",
+          "sha256": "7ae714b63c2c8b940bdd211a0cc678f01168a34eea8aa13c0df25364f29238a7",
+          "size": 120196
         },
         {
           "weight": 700,
           "file": "lato/Lato-Bold.ttf",
-          "sha256": "14f7de6b616950395062902eb8f70f01c0a901223db5d40f2a05728ac4a830f6"
+          "url": "https://raw.githubusercontent.com/google/fonts/90abd17b4f97671435798b6147b698aa9087612f/ofl/lato/Lato-Bold.ttf",
+          "sha256": "14f7de6b616950395062902eb8f70f01c0a901223db5d40f2a05728ac4a830f6",
+          "size": 121788
         },
         {
           "weight": 900,
           "file": "lato/Lato-Black.ttf",
-          "sha256": "8b32bc539ca95dda2d2206a43234b5f3b0fe964bd25966c860bc80ec7f06d702"
+          "url": "https://raw.githubusercontent.com/google/fonts/90abd17b4f97671435798b6147b698aa9087612f/ofl/lato/Lato-Black.ttf",
+          "sha256": "8b32bc539ca95dda2d2206a43234b5f3b0fe964bd25966c860bc80ec7f06d702",
+          "size": 114588
         }
       ]
     },
@@ -240,21 +421,35 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/theleagueof/league-spartan",
+      "licenseFile": {
+        "file": "league-spartan/OFL.txt",
+        "url": "https://raw.githubusercontent.com/theleagueof/league-spartan/27341b9bf93a2c7faa140538a64ce342486c5fb5/OFL.txt",
+        "sha256": "41c9980cacc325ccd1afa6553bcae038cc6c74fa519aff60bacb99e3854292ce",
+        "size": 4402
+      },
       "faces": [
         {
           "weight": 400,
           "file": "league-spartan/LeagueSpartan-Regular.ttf",
-          "sha256": "f0d22ae34443b2fd9437f528ac52718b0e9b2569f866c6f43ee89122a3b01d6a"
+          "url": "https://raw.githubusercontent.com/theleagueof/league-spartan/27341b9bf93a2c7faa140538a64ce342486c5fb5/fonts/ttf/LeagueSpartan-Regular.ttf",
+          "sha256": "f0d22ae34443b2fd9437f528ac52718b0e9b2569f866c6f43ee89122a3b01d6a",
+          "size": 77976
         },
         {
           "weight": 700,
           "file": "league-spartan/LeagueSpartan-Bold.ttf",
-          "sha256": "28a76032877053bc2a01b9ec15ad2a9c912491ca74e1343aa0ee3297a1dfa230"
+          "url": "https://raw.githubusercontent.com/theleagueof/league-spartan/27341b9bf93a2c7faa140538a64ce342486c5fb5/fonts/ttf/LeagueSpartan-Bold.ttf",
+          "sha256": "28a76032877053bc2a01b9ec15ad2a9c912491ca74e1343aa0ee3297a1dfa230",
+          "size": 78836
         },
         {
           "weight": 900,
           "file": "league-spartan/LeagueSpartan-Black.ttf",
-          "sha256": "e97f12c9f592cd26e7d5094e2ebea914f85c64919872657d935bb2e5e5240bd7"
+          "url": "https://raw.githubusercontent.com/theleagueof/league-spartan/27341b9bf93a2c7faa140538a64ce342486c5fb5/fonts/ttf/LeagueSpartan-Black.ttf",
+          "sha256": "e97f12c9f592cd26e7d5094e2ebea914f85c64919872657d935bb2e5e5240bd7",
+          "size": 79068
         }
       ]
     },
@@ -263,11 +458,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/lilitaone",
+      "licenseFile": {
+        "file": "lilita-one/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/lilitaone/OFL.txt",
+        "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
+        "size": 4392
+      },
       "faces": [
         {
           "weight": 400,
           "file": "lilita-one/LilitaOne-Regular.ttf",
-          "sha256": "f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/lilitaone/LilitaOne-Regular.ttf",
+          "sha256": "f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59",
+          "size": 28092
         }
       ]
     },
@@ -276,16 +481,28 @@
       "category": "serif",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/cyrealtype/Lora-Cyrillic",
+      "licenseFile": {
+        "file": "lora/OFL.txt",
+        "url": "https://raw.githubusercontent.com/cyrealtype/Lora-Cyrillic/2d53b449b60e185b39f671b44fded83e0910ad30/OFL.txt",
+        "sha256": "1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716",
+        "size": 4423
+      },
       "faces": [
         {
           "weight": 400,
           "file": "lora/Lora-Regular.ttf",
-          "sha256": "c72a925082ba55885e7b4ead25d34a3c91fa44edda72a16a3a2983fc7fa7cef3"
+          "url": "https://raw.githubusercontent.com/cyrealtype/Lora-Cyrillic/2d53b449b60e185b39f671b44fded83e0910ad30/fonts/ttf/Lora-Regular.ttf",
+          "sha256": "c72a925082ba55885e7b4ead25d34a3c91fa44edda72a16a3a2983fc7fa7cef3",
+          "size": 198380
         },
         {
           "weight": 700,
           "file": "lora/Lora-Bold.ttf",
-          "sha256": "32baf740eac1bf3f257904a6cf89e4e067ca1566b375bf22f743a26fc88b3791"
+          "url": "https://raw.githubusercontent.com/cyrealtype/Lora-Cyrillic/2d53b449b60e185b39f671b44fded83e0910ad30/fonts/ttf/Lora-Bold.ttf",
+          "sha256": "32baf740eac1bf3f257904a6cf89e4e067ca1566b375bf22f743a26fc88b3791",
+          "size": 218640
         }
       ]
     },
@@ -294,11 +511,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "Apache-2.0",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/apache/luckiestguy",
+      "licenseFile": {
+        "file": "luckiest-guy/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/apache/luckiestguy/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "size": 11358
+      },
       "faces": [
         {
           "weight": 400,
           "file": "luckiest-guy/LuckiestGuy-Regular.ttf",
-          "sha256": "cfbdd68a039f92df51cf3721506af6242e64594c6325fe0bedbeff3fe385d980"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/apache/luckiestguy/LuckiestGuy-Regular.ttf",
+          "sha256": "cfbdd68a039f92df51cf3721506af6242e64594c6325fe0bedbeff3fe385d980",
+          "size": 73320
         }
       ]
     },
@@ -307,21 +534,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/10a708073179c32928eb894e53465fca8106772f/ofl/manrope",
+      "licenseFile": {
+        "file": "manrope/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/manrope/OFL.txt",
+        "sha256": "538144f4fe6c0271ebd9fe895ccddd4ce52b838f7ad288b0366590a1bb22940d",
+        "size": 4384
+      },
       "faces": [
         {
           "weight": 400,
           "file": "manrope/Manrope-Regular.ttf",
-          "sha256": "206009e750e0d10868e30bee5ac8efade265600fa30a859bdfc69836cab0253b"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/manrope/static/Manrope-Regular.ttf",
+          "sha256": "206009e750e0d10868e30bee5ac8efade265600fa30a859bdfc69836cab0253b",
+          "size": 137148
         },
         {
           "weight": 700,
           "file": "manrope/Manrope-Bold.ttf",
-          "sha256": "30b8080a7e723b37fac3a0f15fb61148b6dacd904aeac9ce85c4913f349ec4c1"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/manrope/static/Manrope-Bold.ttf",
+          "sha256": "30b8080a7e723b37fac3a0f15fb61148b6dacd904aeac9ce85c4913f349ec4c1",
+          "size": 139100
         },
         {
           "weight": 800,
           "file": "manrope/Manrope-ExtraBold.ttf",
-          "sha256": "82bf5a0a29936bff5e538b0c288ce2511e89661676d350b60e24ef1db87c90c3"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/manrope/static/Manrope-ExtraBold.ttf",
+          "sha256": "82bf5a0a29936bff5e538b0c288ce2511e89661676d350b60e24ef1db87c90c3",
+          "size": 139060
         }
       ]
     },
@@ -330,21 +571,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": true,
+      "sourcePage": "https://github.com/google/fonts/tree/160c7fe82ecb74b108d886ed8d27762f6e346163/ofl/montserrat",
+      "licenseFile": {
+        "file": "montserrat/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/160c7fe82ecb74b108d886ed8d27762f6e346163/ofl/montserrat/OFL.txt",
+        "sha256": "41f82bb4d24b304f30f7136bc47abdd083782e4265c984160f5649d1e78ea49c",
+        "size": 4392
+      },
       "faces": [
         {
           "weight": 400,
           "file": "montserrat/Montserrat-Regular.ttf",
-          "sha256": "81ebc3916b524007b756d91d9df13c7673ec401161f2cad161662d08dcf1cc72"
+          "url": "https://raw.githubusercontent.com/google/fonts/160c7fe82ecb74b108d886ed8d27762f6e346163/ofl/montserrat/Montserrat-Regular.ttf",
+          "sha256": "81ebc3916b524007b756d91d9df13c7673ec401161f2cad161662d08dcf1cc72",
+          "size": 263192
         },
         {
           "weight": 700,
           "file": "montserrat/Montserrat-Bold.ttf",
-          "sha256": "c4c8cb572a5a2c43d78b3701f4b2349684e6ca4d1557e469af6065b1e099c26c"
+          "url": "https://raw.githubusercontent.com/google/fonts/160c7fe82ecb74b108d886ed8d27762f6e346163/ofl/montserrat/Montserrat-Bold.ttf",
+          "sha256": "c4c8cb572a5a2c43d78b3701f4b2349684e6ca4d1557e469af6065b1e099c26c",
+          "size": 261588
         },
         {
           "weight": 900,
           "file": "montserrat/Montserrat-Black.ttf",
-          "sha256": "da0b09317f1ceffb9767876579b15dc4dc9f75784e678404aa80632b6771207d"
+          "url": "https://raw.githubusercontent.com/google/fonts/160c7fe82ecb74b108d886ed8d27762f6e346163/ofl/montserrat/Montserrat-Black.ttf",
+          "sha256": "da0b09317f1ceffb9767876579b15dc4dc9f75784e678404aa80632b6771207d",
+          "size": 275192
         }
       ]
     },
@@ -353,16 +608,28 @@
       "category": "sans",
       "scripts": ["latin", "devanagari"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/mukta",
+      "licenseFile": {
+        "file": "mukta/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/mukta/OFL.txt",
+        "sha256": "2ee5e8e47cd7d08f60bb9555f72b25912c9e81b13f5bc9a0551ddf943da6ca98",
+        "size": 4367
+      },
       "faces": [
         {
           "weight": 400,
           "file": "mukta/Mukta-Regular.ttf",
-          "sha256": "2958e4af564507df2a856164df6f9978dacb03f999a4f34a0c269dc8a4de9688"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/mukta/Mukta-Regular.ttf",
+          "sha256": "2958e4af564507df2a856164df6f9978dacb03f999a4f34a0c269dc8a4de9688",
+          "size": 432248
         },
         {
           "weight": 800,
           "file": "mukta/Mukta-ExtraBold.ttf",
-          "sha256": "328eeebffe06fac60d60b46fe60c3995a908d2347e9c285f1eef1a0c9d73e004"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/mukta/Mukta-ExtraBold.ttf",
+          "sha256": "328eeebffe06fac60d60b46fe60c3995a908d2347e9c285f1eef1a0c9d73e004",
+          "size": 423168
         }
       ]
     },
@@ -371,21 +638,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito",
+      "licenseFile": {
+        "file": "nunito/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito/OFL.txt",
+        "sha256": "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65",
+        "size": 4385
+      },
       "faces": [
         {
           "weight": 400,
           "file": "nunito/Nunito-Regular.ttf",
-          "sha256": "880ead818af373b0da8c2a3e493f7d0a9c1db149a67a867b04f0952c475d667a"
+          "url": "https://raw.githubusercontent.com/google/fonts/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito/Nunito-Regular.ttf",
+          "sha256": "880ead818af373b0da8c2a3e493f7d0a9c1db149a67a867b04f0952c475d667a",
+          "size": 154312
         },
         {
           "weight": 700,
           "file": "nunito/Nunito-Bold.ttf",
-          "sha256": "f922b74ed5cca7c8675d352fd5ed197e0f38b3ac4a427c15b7a3db039dc6294c"
+          "url": "https://raw.githubusercontent.com/google/fonts/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito/Nunito-Bold.ttf",
+          "sha256": "f922b74ed5cca7c8675d352fd5ed197e0f38b3ac4a427c15b7a3db039dc6294c",
+          "size": 154140
         },
         {
           "weight": 900,
           "file": "nunito/Nunito-Black.ttf",
-          "sha256": "d6667951b63587cd9374c5f7c02d2d0200704329d0f50ff1fac44e949fd2c7c0"
+          "url": "https://raw.githubusercontent.com/google/fonts/57661967c8617c151bfbb804945cf64b21d5dad6/ofl/nunito/Nunito-Black.ttf",
+          "sha256": "d6667951b63587cd9374c5f7c02d2d0200704329d0f50ff1fac44e949fd2c7c0",
+          "size": 157108
         }
       ]
     },
@@ -394,21 +675,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/googlefonts/opensans",
+      "licenseFile": {
+        "file": "open-sans/OFL.txt",
+        "url": "https://raw.githubusercontent.com/googlefonts/opensans/6cbc400d4855abee59d85c4ed871d510399bce7b/OFL.txt",
+        "sha256": "01cd5ffb3a528c219a86e49a814c6c53bd8a69b9a3c305dd237074ba1c811af7",
+        "size": 4216
+      },
       "faces": [
         {
           "weight": 400,
           "file": "open-sans/OpenSans-Regular.ttf",
-          "sha256": "c53aceea2dcf5b4098099c0c4d0a061d17e178a049317b42a422b1a9f7f8eb59"
+          "url": "https://raw.githubusercontent.com/googlefonts/opensans/6cbc400d4855abee59d85c4ed871d510399bce7b/fonts/ttf/OpenSans-Regular.ttf",
+          "sha256": "c53aceea2dcf5b4098099c0c4d0a061d17e178a049317b42a422b1a9f7f8eb59",
+          "size": 147528
         },
         {
           "weight": 700,
           "file": "open-sans/OpenSans-Bold.ttf",
-          "sha256": "27da758f4dcac9a65abe914c13b463b42982b9909bc65713424099f4810bd1e6"
+          "url": "https://raw.githubusercontent.com/googlefonts/opensans/6cbc400d4855abee59d85c4ed871d510399bce7b/fonts/ttf/OpenSans-Bold.ttf",
+          "sha256": "27da758f4dcac9a65abe914c13b463b42982b9909bc65713424099f4810bd1e6",
+          "size": 147264
         },
         {
           "weight": 800,
           "file": "open-sans/OpenSans-ExtraBold.ttf",
-          "sha256": "22c3e66c8a0ae60bf10ee636bb8a54d61ff77c956f5c4ebe3058b793e56ee727"
+          "url": "https://raw.githubusercontent.com/googlefonts/opensans/6cbc400d4855abee59d85c4ed871d510399bce7b/fonts/ttf/OpenSans-ExtraBold.ttf",
+          "sha256": "22c3e66c8a0ae60bf10ee636bb8a54d61ff77c956f5c4ebe3058b793e56ee727",
+          "size": 151700
         }
       ]
     },
@@ -417,16 +712,28 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/googlefonts/OswaldFont",
+      "licenseFile": {
+        "file": "oswald/OFL.txt",
+        "url": "https://raw.githubusercontent.com/googlefonts/OswaldFont/89795261ac9eeb9aa8cd99f43982c4e4b0e53261/OFL.txt",
+        "sha256": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652",
+        "size": 4483
+      },
       "faces": [
         {
           "weight": 400,
           "file": "oswald/Oswald-Regular.ttf",
-          "sha256": "0d9980da817ee71ad9c34bb46950fcf15dd53e928031f39d2e11ae19178ab826"
+          "url": "https://raw.githubusercontent.com/googlefonts/OswaldFont/89795261ac9eeb9aa8cd99f43982c4e4b0e53261/fonts/ttf/Oswald-Regular.ttf",
+          "sha256": "0d9980da817ee71ad9c34bb46950fcf15dd53e928031f39d2e11ae19178ab826",
+          "size": 105572
         },
         {
           "weight": 700,
           "file": "oswald/Oswald-Bold.ttf",
-          "sha256": "eb7d46f856dd57f18a8c03d033c57802692bf127f01dbd95ba8984338e6b5135"
+          "url": "https://raw.githubusercontent.com/googlefonts/OswaldFont/89795261ac9eeb9aa8cd99f43982c4e4b0e53261/fonts/ttf/Oswald-Bold.ttf",
+          "sha256": "eb7d46f856dd57f18a8c03d033c57802692bf127f01dbd95ba8984338e6b5135",
+          "size": 108496
         }
       ]
     },
@@ -435,21 +742,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/Outfitio/Outfit-Fonts",
+      "licenseFile": {
+        "file": "outfit/OFL.txt",
+        "url": "https://raw.githubusercontent.com/Outfitio/Outfit-Fonts/902773808eb372f70fb34e8946dd1ffe604efc79/OFL.txt",
+        "sha256": "c676351bf8576b9aba743cd5eaa8c0e7ee0d51f805d720447b4df4ddb6a2e416",
+        "size": 4389
+      },
       "faces": [
         {
           "weight": 400,
           "file": "outfit/Outfit-Regular.ttf",
-          "sha256": "3b64ac4f6ab6a8eebddd4b0bc03c811c43602e11e176382ab0ee6be615ab861b"
+          "url": "https://raw.githubusercontent.com/Outfitio/Outfit-Fonts/902773808eb372f70fb34e8946dd1ffe604efc79/fonts/ttf/Outfit-Regular.ttf",
+          "sha256": "3b64ac4f6ab6a8eebddd4b0bc03c811c43602e11e176382ab0ee6be615ab861b",
+          "size": 75132
         },
         {
           "weight": 700,
           "file": "outfit/Outfit-Bold.ttf",
-          "sha256": "f620b69582e06d7e1b3bbde74ed8c5876eadabb038390780db2a3414a1490197"
+          "url": "https://raw.githubusercontent.com/Outfitio/Outfit-Fonts/902773808eb372f70fb34e8946dd1ffe604efc79/fonts/ttf/Outfit-Bold.ttf",
+          "sha256": "f620b69582e06d7e1b3bbde74ed8c5876eadabb038390780db2a3414a1490197",
+          "size": 75992
         },
         {
           "weight": 900,
           "file": "outfit/Outfit-Black.ttf",
-          "sha256": "1c033aa4d2ed288e5a9fb6e379bbe52e2c5b8ce0fd06bcee928c14f9bccbca4c"
+          "url": "https://raw.githubusercontent.com/Outfitio/Outfit-Fonts/902773808eb372f70fb34e8946dd1ffe604efc79/fonts/ttf/Outfit-Black.ttf",
+          "sha256": "1c033aa4d2ed288e5a9fb6e379bbe52e2c5b8ce0fd06bcee928c14f9bccbca4c",
+          "size": 74712
         }
       ]
     },
@@ -458,11 +779,21 @@
       "category": "hand",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/pacifico",
+      "licenseFile": {
+        "file": "pacifico/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/pacifico/OFL.txt",
+        "sha256": "a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204",
+        "size": 4389
+      },
       "faces": [
         {
           "weight": 400,
           "file": "pacifico/Pacifico-Regular.ttf",
-          "sha256": "5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/pacifico/Pacifico-Regular.ttf",
+          "sha256": "5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701",
+          "size": 329380
         }
       ]
     },
@@ -471,11 +802,21 @@
       "category": "hand",
       "scripts": ["latin"],
       "license": "Apache-2.0",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/apache/permanentmarker",
+      "licenseFile": {
+        "file": "permanent-marker/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/apache/permanentmarker/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "size": 11358
+      },
       "faces": [
         {
           "weight": 400,
           "file": "permanent-marker/PermanentMarker-Regular.ttf",
-          "sha256": "28f82c8a7943cb8e9d599f8554da1d4fc75dbcf69b9885ad6c0611d20c6946c5"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/apache/permanentmarker/PermanentMarker-Regular.ttf",
+          "sha256": "28f82c8a7943cb8e9d599f8554da1d4fc75dbcf69b9885ad6c0611d20c6946c5",
+          "size": 74632
         }
       ]
     },
@@ -484,21 +825,35 @@
       "category": "serif",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/10a708073179c32928eb894e53465fca8106772f/ofl/playfairdisplay",
+      "licenseFile": {
+        "file": "playfair-display/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/playfairdisplay/static/OFL.txt",
+        "sha256": "f5b03ea0b27c7f5afb9702771ee57679ae8ba6b471b6ba9e62d985d3256f1929",
+        "size": 4450
+      },
       "faces": [
         {
           "weight": 400,
           "file": "playfair-display/PlayfairDisplay-Regular.ttf",
-          "sha256": "844b4c3b02e307318abb61d8ebd55bfb8e19304515075fd8af06af099480191e"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/playfairdisplay/static/PlayfairDisplay-Regular.ttf",
+          "sha256": "844b4c3b02e307318abb61d8ebd55bfb8e19304515075fd8af06af099480191e",
+          "size": 210208
         },
         {
           "weight": 700,
           "file": "playfair-display/PlayfairDisplay-Bold.ttf",
-          "sha256": "37fcc00a7503976693088bed271e64ce34fca5119181da9acf5b74bd59da8c7e"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/playfairdisplay/static/PlayfairDisplay-Bold.ttf",
+          "sha256": "37fcc00a7503976693088bed271e64ce34fca5119181da9acf5b74bd59da8c7e",
+          "size": 213592
         },
         {
           "weight": 900,
           "file": "playfair-display/PlayfairDisplay-Black.ttf",
-          "sha256": "145f22e93511706943bb9f0af3496e70ec139e89c675a9c1543301634b11262f"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/playfairdisplay/static/PlayfairDisplay-Black.ttf",
+          "sha256": "145f22e93511706943bb9f0af3496e70ec139e89c675a9c1543301634b11262f",
+          "size": 211776
         }
       ]
     },
@@ -507,21 +862,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/tokotype/PlusJakartaSans",
+      "licenseFile": {
+        "file": "plus-jakarta-sans/OFL.txt",
+        "url": "https://raw.githubusercontent.com/tokotype/PlusJakartaSans/18d1cd2f7ea10481919d2f05c1f7064b7307fc26/OFL.txt",
+        "sha256": "995c7199cab65954f545996326755daee7b63cc6b42b06c13da1f9502ab08a99",
+        "size": 4402
+      },
       "faces": [
         {
           "weight": 400,
           "file": "plus-jakarta-sans/PlusJakartaSans-Regular.ttf",
-          "sha256": "bd6276d4060e3b1ebc45047469e0bb86b08f301ba681cdf1ceb6245ea10478d2"
+          "url": "https://raw.githubusercontent.com/tokotype/PlusJakartaSans/18d1cd2f7ea10481919d2f05c1f7064b7307fc26/fonts/ttf/PlusJakartaSans-Regular.ttf",
+          "sha256": "bd6276d4060e3b1ebc45047469e0bb86b08f301ba681cdf1ceb6245ea10478d2",
+          "size": 128972
         },
         {
           "weight": 700,
           "file": "plus-jakarta-sans/PlusJakartaSans-Bold.ttf",
-          "sha256": "5f5342ef76862b5b5365d1dff1a667629dfa484e388dd602552f647219c3870f"
+          "url": "https://raw.githubusercontent.com/tokotype/PlusJakartaSans/18d1cd2f7ea10481919d2f05c1f7064b7307fc26/fonts/ttf/PlusJakartaSans-Bold.ttf",
+          "sha256": "5f5342ef76862b5b5365d1dff1a667629dfa484e388dd602552f647219c3870f",
+          "size": 128988
         },
         {
           "weight": 800,
           "file": "plus-jakarta-sans/PlusJakartaSans-ExtraBold.ttf",
-          "sha256": "7d60d21b5dec501c77437e80aabd539f1d7a7b0ac7d4ada361d4d42abc7c55ea"
+          "url": "https://raw.githubusercontent.com/tokotype/PlusJakartaSans/18d1cd2f7ea10481919d2f05c1f7064b7307fc26/fonts/ttf/PlusJakartaSans-ExtraBold.ttf",
+          "sha256": "7d60d21b5dec501c77437e80aabd539f1d7a7b0ac7d4ada361d4d42abc7c55ea",
+          "size": 128888
         }
       ]
     },
@@ -530,21 +899,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": true,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/poppins",
+      "licenseFile": {
+        "file": "poppins/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/poppins/OFL.txt",
+        "sha256": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
+        "size": 4385
+      },
       "faces": [
         {
           "weight": 400,
           "file": "poppins/Poppins-Regular.ttf",
-          "sha256": "7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/poppins/Poppins-Regular.ttf",
+          "sha256": "7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba",
+          "size": 160316
         },
         {
           "weight": 700,
           "file": "poppins/Poppins-Bold.ttf",
-          "sha256": "983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/poppins/Poppins-Bold.ttf",
+          "sha256": "983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c",
+          "size": 155996
         },
         {
           "weight": 900,
           "file": "poppins/Poppins-Black.ttf",
-          "sha256": "d82aaaf98a9283f9a8edd24e51173337d8eaf09e25cd3d98831f8ec8461748a1"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/poppins/Poppins-Black.ttf",
+          "sha256": "d82aaaf98a9283f9a8edd24e51173337d8eaf09e25cd3d98831f8ec8461748a1",
+          "size": 153440
         }
       ]
     },
@@ -553,21 +936,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/10a708073179c32928eb894e53465fca8106772f/ofl/raleway",
+      "licenseFile": {
+        "file": "raleway/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/raleway/OFL.txt",
+        "sha256": "7e946cf1171784d1015279e7dc35f827957a6b5d1f1f659ae0c98e5f5e37ed9b",
+        "size": 4497
+      },
       "faces": [
         {
           "weight": 400,
           "file": "raleway/Raleway-Regular.ttf",
-          "sha256": "cb70f8815eecd850263d54fa59286377b1d7362bec612e981155a00039d8b513"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/raleway/static/Raleway-Regular.ttf",
+          "sha256": "cb70f8815eecd850263d54fa59286377b1d7362bec612e981155a00039d8b513",
+          "size": 132000
         },
         {
           "weight": 700,
           "file": "raleway/Raleway-Bold.ttf",
-          "sha256": "6894481ab1c298e9c66f23455ecf05ccb25393d719a6b2d63428358c0409d2d0"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/raleway/static/Raleway-Bold.ttf",
+          "sha256": "6894481ab1c298e9c66f23455ecf05ccb25393d719a6b2d63428358c0409d2d0",
+          "size": 137952
         },
         {
           "weight": 900,
           "file": "raleway/Raleway-Black.ttf",
-          "sha256": "1356e51b13e4b3be6662d675fe6251d8a1ef44b375b0392e6280e54c1e31de91"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/raleway/static/Raleway-Black.ttf",
+          "sha256": "1356e51b13e4b3be6662d675fe6251d8a1ef44b375b0392e6280e54c1e31de91",
+          "size": 130312
         }
       ]
     },
@@ -576,21 +973,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "Apache-2.0",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/ff11ed915971ee26c88f442f37308142d4217979/apache/roboto",
+      "licenseFile": {
+        "file": "roboto/LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ff11ed915971ee26c88f442f37308142d4217979/apache/roboto/LICENSE.txt",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "size": 11357
+      },
       "faces": [
         {
           "weight": 400,
           "file": "roboto/Roboto-Regular.ttf",
-          "sha256": "f9ced9ac76e56da8cca1048b21e0c7da83740296a949e1997ae5db04d7b18cec"
+          "url": "https://raw.githubusercontent.com/google/fonts/ff11ed915971ee26c88f442f37308142d4217979/apache/roboto/static/Roboto-Regular.ttf",
+          "sha256": "f9ced9ac76e56da8cca1048b21e0c7da83740296a949e1997ae5db04d7b18cec",
+          "size": 146768
         },
         {
           "weight": 700,
           "file": "roboto/Roboto-Bold.ttf",
-          "sha256": "ba82c0823fde58727ac97c2c6ceec967969a1082f1417aef7d4ffa5e5caef834"
+          "url": "https://raw.githubusercontent.com/google/fonts/ff11ed915971ee26c88f442f37308142d4217979/apache/roboto/static/Roboto-Bold.ttf",
+          "sha256": "ba82c0823fde58727ac97c2c6ceec967969a1082f1417aef7d4ffa5e5caef834",
+          "size": 147472
         },
         {
           "weight": 900,
           "file": "roboto/Roboto-Black.ttf",
-          "sha256": "a8f1b3284f21873d2c8a7e05d3dfbad531de206c2b663abafdac4caec46b57fc"
+          "url": "https://raw.githubusercontent.com/google/fonts/ff11ed915971ee26c88f442f37308142d4217979/apache/roboto/static/Roboto-Black.ttf",
+          "sha256": "a8f1b3284f21873d2c8a7e05d3dfbad531de206c2b663abafdac4caec46b57fc",
+          "size": 148128
         }
       ]
     },
@@ -599,21 +1010,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/49111fa888f88cabdc3a9f11d55bb4f89ca81eca/ofl/rubik",
+      "licenseFile": {
+        "file": "rubik/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/49111fa888f88cabdc3a9f11d55bb4f89ca81eca/ofl/rubik/OFL.txt",
+        "sha256": "898a9cf80636e86d6b6009b96795fda29e431ee701c28c36f274a7e8a7d8246b",
+        "size": 4384
+      },
       "faces": [
         {
           "weight": 400,
           "file": "rubik/Rubik-Regular.ttf",
-          "sha256": "a66d53c66f8e31520c9b6212eae9e1c6bdd59e01eab2f2068ddd1f80f062c235"
+          "url": "https://raw.githubusercontent.com/google/fonts/49111fa888f88cabdc3a9f11d55bb4f89ca81eca/ofl/rubik/static/Rubik-Regular.ttf",
+          "sha256": "a66d53c66f8e31520c9b6212eae9e1c6bdd59e01eab2f2068ddd1f80f062c235",
+          "size": 127944
         },
         {
           "weight": 700,
           "file": "rubik/Rubik-Bold.ttf",
-          "sha256": "3e8cb87213b78a0143c11754ac4047f99c6d5187430bee46614b497dcbf37ea6"
+          "url": "https://raw.githubusercontent.com/google/fonts/49111fa888f88cabdc3a9f11d55bb4f89ca81eca/ofl/rubik/static/Rubik-Bold.ttf",
+          "sha256": "3e8cb87213b78a0143c11754ac4047f99c6d5187430bee46614b497dcbf37ea6",
+          "size": 128756
         },
         {
           "weight": 900,
           "file": "rubik/Rubik-Black.ttf",
-          "sha256": "81f87c2c738af16123b17e3b23d57de58fec0e90b4ed5cfd6306d027a648e858"
+          "url": "https://raw.githubusercontent.com/google/fonts/49111fa888f88cabdc3a9f11d55bb4f89ca81eca/ofl/rubik/static/Rubik-Black.ttf",
+          "sha256": "81f87c2c738af16123b17e3b23d57de58fec0e90b4ed5cfd6306d027a648e858",
+          "size": 117056
         }
       ]
     },
@@ -622,16 +1047,28 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/floriankarsten/space-grotesk",
+      "licenseFile": {
+        "file": "space-grotesk/OFL.txt",
+        "url": "https://raw.githubusercontent.com/floriankarsten/space-grotesk/03507d024a01282884232081fc6011c09ff4e849/OFL.txt",
+        "sha256": "564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72",
+        "size": 4495
+      },
       "faces": [
         {
           "weight": 400,
           "file": "space-grotesk/SpaceGrotesk-Regular.ttf",
-          "sha256": "5ede28c4425f3fe4830c8f4754b39e9a87a93d0c3baa5e0a9924532aaa8a98bd"
+          "url": "https://raw.githubusercontent.com/floriankarsten/space-grotesk/03507d024a01282884232081fc6011c09ff4e849/fonts/ttf/static/SpaceGrotesk-Regular.ttf",
+          "sha256": "5ede28c4425f3fe4830c8f4754b39e9a87a93d0c3baa5e0a9924532aaa8a98bd",
+          "size": 114428
         },
         {
           "weight": 700,
           "file": "space-grotesk/SpaceGrotesk-Bold.ttf",
-          "sha256": "7209bbb75fc0f5c546a5f5773b0db74ffc6abf04c2148c1105cace5765a96bdb"
+          "url": "https://raw.githubusercontent.com/floriankarsten/space-grotesk/03507d024a01282884232081fc6011c09ff4e849/fonts/ttf/static/SpaceGrotesk-Bold.ttf",
+          "sha256": "7209bbb75fc0f5c546a5f5773b0db74ffc6abf04c2148c1105cace5765a96bdb",
+          "size": 116056
         }
       ]
     },
@@ -640,16 +1077,28 @@
       "category": "mono",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/spacemono",
+      "licenseFile": {
+        "file": "space-mono/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/spacemono/OFL.txt",
+        "sha256": "8e4ee42b2553e1e01504e61cb0d46d148cd8c9e5eacaa3622a7df2d4f2955b9f",
+        "size": 4392
+      },
       "faces": [
         {
           "weight": 400,
           "file": "space-mono/SpaceMono-Regular.ttf",
-          "sha256": "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/spacemono/SpaceMono-Regular.ttf",
+          "sha256": "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18",
+          "size": 99356
         },
         {
           "weight": 700,
           "file": "space-mono/SpaceMono-Bold.ttf",
-          "sha256": "405e73d41afb7e5906efce206a326af5c956f38e255f35421c260e861e599c59"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/spacemono/SpaceMono-Bold.ttf",
+          "sha256": "405e73d41afb7e5906efce206a326af5c956f38e255f35421c260e861e599c59",
+          "size": 98232
         }
       ]
     },
@@ -658,11 +1107,21 @@
       "category": "display",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/titanone",
+      "licenseFile": {
+        "file": "titan-one/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/titanone/OFL.txt",
+        "sha256": "61be7c29f4835e2be7243db12213d75d53ff028f29f4b493212a1688b1d3a1ba",
+        "size": 4418
+      },
       "faces": [
         {
           "weight": 400,
           "file": "titan-one/TitanOne-Regular.ttf",
-          "sha256": "563ff6de179bbd44bcd7d2a6c448d6dc3bf935834237cf1250e506e65cd86ff1"
+          "url": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/titanone/TitanOne-Regular.ttf",
+          "sha256": "563ff6de179bbd44bcd7d2a6c448d6dc3bf935834237cf1250e506e65cd86ff1",
+          "size": 55712
         }
       ]
     },
@@ -671,21 +1130,35 @@
       "category": "sans",
       "scripts": ["latin"],
       "license": "OFL-1.1",
+      "bundled": false,
+      "sourcePage": "https://github.com/google/fonts/tree/10a708073179c32928eb894e53465fca8106772f/ofl/worksans",
+      "licenseFile": {
+        "file": "work-sans/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/worksans/OFL.txt",
+        "sha256": "749aca05078664ce682dce1b1b10096ac397cb088c1a6df4e1bb56f0092a9272",
+        "size": 4396
+      },
       "faces": [
         {
           "weight": 400,
           "file": "work-sans/WorkSans-Regular.ttf",
-          "sha256": "30c4bc0b85d2dfb5f8f5054f0353e62bf6b0f25dcf0c3f9c481ab0b70900b3a0"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/worksans/static/WorkSans-Regular.ttf",
+          "sha256": "30c4bc0b85d2dfb5f8f5054f0353e62bf6b0f25dcf0c3f9c481ab0b70900b3a0",
+          "size": 171368
         },
         {
           "weight": 700,
           "file": "work-sans/WorkSans-Bold.ttf",
-          "sha256": "22949eb5555adf230610cfd53a281436ed2323831e0737401e96d577c024b474"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/worksans/static/WorkSans-Bold.ttf",
+          "sha256": "22949eb5555adf230610cfd53a281436ed2323831e0737401e96d577c024b474",
+          "size": 179184
         },
         {
           "weight": 900,
           "file": "work-sans/WorkSans-Black.ttf",
-          "sha256": "aae4d1494a8385617333465996d9aa70ec0f9ea87fda397a8c3fbc55f9f49c3a"
+          "url": "https://raw.githubusercontent.com/google/fonts/10a708073179c32928eb894e53465fca8106772f/ofl/worksans/static/WorkSans-Black.ttf",
+          "sha256": "aae4d1494a8385617333465996d9aa70ec0f9ea87fda397a8c3fbc55f9f49c3a",
+          "size": 159032
         }
       ]
     }

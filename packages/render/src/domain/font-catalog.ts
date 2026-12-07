@@ -1,5 +1,12 @@
+import { formatBytes, installCall } from '@reelsmith/platform';
 import { closestKey, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import type { FontCategory, FontLibraryIndex, FontScript } from './font-library-index.js';
+import { fontAssetId, fontDownloadBytes } from './font-assets.js';
+import type {
+  FontCategory,
+  FontLibraryIndex,
+  FontScript,
+  LibraryFamily,
+} from './font-library-index.js';
 
 /**
  * Which font families a render can name, and the weight each request really gets. A style's
@@ -12,9 +19,15 @@ export interface FontFamilyInfo {
   /** Bundled weights, lightest first. */
   readonly weights: readonly number[];
   readonly source: FontSource;
+  /** False for a library family that is not downloaded yet (resolve then says how to get it). */
+  readonly installed: boolean;
   /** Library families only. */
   readonly category?: FontCategory;
   readonly scripts?: readonly FontScript[];
+  /** Library families only: the asset id `install_assets` takes, e.g. `font:anton`. */
+  readonly assetId?: string;
+  /** Library families that are not installed: what the download costs. */
+  readonly downloadBytes?: number;
 }
 
 /** A face read from a font file: its family name and OS/2 weight. */
@@ -61,34 +74,47 @@ function styleFamilies(faces: readonly FaceName[]): FontFamilyInfo[] {
     family: entry.family,
     weights: [...entry.weights].sort((a, b) => a - b),
     source: 'style',
+    installed: true,
   }));
 }
 
-/** Style families first, then every library family the style does not replace. */
+function libraryFamily(family: LibraryFamily, installed: boolean): FontFamilyInfo {
+  return {
+    family: family.family,
+    weights: family.faces.map((face) => face.weight).sort((a, b) => a - b),
+    source: 'library',
+    installed,
+    category: family.category,
+    scripts: family.scripts,
+    assetId: fontAssetId(family),
+    ...(installed ? {} : { downloadBytes: fontDownloadBytes(family) }),
+  };
+}
+
+/**
+ * Style families first, then every library family the style does not replace. `installed`
+ * holds the library families (any case) whose files are on disk, bundled or downloaded.
+ */
 export function catalogFamilies(
   index: FontLibraryIndex,
   styleFaces: readonly FaceName[],
+  installed: ReadonlySet<string>,
 ): FontFamilyInfo[] {
   const style = styleFamilies(styleFaces);
   const taken = new Set(style.map((family) => key(family.family)));
   const library = index.families
     .filter((family) => !taken.has(key(family.family)))
-    .map<FontFamilyInfo>((family) => ({
-      family: family.family,
-      weights: family.faces.map((face) => face.weight).sort((a, b) => a - b),
-      source: 'library',
-      category: family.category,
-      scripts: family.scripts,
-    }));
+    .map((family) => libraryFamily(family, installed.has(key(family.family))));
   return [...style, ...library];
 }
 
-/** The library faces still in use once the style's families are taken out. */
+/** The installed library faces still in use once the style's families are taken out. */
 export function libraryFacesFor(
   index: FontLibraryIndex,
   families: readonly FontFamilyInfo[],
 ): (FaceName & { readonly file: string })[] {
-  const used = new Set(families.filter((f) => f.source === 'library').map((f) => key(f.family)));
+  const library = families.filter((f) => f.source === 'library' && f.installed);
+  const used = new Set(library.map((f) => key(f.family)));
   return index.families
     .filter((family) => used.has(key(family.family)))
     .flatMap((family) =>
@@ -110,13 +136,28 @@ function unknownFamily(family: string, families: readonly FontFamilyInfo[]): Eng
   };
 }
 
-/** The family (ignoring case) at its nearest bundled weight, or FONT_UNKNOWN with a did-you-mean. */
+/** A library family that is not downloaded: never a silent fallback, but the call to fix it. */
+function notInstalled(info: FontFamilyInfo): EngineError {
+  const id = info.assetId ?? '';
+  const size = formatBytes(info.downloadBytes ?? 0);
+  return {
+    code: 'ASSET_NOT_INSTALLED',
+    message: `The font family "${info.family}" (${id}) is not installed yet; ${size} to download.`,
+    hint: `Tell the user the size, then call ${installCall([id])} and try again.`,
+  };
+}
+
+/**
+ * The family (ignoring case) at its nearest bundled weight; FONT_UNKNOWN with a did-you-mean,
+ * or ASSET_NOT_INSTALLED with the install_assets call for a library family not downloaded yet.
+ */
 export function resolveFont(
   families: readonly FontFamilyInfo[],
   request: FontRequest,
 ): Result<ResolvedFont, EngineError> {
   const info = families.find((candidate) => key(candidate.family) === key(request.family));
   if (info === undefined) return err(unknownFamily(request.family, families));
+  if (!info.installed) return err(notInstalled(info));
   return ok({
     family: info.family,
     weight: nearestWeight(info.weights, request.weight),

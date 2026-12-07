@@ -6,24 +6,8 @@ import {
   resolveFont,
   type FontFamilyInfo,
 } from './font-catalog.js';
+import { libraryFamily } from '../../test/fixtures/font-index.js';
 import type { FontLibraryIndex } from './font-library-index.js';
-
-const SHA = 'a'.repeat(64);
-
-function libraryFamily(family: string, weights: number[]): FontLibraryIndex['families'][number] {
-  const slug = family.toLowerCase().replace(/ /g, '-');
-  return {
-    family,
-    category: 'sans',
-    scripts: ['latin'],
-    license: 'OFL-1.1',
-    faces: weights.map((weight) => ({
-      weight,
-      file: `${slug}/F-${String(weight)}.ttf`,
-      sha256: SHA,
-    })),
-  };
-}
 
 const INDEX: FontLibraryIndex = {
   version: 1,
@@ -34,7 +18,8 @@ const INDEX: FontLibraryIndex = {
   ],
 };
 
-const families = catalogFamilies(INDEX, []);
+const ALL = new Set(['inter', 'bebas neue', 'montserrat']);
+const families = catalogFamilies(INDEX, [], ALL);
 
 function resolved(request: { family: string; weight: number }, from = families) {
   const result = resolveFont(from, request);
@@ -63,9 +48,21 @@ describe('catalogFamilies', () => {
       family: 'Montserrat',
       weights: [400, 700, 900],
       source: 'library',
+      installed: true,
       category: 'sans',
       scripts: ['latin'],
+      assetId: 'font:montserrat',
     });
+  });
+
+  it('marks a library family that is not downloaded, with its asset id and download size', () => {
+    const some = catalogFamilies(INDEX, [], new Set(['inter']));
+    expect(some.find((f) => f.family === 'Bebas Neue')).toMatchObject({
+      installed: false,
+      assetId: 'font:bebas-neue',
+      downloadBytes: 104_000,
+    });
+    expect(libraryFacesFor(INDEX, some).map((f) => f.family)).toEqual(Array(4).fill('Inter'));
   });
 
   it("puts a style's own families first and drops the library family they replace", () => {
@@ -74,7 +71,7 @@ describe('catalogFamilies', () => {
       { family: 'inter', weight: 400 },
       { family: 'Brand Sans', weight: 700 },
     ];
-    const withStyle = catalogFamilies(INDEX, style);
+    const withStyle = catalogFamilies(INDEX, style, ALL);
     expect(withStyle.map((f) => `${f.family}:${f.source}`)).toEqual([
       'inter:style',
       'Brand Sans:style',
@@ -131,8 +128,22 @@ describe('resolveFont', () => {
     );
   });
 
+  it('never falls back for a family that is not installed: ASSET_NOT_INSTALLED with the call', () => {
+    const some = catalogFamilies(INDEX, [], new Set(['inter']));
+    const result = resolveFont(some, { family: 'bebas neue', weight: 400 });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'ASSET_NOT_INSTALLED',
+        message:
+          'The font family "Bebas Neue" (font:bebas-neue) is not installed yet; 104 KB to download.',
+        hint: 'Tell the user the size, then call install_assets {"ids":["font:bebas-neue"]} and try again.',
+      },
+    });
+  });
+
   it('resolves to the style face when a style replaces a library family', () => {
-    const style: FontFamilyInfo[] = catalogFamilies(INDEX, [{ family: 'Inter', weight: 900 }]);
+    const style: FontFamilyInfo[] = catalogFamilies(INDEX, [{ family: 'Inter', weight: 900 }], ALL);
     expect(resolved({ family: 'Inter', weight: 400 }, style)).toMatchObject({
       weight: 900,
       source: 'style',

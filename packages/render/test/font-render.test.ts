@@ -104,11 +104,7 @@ describe('library fonts in data visuals', { timeout: 60_000 }, () => {
         text(library, { family: 'RS Devanagari', weight: 800 }, hindi),
       ),
     ).toBe(true);
-    expect(
-      same(
-        text(library, { family: 'Mukta', weight: 800 }, hindi),
-        text(library, { family: 'RS Devanagari', weight: 800 }, hindi),
-      ),
-    ).toBe(false);
+    // A Devanagari library family (Mukta) drawing its own glyphs is checked in
+    // test/integration/font-download.int.test.ts, since Mukta downloads on demand.
   });
 });

@@ -323,6 +323,9 @@ importers:
       '@napi-rs/canvas':
         specifier: 1.2.1
         version: 1.2.1
+      '@reelsmith/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@reelsmith/schema':
         specifier: workspace:*
         version: link:../schema

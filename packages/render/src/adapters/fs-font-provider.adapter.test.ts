@@ -27,6 +27,23 @@ describe('createFsFontProvider: library', () => {
     expect(bytes.ok && bytes.value.byteLength).toBeGreaterThan(100_000);
   });
 
+  it('knows which library files are on disk at their pinned size', async () => {
+    expect(await fonts.hasLibraryFont({ file: 'inter/Inter-Bold.ttf', size: 420_428 })).toBe(true);
+    expect(await fonts.hasLibraryFont({ file: 'inter/Inter-Bold.ttf', size: 1 })).toBe(false);
+    expect(await fonts.hasLibraryFont({ file: 'mukta/Mukta-Regular.ttf', size: 1 })).toBe(false);
+  });
+
+  it('reads downloaded families from the installed fonts folder', async () => {
+    const installed = mkdtempSync(join(tmpdir(), 'rs-installed-'));
+    mkdirSync(join(installed, 'mukta'));
+    writeFileSync(join(installed, 'mukta', 'Mukta-Regular.ttf'), 'font bytes');
+    const both = createFsFontProvider({ stylesDir: STYLES, installedFontsDir: installed });
+    expect(await both.hasLibraryFont({ file: 'mukta/Mukta-Regular.ttf', size: 10 })).toBe(true);
+    const bytes = await both.libraryFont('mukta/Mukta-Regular.ttf');
+    expect(bytes.ok && new TextDecoder().decode(bytes.value)).toBe('font bytes');
+    expect((await both.libraryFont('inter/Inter-Bold.ttf')).ok).toBe(true);
+  });
+
   it('returns FONT_MISSING for a file that is not there', async () => {
     const bytes = await fonts.libraryFont('inter/Inter-Hairline.ttf');
     expect(!bytes.ok && bytes.error.code).toBe('FONT_MISSING');
