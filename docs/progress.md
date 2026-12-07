@@ -57,7 +57,7 @@ render or encode (P1-F, P1-A1) rebase on them.
 | P2-7  | `packages/mcp`: wiring and new tools                                                            | agent `p2-mcp`     | merged Dec 7 | merged      | —          |
 | P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows` | worktree     | in progress | —          |
 | P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`   | merged Dec 7 | merged      | —          |
-| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | worktree     | in progress | —          |
+| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | merged Dec 7 | merged      | —          |
 | P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | worktree     | in progress | —          |
 | P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | worktree     | in progress | —          |
 
@@ -188,6 +188,15 @@ them.
   (P2-11). **For Nanak (captions):** `CAPTION_WORD_SPLIT` is a false positive on
   talking-head-01 words 27–28 ("Midnight Samwanga?"), which never wrap mid-word; and on a
   portrait source in 16:9 the captions sit over the speaker's mouth.
+- story (P2-10): `story` tool, script in and video out, 160 wpm default with punctuation pauses,
+  optional own voiceover (whisper timings). No schema change; marker if ever needed:
+  `analysis.source?: 'clip' | 'story'`. Backdrop is a turning gradient, palette hashed from the
+  style id until styles declare colours. Voiceover path not yet run end to end. Golden smoke
+  passed against local baselines from main (SSIM, drift, determinism).
+- Golden baselines: no `golden-expected-v1` release exists yet (`golden:sync` 404s). Local
+  baselines were approved from main on the lead's Mac; Hindi needs `ggml-small.bin`.
+- Style research: `docs/research/style-catalogue.md` (16 original styles, 21 engine features
+  F1–F21, decisions in section 5).
 
 ## Rules that keep `main` working
 
