@@ -11,6 +11,7 @@ import {
   type AssetManifest,
 } from '../domain/asset-manifest.js';
 import type {
+  AssetFinisher,
   AssetState,
   AssetStatus,
   AssetStore,
@@ -31,6 +32,8 @@ export interface NodeAssetStoreOptions {
   /** Defaults to Node's http/https with the environment's proxy. */
   readonly http?: HttpClient;
   readonly lock?: Pick<FileLockOptions, 'staleMs' | 'pollMs'>;
+  /** Post-download steps per kind (music's processing); see AssetFinisher. */
+  readonly finishers?: Readonly<Record<AssetKind, AssetFinisher>>;
 }
 
 interface Known {
@@ -110,8 +113,16 @@ class NodeAssetStore implements AssetStore {
     const dir = this.dir(entry.kind);
     const lockPath = join(dir, '.locks', lockName(entry.id));
     const ctx = { http: this.http, dir, signal: options.signal, onBytes: options.onBytes };
-    // Whoever held the lock may have installed it already; installEntry then fetches nothing.
-    const held = await withFileLock(lockPath, () => installEntry(entry, ctx), {
+    // Whoever held the lock may have installed it already; then nothing is fetched or redone.
+    const work = async (): Promise<Result<void, EngineError>> => {
+      const finisher = this.options.finishers?.[entry.kind];
+      if (finisher !== undefined && (await finisher.isFinished(entry, dir))) return ok(undefined);
+      const fetched = await installEntry(entry, ctx);
+      if (!fetched.ok || finisher === undefined) return fetched;
+      options.onProgress?.({ stage: 'process', percent: 99, note: entry.title });
+      return finisher.finish(entry, { dir, signal: options.signal });
+    };
+    const held = await withFileLock(lockPath, work, {
       ...this.options.lock,
       signal: options.signal,
     });
@@ -119,7 +130,8 @@ class NodeAssetStore implements AssetStore {
   }
 
   private async status({ entry }: Known): Promise<AssetStatus> {
-    const state = await this.stateOf(entry);
+    const missing = entry.bundled === true ? [] : await missingFiles(entry, this.dir(entry.kind));
+    const state = await this.stateOf(entry, missing.length === 0);
     return {
       id: entry.id,
       kind: entry.kind,
@@ -128,14 +140,16 @@ class NodeAssetStore implements AssetStore {
       sourcePage: entry.sourcePage,
       state,
       sizeBytes: installedBytes(entry),
-      downloadBytes: state === 'available' ? downloadBytes(entry) : 0,
+      downloadBytes: state === 'available' ? downloadBytes({ ...entry, files: missing }) : 0,
     };
   }
 
-  private async stateOf(entry: AssetEntry): Promise<AssetState> {
+  /** A kind with a finisher is installed once finished, whether its downloads are kept or not. */
+  private async stateOf(entry: AssetEntry, downloaded: boolean): Promise<AssetState> {
     if (entry.bundled === true) return 'bundled';
-    const missing = await missingFiles(entry, this.dir(entry.kind));
-    return missing.length === 0 ? 'installed' : 'available';
+    const finisher = this.options.finishers?.[entry.kind];
+    if (finisher === undefined) return downloaded ? 'installed' : 'available';
+    return (await finisher.isFinished(entry, this.dir(entry.kind))) ? 'installed' : 'available';
   }
 
   private lookup(id: string): Result<Known, EngineError> {

@@ -4,7 +4,8 @@ import { z } from 'zod';
 /**
  * The music catalogue (`assets/music/index.json`): CC0 tracks a plan's `audio.music.trackId`
  * can name. The audio is never committed: each entry says where the original lives, its
- * sha256, and how to cut it; `music:fetch` downloads and processes it on the user's machine.
+ * sha256, and how to cut it; the asset store downloads it on the user's machine (install_assets,
+ * or `music:fetch` for developers) and the music finisher processes it.
  */
 
 const MUSIC_MOODS = [
@@ -112,11 +113,6 @@ export type MusicProcessing = z.infer<typeof MusicProcessingSchema>;
 export type MusicCatalog = z.infer<typeof MusicCatalogSchema>;
 export type MusicMood = (typeof MUSIC_MOODS)[number];
 
-/** The command that installs tracks; the same text in every hint. */
-export function musicFetchCommand(trackIds: readonly string[]): string {
-  return ['pnpm --filter @reelsmith/encode music:fetch', ...trackIds].join(' ');
-}
-
 const UNREADABLE_HINT =
   'Reinstall Reelsmith; packages/encode/assets/music/index.json ships with it.';
 
@@ -155,14 +151,5 @@ export function findMusicTrack(
       `There is no music track "${trackId}".${guess}`,
       `Known tracks: ${ids.join(', ')}.`,
     ),
-  );
-}
-
-/** The track is in the catalogue but has not been downloaded on this machine. */
-export function musicNotInstalled(trackId: string): EngineError {
-  return engineError(
-    'ASSET_NOT_INSTALLED',
-    `The music track "${trackId}" is not installed on this machine.`,
-    `Install it with: ${musicFetchCommand([trackId])}`,
   );
 }

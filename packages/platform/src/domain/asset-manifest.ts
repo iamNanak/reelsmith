@@ -20,6 +20,8 @@ export interface AssetFile {
   readonly path: string;
   /** Pinned upstream URL: the file itself, or the zip it comes in (`archive`). */
   readonly url: string;
+  /** Pinned copies of the same bytes (e.g. a Wayback Machine snapshot), tried in order after `url`. */
+  readonly mirrors?: readonly string[];
   /** sha256 and byte size of the saved file. */
   readonly sha256: string;
   readonly size: number;
@@ -55,13 +57,16 @@ const SAFE_PATH = /^(?!\/)(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9._\- /]+$/;
 
 function fileProblem(file: AssetFile): string | undefined {
   if (!SAFE_PATH.test(file.path)) return `has an unsafe path "${file.path}"`;
-  if (!/^https?:\/\//.test(file.url)) return `${file.path} has a non-HTTP URL`;
+  const urls = [file.url, ...(file.mirrors ?? [])];
+  if (!urls.every((url) => /^https?:\/\//.test(url))) return `${file.path} has a non-HTTP URL`;
   if (!SHA256.test(file.sha256)) return `${file.path} has a bad sha256`;
   if (!Number.isInteger(file.size) || file.size <= 0) return `${file.path} has a bad size`;
-  const archive = file.archive;
-  if (archive === undefined) return undefined;
-  const archiveOk = SHA256.test(archive.sha256) && archive.size > 0 && archive.entry !== '';
-  return archiveOk ? undefined : `${file.path} has a bad archive entry`;
+  return archiveOk(file.archive) ? undefined : `${file.path} has a bad archive entry`;
+}
+
+function archiveOk(archive: AssetArchive | undefined): boolean {
+  if (archive === undefined) return true;
+  return SHA256.test(archive.sha256) && archive.size > 0 && archive.entry !== '';
 }
 
 function entryProblem(manifest: AssetManifest, entry: AssetEntry): string | undefined {

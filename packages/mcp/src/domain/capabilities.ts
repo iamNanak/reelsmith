@@ -1,4 +1,11 @@
+import { formatBytes } from '@reelsmith/platform';
 import { closestKey, type Analysis, type EditPlan, type PlanIssue } from '@reelsmith/schema';
+
+/** How to install a music track that is not on this machine yet. */
+export interface TrackInstall {
+  readonly call: string;
+  readonly sizeBytes: number;
+}
 
 /**
  * What the engine knows about, for checking a plan before it is saved. Every canvas, camera
@@ -11,8 +18,8 @@ export interface CapabilityFacts {
   readonly styleIds: readonly string[];
   /** Every catalogue music track, installed or not. */
   readonly trackIds: readonly string[];
-  /** Catalogue tracks not downloaded yet → the command that installs each one. */
-  readonly trackFetch?: Readonly<Record<string, string>>;
+  /** Catalogue tracks not downloaded yet → the install_assets call and the download size. */
+  readonly trackInstall?: Readonly<Record<string, TrackInstall>>;
   /** Bundled colour LUTs (`grade.lutId`). */
   readonly lutIds: readonly string[];
   /** Bundled sound effects (`audio.sfx[].trackId`). */
@@ -72,7 +79,7 @@ function styleIssues(plan: EditPlan, styleIds: readonly string[]): PlanIssue[] {
 /** An unknown track is an error; a catalogue track not downloaded yet only warns (render fails). */
 function musicIssues(
   plan: EditPlan,
-  facts: Pick<CapabilityFacts, 'trackIds' | 'trackFetch'>,
+  facts: Pick<CapabilityFacts, 'trackIds' | 'trackInstall'>,
 ): PlanIssue[] {
   const music = plan.audio.music;
   const { trackIds } = facts;
@@ -80,8 +87,8 @@ function musicIssues(
     return [];
   }
   if (trackIds.includes(music.trackId)) {
-    const fetch = facts.trackFetch?.[music.trackId];
-    return fetch === undefined ? [] : [notInstalled(music.trackId, fetch)];
+    const install = facts.trackInstall?.[music.trackId];
+    return install === undefined ? [] : [notInstalled(music.trackId, install)];
   }
   return [
     unknownId({
@@ -95,13 +102,14 @@ function musicIssues(
   ];
 }
 
-function notInstalled(trackId: string, fetchCommand: string): PlanIssue {
+function notInstalled(trackId: string, install: TrackInstall): PlanIssue {
+  const size = formatBytes(install.sizeBytes);
   return {
     severity: 'warning',
     code: 'ASSET_NOT_INSTALLED',
     path: 'audio.music.trackId',
-    message: `The music track "${trackId}" is not installed on this machine yet, so render will fail until it is.`,
-    hint: `Install it with: ${fetchCommand}`,
+    message: `The music track "${trackId}" is not installed on this machine yet (${size} to download), so render will fail until it is.`,
+    hint: `Tell the user the size, then call ${install.call}.`,
   };
 }
 

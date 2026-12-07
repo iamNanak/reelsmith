@@ -24,15 +24,23 @@ function problemError(entry: AssetEntry, path: string, problem: DownloadProblem)
   return downloadFailed(entry, problem.reason);
 }
 
+/** The file from its URL, else from each mirror in turn; a cancel stops at once. */
 async function plainFile(entry: AssetEntry, file: AssetFile, ctx: InstallContext) {
   const path = join(ctx.dir, file.path);
-  const done = await downloadVerified(
-    { url: file.url, path, sha256: file.sha256, size: file.size },
-    ctx,
-  );
-  if (!done.ok) return err(problemError(entry, file.path, done.error));
-  await markVerified(path, file.sha256);
-  return ok(undefined);
+  const reasons: string[] = [];
+  let last: DownloadProblem | undefined;
+  for (const url of [file.url, ...(file.mirrors ?? [])]) {
+    const done = await downloadVerified({ url, path, sha256: file.sha256, size: file.size }, ctx);
+    if (done.ok) {
+      await markVerified(path, file.sha256);
+      return ok(undefined);
+    }
+    if (done.error.kind === 'aborted') return err(ASSET_ABORTED);
+    last = done.error;
+    reasons.push(`${url}: ${done.error.reason}`);
+  }
+  const problem = last ?? { kind: 'network' as const, reason: 'no URL' };
+  return err(problemError(entry, file.path, { ...problem, reason: reasons.join('; ') }));
 }
 
 function archivePath(ctx: InstallContext, file: AssetFile): string {

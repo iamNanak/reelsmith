@@ -1,21 +1,21 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  assetsDirFrom,
-  createFolderMusicLibrary,
-} from '../../src/adapters/folder-music-library.adapter.js';
+import { join } from 'node:path';
+import { defaultAssetsDir } from '@reelsmith/platform';
+import { createFolderMusicLibrary } from '../../src/adapters/folder-music-library.adapter.js';
 import { musicPaths } from '../../src/application/music-paths.js';
 import { ffmpegPresent, ffprobeJson, measureEbur128 } from './ffmpeg-env.js';
 
 /*
- * The catalogue's audio is never committed, so these checks run on whatever music:fetch has
- * installed (REELSMITH_ASSETS_DIR, else the repo's assets-cache/): each original still matches
+ * The catalogue's audio is never committed, so these checks run on whatever install_assets or
+ * music:fetch has installed (<assets>/music: REELSMITH_ASSETS_DIR, else the per-OS folder):
+ * each original that is still kept matches
  * its sha256, and each processed file decodes to its declared length and loudness. With
  * REELSMITH_NETWORK_TESTS=1 the source and mirror URLs are also checked for the right size.
  */
-const assetsDir = assetsDirFrom(process.env);
-const library = createFolderMusicLibrary({ assetsDir });
+const musicDir = join(defaultAssetsDir(), 'music');
+const library = createFolderMusicLibrary({ musicDir });
 const catalog = library.catalog();
 if (!catalog.ok) throw new Error(catalog.error.message);
 const { processing, tracks } = catalog.value;
@@ -30,8 +30,8 @@ describe.skipIf(!ffmpegPresent || installed.length === 0)('installed music track
   it.each(installed.map((track) => [track.id, track] as const))(
     '%s: original matches its sha256; processed decodes to its length and loudness',
     (_id, track) => {
-      const paths = musicPaths(assetsDir, { track, processing });
-      expect(sha256(paths.original)).toBe(track.source.sha256);
+      const paths = musicPaths(musicDir, { track, processing });
+      if (existsSync(paths.original)) expect(sha256(paths.original)).toBe(track.source.sha256);
       const probe = ffprobeJson(paths.processed) as {
         streams: { codec_name: string; sample_rate: string; channels: number }[];
         format: { duration: string };

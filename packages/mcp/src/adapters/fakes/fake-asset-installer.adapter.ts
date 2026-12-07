@@ -2,24 +2,31 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { closestKey, engineError, err, ok } from '@reelsmith/schema';
 import type { AssetInstaller, AssetStatus } from '../../ports/asset-installer.port.js';
 
+function licenceOf(id: string): string {
+  if (id.startsWith('model:')) return 'MIT';
+  return id.startsWith('music:') ? 'CC0-1.0' : 'OFL-1.1';
+}
+
 const asset = (id: string, state: AssetStatus['state'], size: number): AssetStatus => ({
   id,
   kind: id.split(':')[0] ?? '',
   title: id.split(':')[1] ?? id,
-  licence: id.startsWith('model:') ? 'MIT' : 'OFL-1.1',
+  licence: licenceOf(id),
   sourcePage: 'https://example.org',
   state,
   sizeBytes: size,
   downloadBytes: state === 'available' ? size : 0,
 });
 
-/** What the fake engine's asset store holds: a bundled and a downloadable font, two models. */
+/** What the fake engine's asset store holds: two fonts, two models and two music tracks. */
 export function fakeAssets(): AssetStatus[] {
   return [
     asset('font:inter', 'bundled', 1_651_000),
     asset('font:mukta', 'available', 1_205_000),
     asset('model:blazeface-short-range', 'installed', 418_465),
     asset('model:whisper-base', 'available', 147_951_465),
+    asset('music:lofi-warm-01', 'installed', 2_000_000),
+    asset('music:trailer-01', 'available', 4_000_000),
   ];
 }
 

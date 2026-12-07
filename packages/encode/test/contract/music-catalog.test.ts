@@ -15,7 +15,7 @@ afterAll(() => {
 });
 
 function committed(): MusicCatalog {
-  const read = createFolderMusicLibrary({ assetsDir: temp }).catalog();
+  const read = createFolderMusicLibrary({ musicDir: join(temp, 'music') }).catalog();
   if (!read.ok) throw new Error(read.error.message);
   return read.value;
 }
@@ -86,7 +86,7 @@ describe('folder music library', () => {
   );
   writeFileSync(join(music, `${second.id}.flac`), 'audio');
   writeFileSync(join(music, `${second.id}.json`), JSON.stringify({ sourceSha256: 'f'.repeat(64) }));
-  const library = createFolderMusicLibrary({ assetsDir: temp });
+  const library = createFolderMusicLibrary({ musicDir: music });
 
   it('marks a track installed only when its file and a receipt for today’s original exist', () => {
     const listed = library.list();
@@ -96,21 +96,21 @@ describe('folder music library', () => {
     expect(listed.value[0]?.path).toBe(join(music, `${first.id}.flac`));
   });
 
-  it('resolves installed tracks and refuses stale or missing ones with the fetch command', () => {
+  it('resolves installed tracks and refuses stale or missing ones with the install_assets call', () => {
     expect(library.trackPath(first.id)).toEqual({
       ok: true,
       value: join(music, `${first.id}.flac`),
     });
     const stale = library.trackPath(second.id);
     expect(!stale.ok && stale.error.code).toBe('ASSET_NOT_INSTALLED');
-    expect(!stale.ok && stale.error.hint).toBe(
-      `Install it with: pnpm --filter @reelsmith/encode music:fetch ${second.id}`,
+    expect(!stale.ok && stale.error.hint).toContain(
+      `install_assets {"ids":["music:${second.id}"]}`,
     );
   });
 
   it('answers MUSIC_INDEX_UNREADABLE for a missing or broken index', () => {
     const missing = createFolderMusicLibrary({
-      assetsDir: temp,
+      musicDir: music,
       indexPath: join(temp, 'none.json'),
     });
     expect(!missing.list().ok && missing.trackPath('x')).toMatchObject({
@@ -118,7 +118,7 @@ describe('folder music library', () => {
       error: { code: 'MUSIC_INDEX_UNREADABLE' },
     });
     writeFileSync(join(temp, 'bad.json'), '{"version":1}');
-    const bad = createFolderMusicLibrary({ assetsDir: temp, indexPath: join(temp, 'bad.json') });
+    const bad = createFolderMusicLibrary({ musicDir: music, indexPath: join(temp, 'bad.json') });
     expect(bad.catalog()).toMatchObject({ ok: false, error: { code: 'MUSIC_INDEX_UNREADABLE' } });
   });
 });

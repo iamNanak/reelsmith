@@ -246,8 +246,9 @@ describe('real ReelRenderer adapter', () => {
     ]);
   });
 
-  it('fails with ASSET_NOT_INSTALLED and the fetch command before ffmpeg when the track is not installed', async () => {
-    const hint = 'Install it with: pnpm --filter @reelsmith/encode music:fetch lofi-warm-01';
+  it('fails with ASSET_NOT_INSTALLED and the install call before ffmpeg when the track is not installed', async () => {
+    const hint =
+      'Tell the user the size, then call install_assets {"ids":["music:lofi-warm-01"]} and try again.';
     const missing = engineError('ASSET_NOT_INSTALLED', 'not installed', hint);
     const s = stub({ musicPath: () => err(missing) });
     const result = await createRealReelRenderer(s.engines).render(request);

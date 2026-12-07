@@ -10,20 +10,19 @@ import {
   type ProcessedFacts,
 } from '../domain/music-recipe.js';
 import { parseProbeJson } from '../domain/probe-facts.js';
-import type { MusicFiles, OriginalFetcher } from '../ports/music-store.port.js';
+import type { MusicFiles } from '../ports/music-store.port.js';
 import { musicPaths, type MusicPaths, type MusicReceipt } from './music-paths.js';
 import { runTool, stdoutText, type ToolDeps } from './run-tool.js';
 
-export interface MusicInstallDeps extends ToolDeps {
-  readonly fetchOriginal: OriginalFetcher;
+export interface MusicProcessDeps extends ToolDeps {
   readonly files: MusicFiles;
 }
 
-export interface MusicInstallRequest {
+export interface MusicProcessRequest {
   readonly track: MusicTrack;
   readonly processing: MusicProcessing;
-  /** The assets folder (REELSMITH_ASSETS_DIR, else the repo's `assets-cache/`). */
-  readonly assetsDir: string;
+  /** The music folder (`<assets>/music`); the original is already in `originals/`. */
+  readonly musicDir: string;
   readonly signal?: AbortSignal;
 }
 
@@ -33,28 +32,16 @@ export interface InstalledMusic {
 }
 
 /**
- * Installs one catalogue track: the original (sha256-checked) → loudness of the section →
- * the processed FLAC (written as `.part`) → checked by length and loudness, never by bytes
- * (ffmpeg builds differ) → moved into place, receipt written last. A failed check removes
- * the `.part` and answers MUSIC_VERIFY_FAILED.
+ * Turns a downloaded original (the asset store fetched it and checked its sha256) into the
+ * track the mix reads: loudness of the section → the processed FLAC (written as `.part`) →
+ * checked by length and loudness, never by bytes (ffmpeg builds differ) → moved into place,
+ * receipt written last. A failed check removes the `.part` and answers MUSIC_VERIFY_FAILED.
  */
-export async function installMusicTrack(
-  deps: MusicInstallDeps,
-  req: MusicInstallRequest,
+export async function processMusicTrack(
+  deps: MusicProcessDeps,
+  req: MusicProcessRequest,
 ): Promise<Result<InstalledMusic, EngineError>> {
-  const paths = musicPaths(req.assetsDir, req);
-  await deps.files.makeDir(paths.originalsDir);
-  const { source } = req.track;
-  const fetched = await deps.fetchOriginal({
-    urls:
-      source.mirrorUrl === undefined
-        ? [source.downloadUrl]
-        : [source.downloadUrl, source.mirrorUrl],
-    sha256: source.sha256,
-    target: paths.original,
-    ...signalOf(req),
-  });
-  if (!fetched.ok) return fetched;
+  const paths = musicPaths(req.musicDir, req);
   const measured = await loudness(deps, {
     args: musicMeasureArgs({ ...req, inputPath: paths.original }),
     ...signalOf(req),
@@ -79,8 +66,8 @@ async function loudness(
 }
 
 async function makeProcessed(
-  deps: MusicInstallDeps,
-  step: { readonly req: MusicInstallRequest; readonly paths: MusicPaths; readonly gainDb: number },
+  deps: MusicProcessDeps,
+  step: { readonly req: MusicProcessRequest; readonly paths: MusicPaths; readonly gainDb: number },
 ): Promise<Result<void, EngineError>> {
   const { req, paths, gainDb } = step;
   await deps.files.remove(paths.part);
@@ -119,9 +106,9 @@ async function processedFacts(
 }
 
 async function finish(
-  deps: MusicInstallDeps,
+  deps: MusicProcessDeps,
   step: {
-    readonly req: MusicInstallRequest;
+    readonly req: MusicProcessRequest;
     readonly paths: MusicPaths;
     readonly gainDb: number;
     readonly expectedLufs: number;
@@ -149,6 +136,6 @@ function verifyFailed(trackId: string, problems: readonly string[]): EngineError
   return engineError(
     'MUSIC_VERIFY_FAILED',
     `The processed music track "${trackId}" failed its checks: ${problems.join('; ')}.`,
-    'Run music:fetch again; if it fails again, report it with your ffmpeg version (ffmpeg -version).',
+    'Call install_assets again; if it fails again, report it with your ffmpeg version (ffmpeg -version).',
   );
 }

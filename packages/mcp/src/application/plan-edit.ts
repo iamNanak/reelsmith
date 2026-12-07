@@ -117,8 +117,10 @@ async function engineIssues(
     analysis: stored.analysis,
     styleIds: styles.map((style) => style.id),
     trackIds: tracks.map((track) => track.id),
-    trackFetch: Object.fromEntries(
-      tracks.filter((t) => !t.installed).map((t) => [t.id, deps.music.fetchCommand([t.id])]),
+    trackInstall: Object.fromEntries(
+      tracks
+        .filter((t) => !t.installed)
+        .map((t) => [t.id, { call: deps.music.installCall([t.id]), sizeBytes: t.sizeBytes }]),
     ),
     lutIds: luts.map((lut) => lut.id),
     sfxIds: sounds.map((sound) => sound.id),

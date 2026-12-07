@@ -1,15 +1,24 @@
 /**
  * Composition root, asset part: one asset store on the user's computer for every optional
- * asset kind. Fonts come from render's library index, models from analyze's catalog; music
- * joins as one more manifest. Files land in the per-OS assets folder (REELSMITH_ASSETS_DIR),
- * models in REELSMITH_MODELS_DIR when it is set, where analyze already looks.
+ * asset kind. Fonts come from render's library index, models from analyze's catalog, music
+ * from encode's catalogue (the store fetches the original, encode's finisher cuts and levels
+ * it). Files land in the per-OS assets folder (REELSMITH_ASSETS_DIR overrides), models in
+ * REELSMITH_MODELS_DIR when it is set, where analyze already looks.
  */
 import { join } from 'node:path';
 import { MODEL_KIND, modelAssetManifest } from '@reelsmith/analyze';
 import {
+  createMusicFinisher,
+  findMusicTools,
+  MUSIC_KIND,
+  musicAssetManifest,
+  readMusicCatalog,
+} from '@reelsmith/encode';
+import {
   createNodeAssetStore,
   defaultAssetsDir,
   defaultModelsDir,
+  type AssetFinisher,
   type AssetManifest,
   type AssetStore,
 } from '@reelsmith/platform';
@@ -23,31 +32,57 @@ export interface AssetDirs {
   /** Downloaded font families, at their library index paths (render's installedFontsDir). */
   readonly fonts: string;
   readonly models: string;
+  /** Originals in `originals/`, processed tracks next to them (encode's music library). */
+  readonly music: string;
 }
 
 export function assetDirsFor(env: Env, homeDir: string): AssetDirs {
   const options = { env, home: homeDir };
   const root = defaultAssetsDir(options);
-  return { root, fonts: join(root, 'fonts'), models: defaultModelsDir(options) };
+  return {
+    root,
+    fonts: join(root, 'fonts'),
+    models: defaultModelsDir(options),
+    music: join(root, 'music'),
+  };
 }
 
-async function openStore(dirs: AssetDirs): Promise<AssetStore> {
+export interface RealAssetOptions {
+  /** How ffmpeg and ffprobe are found for music processing (the container's lookup). */
+  readonly findBinary?: (name: string) => Promise<string | undefined>;
+}
+
+async function openStore(dirs: AssetDirs, options: RealAssetOptions): Promise<AssetStore> {
+  // A broken font index or music catalogue is a packaging bug; render and encode report it on use.
   const fonts = await loadFontAssetManifest();
-  // A broken font index is a packaging bug; render reports it (FONT_INDEX_INVALID) on use.
-  const manifests: AssetManifest[] = [modelAssetManifest(), ...(fonts.ok ? [fonts.value] : [])];
+  const music = readMusicCatalog();
+  const manifests: AssetManifest[] = [
+    modelAssetManifest(),
+    ...(fonts.ok ? [fonts.value] : []),
+    ...(music.ok ? [musicAssetManifest(music.value)] : []),
+  ];
+  const finishers: Record<string, AssetFinisher> = {};
+  if (music.ok) {
+    const tools = () => findMusicTools(options.findBinary);
+    finishers[MUSIC_KIND] = createMusicFinisher({ catalog: music.value, tools });
+  }
   return createNodeAssetStore({
     manifests,
     root: dirs.root,
-    dirs: { [FONT_KIND]: dirs.fonts, [MODEL_KIND]: dirs.models },
+    dirs: { [FONT_KIND]: dirs.fonts, [MODEL_KIND]: dirs.models, [MUSIC_KIND]: dirs.music },
+    finishers,
   });
 }
 
 /** The real asset store, opened on first use (reading the font index is async). */
-export function createRealAssetInstaller(dirs: AssetDirs): AssetInstaller {
+export function createRealAssetInstaller(
+  dirs: AssetDirs,
+  options: RealAssetOptions = {},
+): AssetInstaller {
   let store: Promise<AssetStore> | undefined;
-  const opened = () => (store ??= openStore(dirs));
+  const opened = () => (store ??= openStore(dirs, options));
   return {
     list: async () => (await opened()).list(),
-    ensure: async (ids, options) => (await opened()).ensure(ids, options),
+    ensure: async (ids, ensureOptions) => (await opened()).ensure(ids, ensureOptions),
   };
 }

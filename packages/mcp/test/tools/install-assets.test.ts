@@ -13,20 +13,9 @@ afterEach(async () => {
   h = undefined;
 });
 
-const lofi: AssetStatus = {
-  id: 'music:lofi-warm-01',
-  kind: 'music',
-  title: 'Lofi warm',
-  licence: 'CC0-1.0',
-  sourcePage: 'https://example.org/lofi',
-  state: 'available',
-  sizeBytes: 2_400_000,
-  downloadBytes: 2_400_000,
-};
-
-async function harness(stepMs = 0, extra: AssetStatus[] = []): Promise<Harness> {
+async function harness(stepMs = 0): Promise<Harness> {
   h = await startHarness({
-    overrides: { installer: createMemoryAssetInstaller([...fakeAssets(), ...extra], stepMs) },
+    overrides: { installer: createMemoryAssetInstaller(fakeAssets(), stepMs) },
   });
   return h;
 }
@@ -96,5 +85,28 @@ describe('install_assets', () => {
     expect(result.isError).toBe(true);
     expect(result.text).toContain('ASSET_UNKNOWN');
     expect(result.text).toContain('font:mukta');
+  });
+});
+
+describe('music through install_assets', () => {
+  it('plan_edit warns with the size and exact call; once installed the warning is gone', async () => {
+    const t = await harness();
+    const clipPath = await t.clip('take1.mov');
+    const analysisId = String((await t.call('analyze', { clipPath })).structured['analysisId']);
+    const plan = t.plan(clipPath, analysisId, {
+      audio: { music: { id: 'music-1', trackId: 'trailer-01' } },
+    });
+    const before = await t.call('plan_edit', { plan });
+    expect(before.text).toContain('(4.0 MB to download)');
+    expect(before.text).toContain('install_assets {"ids":["music:trailer-01"]}');
+    const listed = await t.call('list_assets', {});
+    expect(listed.text).toContain('trailer-01 (Big trailer (fake)');
+    expect(listed.text).not.toContain('music downloads');
+    const installing = await t.call('install_assets', { ids: ['music:trailer-01'] });
+    expect(installing.text).toContain('downloading music:trailer-01 (CC0-1.0): 4.0 MB');
+    await untilDone(t, installing.structured['jobId']);
+    const after = await t.call('plan_edit', { plan });
+    expect(after.isError).toBe(false);
+    expect(after.text).not.toContain('ASSET_NOT_INSTALLED');
   });
 });

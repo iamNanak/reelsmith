@@ -1,9 +1,8 @@
+import { musicNotInstalled } from './music-assets.js';
 import { describe, expect, it } from 'vitest';
 import {
   findMusicTrack,
   MusicCatalogSchema,
-  musicFetchCommand,
-  musicNotInstalled,
   parseMusicCatalog,
   type MusicCatalog,
 } from './music-catalog.js';
@@ -111,12 +110,16 @@ describe('finding a track', () => {
     });
   });
 
-  it('gives a track that is not installed the exact fetch command', () => {
-    expect(musicFetchCommand(['a', 'b'])).toBe('pnpm --filter @reelsmith/encode music:fetch a b');
-    expect(musicNotInstalled('sunny-city')).toEqual({
-      code: 'ASSET_NOT_INSTALLED',
-      message: 'The music track "sunny-city" is not installed on this machine.',
-      hint: 'Install it with: pnpm --filter @reelsmith/encode music:fetch sunny-city',
-    });
+  it('gives a track that is not installed its size and the exact install_assets call', () => {
+    const sunny = findMusicTrack(tracks, 'sunny-city');
+    if (!sunny.ok) throw new Error(sunny.error.message);
+    const error = musicNotInstalled(sunny.value);
+    expect(error.code).toBe('ASSET_NOT_INSTALLED');
+    expect(error.message).toMatch(
+      /^The music track "sunny-city" \(CC0-1\.0\) is not installed on this machine; [\d.]+ (KB|MB) to download\.$/,
+    );
+    expect(error.hint).toBe(
+      'Tell the user the size, then call install_assets {"ids":["music:sunny-city"]} and try again.',
+    );
   });
 });

@@ -94,7 +94,9 @@ function musicLines(tracks: readonly MusicTrackInfo[], music: MusicLibrary): str
     }),
     ...(missing.length === 0
       ? []
-      : [`  Render needs the track installed: ${music.fetchCommand(['<id>'])}`]),
+      : [
+          `  Render needs the track installed; tell the user the size, then: ${music.installCall(['<id>'])}`,
+        ]),
   ];
 }
 

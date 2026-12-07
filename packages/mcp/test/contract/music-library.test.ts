@@ -17,7 +17,7 @@ afterAll(async () => {
 async function encodeBacked() {
   const assetsDir = await mkdtemp(join(tmpdir(), 'reelsmith-music-'));
   dirs.push(assetsDir);
-  const encodeLibrary = createFolderMusicLibrary({ assetsDir });
+  const encodeLibrary = createFolderMusicLibrary({ musicDir: join(assetsDir, 'music') });
   const catalog = encodeLibrary.catalog();
   if (!catalog.ok) throw new Error(catalog.error.message);
   const [first, second] = catalog.value.tracks;
@@ -45,14 +45,14 @@ musicLibraryContract('fake', () =>
 musicLibraryContract('encode catalogue', encodeBacked);
 
 describe('encode-backed music for render', () => {
-  it('resolves an installed track to its file and a missing one to ASSET_NOT_INSTALLED with the fetch command', async () => {
+  it('resolves an installed track to its file and a missing one to ASSET_NOT_INSTALLED with the install_assets call', async () => {
     const { encodeLibrary, installedId, missingId } = await encodeBacked();
     const installed = encodeLibrary.trackPath(installedId);
     expect(installed.ok && installed.value.endsWith(`${installedId}.flac`)).toBe(true);
     const missing = encodeLibrary.trackPath(missingId);
     expect(!missing.ok && missing.error).toMatchObject({
       code: 'ASSET_NOT_INSTALLED',
-      hint: `Install it with: pnpm --filter @reelsmith/encode music:fetch ${missingId}`,
+      hint: `Tell the user the size, then call install_assets {"ids":["music:${missingId}"]} and try again.`,
     });
     const typo = encodeLibrary.trackPath(`${installedId}x`);
     expect(!typo.ok && typo.error.code).toBe('MUSIC_TRACK_NOT_FOUND');
@@ -63,7 +63,7 @@ describe('encode-backed music for render', () => {
     const assetsDir = await mkdtemp(join(tmpdir(), 'reelsmith-music-'));
     dirs.push(assetsDir);
     const tracks = await createEncodeMusicLibrary(
-      createFolderMusicLibrary({ assetsDir }),
+      createFolderMusicLibrary({ musicDir: join(assetsDir, 'music') }),
     ).listTracks();
     expect(tracks.length).toBeGreaterThanOrEqual(15);
     expect(tracks.every((track) => !track.installed)).toBe(true);

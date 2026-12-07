@@ -10,7 +10,6 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCloner, createNodeCloneDeps } from '@reelsmith/clone';
 import {
-  assetsDirFrom,
   BUNDLED_ASSETS_DIR,
   createEncode,
   createFolderMusicLibrary,
@@ -102,8 +101,10 @@ export async function createRealEngine(
   // Font families downloaded with install_assets are read from the asset store's folder.
   const installedFontsDir = assetDirsFor(options.env, options.homeDir).fonts;
   const renderer = createRenderer({ stylesDir, visualFrames: visualFrame, installedFontsDir });
-  // CC0 music is fetched on demand into REELSMITH_ASSETS_DIR (else the repo's assets-cache/).
-  const music = createFolderMusicLibrary({ assetsDir: assetsDirFrom(options.env) });
+  // CC0 music is installed on demand (install_assets) into the asset store's music folder.
+  const music = createFolderMusicLibrary({
+    musicDir: assetDirsFor(options.env, options.homeDir).music,
+  });
   const parts = { encode: encode.value, renderer, music, fs, workDir: options.workDir };
   return ok({
     analyzer: await createRealAnalyzer(options),

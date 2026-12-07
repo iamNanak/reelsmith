@@ -28,11 +28,11 @@ export function musicLibraryContract(name: string, make: () => Promise<MusicLibr
       }
     });
 
-    it('names the command that installs the given tracks', async () => {
+    it('names the install_assets call that installs the given tracks', async () => {
       const { library, missingId } = await make();
-      const command = library.fetchCommand([missingId]);
-      expect(command).toContain('music:fetch');
-      expect(command.endsWith(` ${missingId}`)).toBe(true);
+      expect(library.installCall([missingId])).toBe(
+        `install_assets {"ids":["music:${missingId}"]}`,
+      );
     });
   });
 }

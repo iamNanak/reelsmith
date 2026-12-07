@@ -3,13 +3,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { createNodeAssetStore } from '@reelsmith/platform';
+import { ok } from '@reelsmith/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFolderMusicLibrary } from '../../src/adapters/folder-music-library.adapter.js';
-import {
-  createNodeMusicFiles,
-  fetchOriginalOverHttp,
-} from '../../src/adapters/node-music-store.adapter.js';
-import { installMusicTrack } from '../../src/application/install-music.js';
+import { createMusicFinisher } from '../../src/adapters/music-finisher.adapter.js';
+import { musicAssetManifest } from '../../src/domain/music-assets.js';
 import type { MusicProcessing, MusicTrack } from '../../src/domain/music-catalog.js';
 import {
   ffmpegPresent,
@@ -64,105 +63,113 @@ function trackFor(source: { url: string; mirror: string; sha: string; bytes: num
   };
 }
 
-describe.skipIf(!ffmpegPresent)('music:fetch pipeline (download, check, process, verify)', () => {
-  let dir = '';
-  let cleanup: () => Promise<void> = () => Promise.resolve();
-  let server: Server;
-  let base = '';
-  let original = new Uint8Array();
+describe.skipIf(!ffmpegPresent)(
+  'music through the asset store (download, check, process, verify)',
+  () => {
+    let dir = '';
+    let cleanup: () => Promise<void> = () => Promise.resolve();
+    let server: Server;
+    let base = '';
+    let original = new Uint8Array();
 
-  beforeAll(async () => {
-    ({ dir, cleanup } = await makeTempDir());
-    const tone = lavfi('aevalsrc', { exprs: '0.9*sin(2*PI*330*t)', s: 44100, d: 4 });
-    ffmpegSync([
-      '-v',
-      'error',
-      '-f',
-      'lavfi',
-      '-i',
-      tone,
-      '-ac',
-      '1',
-      '-c:a',
-      'pcm_s16le',
-      join(dir, 'tone.wav'),
-    ]);
-    original = new Uint8Array(readFileSync(join(dir, 'tone.wav')));
-    server = createServer((req, res) => {
-      if (req.url === '/tone.wav') res.end(original);
-      else if (req.url === '/changed.wav') res.end(original.slice(1));
-      else res.writeHead(404).end();
+    beforeAll(async () => {
+      ({ dir, cleanup } = await makeTempDir());
+      const tone = lavfi('aevalsrc', { exprs: '0.9*sin(2*PI*330*t)', s: 44100, d: 4 });
+      ffmpegSync([
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        tone,
+        '-ac',
+        '1',
+        '-c:a',
+        'pcm_s16le',
+        join(dir, 'tone.wav'),
+      ]);
+      original = new Uint8Array(readFileSync(join(dir, 'tone.wav')));
+      server = createServer((req, res) => {
+        if (req.url === '/tone.wav') res.end(original);
+        else if (req.url === '/changed.wav')
+          res.end(original.map((b, i) => (i === 100 ? b ^ 1 : b)));
+        else res.writeHead(404).end();
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
     });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
-  });
 
-  afterAll(async () => {
-    await new Promise((resolve) => server.close(resolve));
-    await cleanup();
-  });
+    afterAll(async () => {
+      await new Promise((resolve) => server.close(resolve));
+      await cleanup();
+    });
 
-  it('falls back to the mirror, and refuses bytes whose sha256 does not match', async () => {
-    const target = join(dir, 'fetched.wav');
-    const sha = sha256(original);
-    const urls = [`${base}/gone.wav`, `${base}/tone.wav`];
-    expect(await fetchOriginalOverHttp({ urls, sha256: sha, target })).toEqual({
-      ok: true,
-      value: undefined,
-    });
-    expect(sha256(readFileSync(target))).toBe(sha);
-    const changed = await fetchOriginalOverHttp({
-      urls: [`${base}/changed.wav`],
-      sha256: sha,
-      target: join(dir, 'changed.wav'),
-    });
-    expect(!changed.ok && changed.error.code).toBe('CHECKSUM_MISMATCH');
-    expect(existsSync(join(dir, 'changed.wav'))).toBe(false);
-    const down = await fetchOriginalOverHttp({
-      urls: [`${base}/gone.wav`],
-      sha256: sha,
-      target: join(dir, 'x.wav'),
-    });
-    expect(!down.ok && down.error.code).toBe('DOWNLOAD_FAILED');
-  });
+    function storeFor(track: MusicTrack, root: string) {
+      const catalog = { version: 1 as const, processing, tracks: [track] };
+      const tools = () => Promise.resolve(ok(toolDeps()));
+      return createNodeAssetStore({
+        manifests: [musicAssetManifest(catalog)],
+        root,
+        finishers: { music: createMusicFinisher({ catalog, tools }) },
+      });
+    }
 
-  it('installs a track: exact length, target loudness, under the peak ceiling, then listed as installed', async () => {
-    const assetsDir = join(dir, 'assets');
-    const track = trackFor({
-      url: `${base}/gone.wav`,
-      mirror: `${base}/tone.wav`,
-      sha: sha256(original),
-      bytes: original.length,
+    it('falls back to the mirror, and refuses bytes whose sha256 does not match', async () => {
+      const sha = sha256(original);
+      const bytes = original.length;
+      const changed = trackFor({
+        url: `${base}/changed.wav`,
+        mirror: `${base}/changed.wav`,
+        sha,
+        bytes,
+      });
+      const refused = await storeFor(changed, join(dir, 'a')).ensure(['music:test-tone']);
+      expect(!refused.ok && refused.error.code).toBe('ASSET_CHECKSUM');
+      expect(existsSync(join(dir, 'a', 'music', 'originals', 'test-tone.wav'))).toBe(false);
+      const gone = trackFor({ url: `${base}/gone.wav`, mirror: `${base}/gone2.wav`, sha, bytes });
+      const down = await storeFor(gone, join(dir, 'b')).ensure(['music:test-tone']);
+      expect(!down.ok && down.error.code).toBe('ASSET_DOWNLOAD_FAILED');
     });
-    const deps = {
-      ...toolDeps(),
-      fetchOriginal: fetchOriginalOverHttp,
-      files: createNodeMusicFiles(),
-    };
-    const installed = await installMusicTrack(deps, { track, processing, assetsDir });
-    if (!installed.ok) throw new Error(installed.error.message);
-    const { path, receipt } = installed.value;
-    expect(path).toBe(join(assetsDir, 'music', 'test-tone.flac'));
-    expect(existsSync(`${path}.part`)).toBe(false);
-    const probe = ffprobeJson(path) as {
-      streams: { codec_name: string; sample_rate: string; channels: number }[];
-      format: { duration: string };
-    };
-    expect(probe.streams[0]).toMatchObject({
-      codec_name: 'flac',
-      sample_rate: '48000',
-      channels: 2,
-    });
-    expect(Math.abs(Number(probe.format.duration) * 1000 - 10_000)).toBeLessThanOrEqual(5);
-    const loud = measureEbur128(path);
-    expect(Math.abs(loud.integratedLufs - receipt.integratedLufs)).toBeLessThan(0.5);
-    expect(receipt.integratedLufs).toBeGreaterThan(-19);
-    expect(receipt.truePeakDb).toBeLessThanOrEqual(-1.4);
-    expect(receipt.sourceSha256).toBe(track.source.sha256);
 
-    const indexPath = join(dir, 'index.json');
-    writeFileSync(indexPath, JSON.stringify({ version: 1, processing, tracks: [track] }));
-    const library = createFolderMusicLibrary({ assetsDir, indexPath });
-    expect(library.trackPath('test-tone')).toEqual({ ok: true, value: path });
-  });
-});
+    it('installs a track: exact length, target loudness, under the peak ceiling, then listed as installed', async () => {
+      const root = join(dir, 'assets');
+      const track = trackFor({
+        url: `${base}/gone.wav`,
+        mirror: `${base}/tone.wav`,
+        sha: sha256(original),
+        bytes: original.length,
+      });
+      const store = storeFor(track, root);
+      const installed = await store.ensure(['music:test-tone']);
+      if (!installed.ok) throw new Error(installed.error.message);
+      const path = join(root, 'music', 'test-tone.flac');
+      expect(existsSync(`${path}.part`)).toBe(false);
+      const receipt = JSON.parse(readFileSync(join(root, 'music', 'test-tone.json'), 'utf8')) as {
+        integratedLufs: number;
+        truePeakDb: number;
+        sourceSha256: string;
+      };
+      const probe = ffprobeJson(path) as {
+        streams: { codec_name: string; sample_rate: string; channels: number }[];
+        format: { duration: string };
+      };
+      expect(probe.streams[0]).toMatchObject({
+        codec_name: 'flac',
+        sample_rate: '48000',
+        channels: 2,
+      });
+      expect(Math.abs(Number(probe.format.duration) * 1000 - 10_000)).toBeLessThanOrEqual(5);
+      const loud = measureEbur128(path);
+      expect(Math.abs(loud.integratedLufs - receipt.integratedLufs)).toBeLessThan(0.5);
+      expect(receipt.integratedLufs).toBeGreaterThan(-19);
+      expect(receipt.truePeakDb).toBeLessThanOrEqual(-1.4);
+      expect(receipt.sourceSha256).toBe(track.source.sha256);
+      expect((await store.list('music'))[0]?.state).toBe('installed');
+
+      const indexPath = join(dir, 'index.json');
+      writeFileSync(indexPath, JSON.stringify({ version: 1, processing, tracks: [track] }));
+      const library = createFolderMusicLibrary({ musicDir: join(root, 'music'), indexPath });
+      expect(library.trackPath('test-tone')).toEqual({ ok: true, value: path });
+    });
+  },
+);

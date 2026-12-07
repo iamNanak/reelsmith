@@ -7,7 +7,12 @@ import { assetDirsFor, createRealAssetInstaller } from '../../src/container-asse
 describe('real asset store wiring', () => {
   it('puts fonts under the assets folder and models where analyze looks', () => {
     const dirs = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a' }, '/home/u');
-    expect(dirs).toEqual({ root: '/a', fonts: '/a/fonts', models: '/a/models' });
+    expect(dirs).toEqual({
+      root: '/a',
+      fonts: '/a/fonts',
+      models: '/a/models',
+      music: '/a/music',
+    });
     const models = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a', REELSMITH_MODELS_DIR: '/m' }, '/h');
     expect(models.models).toBe('/m');
   });
@@ -23,6 +28,8 @@ describe('real asset store wiring', () => {
       expect(state('font:inter')).toBe('bundled');
       expect(state('font:mukta')).toBe('available');
       expect(state('model:whisper-base')).toBe('available');
+      expect(state('music:sunny-city')).toBe('available');
+      expect(listed.filter((asset) => asset.kind === 'music').length).toBeGreaterThanOrEqual(15);
       expect(listed.filter((asset) => asset.kind === 'font')).toHaveLength(36);
       const unknown = await installer.ensure(['font:nope']);
       expect(!unknown.ok && unknown.error.code).toBe('ASSET_UNKNOWN');

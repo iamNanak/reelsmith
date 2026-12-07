@@ -1,11 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { musicPaths, type MusicReceipt } from '../application/music-paths.js';
+import { musicNotInstalled } from '../domain/music-assets.js';
 import {
   findMusicTrack,
-  musicNotInstalled,
   parseMusicCatalog,
   type MusicCatalog,
   type MusicProcessing,
@@ -17,23 +16,18 @@ import { BUNDLED_ASSETS_DIR } from './folder-asset-library.adapter.js';
 /** The committed catalogue: metadata, sources and the cut recipe; never the audio. */
 export const MUSIC_INDEX_PATH = join(BUNDLED_ASSETS_DIR, 'music', 'index.json');
 
-/** The repo's gitignored `assets-cache/` (four levels up from src/adapters or dist/adapters). */
-const REPO_ASSETS_CACHE = fileURLToPath(new URL('../../../../assets-cache', import.meta.url));
-
-/** Where downloaded assets go: REELSMITH_ASSETS_DIR, else the repo's `assets-cache/` (dev). */
-export function assetsDirFrom(env: Readonly<Record<string, string | undefined>>): string {
-  const fromEnv = env['REELSMITH_ASSETS_DIR'];
-  return fromEnv !== undefined && fromEnv.trim() !== '' ? resolve(fromEnv) : REPO_ASSETS_CACHE;
-}
-
 export interface FolderMusicLibraryOptions {
-  /** Where tracks are installed (see assetsDirFrom). */
-  readonly assetsDir: string;
+  /**
+   * The asset store's music folder (`<assets>/music`, assets being REELSMITH_ASSETS_DIR or the
+   * per-OS folder from platform's defaultAssetsDir).
+   */
+  readonly musicDir: string;
   /** Defaults to the committed catalogue. */
   readonly indexPath?: string;
 }
 
-function readCatalog(indexPath: string): Result<MusicCatalog, EngineError> {
+/** The committed catalogue, or MUSIC_INDEX_UNREADABLE. */
+export function readMusicCatalog(indexPath = MUSIC_INDEX_PATH): Result<MusicCatalog, EngineError> {
   try {
     return parseMusicCatalog(readFileSync(indexPath, 'utf8'));
   } catch {
@@ -48,7 +42,10 @@ function readCatalog(indexPath: string): Result<MusicCatalog, EngineError> {
 }
 
 /** Installed means the processed file and its receipt exist, made from today's original. */
-function isInstalled(paths: { processed: string; receipt: string }, track: MusicTrack): boolean {
+export function isMusicInstalled(
+  paths: { processed: string; receipt: string },
+  track: MusicTrack,
+): boolean {
   if (!existsSync(paths.processed) || !existsSync(paths.receipt)) return false;
   try {
     const receipt = JSON.parse(readFileSync(paths.receipt, 'utf8')) as Partial<MusicReceipt>;
@@ -59,22 +56,22 @@ function isInstalled(paths: { processed: string; receipt: string }, track: Music
 }
 
 function status(
-  assetsDir: string,
+  musicDir: string,
   processing: MusicProcessing,
   track: MusicTrack,
 ): MusicTrackStatus {
-  const paths = musicPaths(assetsDir, { track, processing });
-  return { track, installed: isInstalled(paths, track), path: paths.processed };
+  const paths = musicPaths(musicDir, { track, processing });
+  return { track, installed: isMusicInstalled(paths, track), path: paths.processed };
 }
 
 /**
  * MusicLibrary over the committed catalogue and an assets folder. The index is read once;
- * installed state is checked on every call, so a `music:fetch` run shows up at once.
+ * installed state is checked on every call, so an install_assets run shows up at once.
  */
 export function createFolderMusicLibrary(options: FolderMusicLibraryOptions): MusicLibrary {
   let cached: Result<MusicCatalog, EngineError> | undefined;
   const catalog = (): Result<MusicCatalog, EngineError> => {
-    cached ??= readCatalog(options.indexPath ?? MUSIC_INDEX_PATH);
+    cached ??= readMusicCatalog(options.indexPath);
     return cached;
   };
   return {
@@ -83,15 +80,15 @@ export function createFolderMusicLibrary(options: FolderMusicLibraryOptions): Mu
       const read = catalog();
       if (!read.ok) return read;
       const { processing, tracks } = read.value;
-      return ok(tracks.map((track) => status(options.assetsDir, processing, track)));
+      return ok(tracks.map((track) => status(options.musicDir, processing, track)));
     },
     trackPath: (trackId) => {
       const read = catalog();
       if (!read.ok) return read;
       const track = findMusicTrack(read.value, trackId);
       if (!track.ok) return track;
-      const found = status(options.assetsDir, read.value.processing, track.value);
-      return found.installed ? ok(found.path) : err(musicNotInstalled(trackId));
+      const found = status(options.musicDir, read.value.processing, track.value);
+      return found.installed ? ok(found.path) : err(musicNotInstalled(track.value));
     },
   };
 }

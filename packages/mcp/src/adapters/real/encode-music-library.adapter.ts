@@ -1,4 +1,4 @@
-import { musicFetchCommand, type MusicLibrary as EncodeMusicLibrary } from '@reelsmith/encode';
+import { musicInstallCall, type MusicLibrary as EncodeMusicLibrary } from '@reelsmith/encode';
 import type { MusicLibrary, MusicTrackInfo } from '../../ports/catalog.port.js';
 
 /**
@@ -23,6 +23,6 @@ export function createEncodeMusicLibrary(library: EncodeMusicLibrary): MusicLibr
         })),
       );
     },
-    fetchCommand: musicFetchCommand,
+    installCall: musicInstallCall,
   };
 }

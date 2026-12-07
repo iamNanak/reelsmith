@@ -1,5 +1,7 @@
 import { access } from 'node:fs/promises';
+import { installCall } from '@reelsmith/platform';
 import { engineError, err, ok, type EngineError, type PlanIssue } from '@reelsmith/schema';
+import type { AssetInstaller } from '../../ports/asset-installer.port.js';
 import type {
   AssetCatalog,
   MusicLibrary,
@@ -76,16 +78,34 @@ export function createFakeStyleCatalog(): StyleCatalog {
   };
 }
 
-export function createFakeMusicLibrary(): MusicLibrary {
-  const installed = { title: 'Warm lofi (fake)', moods: ['chill', 'lofi'], bpm: 85 };
-  const missing = { title: 'Big trailer (fake)', moods: ['cinematic'], bpm: 100 };
+const FAKE_TRACKS = [
+  {
+    id: 'lofi-warm-01',
+    title: 'Warm lofi (fake)',
+    moods: ['chill', 'lofi'],
+    bpm: 85,
+    sizeBytes: 2e6,
+  },
+  { id: 'trailer-01', title: 'Big trailer (fake)', moods: ['cinematic'], bpm: 100, sizeBytes: 4e6 },
+];
+
+/**
+ * Two tracks. Whether each is installed comes from the (fake) asset store, so install_assets
+ * on `music:trailer-01` shows up here as it does in real mode; without a store, only
+ * lofi-warm-01 is installed.
+ */
+export function createFakeMusicLibrary(installer?: AssetInstaller): MusicLibrary {
   return {
-    listTracks: () =>
-      Promise.resolve([
-        { id: 'lofi-warm-01', ...installed, durationMs: 60_000, installed: true, sizeBytes: 2e6 },
-        { id: 'trailer-01', ...missing, durationMs: 60_000, installed: false, sizeBytes: 4e6 },
-      ]),
-    fetchCommand: (ids) => ['pnpm --filter @reelsmith/encode music:fetch', ...ids].join(' '),
+    listTracks: async () => {
+      const assets = (await installer?.list()) ?? [];
+      const state = (id: string) => assets.find((asset) => asset.id === `music:${id}`)?.state;
+      return FAKE_TRACKS.map((track) => {
+        const known = state(track.id);
+        const installed = known === undefined ? track.id === 'lofi-warm-01' : known !== 'available';
+        return { ...track, durationMs: 60_000, installed };
+      });
+    },
+    installCall: (ids) => installCall(ids.map((id) => `music:${id}`)),
   };
 }
 

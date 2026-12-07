@@ -28,6 +28,7 @@ export {
 } from './domain/asset-manifest.js';
 export { installCall, notInstalled } from './domain/asset-errors.js';
 export type {
+  AssetFinisher,
   AssetProgress,
   AssetState,
   AssetStatus,

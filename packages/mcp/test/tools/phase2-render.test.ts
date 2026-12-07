@@ -118,7 +118,7 @@ describe('plan_edit with Phase 2 fields', () => {
 });
 
 describe('music tracks fetched on demand', () => {
-  it('accepts a catalogue track that is not installed, warning with the fetch command', async () => {
+  it('accepts a catalogue track that is not installed, warning with the install_assets call', async () => {
     const clipPath = await h.clip('take1.mov');
     const analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
     const music = { id: 'music-1', trackId: 'trailer-01' };
@@ -127,7 +127,7 @@ describe('music tracks fetched on demand', () => {
     expect(result.isError).toBe(false);
     expect(result.structured['planId']).toBeDefined();
     expect(result.text).toContain('ASSET_NOT_INSTALLED');
-    expect(result.text).toContain('pnpm --filter @reelsmith/encode music:fetch trailer-01');
+    expect(result.text).toContain('install_assets {"ids":["music:trailer-01"]}');
   });
 
   it('rejects a track that is not in the catalogue, with a did-you-mean', async () => {
@@ -163,7 +163,7 @@ describe('list_assets and find_visual_moments', () => {
     expect(result.text).toContain(
       'trailer-01 (Big trailer (fake); cinematic; 100 bpm; 60 s; not installed, 4.0 MB download)',
     );
-    expect(result.text).toContain('pnpm --filter @reelsmith/encode music:fetch <id>');
+    expect(result.text).toContain('install_assets {"ids":["music:<id>"]}');
   });
 
   it("suggests visual moments from an analysis's transcript", async () => {

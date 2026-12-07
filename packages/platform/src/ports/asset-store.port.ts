@@ -1,5 +1,5 @@
 import type { EngineError, Result } from '@reelsmith/schema';
-import type { AssetKind } from '../domain/asset-manifest.js';
+import type { AssetEntry, AssetKind } from '../domain/asset-manifest.js';
 
 /** `bundled`: ships with Reelsmith. `installed`: downloaded and verified. `available`: not yet. */
 export type AssetState = 'bundled' | 'installed' | 'available';
@@ -28,6 +28,21 @@ export interface EnsureOptions {
   /** Abort stops the download; the `.part` file stays so the next ensure resumes. */
   readonly signal?: AbortSignal;
   readonly onProgress?: (progress: AssetProgress) => void;
+}
+
+/**
+ * A step some kinds need after their files are downloaded and checked (music: cut and
+ * loudness-normalise the original into the track the mix reads). The store runs it under the
+ * asset's lock; an asset counts as installed only once it is finished.
+ */
+export interface AssetFinisher {
+  /** True when the finished product is on disk; then the downloaded files are not needed. */
+  isFinished(entry: AssetEntry, dir: string): Promise<boolean>;
+  /** Makes the finished product from the downloaded files in `dir`. */
+  finish(
+    entry: AssetEntry,
+    ctx: { readonly dir: string; readonly signal?: AbortSignal | undefined },
+  ): Promise<Result<void, EngineError>>;
 }
 
 export interface EnsureReport {

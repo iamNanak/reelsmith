@@ -40,8 +40,8 @@ export interface MusicTrackInfo {
 /** Background music a plan's `audio.music.trackId` can name: every catalogue track. */
 export interface MusicLibrary {
   listTracks(): Promise<MusicTrackInfo[]>;
-  /** The command that installs these tracks (said in plan_edit warnings and render errors). */
-  fetchCommand(trackIds: readonly string[]): string;
+  /** The install_assets call that installs these tracks (said in plan_edit and list_assets). */
+  installCall(trackIds: readonly string[]): string;
 }
 
 /** One bundled asset (a colour LUT or a sound effect) the plan can name by id. */

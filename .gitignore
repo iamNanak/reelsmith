@@ -12,7 +12,7 @@ coverage/
 
 # Large binaries: ML models, native builds, golden media
 models/
-# On-demand assets (music:fetch); REELSMITH_ASSETS_DIR overrides
+# Old dev cache from before the shared asset store (P2-15); nothing writes here now
 assets-cache/
 native/**/bin/
 native/**/.build/

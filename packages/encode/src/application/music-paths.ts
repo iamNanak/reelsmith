@@ -2,11 +2,10 @@ import { join } from 'node:path';
 import type { MusicProcessing, MusicTrack } from '../domain/music-catalog.js';
 
 /**
- * Where a track lives under the assets folder (REELSMITH_ASSETS_DIR, else the repo's
- * gitignored `assets-cache/`):
- *   music/originals/<id><ext>   the download, checked by sha256
- *   music/<id>.flac             the processed track the mix reads
- *   music/<id>.json             written last, after the processed file passed its checks
+ * Where a track lives in the music folder (`<assets>/music`, the asset store's music kind):
+ *   originals/<id><ext>   the download, checked by sha256 (by the asset store)
+ *   <id>.flac             the processed track the mix reads
+ *   <id>.json             written last, after the processed file passed its checks
  */
 export interface MusicPaths {
   readonly originalsDir: string;
@@ -18,11 +17,10 @@ export interface MusicPaths {
 }
 
 export function musicPaths(
-  assetsDir: string,
+  musicDir: string,
   entry: { readonly track: MusicTrack; readonly processing: MusicProcessing },
 ): MusicPaths {
   const { track, processing } = entry;
-  const musicDir = join(assetsDir, 'music');
   const originalsDir = join(musicDir, 'originals');
   const processed = join(musicDir, `${track.id}${processing.extension}`);
   return {

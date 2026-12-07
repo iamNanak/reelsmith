@@ -97,17 +97,18 @@ describe('capabilityIssues', () => {
     expect(issues[0]?.hint).toContain('Did you mean "lofi-warm-01"?');
   });
 
-  it('only warns, with the fetch command, when a catalogue track is not installed', () => {
-    const fetch = 'pnpm --filter @reelsmith/encode music:fetch lofi-warm-01';
+  it('only warns, with the size and install call, when a catalogue track is not installed', () => {
+    const call = 'install_assets {"ids":["music:lofi-warm-01"]}';
     const issues = capabilityIssues({
       ...base,
-      trackFetch: { 'lofi-warm-01': fetch },
+      trackInstall: { 'lofi-warm-01': { call, sizeBytes: 2_400_000 } },
       plan: plan(),
     });
     expect(issues).toMatchObject([
       { severity: 'warning', code: 'ASSET_NOT_INSTALLED', path: 'audio.music.trackId' },
     ]);
-    expect(issues[0]?.hint).toBe(`Install it with: ${fetch}`);
+    expect(issues[0]?.message).toContain('(2.4 MB to download)');
+    expect(issues[0]?.hint).toBe(`Tell the user the size, then call ${call}.`);
   });
 
   it('warns when the person mask is missing', () => {

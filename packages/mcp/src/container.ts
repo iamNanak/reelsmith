@@ -103,10 +103,7 @@ export async function createContainer(
   const homeDir = options.homeDir ?? homedir();
   const env = options.env ?? process.env;
   const config = readConfig(env, homeDir, process.platform);
-  const installer =
-    options.mode === 'real'
-      ? createRealAssetInstaller(assetDirsFor(env, homeDir))
-      : createMemoryAssetInstaller();
+  const installer = createInstaller(options, { env, homeDir });
   const infra = { ...infraAdapters(config, options), installer, ...options.overrides };
   for (const warning of config.warnings) {
     infra.logger.warn(warning);
@@ -137,6 +134,18 @@ const ENGINE_PORTS = [
   'learner',
   'backdrops',
 ] as const;
+
+/** The optional-download store: real on this computer, in memory in fake mode. */
+function createInstaller(
+  options: ContainerOptions,
+  at: { env: Readonly<Record<string, string | undefined>>; homeDir: string },
+): AssetInstaller {
+  if (options.mode !== 'real') return createMemoryAssetInstaller();
+  const lookup = options.findBinary;
+  const findTool =
+    lookup === undefined ? {} : { findBinary: (name: string) => lookup(name, { ...at.env }) };
+  return createRealAssetInstaller(assetDirsFor(at.env, at.homeDir), findTool);
+}
 
 async function realEngine(req: {
   options: ContainerOptions;
@@ -181,7 +190,7 @@ async function fakeAdapters(req: {
     grabber: createFakeFrameGrabber(),
     validator: createFakeSlotValidator(),
     styles: createFakeStyleCatalog(),
-    music: createFakeMusicLibrary(),
+    music: createFakeMusicLibrary(infra.installer),
     assets: createFakeAssetCatalog(),
     visuals: createVizVisualCatalog(),
     learner: createFakeStyleLearner(),
