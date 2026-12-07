@@ -48,7 +48,7 @@ only after the Phase 1 gate or with Nanak's OK.
 | P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | merged Dec 7 | merged      | —                                        |
 | P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
 | P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
-| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree     | in progress | —                                        |
+| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | merged Dec 7 | merged      | —                                        |
 | P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | merged Dec 7 | merged      | —                                        |
 | P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | merged Dec 7 | merged      | —                                        |
 | P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —            | waiting     | P2-1…P2-6                                |
@@ -150,6 +150,10 @@ them.
   full-range model is the fix for wide shots. 0003 and 0005 don't describe the new APIs yet.
 - P1-F: the cached-analysis check is now `isReusable()` in `analyze-clip.ts` (P2-1 re-analyses
   when a face tracker is wired); put the deleted-mask fix there.
+- viz (P2-4): 8 templates, `findVisualMoments`, `validateVisual`; proof frames only so far (not
+  drawn by render until P2-2 merges and P2-7 wires them). The highlighted country on
+  `map-highlight` gets no label. Default font Inter is not bundled (render falls back to Noto
+  Sans): bundle Inter (OFL) or use style fonts. Map knows about 75 cities; others need lon/lat.
 
 ## Rules that keep `main` working
 
