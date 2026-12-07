@@ -17,7 +17,7 @@ export interface FrameRun {
   readonly end: number;
 }
 
-export interface FollowTiming {
+interface FollowTiming {
   /** Ease length of a big move, in frames. */
   readonly ease: number;
   /** Frames the face must stay outside the dead zone before the crop moves. */

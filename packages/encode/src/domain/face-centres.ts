@@ -14,7 +14,7 @@ export interface FaceSample {
     { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | undefined;
 }
 
-export interface FaceCentre {
+interface FaceCentre {
   readonly atMs: number;
   readonly x: number;
   readonly y: number;
