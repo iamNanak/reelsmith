@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { goldenDir } from '../manifest.js';
 import { parseApproveArgs, parseRunArgs, runName } from './options.js';
@@ -33,8 +33,9 @@ describe('parseRunArgs', () => {
       clip: 'talking-head-01',
       style: 'billboard',
       mode: 'fresh',
-      expectedDir: '/tmp/e',
-      outputDir: '/tmp/o',
+      // resolve() gives a drive-letter path on Windows.
+      expectedDir: resolve('/tmp/e'),
+      outputDir: resolve('/tmp/o'),
     });
   });
 
@@ -75,8 +76,8 @@ describe('parseApproveArgs', () => {
 
     expect(parsed.ok && parsed.value).toMatchObject({
       yes: true,
-      run: '/tmp/o/r1',
-      expectedDir: '/tmp/e',
+      run: resolve('/tmp/o/r1'),
+      expectedDir: resolve('/tmp/e'),
     });
   });
 });

@@ -28,7 +28,8 @@ describe('pinAnalysis', () => {
     const pinned = pinAnalysis(example, { clipPath: '/here/clip.webm', workDir: '/home/.work' });
 
     expect(pinned.media.path).toBe('/here/clip.webm');
-    expect(pinned.stills.every((s) => s.path.startsWith(`/home/.work/${example.id}/`))).toBe(true);
+    const stillsDir = join('/home/.work', example.id, 'stills');
+    expect(pinned.stills.every((s) => s.path.startsWith(stillsDir))).toBe(true);
     expect(pinned.transcript).toEqual(example.transcript);
   });
 });

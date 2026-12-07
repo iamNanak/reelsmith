@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hashTree, LockSchema, verifyHashes } from './lock.js';
+import { hashTree, lockKey, LockSchema, verifyHashes } from './lock.js';
 
 const SHA_A = 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb';
 
@@ -17,6 +17,11 @@ describe('hashTree', () => {
     writeFileSync(join(dir, '.gitkeep'), '');
 
     expect(await hashTree(dir)).toEqual({ 'c.s/stills/cue.jpg': SHA_A });
+  });
+
+  it('keys a Windows-style relative path with / so Mac and Windows locks match', () => {
+    expect(lockKey('c.s\\stills\\cue.jpg', '\\')).toBe('c.s/stills/cue.jpg');
+    expect(lockKey('c.s/stills/cue.jpg', '/')).toBe('c.s/stills/cue.jpg');
   });
 });
 

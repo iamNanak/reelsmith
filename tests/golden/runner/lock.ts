@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { z } from 'zod';
 
 export const LOCK_FILE = 'expected.lock.json';
@@ -35,11 +35,16 @@ function counts(name: string): boolean {
   return !name.startsWith('.') && name !== LOCK_FILE;
 }
 
+/** A lock key always uses '/', so a lock written on Windows matches one written on a Mac. */
+export function lockKey(relativePath: string, separator: string = sep): string {
+  return relativePath.split(separator).join('/');
+}
+
 export async function hashTree(dir: string): Promise<Record<string, string>> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   const files = entries
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
+    .map((entry) => lockKey(relative(dir, join(entry.parentPath, entry.name))))
     .filter((path) => path.split('/').every(counts))
     .sort();
   const hashes: Record<string, string> = {};
