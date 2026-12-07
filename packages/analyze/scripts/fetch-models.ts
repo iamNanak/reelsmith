@@ -1,36 +1,42 @@
-// Downloads the ONNX models (person masks, face track) and checks each sha256 against
-// MODEL_CATALOG. Usage: pnpm --filter @reelsmith/analyze models:fetch
-// Saves into REELSMITH_MODELS_DIR, else the repo's gitignored models/ folder. Model files are
-// never committed.
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+// Downloads models through the shared asset store (resumable, sha256-checked against
+// MODEL_CATALOG). Usage: pnpm --filter @reelsmith/analyze models:fetch [--all | <id>…]
+// With no ids it fetches the ONNX models (person masks, face track), as before; ids may be
+// catalog ids (`whisper-base`) or asset ids (`model:whisper-base`). Saves into
+// REELSMITH_MODELS_DIR, else the repo's gitignored models/ folder. Model files are never
+// committed. The MCP server's install_assets tool does the same into the per-user folder.
 import { join } from 'node:path';
+import { createNodeAssetStore, formatBytes } from '@reelsmith/platform';
 import { MODEL_CATALOG, type ModelEntry } from '../src/domain/model-catalog.js';
+import { MODEL_KIND, modelAssetId, modelAssetManifest } from '../src/domain/model-assets.js';
 import { findRepoRoot } from './repo-root.js';
 
-const REPO = findRepoRoot();
-const dir = process.env.REELSMITH_MODELS_DIR ?? join(REPO, 'models');
+const dir = process.env.REELSMITH_MODELS_DIR ?? join(findRepoRoot(), 'models');
 const ONNX_KINDS: readonly ModelEntry['kind'][] = ['segmentation', 'face'];
 
-const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
-
-async function fetchModel(entry: ModelEntry): Promise<string> {
-  const target = join(dir, entry.file);
-  if (existsSync(target) && sha256(readFileSync(target)) === entry.sha256) {
-    return `ok        ${entry.id} (already present)`;
-  }
-  const response = await fetch(entry.url);
-  if (!response.ok)
-    throw new Error(`${entry.id}: download failed with HTTP ${String(response.status)}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (sha256(bytes) !== entry.sha256)
-    throw new Error(`${entry.id}: sha256 does not match; not saved`);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(`${target}.part`, bytes);
-  renameSync(`${target}.part`, target);
-  return `fetched   ${entry.id} (${entry.license}) → ${target}`;
+function wantedIds(args: readonly string[]): string[] {
+  if (args.includes('--all')) return MODEL_CATALOG.map((model) => modelAssetId(model.id));
+  const named = args.filter((arg) => !arg.startsWith('--'));
+  if (named.length > 0) return named.map((id) => (id.includes(':') ? id : modelAssetId(id)));
+  return MODEL_CATALOG.filter((m) => ONNX_KINDS.includes(m.kind)).map((m) => modelAssetId(m.id));
 }
 
-for (const entry of MODEL_CATALOG.filter((model) => ONNX_KINDS.includes(model.kind))) {
-  process.stdout.write(`${await fetchModel(entry)}\n`);
+const store = createNodeAssetStore({
+  manifests: [modelAssetManifest()],
+  dirs: { [MODEL_KIND]: dir },
+});
+const ids = wantedIds(process.argv.slice(2));
+const result = await store.ensure(ids, {
+  onProgress: (p) => {
+    if (process.stdout.isTTY)
+      process.stdout.write(`\r${p.stage} ${String(p.percent)}% ${p.note ?? ''}   `);
+  },
+});
+if (!result.ok) {
+  process.stderr.write(`\n${result.error.message}\n${result.error.hint ?? ''}\n`);
+  process.exitCode = 1;
+} else {
+  const { installed, present, downloadedBytes } = result.value;
+  for (const id of present) process.stdout.write(`ok        ${id} (already present)\n`);
+  for (const id of installed) process.stdout.write(`\nfetched   ${id} → ${dir}\n`);
+  process.stdout.write(`downloaded ${formatBytes(downloadedBytes)}\n`);
 }

@@ -17,6 +17,7 @@ export {
   SELFIE_SEGMENTATION_MODEL,
   type ModelEntry,
 } from './domain/model-catalog.js';
+export { MODEL_KIND, modelAssetId, modelAssetManifest } from './domain/model-assets.js';
 export { FACE_TRACK_FILE } from './domain/face-track.js';
 // Story mode (P2-10): a script read at a fixed pace becomes an ordinary analysis. Pure.
 export {

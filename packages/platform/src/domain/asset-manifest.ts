@@ -113,6 +113,7 @@ export function downloadBytes(entry: AssetEntry): number {
 
 /** "84 KB", "1.6 MB", "488 MB": decimal units, as download sizes are usually shown. */
 export function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 KB';
   if (bytes < 1_000_000) return `${String(Math.max(1, Math.round(bytes / 1000)))} KB`;
   const mb = bytes / 1_000_000;
   return mb < 10 ? `${mb.toFixed(1)} MB` : `${String(Math.round(mb))} MB`;

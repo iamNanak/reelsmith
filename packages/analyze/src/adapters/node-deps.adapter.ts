@@ -8,17 +8,28 @@ import {
 } from './ffmpeg.adapter.js';
 import { createJsonAnalysisStore, createNodeFileInspector } from './fs-files.adapter.js';
 import { createFsModelStore } from './fs-model-store.adapter.js';
-import { createNodeProcessRunner, createNodeWorkFs, findBinary } from '@reelsmith/platform';
+import {
+  createNodeProcessRunner,
+  createNodeWorkFs,
+  defaultModelsDir,
+  findBinary,
+} from '@reelsmith/platform';
 import { createAppleVisionMasker } from './apple-vision-masker.adapter.js';
 import { createNoopMasker, createSystemClock } from './support.adapter.js';
 import { findVisionHelper } from './vision-helper.js';
 import { createWhisperTranscriber, createWhisperVad } from './whisper.adapter.js';
 
-/** Where models are looked for: REELSMITH_MODELS_DIR first, then Application Support. */
+/**
+ * Where models are looked for, in order: REELSMITH_MODELS_DIR, the asset store's models folder
+ * (`<assets>/models`, where install_assets and models:fetch save them), then the folder older
+ * versions used on macOS (`~/Library/Application Support/Reelsmith/models`).
+ */
 export function defaultModelDirs(env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
   const fromEnv = env.REELSMITH_MODELS_DIR;
-  const standard = join(home, 'Library', 'Application Support', 'Reelsmith', 'models');
-  return fromEnv === undefined || fromEnv === '' ? [standard] : [fromEnv, standard];
+  const assets = defaultModelsDir({ env: { ...env, REELSMITH_MODELS_DIR: undefined }, home });
+  const legacy = join(home, 'Library', 'Application Support', 'Reelsmith', 'models');
+  const dirs = [...(fromEnv === undefined || fromEnv === '' ? [] : [fromEnv]), assets];
+  return process.platform === 'darwin' ? [...dirs, legacy] : dirs;
 }
 
 export interface NodeDepsOptions {
