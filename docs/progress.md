@@ -53,7 +53,7 @@ render or encode (P1-F, P1-A1) rebase on them.
 | P2-6  | `packages/edit`: edit commands and undo                                        | agent `p2-edit`    | merged Dec 7 | merged      | —                                               |
 | P2-7  | `packages/mcp`: wiring and new tools                                           | agent `p2-mcp`     | worktree     | in progress | —                                               |
 | P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                           | agent `p2-windows` | worktree     | in progress | —                                               |
-| P2-9  | `packages/render`: font library (~30 popular OFL families)                     | agent `p2-fonts`   | worktree     | in progress | —                                               |
+| P2-9  | `packages/render`: font library (~30 popular OFL families)                     | agent `p2-fonts`   | merged Dec 7 | merged      | —                                               |
 | P2-10 | Story mode (script in, video out): schema `source` change, render, encode, mcp | —                  | —            | waiting     | P2-7 and P2-9 merged; schema change by the lead |
 
 ## Phase 1 goal
@@ -163,6 +163,12 @@ them.
   `fs-style-source.adapter.ts`, `create-renderer.ts`, `render-job.ts`. P2-7 must pass
   `RenderRequest.canvas`, `faceTrackPath` and `RendererDeps.visualFrames` (viz). 9:16 output is
   byte-identical to before.
+- fonts (P2-9): 36 families, 80 static faces (OFL, 3 Apache-2.0), 13.4 MiB in
+  `packages/render/assets/fonts/library/`; `createFontLibrary().resolve()` gives the nearest
+  weight or `FONT_UNKNOWN` with a did-you-mean. Static files only: CanvasKit fakes bold on
+  variable fonts unless `fontVariations` is passed, and Lottie can't pass it. Captions still use
+  Noto until P1-A1 reads the family from `captions.json` (see the P2-9 commit); Lottie cue text
+  still needs a style's `fonts/`. An unknown visual font falls back to Noto without a warning.
 
 ## Rules that keep `main` working
 
