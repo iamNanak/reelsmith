@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseProbeJson } from './probe-facts.js';
+import { needsPacketCount, parsePacketCount, parseProbeJson } from './probe-facts.js';
 
 /** Real ffprobe output for a reel this package encoded (trimmed to the fields we read). */
 const REEL = JSON.stringify({
@@ -68,7 +68,7 @@ describe('parseProbeJson', () => {
     });
   });
 
-  it('falls back to the format duration (webm streams have none) and skips missing fields', () => {
+  it('leaves the video duration unknown when only the format has one (webm streams have none)', () => {
     const webm = JSON.stringify({
       streams: [
         {
@@ -87,7 +87,8 @@ describe('parseProbeJson', () => {
     if (!result.ok) throw new Error('expected ok');
     expect(result.value.durationMs).toBe(73136);
     expect(result.value.audio).toBeUndefined();
-    expect(result.value.video?.durationMs).toBe(73136);
+    // The format duration can be the audio's length; consumers fall back to it themselves.
+    expect(result.value.video?.durationMs).toBeUndefined();
     expect(result.value.video?.bitDepth).toBe(10);
     expect(result.value.video?.avgFrameRate).toBeUndefined();
     expect(result.value.video?.colorSpace).toBeUndefined();
@@ -128,5 +129,43 @@ describe('parseProbeJson', () => {
   it('fails with INPUT_CORRUPT on unparseable output', () => {
     const result = parseProbeJson('not json');
     expect(result.ok ? undefined : result.error.code).toBe('INPUT_CORRUPT');
+  });
+
+  it('reads a Matroska/WebM stream DURATION tag as the stream duration', () => {
+    const mkv = JSON.stringify({
+      streams: [
+        { codec_type: 'video', codec_name: 'vp9', tags: { DURATION: '00:01:11.700000000' } },
+        { codec_type: 'audio', codec_name: 'opus', tags: { DURATION: '00:01:12.732000000' } },
+      ],
+      format: { format_name: 'matroska,webm', duration: '72.732000' },
+    });
+    const result = parseProbeJson(mkv);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value.video?.durationMs).toBe(71700);
+    expect(result.value.audio?.durationMs).toBe(72732);
+  });
+
+  it('ignores a malformed DURATION tag', () => {
+    const mkv = JSON.stringify({
+      streams: [{ codec_type: 'video', codec_name: 'vp9', tags: { DURATION: 'soon' } }],
+      format: { format_name: 'matroska,webm', duration: '2.0' },
+    });
+    const result = parseProbeJson(mkv);
+    expect(result.ok && result.value.video?.durationMs).toBeUndefined();
+  });
+});
+
+describe('packet count (only when the video has neither a duration nor nb_frames)', () => {
+  it('is needed only when both are unknown', () => {
+    expect(needsPacketCount({})).toBe(true);
+    expect(needsPacketCount({ durationMs: 2000 })).toBe(false);
+    expect(needsPacketCount({ frameCount: 60 })).toBe(false);
+  });
+
+  it('reads nb_read_packets from `ffprobe -count_packets` JSON', () => {
+    const json = JSON.stringify({ streams: [{ nb_read_packets: '1719' }] });
+    expect(parsePacketCount(json)).toBe(1719);
+    expect(parsePacketCount(JSON.stringify({ streams: [] }))).toBeUndefined();
+    expect(parsePacketCount('not json')).toBeUndefined();
   });
 });

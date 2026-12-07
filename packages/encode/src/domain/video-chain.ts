@@ -33,10 +33,12 @@ export function sourceColourOf(video: VideoFacts): SourceColour {
  * Puts frames on the shared grid, keeps the span frames and renumbers them. The person
  * mask goes through these same filters, so mask frame k always matches video frame k.
  */
-export function frameGridFilters(plan: FrameSpanPlan, rate: FrameRate): Filter[] {
+export function frameGridFilters(plan: FrameSpanPlan, rate: FrameRate, holdFrames = 0): Filter[] {
   const { num, den } = rate;
   return [
     filter('fps', { fps: `${String(num)}/${String(den)}` }),
+    // Repeats the last grid frame when kept frames run past the stream's end (see holdFrames).
+    ...(holdFrames > 0 ? [filter('tpad', { stop_mode: 'clone', stop: holdFrames })] : []),
     filter('select', [renderExpr(selectExpr(plan.spans))]),
     filter('setpts', [`N*${String(den)}/${String(num)}/TB`]),
   ];
@@ -54,6 +56,8 @@ export interface VideoChainSpec {
   readonly hdr?: HdrStrategy;
   /** Colour look on the footage only (render's captions and graphics are never graded). */
   readonly grade?: LutGrade;
+  /** Grid frames to hold at the end when the video is shorter than the kept range. */
+  readonly holdFrames?: number;
 }
 
 /**
@@ -74,7 +78,8 @@ export function buildVideoChain(
   );
   const display = { width: spec.video.displayWidth, height: spec.video.displayHeight };
   const shaped = [
-    ...frameGridFilters(spec.plan, spec.rate),
+    // The tail hold sits in the shared part, so every canvas and grade path gets it.
+    ...frameGridFilters(spec.plan, spec.rate, spec.holdFrames),
     ...colour.filters,
     ...coverFitFilters(display, spec.size),
   ];

@@ -46,6 +46,11 @@ export function fileInspectorContract(make: () => FileInspector, paths: ClipPath
     const result = await make().inspect({ path: paths.missing });
     expect(!result.ok && result.error.code).toBe('CLIP_NOT_FOUND');
   });
+
+  it('says whether a file exists without reading it', async () => {
+    expect(await make().exists({ path: paths.good })).toBe(true);
+    expect(await make().exists({ path: paths.missing })).toBe(false);
+  });
 }
 
 export interface AudioPaths extends ClipPaths {

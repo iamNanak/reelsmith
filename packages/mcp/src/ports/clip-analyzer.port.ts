@@ -4,7 +4,7 @@ import type { Analysis, EngineError, Result } from '@reelsmith/schema';
 export type ProgressFn = (p: { stage: string; percent: number; note?: string }) => void;
 
 /** Shaped after `analyzeClip` in @reelsmith/analyze (0003). */
-export interface AnalyzeRequest {
+interface AnalyzeRequest {
   /** Absolute, real path, already resolved and checked readable by mcp. */
   readonly path: string;
   /** `<REELSMITH_HOME>/.work`; the analyzer creates `<analysisId>/` inside. */

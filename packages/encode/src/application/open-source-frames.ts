@@ -18,6 +18,7 @@ import { sourceFramesCommand } from '../domain/frame-mode.js';
 import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
 import type { LutGrade } from '../domain/grade-chain.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
+import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnings.js';
 import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
@@ -84,13 +85,19 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
   if (video === undefined) {
     throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip has no video stream.'));
   }
-  const mask = await resolveMask(deps.probe, { ...req, ...ctx });
+  const videoFrames = videoFramesOnGrid(video, ctx.rate);
+  const mask = await resolveMask(deps.probe, {
+    ...req,
+    ...ctx,
+    ...(videoFrames === undefined ? {} : { videoFrames }),
+  });
   const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
     video,
     plan: ctx.plan,
     rate: ctx.rate,
     size: ctx.size,
+    holdFrames: holdFrames(ctx.plan, videoFrames),
     ...(mask.input === undefined ? {} : { mask: mask.input }),
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(ctx.grade === undefined ? {} : { grade: ctx.grade }),
@@ -112,14 +119,18 @@ async function* streamFrames(
   const frame = (data: Uint8Array): RgbaFrame => ({ ...ctx.size, data });
   let last: Uint8Array | undefined;
   let count = 0;
+  let drained = false;
   try {
     for await (const data of fixedSizeFrames(stdout, rgbaFrameBytes(ctx.size))) {
       last = data;
       count += 1;
       yield frame(data);
     }
+    drained = true;
   } finally {
-    if (count < ctx.plan.frameCount) stop.abort();
+    // Stop ffmpeg only when the consumer left early. A source that simply ran out of frames
+    // must not be aborted here, or its exit reads as ABORTED instead of INPUT_CORRUPT below.
+    if (!drained) stop.abort();
   }
   const exit = await running.done();
   if (!exit.ok) throw new EncodeFailure(classifyFfmpegFailure(exit.error));

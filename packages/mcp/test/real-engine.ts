@@ -13,9 +13,9 @@ import type { Logger } from '../src/ports/logger.port.js';
 
 const run = promisify(execFile);
 
-export const REPO = fileURLToPath(new URL('../../../', import.meta.url));
+const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 /** render's static test style; Billboard v0 does not exist yet. */
-export const FIXTURE_STYLES_DIR = join(REPO, 'packages/render/test/fixtures/static-style');
+const FIXTURE_STYLES_DIR = join(REPO, 'packages/render/test/fixtures/static-style');
 export const FIXTURE_STYLE_ID = 'billboard-fixture';
 
 const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
@@ -27,7 +27,7 @@ function binary(name: string): string | undefined {
 }
 
 /** REELSMITH_MODELS_DIR, else the repo's (git-ignored) models/ folder. */
-export function modelsDir(): string {
+function modelsDir(): string {
   const fromEnv = process.env['REELSMITH_MODELS_DIR'];
   return fromEnv !== undefined && fromEnv !== '' ? fromEnv : join(REPO, 'models');
 }
@@ -46,7 +46,7 @@ export function realEngineMissing(): string | undefined {
   return hasModels(modelsDir()) ? undefined : `no whisper models in ${modelsDir()}`;
 }
 
-export function ffmpegPath(): string {
+function ffmpegPath(): string {
   return binary('ffmpeg') ?? 'ffmpeg';
 }
 
@@ -60,7 +60,7 @@ export function realEnv(over: Record<string, string> = {}): Record<string, strin
   };
 }
 
-export const SPEECH =
+const SPEECH =
   'Reelsmith turns a raw phone clip into a finished vertical reel. Nobody edits by hand anymore.';
 
 /**
@@ -91,7 +91,7 @@ export async function makeSpeechClip(
   return out;
 }
 
-export const silentLogger: Logger = {
+const silentLogger: Logger = {
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
@@ -113,7 +113,7 @@ export async function realTestEngine(req: {
 }
 
 /** The longest word in the transcript (the first one on ties): the featured word. */
-export function longestWord(analysis: Analysis, keep: (i: number) => boolean = () => true): number {
+function longestWord(analysis: Analysis, keep: (i: number) => boolean = () => true): number {
   let best = -1;
   for (const [i, word] of analysis.transcript.words.entries()) {
     const longer =

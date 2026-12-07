@@ -12,8 +12,8 @@ import { toolDeps } from './ffmpeg-env.js';
  * square, moving one step per frame, so spatial AND temporal alignment can be checked.
  */
 
-export const RATE = { num: 30, den: 1 };
-export const SECONDS = 2;
+const RATE = { num: 30, den: 1 };
+const SECONDS = 2;
 // Relative to the upright (display) picture, so it survives any scale. Moves 0.4 % per frame.
 const SQUARE = 'between(X/W,0.38+0.004*N,0.50+0.004*N)*between(Y/H,0.30,0.55)';
 

@@ -81,6 +81,54 @@ describe('sourceFramesCommand', () => {
     );
   });
 
+  it('holds the last video frame (tpad clone) after the grid when the video ends early', () => {
+    const { args } = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+      size,
+      holdFrames: 32,
+      mask: { path: '/w/person-mask.mkv', padFrames: 0 },
+    });
+    const graph = graphOf(args);
+    expect(graph).toContain(
+      '[0:v:0]fps=fps=30000/1001,tpad=stop_mode=clone:stop=32,select=between(n\\,0\\,59)',
+    );
+    // Only the video is held; the mask keeps its own (white) padding rule.
+    expect(graph.split('tpad')).toHaveLength(2);
+  });
+
+  it('holds the tail on a non-default canvas and on the graded path too', () => {
+    const { args } = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+      size: canvasSize('16:9'),
+      holdFrames: 7,
+      grade: { lutPath: '/a/warm.cube', strength: 0.5 },
+    });
+    const graph = graphOf(args);
+    expect(graph).toContain('[0:v:0]fps=fps=30000/1001,tpad=stop_mode=clone:stop=7,select=');
+    expect(graph).toContain('lut3d');
+    expect(graph).toMatch(/w=1920:h=1080/);
+  });
+
+  it('adds no tpad when no hold is needed', () => {
+    const plain = sourceFramesCommand({ sourcePath: '/c.webm', video, plan, rate: ntsc, size });
+    const zero = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+      size,
+      holdFrames: 0,
+    });
+    expect(graphOf(zero.args)).toBe(graphOf(plain.args));
+    expect(graphOf(plain.args)).not.toContain('tpad');
+  });
+
   it('passes the HDR warning on', () => {
     const hdr: VideoFacts = { ...video, colorTransfer: 'arib-std-b67', bitDepth: 10 };
     const command = sourceFramesCommand({

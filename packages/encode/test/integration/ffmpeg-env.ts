@@ -87,7 +87,7 @@ export interface Ebur128Summary {
 }
 
 /** Reads the Summary block of `ebur128=peak=true` (ffmpeg's independent EBU R128 meter). */
-export function parseEbur128(stderr: string): Ebur128Summary {
+function parseEbur128(stderr: string): Ebur128Summary {
   const summary = stderr.slice(stderr.lastIndexOf('Summary:'));
   const integrated = /I:\s+(-?[\d.]+|-inf) LUFS/.exec(summary)?.[1];
   const peak = /Peak:\s+(-?[\d.]+|-inf) dBFS/.exec(summary)?.[1];

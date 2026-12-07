@@ -4,7 +4,7 @@ import { filter, FilterGraphBuilder } from './filter-graph.js';
 import type { VideoFacts } from './probe-facts.js';
 
 /** At most this many stills per call (0003; mcp's `look` asks for ≤ 8). */
-export const MAX_GRABS = 8;
+const MAX_GRABS = 8;
 /** Each JPEG must fit in this many bytes (mcp's per-image limit). */
 export const MAX_JPEG_BYTES = 400 * 1024;
 const MIN_STILL_SIZE = 16;

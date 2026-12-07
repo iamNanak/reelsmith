@@ -42,6 +42,23 @@ describe('resolveMask', () => {
     expect(resolved).toEqual({ input: { path: '/w/person-mask.mkv', padFrames: 0 }, warnings: [] });
   });
 
+  it('does not warn when the cut keeps a tail past the video that the mask matches', async () => {
+    const tail: FrameSpanPlan = {
+      spans: [
+        { startFrame: 0, endFrame: 90, outputStartFrame: 0, sourceStartSample: 0, sampleCount: 1 },
+      ],
+      frameCount: 90,
+      sampleCount: 1,
+    };
+    const resolved = await resolveMask(probeOf(ok(mask)), { ...req, plan: tail, videoFrames: 60 });
+    expect(resolved).toEqual({
+      input: { path: '/w/person-mask.mkv', padFrames: 32 },
+      warnings: [],
+    });
+    const unknown = await resolveMask(probeOf(ok(mask)), { ...req, plan: tail });
+    expect(unknown.warnings.map((w) => w.code)).toEqual(['MASK_SHORT']);
+  });
+
   it('turns a damaged mask or one without video into MASK_UNREADABLE, not a failure', async () => {
     const corrupt = await resolveMask(probeOf(err(engineError('INPUT_CORRUPT', 'bad'))), req);
     expect(corrupt.input).toBeUndefined();

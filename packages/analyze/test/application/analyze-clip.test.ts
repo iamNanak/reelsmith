@@ -78,10 +78,12 @@ interface Setup {
   readonly settings?: Partial<AnalyzeSettings>;
   readonly masker?: Masker;
   readonly store?: ReturnType<typeof createMemoryAnalysisStore>;
+  /** Files that exist across runs (e.g. masks the masker wrote). */
+  readonly files?: Set<string>;
 }
 
 function setup(options: Setup = {}) {
-  const media = createFakeMedia({ [CLIP]: options.clip ?? clip() });
+  const media = createFakeMedia({ [CLIP]: options.clip ?? clip() }, options.files);
   const models = options.models ?? MODELS;
   const speech = createFakeSpeech({
     transcript: { language: 'en', tokens },
@@ -217,15 +219,18 @@ describe('analyzeClip against fakes', () => {
 });
 
 describe('analyzeClip person masks', () => {
+  /** Records requests; on 'ready' it "writes" person-mask.mkv into `files`. */
   function recordingMasker(answer: Awaited<ReturnType<Masker['mask']>>) {
     const requests: MaskRequest[] = [];
+    const files = new Set<string>();
     const masker: Masker = {
       mask: (req) => {
         requests.push(req);
+        if (answer.ok && answer.value === 'ready') files.add(`${req.outDir}/person-mask.mkv`);
         return Promise.resolve(answer);
       },
     };
-    return { masker, requests };
+    return { masker, requests, files };
   }
 
   it('passes the clip, its folder and its media facts to the masker', async () => {
@@ -262,11 +267,11 @@ describe('analyzeClip person masks', () => {
   });
 
   it('re-uses a cached mask only when the clip hash and pipeline version both match', async () => {
-    const { masker, requests } = recordingMasker(ok('ready'));
+    const { masker, requests, files } = recordingMasker(ok('ready'));
     // One store across runs, so a cache hit shows up as no new masker request.
     const store = createMemoryAnalysisStore();
     const runWith = (options: Setup) =>
-      setup({ masker, store, ...options }).analyzer.analyzeClip(request());
+      setup({ masker, store, files, ...options }).analyzer.analyzeClip(request());
     const first = await runWith({});
     expect(await runWith({})).toEqual(first);
     expect(requests).toHaveLength(1);

@@ -41,4 +41,27 @@ describe('maskFit', () => {
   it('pads a mask with no frames at all for the whole kept range', () => {
     expect(maskFit({ maskFrames: 0, plan: planEndingAt(60) }).padFrames).toBe(62);
   });
+
+  it('does not warn when the mask covers the whole video and only the audio runs on', () => {
+    // Video 60 frames, audio 1 s longer, the cut keeps the tail to frame 90.
+    const fit = maskFit({ maskFrames: 60, plan: planEndingAt(90), videoFrames: 60 });
+    expect(fit.warning).toBeUndefined();
+    // Padding is unchanged: the held video tail still gets alpha 255.
+    expect(fit.padFrames).toBe(30 + MASK_REPEAT_LIMIT);
+  });
+
+  it('still warns MASK_SHORT, counting only video frames, when the mask is truly short', () => {
+    const fit = maskFit({ maskFrames: 50, plan: planEndingAt(90), videoFrames: 60 });
+    expect(fit.warning?.code).toBe('MASK_SHORT');
+    expect(fit.warning?.message).toMatch(/10 frames/);
+    expect(fit.padFrames).toBe(40 + MASK_REPEAT_LIMIT);
+  });
+
+  it('compares with the last kept frame, as before, when the video length is unknown', () => {
+    expect(maskFit({ maskFrames: 60, plan: planEndingAt(90) }).warning?.message).toMatch(
+      /30 frames/,
+    );
+    const longer = maskFit({ maskFrames: 60, plan: planEndingAt(90), videoFrames: 95 });
+    expect(longer.warning?.message).toMatch(/30 frames/);
+  });
 });

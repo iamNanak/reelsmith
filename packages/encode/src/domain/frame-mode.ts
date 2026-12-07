@@ -24,6 +24,8 @@ export interface SourceFramesSpec {
   readonly hdr?: HdrStrategy;
   /** Colour look on the footage (before alphamerge; the mask is never graded). */
   readonly grade?: LutGrade;
+  /** Grid frames to hold the last picture for when the audio outlasts the video (holdFrames). */
+  readonly holdFrames?: number;
 }
 
 export interface MaskInput {
@@ -71,6 +73,7 @@ export function sourceFramesCommand(spec: SourceFramesSpec): SourceFramesCommand
     pixelFormat: 'rgba',
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
+    ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
   });
   let out = chain.label;
   if (spec.mask !== undefined) {

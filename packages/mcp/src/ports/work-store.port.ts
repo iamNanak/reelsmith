@@ -3,7 +3,7 @@ import type { RevisionLog } from '../domain/revision-log.js';
 import type { LearnedStyleResult } from './style-learner.port.js';
 
 /** Size and modification time of the clip when it was analysed: a cheap freshness check. */
-export interface ClipStamp {
+interface ClipStamp {
   readonly sizeBytes: number;
   readonly mtimeMs: number;
 }
@@ -48,7 +48,7 @@ export interface WorkStore {
   removeFile(path: string): Promise<void>;
 }
 
-export interface FileFacts {
+interface FileFacts {
   /** Symlinks resolved: the identity of the file. */
   readonly realPath: string;
   readonly sizeBytes: number;

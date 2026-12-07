@@ -1,6 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 
-export interface Fraction {
+interface Fraction {
   readonly num: number;
   readonly den: number;
 }
@@ -21,6 +21,12 @@ export interface VideoFacts {
   readonly avgFrameRate?: Fraction;
   readonly rFrameRate?: Fraction;
   readonly frameCount?: number;
+  /** Packets read by `-count_packets`; only probed when duration and frameCount are unknown. */
+  readonly packetCount?: number;
+  /**
+   * The video stream's own length (`duration`, else the Matroska `DURATION` tag). Absent when
+   * the file does not say; callers then use the format duration, which may be the audio's.
+   */
   readonly durationMs?: number;
 }
 
@@ -65,6 +71,18 @@ const seconds = (value: unknown): number | undefined => {
   return s === undefined ? undefined : Math.round(s * 1000);
 };
 
+/** Matroska/WebM per-stream `tags.DURATION`, e.g. "00:01:11.700000000". */
+function tagDurationMs(stream: Json): number | undefined {
+  const tag = isObject(stream.tags) ? stream.tags.DURATION : undefined;
+  const match = typeof tag === 'string' ? /^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/.exec(tag) : null;
+  if (match === null) return undefined;
+  const [hours, minutes, secs] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return Math.round((hours * 3600 + minutes * 60 + secs) * 1000);
+}
+
+const streamMs = (stream: Json): number | undefined =>
+  seconds(stream.duration) ?? tagDurationMs(stream);
+
 function rotationOf(stream: Json): VideoFacts['rotation'] {
   const list = Array.isArray(stream.side_data_list) ? (stream.side_data_list as unknown[]) : [];
   const degrees =
@@ -86,7 +104,7 @@ function defined<T extends object>(value: { [K in keyof T]-?: T[K] | undefined }
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
 
-function videoFacts(stream: Json, formatMs: number): VideoFacts {
+function videoFacts(stream: Json): VideoFacts {
   const [width, height] = [num(stream.width) ?? 0, num(stream.height) ?? 0];
   const sar = fraction(stream.sample_aspect_ratio) ?? { num: 1, den: 1 };
   const rotation = rotationOf(stream);
@@ -107,7 +125,8 @@ function videoFacts(stream: Json, formatMs: number): VideoFacts {
     avgFrameRate: fraction(stream.avg_frame_rate),
     rFrameRate: fraction(stream.r_frame_rate),
     frameCount: num(stream.nb_frames),
-    durationMs: seconds(stream.duration) ?? formatMs,
+    packetCount: num(stream.nb_read_packets),
+    durationMs: streamMs(stream),
   });
 }
 
@@ -116,7 +135,7 @@ function audioFacts(stream: Json, formatMs: number): AudioFacts {
     codec: str(stream.codec_name) ?? 'unknown',
     sampleRate: num(stream.sample_rate) ?? 0,
     channels: num(stream.channels) ?? 0,
-    durationMs: seconds(stream.duration) ?? formatMs,
+    durationMs: streamMs(stream) ?? formatMs,
   });
 }
 
@@ -143,8 +162,26 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
     defined<ProbeFacts>({
       formatName: str(json.format.format_name) ?? 'unknown',
       durationMs,
-      video: video === undefined ? undefined : videoFacts(video, durationMs),
+      video: video === undefined ? undefined : videoFacts(video),
       audio: audio === undefined ? undefined : audioFacts(audio, durationMs),
     }),
   );
+}
+
+/** WebM/MKV streams often have neither; only then is the (demux-only) packet count worth it. */
+export function needsPacketCount(video: Pick<VideoFacts, 'durationMs' | 'frameCount'>): boolean {
+  return video.durationMs === undefined && video.frameCount === undefined;
+}
+
+/** `nb_read_packets` of the first stream in `ffprobe -count_packets … -of json` output. */
+export function parsePacketCount(text: string): number | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const streams = isObject(json) && Array.isArray(json.streams) ? json.streams : [];
+  const first: unknown = streams[0];
+  return isObject(first) ? num(first.nb_read_packets) : undefined;
 }
