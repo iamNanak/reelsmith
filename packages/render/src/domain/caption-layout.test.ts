@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
 import type { CaptionPage } from './caption-pages.js';
-import { layoutCaptionPage, type CaptionLayoutOptions } from './caption-layout.js';
+import { captionLineFits, layoutCaptionPage, type CaptionLayoutOptions } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { graphemeCount } from './scripts.js';
 
@@ -56,6 +56,20 @@ describe('layoutCaptionPage', () => {
     ]);
   });
 
+  it('moves whole words to a new line without CAPTION_WORD_SPLIT when none is split', () => {
+    // 22 graphemes × 38.5 px = 847 px at the floor > 820, yet each word fits on its own.
+    const layout = layoutCaptionPage(page([['Midnight', 'Samwanga?', 'oka']]), halfEm, OPTIONS);
+    const texts = layout.lines.map((line) => line.pieces.map((p) => p.text));
+    expect(texts).toEqual([['Midnight', 'Samwanga?'], ['oka']]);
+    expect(layout.issues).toEqual([]);
+  });
+
+  it('names only the split word in CAPTION_WORD_SPLIT', () => {
+    const long = 'supercalifragilisticexpialidocious';
+    const layout = layoutCaptionPage(page([['the', long]]), halfEm, OPTIONS);
+    expect(layout.issues[0]?.message).toContain('word(s) 1 ');
+  });
+
   it('never splits inside a Devanagari conjunct', () => {
     const word = 'क्षत्रिय'.repeat(8); // 24 graphemes × 38.5 = 924 px at the floor
     const layout = layoutCaptionPage(page([[word]]), halfEm, OPTIONS);
@@ -86,5 +100,18 @@ describe('layoutCaptionPage', () => {
   it('keeps the text as written without uppercase', () => {
     const layout = layoutCaptionPage(page([['straße']]), halfEm, OPTIONS);
     expect(layout.lines[0]?.pieces[0]?.text).toBe('straße');
+  });
+});
+
+describe('captionLineFits', () => {
+  it('checks a line at the smallest size, as layout measures it', () => {
+    const fits = captionLineFits(halfEm, { ...OPTIONS, uppercase: true });
+    // "abc ß" upper-cased is "ABC SS": 6 graphemes × 38.5 px = 231 px.
+    const line = [unit('abc', 0), unit('ß', 1)];
+    expect(fits(line)).toBe(true);
+    expect(captionLineFits(halfEm, { ...OPTIONS, maxWidth: 230 })(line)).toBe(true);
+    expect(captionLineFits(halfEm, { ...OPTIONS, maxWidth: 230, uppercase: true })(line)).toBe(
+      false,
+    );
   });
 });

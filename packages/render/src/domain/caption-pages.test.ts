@@ -61,6 +61,17 @@ describe('buildCaptionPages', () => {
     expect(lineTexts(pages)).toEqual([['the', 'supercalifragilisticexpialidocious'], ['one']]);
   });
 
+  it('starts a new line when the next unit would make the line too wide', () => {
+    // A width check that allows at most 2 units on a line, though 18 graphemes would fit more.
+    const pages = buildCaptionPages(flowing(['a', 'b', 'c', 'd', 'e']), (line) => line.length <= 2);
+    expect(lineTexts(pages)).toEqual([['a b', 'c d'], ['e']]);
+  });
+
+  it('still gives a single unit its own line, whatever the width check says', () => {
+    const pages = buildCaptionPages(flowing(['wide', 'wider']), () => false);
+    expect(lineTexts(pages)).toEqual([['wide', 'wider']]);
+  });
+
   it('times a page from its first unit to its last highlight end', () => {
     const units = flowing(['Nobody', 'tells', 'you']);
     const page = buildCaptionPages(units)[0];

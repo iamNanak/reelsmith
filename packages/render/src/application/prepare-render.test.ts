@@ -34,12 +34,11 @@ describe('prepareRender', () => {
     expect(maskReady).toBe(true);
   });
 
-  it('builds caption units and pages from the kept words', () => {
+  it('builds caption units from the kept words', () => {
     const result = prepareRender(plan, analysis, style);
     if (!result.ok) throw new Error(result.error.message);
-    const { captionUnits, captionPages, timeline } = result.value;
+    const { captionUnits, timeline } = result.value;
     expect(captionUnits.flatMap((unit) => unit.words)).toEqual(timeline.words.map((w) => w.i));
-    expect(captionPages.length).toBeGreaterThan(1);
     expect(captionEvents(captionUnits, { num: 30000, den: 1001 })[0]).toMatchObject({
       word: 0,
       text: 'Nobody',
@@ -49,7 +48,7 @@ describe('prepareRender', () => {
   it('has no captions when they are turned off', () => {
     const off = withPlan({ captions: { ...plan.captions, enabled: false } });
     const result = prepareRender(off, analysis, style);
-    expect(result.ok && result.value.captionPages).toEqual([]);
+    expect(result.ok && result.value.captionUnits).toEqual([]);
   });
 
   it('has no captions when every word is cut', () => {

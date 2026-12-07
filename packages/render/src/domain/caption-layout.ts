@@ -1,13 +1,14 @@
 import type { PlanIssue } from '@reelsmith/schema';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
-import type { CaptionPage } from './caption-pages.js';
+import type { CaptionPage, LineFits } from './caption-pages.js';
 import type { CaptionUnit } from './caption-units.js';
 import { graphemes } from './scripts.js';
 
 /**
  * Fits one caption page into the safe width. Order of fixes: keep the style's size; else shrink
- * the whole page (never below the 77 px floor); else split an over-long word at grapheme
- * boundaries onto extra lines and warn.
+ * the whole page (never below the 77 px floor); else break the line by width, splitting an
+ * over-long word at grapheme boundaries (and warning only then). Pages built with
+ * `captionLineFits` only reach the last step for a single word wider than the box.
  */
 export interface CaptionLayoutOptions {
   readonly maxWidth: number;
@@ -59,6 +60,19 @@ function lineWidth(tokens: readonly Token[], sizing: Sizing): number {
   return sizing.measurer.measure(text, sizing.fontPx);
 }
 
+/**
+ * The page-building check that matches this layout: a line fits when, measured exactly as
+ * layout measures it (same text, same measurer), it is no wider than the box at the smallest
+ * size. Pages built with it never need re-wrapping; only a single over-long word still splits.
+ */
+export function captionLineFits(measurer: TextMeasurer, options: CaptionLayoutOptions): LineFits {
+  const sizing = { measurer, fontPx: options.minFontPx };
+  return (line) => {
+    const tokens = line.map((unit) => ({ unit, text: shownText(unit.text, options.uppercase) }));
+    return lineWidth(tokens, sizing) <= options.maxWidth;
+  };
+}
+
 function widest(lines: readonly (readonly Token[])[], sizing: Sizing): number {
   return Math.max(0, ...lines.map((line) => lineWidth(line, sizing)));
 }
@@ -94,16 +108,27 @@ function splitToken(token: Token, sizing: Sizing, maxWidth: number): Token[] {
   return pieces;
 }
 
+interface Rewrapped {
+  readonly lines: Token[][];
+  /** Word indexes of the tokens that were cut mid-word. */
+  readonly split: number[];
+}
+
 /** Re-wraps a too-wide line by width, splitting any token wider than a whole line. */
-function rewrap(line: readonly Token[], sizing: Sizing, maxWidth: number): Token[][] {
-  const tokens = line.flatMap((token) => splitToken(token, sizing, maxWidth));
+function rewrap(line: readonly Token[], sizing: Sizing, maxWidth: number): Rewrapped {
+  const split: number[] = [];
+  const tokens = line.flatMap((token) => {
+    const pieces = splitToken(token, sizing, maxWidth);
+    if (pieces.length > 1) split.push(...token.unit.words);
+    return pieces;
+  });
   const lines: Token[][] = [];
   for (const token of tokens) {
     const last = lines.at(-1);
     if (last !== undefined && lineWidth([...last, token], sizing) <= maxWidth) last.push(token);
     else lines.push([token]);
   }
-  return lines;
+  return { lines, split };
 }
 
 function place(line: readonly Token[], sizing: Sizing, maxWidth: number): PlacedLine {
@@ -139,10 +164,11 @@ export function layoutCaptionPage(
   );
   const sizing = { measurer, fontPx: fittingSize(lines, measurer, options) };
   const tooWide = (line: readonly Token[]) => lineWidth(line, sizing) > options.maxWidth;
-  const split = lines.filter(tooWide).flatMap((line) => line.flatMap((token) => token.unit.words));
-  const fitted = lines.flatMap((line) =>
-    tooWide(line) ? rewrap(line, sizing, options.maxWidth) : [line],
+  const rewrapped = lines.map((line) =>
+    tooWide(line) ? rewrap(line, sizing, options.maxWidth) : { lines: [line], split: [] },
   );
+  const fitted = rewrapped.flatMap((result) => result.lines);
+  const split = rewrapped.flatMap((result) => result.split);
   return {
     fontPx: sizing.fontPx,
     lines: fitted.map((line) => place(line, sizing, options.maxWidth)),
