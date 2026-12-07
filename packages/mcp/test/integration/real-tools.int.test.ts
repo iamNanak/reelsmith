@@ -167,7 +167,7 @@ describe.skipIf(missing !== undefined)(
       await rm(home, { recursive: true, force: true });
     });
 
-    it('analyze answers MODEL_MISSING with the download hint when no model is installed', async () => {
+    it('analyze answers MODEL_MISSING with the install_assets call when no model is installed', async () => {
       const noModels = await tempHome();
       const h = await real({ realEnv: realEnv({ REELSMITH_MODELS_DIR: noModels }) });
       const analyzed = await h.call('analyze', { clipPath: shortClip, language: 'en' });
@@ -177,7 +177,7 @@ describe.skipIf(missing !== undefined)(
           : await untilDone(h, analyzed.structured['jobId']);
       expect(outcome.isError).toBe(true);
       expect(outcome.structured['error']).toMatchObject({ code: 'MODEL_MISSING' });
-      expect(outcome.text).toContain('hint: Download it with');
+      expect(outcome.text).toContain('install_assets {"ids":["model:whisper-base.en"]}');
       await rm(noModels, { recursive: true, force: true });
     });
   },
