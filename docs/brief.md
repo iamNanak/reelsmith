@@ -3,7 +3,7 @@
 > Local copy of the engineering brief (Claude Doc), so agents and contributors can read it without
 > access to claude.ai. Original: https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ
 >
-> Re-exported from the doc on 7 Dec 2026 (doc revision 44), links included. The doc's drawn
+> Re-exported from the doc on 7 Dec 2026 (doc revision 53), links included. The doc's drawn
 > architecture diagram is written out here as a text diagram. The doc is the source of truth: if
 > this file and the doc disagree, re-pull this file from the doc.
 
@@ -464,9 +464,9 @@ styling is out.
 ## Build plan
 
 Two to three engineers and one motion designer build a Mac-only v0.1, then a cross-platform v1.0, in
-three gated phases. Cloud agents write the code; each engineer runs and monitors their own agents
-and merges finished work into main. One engineer acts as lead and is the only one who changes the
-schema.
+three gated phases. Claude agents write the code, one per git worktree; each engineer runs and
+monitors their own agents and merges finished work into main. One engineer acts as lead and is the
+only one who changes the schema.
 
 A phase starts only when the previous gate's exit criteria pass on the golden-clip suite.
 
@@ -503,7 +503,8 @@ A phase starts only when the previous gate's exit criteria pass on the golden-cl
 
 ### Agent workstreams
 
-Each runs as a cloud agent; 5–6 at once on core modules, the rest on tests, installers and docs.
+Each runs as a Claude agent in its own worktree; 5–6 at once on core modules, the rest on tests,
+installers and docs.
 
 | #   | Workstream                            | Package            | Depends on          |
 | --- | ------------------------------------- | ------------------ | ------------------- |
@@ -527,17 +528,17 @@ Each runs as a cloud agent; 5–6 at once on core modules, the rest on tests, in
   main.
 - Agents never write animation code for styles; they implement the template slot loader only.
 
-**Team:** 2–3 engineers and one motion designer. Cloud agents do the coding; engineers hand out
+**Team:** 2–3 engineers and one motion designer. Claude agents do the coding; engineers hand out
 workstreams, monitor the agents and merge their work. The plan sets no dates: a phase ends when its
 gate passes. Style quality, not code, sets the pace.
 
 ## Running parallel agents
 
 Start in one Claude Code session directly on `main` until the scaffold and schema are committed.
-Then fan out: each of the 2–3 engineers hands workstreams to Claude Code cloud agents and monitors
-them, and keeps their own git worktrees off `main` for checks and small fixes. Work merges straight
-into `main`, with no pull requests. Commands below follow the current Claude Code docs on
-[worktrees](https://code.claude.com/docs/en/worktrees.md),
+Then fan out: each of the 2–3 engineers hands workstreams to Claude agents, one per git worktree,
+and monitors them, and keeps their own git worktrees off `main` for checks and small fixes. Work
+merges straight into `main`, with no pull requests. Commands below follow the current Claude Code
+docs on [worktrees](https://code.claude.com/docs/en/worktrees.md),
 [agent teams](https://code.claude.com/docs/en/agent-teams.md) and
 [settings](https://code.claude.com/docs/en/settings.md).
 
@@ -605,13 +606,13 @@ models/
 - Every change re-renders tests/golden and attaches before/after stills before it merges.
 ```
 
-### Step 4: hand workstreams to cloud agents
+### Step 4: hand workstreams to Claude agents
 
-**Cloud agents do the work.** Each engineer owns a few workstreams from the table above and starts
-one Claude Code cloud session per workstream, with that workstream's brief as its first message. The
-agent works on its own branch, runs `pnpm install` and `pnpm check`, and reports back with
-before/after stills. The engineer monitors each session, answers its questions and decides when its
-work is ready for `main`.
+**Claude agents do the work.** Each engineer owns a few workstreams from the table above and starts
+one Claude agent per workstream in its own git worktree, with that workstream's brief as its prompt.
+The agent starts with the start-workstream skill and works on its own branch, runs `pnpm install`
+and `pnpm check`, and reports back with before/after stills. The engineer monitors each session,
+answers its questions and decides when its work is ready for `main`.
 
 **Engineers keep their own worktrees.** `claude --worktree <name>` creates
 `.claude/worktrees/<name>/` on a branch `worktree-<name>`. Engineers use them to check an agent's
@@ -631,13 +632,13 @@ isolation: worktree
 Search the web for each dependency's current license, compare against the allowed list, and report.
 ```
 
-Each engineer runs 3–5 cloud agents at once; coordination overhead and token use grow with every
+Each engineer runs 3–5 Claude agents at once; coordination overhead and token use grow with every
 extra agent.
 
 ### Step 5: merge into main and keep in sync
 
-1. The cloud agent commits and pushes its branch, runs `pnpm check` and the golden suite, and
-   reports back with before/after stills.
+1. The agent commits on its branch, runs `pnpm check` and the golden suite, and reports back with
+   before/after stills.
 2. The engineer monitoring it decides when the work is ready. Then the engineer, or Claude Code on
    the engineer's go-ahead, merges it straight into `main` and pushes; there are no pull requests.
 3. CI runs on every push to `main`; a red `main` is fixed before anything else merges.
