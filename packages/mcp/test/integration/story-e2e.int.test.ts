@@ -15,13 +15,7 @@ import type { Analysis } from '@reelsmith/schema';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { REAL_TEST_TIMEOUT_MS } from '../contract/timeouts.js';
 import { startHarness, untilDone, type Harness } from '../harness.js';
-import {
-  FIXTURE_STYLE_ID,
-  ffmpegPath,
-  longestWord,
-  realEngineMissing,
-  realEnv,
-} from '../real-engine.js';
+import { FIXTURE_STYLE_ID, ffmpegPath, realEngineMissing, realEnv } from '../real-engine.js';
 
 const run = promisify(execFile);
 vi.setConfig({ testTimeout: REAL_TEST_TIMEOUT_MS * 2 });
@@ -63,6 +57,12 @@ async function loadAnalysis(h: Harness, id: unknown): Promise<Analysis> {
   const stored = await h.container.services.work.loadAnalysis(String(id));
   if (!stored.ok) throw new Error(stored.error.message);
   return stored.value.analysis;
+}
+
+/** Index of the longest word (the first on ties): the featured word. */
+function longestWord(analysis: Analysis): number {
+  const lengths = analysis.transcript.words.map((word) => word.text.length);
+  return lengths.indexOf(Math.max(...lengths));
 }
 
 /** The starter plan, finished as an agent would: slots, a visual on "14%", a whoosh. */
