@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 
-export const GoldenClipSchema = z.strictObject({
+const GoldenClipSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
   file: z.string().regex(/^[a-z0-9-]+\/clip\.[a-z0-9]+$/),
   category: z.string().min(1),

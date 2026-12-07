@@ -101,7 +101,7 @@ export async function renderPlan(client: SmokeClient, planId: string, force = fa
 }
 
 /** look at the finished reel; the middle image is written to `still` when given. */
-export async function lookAt(client: SmokeClient, jobId: string, still: string | undefined) {
+async function lookAt(client: SmokeClient, jobId: string, still: string | undefined) {
   const outcome = await client.call('look', { jobId });
   if (outcome.isError || outcome.images.length === 0) fail('look', outcome);
   const middle = outcome.images[Math.floor(outcome.images.length / 2)];

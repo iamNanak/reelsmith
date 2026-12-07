@@ -4,7 +4,14 @@
   "ignoreBinaries": ["ffmpeg"],
   "workspaces": {
     ".": {
-      "entry": ["tests/**/*.test.ts", "tests/smoke/mcp-smoke.ts"]
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/smoke/mcp-smoke.ts",
+        "tests/smoke/style-check.ts",
+        "tests/golden/runner/run.ts",
+        "tests/golden/runner/approve.ts",
+        "tests/golden/runner/sync.ts"
+      ]
     },
     "packages/analyze": {
       "entry": ["scripts/*.ts"]
