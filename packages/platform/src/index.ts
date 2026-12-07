@@ -14,3 +14,39 @@ export { createNodeProcessRunner } from './adapters/node-process-runner.adapter.
 export type { WorkFs } from './ports/work-fs.port.js';
 export { createNodeWorkFs } from './adapters/node-work-fs.adapter.js';
 export { findBinary } from './adapters/find-binary.adapter.js';
+// On-demand assets (fonts, models, music): manifests, the store port and its Node adapter.
+export {
+  checkManifest,
+  downloadBytes,
+  formatBytes,
+  installedBytes,
+  type AssetArchive,
+  type AssetEntry,
+  type AssetFile,
+  type AssetKind,
+  type AssetManifest,
+} from './domain/asset-manifest.js';
+export { installCall, notInstalled } from './domain/asset-errors.js';
+export type {
+  AssetProgress,
+  AssetState,
+  AssetStatus,
+  AssetStore,
+  EnsureOptions,
+  EnsureReport,
+} from './ports/asset-store.port.js';
+export {
+  defaultAssetsDir,
+  defaultModelsDir,
+  type AssetDirOptions,
+} from './adapters/asset-dirs.adapter.js';
+export {
+  createNodeAssetStore,
+  type NodeAssetStoreOptions,
+} from './adapters/node-asset-store.adapter.js';
+export {
+  ASSET_USER_AGENT,
+  createNodeHttpClient,
+  type HttpClient,
+  type HttpClientOptions,
+} from './adapters/http-get.adapter.js';
