@@ -1,0 +1,77 @@
+import type { PlanIssue } from '@reelsmith/schema';
+import { formatIssues } from '../../domain/format-issues.js';
+import type { JobResult } from '../../domain/job.js';
+
+/**
+ * Everything the agent should hear about a finished job: every rendered canvas, the analysis
+ * or style profile id, and the warnings that did not stop it (render's FACE_TRACK_MISSING,
+ * VISUAL_*, encode's SFX_* and MASK_*, analyze's missing models), each with its hint.
+ */
+export function resultLines(result: JobResult): string[] {
+  const lines: string[] = [];
+  const outputs = result.outputs ?? [];
+  if (outputs.length > 1) {
+    lines.push(...outputs.map((out) => `output ${out.canvas}: ${out.outputPath}`));
+  } else if (result.outputPath !== undefined) {
+    lines.push(`output: ${result.outputPath}`);
+  }
+  const warnings = jobWarnings(result);
+  if (warnings.length > 0) {
+    lines.push(`warnings: ${formatIssues(warnings)}`);
+  }
+  lines.push(...nextLines(result, outputs.length));
+  return lines;
+}
+
+function nextLines(result: JobResult, canvases: number): string[] {
+  if (result.outputPath !== undefined) {
+    const which = canvases > 1 ? ' (pass canvas to see the other shapes)' : '';
+    return [`next: call look with this jobId to check the reel${which}.`];
+  }
+  if (result.analysisId !== undefined) {
+    return [
+      `analysisId: ${result.analysisId}`,
+      'next: call analyze again with the same clipPath to get the transcript (instant now).',
+    ];
+  }
+  if (result.profileId !== undefined) {
+    return [
+      `profileId: ${result.profileId}`,
+      'next: call clone_style again with the same files to read the profile (instant now).',
+    ];
+  }
+  return [];
+}
+
+export function resultFields(result: JobResult): Record<string, unknown> {
+  const warnings = jobWarnings(result);
+  return {
+    ...(result.outputPath === undefined ? {} : { outputPath: result.outputPath }),
+    ...(result.outputs === undefined
+      ? {}
+      : {
+          outputs: result.outputs.map((out) => ({
+            canvas: out.canvas,
+            outputPath: out.outputPath,
+          })),
+        }),
+    ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),
+    ...(result.profileId === undefined ? {} : { profileId: result.profileId }),
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
+}
+
+/** The job's own warnings plus every canvas's report warnings, each said once. */
+export function jobWarnings(result: JobResult): PlanIssue[] {
+  const reports = result.outputs?.map((out) => out.report) ?? [];
+  const fromReports = (reports.length > 0 ? reports : [result.report])
+    .flatMap((report): readonly PlanIssue[] => (report?.issues ?? []) as readonly PlanIssue[])
+    .filter((issue) => issue.severity === 'warning');
+  const seen = new Set<string>();
+  return [...(result.warnings ?? []), ...fromReports].filter((issue) => {
+    const key = `${issue.code} ${issue.path} ${issue.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

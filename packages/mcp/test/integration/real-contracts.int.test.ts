@@ -15,6 +15,7 @@ import { frameGrabberContract } from '../contract/frame-grabber.contract.js';
 import { reelRendererContract } from '../contract/reel-renderer.contract.js';
 import { slotValidatorContract } from '../contract/slot-validator.contract.js';
 import { styleCatalogContract } from '../contract/style-catalog.contract.js';
+import { styleLearnerContract } from '../contract/phase2-ports.contract.js';
 import {
   FIXTURE_STYLE_ID,
   fixturePlan,
@@ -85,5 +86,17 @@ describe.skipIf(missing !== undefined)(`real engine contracts (${missing ?? 'rea
   styleCatalogContract('real', async () => {
     const s = await setup();
     return { styles: s.engine.styles, styleId: FIXTURE_STYLE_ID };
+  });
+
+  styleLearnerContract('real (clone)', async () => {
+    const s = await setup();
+    const more = await Promise.all(
+      ['reel-b.mp4', 'reel-c.mp4'].map((name) => makeSpeechClip(s.dir, { name })),
+    );
+    return {
+      learner: s.engine.learner,
+      files: [s.clipPath, ...more],
+      missing: join(s.dir, 'gone.mp4'),
+    };
   });
 });

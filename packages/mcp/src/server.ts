@@ -1,19 +1,37 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { EngineError } from '@reelsmith/schema';
 import { registerAnalyzeTool } from './adapters/tools/analyze.tool.js';
+import { registerCloneStyleTool } from './adapters/tools/clone-style.tool.js';
+import { registerFindVisualMomentsTool } from './adapters/tools/find-visual-moments.tool.js';
 import { registerJobStatusTool } from './adapters/tools/job-status.tool.js';
+import { registerListAssetsTool } from './adapters/tools/list-assets.tool.js';
 import { registerLookTool } from './adapters/tools/look.tool.js';
 import { registerPlanEditTool } from './adapters/tools/plan-edit.tool.js';
 import { registerRenderTool } from './adapters/tools/render.tool.js';
+import { registerReviseTools } from './adapters/tools/revise.tool.js';
 import { errorResult } from './adapters/tools/tool-kit.js';
 import { SERVER_NAME, SERVER_VERSION, type Container } from './container.js';
 
-const INSTRUCTIONS = `Reelsmith turns a raw phone clip into a finished vertical reel.
-Flow: analyze (clipPath) → write an edit plan using the analysisId and word indexes → plan_edit (fix any issues it lists) → render (planId) → job_status until done → look to check frames.`;
+const INSTRUCTIONS = `Reelsmith turns a raw phone clip into finished reels (9:16, and 16:9, 1:1, 4:5 or 4:3 when the plan lists them).
+Flow: analyze (clipPath) → write an edit plan using the analysisId and word indexes → plan_edit (fix any issues it lists) → render (planId) → job_status until done → look to check frames.
+Optional: list_assets (style, visual template, LUT, sound and profile ids), find_visual_moments (where data visuals fit), clone_style (learn a style from the user's own 3–5 local reels). To change a saved plan use revise with edit commands, then render the new planId; undo and redo step back and forth.
+You only write the plan; Reelsmith draws every pixel.`;
 
-export const TOOL_NAMES = ['analyze', 'plan_edit', 'render', 'job_status', 'look'] as const;
+export const TOOL_NAMES = [
+  'analyze',
+  'plan_edit',
+  'render',
+  'job_status',
+  'look',
+  'list_assets',
+  'find_visual_moments',
+  'clone_style',
+  'revise',
+  'undo',
+  'redo',
+] as const;
 
-/** Builds the MCP server with the Phase 1 tools: analyze, plan_edit, render, job_status, look. */
+/** Builds the MCP server with every tool (TOOL_NAMES). */
 export function createServer(container: Container): McpServer {
   const server = new McpServer(
     { name: container.serverName, version: container.serverVersion },
@@ -25,6 +43,10 @@ export function createServer(container: Container): McpServer {
   registerRenderTool(server, services);
   registerJobStatusTool(server, services);
   registerLookTool(server, services);
+  registerListAssetsTool(server, services);
+  registerFindVisualMomentsTool(server, services);
+  registerCloneStyleTool(server, services);
+  registerReviseTools(server, services);
   return server;
 }
 

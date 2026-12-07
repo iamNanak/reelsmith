@@ -4,7 +4,7 @@
  */
 import { execFile } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { parseEditPlan, type Analysis, type EditPlan } from '@reelsmith/schema';
@@ -21,8 +21,9 @@ export const FIXTURE_STYLE_ID = 'billboard-fixture';
 const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
 
 function binary(name: string): string | undefined {
-  const dirs = [...(process.env['PATH'] ?? '').split(':'), ...BIN_DIRS].filter(Boolean);
-  return dirs.map((dir) => join(dir, name)).find((path) => existsSync(path));
+  const dirs = [...(process.env['PATH'] ?? '').split(delimiter), ...BIN_DIRS].filter(Boolean);
+  const file = process.platform === 'win32' ? `${name}.exe` : name;
+  return dirs.map((dir) => join(dir, file)).find((path) => existsSync(path));
 }
 
 /** REELSMITH_MODELS_DIR, else the repo's (git-ignored) models/ folder. */

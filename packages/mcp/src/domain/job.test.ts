@@ -31,7 +31,7 @@ describe('applyJobEvent', () => {
   it('runs queued → running → succeeded with progress', () => {
     const done = run(
       queued,
-      { type: 'start', outputPath: '/r/take1.mp4' },
+      { type: 'start', outputPaths: ['/r/take1.mp4'] },
       { type: 'progress', stage: 'render', percent: 40 },
       { type: 'succeed', result: { outputPath: '/r/take1.mp4' } },
     );

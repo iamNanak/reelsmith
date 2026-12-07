@@ -1,6 +1,11 @@
 import { access } from 'node:fs/promises';
 import { engineError, err, ok, type EngineError, type PlanIssue } from '@reelsmith/schema';
-import type { MusicLibrary, SlotValidator, StyleCatalog } from '../../ports/catalog.port.js';
+import type {
+  AssetCatalog,
+  MusicLibrary,
+  SlotValidator,
+  StyleCatalog,
+} from '../../ports/catalog.port.js';
 import type { FrameGrabber } from '../../ports/frame-grabber.port.js';
 
 /** An 18×32 grey JPEG (229 bytes), made with ffmpeg's `color` source. */
@@ -73,4 +78,19 @@ export function createFakeStyleCatalog(): StyleCatalog {
 
 export function createFakeMusicLibrary(): MusicLibrary {
   return { listTrackIds: () => Promise.resolve(['lofi-warm-01']) };
+}
+
+/** The same ids as encode's bundled assets, so plans in tool tests carry over to real mode. */
+export function createFakeAssetCatalog(): AssetCatalog {
+  return {
+    listLuts: () =>
+      Promise.resolve([
+        { id: 'neutral', title: 'Neutral (identity)' },
+        { id: 'warm', title: 'Mild warm' },
+      ]),
+    listSounds: () =>
+      Promise.resolve(
+        ['whoosh', 'click', 'pop', 'ding'].map((id) => ({ id, title: `${id} (fake)` })),
+      ),
+  };
 }

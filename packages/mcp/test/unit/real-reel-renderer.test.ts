@@ -66,6 +66,7 @@ function stub(over: Partial<ReelEngines<string, Sink>> = {}): Stub {
     },
     validateStyleSlots: () => Promise.resolve([]),
     maskPath: () => '/work/an-1/person-mask.mkv',
+    faceTrackPath: () => undefined,
     exists: () => Promise.resolve(true),
     remove: (path) => {
       removed.push(path);
@@ -149,6 +150,73 @@ describe('real ReelRenderer adapter', () => {
       }),
     );
     expect(badStyle.calls).toEqual([]);
+  });
+
+  it('passes the canvas, grade, sound effects and face track through; audio warnings join the report', async () => {
+    const seen: Record<string, unknown> = {};
+    const s = stub({
+      openSourceFrames: (req) => {
+        Object.assign(seen, { sourceCanvas: req.canvas, grade: req.grade });
+        return ok('source');
+      },
+      openReelEncoder: (req) => {
+        Object.assign(seen, { encoderCanvas: req.canvas, sfx: req.sfx });
+        req.onWarning?.({ code: 'SFX_CUT', message: 'Sound "s1" starts inside a cut.' });
+        return Promise.resolve(ok(s.sink));
+      },
+      render: (req) => {
+        Object.assign(seen, { renderCanvas: req.canvas, faceTrackPath: req.faceTrackPath });
+        return Promise.resolve(ok(report('/out/take1 16x9.mp4')));
+      },
+      faceTrackPath: () => '/work/an-1/face-track.json',
+    });
+    const sfx = [{ id: 's1', trackId: 'whoosh', atMs: 500, gainDb: -6 }];
+    const plan = examplePlan({
+      canvases: ['9:16', '16:9'],
+      grade: { lutId: 'warm', strength: 0.5 },
+      audio: { sfx },
+    });
+    const result = await createRealReelRenderer(s.engines).render({
+      ...request,
+      plan,
+      canvas: '16:9',
+    });
+    expect(seen).toEqual({
+      sourceCanvas: '16:9',
+      grade: { lutId: 'warm', strength: 0.5 },
+      encoderCanvas: '16:9',
+      sfx,
+      renderCanvas: '16:9',
+      faceTrackPath: '/work/an-1/face-track.json',
+    });
+    expect(result.ok && result.value.issues.map((issue) => issue.code)).toEqual(['SFX_CUT']);
+  });
+
+  it("defaults to the plan's first canvas and leaves out a missing grade and face track", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const s = stub({
+      openSourceFrames: (req) => {
+        seen.push({ ...req });
+        return ok('source');
+      },
+      render: (req) => {
+        seen.push({ ...req });
+        return Promise.resolve(ok(report('/out/take1.mp4')));
+      },
+    });
+    await createRealReelRenderer(s.engines).render(request);
+    expect(seen[0]).toMatchObject({ canvas: '9:16' });
+    expect(seen[0]).not.toHaveProperty('grade');
+    expect(seen[1]).not.toHaveProperty('faceTrackPath');
+  });
+
+  it('gives a missing LUT or sound file the command that rebuilds the bundled assets', async () => {
+    const missing = engineError('LUT_MISSING', 'The LUT "warm" is listed but its file is missing.');
+    const s = stub({ openSourceFrames: () => err(missing) });
+    const result = await createRealReelRenderer(s.engines).render(request);
+    expect(!result.ok && result.error.hint).toContain(
+      'pnpm --filter @reelsmith/encode assets:generate',
+    );
   });
 
   it('does not open the encoder when the source cannot be opened', async () => {

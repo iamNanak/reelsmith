@@ -1,6 +1,14 @@
-import { err, ok, type EngineError, type RenderReport, type Result } from '@reelsmith/schema';
+import {
+  err,
+  ok,
+  type Canvas,
+  type EngineError,
+  type PlanIssue,
+  type RenderReport,
+  type Result,
+} from '@reelsmith/schema';
 
-export type JobKind = 'analyze' | 'render';
+export type JobKind = 'analyze' | 'render' | 'clone';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -9,12 +17,30 @@ export interface JobInput {
   readonly language?: string;
   /** render: the stored plan to render. */
   readonly planId?: string;
+  /** clone: the resolved, real reel paths, the profile name and id. */
+  readonly files?: readonly string[];
+  readonly name?: string;
+  readonly profileId?: string;
+}
+
+/** One rendered canvas of a reel. */
+export interface ReelOutput {
+  readonly canvas: Canvas;
+  readonly outputPath: string;
+  readonly report: RenderReport;
 }
 
 export interface JobResult {
   readonly analysisId?: string;
+  /** render: the first canvas's file and report (what `look` shows by default). */
   readonly outputPath?: string;
   readonly report?: RenderReport;
+  /** render: every canvas, in plan order. */
+  readonly outputs?: readonly ReelOutput[];
+  /** clone: the saved StyleProfile's id. */
+  readonly profileId?: string;
+  /** Things that did not stop the job but the agent should hear about (missing models…). */
+  readonly warnings?: readonly PlanIssue[];
 }
 
 /**
@@ -36,12 +62,14 @@ export interface Job {
   readonly input: JobInput;
   /** Where a render writes (`<outputPath>.part` until done); set when it starts running. */
   readonly outputPath?: string;
+  /** Every file a render writes, one per canvas (the first is `outputPath`). */
+  readonly outputPaths?: readonly string[];
   readonly result?: JobResult;
   readonly error?: EngineError;
 }
 
 export type JobEvent =
-  | { readonly type: 'start'; readonly outputPath?: string }
+  | { readonly type: 'start'; readonly outputPaths?: readonly string[] }
   | { readonly type: 'progress'; readonly stage: string; readonly percent: number }
   | { readonly type: 'succeed'; readonly result: JobResult }
   | { readonly type: 'fail'; readonly error: EngineError }
@@ -70,7 +98,7 @@ export function applyJobEvent(job: Job, event: JobEvent, at: string): Result<Job
 function nextJob(job: Job, event: JobEvent): Job | undefined {
   switch (event.type) {
     case 'start':
-      return job.state === 'queued' ? started(job, event.outputPath) : undefined;
+      return job.state === 'queued' ? started(job, event.outputPaths ?? []) : undefined;
     case 'progress':
       return job.state === 'running' ? progressed(job, event) : undefined;
     case 'succeed':
@@ -84,9 +112,13 @@ function nextJob(job: Job, event: JobEvent): Job | undefined {
   }
 }
 
-function started(job: Job, outputPath: string | undefined): Job {
+function started(job: Job, outputPaths: readonly string[]): Job {
   const base: Job = { ...job, state: 'running', stage: 'starting', percent: 0 };
-  return outputPath === undefined ? base : { ...base, outputPath };
+  const [outputPath] = outputPaths;
+  if (outputPath === undefined) {
+    return base;
+  }
+  return outputPaths.length === 1 ? { ...base, outputPath } : { ...base, outputPath, outputPaths };
 }
 
 function progressed(job: Job, event: { stage: string; percent: number }): Job {
@@ -94,9 +126,11 @@ function progressed(job: Job, event: { stage: string; percent: number }): Job {
   return { ...job, stage: event.stage, percent };
 }
 
+const JOB_PREFIX: Readonly<Record<JobKind, string>> = { analyze: 'aj', render: 'rj', clone: 'cj' };
+
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */
 export function jobIdFor(kind: JobKind, keyHash: string, attempt: number): string {
-  const prefix = kind === 'render' ? 'rj' : 'aj';
+  const prefix = JOB_PREFIX[kind];
   const base = `${prefix}-${keyHash.slice(0, 12)}`;
   return attempt <= 1 ? base : `${base}-${String(attempt)}`;
 }

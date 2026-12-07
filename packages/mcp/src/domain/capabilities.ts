@@ -1,89 +1,69 @@
-import {
-  closestKey,
-  type Analysis,
-  type Canvas,
-  type EditPlan,
-  type PlanIssue,
-} from '@reelsmith/schema';
+import { closestKey, type Analysis, type EditPlan, type PlanIssue } from '@reelsmith/schema';
 
-/** Phase 1 renders vertical reels only; the schema already allows the other shapes. */
-const SUPPORTED_CANVASES: readonly Canvas[] = ['9:16'];
-
+/**
+ * What the engine knows about, for checking a plan before it is saved. Every canvas, camera
+ * move, grade, sound effect and visual the schema allows is drawn now (Phase 2); what is left
+ * to check is that each id the plan names exists.
+ */
 export interface CapabilityFacts {
   readonly plan: EditPlan;
   readonly analysis: Analysis;
   readonly styleIds: readonly string[];
   readonly trackIds: readonly string[];
+  /** Bundled colour LUTs (`grade.lutId`). */
+  readonly lutIds: readonly string[];
+  /** Bundled sound effects (`audio.sfx[].trackId`). */
+  readonly sfxIds: readonly string[];
+  /** Saved clone_style profiles (`style.profileId`). */
+  readonly profileIds: readonly string[];
 }
 
 /** What this engine can do today, checked against what the plan asks for. */
 export function capabilityIssues(facts: CapabilityFacts): PlanIssue[] {
+  const { plan } = facts;
   return [
-    ...canvasIssues(facts.plan),
-    ...phase2Issues(facts.plan),
-    ...styleIssues(facts.plan, facts.styleIds),
-    ...musicIssues(facts.plan, facts.trackIds),
+    ...styleIssues(plan, facts.styleIds),
+    ...musicIssues(plan, facts.trackIds),
+    ...gradeIssues(plan, facts.lutIds),
+    ...sfxIssues(plan, facts.sfxIds),
+    ...profileIssues(plan, facts.profileIds),
+    ...faceIssues(plan, facts.analysis),
     ...maskIssues(facts.analysis),
   ];
 }
 
-/**
- * Plan fields the schema already allows for Phase 2 but this engine does not draw yet. Without
- * this check plan_edit would accept them and the reel would silently lack them.
- */
-function phase2Issues(plan: EditPlan): PlanIssue[] {
-  const asked: [path: string, used: boolean][] = [
-    ['visuals', (plan.visuals?.length ?? 0) > 0],
-    ['camera', (plan.camera?.moves.length ?? 0) > 0],
-    ['grade', plan.grade !== undefined],
-    ['audio.sfx', (plan.audio.sfx?.length ?? 0) > 0],
-  ];
-  return asked
-    .filter(([, used]) => used)
-    .map(([path]) => ({
-      severity: 'error' as const,
-      code: 'FEATURE_NOT_YET',
-      path,
-      message: `${path} is not supported by this engine yet.`,
-      hint: `Remove ${path} from the plan for now.`,
-    }));
+interface UnknownId {
+  readonly id: string;
+  readonly known: readonly string[];
+  readonly code: string;
+  readonly path: string;
+  /** "style", "music track", … */
+  readonly noun: string;
+  /** Said when nothing is installed or nothing is close. */
+  readonly fallback?: string;
 }
 
-function canvasIssues(plan: EditPlan): PlanIssue[] {
-  return plan.canvases.flatMap((canvas, i) =>
-    SUPPORTED_CANVASES.includes(canvas)
-      ? []
-      : [
-          {
-            severity: 'error' as const,
-            code: 'CANVAS_NOT_YET',
-            path: `canvases[${String(i)}]`,
-            message: `The ${canvas} canvas is not supported yet.`,
-            hint: `Use ${SUPPORTED_CANVASES.map((c) => `"${c}"`).join(', ')} for now.`,
-          },
-        ],
-  );
+/** An unknown id, with a did-you-mean and every known id so the agent can pick one. */
+function unknownId(req: UnknownId): PlanIssue {
+  const guess = closestKey(req.id, req.known);
+  const known =
+    req.known.length === 0 ? 'none are installed' : req.known.map((id) => `"${id}"`).join(', ');
+  const list = `Available ${req.noun}s: ${known}.${req.fallback === undefined ? '' : ` ${req.fallback}`}`;
+  return {
+    severity: 'error',
+    code: req.code,
+    path: req.path,
+    message: `There is no ${req.noun} "${req.id}".`,
+    hint: guess === undefined ? list : `Did you mean "${guess}"? ${list}`,
+  };
 }
 
 function styleIssues(plan: EditPlan, styleIds: readonly string[]): PlanIssue[] {
   if (styleIds.includes(plan.style.id)) {
     return [];
   }
-  const guess = closestKey(plan.style.id, styleIds);
-  const known = styleIds.map((id) => `"${id}"`).join(', ');
-  const hint =
-    guess === undefined
-      ? `Available styles: ${known}.`
-      : `Did you mean "${guess}"? Available styles: ${known}.`;
-  return [
-    {
-      severity: 'error',
-      code: 'STYLE_NOT_FOUND',
-      path: 'style.id',
-      message: `There is no style "${plan.style.id}".`,
-      hint,
-    },
-  ];
+  const req = { id: plan.style.id, known: styleIds, code: 'STYLE_NOT_FOUND', path: 'style.id' };
+  return [unknownId({ ...req, noun: 'style' })];
 }
 
 function musicIssues(plan: EditPlan, trackIds: readonly string[]): PlanIssue[] {
@@ -91,20 +71,73 @@ function musicIssues(plan: EditPlan, trackIds: readonly string[]): PlanIssue[] {
   if (music === undefined || trackIds.includes(music.trackId)) {
     return [];
   }
-  const guess = closestKey(music.trackId, trackIds);
-  const known =
-    trackIds.length === 0 ? 'none are installed' : trackIds.map((id) => `"${id}"`).join(', ');
-  const hint =
-    guess === undefined
-      ? `Available tracks: ${known}. Or remove audio.music.`
-      : `Did you mean "${guess}"?`;
   return [
-    {
-      severity: 'error',
+    unknownId({
+      id: music.trackId,
+      known: trackIds,
       code: 'MUSIC_TRACK_NOT_FOUND',
       path: 'audio.music.trackId',
-      message: `There is no music track "${music.trackId}".`,
-      hint,
+      noun: 'music track',
+      fallback: 'Or remove audio.music.',
+    }),
+  ];
+}
+
+function gradeIssues(plan: EditPlan, lutIds: readonly string[]): PlanIssue[] {
+  const grade = plan.grade;
+  if (grade === undefined || lutIds.includes(grade.lutId)) {
+    return [];
+  }
+  const req = { id: grade.lutId, known: lutIds, code: 'LUT_NOT_FOUND', path: 'grade.lutId' };
+  return [unknownId({ ...req, noun: 'colour LUT', fallback: 'Or remove grade.' })];
+}
+
+function sfxIssues(plan: EditPlan, sfxIds: readonly string[]): PlanIssue[] {
+  return (plan.audio.sfx ?? []).flatMap((sfx, i) =>
+    sfxIds.includes(sfx.trackId)
+      ? []
+      : [
+          unknownId({
+            id: sfx.trackId,
+            known: sfxIds,
+            code: 'SFX_NOT_FOUND',
+            path: `audio.sfx[${String(i)}].trackId`,
+            noun: 'sound effect',
+          }),
+        ],
+  );
+}
+
+function profileIssues(plan: EditPlan, profileIds: readonly string[]): PlanIssue[] {
+  const id = plan.style.profileId;
+  if (id === undefined || profileIds.includes(id)) {
+    return [];
+  }
+  return [
+    unknownId({
+      id,
+      known: profileIds,
+      code: 'STYLE_PROFILE_NOT_FOUND',
+      path: 'style.profileId',
+      noun: 'style profile',
+      fallback: 'Make one with clone_style, or remove style.profileId.',
+    }),
+  ];
+}
+
+/** A move aimed at the face needs the clip's face track; without it render aims at the centre. */
+function faceIssues(plan: EditPlan, analysis: Analysis): PlanIssue[] {
+  const aimed = (plan.camera?.moves ?? []).some((move) => move.target === 'face');
+  if (!aimed || analysis.faces === 'ready') {
+    return [];
+  }
+  return [
+    {
+      severity: 'warning',
+      code: 'FACE_TRACK_MISSING',
+      path: 'camera.moves',
+      message: `This clip has no face track (faces: ${analysis.faces ?? 'not analysed'}), so camera moves aimed at the face use the frame centre.`,
+      hint: 'Give the move a fixed target such as { "x": 0.5, "y": 0.35 }, or fetch the face model and analyze again.',
     },
   ];
 }

@@ -65,13 +65,13 @@ describe('plan_edit', () => {
     expect(codes(result.structured)).toContain('ANALYSIS_MISMATCH');
   });
 
-  it('checks capabilities: style typo with a suggestion, canvas not yet', async () => {
+  it('checks capabilities: style typo with a suggestion', async () => {
     const plan = h.plan(clipPath, analysisId, {
       canvases: ['16:9'],
       style: { id: 'bilboard', slots: {} },
     });
     const result = await h.call('plan_edit', { plan });
-    expect(codes(result.structured)).toEqual(['CANVAS_NOT_YET', 'STYLE_NOT_FOUND']);
+    expect(codes(result.structured)).toEqual(['STYLE_NOT_FOUND']);
     expect(result.text).toContain('Did you mean "billboard"?');
   });
 

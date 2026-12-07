@@ -11,6 +11,8 @@ export interface AnalyzeRequest {
   readonly workDir: string;
   readonly language?: string;
   readonly onProgress?: ProgressFn;
+  /** Problems that did not stop the analysis (no person mask, no face track, …). */
+  readonly onWarning?: (warning: EngineError) => void;
   readonly signal?: AbortSignal;
 }
 

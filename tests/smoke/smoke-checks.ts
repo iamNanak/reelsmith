@@ -1,6 +1,6 @@
 // The golden quality checks, run on the smoke's finished reel.
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { buildTimeline, type Analysis, type EditPlan, type RenderReport } from '@reelsmith/schema';
 import { verdict, type CheckResult } from '../golden/harness/checks/check-result.js';
 import { checkNoClippedWords } from '../golden/harness/checks/clipped-words.js';
@@ -26,8 +26,9 @@ export interface SmokeOutput {
 const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
 
 function bin(name: string): string {
-  const dirs = [...(process.env['PATH'] ?? '').split(':'), ...BIN_DIRS].filter(Boolean);
-  return dirs.map((dir) => join(dir, name)).find((path) => existsSync(path)) ?? name;
+  const dirs = [...(process.env['PATH'] ?? '').split(delimiter), ...BIN_DIRS].filter(Boolean);
+  const file = process.platform === 'win32' ? `${name}.exe` : name;
+  return dirs.map((dir) => join(dir, file)).find((path) => existsSync(path)) ?? name;
 }
 
 async function loudness(outputPath: string): Promise<CheckResult> {

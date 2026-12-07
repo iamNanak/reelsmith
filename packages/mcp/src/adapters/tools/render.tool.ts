@@ -4,8 +4,8 @@ import { submitRender } from '../../application/render-reel.js';
 import type { Services } from '../../application/services.js';
 import { describeJob, errorResult, waitForJob } from './tool-kit.js';
 
-const DESCRIPTION = `Render a saved plan (from plan_edit) into a vertical MP4 in ~/Movies/Reelsmith.
-Waits up to about 40 s. If the render is done by then you get the output path; otherwise a jobId to poll with job_status. Rendering the same planId again returns the same job (and the same finished file) unless force is true.`;
+const DESCRIPTION = `Render a saved plan (from plan_edit or revise) into MP4s in the Reelsmith folder (REELSMITH_HOME; by default ~/Movies/Reelsmith on macOS, ~/Videos/Reelsmith on Windows and Linux): one file per canvas in the plan ("take1.mp4" for 9:16, "take1 16x9.mp4" for 16:9, …), with captions, style cues, camera moves, data visuals, colour grade and sound effects.
+Waits up to about 40 s. If the render is done by then you get every output path plus any warnings (each with a hint); otherwise a jobId to poll with job_status. Rendering the same planId again returns the same job (and the same finished files) unless force is true.`;
 
 export function registerRenderTool(server: McpServer, services: Services): void {
   server.registerTool(

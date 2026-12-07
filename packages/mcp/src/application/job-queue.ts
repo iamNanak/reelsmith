@@ -17,8 +17,8 @@ import type { JobBook, WaitOptions } from './job-book.js';
 
 /** The heavy work behind one kind of job. */
 export interface JobWorker {
-  /** Runs inside the engine lock, before the job starts; returns the output path, if any. */
-  prepare(job: Job): Promise<Result<string | undefined, EngineError>>;
+  /** Runs inside the engine lock, before the job starts; returns the output paths, if any. */
+  prepare(job: Job): Promise<Result<readonly string[], EngineError>>;
   run(
     job: Job,
     ctx: { signal: AbortSignal; onProgress: ProgressFn },
@@ -196,11 +196,7 @@ export class JobQueue {
       await book.apply(jobId, { type: 'fail', error: prepared.error });
       return;
     }
-    const started =
-      prepared.value === undefined
-        ? { type: 'start' as const }
-        : { type: 'start' as const, outputPath: prepared.value };
-    const running = await book.apply(jobId, started);
+    const running = await book.apply(jobId, { type: 'start', outputPaths: prepared.value });
     if (running === undefined) {
       return;
     }

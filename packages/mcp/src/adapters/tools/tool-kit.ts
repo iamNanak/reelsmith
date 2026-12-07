@@ -8,6 +8,7 @@ import type { EngineError } from '@reelsmith/schema';
 import type { Services } from '../../application/services.js';
 import { isTerminal, type Job } from '../../domain/job.js';
 import { shouldSendProgress } from '../../domain/naming.js';
+import { resultFields, resultLines } from './job-result-text.js';
 
 export type ToolExtra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type Content = CallToolResult['content'][number];
@@ -90,6 +91,7 @@ export async function waitForJob(req: {
 /** Plain-text and structured description of a job, with what to do next. */
 export function describeJob(services: Services, job: Job): CallToolResult {
   const ahead = services.queue.jobsAhead(job.id);
+  const result = job.result;
   const structured: Record<string, unknown> = {
     jobId: job.id,
     kind: job.kind,
@@ -97,27 +99,17 @@ export function describeJob(services: Services, job: Job): CallToolResult {
     stage: job.stage,
     percent: job.percent,
     ...(ahead === undefined ? {} : { jobsAhead: ahead }),
-    ...(job.result?.outputPath === undefined ? {} : { outputPath: job.result.outputPath }),
-    ...(job.result?.analysisId === undefined ? {} : { analysisId: job.result.analysisId }),
+    ...(result === undefined ? {} : resultFields(result)),
     ...(job.error === undefined ? {} : { error: job.error }),
   };
-  const result = textResult(jobLines(services, job, ahead).join('\n'), structured);
-  return job.state === 'failed' ? { ...result, isError: true } : result;
+  const described = textResult(jobLines(services, job, ahead).join('\n'), structured);
+  return job.state === 'failed' ? { ...described, isError: true } : described;
 }
 
 function jobLines(services: Services, job: Job, ahead: number | undefined): string[] {
   const lines = [`jobId: ${job.id} (${job.kind})`, `state: ${stateText(job, ahead)}`];
-  if (job.result?.outputPath !== undefined) {
-    lines.push(
-      `output: ${job.result.outputPath}`,
-      'next: call look with this jobId to check the reel.',
-    );
-  }
-  if (job.result?.analysisId !== undefined) {
-    lines.push(
-      `analysisId: ${job.result.analysisId}`,
-      'next: call analyze again with the same clipPath to get the transcript (instant now).',
-    );
+  if (job.result !== undefined) {
+    lines.push(...resultLines(job.result));
   }
   if (job.error !== undefined) {
     lines.push(`error: ${errorText(job.error)}`);

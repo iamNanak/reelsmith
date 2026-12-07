@@ -33,6 +33,15 @@ async function renders(s: ReelRendererSubject): Promise<void> {
   expect(stages.has('render')).toBe(true);
 }
 
+async function otherCanvas(s: ReelRendererSubject): Promise<void> {
+  const outPath = join(s.outDir, 'wide.mp4');
+  const plan = { ...s.plan, canvases: [...s.plan.canvases, '16:9' as const] };
+  const result = await s.renderer.render({ plan, analysis: s.analysis, outPath, canvas: '16:9' });
+  if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
+  expect(result.value.outputPath).toBe(outPath);
+  expect(existsSync(outPath)).toBe(true);
+}
+
 async function clipMissing(s: ReelRendererSubject): Promise<void> {
   const outPath = join(s.outDir, 'gone.mp4');
   const media = { ...s.analysis.media, path: join(s.outDir, 'no-such-clip.mov') };
@@ -81,6 +90,7 @@ export function reelRendererContract(
       s = await setup();
     }, SETUP_TIMEOUT_MS);
     it('renders the plan to outPath and reports caption events', () => renders(s));
+    it('renders another canvas the plan lists', () => otherCanvas(s));
     it('a missing clip returns CLIP_NOT_FOUND and writes nothing', () => clipMissing(s));
     it('an unknown style returns STYLE_UNKNOWN and writes nothing', () => styleUnknown(s));
     it('a render cancelled mid-way returns ABORTED and leaves no finished file', () =>

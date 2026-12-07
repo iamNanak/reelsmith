@@ -5,25 +5,37 @@
 import { mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BUNDLED_ASSETS_DIR } from '@reelsmith/encode';
 import { createFakeClipAnalyzer } from '../../src/adapters/fakes/fake-clip-analyzer.adapter.js';
 import {
+  createFakeAssetCatalog,
   createFakeFrameGrabber,
   createFakeSlotValidator,
   createFakeStyleCatalog,
 } from '../../src/adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from '../../src/adapters/fakes/fake-reel-renderer.adapter.js';
+import { createFakeStyleLearner } from '../../src/adapters/fakes/fake-style-learner.adapter.js';
+import { createFolderAssetCatalog } from '../../src/adapters/real/folder-asset-catalog.adapter.js';
+import { createVizVisualCatalog } from '../../src/adapters/viz-visual-catalog.adapter.js';
 import { createNodeFileInspector } from '../../src/adapters/node-file-inspector.adapter.js';
 import { createSystemClock } from '../../src/adapters/system.adapter.js';
 import { exampleAnalysis, examplePlan } from '../fixtures.js';
 import { clipAnalyzerContract } from './clip-analyzer.contract.js';
 import { frameGrabberContract } from './frame-grabber.contract.js';
+import {
+  assetCatalogContract,
+  styleLearnerContract,
+  visualCatalogContract,
+} from './phase2-ports.contract.js';
 import { reelRendererContract } from './reel-renderer.contract.js';
 import { slotValidatorContract } from './slot-validator.contract.js';
 import { styleCatalogContract } from './style-catalog.contract.js';
 
 const clock = createSystemClock();
-const EXAMPLE_PATH = new URL('../../../../docs/examples/billboard-analysis.json', import.meta.url)
-  .pathname;
+const EXAMPLE_PATH = fileURLToPath(
+  new URL('../../../../docs/examples/billboard-analysis.json', import.meta.url),
+);
 
 /** A temp folder holding a stand-in clip file; the fakes never decode it. */
 async function clipDir(): Promise<{ dir: string; clipPath: string }> {
@@ -72,3 +84,26 @@ slotValidatorContract('fake', async () => {
 styleCatalogContract('fake', () =>
   Promise.resolve({ styles: createFakeStyleCatalog(), styleId: 'billboard' }),
 );
+
+assetCatalogContract('fake', createFakeAssetCatalog);
+// The folder catalog only reads two JSON files, so the real one runs here too.
+assetCatalogContract('folder (bundled encode assets)', () =>
+  createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
+);
+visualCatalogContract('viz', createVizVisualCatalog);
+
+styleLearnerContract('fake', async () => {
+  const { dir, clipPath } = await clipDir();
+  const files = await Promise.all(
+    ['a.mp4', 'b.mp4'].map(async (name) => {
+      const path = join(dir, name);
+      await writeFile(path, 'fake reel bytes');
+      return path;
+    }),
+  );
+  return {
+    learner: createFakeStyleLearner(),
+    files: [clipPath, ...files],
+    missing: join(dir, 'gone.mp4'),
+  };
+});

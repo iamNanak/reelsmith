@@ -39,22 +39,27 @@ describe('createContainer', () => {
     expect(lines.some((line) => line.includes('TOOL_MISSING'))).toBe(true);
   });
 
-  it("answers TOOL_MISSING in 'real' mode when the ffmpeg found lacks what encode needs", async () => {
-    const home = await temp();
-    const result = await createContainer({
-      mode: 'real',
-      env: { REELSMITH_HOME: home },
-      homeDir: home,
-      logStream: { write: () => undefined },
-      // `echo` answers every ffmpeg question with no encoders and no filters.
-      findBinary: () => Promise.resolve('/bin/echo'),
-    });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('TOOL_MISSING');
-      expect(result.error.message).toContain('h264_videotoolbox');
-    }
-  });
+  // `/bin/echo` stands in for an ffmpeg with no encoders; Windows has no program that ignores
+  // ffmpeg's flags like that (execFile cannot run a .cmd), so this one runs on macOS and Linux.
+  it.skipIf(process.platform === 'win32')(
+    "answers TOOL_MISSING in 'real' mode when the ffmpeg found lacks what encode needs",
+    async () => {
+      const home = await temp();
+      const result = await createContainer({
+        mode: 'real',
+        env: { REELSMITH_HOME: home },
+        homeDir: home,
+        logStream: { write: () => undefined },
+        // `echo` answers every ffmpeg question with no encoders and no filters.
+        findBinary: () => Promise.resolve('/bin/echo'),
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('TOOL_MISSING');
+        expect(result.error.message).toMatch(/h264_videotoolbox|h264_mf|libopenh264/);
+      }
+    },
+  );
 
   it("uses engine overrides in 'real' mode without looking for any binary", async () => {
     const home = await temp();
@@ -65,14 +70,25 @@ describe('createContainer', () => {
       logStream: { write: () => undefined },
     });
     if (!fake.ok) throw new Error(fake.error.message);
-    const { analyzer, renderer, grabber, validator, styles, music } = fake.value.services;
+    const { analyzer, renderer, grabber, validator, styles, music, assets, visuals, learner } =
+      fake.value.services;
     const result = await createContainer({
       mode: 'real',
       env: { REELSMITH_HOME: home },
       homeDir: home,
       logStream: { write: () => undefined },
       findBinary: () => Promise.reject(new Error('must not look up binaries')),
-      overrides: { analyzer, renderer, grabber, validator, styles, music },
+      overrides: {
+        analyzer,
+        renderer,
+        grabber,
+        validator,
+        styles,
+        music,
+        assets,
+        visuals,
+        learner,
+      },
     });
     expect(result.ok).toBe(true);
   });

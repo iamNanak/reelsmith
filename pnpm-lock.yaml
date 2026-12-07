@@ -281,6 +281,12 @@ importers:
       '@reelsmith/analyze':
         specifier: workspace:*
         version: link:../analyze
+      '@reelsmith/clone':
+        specifier: workspace:*
+        version: link:../clone
+      '@reelsmith/edit':
+        specifier: workspace:*
+        version: link:../edit
       '@reelsmith/encode':
         specifier: workspace:*
         version: link:../encode
@@ -293,6 +299,9 @@ importers:
       '@reelsmith/schema':
         specifier: workspace:*
         version: link:../schema
+      '@reelsmith/viz':
+        specifier: workspace:*
+        version: link:../viz
       zod:
         specifier: ^4.6.7
         version: 4.6.7

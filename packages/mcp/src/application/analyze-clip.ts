@@ -1,4 +1,11 @@
-import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import {
+  engineError,
+  err,
+  ok,
+  type EngineError,
+  type PlanIssue,
+  type Result,
+} from '@reelsmith/schema';
 import type { Job } from '../domain/job.js';
 import { resolveUserPath } from '../domain/resolve-user-path.js';
 import type { ClipAnalyzer } from '../ports/clip-analyzer.port.js';
@@ -45,14 +52,18 @@ async function analysisExists(work: WorkStore, job: Job): Promise<boolean> {
 
 export function createAnalyzeWorker(deps: Omit<AnalyzeDeps, 'queue' | 'homeDir'>): JobWorker {
   return {
-    prepare: () => Promise.resolve(ok(undefined)),
+    prepare: () => Promise.resolve(ok([])),
     run: async (job, { signal, onProgress }) => {
       const path = job.input.clipPath;
       if (path === undefined) {
         return err(engineError('INTERNAL', `Analyze job ${job.id} has no clip path.`));
       }
       const language = job.input.language;
-      const request = { path, workDir: deps.work.workDir, onProgress, signal };
+      const warnings: PlanIssue[] = [];
+      const onWarning = (warning: EngineError): void => {
+        warnings.push(warningIssue(warning));
+      };
+      const request = { path, workDir: deps.work.workDir, onProgress, onWarning, signal };
       const result = await deps.analyzer.analyze(
         language === undefined ? request : { ...request, language },
       );
@@ -65,8 +76,22 @@ export function createAnalyzeWorker(deps: Omit<AnalyzeDeps, 'queue' | 'homeDir'>
       }
       const stamp = { sizeBytes: facts.value.sizeBytes, mtimeMs: facts.value.mtimeMs };
       await deps.work.saveAnalysis({ analysis: result.value, stamp });
-      return ok({ analysisId: result.value.id });
+      return ok(
+        warnings.length === 0
+          ? { analysisId: result.value.id }
+          : { analysisId: result.value.id, warnings },
+      );
     },
     cleanup: () => Promise.resolve(),
   };
+}
+
+function warningIssue(warning: EngineError): PlanIssue {
+  const issue: PlanIssue = {
+    severity: 'warning',
+    code: warning.code,
+    path: '',
+    message: warning.message,
+  };
+  return warning.hint === undefined ? issue : { ...issue, hint: warning.hint };
 }

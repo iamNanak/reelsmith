@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, realpath, stat, statfs } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { engineError, err, ok, type EngineError } from '@reelsmith/schema';
 import type { FileInspector } from '../ports/work-store.port.js';
 import { errorCode } from './fs-atomic.js';
@@ -72,7 +73,7 @@ async function existingAncestor(dir: string): Promise<string> {
       await stat(current);
       return current;
     } catch {
-      const parent = current.slice(0, current.lastIndexOf('/')) || '/';
+      const parent = dirname(current);
       if (parent === current) {
         return current;
       }

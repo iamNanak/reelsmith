@@ -1,9 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { Analysis } from '@reelsmith/schema';
+import type { Analysis, PlanIssue } from '@reelsmith/schema';
 import { z } from 'zod';
 import { submitAnalyze } from '../../application/analyze-clip.js';
 import type { Services } from '../../application/services.js';
+import { formatIssues } from '../../domain/format-issues.js';
 import { formatTranscript } from '../../domain/format-transcript.js';
 import { stillContent } from './stills.js';
 import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from './tool-kit.js';
@@ -11,7 +12,7 @@ import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from
 const STILL_SIZE_PX = 512;
 const MAX_STILLS = 6;
 
-const DESCRIPTION = `Analyse a video clip: transcript with word timings, filler words, suggested cuts, stills and person-mask status. Call this first.
+const DESCRIPTION = `Analyse a video clip: transcript with word timings, filler words, suggested cuts, stills, person-mask and face-track status. Call this first.
 Returns analysisId (put it in the plan's source.analysisId), a compact numbered transcript ("[0.4s] 0:Nobody 1:tells 2:~um": the number is the word index used for anchors, ~ marks a filler), suggested cuts and up to 6 stills.
 Long transcripts come in pages; pass transcriptPage to read more. If the analysis takes longer than the wait budget you get a jobId: poll job_status, then call analyze again with the same clipPath (instant once done).`;
 
@@ -69,13 +70,17 @@ async function analyzeTool(
   if (job.state !== 'succeeded' || analysisId === undefined) {
     return describeJob(services, job);
   }
-  return analysisSummary(services, { analysisId, page: req.transcriptPage ?? 1 });
+  return analysisSummary(services, {
+    analysisId,
+    page: req.transcriptPage ?? 1,
+    warnings: job.result?.warnings ?? [],
+  });
 }
 
 /** The analysis an agent needs to write a plan, sized for its context window. */
 async function analysisSummary(
   services: Services,
-  req: { analysisId: string; page: number },
+  req: { analysisId: string; page: number; warnings: readonly PlanIssue[] },
 ): Promise<CallToolResult> {
   const stored = await services.work.loadAnalysis(req.analysisId);
   if (!stored.ok) {
@@ -86,6 +91,7 @@ async function analysisSummary(
   const stills = await stillsFor(services, analysis);
   const lines = [
     ...headerLines(analysis),
+    ...(req.warnings.length === 0 ? [] : [`warnings: ${formatIssues(req.warnings)}`]),
     ...cutLines(analysis),
     transcriptHeading(transcript),
     transcript.text,
@@ -98,6 +104,8 @@ async function analysisSummary(
     clipPath: analysis.media.path,
     durationMs: analysis.media.durationMs,
     personMask: analysis.masks.person,
+    faceTrack: analysis.faces ?? 'none',
+    ...(req.warnings.length === 0 ? {} : { warnings: req.warnings }),
     transcriptPage: transcript.page,
     transcriptPages: transcript.pageCount,
   };
@@ -111,6 +119,7 @@ function headerLines(analysis: Analysis): string[] {
     `clip: ${media.path}`,
     `duration: ${(media.durationMs / 1000).toFixed(1)}s · ${String(media.width)}×${String(media.height)} · ${String(media.fps)} fps · language ${transcript.language}`,
     `person mask: ${analysis.masks.person}`,
+    `face track: ${analysis.faces ?? 'none'}${analysis.faces === 'ready' ? '' : ' (camera moves aimed at the face use the frame centre)'}`,
   ];
 }
 

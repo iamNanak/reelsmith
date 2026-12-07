@@ -1,0 +1,128 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  engineError,
+  err,
+  ok,
+  StyleProfileSchema,
+  type EngineError,
+  type Result,
+} from '@reelsmith/schema';
+import { z } from 'zod';
+import { withCopyNumber } from '../domain/naming.js';
+import type { LearnedStyleResult } from '../ports/style-learner.port.js';
+import type { WorkStore } from '../ports/work-store.port.js';
+import { readJson, writeFileAtomic } from './fs-atomic.js';
+
+/** Profile ids and analysis ids end up in file names, so only safe characters are accepted. */
+const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+const IssueSchema = z.object({
+  severity: z.enum(['error', 'warning']),
+  code: z.string(),
+  path: z.string(),
+  message: z.string(),
+  hint: z.string().optional(),
+});
+
+const LearnedSchema = z.object({
+  profile: StyleProfileSchema,
+  warnings: z.array(IssueSchema),
+  reels: z.array(
+    z.object({
+      path: z.string(),
+      durationMs: z.number(),
+      cuts: z.number(),
+      cutsPerMinute: z.number(),
+      captionFrames: z.number(),
+      bpm: z.number().optional(),
+    }),
+  ),
+});
+
+const RevisionLogSchema = z.object({
+  version: z.literal(1),
+  entries: z.array(z.object({ planId: z.string(), description: z.string() })).min(1),
+  cursor: z.number().int().nonnegative(),
+});
+
+type Extras = Pick<
+  WorkStore,
+  | 'freeReelPaths'
+  | 'saveStyleProfile'
+  | 'loadStyleProfile'
+  | 'listStyleProfileIds'
+  | 'loadRevisions'
+  | 'saveRevisions'
+>;
+
+/**
+ * The parts of the work store added in Phase 2:
+ *   <home>/.work/styles/<profileId>.json        { profile, warnings, reels } from clone_style
+ *   <home>/.work/<analysisId>/revisions.json    the clip's revise / undo / redo history
+ */
+export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }): Extras {
+  const stylesDir = join(dirs.workDir, 'styles');
+  const revisionsFile = (id: string): string => join(dirs.workDir, id, 'revisions.json');
+  return {
+    freeReelPaths: (names) => freeGroup(dirs.reelsDir, names),
+    saveStyleProfile: (learned) =>
+      writeFileAtomic(
+        join(stylesDir, `${learned.profile.id}.json`),
+        JSON.stringify(learned, null, 2),
+      ),
+    loadStyleProfile: (id) => loadProfile(stylesDir, id),
+    listStyleProfileIds: async () =>
+      (await listNames(stylesDir))
+        .filter((name) => name.endsWith('.json'))
+        .map((name) => name.slice(0, -'.json'.length))
+        .sort(),
+    loadRevisions: async (id) => {
+      const raw = SAFE_ID.test(id) ? await readJson(revisionsFile(id)) : undefined;
+      const parsed = RevisionLogSchema.safeParse(raw);
+      return parsed.success && parsed.data.cursor < parsed.data.entries.length
+        ? parsed.data
+        : undefined;
+    },
+    saveRevisions: (id, log) => writeFileAtomic(revisionsFile(id), JSON.stringify(log, null, 2)),
+  };
+}
+
+async function loadProfile(
+  stylesDir: string,
+  id: string,
+): Promise<Result<LearnedStyleResult, EngineError>> {
+  const raw = SAFE_ID.test(id) ? await readJson(join(stylesDir, `${id}.json`)) : undefined;
+  const parsed = LearnedSchema.safeParse(raw);
+  if (parsed.success) {
+    return ok(parsed.data as LearnedStyleResult);
+  }
+  return err(
+    engineError(
+      'STYLE_PROFILE_NOT_FOUND',
+      `There is no saved style profile "${id}".`,
+      'Call clone_style with 3–5 of the creator’s reels first, or call list_assets to see saved profiles.',
+    ),
+  );
+}
+
+/** The first copy number at which every name (and its `.part`) is free. */
+async function freeGroup(reelsDir: string, names: readonly string[]): Promise<string[]> {
+  const taken = new Set(
+    (await listNames(reelsDir)).flatMap((name) => [name, name.replace(/\.part$/, '')]),
+  );
+  for (let copy = 1; ; copy++) {
+    const candidates = names.map((name) => withCopyNumber(name, copy));
+    if (candidates.every((name) => !taken.has(name))) {
+      return candidates.map((name) => join(reelsDir, name));
+    }
+  }
+}
+
+async function listNames(dir: string): Promise<string[]> {
+  try {
+    return await readdir(dir);
+  } catch {
+    return [];
+  }
+}

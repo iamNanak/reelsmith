@@ -1,0 +1,109 @@
+import { buildComposite } from '@reelsmith/edit';
+import type { Canvas, PlanIssue, Visual } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { planDiff } from '../../src/domain/plan-diff.js';
+import { profileIdFromName } from '../../src/domain/profile-id.js';
+import {
+  parseRevisionCommands,
+  REVISION_OPS,
+  revisionStep,
+} from '../../src/domain/revise-commands.js';
+import { visualImageIssues, visualIssues } from '../../src/domain/visual-issues.js';
+import { examplePlan } from '../fixtures.js';
+
+describe('revision commands', () => {
+  it('knows one op per @reelsmith/edit command', () => {
+    expect(REVISION_OPS).toHaveLength(22);
+  });
+
+  it('turns every command into an edit step that applies to the plan', () => {
+    const plan = examplePlan();
+    const commands = parseRevisionCommands([
+      {
+        op: 'add_cut',
+        cut: { id: 'cut-x', range: { startMs: 100, endMs: 300 }, reason: 'manual' },
+      },
+      { op: 'retime_cut', id: 'cut-x', range: { startMs: 120, endMs: 300 } },
+      { op: 'set_caption_override', word: 3, text: 'THIS' },
+      { op: 'add_camera_move', move: { id: 'z-1', range: { startMs: 0, endMs: 900 } } },
+      { op: 'set_grade', grade: { lutId: 'warm' } },
+      { op: 'set_canvases', canvases: ['16:9'] },
+    ]);
+    if (!commands.ok) throw new Error(JSON.stringify(commands.error));
+    const built = buildComposite(plan, { steps: commands.value.map(revisionStep) });
+    if (!built.ok) throw new Error(JSON.stringify(built.error));
+    const applied = built.value.apply(plan);
+    expect(applied.ok && applied.value.canvases).toEqual(['16:9']);
+    expect(applied.ok && applied.value.grade).toEqual({ lutId: 'warm', strength: 1 });
+    expect(applied.ok && planDiff(plan, applied.value)).toEqual([
+      'cuts: +cut-x (now 3)',
+      'captions: 2 text overrides',
+      'canvases: 9:16 → 16:9',
+      'camera moves: +z-1 (now 1)',
+      'grade: none → warm at 100%',
+    ]);
+  });
+
+  it('reports bad commands with their path under commands', () => {
+    const parsed = parseRevisionCommands([{ op: 'add_cut', cut: { id: 'Bad Id' } }]);
+    expect(!parsed.ok && parsed.error.map((issue) => issue.path)).toEqual(
+      expect.arrayContaining(['commands[0].cut.id', 'commands[0].cut.range']),
+    );
+  });
+});
+
+describe('planDiff', () => {
+  it('says "no change" for the same plan, and names slots and profiles', () => {
+    const plan = examplePlan();
+    expect(planDiff(plan, plan)).toEqual(['no change']);
+    const restyled = { ...plan, style: { ...plan.style, slots: {}, profileId: 'ali' } };
+    expect(planDiff(plan, restyled)).toEqual([
+      'style slots changed: featured',
+      'style profile: none → ali',
+    ]);
+  });
+});
+
+describe('visual checks', () => {
+  const visual: Visual = {
+    id: 'v1',
+    template: 'stat-counter',
+    anchor: { startWord: 1, endWord: 2 },
+    layout: 'lower-plate',
+    data: { value: 1, label: 'x' },
+    theme: 'style-default',
+  };
+  const tooLong: PlanIssue = {
+    severity: 'error',
+    code: 'TEXT_TOO_LONG',
+    path: 'data.label',
+    message: 'Too long',
+  };
+
+  it('moves issues under visuals[i] and names the canvases a problem is limited to', () => {
+    const plan = examplePlan({ canvases: ['9:16', '16:9'], visuals: [visual] });
+    const validate = (_: Visual, canvas: Canvas) => (canvas === '9:16' ? [tooLong] : []);
+    expect(visualIssues(plan, validate)).toEqual([
+      { ...tooLong, path: 'visuals[0].data.label', message: 'Too long (on 9:16)' },
+    ]);
+    const both = visualIssues(plan, () => [tooLong]);
+    expect(both).toEqual([{ ...tooLong, path: 'visuals[0].data.label' }]);
+  });
+
+  it('finds image references inside visual data', () => {
+    const data = { before: { image: '/x.png' }, after: { value: 2 } };
+    const plan = examplePlan({ visuals: [{ ...visual, template: 'before-after', data }] });
+    expect(visualImageIssues(plan).map((issue) => issue.path)).toEqual([
+      'visuals[0].data.before.image',
+    ]);
+  });
+});
+
+describe('profileIdFromName', () => {
+  it('makes a schema-safe id', () => {
+    expect(profileIdFromName("Ali Abdaal's Reels!")).toBe('ali-abdaal-s-reels');
+    expect(profileIdFromName('   ')).toBe('style');
+    expect(profileIdFromName('x'.repeat(60))).toHaveLength(40);
+    expect(profileIdFromName('Café')).toBe('cafe');
+  });
+});

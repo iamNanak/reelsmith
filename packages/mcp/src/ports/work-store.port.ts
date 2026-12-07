@@ -1,4 +1,6 @@
 import type { Analysis, EditPlan, EngineError, Result } from '@reelsmith/schema';
+import type { RevisionLog } from '../domain/revision-log.js';
+import type { LearnedStyleResult } from './style-learner.port.js';
 
 /** Size and modification time of the clip when it was analysed: a cheap freshness check. */
 export interface ClipStamp {
@@ -29,6 +31,19 @@ export interface WorkStore {
   loadPlan(planId: string): Promise<Result<EditPlan, EngineError>>;
   /** A path in the reels folder with this file name that is not taken ("take1 (2).mp4"). */
   freeReelPath(fileName: string): Promise<string>;
+  /**
+   * Free paths for files that belong together (one reel in several canvases): the same
+   * " (n)" suffix on every name, so "take1.mp4" and "take1 16x9.mp4" stay a pair.
+   */
+  freeReelPaths(fileNames: readonly string[]): Promise<string[]>;
+  /** Saved as `.work/styles/<id>.json`; a later clone with the same id replaces it. */
+  saveStyleProfile(learned: LearnedStyleResult): Promise<void>;
+  /** STYLE_PROFILE_NOT_FOUND when unknown. */
+  loadStyleProfile(id: string): Promise<Result<LearnedStyleResult, EngineError>>;
+  listStyleProfileIds(): Promise<string[]>;
+  /** A clip's edit history (`.work/<analysisId>/revisions.json`); undefined when none. */
+  loadRevisions(analysisId: string): Promise<RevisionLog | undefined>;
+  saveRevisions(analysisId: string, log: RevisionLog): Promise<void>;
   /** Removes a file if it exists; paths outside REELSMITH_HOME are ignored. */
   removeFile(path: string): Promise<void>;
 }

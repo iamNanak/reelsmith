@@ -1,8 +1,8 @@
 /**
  * Composition root: the only place concrete adapters are created and wired to ports.
  * Tools and use cases receive their dependencies from here. 'fake' mode uses in-package fakes
- * (the default for tool tests); 'real' mode wires @reelsmith/analyze, render and encode
- * through container-real.ts.
+ * (the default for tool tests); 'real' mode wires @reelsmith/analyze, render, encode, viz and
+ * clone through container-real.ts.
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -11,12 +11,14 @@ import { findBinary } from '@reelsmith/platform';
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
 import {
+  createFakeAssetCatalog,
   createFakeFrameGrabber,
   createFakeMusicLibrary,
   createFakeSlotValidator,
   createFakeStyleCatalog,
 } from './adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
+import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
 import { createFsJobStore } from './adapters/fs-job-store.adapter.js';
 import { createFsWorkStore } from './adapters/fs-work-store.adapter.js';
@@ -27,10 +29,12 @@ import {
   createNodeProcessInfo,
   createSystemClock,
 } from './adapters/system.adapter.js';
+import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createAnalyzeWorker } from './application/analyze-clip.js';
+import { createCloneWorker } from './application/clone-style.js';
 import { JobBook } from './application/job-book.js';
 import { JobQueue } from './application/job-queue.js';
-import { createRenderWorker } from './application/render-reel.js';
+import { createRenderWorker } from './application/render-worker.js';
 import type { Services } from './application/services.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
@@ -90,7 +94,7 @@ export async function createContainer(
 ): Promise<Result<Container, EngineError>> {
   const homeDir = options.homeDir ?? homedir();
   const env = options.env ?? process.env;
-  const config = readConfig(env, homeDir);
+  const config = readConfig(env, homeDir, process.platform);
   const infra = { ...infraAdapters(config, options), ...options.overrides };
   for (const warning of config.warnings) {
     infra.logger.warn(warning);
@@ -109,7 +113,17 @@ export async function createContainer(
   );
 }
 
-const ENGINE_PORTS = ['analyzer', 'renderer', 'grabber', 'validator', 'styles', 'music'] as const;
+const ENGINE_PORTS = [
+  'analyzer',
+  'renderer',
+  'grabber',
+  'validator',
+  'styles',
+  'music',
+  'assets',
+  'visuals',
+  'learner',
+] as const;
 
 async function realEngine(req: {
   options: ContainerOptions;
@@ -155,6 +169,9 @@ async function fakeAdapters(req: {
     validator: createFakeSlotValidator(),
     styles: createFakeStyleCatalog(),
     music: createFakeMusicLibrary(),
+    assets: createFakeAssetCatalog(),
+    visuals: createVizVisualCatalog(),
+    learner: createFakeStyleLearner(),
   };
 }
 
@@ -198,6 +215,7 @@ function assemble(req: {
   const workers = {
     analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
     render: createRenderWorker({ renderer: a.renderer, files: a.files, work: a.work }),
+    clone: createCloneWorker({ learner: a.learner, work: a.work }),
   };
   const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };

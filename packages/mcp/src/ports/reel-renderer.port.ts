@@ -1,4 +1,11 @@
-import type { Analysis, EditPlan, EngineError, RenderReport, Result } from '@reelsmith/schema';
+import type {
+  Analysis,
+  Canvas,
+  EditPlan,
+  EngineError,
+  RenderReport,
+  Result,
+} from '@reelsmith/schema';
 import type { ProgressFn } from './clip-analyzer.port.js';
 
 export interface RenderRequest {
@@ -6,12 +13,14 @@ export interface RenderRequest {
   readonly analysis: Analysis;
   /** Final MP4 path. The renderer writes `<outPath>.part` and renames it when verified. */
   readonly outPath: string;
+  /** Which of the plan's canvases this file is; the plan's first when absent. */
+  readonly canvas?: Canvas;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
 
 /**
- * Plan + analysis → finished MP4. The real adapter joins @reelsmith/render (createRenderer)
+ * Plan + analysis → one finished MP4 for one canvas (the render worker calls it per canvas). The real adapter joins @reelsmith/render (createRenderer)
  * with @reelsmith/encode (openSourceFrames, openReelEncoder) in the container.
  * Abort returns `ABORTED`; a full disk returns `DISK_FULL`.
  */

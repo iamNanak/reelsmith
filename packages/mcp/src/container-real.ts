@@ -1,19 +1,20 @@
 /**
- * Composition root, real half: wires @reelsmith/analyze, encode, render and platform into the
- * engine ports. Only container.ts calls this. A missing or unfit ffmpeg is the one start-up
- * failure (every tool then answers TOOL_MISSING); a missing whisper model or whisper-cli is
- * reported by analyze when it runs (MODEL_MISSING / TOOL_MISSING with the download or install
- * hint), and a missing Vision helper only costs the person mask (a logged warning).
+ * Composition root, real half: wires @reelsmith/analyze, encode, render, viz, clone and
+ * platform into the engine ports. Only container.ts calls this. A missing or unfit ffmpeg is
+ * the one start-up failure (every tool then answers TOOL_MISSING); a missing whisper model or
+ * whisper-cli is reported by analyze when it runs (MODEL_MISSING / TOOL_MISSING with the hint),
+ * and a missing Vision helper or ONNX model only costs the person mask or face track (a warning
+ * the analyze tool shows, with the fetch command).
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createCloner, createNodeCloneDeps } from '@reelsmith/clone';
 import {
-  createAnalyzer,
-  createNodeAnalyzeDeps,
-  defaultModelDirs,
-  personMaskPath,
-} from '@reelsmith/analyze';
-import { createEncode, createNodeOutputFs, type Encode } from '@reelsmith/encode';
+  BUNDLED_ASSETS_DIR,
+  createEncode,
+  createNodeOutputFs,
+  type Encode,
+} from '@reelsmith/encode';
 import {
   createNodeProcessRunner,
   createNodeWorkFs,
@@ -22,17 +23,28 @@ import {
 } from '@reelsmith/platform';
 import { createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { visualFrame } from '@reelsmith/viz';
 import { createEmptyMusicLibrary } from './adapters/real/empty-music-library.adapter.js';
-import { createRealClipAnalyzer } from './adapters/real/real-clip-analyzer.adapter.js';
+import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
-import type { MusicLibrary, SlotValidator, StyleCatalog } from './ports/catalog.port.js';
+import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
+import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
+import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
+import type {
+  AssetCatalog,
+  MusicLibrary,
+  SlotValidator,
+  StyleCatalog,
+  VisualCatalog,
+} from './ports/catalog.port.js';
 import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
+import type { StyleLearner } from './ports/style-learner.port.js';
 
 /** The engine ports; fake and real mode each provide all of them. */
 export interface EngineAdapters {
@@ -42,6 +54,9 @@ export interface EngineAdapters {
   readonly validator: SlotValidator;
   readonly styles: StyleCatalog;
   readonly music: MusicLibrary;
+  readonly assets: AssetCatalog;
+  readonly visuals: VisualCatalog;
+  readonly learner: StyleLearner;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -54,6 +69,8 @@ export interface RealEngineOptions {
   readonly logger: Logger;
   /** Defaults to platform's findBinary (PATH, /opt/homebrew/bin, /usr/local/bin). */
   readonly findBinary?: BinaryLookup;
+  /** The OS, for picking the person masker; defaults to process.platform. */
+  readonly platform?: NodeJS.Platform;
 }
 
 export type BinaryLookup = (name: string, env: NodeJS.ProcessEnv) => Promise<string | undefined>;
@@ -72,24 +89,19 @@ export async function createRealEngine(
     return toolchain;
   }
   const stylesDir = stylesDirFrom(options.env);
-  options.logger.info('real engine ready', {
-    ffmpeg: toolchain.value.ffmpegVersion,
-    stylesDir,
-  });
-  const renderer = createRenderer({ stylesDir });
-  const analyzeDeps = await createNodeAnalyzeDeps({
-    modelDirs: defaultModelDirs({ ...options.env }, options.homeDir),
-  });
+  options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
+  // viz's frame function is pure; render paints the display lists it returns (0007).
+  const renderer = createRenderer({ stylesDir, visualFrames: visualFrame });
   return ok({
-    analyzer: createRealClipAnalyzer({
-      engine: createAnalyzer(analyzeDeps),
-      logger: options.logger,
-    }),
+    analyzer: await createRealAnalyzer(options),
     renderer: reelRenderer({ encode: encode.value, renderer, fs, workDir: options.workDir }),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
     styles: createRealStyleCatalog(renderer),
     music: createEmptyMusicLibrary(),
+    assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
+    visuals: createVizVisualCatalog(),
+    learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
   });
 }
 
@@ -127,7 +139,8 @@ function reelRenderer(parts: {
     openReelEncoder: (req) => encode.openReelEncoder(req),
     render: (req) => renderer.render(req),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
-    maskPath: (analysis) => personMaskPath(analysis, workDir),
+    maskPath: (analysis) => maskPathIn(analysis, workDir),
+    faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     exists: (path) => fs.exists(path),
     remove: (path) => fs.remove(path),
   });

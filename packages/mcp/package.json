@@ -2,7 +2,7 @@
   "name": "@reelsmith/mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "MCP server and tool definitions (analyze, plan_edit, render, look)",
+  "description": "MCP server and tool definitions (analyze, plan_edit, render, look, revise, clone_style, find_visual_moments)",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -28,10 +28,13 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@reelsmith/analyze": "workspace:*",
+    "@reelsmith/clone": "workspace:*",
+    "@reelsmith/edit": "workspace:*",
     "@reelsmith/encode": "workspace:*",
     "@reelsmith/platform": "workspace:*",
     "@reelsmith/render": "workspace:*",
     "@reelsmith/schema": "workspace:*",
+    "@reelsmith/viz": "workspace:*",
     "zod": "^4.6.7"
   }
 }

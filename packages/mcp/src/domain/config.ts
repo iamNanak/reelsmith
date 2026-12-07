@@ -1,4 +1,4 @@
-import { resolveUserPath } from './resolve-user-path.js';
+import { joinPath, resolveUserPath } from './resolve-user-path.js';
 
 /** Settings read once at start-up from environment variables. */
 export interface ServerConfig {
@@ -23,11 +23,14 @@ const MAX_FAKE_STEP_MS = 60_000;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** Pure: reads REELSMITH_HOME, REELSMITH_WAIT_MS, REELSMITH_FAKE and REELSMITH_FAKE_STEP_MS. */
-export function readConfig(env: Env, homeDir: string): ServerConfig {
+/**
+ * Pure: reads REELSMITH_HOME, REELSMITH_WAIT_MS, REELSMITH_FAKE and REELSMITH_FAKE_STEP_MS.
+ * `platform` (process.platform) picks the default home folder; it defaults to macOS.
+ */
+export function readConfig(env: Env, homeDir: string, platform = 'darwin'): ServerConfig {
   const warnings: string[] = [];
   return {
-    home: readHome(env['REELSMITH_HOME'], homeDir, warnings),
+    home: readHome({ value: env['REELSMITH_HOME'], homeDir, platform }, warnings),
     waitMs: readMs(
       { name: 'REELSMITH_WAIT_MS', env, fallback: DEFAULT_WAIT_MS, max: MAX_WAIT_MS },
       warnings,
@@ -46,8 +49,20 @@ export function readConfig(env: Env, homeDir: string): ServerConfig {
   };
 }
 
-function readHome(value: string | undefined, homeDir: string, warnings: string[]): string {
-  const fallback = `${homeDir.replace(/\/+$/, '')}/Movies/Reelsmith`;
+/** The OS's own video folder: ~/Movies on macOS, ~/Videos (Windows' "Videos", XDG) elsewhere. */
+export function defaultHome(homeDir: string, platform: string): string {
+  return joinPath(homeDir, platform === 'darwin' ? 'Movies' : 'Videos', 'Reelsmith');
+}
+
+interface HomeInput {
+  readonly value: string | undefined;
+  readonly homeDir: string;
+  readonly platform: string;
+}
+
+function readHome(input: HomeInput, warnings: string[]): string {
+  const { value, homeDir } = input;
+  const fallback = defaultHome(homeDir, input.platform);
   if (value === undefined || value.trim() === '') {
     return fallback;
   }

@@ -7,7 +7,8 @@ import { textResult } from './tool-kit.js';
 
 const DESCRIPTION = `Check and save an edit plan (edit-plan version 1). Returns a planId to pass to render, plus any warnings.
 If the plan has problems you get every problem at once (errors first), each with the path in the plan, a message and a hint; fix them all and call plan_edit again.
-The plan must name the analysisId returned by analyze for the same clip. Words are referenced by their transcript index.`;
+The plan must name the analysisId returned by analyze for the same clip. Words are referenced by their transcript index.
+Besides cuts, captions and style, a plan may have: canvases (any of "9:16", "16:9", "1:1", "4:5", "4:3"; one file each), visuals (data visuals: { id, template, anchor: { startWord, endWord }, layout, data }; find_visual_moments suggests them), camera.moves ({ id, range in source ms, kind "punch-in" | "zoom", target "face" or { x, y }, scale 1–2 }), grade ({ lutId, strength 0–1 }), audio.sfx ([{ id, trackId, atMs in source ms, gainDb }]) and style.profileId (from clone_style). list_assets lists the template, LUT, sound and profile ids. To change a saved plan, prefer revise (it keeps an undo history).`;
 
 export function registerPlanEditTool(server: McpServer, services: Services): void {
   server.registerTool(

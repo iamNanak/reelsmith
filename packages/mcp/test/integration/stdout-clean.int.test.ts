@@ -10,6 +10,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,12 +18,14 @@ import { makeSpeechClip, realEngineMissing, realEnv } from '../real-engine.js';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 const mainJs = join(repo, 'packages/mcp/dist/main.js');
-let home: string;
+let home = '';
 
 beforeAll(async () => {
-  const tsc = join(repo, 'node_modules/.bin/tsc');
+  // node + tsc's JS entry, not node_modules/.bin/tsc: that is a shell shim (tsc.cmd on Windows).
+  const tsc = createRequire(join(repo, 'package.json')).resolve('typescript/bin/tsc');
   for (const pkg of ['schema', 'platform', 'analyze', 'encode', 'render', 'mcp']) {
-    execFileSync(tsc, ['-p', join(repo, 'packages', pkg, 'tsconfig.build.json')], {
+    const project = join(repo, 'packages', pkg, 'tsconfig.build.json');
+    execFileSync(process.execPath, [tsc, '-p', project], {
       stdio: 'pipe',
     });
   }
@@ -31,6 +34,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
+  if (home === '') return;
   await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 });
 

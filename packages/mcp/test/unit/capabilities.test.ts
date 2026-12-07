@@ -3,36 +3,73 @@ import { describe, expect, it } from 'vitest';
 import { capabilityIssues } from '../../src/domain/capabilities.js';
 import { exampleAnalysis, examplePlan as plan } from '../fixtures.js';
 
-const analysis = exampleAnalysis();
-const base = { analysis, styleIds: ['billboard'], trackIds: ['lofi-warm-01'] };
+const analysis: Analysis = { ...exampleAnalysis(), faces: 'ready' };
+const base = {
+  analysis,
+  styleIds: ['billboard'],
+  trackIds: ['lofi-warm-01'],
+  lutIds: ['neutral', 'warm'],
+  sfxIds: ['whoosh', 'pop'],
+  profileIds: ['ali'],
+};
+
+const sfx = (trackId: string) => ({ id: 's1', trackId, atMs: 500, gainDb: -6 });
 
 describe('capabilityIssues', () => {
   it('passes the example plan', () => {
     expect(capabilityIssues({ ...base, plan: plan() })).toEqual([]);
   });
 
-  it('rejects canvases other than 9:16 for now', () => {
-    const issues = capabilityIssues({ ...base, plan: plan({ canvases: ['9:16', '16:9'] }) });
-    expect(issues).toMatchObject([{ code: 'CANVAS_NOT_YET', path: 'canvases[1]' }]);
+  it('accepts every canvas and every Phase 2 field whose ids exist', () => {
+    const withAll = plan({
+      canvases: ['9:16', '16:9', '1:1', '4:5', '4:3'],
+      camera: { moves: [{ id: 'z1', range: { startMs: 0, endMs: 1000 } }] },
+      grade: { lutId: 'warm' },
+      audio: { sfx: [sfx('whoosh')] },
+      style: { id: 'billboard', slots: {}, profileId: 'ali' },
+    });
+    expect(capabilityIssues({ ...base, plan: withAll })).toEqual([]);
   });
 
-  it('rejects Phase 2 plan fields this engine would silently ignore', () => {
-    const base0 = plan({
-      camera: { moves: [{ id: 'z1', range: { startMs: 0, endMs: 1000 } }] },
-      grade: { lutId: 'warm-01' },
+  it('rejects an unknown LUT, sound effect or style profile with a did-you-mean', () => {
+    const issues = capabilityIssues({
+      ...base,
+      plan: plan({
+        grade: { lutId: 'wram' },
+        audio: { sfx: [sfx('whosh')] },
+        style: { id: 'billboard', slots: {}, profileId: 'alli' },
+      }),
     });
-    const withAll: typeof base0 = {
-      ...base0,
-      visuals: [{ id: 'v1' } as never],
-      audio: { ...base0.audio, sfx: [{ id: 's1', trackId: 'whoosh', atMs: 500, gainDb: -6 }] },
-    };
-    const issues = capabilityIssues({ ...base, plan: withAll });
     expect(issues.map((i) => [i.code, i.path])).toEqual([
-      ['FEATURE_NOT_YET', 'visuals'],
-      ['FEATURE_NOT_YET', 'camera'],
-      ['FEATURE_NOT_YET', 'grade'],
-      ['FEATURE_NOT_YET', 'audio.sfx'],
+      ['LUT_NOT_FOUND', 'grade.lutId'],
+      ['SFX_NOT_FOUND', 'audio.sfx[0].trackId'],
+      ['STYLE_PROFILE_NOT_FOUND', 'style.profileId'],
     ]);
+    expect(issues.map((i) => i.hint)).toEqual([
+      expect.stringContaining('Did you mean "warm"?'),
+      expect.stringContaining('Did you mean "whoosh"?'),
+      expect.stringContaining('Did you mean "ali"?'),
+    ]);
+  });
+
+  it('lists what exists when nothing is close', () => {
+    const issues = capabilityIssues({ ...base, plan: plan({ grade: { lutId: 'teal-orange' } }) });
+    expect(issues[0]?.hint).toBe('Available colour LUTs: "neutral", "warm". Or remove grade.');
+  });
+
+  it('warns that a face-aimed camera move uses the centre when the clip has no face track', () => {
+    const moves = [{ id: 'z1', range: { startMs: 0, endMs: 1000 }, target: 'face' }];
+    const noFaces: Analysis = { ...analysis, faces: 'unavailable' };
+    const issues = capabilityIssues({
+      ...base,
+      analysis: noFaces,
+      plan: plan({ camera: { moves } }),
+    });
+    expect(issues).toMatchObject([{ severity: 'warning', code: 'FACE_TRACK_MISSING' }]);
+    const fixed = [{ ...moves[0], target: { x: 0.5, y: 0.4 } }];
+    expect(
+      capabilityIssues({ ...base, analysis: noFaces, plan: plan({ camera: { moves: fixed } }) }),
+    ).toEqual([]);
   });
 
   it('accepts empty Phase 2 lists', () => {

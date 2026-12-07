@@ -4,17 +4,20 @@ import {
   err,
   ok,
   type Analysis,
+  type Canvas,
   type EditPlan,
+  type Grade,
   type EngineError,
   type PlanIssue,
   type RenderReport,
   type Result,
+  type Sfx,
   type Timeline,
 } from '@reelsmith/schema';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
 
-/** What encode's `openSourceFrames` may warn about; copied into the report's issues. */
+/** What encode's source frames and audio mix warn about; copied into the report's issues. */
 interface SourceWarning {
   readonly code: string;
   readonly message: string;
@@ -34,6 +37,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     analysis: Analysis;
     timeline: Timeline;
     maskPath?: string;
+    canvas?: Canvas;
+    grade?: Grade;
     onWarning?: (warning: SourceWarning) => void;
     signal?: AbortSignal;
   }): Result<Source, EngineError>;
@@ -41,6 +46,9 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     analysis: Analysis;
     timeline: Timeline;
     outPath: string;
+    canvas?: Canvas;
+    sfx?: readonly Sfx[];
+    onWarning?: (warning: SourceWarning) => void;
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<Sink, EngineError>>;
@@ -49,6 +57,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     analysis: Analysis;
     source: Source;
     sink: Sink;
+    canvas?: Canvas;
+    faceTrackPath?: string;
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<RenderReport, EngineError>>;
@@ -56,6 +66,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
   validateStyleSlots(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
   /** analyze's `personMaskPath(analysis, workDir)`. */
   maskPath(analysis: Analysis): string | undefined;
+  /** `<workDir>/<analysisId>/face-track.json` when the analysis has a face track. */
+  faceTrackPath(analysis: Analysis): string | undefined;
   exists(path: string): Promise<boolean>;
   remove(path: string): Promise<void>;
 }
@@ -63,9 +75,11 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
 const ABORTED = engineError('ABORTED', 'Render was cancelled.');
 
 /**
- * ReelRenderer on the real engine: plan → timeline → encode's source frames (with the person
- * mask) → render draws every frame into encode's reel encoder → verified MP4. On any failure
- * the sink is aborted and `<outPath>.part` removed; a cancel always comes back as ABORTED.
+ * ReelRenderer on the real engine: plan → timeline → encode's source frames (person mask,
+ * colour grade, canvas size) → render draws every frame (captions, cues, camera moves aimed by
+ * the face track, data visuals) into encode's reel encoder (cut audio plus sound effects) →
+ * verified MP4. Encode's warnings (MASK_*, SFX_*) join the report's issues. On any failure the
+ * sink is aborted and `<outPath>.part` removed; a cancel always comes back as ABORTED.
  */
 export function createRealReelRenderer<Source, Sink extends AbortableSink>(
   engines: ReelEngines<Source, Sink>,
@@ -77,7 +91,7 @@ export function createRealReelRenderer<Source, Sink extends AbortableSink>(
         return result;
       }
       await engines.remove(`${req.outPath}.part`);
-      return req.signal?.aborted === true ? err(ABORTED) : result;
+      return req.signal?.aborted === true ? err(ABORTED) : err(withAssetHint(result.error));
     },
   };
 }
@@ -92,14 +106,11 @@ async function renderReel<Source, Sink extends AbortableSink>(
   }
   const timeline = buildTimeline(req.plan, req.analysis);
   const warnings: SourceWarning[] = [];
-  const maskPath = engines.maskPath(req.analysis);
-  const source = engines.openSourceFrames({
-    analysis: req.analysis,
-    timeline,
-    ...(maskPath === undefined ? {} : { maskPath }),
-    onWarning: (warning) => warnings.push(warning),
-    ...optional(req),
-  });
+  const onWarning = (warning: SourceWarning): void => {
+    warnings.push(warning);
+  };
+  const shape = withOptional({ canvas: req.canvas ?? req.plan.canvases[0] });
+  const source = openSource(engines, { req, timeline, shape, onWarning });
   if (!source.ok) {
     return source;
   }
@@ -107,13 +118,56 @@ async function renderReel<Source, Sink extends AbortableSink>(
     analysis: req.analysis,
     timeline,
     outPath: req.outPath,
+    ...shape,
+    ...withOptional({ sfx: req.plan.audio.sfx }),
+    onWarning,
     ...encoderOptions(req),
   });
   if (!sink.ok) {
     return sink;
   }
-  const drawn = await drawInto(engines, { req, source: source.value, sink: sink.value });
+  const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value };
+  const drawn = await drawInto(engines, run);
   return drawn.ok ? ok(withWarnings(drawn.value, warnings)) : drawn;
+}
+
+/** encode's source frames for this canvas: person mask as alpha, colour grade applied. */
+function openSource<Source, Sink extends AbortableSink>(
+  engines: ReelEngines<Source, Sink>,
+  open: {
+    req: RenderRequest;
+    timeline: Timeline;
+    shape: { canvas?: Canvas };
+    onWarning: (warning: SourceWarning) => void;
+  },
+): Result<Source, EngineError> {
+  const { req } = open;
+  return engines.openSourceFrames({
+    analysis: req.analysis,
+    timeline: open.timeline,
+    ...withOptional({ maskPath: engines.maskPath(req.analysis), grade: req.plan.grade }),
+    ...open.shape,
+    onWarning: open.onWarning,
+    ...optional(req),
+  });
+}
+
+/** Only the fields that have a value (exactOptionalPropertyTypes). */
+function withOptional<T extends Record<string, unknown>>(
+  fields: T,
+): { [K in keyof T]?: Exclude<T[K], undefined> } {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as {
+    [K in keyof T]?: Exclude<T[K], undefined>;
+  };
+}
+
+const ASSET_HINT =
+  'Reinstall Reelsmith, or rebuild the bundled looks and sounds with: pnpm --filter @reelsmith/encode assets:generate';
+
+/** encode's asset errors point at its own script; give the agent the command to run. */
+function withAssetHint(error: EngineError): EngineError {
+  const broken = ['LUT_MISSING', 'SFX_MISSING', 'ASSETS_UNREADABLE'].includes(error.code);
+  return broken ? { ...error, hint: ASSET_HINT } : error;
 }
 
 /** Cheap checks before ffmpeg starts: the clip is there and the style accepts the plan. */
@@ -156,6 +210,7 @@ async function drawInto<Source, Sink extends AbortableSink>(
       analysis: req.analysis,
       source,
       sink,
+      ...withOptional({ canvas: req.canvas, faceTrackPath: engines.faceTrackPath(req.analysis) }),
       ...optional(req),
     });
     if (!result.ok) {

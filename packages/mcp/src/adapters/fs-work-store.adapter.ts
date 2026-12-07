@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { isInside, normalizePath } from '../domain/resolve-user-path.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { readJson, writeFileAtomic } from './fs-atomic.js';
+import { createFsWorkExtras } from './fs-work-extras.js';
 
 /** Analysis ids and plan ids end up in file names, so only safe characters are accepted. */
 const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
@@ -24,6 +25,7 @@ const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
  *   <home>/<name>.mp4                         finished reels
  *   <home>/.work/<analysisId>/analysis.json   { analysis, stamp }
  *   <home>/.work/<analysisId>/plan-<hash>.json
+ *   styles and edit histories: see fs-work-extras.ts
  */
 export function createFsWorkStore(home: string): WorkStore {
   const reelsDir = normalizePath(home);
@@ -32,12 +34,8 @@ export function createFsWorkStore(home: string): WorkStore {
   return {
     workDir,
     reelsDir,
-    saveAnalysis: async ({ analysis, stamp }) => {
-      await writeFileAtomic(
-        analysisFile(analysis.id),
-        JSON.stringify({ analysis, stamp }, null, 2),
-      );
-    },
+    saveAnalysis: (stored) =>
+      writeFileAtomic(analysisFile(stored.analysis.id), JSON.stringify(stored, null, 2)),
     loadAnalysis: async (id) => {
       const raw = SAFE_ID.test(id) ? await readJson(analysisFile(id)) : undefined;
       const parsed = StoredSchema.safeParse(raw);
@@ -63,6 +61,7 @@ export function createFsWorkStore(home: string): WorkStore {
         await rm(path, { force: true });
       }
     },
+    ...createFsWorkExtras({ reelsDir, workDir }),
   };
 }
 

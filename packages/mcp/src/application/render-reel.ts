@@ -7,11 +7,10 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { Job } from '../domain/job.js';
-import { reelFileName } from '../domain/naming.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { FileInspector, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
-import type { JobQueue, JobWorker } from './job-queue.js';
+import type { JobQueue } from './job-queue.js';
 
 export interface RenderDeps {
   readonly renderer: ReelRenderer;
@@ -59,7 +58,7 @@ export async function submitRender(
   );
 }
 
-async function loadPlanAndAnalysis(
+export async function loadPlanAndAnalysis(
   deps: Pick<RenderDeps, 'work' | 'files'>,
   planId: string,
 ): Promise<Result<{ plan: EditPlan; stored: StoredAnalysis }, EngineError>> {
@@ -95,39 +94,4 @@ async function checkFreeSpace(
 
 function gb(bytes: number): string {
   return `${(bytes / GIB).toFixed(1)} GB`;
-}
-
-export function createRenderWorker(deps: Omit<RenderDeps, 'queue'>): JobWorker {
-  return {
-    prepare: async (job) => {
-      const plan = await deps.work.loadPlan(job.input.planId ?? '');
-      return plan.ok
-        ? ok(await deps.work.freeReelPath(reelFileName(plan.value.source.path)))
-        : plan;
-    },
-    run: async (job, { signal, onProgress }) => {
-      const loaded = await loadPlanAndAnalysis(deps, job.input.planId ?? '');
-      if (!loaded.ok) {
-        return loaded;
-      }
-      const outPath = job.outputPath;
-      if (outPath === undefined) {
-        return err(engineError('INTERNAL', `Render job ${job.id} has no output path.`));
-      }
-      const { plan, stored } = loaded.value;
-      const report = await deps.renderer.render({
-        plan,
-        analysis: stored.analysis,
-        outPath,
-        onProgress,
-        signal,
-      });
-      return report.ok ? ok({ outputPath: report.value.outputPath, report: report.value }) : report;
-    },
-    cleanup: async (job) => {
-      if (job.outputPath !== undefined) {
-        await deps.work.removeFile(`${job.outputPath}.part`);
-      }
-    },
-  };
 }

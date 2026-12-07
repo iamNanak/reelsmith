@@ -1,28 +1,39 @@
 # @reelsmith/mcp
 
-The MCP server an AI agent talks to. Five tools, in the order an agent uses them:
+The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 
-| Tool         | What it does                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| `analyze`    | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills |
-| `plan_edit`  | Checks an edit plan and saves it → planId, or every problem with a path and a hint               |
-| `render`     | planId → MP4 in `REELSMITH_HOME`, or a jobId if it takes longer than the wait budget             |
-| `job_status` | Long-polls a job (state, stage, %, output or error); `cancel: true` stops it                     |
-| `look`       | JPEG frames of a finished reel, labelled with time and the caption word on screen                |
+| Tool                  | What it does                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills |
+| `list_assets`         | Style ids, visual templates, LUT ids, sound-effect ids, music, saved style profiles, canvases    |
+| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template  |
+| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)             |
+| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint               |
+| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step  |
+| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render           |
+| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                 |
+| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it          |
+| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word   |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
 ## Status
 
-The server runs the real engine by default: @reelsmith/analyze (ffprobe, whisper, Apple Vision
-person masks), render (captions and style cues) and encode (ffmpeg, VideoToolbox). It needs:
+The server runs the real engine by default: @reelsmith/analyze (ffprobe, whisper, person masks:
+Apple Vision on macOS and ONNX elsewhere, ONNX face track everywhere), render (captions, style
+cues, camera moves, data visuals from @reelsmith/viz) and encode (ffmpeg, the OS's H.264 encoder,
+LUT grades and sound effects from encode's bundled assets), plus @reelsmith/clone for
+`clone_style` and @reelsmith/edit for `revise`. Every canvas in `plan.canvases` gets its own file;
+9:16 output is the same as Phase 1's. It needs:
 
 | Needs                                                                      | When it is missing                                                       |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `ffmpeg` + `ffprobe` with VideoToolbox (`brew install ffmpeg`)             | The server still starts; every tool answers `TOOL_MISSING` with the hint |
 | `whisper-cli` + `whisper-vad-speech-segments` (`brew install whisper-cpp`) | `analyze` answers `TOOL_MISSING` with the hint                           |
 | A whisper model and a Silero VAD model                                     | `analyze` answers `MODEL_MISSING` with the download command              |
-| The Vision helper (`native/vision/scripts/build-release.sh`)               | Only a logged warning: the clip gets `person mask: unavailable`          |
+| The Vision helper (`native/vision/scripts/build-release.sh`), macOS        | The ONNX person masker is used instead                                   |
+| ONNX models (`pnpm --filter @reelsmith/analyze models:fetch`, about 1 MB)  | `analyze` warns with that command; no face track (or no person mask)     |
+| encode's assets (`pnpm --filter @reelsmith/encode assets:generate`)        | `render` answers `LUT_MISSING` / `SFX_MISSING` with that command         |
 | A style folder (see `REELSMITH_STYLES_DIR`)                                | `plan_edit` lists no styles and reports `STYLE_NOT_FOUND`                |
 
 Billboard v0 is not designed yet, so for now point `REELSMITH_STYLES_DIR` at render's test style
@@ -40,7 +51,7 @@ REELSMITH_STYLES_DIR=packages/render/test/fixtures/static-style \
   pnpm mcp:smoke tests/golden/clips/talking-head-01/clip.webm --style billboard-fixture --language en
 ```
 
-It builds the server, starts `dist/main.js` over stdio, and calls the five tools as an agent would
+It builds the server, starts `dist/main.js` over stdio, and calls the five core tools as an agent would
 (analyze → plan_edit with suggested cuts and the longest kept word featured → render → job_status →
 look). It prints the time per stage, the output path and the golden checks, and exits 1 on a
 failure. `--still out.jpg` saves one `look` frame.
@@ -89,23 +100,30 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 
 ## Settings (environment variables)
 
-| Variable                 | Default               | Meaning                                                                              |
-| ------------------------ | --------------------- | ------------------------------------------------------------------------------------ |
-| `REELSMITH_HOME`         | `~/Movies/Reelsmith`  | Finished reels; working files in `.work/` inside it                                  |
-| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000)   |
-| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                       |
-| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                  |
-| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD models, searched before `~/Library/Application Support/Reelsmith/models` |
-| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                              |
-| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)                |
+| Variable                 | Default               | Meaning                                                                            |
+| ------------------------ | --------------------- | ---------------------------------------------------------------------------------- |
+| `REELSMITH_HOME`         | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                |
+| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000) |
+| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                     |
+| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                |
+| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                |
+| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                            |
+| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)              |
+
+¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows
+(`C:\…`, `C:/…`, `\\server\share\…`, `~\…`) on any OS.
 
 ## Files it writes
 
 ```
-<REELSMITH_HOME>/take1.mp4                         finished reel ("take1 (2).mp4" if taken)
+<REELSMITH_HOME>/take1.mp4                         finished 9:16 reel ("take1 (2).mp4" if taken)
+<REELSMITH_HOME>/take1 16x9.mp4                    other canvases (one copy number for the set)
 <REELSMITH_HOME>/take1.mp4.part                    while rendering; removed on failure/cancel
 <REELSMITH_HOME>/.work/<analysisId>/analysis.json
 <REELSMITH_HOME>/.work/<analysisId>/plan-<hash>.json
+<REELSMITH_HOME>/.work/<analysisId>/revisions.json   revise/undo/redo history (plan ids)
+<REELSMITH_HOME>/.work/<analysisId>/face-track.json  written by analyze; render aims moves with it
+<REELSMITH_HOME>/.work/styles/<profileId>.json       style profiles from clone_style
 <REELSMITH_HOME>/.work/jobs/<jobId>.json            job records, shared by every server process
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)
@@ -119,9 +137,10 @@ line is JSON-RPC.
 - `src/domain/` pure rules: path resolution, config, issue and transcript formatting, job state
   machine, capability checks, look limits.
 - `src/ports/` interfaces for the engine (`ClipAnalyzer`, `ReelRenderer`, `SlotValidator`,
-  `StyleCatalog`, `FrameGrabber`) and infrastructure (`JobStore`, `EngineLock`, `WorkStore`,
+  `StyleCatalog`, `FrameGrabber`, `AssetCatalog`, `VisualCatalog`, `StyleLearner`) and infrastructure (`JobStore`, `EngineLock`, `WorkStore`,
   `FileInspector`, `Clock`, `Logger`).
-- `src/application/` use cases: `planEdit`, `submitAnalyze`, `submitRender`, the job queue.
+- `src/application/` use cases: `planEdit`, `revisePlan`/`stepRevision`, `submitAnalyze`,
+  `submitRender`, `submitClone`, the job queue.
 - `src/adapters/` file system, lock, logger, fakes, and `tools/` (one file per MCP tool).
 - `src/container.ts` and `src/container-real.ts`: the composition root, the only files that pick
   adapters. `src/adapters/real/` has one adapter per engine port.

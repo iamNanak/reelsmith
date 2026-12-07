@@ -10,7 +10,14 @@ import { capabilityIssues } from '../domain/capabilities.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
-import type { MusicLibrary, SlotValidator, StyleCatalog } from '../ports/catalog.port.js';
+import { visualImageIssues, visualIssues } from '../domain/visual-issues.js';
+import type {
+  AssetCatalog,
+  MusicLibrary,
+  SlotValidator,
+  StyleCatalog,
+  VisualCatalog,
+} from '../ports/catalog.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
 
@@ -21,6 +28,8 @@ export interface PlanEditDeps {
   readonly validator: SlotValidator;
   readonly styles: StyleCatalog;
   readonly music: MusicLibrary;
+  readonly assets: AssetCatalog;
+  readonly visuals: VisualCatalog;
   readonly homeDir: string;
 }
 
@@ -95,16 +104,30 @@ async function engineIssues(
   plan: EditPlan,
   stored: StoredAnalysis,
 ): Promise<PlanIssue[]> {
-  const [styles, trackIds, slotIssues] = await Promise.all([
+  const [styles, trackIds, luts, sounds, profileIds, slotIssues] = await Promise.all([
     deps.styles.listStyles(),
     deps.music.listTrackIds(),
+    deps.assets.listLuts(),
+    deps.assets.listSounds(),
+    deps.work.listStyleProfileIds(),
     deps.validator.validate(plan, stored.analysis),
   ]);
-  const styleIds = styles.map((style) => style.id);
-  const capability = capabilityIssues({ plan, analysis: stored.analysis, styleIds, trackIds });
+  const capability = capabilityIssues({
+    plan,
+    analysis: stored.analysis,
+    styleIds: styles.map((style) => style.id),
+    trackIds,
+    lutIds: luts.map((lut) => lut.id),
+    sfxIds: sounds.map((sound) => sound.id),
+    profileIds,
+  });
+  const visuals = [
+    ...visualIssues(plan, (visual, canvas) => deps.visuals.validate(visual, canvas)),
+    ...visualImageIssues(plan),
+  ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
-  return styleMissing ? capability : [...capability, ...slotIssues];
+  return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues)];
 }
 
 function asIssue(error: EngineError, path: string): PlanIssue {
