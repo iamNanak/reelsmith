@@ -1,0 +1,111 @@
+import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmith/schema';
+import type { DisplayItem } from '../domain/display-list.js';
+import type { Motion } from '../domain/motion.js';
+import { boxContains, safeBox, type Box } from '../domain/safe-area.js';
+import type { VisualTemplate, VizIssue } from '../domain/template.js';
+import { estimateTextWidth } from '../domain/text-fit.js';
+import { DEFAULT_VIZ_FONTS } from '../domain/theme.js';
+import { findTemplate, listTemplates } from './templates.js';
+import { frameContext } from './visual-frame.js';
+
+export interface ValidateVisualOptions {
+  /** Frame size to check readability on; 9:16 (the tightest) by default. */
+  readonly size?: CanvasSize;
+}
+
+/** The last frame before the fade-out: values settled and every part on screen. */
+const SETTLED: Motion = {
+  localMs: 10_000,
+  durationMs: 10_300,
+  settleMs: 1_000,
+  exitStartMs: 10_000,
+  entry: 1,
+  opacity: 1,
+  value: 1,
+};
+
+function unknownTemplate(id: string): VizIssue {
+  const known = listTemplates().map((t) => t.id);
+  const guess = closestKey(id, known);
+  return {
+    severity: 'error',
+    code: 'UNKNOWN_TEMPLATE',
+    path: 'template',
+    message: `No visual template "${id}"`,
+    hint:
+      guess === undefined
+        ? `Use one of: ${known.join(', ')}.`
+        : `Did you mean "${guess}"? Templates: ${known.join(', ')}.`,
+  };
+}
+
+function layoutIssue(visual: VizSpec, template: VisualTemplate): VizIssue[] {
+  if (template.layouts.includes(visual.layout)) return [];
+  return [
+    {
+      severity: 'error',
+      code: 'LAYOUT_NOT_SUPPORTED',
+      path: 'layout',
+      message: `${template.id} cannot be placed as ${visual.layout}`,
+      hint: `Use layout ${template.layouts.map((l) => `"${l}"`).join(' or ')}.`,
+    },
+  ];
+}
+
+function itemBox(item: DisplayItem): Box | undefined {
+  if (item.kind === 'rect' || item.kind === 'image') return item;
+  if (item.kind === 'path') return undefined;
+  const width = estimateTextWidth(item.text, item.font.sizePx);
+  const offset = { left: 0, center: width / 2, right: width }[item.align];
+  return { x: item.x - offset, y: item.y, width, height: item.font.sizePx };
+}
+
+function safeAreaIssues(items: readonly DisplayItem[], size: CanvasSize): VizIssue[] {
+  const safe = safeBox(size);
+  const outside = items.some((item) => {
+    const box = itemBox(item);
+    return box !== undefined && !boxContains(safe, box);
+  });
+  if (!outside) return [];
+  return [
+    {
+      severity: 'error',
+      code: 'OUTSIDE_SAFE_AREA',
+      path: 'data',
+      message: `Part of the visual lands outside the safe area of a ${String(size.width)}x${String(size.height)} frame (captions and app buttons sit there)`,
+      hint: 'Use shorter text or fewer items, or the full-screen layout.',
+    },
+  ];
+}
+
+function readabilityIssues(
+  visual: VizSpec,
+  template: VisualTemplate,
+  size: CanvasSize,
+): VizIssue[] {
+  const issues = new Map<string, VizIssue>();
+  const report = (issue: VizIssue): void => {
+    issues.set(`${issue.code} ${issue.path}`, issue);
+  };
+  const request = { visual, theme: { id: visual.theme, fonts: DEFAULT_VIZ_FONTS }, size };
+  const ctx = frameContext({
+    request: { ...request, atMs: 0, window: { startMs: 0, endMs: 0 } },
+    motion: SETTLED,
+    report,
+  });
+  const items = template.frame(visual.data, ctx);
+  return [...issues.values(), ...safeAreaIssues(items, size)];
+}
+
+/**
+ * Every problem with a visual, written for the agent: unknown template, unsupported layout,
+ * data that does not match the slot schema, template rules (one highlight, known places) and
+ * readability on the given frame (text at the 4% minimum fits, nothing in the unsafe zones).
+ */
+export function validateVisual(visual: VizSpec, options: ValidateVisualOptions = {}): VizIssue[] {
+  const template = findTemplate(visual.template);
+  if (template === undefined) return [unknownTemplate(visual.template)];
+  const issues = [...layoutIssue(visual, template), ...template.validate(visual.data)];
+  if (issues.some((issue) => issue.severity === 'error')) return issues;
+  return [...issues, ...readabilityIssues(visual, template, options.size ?? canvasSize('9:16'))];
+}

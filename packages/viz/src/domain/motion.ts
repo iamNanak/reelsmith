@@ -1,0 +1,91 @@
+import type { TimeRange, TimelineWord } from '@reelsmith/schema';
+import { easeCubicIn, easeCubicOut } from 'd3-ease';
+
+/** Entry length: inside the 300–500 ms the design rules allow, eased out. */
+export const ENTRY_MS = 400;
+/** Fade-out length; the fade ends before the next visual starts. */
+export const EXIT_MS = 300;
+/** The visual starts entering this long before its first word, so it is in place on time. */
+export const LEAD_MS = 200;
+/** How long the visual stays after its last word when nothing follows it. */
+export const HOLD_MS = 800;
+
+/** When a visual is on screen, in output ms. */
+export interface MotionTiming {
+  /** Output ms of the anchored words (resolveAnchor). */
+  readonly window: TimeRange;
+  /** The anchored words that survive the cuts, with their output timing. */
+  readonly words?: readonly TimelineWord[];
+  /** Output ms the visual must be gone by: the next visual's start. */
+  readonly exitByMs?: number;
+}
+
+/** Output ms during which the visual draws anything. */
+export function visualActiveRange(timing: MotionTiming): TimeRange {
+  const startMs = Math.max(0, timing.window.startMs - LEAD_MS);
+  const holdEnd = timing.window.endMs + HOLD_MS;
+  const endMs = Math.min(holdEnd, timing.exitByMs ?? holdEnd);
+  return { startMs, endMs: Math.max(startMs, endMs) };
+}
+
+/** Where one frame sits in a visual's life. Times are ms from the visual's start. */
+export interface Motion {
+  readonly localMs: number;
+  readonly durationMs: number;
+  /** When values land: the end of the stressed word. */
+  readonly settleMs: number;
+  /** When the fade-out starts. */
+  readonly exitStartMs: number;
+  /** Entry progress 0..1, eased out. */
+  readonly entry: number;
+  /** Whole-visual opacity: fades in on entry and out on exit. */
+  readonly opacity: number;
+  /** Data progress 0..1 (counter, bar length, line draw), eased out, 1 from settleMs on. */
+  readonly value: number;
+}
+
+/** The word values settle on: the emphasised one, else the first with a digit, else the last. */
+export function stressedWord(words: readonly TimelineWord[]): TimelineWord | undefined {
+  return (
+    words.find((word) => word.emphasis) ??
+    words.find((word) => /\d/u.test(word.text)) ??
+    words.at(-1)
+  );
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+/** Eased-out progress of `localMs` from `fromMs` to `toMs`: 0 before, 1 after. */
+export function easedProgress(localMs: number, fromMs: number, toMs: number): number {
+  if (toMs <= fromMs) return localMs >= toMs ? 1 : 0;
+  return easeCubicOut(clamp01((localMs - fromMs) / (toMs - fromMs)));
+}
+
+function settleTime(timing: MotionTiming, startMs: number, exitStartMs: number): number {
+  const word = stressedWord(timing.words ?? []);
+  const absolute = word?.output.endMs ?? timing.window.endMs;
+  return Math.max(ENTRY_MS, Math.min(absolute - startMs, exitStartMs));
+}
+
+/** Motion for the frame at output time `atMs`, or undefined when the visual is off screen. */
+export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined {
+  const range = visualActiveRange(timing);
+  if (atMs < range.startMs || atMs >= range.endMs) return undefined;
+  const localMs = atMs - range.startMs;
+  const durationMs = range.endMs - range.startMs;
+  const exitStartMs = Math.max(0, durationMs - EXIT_MS);
+  const settleMs = settleTime(timing, range.startMs, exitStartMs);
+  const entry = easedProgress(localMs, 0, ENTRY_MS);
+  const exit = 1 - easeCubicIn(clamp01((localMs - exitStartMs) / EXIT_MS));
+  return {
+    localMs,
+    durationMs,
+    settleMs,
+    exitStartMs,
+    entry,
+    opacity: Math.min(entry, exit),
+    value: easedProgress(localMs, 0, settleMs),
+  };
+}
