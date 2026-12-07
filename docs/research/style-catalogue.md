@@ -269,35 +269,36 @@ Per skill, in short:
 
 ## 3. Our style catalogue (proposal)
 
-Sixteen styles. Original names and our own design direction; where a style covers the same need as
-an OrionEdits skill the table says so, but the look is deliberately different. Every style: designed
-at 1080×1920, adapts to all 5 canvases by its safe box, colours as `color:<token>` slots, fonts from
-the bundled library, captions from its `captions.json`. Motion rules are for the designer; the agent
-only fills slots.
+Sixteen styles. Each name says what the finished reel looks like or is for, so a user can pick by
+name alone; the id is the `styles/<id>/` folder and the `/reelsmith-<id>` command. Original names
+and our own design direction; where a style covers the same need as an OrionEdits skill the table
+says so, but the look is deliberately different. Every style: designed at 1080×1920, adapts to all 5
+canvases by its safe box, colours as `color:<token>` slots, fonts from the bundled library, captions
+from its `captions.json`. Motion rules are for the designer; the agent only fills slots.
 
 Priority: **P0** first wave (proves the engine, needs little new engine work), **P1** second wave
 (needs one or two features from section 4), **P2** later.
 
 ### Overview
 
-| #   | Name        | Pitch                                                   | Covers their         | Behind | Priority |
-| --- | ----------- | ------------------------------------------------------- | -------------------- | ------ | -------- |
-| 1   | Monolith    | One carved word stands behind you on every idea         | Billboard, Eclipse   | yes    | P0       |
-| 2   | Pulse       | Word-by-word kinetic captions that hit on every stress  | (captions-first)     | no     | P0       |
-| 3   | Halo        | Editorial serif, warm light, pull quotes                | Aurora, Layercut     | yes    | P0       |
-| 4   | Countdown   | Numbered listicle with a progress rail                  | (new)                | opt.   | P0       |
-| 5   | Verse       | One line, set like a book cover, over a softened shot   | (new: quotes)        | opt.   | P1       |
-| 6   | Frost       | Frosted glass panels and a light ribbon behind you      | Spiral               | yes    | P1       |
-| 7   | Seamless    | Your room swapped for a coloured studio sweep           | Wine                 | yes    | P1       |
-| 8   | Margin      | Notebook board: footage cards, ink marks on your words  | Explainer            | no     | P1       |
-| 9   | Riso        | Two-ink risograph story film, no camera needed          | Vox Collage          | n/a    | P1       |
-| 10  | Dispatch    | News desk: headline, source, ticker, map                | (new: news)          | opt.   | P1       |
-| 11  | Two-Up      | Podcast clips: active speaker, names, waveform          | (new: podcasts)      | no     | P1       |
-| 12  | Tadka       | Hinglish and regional: bilingual captions, festive type | (new: regional)      | opt.   | P1       |
-| 13  | Letterpress | One printed poster per phrase, you cut out in front     | Retro                | front  | P2       |
-| 14  | Walkthrough | Tutorials: screen, face bubble, step badges, key caps   | (new: tutorials)     | no     | P2       |
-| 15  | Showcase    | Product demos: callouts with leader lines, specs, price | (new: product demos) | opt.   | P2       |
-| 16  | Then/Now    | Before/after transformations with a wipe reveal         | (new: before/after)  | opt.   | P2       |
+| #   | Name      | Id (folder, `/reelsmith-<id>`) | Pitch                                                   | Covers their         | Behind | Priority |
+| --- | --------- | ------------------------------ | ------------------------------------------------------- | -------------------- | ------ | -------- |
+| 1   | Mural     | `mural`                        | One carved word stands behind you on every idea         | Billboard, Eclipse   | yes    | P0       |
+| 2   | Punch     | `punch`                        | Word-by-word kinetic captions that hit on every stress  | (captions-first)     | no     | P0       |
+| 3   | Golden    | `golden`                       | Editorial serif, warm light, pull quotes                | Aurora, Layercut     | yes    | P0       |
+| 4   | Countdown | `countdown`                    | Numbered listicle with a progress rail                  | (new)                | opt.   | P0       |
+| 5   | Quote     | `quote`                        | One line, set like a book cover, over a softened shot   | (new: quotes)        | opt.   | P1       |
+| 6   | Glass     | `glass`                        | Frosted glass panels and a light ribbon behind you      | Spiral               | yes    | P1       |
+| 7   | Studio    | `studio`                       | Your room swapped for a coloured studio sweep           | Wine                 | yes    | P1       |
+| 8   | Notebook  | `notebook`                     | Notebook board: footage cards, ink marks on your words  | Explainer            | no     | P1       |
+| 9   | Docu      | `docu`                         | Two-ink risograph story film, no camera needed          | Vox Collage          | n/a    | P1       |
+| 10  | Newsroom  | `newsroom`                     | News desk: headline, source, ticker, map                | (new: news)          | opt.   | P1       |
+| 11  | Podcast   | `podcast`                      | Podcast clips: active speaker, names, waveform          | (new: podcasts)      | no     | P1       |
+| 12  | Desi      | `desi`                         | Hinglish and regional: bilingual captions, festive type | (new: regional)      | opt.   | P1       |
+| 13  | Poster    | `poster`                       | One printed poster per phrase, you cut out in front     | Retro                | front  | P2       |
+| 14  | Tutorial  | `tutorial`                     | Tutorials: screen, face bubble, step badges, key caps   | (new: tutorials)     | no     | P2       |
+| 15  | Showcase  | `showcase`                     | Product demos: callouts with leader lines, specs, price | (new: product demos) | opt.   | P2       |
+| 16  | Glow-Up   | `glow-up`                      | Before/after transformations with a wipe reveal         | (new: before/after)  | opt.   | P2       |
 
 The brief's nine must include text behind the speaker (1, 3, 6, 7, 13) and a no-footage story mode
 (9). A nine-style first release could be 1–9 plus 13 swapped for 4 if Retro-type parity matters more
@@ -305,7 +306,7 @@ than listicles.
 
 ### Style specs for the designer
 
-#### 1. Monolith (P0)
+#### 1. Mural (P0)
 
 - **Pitch:** one carved word stands behind you on every idea.
 - **Type:** Anton or Bebas Neue for the big word, all caps, tight tracking (−2%), fills 80–95% of
@@ -324,7 +325,7 @@ than listicles.
 - **Note:** this is the natural shape of S1 Billboard v0 if the lead wants the Phase 1 style under
   an original name.
 
-#### 2. Pulse (P0)
+#### 2. Punch (P0)
 
 - **Pitch:** word-by-word kinetic captions that hit on every stressed word; works with no mask, so
   it is the safest style on every OS.
@@ -338,7 +339,7 @@ than listicles.
 - **Engine needs:** F2 (plate, per-word pop, emphasis scale). Without F2 it ships as plain highlight
   captions.
 
-#### 3. Halo (P0)
+#### 3. Golden (P0)
 
 - **Pitch:** editorial and warm: a serif word behind you on each thought, karaoke captions and pull
   quotes.
@@ -364,7 +365,7 @@ than listicles.
 - **Canvases:** all 5 (rail moves to the bottom on 16:9 and 4:3).
 - **Engine needs:** have (anchored text, steps list, SFX). F3 makes item cards richer.
 
-#### 5. Verse (P1)
+#### 5. Quote (P1)
 
 - **Pitch:** one line from the clip, set like a book cover over a softened shot; made for quotes,
   wisdom clips and audiograms.
@@ -376,7 +377,7 @@ than listicles.
 - **Canvases:** all 5.
 - **Engine needs:** F13 (blur and dim per range), F8 (slow zoom is available as `zoom`).
 
-#### 6. Frost (P1)
+#### 6. Glass (P1)
 
 - **Pitch:** frosted glass panels and a soft light ribbon float behind you; calm, premium, techy.
 - **Type:** Outfit SemiBold headlines, Space Grotesk for card rows.
@@ -389,7 +390,7 @@ than listicles.
 - **Canvases:** all 5.
 - **Engine needs:** F1 (backdrop blur), F3 (rows), icon set (F12 assets).
 
-#### 7. Seamless (P1)
+#### 7. Studio (P1)
 
 - **Pitch:** your room is replaced by a coloured studio sweep; clean product-shoot look for any
   bedroom recording.
@@ -403,7 +404,7 @@ than listicles.
 - **Canvases:** all 5.
 - **Engine needs:** F9 (background replacement with light wrap), F1 (rim light), F3.
 
-#### 8. Margin (P1)
+#### 8. Notebook (P1)
 
 - **Pitch:** a notebook board: your footage in cards, ink marks drawn on the words you say.
 - **Type:** DM Serif Display for big words, Caveat for handwritten notes, Inter for body.
@@ -417,7 +418,7 @@ than listicles.
 - **Engine needs:** F5 (footage in cards), F10 (marks on caption word boxes), F16 (board camera), F4
   (images).
 
-#### 9. Riso (P1, story mode)
+#### 9. Docu (P1, story mode)
 
 - **Pitch:** a two-ink risograph story film from a topic or script; no camera needed.
 - **Type:** Space Grotesk Bold headlines, Space Mono captions and labels.
@@ -432,7 +433,7 @@ than listicles.
 - **Canvases:** all 5 (render 9:16 and 16:9 from one plan).
 - **Engine needs:** P2-10 story mode, F6 (scene sequencing), F4 (images), F12 (pie, people grid).
 
-#### 10. Dispatch (P1)
+#### 10. Newsroom (P1)
 
 - **Pitch:** news-desk reels: a headline card with source, a ticker, a date stamp and maps.
 - **Type:** Oswald for headlines, Roboto for ticker and source.
@@ -443,7 +444,7 @@ than listicles.
 - **Canvases:** all 5.
 - **Engine needs:** F12 (quote/headline card, lower third), map highlight (have).
 
-#### 11. Two-Up (P1)
+#### 11. Podcast (P1)
 
 - **Pitch:** podcast clips done right: the active speaker framed, names, a live waveform, chapter
   titles.
@@ -456,7 +457,7 @@ than listicles.
 - **Canvases:** 9:16 and 1:1 first.
 - **Engine needs:** F17 (multi-speaker, active-speaker reframe), F12 (name tag), waveform (F12).
 
-#### 12. Tadka (P1)
+#### 12. Desi (P1)
 
 - **Pitch:** Hinglish and regional reels: bilingual captions, bold festive type, stickers.
 - **Type:** Baloo 2 and Mukta for Devanagari and Latin; Lilita One for hooks.
@@ -468,7 +469,7 @@ than listicles.
 - **Engine needs:** F2 plus bilingual caption lines (F2b); the agent writes transliterations. Owner
   check of Hindi shaping is still open in Phase 1.
 
-#### 13. Letterpress (P2)
+#### 13. Poster (P2)
 
 - **Pitch:** a new printed poster for every phrase, with you cut out in front of it.
 - **Type:** League Spartan and Bebas Neue stacked, with a hard offset shadow; Lora for subtitles.
@@ -480,7 +481,7 @@ than listicles.
 - **Canvases:** all 5.
 - **Engine needs:** F6, F9, F7, F1 (grain, cadence).
 
-#### 14. Walkthrough (P2)
+#### 14. Tutorial (P2)
 
 - **Pitch:** tutorials and app walkthroughs: screen recording, face bubble, step badges, key caps.
 - **Type:** Inter for UI labels, JetBrains Mono for key caps and code.
@@ -500,7 +501,7 @@ than listicles.
 - **Slots:** `callouts[]` (anchored, point x/y, label), `price`, `specs[]`.
 - **Engine needs:** viz trim paths (have), F12 (callout template), F18 (product b-roll).
 
-#### 16. Then/Now (P2)
+#### 16. Glow-Up (P2)
 
 - **Pitch:** before/after transformations (fitness, renovation, design) with a wipe reveal.
 - **Type:** Rubik Bold labels.
@@ -516,29 +517,29 @@ time, M one workstream, L several). Packages follow the CLAUDE.md layout; anythi
 changes a plan field needs the lead (`packages/schema`), and new MCP tools wait for the lead's
 go-ahead.
 
-| #   | Feature                                                                                                                                               | Package(s)                             | Value    | Effort | Unlocks                                                  |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- | ------ | -------------------------------------------------------- |
-| F1  | First SkSL effects: backdrop blur (glass), glow, rim light, light wrap, grain, frame-cadence hold                                                     | render (`effects/`)                    | High     | M      | Frost, Seamless, Halo, Letterpress; 6 of 9 parity skills |
-| F2  | Caption look v2: plate/pill, emphasis font and scale, per-word pop; F2b two-line bilingual                                                            | render (`captions.json`)               | High     | S–M    | Pulse, Tadka, Halo; Eclipse, Wine, Aurora parity         |
-| F3  | List binder (`card-lines`): rows or cards that light up on their words                                                                                | render (binders)                       | High     | M      | Countdown, Frost, Seamless; Billboard, Spiral, Wine      |
-| F19 | One MCP prompt per style (`/reelsmith-<style>`) with its planning guide                                                                               | mcp (lead go-ahead)                    | High     | S      | the one-command UX for every style                       |
-| F6  | Scene inserts: a designer scene replaces the footage for a word range, audio continues                                                                | schema (lead), render                  | High     | M      | Riso, Letterpress, Halo; Layercut, Spiral, Aurora, Retro |
-| F4  | Image slots: user photos, logos, avatars, story images from the project folder                                                                        | schema (lead), render, mcp             | High     | M      | Riso, Margin, Then/Now; Billboard, Vox Collage           |
-| F7  | Transitions registry at cuts and scene changes: whip, wipe, zoom blur, ink wipe                                                                       | render                                 | High     | M      | Letterpress, Halo, Margin; Billboard, Retro, Aurora      |
-| F9  | Background replacement from the person mask (plate, gradient, texture) with light wrap                                                                | render                                 | Med–High | M      | Seamless, Letterpress; Wine, Retro                       |
-| F8  | Camera kinds: follow (head-lock), drift/sway, designed decaying hit on a word, zoom-out                                                               | schema (lead), render                  | Med      | S–M    | Monolith, Verse; Billboard, Eclipse, Retro               |
-| F12 | Viz templates: quote/headline card, name tag/lower third, pie/donut, people grid, bar race, callout, waveform, radar, globe; plus an MIT/ISC icon set | viz                                    | Med      | S each | Dispatch, Two-Up, Riso, Showcase, Frost                  |
-| F13 | Per-range look: footage blur and dim, grade keyframes (dusk to dawn)                                                                                  | render, encode                         | Med      | M      | Verse, Halo, Riso; Aurora, Vox Collage                   |
-| F11 | CC0 music library and a beat grid (titles land on the beat)                                                                                           | encode (assets), analyze               | Med      | S–M    | every style's music bed                                  |
-| F10 | Overlays anchored to caption word boxes (circle, underline, highlighter on the said word)                                                             | render, viz                            | Med      | M      | Margin; Explainer                                        |
-| F5  | Live footage inside a slot (card, phone, bubble)                                                                                                      | render                                 | Med      | L      | Margin, Walkthrough; Explainer, Aurora, Billboard        |
-| F14 | Speed ramp: speed up a range with pitch kept                                                                                                          | schema (lead), encode, render timeline | Med      | M      | Billboard parity                                         |
-| F17 | Multiple sources and speakers: diarization, active-speaker reframe, screen + face                                                                     | schema (lead), analyze, render, encode | Med–High | L      | Two-Up, Walkthrough; Explainer, Eclipse interviews       |
-| F18 | B-roll overlays: user clips placed on anchored moments                                                                                                | schema (lead), encode, render          | High     | L      | Showcase, Then/Now; their home-page demo                 |
-| F16 | Virtual board camera: pan and zoom across a large designer canvas or along a map path                                                                 | render                                 | Med      | L      | Margin, Riso; Explainer, Vox Collage                     |
-| F21 | Clone v2: caption look → `captions.json` (font class, size, colours, plate), colour look → LUT, shot framing, text-card detection                     | clone                                  | Med      | M      | clone parity ("captions exactly like theirs")            |
-| F15 | Per-character text reveal timed to the voice (typing search bar); check Skottie text animators first                                                  | render                                 | Low–Med  | S      | Frost; Spiral, Layercut                                  |
-| F20 | 3D fly-over of a wall of the clip's own frames                                                                                                        | render                                 | Low      | L      | Layercut parity only; defer                              |
+| #   | Feature                                                                                                                                               | Package(s)                             | Value    | Effort | Unlocks                                               |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- | ------ | ----------------------------------------------------- |
+| F1  | First SkSL effects: backdrop blur (glass), glow, rim light, light wrap, grain, frame-cadence hold                                                     | render (`effects/`)                    | High     | M      | Glass, Studio, Golden, Poster; 6 of 9 parity skills   |
+| F2  | Caption look v2: plate/pill, emphasis font and scale, per-word pop; F2b two-line bilingual                                                            | render (`captions.json`)               | High     | S–M    | Punch, Desi, Golden; Eclipse, Wine, Aurora parity     |
+| F3  | List binder (`card-lines`): rows or cards that light up on their words                                                                                | render (binders)                       | High     | M      | Countdown, Glass, Studio; Billboard, Spiral, Wine     |
+| F19 | One MCP prompt per style (`/reelsmith-<style>`) with its planning guide                                                                               | mcp (lead go-ahead)                    | High     | S      | the one-command UX for every style                    |
+| F6  | Scene inserts: a designer scene replaces the footage for a word range, audio continues                                                                | schema (lead), render                  | High     | M      | Docu, Poster, Golden; Layercut, Spiral, Aurora, Retro |
+| F4  | Image slots: user photos, logos, avatars, story images from the project folder                                                                        | schema (lead), render, mcp             | High     | M      | Docu, Notebook, Glow-Up; Billboard, Vox Collage       |
+| F7  | Transitions registry at cuts and scene changes: whip, wipe, zoom blur, ink wipe                                                                       | render                                 | High     | M      | Poster, Golden, Notebook; Billboard, Retro, Aurora    |
+| F9  | Background replacement from the person mask (plate, gradient, texture) with light wrap                                                                | render                                 | Med–High | M      | Studio, Poster; Wine, Retro                           |
+| F8  | Camera kinds: follow (head-lock), drift/sway, designed decaying hit on a word, zoom-out                                                               | schema (lead), render                  | Med      | S–M    | Mural, Quote; Billboard, Eclipse, Retro               |
+| F12 | Viz templates: quote/headline card, name tag/lower third, pie/donut, people grid, bar race, callout, waveform, radar, globe; plus an MIT/ISC icon set | viz                                    | Med      | S each | Newsroom, Podcast, Docu, Showcase, Glass              |
+| F13 | Per-range look: footage blur and dim, grade keyframes (dusk to dawn)                                                                                  | render, encode                         | Med      | M      | Quote, Golden, Docu; Aurora, Vox Collage              |
+| F11 | CC0 music library and a beat grid (titles land on the beat)                                                                                           | encode (assets), analyze               | Med      | S–M    | every style's music bed                               |
+| F10 | Overlays anchored to caption word boxes (circle, underline, highlighter on the said word)                                                             | render, viz                            | Med      | M      | Notebook; Explainer                                   |
+| F5  | Live footage inside a slot (card, phone, bubble)                                                                                                      | render                                 | Med      | L      | Notebook, Tutorial; Explainer, Aurora, Billboard      |
+| F14 | Speed ramp: speed up a range with pitch kept                                                                                                          | schema (lead), encode, render timeline | Med      | M      | Billboard parity                                      |
+| F17 | Multiple sources and speakers: diarization, active-speaker reframe, screen + face                                                                     | schema (lead), analyze, render, encode | Med–High | L      | Podcast, Tutorial; Explainer, Eclipse interviews      |
+| F18 | B-roll overlays: user clips placed on anchored moments                                                                                                | schema (lead), encode, render          | High     | L      | Showcase, Glow-Up; their home-page demo               |
+| F16 | Virtual board camera: pan and zoom across a large designer canvas or along a map path                                                                 | render                                 | Med      | L      | Notebook, Docu; Explainer, Vox Collage                |
+| F21 | Clone v2: caption look → `captions.json` (font class, size, colours, plate), colour look → LUT, shot framing, text-card detection                     | clone                                  | Med      | M      | clone parity ("captions exactly like theirs")         |
+| F15 | Per-character text reveal timed to the voice (typing search bar); check Skottie text animators first                                                  | render                                 | Low–Med  | S      | Glass; Spiral, Layercut                               |
+| F20 | 3D fly-over of a wall of the clip's own frames                                                                                                        | render                                 | Low      | L      | Layercut parity only; defer                           |
 
 Suggested order: F2, F3, F1 and F19 first (they lift every P0 style and need no schema change), then
 F6, F4 and F7 with one schema change from the lead covering scenes, image slots and transitions
@@ -550,9 +551,10 @@ together, then F9 and F8. F17 and F18 are the large ones and the biggest new val
 The lead accepted the recommendations below. They apply to Phase 2 work from now on; the brief (the
 Claude Doc of record) still uses the OrionEdits names until it is re-pulled with the rename.
 
-- **Names.** We ship under our own names (section 3). The OrionEdits names stay only as parity
-  codenames in research and review notes. S1 "Billboard v0" lands as `styles/monolith/`; the Phase 1
-  gate counts a Monolith short as "the Billboard short".
+- **Names.** We ship under our own names: the section 3 list, picked to say what each reel looks
+  like or is for (the lead left the choice to us). The OrionEdits names stay only as parity
+  codenames in research and review notes. S1 "Billboard v0" lands as `styles/mural/`; the Phase 1
+  gate counts a Mural short as "the Billboard short".
 - **Clone from URLs.** Clone stays local files only (`URL_NOT_SUPPORTED`). Our docs tell the user to
   save the reels themselves and pass the file paths. Nothing is downloaded and nobody signs in to a
   platform for the user.
