@@ -3,7 +3,7 @@
 Where Reelsmith stands today. Updated after every merge to `main`. The plan of record is
 [`brief.md`](brief.md); package contracts are in [`decisions/0003-package-apis.md`](decisions/0003-package-apis.md).
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-08.
 
 ## Work board
 
@@ -11,21 +11,21 @@ Last updated: 2026-12-07.
 it; talk to the owner. Only the lead edits this table, on `main`, when work is handed out and
 when it merges. Workers report status to the lead, not by editing this file.
 
-| Id    | Work                                                                                   | Owner                 | Branch              | Status      | Blocked on           |
-| ----- | -------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------------- |
-| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                          | lead                  | `phase1/part2-lead` | merged      | —                    |
-| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles`  | agent `render-engine` | merged Dec 7        | merged      | —                    |
-| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`         | agent `analyze-masks` | merged Dec 7        | merged      | —                    |
-| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                    | agent `encode-grab`   | merged Dec 7        | merged      | —                    |
-| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                   | agent `mcp-wiring`    | merged Dec 7        | merged      | —                    |
-| W5    | `tests/golden`: runner, approve, sync                                                  | —                     | —                   | ready       | —                    |
-| D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                      | owner                 | —                   | open        | owner time           |
-| D5    | HDR → SDR                                                                              | W3 owner              | —                   | waiting     | `gate-01` clip       |
-| D6    | End-to-end speed on M1                                                                 | lead                  | —                   | in progress | quiet machine        |
-| S1    | Billboard v0 Lottie template                                                           | owner                 | —                   | open        | —                    |
-| P2-M1 | Phase 2 early: person masks on Windows/Linux (ONNX), new adapter in `packages/analyze` | `rishabh21g`          | `p2/onnx-masks`     | ready       | —                    |
-| P2-V1 | Phase 2 early: `packages/viz` domain and layout (no drawing yet)                       | `rishabh21g`          | `p2/viz-layout`     | ready       | after P2-M1          |
-| P2-C1 | Phase 2 early: `packages/clone` design note, then code                                 | `rishabh21g`          | —                   | ready       | lead approves format |
+| Id    | Work                                                                                   | Owner                 | Branch              | Status      | Blocked on     |
+| ----- | -------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------- | -------------- |
+| L1–L4 | CI, this board, API doc 0003 rewrite, mask and font decisions                          | lead                  | `phase1/part2-lead` | merged      | —              |
+| W1    | `packages/render`: hybrid drawing engine, render loop, `createRenderer`, `listStyles`  | agent `render-engine` | merged Dec 7        | merged      | —              |
+| W2    | `packages/analyze`: Apple Vision person masks, switch to `@reelsmith/platform`         | agent `analyze-masks` | merged Dec 7        | merged      | —              |
+| W3    | `packages/encode`: `grabFrames`, switch to platform, mask alignment                    | agent `encode-grab`   | merged Dec 7        | merged      | —              |
+| W4    | `packages/mcp`: real engine wiring, `pnpm mcp:smoke`                                   | agent `mcp-wiring`    | merged Dec 7        | merged      | —              |
+| W5    | `tests/golden`: runner, approve, sync                                                  | —                     | —                   | ready       | —              |
+| D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                      | owner                 | —                   | open        | owner time     |
+| D5    | HDR → SDR                                                                              | W3 owner              | —                   | waiting     | `gate-01` clip |
+| D6    | End-to-end speed on M1                                                                 | lead                  | —                   | in progress | quiet machine  |
+| S1    | Billboard v0 Lottie template                                                           | owner                 | —                   | open        | —              |
+| P2-M1 | Phase 2 early: person masks on Windows/Linux (ONNX), new adapter in `packages/analyze` | `rishabh21g`          | `p2/onnx-masks`     | now P2-1    | —              |
+| P2-V1 | Phase 2 early: `packages/viz` domain and layout (no drawing yet)                       | `rishabh21g`          | `p2/viz-layout`     | now P2-4    | —              |
+| P2-C1 | Phase 2 early: `packages/clone` design note, then code                                 | `rishabh21g`          | —                   | now P2-5    | —              |
 
 Phase 2 work that can start now, and what it must not touch: [`phase2-early-work.md`](phase2-early-work.md).
 
@@ -33,12 +33,16 @@ Phase 2 work that can start now, and what it must not touch: [`phase2-early-work
 
 Phase 2 started alongside the end of Phase 1 by the lead's decision; the schema additions are
 already merged ([0007](decisions/0007-phase-2-contracts.md)). Same rules as the work board above.
+The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the format checks in
+[`phase2-early-work.md`](phase2-early-work.md) (IoU ≥ 0.9, real-time speed) still apply.
+`packages/render` and `packages/encode` are still changing for Phase 1, so P2-2 and P2-3 merge
+only after the Phase 1 gate or with Nanak's OK.
 
 | Id   | Work                                                         | Owner              | Branch   | Status      | Blocked on                               |
 | ---- | ------------------------------------------------------------ | ------------------ | -------- | ----------- | ---------------------------------------- |
 | P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | worktree | in progress | —                                        |
-| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree | in progress | —                                        |
-| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree | in progress | —                                        |
+| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree | in progress | Phase 1 gate or Nanak's OK               |
+| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree | in progress | Phase 1 gate or Nanak's OK               |
 | P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree | in progress | —                                        |
 | P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | worktree | in progress | —                                        |
 | P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | worktree | in progress | —                                        |

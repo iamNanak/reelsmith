@@ -6,7 +6,9 @@ Open-source, local-first AI reels editor. A user hands a raw phone clip to their
 Core split: the agent only writes a structured edit plan (`packages/schema`); a deterministic
 engine we own turns that plan plus designer templates into pixels.
 
-The plan of record (goal, architecture, build plan, quality targets, risks) is `docs/brief.md`.
+The plan of record (goal, architecture, build plan, quality targets, risks) is `docs/brief.md`,
+re-pulled from the Claude Doc (https://claude.ai/artifact/HLZtNmtsNVU3dHGSvQpERZ), which is the
+source of truth; never edit `brief.md` by hand.
 Current status is `docs/progress.md`: update it in the same change whenever work merges to `main`.
 
 Before starting a task, check `.claude/skills/` and the Superpowers skills, and follow the matching one.
@@ -24,6 +26,30 @@ Before starting a task, check `.claude/skills/` and the Superpowers skills, and 
   `docs/decisions/0007-phase-2-contracts.md`.
 - Phase 2 agents do not edit `packages/mcp/src/container.ts`, add or change MCP tools, or touch
   `tests/golden` until the lead says so (after W5 and P2-7).
+
+## Decisions from the brief
+
+- **Team:** 2–3 engineers and one motion designer. Claude agents write the code; engineers hand
+  out workstreams, monitor the agents and decide when work merges. Leads: Nanak for Phase 1,
+  rishabh21g for Phase 2. Only a lead changes `packages/schema`, and only by adding optional
+  fields within v1.
+- **No dates or deadlines.** Phases are gated: a phase ends when its exit criteria pass on the
+  golden-clip suite. Phase 2 runs alongside the end of Phase 1 by the leads' decision.
+- **The agent decides, the engine draws.** The user's agent writes only the edit plan; our
+  deterministic engine renders every pixel. Agents never author motion, styling or animation code.
+- **Local-first.** No footage upload, no AI credits sold; reasoning runs on the user's own agent.
+- **Mac and Windows parity.** Every style renders the same on both; the ONNX masker is validated
+  against Apple Vision on the same clips. Linux is supported too.
+- **Never use:** Remotion; AI-written CSS/GSAP motion; libx264 or GPL FFmpeg builds in the bundle
+  (use LGPL FFmpeg plus OS encoders or OpenH264); RobustVideoMatting or MatAnyone in the bundle;
+  Python as a hard requirement; raw Whisper segment timestamps; FFmpeg drawtext/ASS for styled
+  captions; random shake or stock zooms; cloud upload of footage; scraped music or SFX; Go as the
+  main language.
+- **Assets:** CC0 or owned audio, LUTs and textures only; OFL fonts. ML models download to the
+  gitignored `models/` folder with a checksum and are never committed.
+- **Quality targets** (brief, "Numeric targets"): captions within 80 ms; 120–200 ms padding at
+  cuts; −14 LUFS and −1 dBTP with music ducked 10–14 dB; no mask halo or flicker; source frame
+  rate kept; a 30 s clip renders in under 3 minutes on an M1 Air.
 
 ## Project rules
 
