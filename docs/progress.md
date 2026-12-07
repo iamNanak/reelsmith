@@ -45,7 +45,7 @@ only after the Phase 1 gate or with Nanak's OK.
 
 | Id   | Work                                                         | Owner              | Branch       | Status      | Blocked on                               |
 | ---- | ------------------------------------------------------------ | ------------------ | ------------ | ----------- | ---------------------------------------- |
-| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | worktree     | in progress | —                                        |
+| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | merged Dec 7 | merged      | —                                        |
 | P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
 | P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
 | P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree     | in progress | —                                        |
@@ -143,6 +143,13 @@ them.
 - clone (P2-5) is tuned on generated clips only: re-check its cut, caption-band and tempo thresholds
   on real reels; tempo can halve fast songs (180 → 90 bpm); ducked music may read as none; a static
   watermark can win over captions.
+- analyze (P2-1): ONNX masks agree with Apple Vision at mean IoU 0.97–0.98 on `talking-head-01`
+  and `podcast-two-speakers-01` (≥ 0.9 target met) and run 2–4× faster; lower on noisy-room-01,
+  walk-and-talk-01 and the fillers clips (0.79–0.87). Three clips have a frame where one masker
+  sees no person (IoU 0): not yet inspected. BlazeFace short range merges distant faces; the
+  full-range model is the fix for wide shots. 0003 and 0005 don't describe the new APIs yet.
+- P1-F: the cached-analysis check is now `isReusable()` in `analyze-clip.ts` (P2-1 re-analyses
+  when a face tracker is wired); put the deleted-mask fix there.
 
 ## Rules that keep `main` working
 
