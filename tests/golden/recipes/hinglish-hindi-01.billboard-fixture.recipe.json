@@ -1,0 +1,8 @@
+{
+  "clip": "hinglish-hindi-01",
+  "style": "billboard-fixture",
+  "language": "hi",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "featured": [{ "id": "f-1", "text": "विकिपीटिया" }]
+}

@@ -73,3 +73,24 @@ export function ssimArgs(files: { actual: string; expected: string }): string[] 
     ...['-lavfi', '[0:v][1:v]ssim=stats_file=-', '-f', 'null', '-'],
   ];
 }
+
+/** SSIM pairs frames by position, so different counts make it meaningless: fail with both. */
+export function checkFrameCounts(counts: {
+  actual: number;
+  expected: number;
+}): CheckResult | undefined {
+  if (counts.actual === counts.expected) return undefined;
+  return verdict('ssim', {
+    pass: false,
+    detail: `the new reel has ${String(counts.actual)} frames, the expected reel has ${String(counts.expected)}`,
+    metrics: { frames: counts.actual, expectedFrames: counts.expected },
+  });
+}
+
+/** ffprobe arguments that print the number of video packets (one per frame). */
+export function frameCountArgs(file: string): string[] {
+  return [
+    ...['-v', 'error', '-select_streams', 'v:0', '-count_packets'],
+    ...['-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file],
+  ];
+}

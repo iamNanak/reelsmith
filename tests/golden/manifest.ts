@@ -1,9 +1,9 @@
 // The golden manifest: which clips exist and what each one is for.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 
-export const GoldenClipSchema = z.strictObject({
+const GoldenClipSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
   file: z.string().regex(/^[a-z0-9-]+\/clip\.[a-z0-9]+$/),
   category: z.string().min(1),
@@ -37,7 +37,18 @@ export const ManifestSchema = z.strictObject({
 
 export type GoldenClip = z.infer<typeof GoldenClipSchema>;
 
-export const goldenDir = import.meta.dirname;
+/** tests/golden, found from the repo root so it is right in compiled dist/ copies too. */
+function findGoldenDir(from: string): string {
+  let dir = from;
+  while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
+    const parent = dirname(dir);
+    if (parent === dir) return from;
+    dir = parent;
+  }
+  return join(dir, 'tests', 'golden');
+}
+
+export const goldenDir = findGoldenDir(import.meta.dirname);
 
 export function readManifest(): z.infer<typeof ManifestSchema> {
   return ManifestSchema.parse(JSON.parse(readFileSync(join(goldenDir, 'manifest.json'), 'utf8')));

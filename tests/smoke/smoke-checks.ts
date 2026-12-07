@@ -25,7 +25,7 @@ export interface SmokeOutput {
 
 const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
 
-function bin(name: string): string {
+export function bin(name: string): string {
   const dirs = [...(process.env['PATH'] ?? '').split(delimiter), ...BIN_DIRS].filter(Boolean);
   const file = process.platform === 'win32' ? `${name}.exe` : name;
   return dirs.map((dir) => join(dir, file)).find((path) => existsSync(path)) ?? name;
