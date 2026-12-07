@@ -1,5 +1,5 @@
 import { chmod, symlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { ok } from '@reelsmith/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { analyzedAndPlanned, startHarness, type Harness } from '../harness.js';
@@ -25,15 +25,19 @@ describe('analyze paths', () => {
     expect(result.text).toMatch(/^CLIP_NOT_FOUND/);
   });
 
-  it('returns CLIP_NOT_READABLE with the System Settings fix for an unreadable file', async () => {
-    h = await startHarness();
-    const clipPath = await h.clip('locked.mov');
-    await chmod(clipPath, 0o000);
-    const result = await h.call('analyze', { clipPath });
-    await chmod(clipPath, 0o644);
-    expect(result.text).toMatch(/^CLIP_NOT_READABLE/);
-    expect(result.text).toContain('System Settings');
-  });
+  // Windows ignores POSIX permission bits: chmod 000 does not make a file unreadable there.
+  it.skipIf(process.platform === 'win32')(
+    'returns CLIP_NOT_READABLE with the System Settings fix for an unreadable file',
+    async () => {
+      h = await startHarness();
+      const clipPath = await h.clip('locked.mov');
+      await chmod(clipPath, 0o000);
+      const result = await h.call('analyze', { clipPath });
+      await chmod(clipPath, 0o644);
+      expect(result.text).toMatch(/^CLIP_NOT_READABLE/);
+      expect(result.text).toContain('System Settings');
+    },
+  );
 
   it('treats symlinks, quotes, file:// URLs, spaces and non-ASCII names as the same clip', async () => {
     h = await startHarness();
@@ -52,8 +56,8 @@ describe('analyze paths', () => {
     h = await startHarness();
     const { planId } = await analyzedAndPlanned(h);
     const result = await h.call('render', { planId });
-    expect(String(result.structured['outputPath']).startsWith(`${h.home}/`)).toBe(true);
-    expect(String(result.structured['outputPath'])).not.toContain('/clips/');
+    expect(String(result.structured['outputPath']).startsWith(`${h.home}${sep}`)).toBe(true);
+    expect(String(result.structured['outputPath'])).not.toContain(`${sep}clips${sep}`);
   });
 
   it('pages a transcript on request', async () => {

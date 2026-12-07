@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { analyzedAndPlanned, startHarness, untilDone, type Harness } from '../harness.js';
 
@@ -145,6 +145,6 @@ describe('list_assets and find_visual_moments', () => {
 });
 
 function clipName(clipPath: string, suffix: string): string {
-  const base = clipPath.split('/').at(-1) ?? '';
+  const base = basename(clipPath);
   return `${base.replace(/\.[^.]+$/, '')}${suffix}.mp4`;
 }
