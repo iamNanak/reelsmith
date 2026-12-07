@@ -22,10 +22,14 @@ Layer order (engine): footage → this template's word → speaker cut-out → c
 | ---------- | --------------- | ------------------------------------------------------------ |
 | `featured` | `anchored-text` | 1–12 entries `{ id, anchor: { startWord, endWord }, text? }` |
 
-- The shown text is the spoken word(s) with edge punctuation removed, or `text` (≤ 24 characters).
-- `fitWidthPx: 880`: a long word ("collaboration") shrinks to fit 880 px. `minSizePx: 110`
-  sets the smallest size; text still too wide at 110 px is drawn at 110 px with a
-  `CUE_TEXT_OVERFLOW` warning. Text fit measures upper-cased text (`ca: 1`), the same way Skottie draws it.
+- Show one word or a short phrase. The shown text is the spoken word(s) with edge punctuation
+  removed, or `text`. Either way it is at most 16 characters, and it stays on one line (point
+  text never wraps).
+- `fitWidthPx: 820` is the safe box width (x 130–950). Any word wider than that, about 8 letters
+  or more, shrinks to fit. `minSizePx: 77` is the contract floor. At 77 px, real 16-character
+  phrases measure about 520–680 px, so they fit. Only artificial text, such as 16 × "M", would
+  stay too wide; it is drawn at 77 px with a `CUE_TEXT_OVERFLOW` warning. Text fit measures
+  upper-cased text (`ca: 1`), the same way Skottie draws it.
 
 ## Template layers
 
@@ -44,7 +48,7 @@ covers y ≈ 375–620, so the top of a typical head overlaps its lower part.
 | --------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `featured.in`   | 0–11 (367 ms)   | Scales 85 → 100 % with ease-out, fades in within 233 ms, rises 36 px. The glow switches on as it lands. |
 | `featured.hold` | 11, 0 frames    | Freezes on frame 11 (no loop, see "Known limits").                                                      |
-| `featured.out`  | 12–20 (267 ms)  | Fades to 0 with ease-in and scales up to 110 %.                                                         |
+| `featured.out`  | 12–20 (267 ms)  | Fades to 0 with ease-in and scales up to 105 %.                                                         |
 
 A hard cut at any point in `out` just removes a slightly bigger, partly faded word. Nothing pops
 back.
@@ -84,8 +88,8 @@ preview out of the repo.
   very low covers more or less of it. A wide head can hide a short word almost completely.
 - **Contrast.** Lime on bright green or yellow backgrounds reads weakly. The glow helps on dark
   scenes, much less on bright ones.
-- **Safe zone.** An 880 px fitted word centred on x 540 reaches x 980, about 30 px into the right
-  12 % platform-UI zone, for the very longest words only.
+- **Safe zone.** Fitted text stays within x 130–950. The glow and the 105 % scale-up in `out`
+  reach a little past that, by about 20 px each side, while the word is fading.
 - **Devanagari featured words** are drawn in Noto Sans Devanagari Bold, not Anton, so they look
   rounder and less condensed than Latin words. They need render at or after `6482a3c`. Before
   that commit they drew as tofu boxes.

@@ -11,12 +11,12 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 12,
-      "description": "The words to show big behind the speaker, one cue per entry, while those words are spoken.",
+      "description": "One word or a short phrase to show big behind the speaker, one cue per entry, while those words are spoken. Anchor one word, or a few short ones (16 characters at most).",
       "x-reelsmith": {
         "binder": "anchored-text",
         "textLayer": "hero",
-        "fitWidthPx": 880,
-        "minSizePx": 110
+        "fitWidthPx": 820,
+        "minSizePx": 77
       },
       "items": {
         "type": "object",
@@ -36,8 +36,8 @@
           "text": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 24,
-            "description": "Optional. Shown instead of the spoken words, e.g. '100' for 'hundred'. One short word reads best."
+            "maxLength": 16,
+            "description": "Optional. One word or a short phrase (at most 16 characters), shown instead of the spoken words, e.g. '100' for 'hundred'."
           }
         }
       }
