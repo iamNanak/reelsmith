@@ -13,6 +13,8 @@ export interface StyleFiles {
    * design is used). Each canvas scales it like the rest of the style.
    */
   readonly captions?: CaptionDesign;
+  /** GUIDE.md: how an agent should plan this style (Markdown); absent when there is none. */
+  readonly guide?: string;
 }
 
 /** Where styles come from (a folder on disk in production, memory in tests). */

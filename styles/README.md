@@ -10,6 +10,7 @@ styles/<name>/
   viz/                # per-style frames, colours, icons for data-visual templates
   preview.mp4
   README.md
+  GUIDE.md            # optional planning guide; the MCP server sends it to agents as a must-follow
 ```
 
 Planned for v1.0 (first three proposed: Billboard, Layercut, Aurora). See `.claude/skills/add-style`.

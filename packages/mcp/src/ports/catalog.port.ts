@@ -18,6 +18,8 @@ export interface StyleInfo {
   readonly title: string;
   /** JSON Schema for the style's slots. */
   readonly slots: unknown;
+  /** The style's planning guide (GUIDE.md, Markdown) that agents must follow; absent if none. */
+  readonly guide?: string;
 }
 
 export interface StyleCatalog {

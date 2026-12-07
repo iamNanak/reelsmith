@@ -7,6 +7,7 @@ import type { Services } from '../../application/services.js';
 import { formatIssues } from '../../domain/format-issues.js';
 import { formatTranscript } from '../../domain/format-transcript.js';
 import { stillContent } from './stills.js';
+import { allGuideLines } from './style-guides.js';
 import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from './tool-kit.js';
 
 const STILL_SIZE_PX = 512;
@@ -99,6 +100,8 @@ async function analysisSummary(
   if (transcript.page < transcript.pageCount) {
     lines.push(`(more: call analyze again with transcriptPage: ${String(transcript.page + 1)})`);
   }
+  // The guides go with page 1 only, so paging through a long transcript does not repeat them.
+  if (transcript.page === 1) lines.push(...(await allGuideLines(services)));
   const structured = {
     analysisId: analysis.id,
     clipPath: analysis.media.path,

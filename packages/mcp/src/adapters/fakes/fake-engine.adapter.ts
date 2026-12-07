@@ -65,6 +65,9 @@ export function unknownStyle(id: string): PlanIssue {
   };
 }
 
+/** The fake style's planning guide (GUIDE.md), so replies that carry guides can be tested. */
+export const FAKE_STYLE_GUIDE = '# Fake planning guide\n\nFeature the hook word first.\n';
+
 export function createFakeStyleCatalog(): StyleCatalog {
   return {
     listStyles: () =>
@@ -73,6 +76,7 @@ export function createFakeStyleCatalog(): StyleCatalog {
           id: FAKE_STYLE_ID,
           title: 'Billboard (fake)',
           slots: { type: 'object', properties: { featured: { type: 'array' } } },
+          guide: FAKE_STYLE_GUIDE,
         },
       ]),
   };

@@ -20,6 +20,10 @@ The designer rules (layer names, markers, safe zones, fonts) are in `docs/styles
      in render's bundled library (`packages/render/assets/fonts/library/index.json`, OFL/Apache);
      a style's own font of the same family wins. Lottie text still needs its file in `fonts/`.
    - `README.md` (what it looks like, every `slot:` and `color:` name, limits) and `preview.mp4`.
+   - `GUIDE.md` (optional, strongly recommended): how an agent should plan this style, which words
+     or moments to feature and how to check the render. The MCP server sends it to every agent and
+     makes it mandatory; write it for agents and keep team notes in the README.
+     `styles/mural/GUIDE.md` is the example.
 2. **Pick a binder** that already exists (`anchored-text` today). If the style needs a new one,
    add a module in `packages/render/src/domain/` that implements `SlotBinder` (`binder.ts`), add
    it to `BUILTIN_BINDERS` in `slot-binders.ts` (one line), and test it like

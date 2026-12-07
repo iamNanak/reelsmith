@@ -4,6 +4,7 @@ import { formatBytes } from '@reelsmith/platform';
 import type { Services } from '../../application/services.js';
 import type { AssetStatus } from '../../ports/asset-installer.port.js';
 import type { AssetInfo, MusicLibrary, MusicTrackInfo } from '../../ports/catalog.port.js';
+import { guideLines } from './style-guides.js';
 import { textResult } from './tool-kit.js';
 
 const CANVASES = ['9:16', '16:9', '1:1', '4:5', '4:3'] as const;
@@ -47,6 +48,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     `style profiles (style.profileId): ${profiles.length === 0 ? 'none yet (make one with clone_style)' : profiles.join(', ')}`,
     `canvases: ${CANVASES.join(', ')}`,
     ...downloadLines(downloads),
+    ...styles.flatMap((style) => guideLines(style)),
   ];
   return textResult(lines.join('\n'), {
     styles: styles.map((s) => ({ id: s.id, title: s.title })),

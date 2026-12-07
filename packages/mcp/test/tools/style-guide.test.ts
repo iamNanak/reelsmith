@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { FAKE_STYLE_GUIDE, FAKE_STYLE_ID } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import { startHarness, type Harness } from '../harness.js';
+
+let h: Harness;
+
+afterEach(async () => {
+  await h.close();
+});
+
+const GUIDE_TEXT = FAKE_STYLE_GUIDE.trim();
+const HEADER = `--- planning guide for style ${FAKE_STYLE_ID}: follow it for every ${FAKE_STYLE_ID} plan ---`;
+
+function promptText(result: { messages: { content: { type: string; text?: string } }[] }) {
+  const [message] = result.messages;
+  return message?.content.type === 'text' ? (message.content.text ?? '') : '';
+}
+
+describe('style planning guides', () => {
+  it('tells every agent, in the server instructions and plan_edit, that guides are mandatory', async () => {
+    h = await startHarness();
+    expect(h.client.getInstructions()).toContain('Style planning guides are mandatory');
+    const { tools } = await h.client.listTools();
+    const planEdit = tools.find((tool) => tool.name === 'plan_edit');
+    expect(planEdit?.description).toContain('Style planning guides are mandatory');
+  });
+
+  it('sends the guide with analyze page 1 and with list_assets', async () => {
+    h = await startHarness();
+    const analyzed = await h.call('analyze', { clipPath: await h.clip('take1.mov') });
+    expect(analyzed.isError).toBe(false);
+    expect(analyzed.text).toContain(HEADER);
+    expect(analyzed.text).toContain(GUIDE_TEXT);
+    const assets = await h.call('list_assets', {});
+    expect(assets.text).toContain(GUIDE_TEXT);
+  });
+
+  it('sends the chosen style guide with story', async () => {
+    h = await startHarness();
+    const told = await h.call('story', { script: 'Sleep is a superpower. Dim the lights.' });
+    expect(told.isError).toBe(false);
+    expect(told.text).toContain(GUIDE_TEXT);
+  });
+
+  it('edit_reel loads the guide, with the clip when given', async () => {
+    h = await startHarness();
+    const { prompts } = await h.client.listPrompts();
+    expect(prompts.map((prompt) => prompt.name)).toContain('edit_reel');
+    const text = promptText(
+      await h.client.getPrompt({ name: 'edit_reel', arguments: { clipPath: '/clips/a.mov' } }),
+    );
+    expect(text).toContain('Edit my clip /clips/a.mov into a finished reel.');
+    expect(text).toContain(`Use the ${FAKE_STYLE_ID} style`);
+    expect(text).toContain(GUIDE_TEXT);
+  });
+
+  it('edit_reel names an unknown style instead of guessing', async () => {
+    h = await startHarness();
+    const text = promptText(
+      await h.client.getPrompt({ name: 'edit_reel', arguments: { styleId: 'nope' } }),
+    );
+    expect(text).toContain('No style "nope"; call list_assets');
+    expect(text).not.toContain(GUIDE_TEXT);
+  });
+});

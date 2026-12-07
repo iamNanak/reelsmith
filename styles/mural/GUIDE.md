@@ -1,0 +1,185 @@
+# Mural planning guide
+
+How to plan a great Mural reel. Reelsmith sends this guide to every agent that plans a Mural reel
+(with `list_assets`, `analyze`, `story` and the `edit_reel` prompt), and it must be followed. Read it
+before you fill `style.slots.featured`.
+
+The one idea: **Mural is only as good as the words you choose to make big.** The engine draws the
+motion, glow and captions the same way every time. Your choices are which words to make big, when
+to show them, and what to cut around them.
+
+## 1. What a good reel sounds like
+
+Most strong 45–60 s reels follow five beats. Find them in the transcript first, then plan.
+
+| Beat      | Length    | What it does                                    | Typical words                                             |
+| --------- | --------- | ----------------------------------------------- | --------------------------------------------------------- |
+| 1. Hook   | 1–2 lines | Opens a question the viewer wants answered      | "X just dropped Y", "…just got leaked"                    |
+| 2. Stakes | 1–2 lines | Why the viewer should care, or a shared pain    | "Everyone's typing random keywords…"                      |
+| 3. Body   | most      | Tutorial steps, or a news timeline with numbers | "Step one… Step two…", dates, sizes, percentages          |
+| 4. Twist  | 1 line    | Reframes the whole thing, up or down            | "You're not a prompter anymore. You're an art director."  |
+| 5. CTA    | 1 line    | Comment keyword, sponsor nod, or a closing jab  | "Drop LIPSYNC in the comments", "…because taste matters." |
+
+**Hook patterns:** news drop ("X just dropped Y"), future shock ("In a few years, every movie…"),
+contrarian slap ("Your prompts don't suck. Your reference does."), mystery or leak ("How does a
+$5 trillion company get this leaked?"), direct command ("Okay, pay attention for this.").
+
+**Body modes:**
+
+- **Tutorial:** "Here's how to do it", then numbered steps with exact tool and feature names
+  ("Go to X. Upload Y. Select Z."), ending on a payoff ("And boom, you have your own…").
+- **News:** a timeline of facts with hard numbers (file size, benchmark, price, date), a "people
+  have already gone crazy with it" beat, and one balanced or sceptical beat ("Still, this is an
+  early build…").
+
+**Retention:** the hook opens a question and the end answers it. Something new lands every 2–3
+lines. Mid-reel re-hooks ("Just look at how this works…", "And the best part is…") restart
+attention. The last line is a mic drop or an invitation, never a summary.
+
+## 2. Choosing the featured words
+
+Plan one cue per beat or payoff, not one per sentence.
+
+| Where                 | Feature                                         | Example `text`        |
+| --------------------- | ----------------------------------------------- | --------------------- |
+| Hook (first 3 s)      | The word that opens the question                | `LEAKED`, `DROPPED`   |
+| Stakes                | The pain, in one word                           | `STOCK TRASH`         |
+| First 20 s            | A hard number. Use `text` so it shows as digits | `158 MB`, `2X FASTER` |
+| Each tutorial step    | The action or tool, never the word "step"       | `MOTION CONTROL`      |
+| News timeline         | The date or number that makes it credible       | `AUG 26`, `25–45%`    |
+| Reaction beat         | The verdict word                                | `DIVIDED`             |
+| Twist                 | The reframe                                     | `ART DIRECTOR`        |
+| CTA (comment keyword) | The exact keyword the viewer must type          | `LIPSYNC`             |
+
+Rules:
+
+1. **The first cue lands on the hook,** inside the first 3 seconds. That frame is effectively the
+   reel's thumbnail.
+2. **A number beats an adjective.** "2X" says more than "FASTER". Write numbers as digits in
+   `text` ("hundred" → `100`, "two times" → `2X`) and add the same override to
+   `captions.overrides` so the caption matches.
+3. **If the speaker gives a comment keyword, it is always the last cue,** shown exactly as they
+   want it typed. This is the single most useful Mural cue for creators.
+4. **Spacing:** about one cue every 4–6 seconds of the finished reel. Never two cues within 1.5 s.
+   12 cues (the slot's maximum) fit about 60 s; a 30 s reel wants 5–7.
+5. **Short wins.** 1–2 words. Up to about 8 letters shows at full size; longer words shrink to fit
+   (16 characters at most). Prefer `MOTION` over `MOTIONCONTROL` if both make the point.
+6. **Never feature filler or glue words:** "so", "and", "really", "basically", "the".
+7. **Don't repeat a cue word** unless the repetition is the point (a callback in the twist).
+8. **Anchor on the spoken word,** with `startWord`/`endWord` from the transcript. The word holds
+   only while those words are spoken, so for a single quick word anchor two or three words to
+   give it time to read (`text` sets what is shown).
+9. **Hindi and mixed reels:** feature the word the viewer would say back. Devanagari works, drawn in
+   Noto Sans Devanagari Bold. Digits read the same in both, so numbers are always safe.
+
+## 3. Shaping the clip around the beats
+
+You can't change what was said, but you can cut it so the beats land.
+
+- **Start on the hook.** Cut warm-up before it ("Hey guys, so today…", "In this video I'll show
+  you…") with `add_cut`, reason `manual`. The reel should never announce what's coming.
+- **Cut retakes and fumbles,** reason `retake`. Keep 120–200 ms between a cut edge and the
+  nearest kept word (`plan_edit` flags cuts that don't).
+- **Cut any summary after the CTA.** The last line should land, then the reel ends.
+- **Keep the sceptical beat.** It reads as honest and keeps news reels credible.
+
+## 4. Supporting the beats with the rest of the plan
+
+Use these sparingly. Each one must be tied to a beat; never add movement at random.
+
+- **Caption emphasis:** add the hook word, the numbers and the CTA keyword to
+  `captions.emphasis`.
+- **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one
+  on the twist. Nothing on the tutorial steps, where the viewer needs to read.
+- **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
+- **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
+  counter or chart. Don't feature the same number as a Mural word in the same seconds.
+
+## 5. Check the render before you hand it over
+
+Look at the real output, not your memory of the plan.
+
+1. Read the `plan_edit` and render warnings:
+   - `CUE_TEXT_OVERFLOW`: the text is too wide. Shorten it.
+   - `CUE_PLACEMENT_NO_FACE`: no face track, so words keep the template height and the speaker may
+     cover them. Analyse again with face tracking, or check every cue closely in step 2.
+2. Call `look` with the output time of the middle of each cue (up to 8 per call; times are after
+   cuts). For each frame, check:
+   - **Hidden:** the head covers most of the word. A short word behind a wide head is the usual
+     case; use a longer word or another word.
+   - **Low contrast:** lime on a bright green or yellow background. Pick another moment for that
+     cue.
+   - **Wrong moment:** the word appears before or after its idea is said.
+3. Check the first frame: would a stranger scrolling past know what this reel is about?
+4. Fix with `revise` (`set_style_slot` for `featured`, `add_cut` for pacing) and render again. Don't
+   tell the user it's done until the frames pass.
+
+When you tell the user it's done, say what you checked and what you didn't, and name the three
+changes you'd make next.
+
+## 6. Story mode (no footage): writing the script
+
+When `story` asks you to write the script, write it for this structure:
+
+- **130–180 words** (about 50–68 s at the default 160 wpm). One idea; no side topics.
+- **Research first.** Look up exact dates, numbers, benchmarks, prices and reactions. Never write
+  from vague memory.
+- **Pick the mode** (tutorial or news) and the hook pattern from section 1.
+- **Voice:** conversational ("So,", "Here's the thing,", "And boom,", "Now, to be fair,"), "you"
+  throughout, first-person proof when true ("I spent two weeks testing…"), short sentences with the
+  odd fragment, mild hype with one grounded beat. End on identity, taste or the debate, not a
+  feature list. No em dashes; use commas and full stops, which also set the pauses.
+- **Self-check:** does the hook open a question? Is there a number in the first 20 seconds? Is
+  there a twist or a balanced beat? Does the CTA fit one of the three types? Under 180 words?
+
+Then plan the featured words exactly as in section 2. With no speaker there is no face, so expect
+`CUE_PLACEMENT_NO_FACE`; that is fine, because nothing can cover the word.
+
+**Before filming:** if the user asks what to say on camera, write the same script and tell them to
+say the hook word, the main number and the CTA keyword clearly. Those become the big words.
+
+## 7. Example scripts
+
+Study the beats, not the exact phrasing; match the user's own voice.
+
+**Tutorial, comment-keyword CTA.** "So, this is me testing Imagine Art's new lip sync studio.
+Here's what it can do. You can now lip sync onto any character with your own voice, by uploading a
+photo of the character and an audio sample of your voice or simple text. And when you combine that
+with Imagine Art's Nano Banana Pro image model, you can use the same character from multiple angles
+to tell an entire story. You can also select from the top lip sync AI models in the industry like
+VO 3.1 and test them all in one platform. So, if you want access to this tool, drop lip sync in the
+comments and I'll send you the link."
+Cues: `LIP SYNC` (hook) · `YOUR VOICE` · `ANY ANGLE` · `VO 3.1` · `LIPSYNC` (CTA keyword).
+
+**Contrarian hook, identity ending.** "This is how you shoot content in 2026. And yes, that's AI.
+… Here's the thing. Your prompts don't suck. Your reference does. Everyone's out here typing random
+keywords, wondering why their AI looks like stock photo trash. … First option, Midjourney mood
+boards. You upload 5 to 10 images that match your vibe, and it gives you a unique code. … Or you
+can use style references. One image controls the soul of the shot, the lighting, the texture, the
+colour grade. … This isn't about making images anymore. It's about building a visual language
+people recognize before they even see your name. You're not a prompter anymore. You're an art
+director. And that's how you dominate in 2026 with AI, because taste matters."
+Cues: `2026` · `REFERENCE` · `STOCK TRASH` · `MOOD BOARDS` · `5–10 IMAGES` · `STYLE REF` ·
+`ART DIRECTOR` · `TASTE`.
+
+**News, leak hook, divided-internet beat.** "Nvidia's DLSS5 just got leaked and it looks
+absolutely insane. But how does a $5 trillion company even get this leaked? Well, it started on
+August 26th when gamers found a file buried inside NBA 2K27's early access build. Within hours,
+modders had it working in Control, Cyberpunk, GTA V and Wukong. The file itself is just 158
+megabytes, but it apparently contains an entire AI model that … recreates the game in real time.
+It runs only on Blackwell GPUs and the frame rates drop a lot. Still, this is an early unoptimized
+build. What we can be sure of is that the internet is completely divided about it."
+Cues: `LEAKED` · `$5T` · `AUG 26` · `HOURS` · `158 MB` · `BLACKWELL` · `EARLY BUILD` · `DIVIDED`.
+
+**News, deflation twist.** "Apple just launched the iPhone Duo, their first foldable. … It also
+supports Apple Pencil now. … But here's the thing, none of this is actually new. Samsung had
+already shipped a foldable with all these features back in 2019, and it took Apple over 7 years
+just to catch up."
+Cues: `FOLDABLE` · `PENCIL` · `NOT NEW` · `2019` · `7 YEARS`.
+
+**Tutorial, three steps, sponsor CTA.** "Higgsfield just dropped Genjutsu and you can now create CGI
+infotainment videos like this. So here's how to do it. Step one, plan the CGI shots. … Step two,
+generate the assets, a location sheet for the environment plus any other element. … Step three, run
+it through Genjutsu, upload the shot, the location sheet and the extra elements. … A big shout out to
+our friends over at Higgsfield for partnering with us on today's video."
+Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.

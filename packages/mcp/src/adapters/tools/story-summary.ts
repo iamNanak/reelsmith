@@ -5,6 +5,7 @@ import { formatTranscript, type TranscriptPage } from '../../domain/format-trans
 import { starterStoryPlan } from '../../domain/story.js';
 import type { StyleInfo } from '../../ports/catalog.port.js';
 import { momentLine, templateLines } from './find-visual-moments.tool.js';
+import { guideLines } from './style-guides.js';
 import { errorResult, textResult } from './tool-kit.js';
 
 /** Used in the starter plan when no style is installed; plan_edit then names the real ones. */
@@ -98,5 +99,8 @@ function styleLines(style: StyleInfo | undefined): string[] {
   if (style === undefined) {
     return ['style: none installed (list_assets); plan_edit will name the ones it knows.'];
   }
-  return [`style ${style.id} slots (JSON Schema for style.slots): ${JSON.stringify(style.slots)}`];
+  return [
+    `style ${style.id} slots (JSON Schema for style.slots): ${JSON.stringify(style.slots)}`,
+    ...guideLines(style),
+  ];
 }

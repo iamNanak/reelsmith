@@ -82,3 +82,26 @@ describe('createRenderer: a broken captions.json is reported before any render',
     ]);
   });
 });
+
+describe('fs style source: GUIDE.md', () => {
+  it('leaves the guide out when the style has no GUIDE.md', async () => {
+    const style = await read(await stylesWith(PLAIN));
+    expect(style.ok && 'guide' in style.value).toBe(false);
+  });
+
+  it('leaves the guide out when GUIDE.md is blank', async () => {
+    const dir = await stylesWith(PLAIN);
+    await writeFile(join(dir, 'neon', 'GUIDE.md'), '  \n');
+    const style = await read(dir);
+    expect(style.ok && 'guide' in style.value).toBe(false);
+  });
+
+  it('reads GUIDE.md and listStyles passes it on', async () => {
+    const dir = await stylesWith(PLAIN);
+    await writeFile(join(dir, 'neon', 'GUIDE.md'), '# Neon guide\nFeature the hook word.\n');
+    const style = await read(dir);
+    expect(style.ok && style.value.guide).toBe('# Neon guide\nFeature the hook word.\n');
+    const [listed] = await createRenderer({ stylesDir: dir }).listStyles();
+    expect(listed?.guide).toBe('# Neon guide\nFeature the hook word.\n');
+  });
+});

@@ -76,6 +76,43 @@ There is no `preview.mp4` here. The only good preview clip (talking-head-01) is 
 which is not on the project's list of allowed bundled licences. The lead decided to keep the
 preview out of the repo.
 
+## Planning guide (`GUIDE.md`)
+
+`GUIDE.md` tells agents how to plan a Mural reel: the five beats of a reel, which word to feature
+in each, how to cut around them, and how to check the render with `look`. The MCP server sends it
+with `list_assets`, `analyze` (page 1), `story` and the `edit_reel` prompt, and the server
+instructions make it mandatory. Keep it written for agents; team notes belong here.
+
+## Notes for the team
+
+**Brief for the designer replacing the stand-in** (decision 0009):
+
+- _Purpose:_ the Mural template for a 45–60 s talking-head reel. One word per beat, behind the
+  speaker's head, readable at phone size and as a thumbnail.
+- _References:_ the Billboard look in `docs/research/style-catalogue.md`; the Mural spec in the same
+  file (masked rise 220 ms, still hold, sink 140 ms, no side fly-ins, no blinking).
+- _Constraints:_ Lottie (Bodymovin or Glaxnimate), 1080 × 1920, 30 fps; the same layer names
+  (`slot:hero`, `color:accent`, `featured-group`) and markers (`featured.in`, `featured.hold`,
+  `featured.out`); OFL fonts only.
+- _Acceptance tests:_ fitted text stays inside x 130–950, including glow and scale during `out`;
+  the word is fully still during `hold`; `out` starts cleanly from the held frame, with no jump;
+  readable on a bright green or yellow background and on a dark one; looks right on all five
+  canvases (today only 9:16 is checked by eye); the hook frame reads as a thumbnail at 1:1 and
+  at grid size.
+- _Avoid:_ random shake, stock zooms, motion that implies the hold loops.
+
+**Engine follow-ups this guide wants:**
+
+- **Lead-in line (`leadin[]`):** a small line above the big word ("YOUR PROMPTS DON'T SUCK" over
+  `REFERENCE`). The hook, stakes and contrarian beats need it. Needs a new binder in render.
+- **Colour slots:** let the engine fill `color:accent` so an agent can switch colour on a bright
+  background instead of dropping the cue.
+- **Solid and outline alternation** for consecutive cues, from the catalogue spec.
+- **Contrast warning:** a render-time check of the word colour against the footage behind it, so
+  agents don't have to spot it in stills.
+- **Placement check:** a warning when the head covers most of a cue word, measured from the face
+  track.
+
 ## Known limits
 
 - **Stand-in motion.** A designer should own the timing, easing and glow.

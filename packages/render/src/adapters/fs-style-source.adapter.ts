@@ -42,6 +42,12 @@ async function readCaptions(
   return parseCaptionLook(json.value, { styleId: id, fontFiles, designSize });
 }
 
+/** GUIDE.md, the style's planning guide for agents, when the style has one. */
+async function readGuide(dir: string): Promise<string | undefined> {
+  const text = await readFile(join(dir, 'GUIDE.md'), 'utf8').catch(() => undefined);
+  return text === undefined || text.trim() === '' ? undefined : text;
+}
+
 async function readFiles(dir: string, id: string): Promise<Result<StyleFiles, EngineError>> {
   const template = await readJson(join(dir, 'template.json'), (detail) =>
     engineError('TEMPLATE_INVALID', `Style "${id}": template.json unreadable: ${detail}`),
@@ -53,13 +59,19 @@ async function readFiles(dir: string, id: string): Promise<Result<StyleFiles, En
   if (!slotSchema.ok) return slotSchema;
   const captions = await readCaptions(dir, { id, template: template.value });
   if (!captions.ok) return captions;
-  const files = { id, template: template.value, slotSchema: slotSchema.value };
-  return ok(captions.value === undefined ? files : { ...files, captions: captions.value });
+  const guide = await readGuide(dir);
+  return ok({
+    id,
+    template: template.value,
+    slotSchema: slotSchema.value,
+    ...(captions.value === undefined ? {} : { captions: captions.value }),
+    ...(guide === undefined ? {} : { guide }),
+  });
 }
 
 /**
  * Reads styles from `<stylesDir>/<id>/template.json`, `slots.schema.json` and, when present,
- * `captions.json` (checked against the files in `<id>/fonts/`).
+ * `captions.json` (checked against the files in `<id>/fonts/`) and `GUIDE.md`.
  */
 export function createFsStyleSource(deps: { stylesDir: string }): StyleSource {
   return {

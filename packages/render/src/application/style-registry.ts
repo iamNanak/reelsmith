@@ -13,6 +13,8 @@ export interface StyleSummary {
   readonly title: string;
   /** The style's slots.schema.json (JSON Schema 2020-12); null when the style is broken. */
   readonly slots: unknown;
+  /** The style's planning guide for agents (GUIDE.md, Markdown), when it has one. */
+  readonly guide?: string;
   /** Why the style cannot render (TEMPLATE_INVALID, CAPTIONS_INVALID, FONT_MISSING, ...). */
   readonly problem?: EngineError;
 }
@@ -49,7 +51,8 @@ function unknownStyle(id: string, known: readonly string[]): EngineError {
 function summary(style: StyleFiles): StyleSummary {
   const schema = style.slotSchema;
   const title = isObject(schema) ? stringField(schema, 'title') : undefined;
-  return { id: style.id, title: title ?? style.id, slots: schema };
+  const base = { id: style.id, title: title ?? style.id, slots: schema };
+  return style.guide === undefined ? base : { ...base, guide: style.guide };
 }
 
 export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegistry {
