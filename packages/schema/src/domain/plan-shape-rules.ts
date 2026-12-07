@@ -1,5 +1,7 @@
 import type { EditPlan } from './edit-plan.js';
 import type { PlanIssue } from './issues.js';
+import { idOwners } from './plan-id-owners.js';
+import { checkCameraOrder } from './plan-shape-camera.js';
 
 function error(code: string, path: string, text: { message: string; hint: string }): PlanIssue {
   return { severity: 'error', code, path, ...text };
@@ -56,15 +58,12 @@ function checkCanvases(canvases: EditPlan['canvases']): PlanIssue[] {
 }
 
 function checkIds(plan: EditPlan): PlanIssue[] {
-  const owners = plan.cuts.map((cut, i) => ({ id: cut.id, path: `cuts[${String(i)}].id` }));
-  if (plan.audio.music !== undefined) {
-    owners.push({ id: plan.audio.music.id, path: 'audio.music.id' });
-  }
+  const owners = idOwners(plan);
   return findRepeats(owners, (owner) => owner.id).map((i) => {
     const owner = owners[i] ?? { id: '', path: '' };
     return error('DUPLICATE_ID', owner.path, {
       message: `Id "${owner.id}" is already used elsewhere in the plan`,
-      hint: 'Give every cut and the music a unique id, for example "cut-3".',
+      hint: 'Give every cut, sound, visual and camera move a unique id, for example "cut-3".',
     });
   });
 }
@@ -85,5 +84,6 @@ export function checkPlanShape(plan: EditPlan): PlanIssue[] {
     ...checkCutOrder(plan.cuts),
     ...checkIds(plan),
     ...checkOverrides(plan.captions.overrides),
+    ...checkCameraOrder(plan.camera),
   ];
 }

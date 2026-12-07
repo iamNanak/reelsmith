@@ -4,12 +4,39 @@ export { MillisecondsSchema, TimeRangeSchema, type TimeRange } from './domain/ti
 export { AbsolutePathSchema, visibleTextSchema } from './domain/text.js';
 export { IdSchema } from './domain/ids.js';
 export { WordAnchorSchema, WordIndexSchema, type WordAnchor } from './domain/anchor.js';
-export { CanvasSchema, type Canvas } from './domain/canvas.js';
+export { CanvasSchema, canvasSize, type Canvas, type CanvasSize } from './domain/canvas.js';
 export { CutReasonSchema, CutSchema, type Cut } from './domain/cut.js';
 export { CaptionOverrideSchema, CaptionsSchema, type Captions } from './domain/caption.js';
-export { AudioPlanSchema, MusicSchema, type AudioPlan } from './domain/audio.js';
+export {
+  AudioPlanSchema,
+  MusicSchema,
+  SfxSchema,
+  type AudioPlan,
+  type Sfx,
+} from './domain/audio.js';
 export { StyleSchema, type Style } from './domain/style.js';
 export { VizLayoutSchema, VizSpecSchema, type VizSpec } from './domain/viz-spec.js';
+export { VisualSchema, type Visual } from './domain/visual.js';
+export {
+  CameraMoveSchema,
+  CameraSchema,
+  CameraTargetSchema,
+  type Camera,
+  type CameraMove,
+} from './domain/camera.js';
+export { GradeSchema, type Grade } from './domain/grade.js';
+export {
+  FACE_TRACK_VERSION,
+  FaceBoxSchema,
+  FaceTrackSchema,
+  type FaceBox,
+  type FaceTrack,
+} from './domain/face-track.js';
+export {
+  STYLE_PROFILE_VERSION,
+  StyleProfileSchema,
+  type StyleProfile,
+} from './domain/style-profile.js';
 export {
   EDIT_PLAN_VERSION,
   EditPlanSchema,

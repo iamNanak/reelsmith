@@ -9,6 +9,8 @@ import { IdSchema } from './ids.js';
 export const StyleSchema = z.strictObject({
   id: IdSchema,
   slots: z.record(z.string(), z.unknown()).default({}),
+  /** A saved clone style profile (StyleProfileSchema) to follow; see packages/clone. */
+  profileId: IdSchema.optional(),
 });
 
 export type Style = z.infer<typeof StyleSchema>;

@@ -5,8 +5,8 @@ import { WordAnchorSchema } from './anchor.js';
 export const VizLayoutSchema = z.enum(['full-screen', 'lower-plate', 'behind-speaker']);
 
 /**
- * Phase 2 (packages/viz), not part of EditPlan v1: what the agent fills in for a data
- * visual. `data` is checked later against
+ * What the agent fills in for a data visual (packages/viz). In a plan it sits in
+ * EditPlan.visuals with an id (VisualSchema). `data` is checked later against
  * the chosen template's own slot schema in packages/viz.
  */
 export const VizSpecSchema = z.strictObject({

@@ -248,6 +248,12 @@ importers:
 
   packages/clone: {}
 
+  packages/edit:
+    dependencies:
+      '@reelsmith/schema':
+        specifier: workspace:*
+        version: link:../schema
+
   packages/encode:
     dependencies:
       '@reelsmith/platform':

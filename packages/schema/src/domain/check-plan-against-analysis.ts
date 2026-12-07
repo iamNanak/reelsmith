@@ -1,5 +1,6 @@
 import type { Analysis } from './analysis.js';
 import { checkCaptionWords } from './analysis-check-captions.js';
+import { checkPlanExtras } from './analysis-check-extras.js';
 import { checkCutsAgainstWords } from './analysis-check-cuts.js';
 import { checkCutRanges } from './analysis-check-ranges.js';
 import { mergeCutRanges } from './cut-spans.js';
@@ -28,6 +29,7 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
     ...checkCutRanges({ cuts, durationMs: media.durationMs }),
     ...checkCutsAgainstWords({ cuts, spans, words }),
     ...checkCaptionWords({ captions, spans, media, words }),
+    ...checkPlanExtras({ plan, durationMs: media.durationMs, spans, words }),
   ];
 }
 

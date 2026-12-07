@@ -76,6 +76,8 @@ export const AnalysisSchema = z.strictObject({
   suggestedCuts: z.array(CutSchema),
   stills: z.array(z.strictObject({ atMs: MillisecondsSchema, path: AbsolutePathSchema })),
   masks: z.strictObject({ person: z.enum(['none', 'ready', 'unavailable']) }),
+  /** Phase 2, optional: face track for camera moves, saved as face-track.json (FaceTrackSchema). */
+  faces: z.enum(['none', 'ready', 'unavailable']).optional(),
 });
 
 export type AnalysisInput = z.input<typeof AnalysisSchema>;

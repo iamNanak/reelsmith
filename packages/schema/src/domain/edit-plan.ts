@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { AudioPlanSchema } from './audio.js';
+import { CameraSchema } from './camera.js';
 import { CanvasSchema } from './canvas.js';
 import { CaptionsSchema } from './caption.js';
 import { CutSchema } from './cut.js';
+import { GradeSchema } from './grade.js';
 import { StyleSchema } from './style.js';
 import { AbsolutePathSchema } from './text.js';
+import { VisualSchema } from './visual.js';
 
 export const EDIT_PLAN_VERSION = 1;
 
@@ -28,6 +31,10 @@ export const EditPlanSchema = z.strictObject({
   captions: CaptionsSchema.default({ enabled: true, emphasis: [], overrides: [] }),
   style: StyleSchema,
   audio: AudioPlanSchema.default({}),
+  /** Phase 2, optional: data visuals, camera moves and a colour look. See decision 0007. */
+  visuals: z.array(VisualSchema).optional(),
+  camera: CameraSchema.optional(),
+  grade: GradeSchema.optional(),
 });
 
 export type EditPlanInput = z.input<typeof EditPlanSchema>;
