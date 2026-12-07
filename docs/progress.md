@@ -43,16 +43,17 @@ The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the f
 P2-2 and P2-3 were merged before the Phase 1 gate on rishabh21g's call; Phase 1 rows that touch
 render or encode (P1-F, P1-A1) rebase on them.
 
-| Id   | Work                                                         | Owner              | Branch       | Status  | Blocked on                               |
-| ---- | ------------------------------------------------------------ | ------------------ | ------------ | ------- | ---------------------------------------- |
-| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | merged Dec 7 | merged  | —                                        |
-| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | merged Dec 7 | merged  | —                                        |
-| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | merged Dec 7 | merged  | —                                        |
-| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | merged Dec 7 | merged  | —                                        |
-| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | merged Dec 7 | merged  | —                                        |
-| P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | merged Dec 7 | merged  | —                                        |
-| P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —            | ready   | —                                        |
-| P2-8 | Windows CI, story mode                                       | —                  | —            | waiting | open question: TTS or fixed reading pace |
+| Id   | Work                                                         | Owner              | Branch       | Status      | Blocked on                               |
+| ---- | ------------------------------------------------------------ | ------------------ | ------------ | ----------- | ---------------------------------------- |
+| P2-1 | `packages/analyze`: ONNX person masks, face track            | agent `p2-analyze` | merged Dec 7 | merged      | —                                        |
+| P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | merged Dec 7 | merged      | —                                        |
+| P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | merged Dec 7 | merged      | —                                        |
+| P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | merged Dec 7 | merged      | —                                        |
+| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | merged Dec 7 | merged      | —                                        |
+| P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | merged Dec 7 | merged      | —                                        |
+| P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —            | ready       | —                                        |
+| P2-8 | Windows CI, story mode                                       | —                  | —            | waiting     | open question: TTS or fixed reading pace |
+| P2-9 | `packages/render`: font library (~30 popular OFL families)   | agent `p2-fonts`   | worktree     | in progress | —                                        |
 
 ## Phase 1 goal
 
