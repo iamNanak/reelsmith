@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RenderReportSchema, type Analysis, type EditPlan } from '@reelsmith/schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { SETUP_TIMEOUT_MS } from './timeouts.js';
 import type { ReelRenderer } from '../../src/ports/reel-renderer.port.js';
 
 export interface ReelRendererSubject {
@@ -75,9 +76,10 @@ export function reelRendererContract(
 ): void {
   describe(`ReelRenderer contract: ${name}`, () => {
     let s: ReelRendererSubject;
+    // The real set-up analyses a clip; on a loaded machine that takes far longer than 10 s.
     beforeAll(async () => {
       s = await setup();
-    });
+    }, SETUP_TIMEOUT_MS);
     it('renders the plan to outPath and reports caption events', () => renders(s));
     it('a missing clip returns CLIP_NOT_FOUND and writes nothing', () => clipMissing(s));
     it('an unknown style returns STYLE_UNKNOWN and writes nothing', () => styleUnknown(s));

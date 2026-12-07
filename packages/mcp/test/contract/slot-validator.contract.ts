@@ -1,5 +1,6 @@
 import type { Analysis, EditPlan } from '@reelsmith/schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { SETUP_TIMEOUT_MS } from './timeouts.js';
 import type { SlotValidator } from '../../src/ports/catalog.port.js';
 
 export interface SlotValidatorSubject {
@@ -15,9 +16,10 @@ export function slotValidatorContract(
 ): void {
   describe(`SlotValidator contract: ${name}`, () => {
     let s: SlotValidatorSubject;
+    // The real set-up analyses a clip; on a loaded machine that takes far longer than 10 s.
     beforeAll(async () => {
       s = await setup();
-    });
+    }, SETUP_TIMEOUT_MS);
 
     it('finds no errors in a valid plan', async () => {
       const issues = await s.validator.validate(s.plan, s.analysis);

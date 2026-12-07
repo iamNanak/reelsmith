@@ -7,7 +7,8 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { REAL_TEST_TIMEOUT_MS } from '../contract/timeouts.js';
 import type { ReelRenderer } from '../../src/ports/reel-renderer.port.js';
 import { startHarness, untilDone, type Harness, type HarnessOptions } from '../harness.js';
 import {
@@ -19,6 +20,8 @@ import {
 } from '../real-engine.js';
 
 const missing = realEngineMissing();
+// Real analyses and renders, while other heavy integration files run alongside.
+vi.setConfig({ testTimeout: REAL_TEST_TIMEOUT_MS });
 const open: Harness[] = [];
 let clips: string;
 let shortClip: string;
@@ -57,7 +60,8 @@ async function partFiles(dir: string): Promise<string[]> {
 
 /** Waits until a `.part` file appears in `dir` (the encoder has started writing). */
 async function untilPart(dir: string): Promise<void> {
-  for (let i = 0; i < 3_000; i++) {
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline) {
     if ((await partFiles(dir)).length > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -71,7 +75,7 @@ describe.skipIf(missing !== undefined)(
       clips = await tempHome();
       shortClip = await makeSpeechClip(clips, { name: 'take1.mp4' });
       longClip = await makeSpeechClip(clips, { name: 'long-take.mp4', repeat: 3 });
-    }, 60_000);
+    }, 120_000);
 
     afterEach(async () => {
       await Promise.all(open.splice(0).map((h) => h.close()));
@@ -82,7 +86,7 @@ describe.skipIf(missing !== undefined)(
     });
 
     it('cancelling a render stops real encode and leaves no .part and no reel', async () => {
-      const h = await real({ waitMs: 50 });
+      const h = await real({ waitMs: 2_000 });
       const planId = await planFor(h, longClip);
       const started = await h.call('render', { planId });
       const jobId = started.structured['jobId'];
@@ -142,7 +146,7 @@ describe.skipIf(missing !== undefined)(
         const engine = await realTestEngine({ workDir: join(home, '.work') });
         const processInfo = { pid, isAlive: () => true };
         const overrides = { ...engine, renderer: counted(engine.renderer), processInfo };
-        return real({ home, waitMs: 50, overrides });
+        return real({ home, waitMs: 2_000, overrides });
       };
       const [a, b] = [await server(71_001), await server(71_002)];
       const planA = await planFor(a, shortClip);

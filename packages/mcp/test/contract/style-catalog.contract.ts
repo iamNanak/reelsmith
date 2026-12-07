@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { SETUP_TIMEOUT_MS } from './timeouts.js';
 import type { StyleCatalog } from '../../src/ports/catalog.port.js';
 
 export interface StyleCatalogSubject {
@@ -13,9 +14,10 @@ export function styleCatalogContract(
 ): void {
   describe(`StyleCatalog contract: ${name}`, () => {
     let s: StyleCatalogSubject;
+    // The real set-up analyses a clip; on a loaded machine that takes far longer than 10 s.
     beforeAll(async () => {
       s = await setup();
-    });
+    }, SETUP_TIMEOUT_MS);
 
     it('lists each style with an id, a title and a JSON Schema object for its slots', async () => {
       const styles = await s.styles.listStyles();

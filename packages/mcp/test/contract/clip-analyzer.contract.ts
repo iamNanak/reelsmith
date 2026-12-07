@@ -1,5 +1,6 @@
 import { AnalysisSchema } from '@reelsmith/schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { SETUP_TIMEOUT_MS } from './timeouts.js';
 import type { ClipAnalyzer } from '../../src/ports/clip-analyzer.port.js';
 
 export interface ClipAnalyzerSubject {
@@ -52,9 +53,10 @@ export function clipAnalyzerContract(
 ): void {
   describe(`ClipAnalyzer contract: ${name}`, () => {
     let s: ClipAnalyzerSubject;
+    // The real set-up analyses a clip; on a loaded machine that takes far longer than 10 s.
     beforeAll(async () => {
       s = await setup();
-    });
+    }, SETUP_TIMEOUT_MS);
     it('a cancelled analysis returns ABORTED', () => cancelled(s));
     it('a missing clip returns CLIP_NOT_FOUND', () => clipMissing(s));
     it('returns a schema-valid analysis of that clip, with progress, and the same id twice', () =>

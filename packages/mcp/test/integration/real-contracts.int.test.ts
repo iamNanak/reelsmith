@@ -7,7 +7,8 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Analysis, EditPlan } from '@reelsmith/schema';
-import { afterAll, describe } from 'vitest';
+import { afterAll, describe, vi } from 'vitest';
+import { REAL_TEST_TIMEOUT_MS } from '../contract/timeouts.js';
 import type { EngineAdapters } from '../../src/container-real.js';
 import { clipAnalyzerContract } from '../contract/clip-analyzer.contract.js';
 import { frameGrabberContract } from '../contract/frame-grabber.contract.js';
@@ -51,6 +52,7 @@ function setup(): Promise<Shared> {
 }
 
 const missing = realEngineMissing();
+vi.setConfig({ testTimeout: REAL_TEST_TIMEOUT_MS });
 
 describe.skipIf(missing !== undefined)(`real engine contracts (${missing ?? 'ready'})`, () => {
   afterAll(async () => {
