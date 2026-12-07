@@ -45,5 +45,9 @@ jobs:
         run: pnpm golden:fetch
       # Whisper models are not downloaded here; their tests skip themselves.
       - run: pnpm test:integration
+      # Real Vision requests hang on GitHub's virtual Macs; they run on developer Macs instead.
       - name: Swift helper tests
         run: native/vision/scripts/test.sh
+        timeout-minutes: 10
+        env:
+          REELSMITH_SKIP_VISION: '1'

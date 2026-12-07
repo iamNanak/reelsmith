@@ -1,6 +1,10 @@
+import Foundation
 import Testing
 
 @testable import VisionCore
+
+/// Real Vision runs hang on GitHub's virtual Macs, so CI sets REELSMITH_SKIP_VISION.
+private let realVisionAllowed = ProcessInfo.processInfo.environment["REELSMITH_SKIP_VISION"] == nil
 
 @Suite struct PersonSegmenterTests {
   private let size = FrameSize(width: 540, height: 960)
@@ -10,7 +14,8 @@ import Testing
     return try PersonSegmenter(quality: quality).segment(buffer)
   }
 
-  @Test(.enabled(if: GoldenFrames.available, "needs ffmpeg and the golden clips"),
+  @Test(.enabled(if: realVisionAllowed, "REELSMITH_SKIP_VISION is set"),
+        .enabled(if: GoldenFrames.available, "needs ffmpeg and the golden clips"),
         arguments: SegmentQuality.allCases)
   func findsThePersonInATalkingHead(quality: SegmentQuality) throws {
     let frame = try GoldenFrames.frame(clip: "talking-head-01", at: 2, size: (540, 960))
@@ -21,7 +26,8 @@ import Testing
     #expect(mask.coverage > 0.1, "coverage was \(mask.coverage)")
   }
 
-  @Test(arguments: SegmentQuality.allCases)
+  @Test(.enabled(if: realVisionAllowed, "REELSMITH_SKIP_VISION is set"),
+        arguments: SegmentQuality.allCases)
   func flatGrayFrameIsNearlyEmpty(quality: SegmentQuality) throws {
     let gray = [UInt8](repeating: 128, count: size.pixelCount * 4)
     let mask = try mask(for: gray, quality: quality)
