@@ -207,8 +207,12 @@ did-you-mean), `TEMPLATE_INVALID`, `FONT_MISSING`, `SOURCE_SHORT` (source more t
 without importing encode, and keeps the code.
 
 **Style fonts:** a style's `fonts/<fName>.ttf|otf` is loaded for the matching Lottie font name.
-Captions use a fixed default look for now (88 px, white, yellow highlight); a style-level caption
-look is needed before Billboard v0. Fonts are bundled (Noto Sans Bold, Noto Sans Devanagari Bold,
+A style's `captions.json` (optional) sets its caption look in design pixels; each canvas scales
+it (P1-A1). Without the file the default look is used (88 px, white, yellow highlight). Bad files
+fail early with `CAPTIONS_INVALID` / `FONT_MISSING`, and `listStyles` lists the style with a
+`problem`. Lottie slot text may shrink to fit `sz[0]` or `x-reelsmith.fitWidthPx` (never grow);
+too wide at the floor gives the warning `CUE_TEXT_OVERFLOW`. encode's `MASK_SHORT` now counts only
+frames the video really has; kept frames past the video's end hold its last picture. Fonts are bundled (Noto Sans Bold, Noto Sans Devanagari Bold,
 Noto Emoji; OFL) in `packages/render/assets/fonts/`; system fonts are never used.
 
 ### Phase 2: canvases, registries, camera and visuals (P2-2, `3fce26d`)
