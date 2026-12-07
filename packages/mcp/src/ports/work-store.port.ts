@@ -48,7 +48,7 @@ export interface WorkStore {
   removeFile(path: string): Promise<void>;
 }
 
-interface FileFacts {
+export interface FileFacts {
   /** Symlinks resolved: the identity of the file. */
   readonly realPath: string;
   readonly sizeBytes: number;

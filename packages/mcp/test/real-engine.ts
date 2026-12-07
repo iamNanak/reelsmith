@@ -46,7 +46,7 @@ export function realEngineMissing(): string | undefined {
   return hasModels(modelsDir()) ? undefined : `no whisper models in ${modelsDir()}`;
 }
 
-function ffmpegPath(): string {
+export function ffmpegPath(): string {
   return binary('ffmpeg') ?? 'ffmpeg';
 }
 
