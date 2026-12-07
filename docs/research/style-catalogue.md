@@ -2,8 +2,8 @@
 
 Research note for the Phase 2 lead. It feeds two things: agent workstreams for the missing engine
 features (section 4) and the motion designer's brief (section 3). It does not change the plan of
-record; `docs/brief.md` still names the nine styles by the OrionEdits names, and renaming them is
-the lead's call.
+record; `docs/brief.md` still names the nine styles by the OrionEdits names. The lead's decisions on
+naming and the open questions are in section 5.
 
 - Sources: the public OrionEdits docs (`orionedits.com/docs`, the nine skill pages, the clone
   guide), the home page and the per-style marketing pages (`orionedits.com/<style>/`). Read on
@@ -545,18 +545,20 @@ F6, F4 and F7 with one schema change from the lead covering scenes, image slots 
 together, then F9 and F8. F17 and F18 are the large ones and the biggest new value beyond parity
 (podcasts, product and b-roll edits).
 
-## 5. Open questions for the lead
+## 5. Decisions (lead, rishabh21g, 2026-12-07)
 
-- **Names.** The brief lists the nine styles by the OrionEdits names, and the Phase 1 gate says "a
-  Billboard short". Keep those as internal codenames, or rename on the doc of record (Monolith for
-  Billboard, and so on)?
-- **Clone from URLs.** They download reels and sign into Instagram; we accept only local files by
-  design. Keep it that way, or document a user-run download step (the user's own tool, never
-  bundled)? Their approach also raises platform-terms questions we should not take on.
-- **Story images.** They lean on the user's own image model. Our options: user-supplied files only,
-  or an MCP flow where the user's agent produces the images and hands back paths. Either way nothing
-  is generated or downloaded by the engine.
-- **Shake.** The brief bans random shake. F8 proposes designer-authored, fixed hit curves keyed to a
-  word; confirm that is within the rule.
-- **Film cadence.** Retro-type 16 fps cadence is a frame hold inside a source-rate output; confirm
-  it does not conflict with "source frame rate kept".
+The lead accepted the recommendations below. They apply to Phase 2 work from now on; the brief (the
+Claude Doc of record) still uses the OrionEdits names until it is re-pulled with the rename.
+
+- **Names.** We ship under our own names (section 3). The OrionEdits names stay only as parity
+  codenames in research and review notes. S1 "Billboard v0" lands as `styles/monolith/`; the Phase 1
+  gate counts a Monolith short as "the Billboard short".
+- **Clone from URLs.** Clone stays local files only (`URL_NOT_SUPPORTED`). Our docs tell the user to
+  save the reels themselves and pass the file paths. Nothing is downloaded and nobody signs in to a
+  platform for the user.
+- **Story images.** The user supplies the images, or their own agent makes them and hands back file
+  paths. The engine never generates or downloads images.
+- **Shake.** A designer-authored, fixed hit curve keyed to a word is allowed (F8): the same plan
+  always renders the same frames. Random or procedural noise shake stays banned.
+- **Film cadence.** A cadence effect (for example a 16 fps frame hold) is allowed as a style effect
+  (F1). The output keeps the source frame rate, and the golden checks still assert it.
