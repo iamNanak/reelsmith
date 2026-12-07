@@ -37,6 +37,14 @@ describe('golden report', () => {
     );
   });
 
+  it('lists before/after stills under the table', () => {
+    const withStills = { ...passing, stills: ['talking-head-01/compare/cue.jpg'] };
+
+    expect(formatReportMarkdown([withStills])).toContain(
+      '## Stills (expected | new)\n\n![talking-head-01 cue](talking-head-01/compare/cue.jpg)\n',
+    );
+  });
+
   it('writes report.json and report.md', () => {
     const dir = mkdtempSync(join(tmpdir(), 'golden-report-'));
 

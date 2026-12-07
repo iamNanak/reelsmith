@@ -1,5 +1,4 @@
 // Golden report: report.json for tools and report.md for the PR description.
-// Stub for task 7: the table only; before/after stills come with the runner.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CheckResult } from './checks/check-result.js';
@@ -7,6 +6,8 @@ import type { CheckResult } from './checks/check-result.js';
 export interface ClipReport {
   readonly clip: string;
   readonly checks: readonly CheckResult[];
+  /** Before/after stills, relative to the report folder. */
+  readonly stills?: readonly string[];
 }
 
 /** Fails when any check failed; skipped checks do not fail the run. */
@@ -17,6 +18,20 @@ export function overallStatus(clips: readonly ClipReport[]): 'pass' | 'fail' {
 
 function cell(text: string): string {
   return text.replaceAll('|', '\\|').replaceAll('\n', ' ');
+}
+
+function stillsSection(clips: readonly ClipReport[]): string[] {
+  const images = clips.flatMap((clip) =>
+    (clip.stills ?? []).map((path) => {
+      const name =
+        path
+          .split('/')
+          .at(-1)
+          ?.replace(/\.jpg$/, '') ?? path;
+      return `![${clip.clip} ${name}](${path})`;
+    }),
+  );
+  return images.length === 0 ? [] : ['## Stills (expected | new)', '', ...images, ''];
 }
 
 export function formatReportMarkdown(clips: readonly ClipReport[]): string {
@@ -32,6 +47,7 @@ export function formatReportMarkdown(clips: readonly ClipReport[]): string {
     '| --- | --- | --- | --- |',
     ...rows,
     '',
+    ...stillsSection(clips),
   ].join('\n');
 }
 

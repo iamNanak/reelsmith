@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSsim, parseSsimStats, ssimArgs } from './ssim.js';
+import { checkFrameCounts, checkSsim, frameCountArgs, parseSsimStats, ssimArgs } from './ssim.js';
 
 const stats = [
   'n:1 Y:0.991212 U:0.994866 V:0.994553 All:0.992337 (21.159876)',
@@ -75,6 +75,32 @@ describe('ssimArgs', () => {
     expect(ssimArgs({ actual: '/a.mp4', expected: '/e.mp4' })).toEqual([
       ...['-hide_banner', '-nostats', '-i', '/a.mp4', '-i', '/e.mp4'],
       ...['-lavfi', '[0:v][1:v]ssim=stats_file=-', '-f', 'null', '-'],
+    ]);
+  });
+});
+
+describe('checkFrameCounts', () => {
+  it('fails SSIM with both counts when the reels have different frame counts', () => {
+    const result = checkFrameCounts({ actual: 2190, expected: 2202 });
+
+    expect(result).toMatchObject({
+      name: 'ssim',
+      status: 'fail',
+      detail: 'the new reel has 2190 frames, the expected reel has 2202',
+      metrics: { frames: 2190, expectedFrames: 2202 },
+    });
+  });
+
+  it('gives nothing when the counts match, so SSIM runs', () => {
+    expect(checkFrameCounts({ actual: 2202, expected: 2202 })).toBeUndefined();
+  });
+});
+
+describe('frameCountArgs', () => {
+  it('counts video packets without decoding', () => {
+    expect(frameCountArgs('/a.mp4')).toEqual([
+      ...['-v', 'error', '-select_streams', 'v:0', '-count_packets'],
+      ...['-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', '/a.mp4'],
     ]);
   });
 });
