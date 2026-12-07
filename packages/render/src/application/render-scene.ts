@@ -2,6 +2,7 @@ import {
   canvasSize,
   engineError,
   err,
+  FaceTrackSchema,
   ok,
   type Analysis,
   type Canvas,
@@ -11,7 +12,9 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { captionLookFor, type CaptionDesign, type CaptionLook } from '../domain/caption-paint.js';
+import { faceSpan, keepCaptionsOffFace, type FaceSpan } from '../domain/caption-placement.js';
 import { frameLayout, type FrameLayout } from '../domain/frame-layout.js';
+import type { Size } from '../domain/geometry.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
@@ -62,6 +65,28 @@ export function chooseCanvas(req: SceneRequest): Result<Canvas, EngineError> {
   );
 }
 
+/**
+ * Where the face sits on this canvas, to keep captions off it. Only off 9:16, whose output stays
+ * as in Phase 1 (a portrait clip is shown whole there, so its face sits above the captions).
+ * Without a readable face track it is unknown and the captions keep the style's place, the
+ * bottom of the canvas safe box, as on 9:16; the camera pass reports a missing track.
+ */
+async function captionFace(
+  deps: SceneDeps,
+  req: SceneRequest & { readonly canvas: Canvas },
+  frame: Size,
+): Promise<FaceSpan | undefined> {
+  if (req.canvas === '9:16' || req.faceTrackPath === undefined) return undefined;
+  const raw = await deps.faceTracks.read(req.faceTrackPath);
+  const track = raw.ok ? FaceTrackSchema.safeParse(raw.value) : undefined;
+  if (track?.success !== true) return undefined;
+  const boxes = track.data.samples.flatMap((sample) =>
+    sample.box === undefined ? [] : [sample.box],
+  );
+  const { width, height } = req.analysis.media;
+  return faceSpan(boxes, { source: { width, height }, frame });
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -79,10 +104,11 @@ export async function setUpScene(
   });
   const visuals = setUpVisuals(req.plan, prepared.timeline, deps.visualFrames);
   const frames = deps.visualFrames;
+  const face = await captionFace(deps, req, size);
   return {
     canvas: req.canvas,
     layout,
-    look: captionLookFor(layout, deps.captionDesign),
+    look: keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face),
     camera: camera.rig,
     visuals:
       frames === undefined || visuals.visuals.length === 0

@@ -1,6 +1,8 @@
 import { canvasSize, CanvasSchema, ok, type Canvas, type EditPlan } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
+import type { Rect } from '../src/domain/geometry.js';
 import type { VisualFrameRequest } from '../src/ports/visual-frames.port.js';
+import { createFakePainter } from './fakes/fake-painter.js';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
 import { fakeHarness, fixtureAnalysis, fixturePlan, job } from './render-harness.js';
 
@@ -151,5 +153,52 @@ describe('render with data visuals', () => {
       [100 / 3, size, { startMs: 400, endMs: 1050 }],
     ]);
     expect(harness.surfaces[0]?.calls.filter((call) => call === 'layer').length).toBeGreaterThan(1);
+  });
+});
+
+describe('captions and the face on 16:9', () => {
+  /** The fixture clip is 1080×1920: on 16:9 it is cover-fitted and its middle band shown. */
+  const face = { version: 1, samples: [{ atMs: 0, box: { x: 0.35, y: 0.45, w: 0.3, h: 0.2 } }] };
+
+  async function captionBoxes(canvas: Canvas, faceTrackPath?: string): Promise<Rect[]> {
+    const boxes: Rect[] = [];
+    const harness = fakeHarness({
+      faceTracks: { read: () => Promise.resolve(ok(face)) },
+      createPainter: ({ size }) => {
+        const painter = createFakePainter(size);
+        return Promise.resolve({
+          ...painter,
+          paintCaption: (paint) => {
+            boxes.push(paint.box);
+            return painter.paintCaption(paint);
+          },
+        });
+      },
+    });
+    const result = await job(harness)({
+      plan: on(canvas),
+      analysis: fixtureAnalysis,
+      ...(faceTrackPath === undefined ? {} : { faceTrackPath }),
+      source: syntheticSource({ frameCount: 21, size: canvasSize(canvas) }),
+      sink: recordingSink(),
+    });
+    expect(result.ok).toBe(true);
+    return boxes;
+  }
+
+  it('moves the captions above a face that covers the caption band', async () => {
+    // Face rows 0.45–0.65 of the clip land on frame rows 370–1053; captions sit at 702–832.
+    const plain = await captionBoxes('16:9');
+    const moved = await captionBoxes('16:9', '/work/a1/face-track.json');
+    const bottom = (box: Rect | undefined) => (box === undefined ? NaN : box.y + box.height);
+    expect(plain.length).toBeGreaterThan(0);
+    expect(bottom(moved[0])).toBeLessThanOrEqual(370);
+    expect(bottom(plain[0])).toBeGreaterThan(370);
+  });
+
+  it('keeps 9:16 captions where the style puts them, face track or not', async () => {
+    expect(await captionBoxes('9:16', '/work/a1/face-track.json')).toEqual(
+      await captionBoxes('9:16'),
+    );
   });
 });
