@@ -18,6 +18,7 @@
     "golden:build": "turbo run build --filter=@reelsmith/mcp... --output-logs=errors-only && tsc -p tests/golden/runner/tsconfig.build.json",
     "golden:run": "pnpm golden:build && node tests/golden/runner/dist/golden/runner/run.js",
     "golden:approve": "tsc -p tests/golden/runner/tsconfig.build.json && node tests/golden/runner/dist/golden/runner/approve.js",
+    "golden:sync": "tsc -p tests/golden/runner/tsconfig.build.json && node tests/golden/runner/dist/golden/runner/sync.js",
     "test:integration": "vitest run --project integration --passWithNoTests",
     "mcp:smoke": "turbo run build --filter=@reelsmith/mcp... --output-logs=errors-only && tsc -p tests/smoke/tsconfig.build.json && node tests/smoke/dist/smoke/mcp-smoke.js",
     "lint": "eslint .",
