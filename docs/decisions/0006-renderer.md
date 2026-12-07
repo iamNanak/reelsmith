@@ -1,4 +1,4 @@
-# 0002: Renderer engine (spike D3)
+# 0006: Renderer engine (spike D3)
 
 - Status: proposed (the lead decides after review)
 - Date: 2026-12-07
