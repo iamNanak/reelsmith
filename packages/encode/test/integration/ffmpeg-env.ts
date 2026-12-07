@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { createNodeProcessRunner } from '../../src/adapters/node-process-runner.adapter.js';
+import { createNodeProcessRunner } from '@reelsmith/platform';
 import type { ToolDeps } from '../../src/application/run-tool.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 
@@ -41,6 +41,16 @@ export function ffmpegSync(args: readonly string[]): string {
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
   });
+}
+
+/** Runs ffmpeg synchronously and returns its raw stdout (e.g. decoded pixels). */
+export function ffmpegBytes(args: readonly string[]): Uint8Array {
+  if (ffmpegPath === undefined) throw new Error('ffmpeg missing');
+  const out = execFileSync(ffmpegPath, ['-hide_banner', '-nostdin', '-v', 'error', ...args], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return new Uint8Array(out);
 }
 
 /** Runs ffmpeg and returns stderr, where analysis filters (ebur128) print results. */

@@ -6,6 +6,11 @@ import {
   type SourceReelRequest,
   type SourceReelResult,
 } from './application/encode-source-reel.js';
+import {
+  grabFrames,
+  type GrabbedFrame,
+  type GrabFramesRequest,
+} from './application/grab-frames.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
   openSourceFrames,
@@ -29,6 +34,8 @@ export interface Encode {
   openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
   /** Clip + cuts → finished reel without a render pass (also the fallback path). */
   encodeSourceReel(req: SourceReelRequest): Promise<Result<SourceReelResult, EngineError>>;
+  /** Up to 8 JPEG stills (≤ 400 KB each) of a clip or reel, in request order. */
+  grabFrames(req: GrabFramesRequest): Promise<Result<GrabbedFrame[], EngineError>>;
 }
 
 /**
@@ -42,5 +49,6 @@ export function createEncode(deps: EncodeDeps): Encode {
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),
     openReelEncoder: (req) => openReelEncoder(reelDeps, req),
     encodeSourceReel: (req) => encodeSourceReel(reelDeps, req),
+    grabFrames: (req) => grabFrames(reelDeps, req),
   };
 }

@@ -7,11 +7,13 @@ export type {
   RgbaFrame,
   SourceFramesRequest,
 } from './application/open-source-frames.js';
+export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
 export type { FrameSink } from './application/reel-sink.js';
 export { EncodeFailure } from './application/frame-stream.js';
 export type { ToolchainInfo } from './domain/toolchain.js';
 export type { HdrStrategy, ColourWarning } from './domain/colour-steps.js';
+export type { SourceWarning, SourceWarningCode } from './domain/source-warnings.js';
 export type { ReelMusic } from './domain/reel-audio.js';
 export type {
   Command,
@@ -22,6 +24,5 @@ export type {
   RunOptions,
 } from './ports/process-runner.port.js';
 export type { OutputFs } from './ports/output-fs.port.js';
-// TEMPORARY until @reelsmith/platform lands; the lead swaps these for platform's adapters.
-export { createNodeProcessRunner } from './adapters/node-process-runner.adapter.js';
+/** OutputFs on platform's WorkFs (+ rename) for the mcp container. Runner: platform's. */
 export { createNodeOutputFs } from './adapters/node-output-fs.adapter.js';

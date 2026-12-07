@@ -1,10 +1,10 @@
 import type { Result } from '@reelsmith/schema';
 
 /*
- * Process port, copied verbatim from docs/decisions/0003-package-apis.md (`@reelsmith/platform`).
- * encode must not import platform while it is being built in parallel; platform's
- * createNodeProcessRunner() satisfies this interface structurally and the mcp container
- * passes it in.
+ * encode's process port: the subset of `@reelsmith/platform`'s ProcessRunner that encode uses
+ * (0003). The application layer depends on this port only; platform's
+ * createNodeProcessRunner() satisfies it structurally (the integration tests pass it in, so
+ * `tsc` fails if the shapes drift) and the mcp container wires it.
  */
 
 export interface Command {

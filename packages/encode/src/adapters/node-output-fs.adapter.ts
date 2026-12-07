@@ -1,17 +1,16 @@
-import { rename, rm, statfs } from 'node:fs/promises';
+import { rename } from 'node:fs/promises';
+import { createNodeWorkFs, type WorkFs } from '@reelsmith/platform';
 import type { OutputFs } from '../ports/output-fs.port.js';
 
 /**
- * TEMPORARY: node OutputFs for integration tests until @reelsmith/platform's WorkFs gains
- * `rename`. The lead swaps in platform's adapter in the mcp container and deletes this.
+ * encode's OutputFs on platform's WorkFs. WorkFs has `remove` and `freeBytes` but no
+ * `rename`, so the `.part` → final move is the one call made here directly (same directory,
+ * so it stays atomic). Drop it once WorkFs gains `rename` (contract request in the W3 report).
  */
-export function createNodeOutputFs(): OutputFs {
+export function createNodeOutputFs(work: WorkFs = createNodeWorkFs()): OutputFs {
   return {
     rename: (from, to) => rename(from, to),
-    remove: (path) => rm(path, { force: true }),
-    async freeBytes(dir) {
-      const stats = await statfs(dir);
-      return stats.bavail * stats.bsize;
-    },
+    remove: (path) => work.remove(path),
+    freeBytes: (dir) => work.freeBytes(dir),
   };
 }

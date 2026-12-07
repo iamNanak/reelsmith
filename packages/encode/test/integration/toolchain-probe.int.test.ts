@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFfprobeSourceProbe } from '../../src/adapters/ffprobe-source-probe.adapter.js';
-import { createNodeProcessRunner } from '../../src/adapters/node-process-runner.adapter.js';
+import { createNodeProcessRunner } from '@reelsmith/platform';
 import { checkToolchain } from '../../src/application/check-toolchain.js';
 import { ffmpegPresent, ffmpegSync, makeTempDir, toolDeps } from './ffmpeg-env.js';
 
@@ -30,6 +30,9 @@ describe.skipIf(!ffmpegPresent)('checkToolchain (real ffmpeg)', () => {
   });
 });
 
+/** A VP9 encode; on a busy machine (whole integration suite in parallel) it passes 10 s. */
+const FIXTURE_TIMEOUT_MS = 60_000;
+
 describe.skipIf(!ffmpegPresent)('ffprobe SourceProbe (real ffprobe)', () => {
   let temp: Awaited<ReturnType<typeof makeTempDir>>;
   let clip: string;
@@ -43,7 +46,7 @@ describe.skipIf(!ffmpegPresent)('ffprobe SourceProbe (real ffprobe)', () => {
       ...['-f', 'lavfi', '-i', 'sine=f=440:r=44100:d=2'],
       ...['-c:v', 'libvpx-vp9', '-b:v', '300k', '-c:a', 'libopus', '-shortest', clip],
     ]);
-  });
+  }, FIXTURE_TIMEOUT_MS);
 
   afterAll(async () => {
     await temp.cleanup();

@@ -30,7 +30,13 @@ const graphOf = (args: readonly string[]): string =>
 
 describe('sourceFramesCommand', () => {
   it('writes raw 1080×1920 RGBA of the kept frames to stdout', () => {
-    const args = sourceFramesCommand({ sourcePath: '/c.webm', video, plan, rate: ntsc });
+    const { args, warnings } = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+    });
+    expect(warnings).toEqual([]);
     expect(args.slice(-5)).toEqual(['-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
     expect(args).toContain('-an');
     expect(graphOf(args)).toMatch(/crop=w=1080:h=1920.*format=rgba\[video0\]$/);
@@ -38,21 +44,41 @@ describe('sourceFramesCommand', () => {
   });
 
   it('cuts and fits the mask exactly like the video, then merges it into alpha', () => {
-    const args = sourceFramesCommand({
+    const { args } = sourceFramesCommand({
       sourcePath: '/c.webm',
       video,
       plan,
       rate: ntsc,
-      maskPath: '/w/person-mask.mkv',
+      mask: { path: '/w/person-mask.mkv', padFrames: 0 },
     });
     expect(args).toEqual(expect.arrayContaining(['-i', '/w/person-mask.mkv']));
     const graph = graphOf(args);
     const select = 'select=between(n\\,0\\,59)';
     expect(graph.split(select)).toHaveLength(3); // same select in both chains
-    expect(graph).toContain('[1:v:0]fps=fps=30000/1001');
+    expect(graph).toContain('[1:v:0]format=gray,fps=fps=30000/1001');
+    expect(graph).not.toContain('tpad');
     expect(graph).toContain('scale=w=1280:h=720,scale=w=3414:h=1920');
     expect(graph).toMatch(/\[video0\]\[mask1\]alphamerge\[frames2\]$/);
     expect(args).toContain('[frames2]');
+  });
+
+  it('pads a short mask with opaque frames before the frame grid', () => {
+    const { args } = sourceFramesCommand({
+      sourcePath: '/c.webm',
+      video,
+      plan,
+      rate: ntsc,
+      mask: { path: '/w/person-mask.mkv', padFrames: 12 },
+    });
+    expect(graphOf(args)).toContain(
+      '[1:v:0]format=gray,tpad=stop_mode=add:stop=12:color=white,fps=fps=30000/1001',
+    );
+  });
+
+  it('passes the HDR warning on', () => {
+    const hdr: VideoFacts = { ...video, colorTransfer: 'arib-std-b67', bitDepth: 10 };
+    const command = sourceFramesCommand({ sourcePath: '/c.mov', video: hdr, plan, rate: ntsc });
+    expect(command.warnings).toEqual(['HDR_APPROXIMATE']);
   });
 });
 
