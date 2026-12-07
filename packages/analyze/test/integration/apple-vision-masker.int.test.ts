@@ -144,6 +144,24 @@ describe.skipIf(bin.ffmpeg === undefined || bin.ffprobe === undefined)(
       expect(result).toEqual({ ok: true, value: 'ready' });
     });
 
+    it('accepts a mask for a clip whose audio runs a second past the last video frame', async () => {
+      const longAudio = makeClip({
+        ffmpeg,
+        path: join(dir, 'long-audio.mp4'),
+        seconds: 2,
+        size: '320x240',
+        withAudio: true,
+        audioSeconds: 3,
+      });
+      const longMedia = await probeMedia(longAudio);
+      expect(longMedia.durationMs).toBeGreaterThan(2900);
+      const helper = writeFakeHelper(dir, 'ok');
+      const outDir = join(dir, 'long-audio-out');
+      const result = await maskerWith(helper).mask({ input: longAudio, outDir, media: longMedia });
+      expect(result).toEqual({ ok: true, value: 'ready' });
+      expect(probeFrames(join(outDir, 'person-mask.mkv'))).toBe(60);
+    });
+
     it('reports unavailable without running anything off macOS', async () => {
       const masker = createAppleVisionMasker({
         runner,
@@ -179,4 +197,12 @@ function meanAbsDiff(a: Buffer, b: Buffer): number {
   let total = 0;
   for (let i = 0; i < a.length; i += 1) total += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
   return total / a.length;
+}
+
+function probeFrames(path: string): number {
+  const out = execFileSync(ffprobe, [
+    ...['-v', 'error', '-count_frames', '-select_streams', 'v:0'],
+    ...['-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', path],
+  ]);
+  return Number(out.toString().trim());
 }

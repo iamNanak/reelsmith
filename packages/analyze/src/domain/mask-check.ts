@@ -48,3 +48,21 @@ export function checkMask({
   }
   return ok(undefined);
 }
+
+/**
+ * Frames the helper masked, from its last stderr line (`{"event":"progress","done":true,
+ * "frames":N}`). That is the video stream's own frame count on the grid, which can be lower
+ * than durationMs suggests when the audio runs past the last video frame.
+ */
+export function helperFramesDone(line: string): number | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { event, done, frames } = value as Record<string, unknown>;
+  const finished = event === 'progress' && done === true;
+  return finished && typeof frames === 'number' && Number.isInteger(frames) ? frames : undefined;
+}

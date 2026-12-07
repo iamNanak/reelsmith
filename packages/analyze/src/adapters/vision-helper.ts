@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path';
 import { findBinary } from '@reelsmith/platform';
 
-export const VISION_HELPER_NAME = 'reelsmith-vision';
+const VISION_HELPER_NAME = 'reelsmith-vision';
 
 /** packages/analyze/{src,dist}/adapters → repo root. */
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..');

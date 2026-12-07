@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkMask, parseMaskFacts } from './mask-check.js';
+import { checkMask, helperFramesDone, parseMaskFacts } from './mask-check.js';
 
 const size = { width: 540, height: 960 };
 
@@ -35,5 +35,22 @@ describe('checkMask', () => {
     });
     expect(!wrong.ok && wrong.error.message).toContain('960x540');
     expect(checkMask({ facts: undefined, expectedFrames: 900, size }).ok).toBe(false);
+  });
+});
+
+describe('helperFramesDone', () => {
+  it('reads the frame count from the final progress event', () => {
+    expect(helperFramesDone('{"done":true,"event":"progress","fps":41.2,"frames":1719}')).toBe(
+      1719,
+    );
+  });
+
+  it.each([
+    '{"done":false,"event":"progress","frames":40}',
+    '{"event":"start","inSize":"4x4"}',
+    '{"event":"progress","done":true}',
+    'not json',
+  ])('ignores %s', (line) => {
+    expect(helperFramesDone(line)).toBeUndefined();
   });
 });

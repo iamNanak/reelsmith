@@ -9,6 +9,7 @@ const PASSING_HELPER = `#!/usr/bin/env node
 const size = process.argv[process.argv.indexOf('--in-size') + 1].split('x').map(Number);
 const frameBytes = size[0] * size[1] * 4;
 let pending = Buffer.alloc(0);
+let frames = 0;
 process.stderr.write(JSON.stringify({ event: 'start' }) + '\\n');
 process.stdin.on('data', (chunk) => {
   pending = Buffer.concat([pending, chunk]);
@@ -18,9 +19,12 @@ process.stdin.on('data', (chunk) => {
     for (let i = 0; i < out.length; i += 1) out[i] = frame[i * 4 + 1];
     process.stdout.write(out);
     pending = pending.subarray(frameBytes);
+    frames += 1;
   }
 });
-process.stdin.on('end', () => process.stderr.write('{"event":"progress","done":true}\\n'));
+process.stdin.on('end', () => {
+  process.stderr.write(JSON.stringify({ event: 'progress', done: true, frames }) + '\\n');
+});
 `;
 
 /** A helper that holds still until it is killed, so a test can abort mid-mask. */
@@ -34,7 +38,7 @@ function failingHelper(exitCode: number, code: string): string {
   return `#!/bin/sh\necho '${line}' >&2\nexit ${String(exitCode)}\n`;
 }
 
-export const FAKE_HELPERS = {
+const FAKE_HELPERS = {
   ok: PASSING_HELPER,
   io: failingHelper(1, 'IO_ERROR'),
   oldMacos: failingHelper(3, 'UNSUPPORTED_OS'),
@@ -63,6 +67,8 @@ export interface SyntheticClip {
   /** Counter-clockwise display rotation stored in the container (ffmpeg -display_rotation). */
   readonly rotation?: number;
   readonly withAudio?: boolean;
+  /** Audio length when it differs from the video (audio running past the last frame). */
+  readonly audioSeconds?: number;
   readonly videoless?: boolean;
 }
 
@@ -74,7 +80,12 @@ export function makeClip(clip: SyntheticClip): string {
     : ['-f', 'lavfi', '-i', `testsrc2=size=${clip.size}:rate=30:duration=${time}`];
   const audio =
     clip.withAudio === true || clip.videoless === true
-      ? ['-f', 'lavfi', '-i', `sine=frequency=440:duration=${time}`]
+      ? [
+          '-f',
+          'lavfi',
+          '-i',
+          `sine=frequency=440:duration=${String(clip.audioSeconds ?? clip.seconds)}`,
+        ]
       : [];
   const raw = clip.rotation === undefined ? clip.path : `${clip.path}.raw.mp4`;
   run(clip.ffmpeg, ['-v', 'error', '-y', ...inputs, ...audio, '-pix_fmt', 'yuv420p', raw]);

@@ -9,7 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { classifyHelperFailure } from '../domain/helper-failure.js';
-import { checkMask, parseMaskFacts } from '../domain/mask-check.js';
+import { checkMask, helperFramesDone, parseMaskFacts } from '../domain/mask-check.js';
 import { countFramesArgs, MASK_FILE, maskArgs } from '../domain/mask-commands.js';
 import {
   expectedMaskFrames,
@@ -91,7 +91,11 @@ async function writeMask(job: MaskJob & { output: string }): Promise<Result<void
   const { deps, req, size, output, frameRate } = job;
   const frames = expectedMaskFrames({ durationMs: req.media.durationMs, frameRate });
   const args = maskArgs({ input: req.input, output, frameRate, size, frames });
+  let masked: number | undefined;
   const outcome = await runMaskPipeline({
+    onHelperLine: (line) => {
+      masked = helperFramesDone(line) ?? masked;
+    },
     runner: deps.runner,
     decode: { file: deps.ffmpeg, args: args.decode },
     segment: { file: deps.helper, args: args.segment },
@@ -100,7 +104,7 @@ async function writeMask(job: MaskJob & { output: string }): Promise<Result<void
   });
   const failure = pipelineFailure(outcome, deps.helper);
   if (failure !== undefined) return err(failure);
-  return verifyMask(job);
+  return verifyMask({ ...job, expectedFrames: Math.min(masked ?? frames, frames) });
 }
 
 /** The most telling failure: cancel, then the helper, then decode, then encode. */
@@ -123,9 +127,14 @@ function pipelineFailure(outcome: PipelineOutcome, helper: string): EngineError 
   return anyFailed ? engineError('MASK_FAILED', 'The person-mask pipeline stopped.') : undefined;
 }
 
-/** Decodes the written mask and checks its size and frame count against the clip grid. */
-async function verifyMask(job: MaskJob & { output: string }): Promise<Result<void, EngineError>> {
-  const { deps, req, size, output, frameRate } = job;
+/**
+ * Decodes the written mask and checks its size and frame count: one mask per video frame on the
+ * grid (what the helper reports it masked, capped at the durationMs grid count), ±1.
+ */
+async function verifyMask(
+  job: MaskJob & { output: string; expectedFrames: number },
+): Promise<Result<void, EngineError>> {
+  const { deps, req, size, output, expectedFrames } = job;
   const run = await deps.runner.run(
     { file: deps.ffprobe, args: countFramesArgs(output) },
     req.signal ? { signal: req.signal } : {},
@@ -143,7 +152,7 @@ async function verifyMask(job: MaskJob & { output: string }): Promise<Result<voi
   const facts = parseMaskFacts(parseJson(new TextDecoder().decode(run.value.stdout)));
   return checkMask({
     facts,
-    expectedFrames: expectedMaskFrames({ durationMs: req.media.durationMs, frameRate }),
+    expectedFrames,
     size,
   });
 }

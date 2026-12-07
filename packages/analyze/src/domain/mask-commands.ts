@@ -3,7 +3,7 @@ import type { MaskSize } from './mask-geometry.js';
 
 export const MASK_FILE = 'person-mask.mkv';
 /** Decision D1 (0005): the only level that is both fast enough and clean. */
-export const MASK_QUALITY = 'balanced';
+const MASK_QUALITY = 'balanced';
 
 export interface MaskCommandInput {
   readonly input: string;
