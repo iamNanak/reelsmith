@@ -1,0 +1,102 @@
+import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import type { Size } from '../domain/geometry.js';
+import type { RgbaFrame } from '../ports/frame.port.js';
+import type { RgbaRegion, Surface } from '../ports/surface.port.js';
+
+/**
+ * The compositor, on @napi-rs/canvas (native Skia). It blends fast where CanvasKit is slow
+ * (0006 point 2). putImageData stores premultiplied pixels, so the background forces alpha to
+ * 255 first or the colour under a transparent mask pixel would be lost (0006 point 3).
+ */
+
+/** Uploaded layers kept for reuse while the caller passes the same region object again. */
+const LAYER_CACHE = 4;
+
+interface CachedLayer {
+  readonly region: RgbaRegion;
+  readonly canvas: Canvas;
+}
+
+function clamped(bytes: Uint8Array): Uint8ClampedArray {
+  return new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+function checkFrame(frame: RgbaFrame, size: Size): void {
+  const expected = size.width * size.height * 4;
+  if (
+    frame.width !== size.width ||
+    frame.height !== size.height ||
+    frame.data.length !== expected
+  ) {
+    throw new Error(
+      `frame is ${String(frame.width)}×${String(frame.height)} (${String(frame.data.length)} bytes), expected ${String(size.width)}×${String(size.height)}`,
+    );
+  }
+}
+
+function checkRegion(region: RgbaRegion, size: Size): void {
+  const { x, y, width, height } = region.box;
+  const inside = x >= 0 && y >= 0 && x + width <= size.width && y + height <= size.height;
+  if (!inside || width <= 0 || height <= 0 || region.data.length !== width * height * 4) {
+    throw new Error(`layer region ${JSON.stringify(region.box)} does not fit the surface`);
+  }
+}
+
+function createLayerCache() {
+  let entries: CachedLayer[] = [];
+  return (region: RgbaRegion): Canvas => {
+    const hit = entries.find((entry) => entry.region === region);
+    if (hit !== undefined) return hit.canvas;
+    const { width, height } = region.box;
+    const canvas = createCanvas(width, height);
+    const image = new ImageData(clamped(region.data), width, height);
+    canvas.getContext('2d').putImageData(image, 0, 0);
+    entries = [{ region, canvas }, ...entries].slice(0, LAYER_CACHE);
+    return canvas;
+  };
+}
+
+function opaqueCopy(frame: RgbaFrame, scratch: Uint8ClampedArray): ImageData {
+  scratch.set(frame.data);
+  for (let i = 3; i < scratch.length; i += 4) scratch[i] = 255;
+  return new ImageData(scratch, frame.width, frame.height);
+}
+
+function drawMaskedWith(ctx: SKRSContext2D, speaker: Canvas, frame: RgbaFrame): void {
+  // The frame's alpha is the person mask: the upload keeps only the person, then it is
+  // blended source-over onto the background and cue.
+  speaker.getContext('2d').putImageData(new ImageData(clamped(frame.data), frame.width), 0, 0);
+  ctx.drawImage(speaker, 0, 0);
+}
+
+export function createNapiSurface(size: Size): Surface {
+  const canvas = createCanvas(size.width, size.height);
+  const ctx = canvas.getContext('2d');
+  const speaker = createCanvas(size.width, size.height);
+  const opaque = new Uint8ClampedArray(size.width * size.height * 4);
+  const layerCanvas = createLayerCache();
+  return {
+    width: size.width,
+    height: size.height,
+    clear() {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, size.width, size.height);
+    },
+    drawFrame(frame) {
+      checkFrame(frame, size);
+      ctx.putImageData(opaqueCopy(frame, opaque), 0, 0);
+    },
+    drawMasked(frame) {
+      checkFrame(frame, size);
+      drawMaskedWith(ctx, speaker, frame);
+    },
+    drawLayer(layer) {
+      checkRegion(layer, size);
+      ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);
+    },
+    readInto(target) {
+      if (target.length !== size.width * size.height * 4) throw new Error('target size mismatch');
+      target.set(ctx.getImageData(0, 0, size.width, size.height).data);
+    },
+  };
+}

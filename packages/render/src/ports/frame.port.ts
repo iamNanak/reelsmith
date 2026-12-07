@@ -1,0 +1,25 @@
+import type { EngineError, FrameRate, Result } from '@reelsmith/schema';
+
+/**
+ * The frame ports from decision 0003. encode exports the same shapes without importing render;
+ * the mcp container passes encode's objects here, so `tsc` fails if the two drift apart.
+ */
+export interface RgbaFrame {
+  readonly width: number;
+  readonly height: number;
+  /** Unpremultiplied RGBA, row by row. Alpha is the person mask (255 without one). */
+  readonly data: Uint8Array;
+}
+
+export interface FrameSource {
+  readonly frameRate: FrameRate;
+  readonly frameCount: number;
+  frames(): AsyncIterable<RgbaFrame>;
+}
+
+export interface FrameSink {
+  /** Resolves when accepted (backpressure). The sink may keep `frame`; never reuse it. */
+  write(frame: Uint8Array): Promise<void>;
+  close(): Promise<Result<{ outputPath: string }, EngineError>>;
+  abort(): Promise<void>;
+}

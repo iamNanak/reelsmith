@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { Size } from '../../src/domain/geometry.js';
+import type { RgbaFrame } from '../../src/ports/frame.port.js';
+import type { RgbaRegion, Surface } from '../../src/ports/surface.port.js';
+
+const SIZE: Size = { width: 16, height: 8 };
+/** Premultiplied storage may round one step differently from exact maths. */
+const TOLERANCE = 2;
+
+function frame(rgba: readonly [number, number, number, number]): RgbaFrame {
+  const data = new Uint8Array(SIZE.width * SIZE.height * 4);
+  for (let i = 0; i < data.length; i += 4) data.set(rgba, i);
+  return { width: SIZE.width, height: SIZE.height, data };
+}
+
+function region(box: RgbaRegion['box'], rgba: readonly number[]): RgbaRegion {
+  const data = new Uint8Array(box.width * box.height * 4);
+  for (let i = 0; i < data.length; i += 4) data.set(rgba, i);
+  return { box, data };
+}
+
+function pixelAt(surface: Surface, x: number, y: number): number[] {
+  const out = new Uint8Array(SIZE.width * SIZE.height * 4);
+  surface.readInto(out);
+  const at = (y * SIZE.width + x) * 4;
+  return Array.from(out.subarray(at, at + 4));
+}
+
+function expectNear(actual: number[], expected: number[]): void {
+  actual.forEach((value, i) => {
+    expect(Math.abs(value - (expected[i] ?? 0))).toBeLessThanOrEqual(TOLERANCE);
+  });
+}
+
+function drawingCases(create: (size: Size) => Surface) {
+  it('clears to opaque black', () => {
+    const surface = create(SIZE);
+    surface.clear();
+    expect(pixelAt(surface, 3, 3)).toEqual([0, 0, 0, 255]);
+  });
+
+  it('draws the footage opaque, keeping colour under a transparent mask (0006 point 3)', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(frame([200, 100, 50, 0]));
+    expect(pixelAt(surface, 0, 0)).toEqual([200, 100, 50, 255]);
+  });
+
+  it('blends the masked speaker by its alpha', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(frame([0, 0, 200, 255]));
+    surface.drawMasked(frame([200, 0, 0, 0]));
+    expect(pixelAt(surface, 1, 1)).toEqual([0, 0, 200, 255]);
+    surface.drawMasked(frame([200, 0, 0, 128]));
+    expectNear(pixelAt(surface, 1, 1), [100, 0, 100, 255]);
+    surface.drawMasked(frame([10, 20, 30, 255]));
+    expect(pixelAt(surface, 1, 1)).toEqual([10, 20, 30, 255]);
+  });
+}
+
+function layerCases(create: (size: Size) => Surface) {
+  it('blends a layer only inside its box', () => {
+    const surface = create(SIZE);
+    surface.clear();
+    surface.drawLayer(region({ x: 4, y: 2, width: 3, height: 2 }, [255, 255, 255, 255]));
+    expect(pixelAt(surface, 4, 2)).toEqual([255, 255, 255, 255]);
+    expect(pixelAt(surface, 6, 3)).toEqual([255, 255, 255, 255]);
+    expect(pixelAt(surface, 7, 3)).toEqual([0, 0, 0, 255]);
+    expect(pixelAt(surface, 4, 4)).toEqual([0, 0, 0, 255]);
+  });
+
+  it('redraws a reused region object, and a new region with the same box, correctly', () => {
+    const surface = create(SIZE);
+    const box = { x: 0, y: 0, width: 2, height: 2 };
+    const red = region(box, [255, 0, 0, 255]);
+    surface.clear();
+    surface.drawLayer(red);
+    surface.clear();
+    surface.drawLayer(red);
+    expect(pixelAt(surface, 1, 1)).toEqual([255, 0, 0, 255]);
+    surface.drawLayer(region(box, [0, 255, 0, 255]));
+    expect(pixelAt(surface, 1, 1)).toEqual([0, 255, 0, 255]);
+  });
+
+  it('throws on a frame or region of the wrong size (a bug)', () => {
+    const surface = create(SIZE);
+    const wrong = { width: 8, height: 8, data: new Uint8Array(8 * 8 * 4) };
+    expect(() => {
+      surface.drawFrame(wrong);
+    }).toThrow();
+    expect(() => {
+      surface.drawMasked(wrong);
+    }).toThrow();
+    expect(() => {
+      surface.drawLayer(region({ x: 15, y: 0, width: 2, height: 1 }, [0, 0, 0, 0]));
+    }).toThrow();
+  });
+}
+
+export function surfaceContract(name: string, create: (size: Size) => Surface) {
+  describe(`Surface contract: ${name}`, () => {
+    drawingCases(create);
+    layerCases(create);
+  });
+}

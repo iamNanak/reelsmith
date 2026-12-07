@@ -1,0 +1,112 @@
+import { engineError } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
+import { fakeHarness, fixtureAnalysis, fixturePlan, job } from './render-harness.js';
+
+const RATE = { num: 30, den: 1 };
+
+/** What encode's EncodeFailure looks like: an Error carrying an EngineError. */
+function encodeFailure(code: string): Error {
+  return Object.assign(new Error(`${code}: boom`), { error: engineError(code, 'ffmpeg died.') });
+}
+
+function render(options: Parameters<typeof syntheticSource>[0], sink = recordingSink()) {
+  return {
+    sink,
+    result: job(fakeHarness())({
+      plan: fixturePlan,
+      analysis: fixtureAnalysis,
+      source: syntheticSource({ rate: RATE, ...options }),
+      sink,
+    }),
+  };
+}
+
+describe('render loop failures', { timeout: 60_000 }, () => {
+  it('stops on abort mid-render: sink.abort(), then ABORTED', async () => {
+    const controller = new AbortController();
+    const sink = recordingSink({
+      onWrite: (index) => {
+        if (index === 2) controller.abort();
+      },
+    });
+    const result = await job(fakeHarness())({
+      plan: fixturePlan,
+      analysis: fixtureAnalysis,
+      source: syntheticSource({ frameCount: 10, rate: RATE }),
+      sink,
+      signal: controller.signal,
+    });
+    expect(result.ok ? undefined : result.error.code).toBe('ABORTED');
+    expect(sink.hashes).toHaveLength(3);
+    expect(sink.state).toEqual({ closed: false, aborted: true });
+  });
+
+  it('stops when sink.write rejects (encoder died) and passes its error on', async () => {
+    const { sink, result } = render(
+      { frameCount: 10 },
+      recordingSink({ failAt: { at: 3, cause: encodeFailure('ENCODE_FAILED') } }),
+    );
+    const done = await result;
+    expect(done.ok ? undefined : done.error).toEqual({
+      code: 'ENCODE_FAILED',
+      message: 'ffmpeg died.',
+    });
+    expect(sink.hashes).toHaveLength(3);
+    expect(sink.state).toEqual({ closed: false, aborted: true });
+  });
+
+  it('wraps a plain write rejection as ENCODE_FAILED', async () => {
+    const { result } = render(
+      { frameCount: 4 },
+      recordingSink({ failAt: { at: 0, cause: new Error('EPIPE') } }),
+    );
+    const done = await result;
+    expect(done.ok ? undefined : done.error.code).toBe('ENCODE_FAILED');
+  });
+
+  it('fails SOURCE_SHORT when the source ends more than one frame early', async () => {
+    const { sink, result } = render({ frameCount: 6, deliver: 4 });
+    const done = await result;
+    expect(done.ok ? undefined : done.error.code).toBe('SOURCE_SHORT');
+    expect(sink.state).toEqual({ closed: false, aborted: true });
+  });
+
+  it('repeats the last frame when the source ends exactly one frame early', async () => {
+    const { sink, result } = render({ frameCount: 4, deliver: 3 });
+    const done = await result;
+    expect(done.ok && done.value.frames).toBe(4);
+    expect(sink.hashes[3]).toBe(sink.hashes[2]);
+    expect(sink.state.closed).toBe(true);
+  });
+
+  it('ignores extra source frames beyond frameCount', async () => {
+    const { sink, result } = render({ frameCount: 3, deliver: 6 });
+    expect((await result).ok).toBe(true);
+    expect(sink.hashes).toHaveLength(3);
+  });
+
+  it('passes on an error the source throws mid-stream, and aborts the sink', async () => {
+    const { sink, result } = render({
+      frameCount: 5,
+      failAt: { at: 2, cause: encodeFailure('INPUT_CORRUPT') },
+    });
+    const done = await result;
+    expect(done.ok ? undefined : done.error.code).toBe('INPUT_CORRUPT');
+    expect(sink.state).toEqual({ closed: false, aborted: true });
+  });
+
+  it('throws on a frame of the wrong size (a bug), after aborting the sink', async () => {
+    const { sink, result } = render({ frameCount: 2, size: { width: 720, height: 1280 } });
+    await expect(result).rejects.toThrow(/720×1280/);
+    expect(sink.state).toEqual({ closed: false, aborted: true });
+  });
+
+  it('returns the close error without aborting a sink that is closing', async () => {
+    const failed = { ok: false as const, error: engineError('OUTPUT_INVALID', 'Bad MP4.') };
+    const { sink, result } = render({ frameCount: 2 }, recordingSink({ closeResult: failed }));
+    const done = await result;
+    expect(done.ok ? undefined : done.error.code).toBe('OUTPUT_INVALID');
+    expect(sink.state).toEqual({ closed: true, aborted: false });
+  });
+});
