@@ -55,7 +55,8 @@ render or encode (P1-F, P1-A1) rebase on them.
 | P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows` | worktree     | in progress | —          |
 | P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`   | merged Dec 7 | merged      | —          |
 | P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`   | worktree     | in progress | —          |
-| P2-11 | Visuals never overlap captions (render + viz)                                                   | agent `p2-layout`  | worktree     | in progress | —          |
+| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`  | worktree     | in progress | —          |
+| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe` | worktree     | in progress | —          |
 
 ## Phase 1 goal
 
@@ -176,6 +177,14 @@ them.
   over the captions (P2-11); `VISUAL_THEME_UNKNOWN` only at render; before-after images not
   passed to render; music library empty; face track not yet seen end to end on a real face; the
   real-engine integration tests still need macOS (`say`).
+- First real-footage run (Dec 7, MCP server, ONNX masks, billboard-fixture style):
+  talking-head-01 30 s trim took 63 s end to end for 9:16 + 16:9 (target < 3 min); face
+  track ready, punch-in lands on the face; −14.0 LUFS, −1.1 to −1.4 dBTP; SFX in the mix.
+  Found: audio shorter than video fails `OUTPUT_INVALID` (P2-12); landscape → 9:16 crops the
+  centre and can cut a face in half (P2-12); behind-speaker visuals hidden by the speaker
+  (P2-11). **For Nanak (captions):** `CAPTION_WORD_SPLIT` is a false positive on
+  talking-head-01 words 27–28 ("Midnight Samwanga?"), which never wrap mid-word; and on a
+  portrait source in 16:9 the captions sit over the speaker's mouth.
 
 ## Rules that keep `main` working
 
