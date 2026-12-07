@@ -24,7 +24,13 @@ const SERVER_RESTARTED: EngineError = engineError(
  * and the rest (read from the shared store). It also wakes anyone waiting on a job.
  */
 export class JobBook {
+  /** Working state of the jobs this process runs; events are applied to it. */
   private readonly owned = new Map<string, Job>();
+  /**
+   * The state of each owned job after its latest save attempt: what tools report. (A brand-new
+   * job not saved yet falls back to `owned`, so a second call for the same work finds it.)
+   */
+  private readonly published = new Map<string, Job>();
   private readonly waiters = new Set<() => void>();
   private saving: Promise<void> = Promise.resolve();
 
@@ -53,9 +59,13 @@ export class JobBook {
     return next.value;
   }
 
-  /** The job, wherever it lives; a foreign job whose server died is failed on sight. */
+  /**
+   * The job, wherever it lives; a foreign job whose server died is failed on sight. For an owned
+   * job this is the last SAVED state, so this server never reports a state that another server
+   * reading the store cannot see yet.
+   */
   async get(jobId: string): Promise<Job | undefined> {
-    const mine = this.owned.get(jobId);
+    const mine = this.published.get(jobId) ?? this.owned.get(jobId);
     if (mine !== undefined) {
       return mine;
     }
@@ -156,9 +166,16 @@ export class JobBook {
   /** Saves run one at a time, so a late progress save never overwrites the final state. */
   private persist(job: Job): Promise<void> {
     const write = this.saving.then(() => this.deps.store.save(job));
-    this.saving = write.catch((error: unknown) => {
-      this.deps.logger.error('could not save job', { jobId: job.id, error: String(error) });
-    });
+    this.saving = write
+      .catch((error: unknown) => {
+        this.deps.logger.error('could not save job', { jobId: job.id, error: String(error) });
+      })
+      // Published even when the save failed, so a job never looks stuck to its own server.
+      .then(() => {
+        if (this.owned.has(job.id)) {
+          this.published.set(job.id, job);
+        }
+      });
     return this.saving;
   }
 }
