@@ -37,7 +37,8 @@ export interface AnalyzeSettings {
 
 /** Defaults from spike D2 (docs/decisions/0004-whisper-timing.md). */
 export const DEFAULT_SETTINGS: AnalyzeSettings = {
-  pipelineVersion: 1,
+  // 2: person masks (Apple Vision) are written; v1 analyses always said 'unavailable'.
+  pipelineVersion: 2,
   whisperModels: (language) =>
     language === 'en'
       ? ['whisper-base.en', 'whisper-small', 'whisper-base']

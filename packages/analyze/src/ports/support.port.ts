@@ -2,13 +2,21 @@ import type { Analysis, EngineError, Result } from '@reelsmith/schema';
 
 type PersonMaskStatus = 'none' | 'ready' | 'unavailable';
 
-/** Writes the person mask video for a clip (Apple Vision helper). */
+export interface MaskRequest {
+  readonly input: string;
+  /** The mask is written to `<outDir>/person-mask.mkv`. */
+  readonly outDir: string;
+  /** Probed facts: display size, rotation, frame grid and duration. */
+  readonly media: Analysis['media'];
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * Writes the person mask video for a clip (Apple Vision helper). An error never fails the
+ * analysis: analyze reports it as a warning and records 'unavailable' (except ABORTED).
+ */
 export interface Masker {
-  mask(req: {
-    input: string;
-    outDir: string;
-    signal?: AbortSignal;
-  }): Promise<Result<PersonMaskStatus, EngineError>>;
+  mask(req: MaskRequest): Promise<Result<PersonMaskStatus, EngineError>>;
 }
 
 /** Keeps analyses so later tools can load them by id. */

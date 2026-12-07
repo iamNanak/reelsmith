@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFfmpegAudioExtractor } from '../../src/adapters/ffmpeg.adapter.js';
-import { createNodeProcessRunner } from '../../src/adapters/node-process.adapter.js';
+import { createNodeProcessRunner } from '@reelsmith/platform';
 import { createWhisperTranscriber, createWhisperVad } from '../../src/adapters/whisper.adapter.js';
 import { tokensToWords } from '../../src/domain/tokens-to-words.js';
 import { transcriberContract, vadContract } from '../contract/speech.contract.js';

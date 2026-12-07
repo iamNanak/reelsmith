@@ -8,7 +8,7 @@ import {
   type TimeRange,
 } from '@reelsmith/schema';
 import { union } from '../domain/gaps.js';
-import type { ProcessRunner } from '../ports/process.port.js';
+import type { ProcessRunner } from '@reelsmith/platform';
 import type {
   TranscribeRequest,
   Transcriber,

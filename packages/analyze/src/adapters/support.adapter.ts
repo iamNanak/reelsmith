@@ -3,8 +3,8 @@ import type { ModelStore } from '../ports/model-store.port.js';
 import type { AnalysisStore, Clock, Masker } from '../ports/support.port.js';
 
 /**
- * Person masks are not built yet (the Vision helper is another package), so every clip is
- * reported as 'unavailable' and render falls back to no masked effects.
+ * Reports every clip as 'unavailable' (render falls back to no masked effects). For fakes, and
+ * for `createNodeAnalyzeDeps({ masks: false })`.
  */
 export function createNoopMasker(): Masker {
   return { mask: () => Promise.resolve(ok('unavailable')) };

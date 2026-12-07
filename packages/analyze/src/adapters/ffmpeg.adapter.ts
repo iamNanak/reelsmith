@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { engineError, err, ok } from '@reelsmith/schema';
 import { parseProbe } from '../domain/probe.js';
 import type { AudioExtractor, MediaProbe, Still, StillExtractor } from '../ports/media.port.js';
-import type { ProcessRunner } from '../ports/process.port.js';
+import type { ProcessRunner } from '@reelsmith/platform';
 import { FFMPEG_INSTALL, isFile, toolError } from './tool-error.js';
 
 export interface FfmpegDeps {

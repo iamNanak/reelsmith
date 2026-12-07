@@ -96,9 +96,14 @@ describe('parseProbe on synthetic clips', () => {
 });
 
 describe('parseProbe failures', () => {
-  it('returns INPUT_CORRUPT for output without a video stream', () => {
+  it('returns CLIP_NO_VIDEO for an audio-only file', () => {
     const result = parseProbe({ streams: [{ codec_type: 'audio' }], format: { duration: '3.0' } });
     expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.code).toBe('CLIP_NO_VIDEO');
+  });
+
+  it('returns INPUT_CORRUPT for a video stream without a size', () => {
+    const result = parseProbe({ streams: [{ codec_type: 'video' }], format: { duration: '3.0' } });
     expect(!result.ok && result.error.code).toBe('INPUT_CORRUPT');
   });
 
@@ -115,7 +120,7 @@ describe('parseProbe failures', () => {
     expect(parseProbe({ streams: 'x' }).ok).toBe(false);
   });
 
-  it('ignores cover art (attached_pic) when looking for video', () => {
+  it('ignores cover art (attached_pic) when looking for video: a song is CLIP_NO_VIDEO', () => {
     const result = parseProbe({
       streams: [
         { codec_type: 'video', width: 600, height: 600, disposition: { attached_pic: 1 } },
@@ -123,7 +128,7 @@ describe('parseProbe failures', () => {
       ],
       format: { duration: '3.0' },
     });
-    expect(!result.ok && result.error.code).toBe('INPUT_CORRUPT');
+    expect(!result.ok && result.error.code).toBe('CLIP_NO_VIDEO');
   });
 });
 

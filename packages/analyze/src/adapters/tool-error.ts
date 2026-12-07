@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { engineError, type EngineError } from '@reelsmith/schema';
-import type { ProcessError } from '../ports/process.port.js';
+import type { ProcessError } from '@reelsmith/platform';
 
 export interface ToolContext {
   /** Binary name shown to the user, e.g. "ffmpeg". */
