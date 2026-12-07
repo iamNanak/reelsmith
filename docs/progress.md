@@ -49,7 +49,7 @@ only after the Phase 1 gate or with Nanak's OK.
 | P2-2 | `packages/render`: canvases, registries, camera, visual pass | agent `p2-render`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
 | P2-3 | `packages/encode`: canvases, LUT grades, SFX                 | agent `p2-encode`  | worktree     | in progress | Phase 1 gate or Nanak's OK               |
 | P2-4 | `packages/viz`: engine and 8 templates                       | agent `p2-viz`     | worktree     | in progress | —                                        |
-| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | worktree     | in progress | —                                        |
+| P2-5 | `packages/clone`: style profiles                             | agent `p2-clone`   | merged Dec 7 | merged      | —                                        |
 | P2-6 | `packages/edit`: edit commands and undo                      | agent `p2-edit`    | merged Dec 7 | merged      | —                                        |
 | P2-7 | `packages/mcp`: wiring and new tools                         | —                  | —            | waiting     | P2-1…P2-6                                |
 | P2-8 | Windows CI, story mode                                       | —                  | —            | waiting     | open question: TTS or fixed reading pace |
@@ -140,6 +140,9 @@ them.
 - Captions use one fixed look; styles need a caption-look field before Billboard v0 (S1).
 - platform `WorkFs` has no `rename`; encode keeps a small adapter until it does.
 - `pnpm knip` reports old unused exports in several packages (not part of `pnpm check`).
+- clone (P2-5) is tuned on generated clips only: re-check its cut, caption-band and tempo thresholds
+  on real reels; tempo can halve fast songs (180 → 90 bpm); ducked music may read as none; a static
+  watermark can win over captions.
 
 ## Rules that keep `main` working
 
