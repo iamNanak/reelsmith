@@ -68,8 +68,10 @@ gate rehearsal passes on an M5. What is left is people and assets:
    local `tests/golden/expected/` (billboard-fixture and mural, Dec 8) is the reference.
 5. **Render speed (after the Step 7 gate):** compositing 32 % faster on talking-head-01 × mural
    (26.1 → 17.8 s, framemd5 unchanged): the speaker redraw is skipped when nothing sits under it,
-   and the readback buffer goes to the sink uncopied. Next: composite only the caption/cue region
-   (est. −8 s more), then overlap decode with compositing.
+   and the readback buffer goes to the sink uncopied. Step 3 (Dec 9): band compositing, only the
+   rows layers touch go through Skia (mural compositing 21.0 → 10.8 s, −48 %; visual-heavy scene
+   −20 %; framemd5 unchanged on 4 canvases; decision 0006 point 7). Next: overlap decode with
+   compositing (step 4, in progress).
 6. **Small engineering follow-ups:** none open. Dec 8: captions, cues and speaker boxes follow the
    reframe crop; `plan_edit` warns `VISUAL_CAPTIONS_MAY_MOVE` off 9:16. Possible next: a render
    warning when a visual is dropped beside moved captions.
