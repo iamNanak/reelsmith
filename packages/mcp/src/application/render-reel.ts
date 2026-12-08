@@ -28,7 +28,7 @@ const SHARE_COPY_BYTES = 28_000_000;
  * A render needs room for the output and temporary files: about 3× the clip plus 1 GB, and a
  * share copy per canvas.
  */
-export function requiredFreeBytes(clipBytes: number, canvases: number): number {
+function requiredFreeBytes(clipBytes: number, canvases: number): number {
   return 3 * clipBytes + GIB + canvases * SHARE_COPY_BYTES;
 }
 
