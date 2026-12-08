@@ -1,5 +1,6 @@
 import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
+import type { CropPath } from './crop-path.js';
 import { outputArgs, type OutputEncoders } from './encoder-args.js';
 import { filter, FilterGraphBuilder } from './filter-graph.js';
 import type { LutGrade } from './grade-chain.js';
@@ -22,6 +23,8 @@ export interface SourceReelCommandSpec {
   readonly grade?: LutGrade;
   /** Grid frames to hold the last picture for when the audio outlasts the video (holdFrames). */
   readonly holdFrames?: number;
+  /** Auto-reframe path: the crop follows it instead of the centre (reframePath). */
+  readonly reframe?: CropPath;
 }
 
 export interface SourceReelCommand {
@@ -31,7 +34,7 @@ export interface SourceReelCommand {
 
 /**
  * The full ffmpeg command for source mode (no render pass): cut + colour + cover-fit (to the
- * canvas) + grade the source video, mix (speech, music, SFX) and loudness-normalise the audio
+ * canvas; the crop follows `reframe` when given) + grade the source video, mix (speech, music, SFX) and loudness-normalise the audio
  * (pass 2), encode H.264 + AAC to the `.part` path. Progress goes to stderr as `frame=N`
  * lines (`-progress pipe:2`).
  */
@@ -49,6 +52,7 @@ export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelC
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
     ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
+    ...(spec.reframe === undefined ? {} : { reframe: spec.reframe }),
   });
   const mix = reelAudioGraph(graph, spec.audio);
   const normalise = loudnormPass2(spec.loudness);

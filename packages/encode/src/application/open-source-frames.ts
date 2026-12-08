@@ -23,7 +23,7 @@ import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnin
 import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
-import { frameCrop, resolveReframe, type FrameCrop } from './reframe-source.js';
+import { frameCrop, resolveReframe, type FrameCrop, type ReframeMode } from './reframe-source.js';
 import { resolveMask } from './source-mask.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
@@ -59,8 +59,14 @@ export interface SourceFramesRequest {
    */
   readonly faceTrackPath?: string;
   /**
+   * The plan's `reframe`. Absent or `face`: follow `faceTrackPath` as above. `center`: always
+   * the centre crop, and frames carry no `crop`.
+   */
+  readonly reframe?: ReframeMode;
+  /**
    * Called before the first frame of each `frames()` run for each thing worked around
-   * (HDR_APPROXIMATE, MASK_SHORT, MASK_NOT_FOUND, MASK_UNREADABLE). The frames still come.
+   * (HDR_APPROXIMATE, MASK_SHORT, MASK_NOT_FOUND, MASK_UNREADABLE, REFRAME_NO_FACE_TRACK).
+   * The frames still come.
    */
   readonly onWarning?: (warning: SourceWarning) => void;
 }
@@ -101,7 +107,8 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
     ...(videoFrames === undefined ? {} : { videoFrames }),
   });
   const display = { width: video.displayWidth, height: video.displayHeight };
-  const reframe = await resolveReframe({ ...ctx, ...req, reader: deps.faceTracks, display });
+  const framing = await resolveReframe({ ...ctx, ...req, reader: deps.faceTracks, display });
+  const reframe = framing.path;
   const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
     video,
@@ -115,7 +122,12 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
     ...(reframe === undefined ? {} : { reframe }),
   });
   const colour = command.warnings.map((code) => ({ code, message: SOURCE_WARNING_TEXT[code] }));
-  return { args: command.args, warnings: [...colour, ...mask.warnings], reframe };
+  const reframeWarnings = framing.warning === undefined ? [] : [framing.warning];
+  return {
+    args: command.args,
+    warnings: [...colour, ...mask.warnings, ...reframeWarnings],
+    reframe,
+  };
 }
 
 async function* streamFrames(

@@ -13,7 +13,7 @@ import {
 } from '@reelsmith/schema';
 import { reelSize } from '../domain/canvas.js';
 import type { ColourWarning, HdrStrategy } from '../domain/colour-steps.js';
-import { frameSpans } from '../domain/frame-spans.js';
+import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
 import type { LutGrade } from '../domain/grade-chain.js';
 import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import type { ProbeFacts } from '../domain/probe-facts.js';
@@ -21,6 +21,8 @@ import { SAMPLE_RATE } from '../domain/rational.js';
 import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { buildSourceReelCommand, progressPercent } from '../domain/source-reel-command.js';
+import type { CropPath } from '../domain/crop-path.js';
+import type { SourceWarning } from '../domain/source-warnings.js';
 import type { VerifiedOutput } from '../domain/verify-output.js';
 import { measureLoudness } from './measure-loudness.js';
 import {
@@ -31,6 +33,7 @@ import {
   type ProgressFn,
 } from './output-checks.js';
 import { prepareSounds, resolveGrade, type AudioWarning } from './reel-assets.js';
+import { resolveReframe, type ReframeMode } from './reframe-source.js';
 import { runTool } from './run-tool.js';
 
 export type SourceReelDeps = EncoderDeps;
@@ -49,11 +52,24 @@ export interface SourceReelRequest {
   readonly grade?: Grade;
   /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
   readonly sfx?: readonly Sfx[];
+  /**
+   * analyze's face-track.json: with `reframe` absent or `face`, the crop follows the main face
+   * exactly as in frame mode (same path, same FFmpeg expression). Without a usable track the
+   * centre crop is kept and REFRAME_NO_FACE_TRACK is reported.
+   */
+  readonly faceTrackPath?: string;
+  /** The plan's `reframe`; `center` always takes the centre crop. Absent → `face`. */
+  readonly reframe?: ReframeMode;
   readonly signal?: AbortSignal;
   readonly onProgress?: ProgressFn;
-  /** Called before encoding for each sound effect left out (SFX_UNKNOWN, SFX_MISSING, SFX_CUT). */
-  readonly onWarning?: (warning: AudioWarning) => void;
+  /**
+   * Called before encoding for each sound effect left out (SFX_UNKNOWN, SFX_MISSING, SFX_CUT)
+   * and for a face reframe that fell back to the centre crop (REFRAME_NO_FACE_TRACK).
+   */
+  readonly onWarning?: (warning: SourceReelWarning) => void;
 }
+
+export type SourceReelWarning = AudioWarning | SourceWarning;
 
 export interface SourceReelResult extends VerifiedOutput {
   readonly outputPath: string;
@@ -66,6 +82,27 @@ interface Prepared {
   readonly audio: ReelAudioSpec;
   readonly size: CanvasSize;
   readonly grade: LutGrade | undefined;
+  readonly reframe: CropPath | undefined;
+}
+
+/** The face-following crop path for source mode, as openSourceFrames would make it. */
+async function sourceReframe(
+  deps: SourceReelDeps,
+  req: SourceReelRequest,
+  at: { readonly source: ProbeFacts; readonly plan: FrameSpanPlan; readonly size: CanvasSize },
+): Promise<CropPath | undefined> {
+  const { video } = at.source;
+  if (video === undefined) return undefined;
+  const framing = await resolveReframe({
+    ...req,
+    reader: deps.faceTracks,
+    plan: at.plan,
+    rate: req.frameRate,
+    display: { width: video.displayWidth, height: video.displayHeight },
+    size: at.size,
+  });
+  if (framing.warning !== undefined) req.onWarning?.(framing.warning);
+  return framing.path;
 }
 
 async function prepare(
@@ -85,6 +122,8 @@ async function prepare(
   if (space !== undefined) return err(space);
   const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: req.frameRate });
   for (const warning of warnings) req.onWarning?.(warning);
+  const size = reelSize(req.canvas);
+  const reframe = await sourceReframe(deps, req, { source: probed.value, plan, size });
   const audio: ReelAudioSpec = {
     sourcePath: req.sourcePath,
     sourceHasAudio: probed.value.audio !== undefined,
@@ -92,7 +131,7 @@ async function prepare(
     ...(req.music === undefined ? {} : { music: req.music }),
     ...(sounds.length === 0 ? {} : { sounds }),
   };
-  return ok({ source: probed.value, audio, size: reelSize(req.canvas), grade: grade.value });
+  return ok({ source: probed.value, audio, size, grade: grade.value, reframe });
 }
 
 async function encodeToPart(
@@ -113,6 +152,7 @@ async function encodeToPart(
     encoders: deps.encoders,
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(prepared.grade === undefined ? {} : { grade: prepared.grade }),
+    ...(prepared.reframe === undefined ? {} : { reframe: prepared.reframe }),
   });
   const frames = prepared.audio.plan.frameCount;
   const onStderrLine = (line: string): void => {

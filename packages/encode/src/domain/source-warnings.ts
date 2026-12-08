@@ -7,7 +7,8 @@ import { lastKeptFrame } from './source-length.js';
  * Things `openSourceFrames` worked around. The frames still come out; the caller (mcp)
  * copies these into the RenderReport's `issues` as warnings.
  */
-export type SourceWarningCode = ColourWarning | 'MASK_SHORT' | 'MASK_NOT_FOUND' | 'MASK_UNREADABLE';
+export type SourceWarningCode =
+  ColourWarning | 'MASK_SHORT' | 'MASK_NOT_FOUND' | 'MASK_UNREADABLE' | 'REFRAME_NO_FACE_TRACK';
 
 export interface SourceWarning {
   readonly code: SourceWarningCode;

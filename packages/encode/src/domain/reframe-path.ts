@@ -100,10 +100,16 @@ function follow(spec: ReframeSpec, face: FacePath, scaled: Size) {
   });
 }
 
+/** True when the canvas shows only part of the cover-fitted frame, so a crop has a place. */
+export function cropsFrame(display: Size, size: CanvasSize): boolean {
+  const fit = coverFit(display, size);
+  return fit.scaleWidth > size.width || fit.scaleHeight > size.height;
+}
+
 export function reframePath(spec: ReframeSpec): CropPath | undefined {
+  if (!cropsFrame(spec.display, spec.size)) return undefined;
   const fit = coverFit(spec.display, spec.size);
   const scaled = { width: fit.scaleWidth, height: fit.scaleHeight };
-  if (scaled.width <= spec.size.width && scaled.height <= spec.size.height) return undefined;
   const face = facePath(spec.samples);
   if (face.centres.length === 0) return undefined;
   return { scaled, ...follow(spec, face, scaled) };

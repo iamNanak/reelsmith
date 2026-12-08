@@ -6,6 +6,7 @@ import { createFolderAssetLibrary } from '../../src/adapters/folder-asset-librar
 import { encodeSourceReel } from '../../src/application/encode-source-reel.js';
 import { openReelEncoder } from '../../src/application/open-reel-encoder.js';
 import { openSourceFrames } from '../../src/application/open-source-frames.js';
+import type { SourceReelWarning } from '../../src/application/encode-source-reel.js';
 import type { AudioWarning } from '../../src/application/reel-assets.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 import {
@@ -98,7 +99,7 @@ describe.skipIf(!ffmpegPresent)('sound effects in the mix (real ffmpeg + VideoTo
 
   it('mixes SFX over ducked music and still meets -14 LUFS / -1 dBTP', async () => {
     const outPath = join(temp.dir, 'sfx-reel.mp4');
-    const warnings: AudioWarning[] = [];
+    const warnings: SourceReelWarning[] = [];
     const result = await encodeSourceReel(reelDeps(), {
       sourcePath: speech,
       frameRate: rate,

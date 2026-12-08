@@ -115,6 +115,39 @@ describe('buildSourceReelCommand when the audio outlasts the video', () => {
   });
 });
 
+describe('buildSourceReelCommand with a reframe path (source mode follows the face too)', () => {
+  const reframe = {
+    scaled: { width: 3414, height: 1920 },
+    start: { x: 300, y: 0 },
+    moves: [{ startFrame: 20, frames: 0, dx: 400, dy: 0 }],
+  };
+  const graphOf = (args: readonly string[]): string =>
+    args[args.indexOf('-filter_complex') + 1] ?? '';
+
+  it('crops along the path, with the same expression as frame mode', () => {
+    const { args } = buildSourceReelCommand({
+      audio: { sourcePath: '/clips/a.webm', sourceHasAudio: true, plan },
+      source,
+      rate: ntsc,
+      size: canvasSize('9:16'),
+      loudness,
+      partPath: '/out/reel.mp4.part',
+      encoders: mac,
+      reframe,
+    });
+    expect(graphOf(args)).toContain(
+      'scale=w=3414:h=1920:flags=lanczos,' +
+        'crop=w=1080:h=1920:x=2*floor((300+400*gte(n\\,20))/2):y=0,setsar=1,format=yuv420p',
+    );
+  });
+
+  it('keeps the fixed centre crop without one', () => {
+    expect(graphOf(command().args)).toContain(
+      'scale=w=3414:h=1920:flags=lanczos,crop=w=1080:h=1920:x=1167:y=0,setsar=1,format=yuv420p',
+    );
+  });
+});
+
 describe('progressPercent', () => {
   it('reads frame lines from -progress output', () => {
     expect(progressPercent('frame=30', 60)).toBe(50);

@@ -1,37 +1,74 @@
-import { FaceTrackSchema, type CanvasSize, type FrameRate } from '@reelsmith/schema';
+import { FaceTrackSchema, type CanvasSize, type EditPlan, type FrameRate } from '@reelsmith/schema';
 import type { Size } from '../domain/cover-fit.js';
 import { cropAt, type CropPath } from '../domain/crop-path.js';
+import type { FaceSample } from '../domain/face-centres.js';
 import type { FrameSpanPlan } from '../domain/frame-spans.js';
-import { reframePath } from '../domain/reframe-path.js';
+import { cropsFrame, reframePath } from '../domain/reframe-path.js';
+import type { SourceWarning } from '../domain/source-warnings.js';
 import type { FaceTrackReader } from '../ports/face-track-reader.port.js';
+
+/** The plan's `reframe`: `face` (the default, auto-reframe) or `center` (fixed centre crop). */
+export type ReframeMode = NonNullable<EditPlan['reframe']>;
 
 export interface ReframeRequest {
   readonly reader: FaceTrackReader | undefined;
   readonly faceTrackPath?: string;
+  /** Absent → `face`, as before the field existed. */
+  readonly reframe?: ReframeMode;
   readonly plan: FrameSpanPlan;
   readonly rate: FrameRate;
   readonly display: Size;
   readonly size: CanvasSize;
 }
 
-/**
- * The auto-reframe path for this render, or undefined for the plain centre crop: no face track
- * path, no reader, an unreadable or invalid file, a track that never saw a face, or a canvas
- * that already shows the whole frame. Never fails the render.
- */
-export async function resolveReframe(req: ReframeRequest): Promise<CropPath | undefined> {
-  if (req.reader === undefined || req.faceTrackPath === undefined) return undefined;
-  const raw = await req.reader.read(req.faceTrackPath);
-  if (!raw.ok) return undefined;
+/** The crop path to follow (undefined → the centre crop) and why it fell back, if it did. */
+export interface ReframeOutcome {
+  readonly path?: CropPath;
+  readonly warning?: SourceWarning;
+}
+
+function noFaceTrack(detail: string): SourceWarning {
+  return {
+    code: 'REFRAME_NO_FACE_TRACK',
+    message: `${detail} The reel uses the centre crop instead of following the speaker.`,
+  };
+}
+
+/** The face samples to follow, or why there are none. */
+async function readSamples(
+  reader: FaceTrackReader,
+  path: string | undefined,
+): Promise<readonly FaceSample[] | string> {
+  if (path === undefined) return 'The analysis has no face track.';
+  const raw = await reader.read(path);
+  if (!raw.ok) return 'The face track could not be read.';
   const track = FaceTrackSchema.safeParse(raw.value);
-  if (!track.success) return undefined;
-  return reframePath({
-    samples: track.data.samples,
+  return track.success ? track.data.samples : 'The face track is not valid.';
+}
+
+/**
+ * The auto-reframe path for this render. No path (the plain centre crop) when the plan asks for
+ * `center`, the canvas already shows the whole frame, or encode was set up without a face-track
+ * reader (ReelDeps.faceTracks: never reframe); in `face` mode a missing, unreadable or
+ * invalid face track, or one that never saw a face, also gives the centre crop, with a
+ * REFRAME_NO_FACE_TRACK warning. Never fails the render.
+ */
+export async function resolveReframe(req: ReframeRequest): Promise<ReframeOutcome> {
+  const { reader } = req;
+  if (req.reframe === 'center' || reader === undefined || !cropsFrame(req.display, req.size)) {
+    return {};
+  }
+  const samples = await readSamples(reader, req.faceTrackPath);
+  if (typeof samples === 'string') return { warning: noFaceTrack(samples) };
+  const path = reframePath({
+    samples,
     plan: req.plan,
     rate: req.rate,
     display: req.display,
     size: req.size,
   });
+  if (path === undefined) return { warning: noFaceTrack('The face track never found a face.') };
+  return { path };
 }
 
 /**
