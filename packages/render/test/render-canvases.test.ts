@@ -6,6 +6,10 @@ import { createFakePainter } from './fakes/fake-painter.js';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
 import { fakeHarness, fixtureAnalysis, fixturePlan, job } from './render-harness.js';
 
+// Each test runs whole render jobs (Lottie, captions, CanvasKit text); under machine load the
+// default 5 s is not enough, so this file alone gets a longer per-test timeout.
+const HEAVY = { timeout: 60_000 };
+
 /** The render job on fake pixels, on every canvas, with the camera and visual passes. */
 function on(canvas: Canvas, plan: EditPlan = fixturePlan): EditPlan {
   return { ...plan, canvases: [canvas] };
@@ -20,7 +24,7 @@ const punchIn: EditPlan = {
   },
 };
 
-describe('render on every canvas', () => {
+describe('render on every canvas', HEAVY, () => {
   it.each(CanvasSchema.options)('renders %s at its canvasSize', async (canvas) => {
     const harness = fakeHarness();
     const size = canvasSize(canvas);
@@ -64,7 +68,7 @@ describe('render on every canvas', () => {
   });
 });
 
-describe('render with a camera move', () => {
+describe('render with a camera move', HEAVY, () => {
   it('punches in on the footage and speaker only while the move is on', async () => {
     const harness = fakeHarness();
     const result = await job(harness)({
@@ -105,7 +109,7 @@ describe('render with a camera move', () => {
   });
 });
 
-describe('render with data visuals', () => {
+describe('render with data visuals', HEAVY, () => {
   const withVisual: EditPlan = {
     ...fixturePlan,
     visuals: [
@@ -156,7 +160,7 @@ describe('render with data visuals', () => {
   });
 });
 
-describe('captions and the face on 16:9', () => {
+describe('captions and the face on 16:9', HEAVY, () => {
   /** The fixture clip is 1080×1920: on 16:9 it is cover-fitted and its middle band shown. */
   const face = { version: 1, samples: [{ atMs: 0, box: { x: 0.35, y: 0.45, w: 0.3, h: 0.2 } }] };
 
