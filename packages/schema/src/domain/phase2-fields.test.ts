@@ -26,7 +26,18 @@ describe('Phase 2 plan fields', () => {
     expect(Object.keys(plan)).not.toContain('visuals');
     expect(Object.keys(plan)).not.toContain('camera');
     expect(Object.keys(plan)).not.toContain('grade');
+    expect(Object.keys(plan)).not.toContain('reframe');
     expect(plan.audio).toEqual({});
+  });
+
+  it.each(['face', 'center'] as const)('keeps reframe %s', (reframe) => {
+    expect(parsedPlan({ reframe }).reframe).toBe(reframe);
+  });
+
+  it('rejects an unknown reframe mode', () => {
+    const result = EditPlanSchema.safeParse({ ...planInput, reframe: 'left' });
+
+    expect(result.success).toBe(false);
   });
 
   it('fills defaults for visuals, camera, sfx, grade and profileId', () => {

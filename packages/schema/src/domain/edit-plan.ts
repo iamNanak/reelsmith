@@ -35,6 +35,13 @@ export const EditPlanSchema = z.strictObject({
   visuals: z.array(VisualSchema).optional(),
   camera: CameraSchema.optional(),
   grade: GradeSchema.optional(),
+  /**
+   * How the source is cropped when the canvas is narrower (or shorter) than the clip:
+   * `face` follows the speaker's face (auto-reframe) and falls back to the centre crop with a
+   * warning when there is no usable face track; `center` always takes the fixed centre crop.
+   * Absent means `face`, today's behaviour, so v1 plans are unchanged. See decision 0007.
+   */
+  reframe: z.enum(['face', 'center']).optional(),
 });
 
 export type EditPlanInput = z.input<typeof EditPlanSchema>;
