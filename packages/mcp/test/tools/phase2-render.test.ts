@@ -38,8 +38,16 @@ describe('render with Phase 2 plan fields', () => {
         ? done
         : await untilDone(h, done.structured['jobId']);
     expect(finished.structured['outputs']).toEqual([
-      { canvas: '9:16', outputPath: join(h.home, clipName(clipPath, '')) },
-      { canvas: '16:9', outputPath: join(h.home, clipName(clipPath, ' 16x9')) },
+      {
+        canvas: '9:16',
+        outputPath: join(h.home, clipName(clipPath, '')),
+        shareOutputPath: join(h.home, clipName(clipPath, '')),
+      },
+      {
+        canvas: '16:9',
+        outputPath: join(h.home, clipName(clipPath, ' 16x9')),
+        shareOutputPath: join(h.home, clipName(clipPath, ' 16x9')),
+      },
     ]);
     expect(finished.text).toContain(`output 16:9: ${join(h.home, clipName(clipPath, ' 16x9'))}`);
     for (const out of finished.structured['outputs'] as { outputPath: string }[]) {
@@ -58,8 +66,16 @@ describe('render with Phase 2 plan fields', () => {
     await writeFile(join(h.home, clipName(clipPath, ' 16x9')), 'an earlier reel');
     const done = await untilDone(h, (await h.call('render', { planId })).structured['jobId']);
     expect(done.structured['outputs']).toEqual([
-      { canvas: '9:16', outputPath: join(h.home, clipName(clipPath, ' (2)')) },
-      { canvas: '16:9', outputPath: join(h.home, clipName(clipPath, ' 16x9 (2)')) },
+      {
+        canvas: '9:16',
+        outputPath: join(h.home, clipName(clipPath, ' (2)')),
+        shareOutputPath: join(h.home, clipName(clipPath, ' (2)')),
+      },
+      {
+        canvas: '16:9',
+        outputPath: join(h.home, clipName(clipPath, ' 16x9 (2)')),
+        shareOutputPath: join(h.home, clipName(clipPath, ' 16x9 (2)')),
+      },
     ]);
   });
 

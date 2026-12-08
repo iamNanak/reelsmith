@@ -31,6 +31,7 @@ import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.ada
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
+import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
 import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
@@ -49,6 +50,7 @@ import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
+import type { ShareCopier } from './ports/share-copier.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
 
 /** The engine ports; fake and real mode each provide all of them. */
@@ -64,6 +66,8 @@ export interface EngineAdapters {
   readonly learner: StyleLearner;
   /** Story mode's no-footage clip (encode's makeBackdrop). */
   readonly backdrops: BackdropMaker;
+  /** The under-28 MB copy of a big reel (encode's makeShareCopy); none → no share copies. */
+  readonly shareCopier?: ShareCopier;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -117,6 +121,7 @@ export async function createRealEngine(
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
     backdrops: createRealBackdropMaker(encode.value, fs),
+    shareCopier: createRealShareCopier(encode.value),
   });
 }
 

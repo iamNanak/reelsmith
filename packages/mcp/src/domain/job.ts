@@ -47,6 +47,11 @@ export interface ReelOutput {
   readonly canvas: Canvas;
   readonly outputPath: string;
   readonly report: RenderReport;
+  /**
+   * A file under 28 MB to share: the reel itself when it is small enough, else its
+   * "… share.mp4" copy. Absent when no copy could be made (the report says why).
+   */
+  readonly shareOutputPath?: string;
 }
 
 export interface JobResult {
@@ -54,6 +59,8 @@ export interface JobResult {
   /** render: the first canvas's file and report (what `look` shows by default). */
   readonly outputPath?: string;
   readonly report?: RenderReport;
+  /** render: the first canvas's file to share (under 28 MB), when there is one. */
+  readonly shareOutputPath?: string;
   /** render: every canvas, in plan order. */
   readonly outputs?: readonly ReelOutput[];
   /** clone: the saved StyleProfile's id. */

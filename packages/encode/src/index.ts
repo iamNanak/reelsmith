@@ -21,6 +21,13 @@ export type {
   BackdropResult,
 } from './application/make-backdrop.js';
 export type { FrameSink } from './application/reel-sink.js';
+export type {
+  ShareCopyRequest,
+  ShareCopyResult,
+  ShareWarning,
+  ShareWarningCode,
+} from './application/encode-share-copy.js';
+export { SHARE_LIMIT_BYTES } from './domain/share-copy.js';
 export { EncodeFailure } from './application/frame-stream.js';
 export type { ToolchainInfo } from './domain/toolchain.js';
 export type { HdrStrategy, ColourWarning } from './domain/colour-steps.js';

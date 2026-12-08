@@ -9,9 +9,10 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { JobResult, ReelOutput } from '../domain/job.js';
-import { reelFileNames } from '../domain/naming.js';
+import { reelFileNames, sharePathFor } from '../domain/naming.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
+import type { ShareCopier } from '../ports/share-copier.port.js';
 import type { FileInspector, WorkStore } from '../ports/work-store.port.js';
 import type { JobWorker } from './job-queue.js';
 import { loadPlanAndAnalysis } from './render-reel.js';
@@ -20,6 +21,8 @@ export interface RenderWorkerDeps {
   readonly renderer: ReelRenderer;
   readonly files: FileInspector;
   readonly work: WorkStore;
+  /** Makes the under-28 MB copy of each canvas; without one, no share copies are made. */
+  readonly shareCopier?: ShareCopier;
 }
 
 /**
@@ -44,12 +47,13 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
         return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
       }
       const run = { plan, analysis: stored.analysis, paths, signal, onProgress };
-      return renderCanvases(deps.renderer, run);
+      return renderCanvases(deps, run);
     },
     cleanup: async (job) => {
       const paths = job.outputPaths ?? (job.outputPath === undefined ? [] : [job.outputPath]);
       for (const path of paths) {
         await deps.work.removeFile(`${path}.part`);
+        await deps.work.removeFile(`${sharePathFor(path)}.part`);
       }
     },
   };
@@ -72,30 +76,66 @@ interface CanvasRun {
   readonly onProgress: ProgressFn;
 }
 
+/** How much of each canvas's progress bar the render takes when a share copy may follow. */
+const RENDER_SHARE = 95;
+
 async function renderCanvases(
-  renderer: ReelRenderer,
+  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier'>,
   run: CanvasRun,
 ): Promise<Result<JobResult, EngineError>> {
   const outputs: ReelOutput[] = [];
   for (const [index, canvas] of run.plan.canvases.entries()) {
-    const report = await renderer.render({
-      plan: run.plan,
-      analysis: run.analysis,
-      outPath: run.paths[index] ?? '',
-      canvas,
-      onProgress: canvasProgress(run, { index, canvas }),
-      signal: run.signal,
-    });
-    if (!report.ok) {
-      return report;
+    const output = await renderCanvas(deps, run, { index, canvas });
+    if (!output.ok) {
+      return output;
     }
-    outputs.push({ canvas, outputPath: report.value.outputPath, report: report.value });
+    outputs.push(output.value);
   }
   const [first] = outputs;
   if (first === undefined) {
     return err(engineError('INTERNAL', 'The plan has no canvases.'));
   }
-  return ok({ outputPath: first.outputPath, report: first.report, outputs });
+  const share =
+    first.shareOutputPath === undefined ? {} : { shareOutputPath: first.shareOutputPath };
+  return ok({ outputPath: first.outputPath, report: first.report, outputs, ...share });
+}
+
+/** One canvas: the reel, then (when a copier is wired) its share copy or a warning why not. */
+async function renderCanvas(
+  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier'>,
+  run: CanvasRun,
+  at: { index: number; canvas: Canvas },
+): Promise<Result<ReelOutput, EngineError>> {
+  const progress = canvasProgress(run, at);
+  const { shareCopier } = deps;
+  const renderShare = shareCopier === undefined ? 100 : RENDER_SHARE;
+  const report = await deps.renderer.render({
+    plan: run.plan,
+    analysis: run.analysis,
+    outPath: run.paths[at.index] ?? '',
+    canvas: at.canvas,
+    onProgress: (p) => {
+      progress({ ...p, percent: (p.percent * renderShare) / 100 });
+    },
+    signal: run.signal,
+  });
+  if (!report.ok) return report;
+  const output = { canvas: at.canvas, outputPath: report.value.outputPath, report: report.value };
+  if (shareCopier === undefined) return ok(output);
+  const shared = await shareCopier.make({
+    reelPath: output.outputPath,
+    sharePath: sharePathFor(output.outputPath),
+    onProgress: (p) => {
+      progress({ ...p, percent: RENDER_SHARE + (p.percent * (100 - RENDER_SHARE)) / 100 });
+    },
+    signal: run.signal,
+  });
+  if (!shared.ok) return shared;
+  const outcome = shared.value;
+  if (outcome.kind === 'made') return ok({ ...output, shareOutputPath: outcome.path });
+  if (outcome.kind === 'not-needed') return ok({ ...output, shareOutputPath: output.outputPath });
+  const issues = [...output.report.issues, outcome.issue];
+  return ok({ ...output, report: { ...output.report, issues } });
 }
 
 /** One progress bar over every canvas; the stage names the canvas when there are several. */

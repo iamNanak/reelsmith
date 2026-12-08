@@ -31,6 +31,31 @@ export function withCopyNumber(fileName: string, copy: number): string {
   return `${stem} (${String(copy)})${ext}`;
 }
 
+const SHARE_SUFFIX = ' share.mp4';
+
+/** The share copy beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2) share.mp4". */
+export function sharePathFor(reelPath: string): string {
+  const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
+  return `${stem}${SHARE_SUFFIX}`;
+}
+
+/**
+ * Names in the reels folder that a new reel must not take: every file, every `.part` under its
+ * final name, and for a share copy its reel's name too, so a new reel never lands beside an
+ * old share copy ("take1.mp4" next to someone else's "take1 share.mp4").
+ */
+export function takenReelNames(listing: readonly string[]): Set<string> {
+  return new Set(
+    listing.flatMap((name) => {
+      const final = name.replace(/\.part$/, '');
+      const reel = final.endsWith(SHARE_SUFFIX)
+        ? [`${final.slice(0, -SHARE_SUFFIX.length)}.mp4`]
+        : [];
+      return [name, final, ...reel];
+    }),
+  );
+}
+
 /** Plan ids are "pl-" plus the first 16 hex characters of the plan's content hash. */
 export function planIdFromHash(hash: string): string {
   return `pl-${hash.slice(0, 16)}`;

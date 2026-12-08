@@ -40,6 +40,13 @@ const REEL = JSON.stringify({
 });
 
 describe('parseProbeJson', () => {
+  it("reads the file's size from the format when ffprobe gives it", () => {
+    const json = JSON.parse(REEL) as { format: Record<string, string> };
+    json.format['size'] = '31234567';
+    const result = parseProbeJson(JSON.stringify(json));
+    expect(result.ok ? result.value.sizeBytes : undefined).toBe(31_234_567);
+  });
+
   it('reads video and audio facts', () => {
     const result = parseProbeJson(REEL);
     expect(result).toEqual({

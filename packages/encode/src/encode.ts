@@ -1,3 +1,8 @@
+import {
+  makeShareCopy,
+  type ShareCopyRequest,
+  type ShareCopyResult,
+} from './application/encode-share-copy.js';
 import { ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
@@ -54,6 +59,8 @@ export interface Encode {
   grabFrames(req: GrabFramesRequest): Promise<Result<GrabbedFrame[], EngineError>>;
   /** Story mode: a no-footage clip (turning gradient + silence or the user's voiceover). */
   makeBackdrop(req: BackdropRequest): Promise<Result<BackdropResult, EngineError>>;
+  /** A copy under 28 MB of a finished reel, only when the reel is bigger (warnings, never errors). */
+  makeShareCopy(req: ShareCopyRequest): Promise<Result<ShareCopyResult, EngineError>>;
 }
 
 type ToolchainCheck = (signal?: AbortSignal) => Promise<Result<ToolchainInfo, EngineError>>;
@@ -109,6 +116,10 @@ export function createEncode(deps: EncodeDeps): Encode {
     makeBackdrop: async (req) => {
       const encoders = await encodersFrom(toolchain);
       return encoders.ok ? makeBackdrop({ ...reelDeps, encoders: encoders.value }, req) : encoders;
+    },
+    makeShareCopy: async (req) => {
+      const encoders = await encodersFrom(toolchain);
+      return encoders.ok ? makeShareCopy({ ...reelDeps, encoders: encoders.value }, req) : encoders;
     },
   };
 }

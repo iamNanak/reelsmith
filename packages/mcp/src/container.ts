@@ -20,6 +20,7 @@ import {
   createFakeStyleCatalog,
 } from './adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
+import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
 import { createFsJobStore } from './adapters/fs-job-store.adapter.js';
@@ -36,7 +37,7 @@ import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
-import { JobQueue } from './application/job-queue.js';
+import { JobQueue, type JobWorker } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-worker.js';
 import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
@@ -195,6 +196,7 @@ async function fakeAdapters(req: {
     visuals: createVizVisualCatalog(),
     learner: createFakeStyleLearner(),
     backdrops: createFakeBackdropMaker(),
+    shareCopier: createFakeShareCopier(),
   };
 }
 
@@ -220,6 +222,16 @@ function infraAdapters(config: ServerConfig, options: ContainerOptions): BaseInf
   };
 }
 
+/** Renders, plus share copies when the engine has a copier (real and fake mode both do). */
+function renderWorker(a: Adapters): JobWorker {
+  return createRenderWorker({
+    renderer: a.renderer,
+    files: a.files,
+    work: a.work,
+    ...(a.shareCopier === undefined ? {} : { shareCopier: a.shareCopier }),
+  });
+}
+
 function assemble(req: {
   adapters: Adapters;
   config: ServerConfig;
@@ -238,7 +250,7 @@ function assemble(req: {
   });
   const workers = {
     analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
-    render: createRenderWorker({ renderer: a.renderer, files: a.files, work: a.work }),
+    render: renderWorker(a),
     clone: createCloneWorker({ learner: a.learner, work: a.work }),
     story: createStoryWorker(a),
     install: createInstallWorker({ installer: a.installer }),

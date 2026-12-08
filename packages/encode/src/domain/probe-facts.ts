@@ -43,6 +43,8 @@ export interface AudioFacts {
 export interface ProbeFacts {
   readonly formatName: string;
   readonly durationMs: number;
+  /** The file's size in bytes (`format.size`), when ffprobe reports it. */
+  readonly sizeBytes?: number;
   /** First video stream only (`-map 0:v:0`); cover art and data streams are ignored. */
   readonly video?: VideoFacts;
   readonly audio?: AudioFacts;
@@ -165,6 +167,7 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
     defined<ProbeFacts>({
       formatName: str(json.format.format_name) ?? 'unknown',
       durationMs,
+      sizeBytes: num(json.format.size),
       video: video === undefined ? undefined : videoFacts(video),
       audio: audio === undefined ? undefined : audioFacts(audio, durationMs),
     }),

@@ -41,7 +41,17 @@ function gridAndColourArgs(rate: FrameRate): string[] {
 }
 
 /** 10 Mb/s average, 14 Mb/s peak (the free-space check assumes this peak). */
-const BITRATE_ARGS = ['-b:v', '10M', '-maxrate', '14M', '-bufsize', '28M'];
+const REEL_BITRATE_ARGS = ['-b:v', '10M', '-maxrate', '14M', '-bufsize', '28M'];
+
+/**
+ * The reel's 10 Mb/s settings, or (for the share copy) a capped average of `kbps` with a
+ * two-second buffer, so the file size stays close to bitrate × length.
+ */
+function bitrateArgs(kbps?: number): string[] {
+  if (kbps === undefined) return REEL_BITRATE_ARGS;
+  const rate = `${String(kbps)}k`;
+  return ['-b:v', rate, '-maxrate', rate, '-bufsize', `${String(2 * kbps)}k`];
+}
 
 /**
  * Apple VideoToolbox H.264: High profile, level 4.2 (enough for 1080×1920 at 60 fps),
@@ -49,11 +59,11 @@ const BITRATE_ARGS = ['-b:v', '10M', '-maxrate', '14M', '-bufsize', '28M'];
  * fractional grid, BT.709 tags. `-allow_sw 0` fails instead of silently using Apple's
  * slow software encoder.
  */
-export function videoToolboxH264(rate: FrameRate): string[] {
+export function videoToolboxH264(rate: FrameRate, kbps?: number): string[] {
   return [
     ...['-c:v', 'h264_videotoolbox', '-allow_sw', '0'],
     ...['-profile:v', 'high', '-level', '4.2'],
-    ...BITRATE_ARGS,
+    ...bitrateArgs(kbps),
     ...gridAndColourArgs(rate),
   ];
 }
@@ -62,29 +72,32 @@ export function videoToolboxH264(rate: FrameRate): string[] {
  * Windows Media Foundation H.264 (hardware when the GPU has an MFT, else Microsoft's own
  * software encoder; both ship with Windows). Unconstrained VBR at the same 10 Mb/s target.
  */
-export function mediaFoundationH264(rate: FrameRate): string[] {
+export function mediaFoundationH264(rate: FrameRate, kbps?: number): string[] {
   return [
     ...['-c:v', 'h264_mf', '-rate_control', 'u_vbr'],
-    ...BITRATE_ARGS,
+    ...bitrateArgs(kbps),
     ...gridAndColourArgs(rate),
   ];
 }
 
 /** Cisco OpenH264 (BSD-2): the fallback where no OS encoder works. Bitrate mode, no skipped frames. */
-export function openH264(rate: FrameRate): string[] {
+export function openH264(rate: FrameRate, kbps?: number): string[] {
   return [
     ...['-c:v', 'libopenh264', '-rc_mode', 'bitrate', '-allow_skip_frames', '0'],
-    ...BITRATE_ARGS,
+    ...bitrateArgs(kbps),
     ...gridAndColourArgs(rate),
   ];
 }
 
-/** Arguments for any allowed video encoder; NVENC and QSV get the shared bitrate settings. */
-export function videoEncoderArgs(encoder: EncoderId, rate: FrameRate): string[] {
-  if (encoder === 'h264_videotoolbox') return videoToolboxH264(rate);
-  if (encoder === 'h264_mf') return mediaFoundationH264(rate);
-  if (encoder === 'libopenh264') return openH264(rate);
-  return ['-c:v', encoder, ...BITRATE_ARGS, ...gridAndColourArgs(rate)];
+/**
+ * Arguments for any allowed video encoder; NVENC and QSV get the shared bitrate settings.
+ * `kbps` replaces the reel's 10 Mb/s with a capped average (the share copy).
+ */
+export function videoEncoderArgs(encoder: EncoderId, rate: FrameRate, kbps?: number): string[] {
+  if (encoder === 'h264_videotoolbox') return videoToolboxH264(rate, kbps);
+  if (encoder === 'h264_mf') return mediaFoundationH264(rate, kbps);
+  if (encoder === 'libopenh264') return openH264(rate, kbps);
+  return ['-c:v', encoder, ...bitrateArgs(kbps), ...gridAndColourArgs(rate)];
 }
 
 /** AAC at 192k, 48 kHz stereo: Apple AudioToolbox (better quality) or FFmpeg's own. */

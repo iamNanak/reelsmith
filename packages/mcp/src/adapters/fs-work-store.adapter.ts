@@ -12,6 +12,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { z } from 'zod';
+import { takenReelNames } from '../domain/naming.js';
 import { isInside, normalizePath } from '../domain/resolve-user-path.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { readJson, writeFileAtomic } from './fs-atomic.js';
@@ -49,11 +50,7 @@ export function createFsWorkStore(home: string): WorkStore {
     },
     loadPlan: (planId) => loadPlan(workDir, planId),
     freeReelPath: async (fileName) => {
-      const taken = new Set(await listNames(reelsDir));
-      const free = nextFreeName(
-        fileName,
-        new Set([...taken].flatMap((name) => [name, name.replace(/\.part$/, '')])),
-      );
+      const free = nextFreeName(fileName, takenReelNames(await listNames(reelsDir)));
       return join(reelsDir, free);
     },
     removeFile: async (path) => {

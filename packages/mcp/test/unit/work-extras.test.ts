@@ -40,6 +40,16 @@ describe('reel file names per canvas', () => {
       join(home, 'take1 16x9 (3).mp4'),
     ]);
   });
+
+  it('never puts a new reel beside an old share copy', async () => {
+    await writeFile(join(home, 'take1 share.mp4'), '');
+    expect(await work.freeReelPath('take1.mp4')).toBe(join(home, 'take1 (2).mp4'));
+    await writeFile(join(home, 'take1 16x9 (2) share.mp4.part'), '');
+    expect(await work.freeReelPaths(['take1.mp4', 'take1 16x9.mp4'])).toEqual([
+      join(home, 'take1 (3).mp4'),
+      join(home, 'take1 16x9 (3).mp4'),
+    ]);
+  });
 });
 
 describe('style profiles and edit histories on disk', () => {

@@ -21,9 +21,15 @@ export interface RenderDeps {
 
 const GIB = 1024 ** 3;
 
-/** A render needs room for the output and temporary files: about 3× the clip plus 1 GB. */
-function requiredFreeBytes(clipBytes: number): number {
-  return 3 * clipBytes + GIB;
+/** Room for one share copy (just under 28 MB) per canvas. */
+const SHARE_COPY_BYTES = 28_000_000;
+
+/**
+ * A render needs room for the output and temporary files: about 3× the clip plus 1 GB, and a
+ * share copy per canvas.
+ */
+export function requiredFreeBytes(clipBytes: number, canvases: number): number {
+  return 3 * clipBytes + GIB + canvases * SHARE_COPY_BYTES;
 }
 
 /**
@@ -44,7 +50,7 @@ export async function submitRender(
   if (!loaded.ok) {
     return loaded;
   }
-  const space = await checkFreeSpace(deps, loaded.value.stored);
+  const space = await checkFreeSpace(deps, loaded.value);
   if (!space.ok) {
     return space;
   }
@@ -76,10 +82,11 @@ export async function loadPlanAndAnalysis(
 
 async function checkFreeSpace(
   deps: Pick<RenderDeps, 'work' | 'files'>,
-  stored: StoredAnalysis,
+  loaded: { plan: EditPlan; stored: StoredAnalysis },
 ): Promise<Result<void, EngineError>> {
   const free = await deps.files.freeBytes(deps.work.reelsDir);
-  const needed = requiredFreeBytes(stored.analysis.media.sizeBytes);
+  const clipBytes = loaded.stored.analysis.media.sizeBytes;
+  const needed = requiredFreeBytes(clipBytes, loaded.plan.canvases.length);
   if (free >= needed) {
     return ok(undefined);
   }

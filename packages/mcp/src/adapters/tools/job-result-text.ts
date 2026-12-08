@@ -1,7 +1,7 @@
 import { formatBytes } from '@reelsmith/platform';
 import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
-import type { JobKind, JobResult } from '../../domain/job.js';
+import type { JobKind, JobResult, ReelOutput } from '../../domain/job.js';
 
 /**
  * Everything the agent should hear about a finished job: every rendered canvas, the analysis
@@ -16,12 +16,24 @@ export function resultLines(result: JobResult, kind?: JobKind): string[] {
   } else if (result.outputPath !== undefined) {
     lines.push(`output: ${result.outputPath}`);
   }
+  lines.push(...shareLines(outputs));
   const warnings = jobWarnings(result);
   if (warnings.length > 0) {
     lines.push(`warnings: ${formatIssues(warnings)}`);
   }
   lines.push(...nextLines(result, outputs.length, kind));
   return lines;
+}
+
+/** Where the under-28 MB file of each canvas is: the reel itself or its share copy. */
+function shareLines(outputs: readonly ReelOutput[]): string[] {
+  return outputs.flatMap((out) => {
+    if (out.shareOutputPath === undefined) return [];
+    const which = outputs.length > 1 ? ` ${out.canvas}` : '';
+    return out.shareOutputPath === out.outputPath
+      ? [`share${which}: the reel itself is under 28 MB, share it as is`]
+      : [`share copy${which} (under 28 MB, for chat apps and mail): ${out.shareOutputPath}`];
+  });
 }
 
 function nextLines(result: JobResult, canvases: number, kind: JobKind | undefined): string[] {
@@ -57,12 +69,14 @@ export function resultFields(result: JobResult): Record<string, unknown> {
   const warnings = jobWarnings(result);
   return {
     ...(result.outputPath === undefined ? {} : { outputPath: result.outputPath }),
+    ...(result.shareOutputPath === undefined ? {} : { shareOutputPath: result.shareOutputPath }),
     ...(result.outputs === undefined
       ? {}
       : {
           outputs: result.outputs.map((out) => ({
             canvas: out.canvas,
             outputPath: out.outputPath,
+            ...(out.shareOutputPath === undefined ? {} : { shareOutputPath: out.shareOutputPath }),
           })),
         }),
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),

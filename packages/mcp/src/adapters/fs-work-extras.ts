@@ -9,7 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { z } from 'zod';
-import { withCopyNumber } from '../domain/naming.js';
+import { takenReelNames, withCopyNumber } from '../domain/naming.js';
 import type { LearnedStyleResult } from '../ports/style-learner.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { readJson, writeFileAtomic } from './fs-atomic.js';
@@ -106,11 +106,9 @@ async function loadProfile(
   );
 }
 
-/** The first copy number at which every name (and its `.part`) is free. */
+/** The first copy number at which every name (its `.part` and share copy too) is free. */
 async function freeGroup(reelsDir: string, names: readonly string[]): Promise<string[]> {
-  const taken = new Set(
-    (await listNames(reelsDir)).flatMap((name) => [name, name.replace(/\.part$/, '')]),
-  );
+  const taken = takenReelNames(await listNames(reelsDir));
   for (let copy = 1; ; copy++) {
     const candidates = names.map((name) => withCopyNumber(name, copy));
     if (candidates.every((name) => !taken.has(name))) {
