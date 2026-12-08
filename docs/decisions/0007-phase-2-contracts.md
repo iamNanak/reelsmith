@@ -98,3 +98,20 @@ How it matches the contract above:
 
 Not landed yet (see [`../progress.md`](../progress.md)): story mode moved from P2-8 to P2-10 (in
 progress; no schema change); Windows CI is P2-8; visuals that never overlap captions are P2-11.
+
+## Later addition: `reframe` (lead-approved)
+
+`reframe?: 'face' | 'center'` on the edit plan, optional within v1. It says how the clip is cropped
+when the canvas is narrower or shorter than the clip (P2-12 auto-reframe).
+
+- **Absent or `face`**: the crop follows the face track, exactly as before the field existed (the
+  default encode graph is pinned by a test). With no usable face track (none, unreadable,
+  invalid, or no face ever seen) encode keeps the centre crop and warns `REFRAME_NO_FACE_TRACK`;
+  mcp copies it into the render report. A canvas that shows the whole frame never warns.
+- **`center`**: always the fixed centre crop, footage and person mask alike; frames carry no
+  `crop`, so render's camera aims through the same centre crop.
+- **Source mode** (`encodeSourceReel`, no render pass) re-encodes through the same video chain, so
+  it takes `faceTrackPath` and `reframe` and follows the face with the same crop path and FFmpeg
+  expression as frame mode. Nothing picks between the modes (mcp always renders frames), so no
+  mode switch or extra warning is needed.
+- **Edit**: `setReframe` on a new `reframe` slice.
