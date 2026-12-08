@@ -21,6 +21,11 @@ export interface FrameBand {
  * Adapters may keep an uploaded region and reuse it while the caller passes the same
  * RgbaRegion object again (a caption page that did not change), so callers must not mutate
  * a region's bytes after drawing it.
+ *
+ * Adapters may also defer drawing until `read()` (the napi adapter composites a frame that
+ * changes only a band of rows through a band-sized canvas), so callers must not change a
+ * frame's or a region's bytes between drawing it and the next `read()`. Inputs are still
+ * checked when drawn: a bad size throws at the call, not at the read.
  */
 export interface Surface {
   readonly width: number;

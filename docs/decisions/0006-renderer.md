@@ -101,6 +101,25 @@ p95 ≤ 60 ms per frame with at most 4 workers.
    destination rectangle.** Always pass `XYWHRect(0, 0, w, h)` to `render`.
 6. Noto Color Emoji is 25 MB. Bundling it versus downloading it on first use is a packaging
    decision for the lead.
+7. **Band compositing (render speed step 3, added 2026-12-09).** Most frames change only a strip
+   of rows (the caption, sometimes a cue), and on napi the first read after a draw costs a pass
+   over the whole canvas however few rows changed, so a dirty-rect put saves almost nothing.
+   The napi surface therefore records each frame's steps and decides at `read()`
+   (`planComposite`, a pure domain function): footage with nothing over it is copied in JS with
+   alpha 255 and never touches Skia; unscaled footage plus layers and its own speaker cut-out
+   within **70 % of the rows** goes through a canvas only as tall as that band, and every
+   other row is the footage copied through; anything else (a camera view, a split, a speaker of
+   another frame or through a view, more than 70 % of the rows) keeps the whole-frame path.
+   The 70 % is the measured break-even (between 60 % and 75 % of the rows). The bytes are the
+   same because opaque footage reads back exactly and layers arrive rasterised at whole-pixel
+   boxes, drawn 1:1. **Camera restore:** a scaled camera draw picks up 1-unit rounding from
+   what the canvas held before, so the whole canvas catches up on the previous frame's steps
+   before a camera frame that follows band frames is drawn. `bands: false` in `createRenderer`
+   switches back to whole frames. Measured on an Apple M5 (compositing only, null sink, median
+   of 3 interleaved runs, each started at 1-minute load under 3): talking-head-01 × mural
+   21.0 s → 10.8 s (−48 %; 6 footage, 2,186 band, 0 whole frames); the same clip with camera
+   moves and behind, lower-plate, split and full-screen visuals 39.1 s → 31.2 s (−20 %; 6 / 1,377
+   / 809, 4 restores). Per-frame MD5s and the golden smoke framemd5 are unchanged.
 
 ## Decision (proposed)
 
