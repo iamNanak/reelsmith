@@ -1,6 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { Rect, Size } from '../domain/geometry.js';
+import type { RgbaFrame } from '../ports/frame.port.js';
+import type { Surface } from '../ports/surface.port.js';
 import { surfaceContract } from '../../test/contract/surface.contract.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
-import { createNapiSurface } from './napi-surface.adapter.js';
+import { createFullPath, createLayerCache } from './napi-full-path.js';
+import { createNapiSurface, type CompositeKind } from './napi-surface.adapter.js';
 
 surfaceContract('fake', createFakeSurface);
 surfaceContract('@napi-rs/canvas', createNapiSurface);
+
+/** Big enough that a camera draw shows the canvas's earlier content in a few bytes. */
+const SIZE: Size = { width: 108, height: 192 };
+
+/** A seeded random generator (LCG), so every run draws the same bytes. */
+function random(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+}
+
+function noise(seed: number, size: Size = SIZE): RgbaFrame {
+  const next = random(seed);
+  const data = new Uint8Array(size.width * size.height * 4);
+  for (let i = 0; i < data.length; i += 1) data[i] = Math.floor(next() * 256);
+  return { ...size, data };
+}
+
+const layer = {
+  box: { x: 2, y: 3, width: 20, height: 9 },
+  data: noise(7).data.subarray(0, 20 * 9 * 4),
+};
+/** Views where the camera draw of noise(3) differs by a byte or two with the canvas under it. */
+const views = [
+  { x: 13.36, y: 41.8, width: 82.3, height: 146.31 },
+  { x: 4.52, y: 15.3, width: 91.34, height: 162.38 },
+  { x: 3.33, y: 21.55, width: 93.5, height: 166.22 },
+];
+
+/** Footage drawn without a read, then a camera frame over what it left. */
+function draw(target: Pick<Surface, 'drawFrame' | 'drawMasked' | 'drawLayer'>, camera: Rect): void {
+  target.drawFrame(noise(1), undefined);
+  const footage = noise(3);
+  target.drawFrame(footage, camera);
+  target.drawMasked(footage, camera);
+  target.drawLayer(layer);
+}
+
+describe('napi surface: deferred drawing', () => {
+  it("gives today's whole-frame bytes when drawing goes on without a read", () => {
+    for (const camera of views) {
+      const today = createFullPath(SIZE, createLayerCache());
+      draw(today, camera);
+      const surface = createNapiSurface(SIZE);
+      draw(surface, camera);
+      expect(Buffer.compare(surface.read(), today.read())).toBe(0);
+    }
+  });
+
+  it('reports how each read was composited', () => {
+    const kinds: CompositeKind[] = [];
+    const surface = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });
+    surface.drawFrame(noise(1), views[0]);
+    surface.read();
+    surface.read();
+    expect(kinds).toEqual(['full', 'full']);
+  });
+});

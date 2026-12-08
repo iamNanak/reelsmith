@@ -1,7 +1,7 @@
-import type { Size } from '../domain/geometry.js';
+import type { Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { FrameBand, RgbaRegion, Surface } from '../ports/surface.port.js';
-import { createFullPath, createLayerCache } from './napi-full-path.js';
+import { createFullPath, createLayerCache, type FullPath } from './napi-full-path.js';
 
 /**
  * The compositor, on @napi-rs/canvas (native Skia). It blends fast where CanvasKit is slow
@@ -40,31 +40,99 @@ function checkRegion(region: RgbaRegion, size: Size): void {
   }
 }
 
-export function createNapiSurface(size: Size): Surface {
+/** How a read was composited, or a restore: the canvas caught up before a camera draw. */
+export type CompositeKind = 'full' | 'restore';
+
+export interface NapiSurfaceOptions {
+  /** Called once per read with its path, and once per restore (tests and benchmarks). */
+  readonly onComposite?: (kind: CompositeKind) => void;
+}
+
+type Step =
+  | { readonly kind: 'clear' }
+  | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
+  | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
+  | { readonly kind: 'band'; readonly frame: RgbaFrame; readonly band: FrameBand }
+  | { readonly kind: 'layer'; readonly region: RgbaRegion };
+
+function replay(full: FullPath, step: Step): void {
+  if (step.kind === 'clear') full.clear();
+  else if (step.kind === 'frame') full.drawFrame(step.frame, step.view);
+  else if (step.kind === 'masked') full.drawMasked(step.frame, step.view);
+  else if (step.kind === 'band') full.drawFrameBand(step.frame, step.band);
+  else full.drawLayer(step.region);
+}
+
+/**
+ * The steps drawn since the last base (a clear or new footage), and how many of them the
+ * whole-frame canvas already shows. Invariant: the canvas shows exactly `log[0, flushed)` on
+ * top of what came before the base, and a base either overwrites every pixel or is drawn only
+ * once the canvas shows everything recorded before it.
+ */
+function createStepLog(full: FullPath, report: (kind: CompositeKind) => void) {
+  let log: Step[] = [];
+  let flushed = 0;
+  const sync = (): number => {
+    const missing = log.slice(flushed);
+    for (const step of missing) replay(full, step);
+    flushed = log.length;
+    return missing.length;
+  };
+  return {
+    sync,
+    add(step: Step) {
+      log.push(step);
+    },
+    /** A clear or unscaled footage overwrites every pixel, so nothing before it matters. */
+    overwrite(step: Step) {
+      log = [step];
+      flushed = 0;
+    },
+    /** A camera draw blends with what the canvas held (1-unit rounding): catch up first. */
+    camera(step: Step) {
+      if (sync() > 0) report('restore');
+      log = [step];
+      flushed = 0;
+    },
+  };
+}
+
+/**
+ * Drawing is recorded and checked at once (same throws as before), and composited at read().
+ * Callers must not change a frame's or region's bytes between drawing it and the next read.
+ */
+export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}): Surface {
   const full = createFullPath(size, createLayerCache());
+  const report = options.onComposite ?? (() => undefined);
+  const steps = createStepLog(full, report);
   return {
     width: size.width,
     height: size.height,
     clear() {
-      full.clear();
+      steps.overwrite({ kind: 'clear' });
     },
     drawFrame(frame, view) {
       checkFrame(frame, size);
-      full.drawFrame(frame, view);
+      if (view === undefined) steps.overwrite({ kind: 'frame', frame, view });
+      else steps.camera({ kind: 'frame', frame, view });
     },
     drawMasked(frame, view) {
       checkFrame(frame, size);
-      full.drawMasked(frame, view);
+      steps.add({ kind: 'masked', frame, view });
     },
     drawFrameBand(frame, band) {
       checkFrame(frame, size);
       checkBand(band, size);
-      full.drawFrameBand(frame, band);
+      steps.add({ kind: 'band', frame, band });
     },
     drawLayer(layer) {
       checkRegion(layer, size);
-      full.drawLayer(layer);
+      steps.add({ kind: 'layer', region: layer });
     },
-    read: () => full.read(),
+    read() {
+      steps.sync();
+      report('full');
+      return full.read();
+    },
   };
 }
