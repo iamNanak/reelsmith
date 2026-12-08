@@ -11,6 +11,9 @@ import { clamped, type LayerCanvas, type Step } from './napi-full-path.js';
  * Why the bytes equal the whole-frame path: opaque footage is put and read back exactly; the
  * layers are already rasterised at whole-pixel boxes and drawn 1:1, so moving them up by `top`
  * rows changes no blend; the speaker is the same rows of the same frame, put and drawn 1:1.
+ * Outside the band the speaker is left out, which equals drawing it only where blending a
+ * frame over itself changes no byte: arm64 Skia, not x64. The composition root turns bands on
+ * only where napi-blend-probe finds that (0006 point 7).
  */
 
 /** Footage rows top..bottom plus the frame's layers and speaker inside them. */
@@ -26,6 +29,14 @@ export interface BandPath {
   footage(frame: RgbaFrame): Uint8Array;
   band(input: BandInput): Uint8Array;
 }
+
+/**
+ * Canvas pairs kept, one per band height, most recent first. Caption pages switch between a
+ * few heights; a pair made anew at each switch leaves its native pixels for the GC to free
+ * (36 pairs in the 1,800-frame render-soak; 5 when kept). Worst case four pairs of 70 % of
+ * a frame (46 MB at 1080×1920); caption bands are a few hundred rows, about 2 MB a pair.
+ */
+const BAND_CANVASES = 4;
 
 interface BandCanvases {
   readonly height: number;
@@ -47,13 +58,15 @@ function rows(data: Uint8Array, input: BandInput, width: number): ImageData {
 }
 
 export function createBandPath(width: number, layerCanvas: LayerCanvas): BandPath {
-  let canvases: BandCanvases | undefined;
-  // Reused while the band keeps its height (a caption page), else made anew.
+  let kept: BandCanvases[] = [];
   const canvasesFor = (height: number): BandCanvases => {
-    if (canvases?.height !== height) {
-      const ctx = createCanvas(width, height).getContext('2d');
-      canvases = { height, ctx, speaker: createCanvas(width, height) };
-    }
+    const hit = kept.find((entry) => entry.height === height);
+    const canvases = hit ?? {
+      height,
+      ctx: createCanvas(width, height).getContext('2d'),
+      speaker: createCanvas(width, height),
+    };
+    kept = [canvases, ...kept.filter((entry) => entry !== canvases)].slice(0, BAND_CANVASES);
     return canvases;
   };
   return {
