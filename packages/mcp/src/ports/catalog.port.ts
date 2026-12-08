@@ -101,7 +101,9 @@ export interface VisualCatalog {
    * Every problem with one visual on one frame; paths are relative to the visual. A visual
    * that reaches into `captionBox` gets OUTSIDE_SAFE_AREA. Limitation: on canvases other than
    * 9:16, render moves the captions off the speaker's face at render time when they would
-   * cover it; plan time has no face track, so visuals are checked against the unmoved band.
+   * cover it, through encode's per-frame reframe crop, which only exists once the clip is
+   * rendered. Visuals are checked against the unmoved band and plan_edit warns
+   * VISUAL_CAPTIONS_MAY_MOVE (domain/visual-issues.ts).
    */
   validate(visual: Visual, frame: VisualFrameCheck): PlanIssue[];
   /**

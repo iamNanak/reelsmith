@@ -11,7 +11,7 @@ import { capabilityIssues } from '../domain/capabilities.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
-import { visualImageIssues, visualIssues } from '../domain/visual-issues.js';
+import { movableCaptionIssues, visualImageIssues, visualIssues } from '../domain/visual-issues.js';
 import type {
   AssetCatalog,
   FrameBox,
@@ -133,6 +133,7 @@ async function engineIssues(
   const visuals = [
     ...visualIssues(plan, (visual, canvas) => deps.visuals.validate(visual, frameOf(canvas))),
     ...visualImageIssues(plan),
+    ...movableCaptionIssues(plan, stored.analysis),
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
