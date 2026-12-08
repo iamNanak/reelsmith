@@ -76,8 +76,13 @@ describe.skipIf(!ffmpegPresent)('grade ranges (real ffmpeg)', () => {
     const graded = await centres(grey, ranged);
     const warm = await centres(grey, { lutId: 'warm', strength: 1 });
     expect(graded).toHaveLength(60);
-    // Untouched before the fade-in (from 500 ms = frame 15) and after the fade-out (to frame 57).
-    for (const n of [0, 14, 57, 59]) expect(graded[n]).toEqual(plain[n]);
+    // Untouched before the fade-in (from 500 ms = frame 15) and after the fade-out (to frame 57),
+    // within the ±1 the RGB round trip of any graded chain gives on some ffmpeg builds.
+    for (const n of [0, 14, 57, 59]) {
+      graded[n]?.forEach((v, c) => {
+        expect(Math.abs(v - (plain[n]?.[c] ?? 0))).toBeLessThanOrEqual(1);
+      });
+    }
     // Full look on the word (frames 30–41).
     for (const n of [30, 36, 41]) {
       graded[n]?.forEach((v, c) => {
