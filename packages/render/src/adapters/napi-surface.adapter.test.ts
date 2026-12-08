@@ -61,6 +61,29 @@ describe('napi surface: deferred drawing', () => {
     }
   });
 
+  it('restores the canvas before a camera frame that follows band frames', () => {
+    for (const camera of views) {
+      const kinds: CompositeKind[] = [];
+      const bands = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });
+      const whole = createNapiSurface(SIZE, { bands: false });
+      for (const surface of [bands, whole]) {
+        surface.drawFrame(noise(1));
+        surface.drawLayer(layer);
+      }
+      expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
+      const footage = noise(3);
+      for (const surface of [bands, whole]) surface.drawFrame(footage, camera);
+      expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
+      // And straight back to a band frame, which never reads the whole canvas.
+      for (const surface of [bands, whole]) {
+        surface.drawFrame(noise(4));
+        surface.drawLayer(layer);
+      }
+      expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
+      expect(kinds).toEqual(['band', 'restore', 'full', 'band']);
+    }
+  });
+
   it('reports how each read was composited', () => {
     const kinds: CompositeKind[] = [];
     const surface = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });

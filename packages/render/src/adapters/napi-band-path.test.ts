@@ -55,28 +55,29 @@ interface Pair {
   readonly whole: Surface;
 }
 
+/** One scenario's random source, surfaces and the regions drawn so far. */
+interface Run {
+  readonly next: Random;
+  readonly pair: Pair;
+  readonly kept: RgbaRegion[];
+}
+
 function both(pair: Pair, draw: (surface: Surface) => void): void {
   draw(pair.bands);
   draw(pair.whole);
 }
 
-/** One frame: footage, then layers and maybe its speaker cut-out in random order. */
-function plainFrame(next: Random, pair: Pair, kept: RgbaRegion[]): void {
-  const footage: RgbaFrame = {
-    ...pair.size,
-    data: bytes(next, pair.size.width * pair.size.height * 4, next() < 0.2),
-  };
-  both(pair, (s) => {
-    s.drawFrame(footage);
-  });
+function footageOf(next: Random, size: Size): RgbaFrame {
+  return { ...size, data: bytes(next, size.width * size.height * 4, next() < 0.2) };
+}
+
+/** Up to four layers, with `speaker` drawn at a random place among them half the time. */
+function layersWith(run: Run, speaker: (s: Surface) => void): void {
+  const { next, pair, kept } = run;
   const speakerAt = next() < 0.5 ? int(next, 4) : -1;
   const layers = int(next, 5);
   for (let i = 0; i <= layers; i += 1) {
-    if (i === speakerAt) {
-      both(pair, (s) => {
-        s.drawMasked(footage);
-      });
-    }
+    if (i === speakerAt) both(pair, speaker);
     if (i === layers) break;
     // Reuse a region object from an earlier frame now and then (the layer upload cache).
     const reuse = kept.length > 0 && next() < 0.25 ? kept[int(next, kept.length)] : undefined;
@@ -88,7 +89,73 @@ function plainFrame(next: Random, pair: Pair, kept: RgbaRegion[]): void {
   }
 }
 
-const FRAMES: readonly ((next: Random, pair: Pair, kept: RgbaRegion[]) => void)[] = [plainFrame];
+/** Footage, then layers and maybe its own speaker cut-out (the band and footage paths). */
+function plainFrame(run: Run): void {
+  const { next, pair } = run;
+  const footage = footageOf(next, pair.size);
+  both(pair, (s) => {
+    s.drawFrame(footage);
+  });
+  layersWith(run, (s) => {
+    s.drawMasked(footage);
+  });
+}
+
+/** A camera view (fractional rect, aspect kept), with its speaker through the same view. */
+function cameraFrame(run: Run): void {
+  const { next, pair } = run;
+  const { width, height } = pair.size;
+  const footage = footageOf(next, pair.size);
+  const scale = 0.5 + next() * 0.45;
+  const view = { x: 0, y: 0, width: width * scale, height: height * scale };
+  const placed = { ...view, x: next() * (width - view.width), y: next() * (height - view.height) };
+  both(pair, (s) => {
+    s.drawFrame(footage, placed);
+  });
+  layersWith(run, (s) => {
+    s.drawMasked(footage, placed);
+  });
+}
+
+/** A split: black, then a band of footage rows, then layers. */
+function splitFrame(run: Run): void {
+  const { next, pair } = run;
+  const { height } = pair.size;
+  const footage = footageOf(next, pair.size);
+  const rows = 1 + int(next, height);
+  const band = {
+    srcY: int(next, height - rows + 1),
+    destY: int(next, height - rows + 1),
+    height: rows,
+  };
+  both(pair, (s) => {
+    s.clear();
+    s.drawFrameBand(footage, band);
+  });
+  layersWith(run, () => undefined);
+}
+
+/** Footage with another frame's cut-out over it (never banded). */
+function foreignSpeakerFrame(run: Run): void {
+  const { next, pair } = run;
+  const footage = footageOf(next, pair.size);
+  const other = footageOf(next, pair.size);
+  both(pair, (s) => {
+    s.drawFrame(footage);
+  });
+  layersWith(run, (s) => {
+    s.drawMasked(other);
+  });
+}
+
+/** Plain frames twice as often, so band and footage frames switch with camera and split ones. */
+const FRAMES: readonly ((run: Run) => void)[] = [
+  plainFrame,
+  plainFrame,
+  cameraFrame,
+  splitFrame,
+  foreignSpeakerFrame,
+];
 
 function runScenario(seed: number, size: Size, kinds: CompositeKind[]): void {
   const next = random(seed);
@@ -97,9 +164,9 @@ function runScenario(seed: number, size: Size, kinds: CompositeKind[]): void {
     bands: createNapiSurface(size, { onComposite: (kind) => kinds.push(kind) }),
     whole: createNapiSurface(size, { bands: false }),
   };
-  const kept: RgbaRegion[] = [];
-  for (let frame = 0; frame < 4; frame += 1) {
-    FRAMES[int(next, FRAMES.length)]?.(next, pair, kept);
+  const run: Run = { next, pair, kept: [] };
+  for (let frame = 0; frame < 6; frame += 1) {
+    FRAMES[int(next, FRAMES.length)]?.(run);
     const banded = pair.bands.read();
     const whole = pair.whole.read();
     if (Buffer.compare(banded, whole) !== 0) {
@@ -126,7 +193,9 @@ describe('napi surface: band compositing equals the whole-frame path', () => {
       runScenario(seed, SIZES[seed % SIZES.length] ?? { width: 16, height: 8 }, kinds);
     }
     // No vacuous pass: every path ran.
-    for (const kind of ['footage', 'band', 'full'] as const) expect(kinds).toContain(kind);
+    for (const kind of ['footage', 'band', 'full', 'restore'] as const) {
+      expect(kinds).toContain(kind);
+    }
   }, 60_000);
 
   it('matches byte for byte at 1080×1920', () => {
