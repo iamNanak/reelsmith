@@ -72,6 +72,61 @@ function drawingCases(create: (size: Size) => Surface) {
   });
 }
 
+/** Every byte varies, alpha included, at an odd size, so a skipped or shifted row shows. */
+function noise(size: Size, seed: number): RgbaFrame {
+  const data = new Uint8Array(size.width * size.height * 4);
+  for (let i = 0; i < data.length; i += 1) data[i] = (i * 151 + seed * 97 + (i >> 7)) % 256;
+  return { ...size, data };
+}
+
+function opaque(data: Uint8Array): Uint8Array {
+  const out = data.slice();
+  for (let i = 3; i < out.length; i += 4) out[i] = 255;
+  return out;
+}
+
+function historyCases(create: (size: Size) => Surface) {
+  const size = { width: 37, height: 23 };
+
+  it('reads footage alone as the exact frame bytes with alpha 255', () => {
+    const surface = create(size);
+    const footage = noise(size, 1);
+    surface.drawFrame(footage);
+    expect(Buffer.compare(surface.read(), opaque(footage.data))).toBe(0);
+  });
+
+  it('never shows a layer drawn on one frame on the next', () => {
+    const surface = create(size);
+    surface.drawFrame(noise(size, 2));
+    surface.drawLayer(region({ x: 3, y: 4, width: 9, height: 5 }, [255, 255, 255, 255]));
+    surface.read();
+    const next = noise(size, 3);
+    surface.drawFrame(next);
+    expect(Buffer.compare(surface.read(), opaque(next.data))).toBe(0);
+  });
+
+  it('continues from a read when drawing goes on without new footage', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(frame([0, 0, 200, 255]));
+    surface.drawLayer(region({ x: 0, y: 0, width: 2, height: 2 }, [255, 0, 0, 255]));
+    surface.read();
+    surface.drawLayer(region({ x: 4, y: 4, width: 2, height: 2 }, [0, 255, 0, 255]));
+    expect(pixelAt(surface, 1, 1)).toEqual([255, 0, 0, 255]);
+    expect(pixelAt(surface, 5, 5)).toEqual([0, 255, 0, 255]);
+    expect(pixelAt(surface, 9, 1)).toEqual([0, 0, 200, 255]);
+  });
+
+  it('throws on a layer at a fractional position (a bug, never a resample)', () => {
+    const surface = create(SIZE);
+    expect(() => {
+      surface.drawLayer(region({ x: 0.5, y: 0, width: 2, height: 1 }, [0, 0, 0, 0]));
+    }).toThrow();
+    expect(() => {
+      surface.drawLayer(region({ x: 0, y: 1.25, width: 2, height: 1 }, [0, 0, 0, 0]));
+    }).toThrow();
+  });
+}
+
 function readCases(create: (size: Size) => Surface) {
   it('reads the whole frame into a new buffer each time, which later drawing never changes', () => {
     const surface = create(SIZE);
@@ -84,6 +139,16 @@ function readCases(create: (size: Size) => Surface) {
     expect(first.buffer).not.toBe(second.buffer);
     expect(Array.from(first.subarray(0, 4))).toEqual([1, 2, 3, 255]);
     expect(Array.from(second.subarray(0, 4))).toEqual([9, 8, 7, 255]);
+  });
+
+  it('reads twice with no drawing between as equal bytes in different buffers', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(frame([1, 2, 3, 255]));
+    surface.drawLayer(region({ x: 1, y: 1, width: 3, height: 3 }, [90, 80, 70, 128]));
+    const first = surface.read();
+    const second = surface.read();
+    expect(second.buffer).not.toBe(first.buffer);
+    expect(Buffer.compare(first, second)).toBe(0);
   });
 }
 
@@ -194,5 +259,6 @@ export function surfaceContract(name: string, create: (size: Size) => Surface) {
     cameraCases(create);
     bandCases(create);
     readCases(create);
+    historyCases(create);
   });
 }

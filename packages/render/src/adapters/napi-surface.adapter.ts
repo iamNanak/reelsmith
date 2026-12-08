@@ -45,7 +45,9 @@ function checkBand(band: FrameBand, size: Size): void {
 function checkRegion(region: RgbaRegion, size: Size): void {
   const { x, y, width, height } = region.box;
   const inside = x >= 0 && y >= 0 && x + width <= size.width && y + height <= size.height;
-  if (!inside || width <= 0 || height <= 0 || region.data.length !== width * height * 4) {
+  // Producers clip to whole pixels; a fractional box would be resampled, so it is a bug.
+  const whole = Number.isInteger(x) && Number.isInteger(y);
+  if (!inside || !whole || width <= 0 || height <= 0 || region.data.length !== width * height * 4) {
     throw new Error(`layer region ${JSON.stringify(region.box)} does not fit the surface`);
   }
 }

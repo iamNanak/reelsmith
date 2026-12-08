@@ -26,7 +26,8 @@ function checkFrame(frame: RgbaFrame, size: Size): void {
 
 function blendRegion(pixels: Uint8Array, layer: RgbaRegion, size: Size): void {
   const { x, y, width, height } = layer.box;
-  if (x < 0 || y < 0 || x + width > size.width || y + height > size.height) {
+  const whole = Number.isInteger(x) && Number.isInteger(y);
+  if (!whole || x < 0 || y < 0 || x + width > size.width || y + height > size.height) {
     throw new Error('layer region does not fit the surface');
   }
   if (layer.data.length !== width * height * 4) throw new Error('layer bytes');
