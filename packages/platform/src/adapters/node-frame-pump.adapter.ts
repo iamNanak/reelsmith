@@ -31,6 +31,18 @@ function pumpJob(cmd: Command, opts: FrameReadOptions): PumpJob {
   };
 }
 
+/** Node flags the pump keeps from its host: only those that let it run as TypeScript. */
+const PUMP_FLAGS = /^--experimental-(strip|transform)-types$/;
+
+/**
+ * The pump's own execArgv. A worker inherits the host's by default, and a host started with
+ * `--input-type=module -e …` makes the worker fail to start; the pump needs none of the host's
+ * flags beyond running as .ts (tests on Node older than 22.18).
+ */
+export function pumpExecArgv(hostArgv: readonly string[]): string[] {
+  return hostArgv.filter((flag) => PUMP_FLAGS.test(flag));
+}
+
 function killPid(pid: number): void {
   try {
     process.kill(pid, 'SIGKILL');
@@ -41,7 +53,10 @@ function killPid(pid: number): void {
 
 function workerPump(job: PumpJob, observe?: (worker: Worker) => void): StartPump {
   return (events) => {
-    const worker = new Worker(WORKER_URL, { workerData: job });
+    const worker = new Worker(WORKER_URL, {
+      workerData: job,
+      execArgv: pumpExecArgv(process.execArgv),
+    });
     observe?.(worker);
     worker.on('message', (message: PumpMessage) => {
       events.message(message);
