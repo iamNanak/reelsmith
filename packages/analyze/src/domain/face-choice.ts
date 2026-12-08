@@ -17,7 +17,7 @@ export const OVERSIZE_AREA_RATIO = 3;
 /** A long-range face with no short-range box around it needs mpface's default score. */
 export const ALONE_MIN_SCORE = 0.6;
 /** A long-range fill further than this (frame fractions) from the last face is another person. */
-export const MAX_FILL_STEP = 0.25;
+const MAX_FILL_STEP = 0.25;
 /** Long range runs on every n-th sample until it first changes a choice (see needsLongRange). */
 export const LONG_PROBE_EVERY = 5;
 

@@ -11,13 +11,13 @@ export interface HttpClient {
   get(url: string, options: GetOptions): Promise<Result<GetResponse, HttpFailure>>;
 }
 
-export interface GetOptions {
+interface GetOptions {
   /** Ask for bytes from here on (resume); 0 for the whole file. */
   readonly from: number;
   readonly signal?: AbortSignal | undefined;
 }
 
-export interface GetResponse {
+interface GetResponse {
   readonly body: IncomingMessage;
   /** Where the body starts: `from` when the server honoured the range, else 0. */
   readonly start: number;

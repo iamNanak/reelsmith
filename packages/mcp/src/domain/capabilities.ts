@@ -2,7 +2,7 @@ import { formatBytes } from '@reelsmith/platform';
 import { closestKey, type Analysis, type EditPlan, type PlanIssue } from '@reelsmith/schema';
 
 /** How to install a music track that is not on this machine yet. */
-export interface TrackInstall {
+interface TrackInstall {
   readonly call: string;
   readonly sizeBytes: number;
 }

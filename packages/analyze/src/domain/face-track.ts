@@ -41,7 +41,7 @@ export interface FaceDecodeInput {
  * strip whose left half is the 128 square for short range, scaled by ffmpeg exactly as before
  * long range existed. Short-range detections stay what they were (P2-13 golden check).
  */
-export const FACE_DECODE_SIDE = FACE_INPUT_SIDE * 2;
+const FACE_DECODE_SIDE = FACE_INPUT_SIDE * 2;
 export const FACE_FRAME_BYTES = FACE_DECODE_SIDE * (FACE_DECODE_SIDE + FACE_INPUT_SIDE) * 3;
 
 function letterboxChain(box: Letterbox, side: number, factor: number): string {

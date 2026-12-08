@@ -1,7 +1,7 @@
 import type { PlanIssue, Result, StyleProfile } from '@reelsmith/schema';
 
 /** What one reel contributed to a learned style (clone's `ReelSummary`). */
-export interface LearnedReel {
+interface LearnedReel {
   readonly path: string;
   readonly durationMs: number;
   readonly cuts: number;
@@ -16,7 +16,7 @@ export interface LearnedStyleResult {
   readonly reels: readonly LearnedReel[];
 }
 
-export interface LearnStyleRequest {
+interface LearnStyleRequest {
   /** 3–5 local reels, already resolved to real paths. Nothing is ever downloaded. */
   readonly files: readonly string[];
   readonly name: string;

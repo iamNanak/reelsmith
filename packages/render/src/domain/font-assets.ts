@@ -29,7 +29,7 @@ function assetFile(source: Downloadable): AssetFile {
   return source.archive === undefined ? file : { ...file, archive: source.archive };
 }
 
-export function fontAsset(family: LibraryFamily): AssetEntry {
+function fontAsset(family: LibraryFamily): AssetEntry {
   return {
     id: fontAssetId(family),
     kind: FONT_KIND,

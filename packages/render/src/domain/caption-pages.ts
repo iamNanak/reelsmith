@@ -13,7 +13,7 @@ export interface CaptionPage {
   readonly endMs: number;
 }
 
-export const MAX_LINE_GRAPHEMES = 18;
+const MAX_LINE_GRAPHEMES = 18;
 export const MAX_LINES = 2;
 
 /** Sentence ends: . ? ! (with optional closing quote/bracket) and the Devanagari danda । ॥. */

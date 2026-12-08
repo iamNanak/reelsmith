@@ -16,7 +16,7 @@ export interface CaptionUnit {
   readonly highlightEndMs: number;
 }
 
-export const MIN_UNIT_MS = 120;
+const MIN_UNIT_MS = 120;
 /** A silence this long is a pause: the highlight ends and (in pages) a new page starts. */
 export const PAUSE_MS = 400;
 

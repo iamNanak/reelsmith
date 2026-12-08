@@ -19,7 +19,7 @@ export function musicTrackIdOf(assetId: string): string {
 }
 
 /** Where the store saves the original, relative to the music folder. */
-export function musicOriginalPath(track: MusicTrack): string {
+function musicOriginalPath(track: MusicTrack): string {
   return `originals/${track.id}${track.source.extension}`;
 }
 

@@ -1,7 +1,7 @@
 import { err, ok, type PlanIssue, type Result } from '@reelsmith/schema';
 
 /** One saved plan in a clip's edit history, with what was done to reach it. */
-export interface RevisionEntry {
+interface RevisionEntry {
   readonly planId: string;
   readonly description: string;
 }
@@ -17,7 +17,7 @@ export interface RevisionLog {
   readonly cursor: number;
 }
 
-export const ORIGINAL_DESCRIPTION = 'Plan as saved by plan_edit';
+const ORIGINAL_DESCRIPTION = 'Plan as saved by plan_edit';
 
 /** The current plan of a history; undefined for an empty one. */
 export function currentPlanId(log: RevisionLog): string | undefined {

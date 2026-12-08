@@ -19,7 +19,7 @@ export interface ServedFile {
   readonly noRanges?: boolean;
 }
 
-export interface LoggedRequest {
+interface LoggedRequest {
   readonly url: string;
   readonly range: string | undefined;
   readonly userAgent: string | undefined;

@@ -8,7 +8,7 @@ import { frameContext, type VisualFrameRequest } from './frame-context.js';
 import { speakerPlacement } from './speaker-placement.js';
 import { findTemplate } from './templates.js';
 
-export { frameContext, type VisualFrameRequest } from './frame-context.js';
+export type { VisualFrameRequest } from './frame-context.js';
 
 const EMPTY: DisplayList = { items: [] };
 

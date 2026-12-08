@@ -32,7 +32,7 @@ export interface DownloadProblem {
 
 const ATTEMPTS = 3;
 
-export async function sizeOf(path: string): Promise<number | undefined> {
+async function sizeOf(path: string): Promise<number | undefined> {
   const info = await stat(path).catch(() => undefined);
   return info?.size;
 }

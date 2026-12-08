@@ -26,7 +26,7 @@ export function shownText(text: string, uppercase: boolean | undefined): string 
   return uppercase === true ? text.toUpperCase() : text;
 }
 
-export interface PlacedPiece {
+interface PlacedPiece {
   readonly unit: CaptionUnit;
   readonly text: string;
   /** Left edge, relative to the left of the safe box. */
@@ -34,7 +34,7 @@ export interface PlacedPiece {
   readonly width: number;
 }
 
-export interface PlacedLine {
+interface PlacedLine {
   readonly pieces: readonly PlacedPiece[];
   readonly width: number;
 }

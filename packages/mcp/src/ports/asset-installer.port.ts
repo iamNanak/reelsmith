@@ -1,7 +1,7 @@
 import type { AssetStatus, EnsureOptions, EnsureReport } from '@reelsmith/platform';
 import type { EngineError, Result } from '@reelsmith/schema';
 
-export type { AssetStatus, EnsureReport };
+export type { AssetStatus };
 
 /**
  * Optional assets (fonts, models, later music) the user's own computer downloads on demand

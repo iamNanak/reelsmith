@@ -21,7 +21,7 @@ import {
 import { planEdit, type PlanEditDeps } from './plan-edit.js';
 
 /** A new current plan for a clip, after revise, undo or redo. */
-export interface RevisionOutcome {
+interface RevisionOutcome {
   readonly planId: string;
   readonly previousPlanId: string;
   readonly description: string;

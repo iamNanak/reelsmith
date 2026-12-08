@@ -12,7 +12,7 @@ export function installCall(ids: readonly string[]): string {
 }
 
 /** Total download size of the entries, e.g. "1.2 MB". */
-export function downloadSize(entries: readonly AssetEntry[]): string {
+function downloadSize(entries: readonly AssetEntry[]): string {
   return formatBytes(entries.reduce((sum, entry) => sum + downloadBytes(entry), 0));
 }
 

@@ -6,7 +6,7 @@ import type { AssetEntry, AssetStore } from '@reelsmith/platform';
  * ensure, refuse unknown ids with a did-you-mean, and name the exact install call for an asset
  * that is not there yet. `make` gets entries whose URLs serve the right bytes.
  */
-export interface AssetStoreFixture {
+interface AssetStoreFixture {
   readonly store: AssetStore;
   /** `font:alpha` (one file) and `model:beta` (one file), both servable. */
   readonly entries: readonly AssetEntry[];
