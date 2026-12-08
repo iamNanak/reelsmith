@@ -79,11 +79,13 @@ pnpm --filter @reelsmith/mcp... build     # builds mcp and the engine packages i
 Claude Code:
 
 ```sh
-claude mcp add reelsmith --env REELSMITH_STYLES_DIR="$PWD/packages/render/test/fixtures/static-style" \
+claude mcp add reelsmith --env REELSMITH_STYLES_DIR="$PWD/styles" \
+  --env REELSMITH_MODELS_DIR="$PWD/models" \
   -- node "$PWD/packages/mcp/dist/main.js"
 ```
 
-Then: "make ~/Desktop/take1.mov into a short". Check it with `claude mcp list`; remove it with
+Then: "make ~/Desktop/take1.mov into a Mural reel". (`packages/render/test/fixtures/static-style`
+holds the test-only `billboard-fixture` style.) Check it with `claude mcp list`; remove it with
 `claude mcp remove reelsmith`.
 
 Codex (`~/.codex/config.toml`) and OpenCode (`opencode.json`), not yet tried by hand (the host

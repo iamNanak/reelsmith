@@ -23,10 +23,27 @@ words to visuals, checking the frames and writing the post for each platform. To
 Claude Code, copy or link the folder into `~/.claude/skills/`; other agents that read `SKILL.md`
 folders take it the same way.
 
+## Use it
+
+Requires Node 22+ and pnpm. Build the server once, then register it with Claude Code:
+
+```sh
+pnpm install
+pnpm --filter @reelsmith/mcp... build
+claude mcp add reelsmith \
+  --env REELSMITH_STYLES_DIR="$PWD/styles" \
+  --env REELSMITH_MODELS_DIR="$PWD/models" \
+  -- node "$PWD/packages/mcp/dist/main.js"
+```
+
+Then ask: "make ~/Desktop/take1.mov into a Mural reel". Rebuild after pulling new code. Other
+agents (Claude Desktop, Codex, OpenCode) are in [`packages/mcp/README.md`](packages/mcp/README.md).
+
 ## Status
 
-Early development: the engine parts are built and tested, but a reel cannot be made end to end
-yet. See [`docs/progress.md`](docs/progress.md).
+Early, but a reel can be made end to end: a 30 s talking-head clip becomes a finished Mural reel
+in under 30 s on an M5. The one bundled style, Mural, is an engineering stand-in until a
+designer's template replaces it. See [`docs/progress.md`](docs/progress.md).
 
 ## Sample videos
 
