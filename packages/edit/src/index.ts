@@ -24,7 +24,7 @@ export {
 } from './domain/commands/visual.command.js';
 export { addCameraMove, removeCameraMove } from './domain/commands/camera.command.js';
 export { addSfx, clearMusic, removeSfx, setMusic } from './domain/commands/audio.command.js';
-export { clearGrade, setCanvases, setGrade } from './domain/commands/look.command.js';
+export { clearGrade, setCanvases, setGrade, setReframe } from './domain/commands/look.command.js';
 export {
   EditHistory,
   type EditHistoryOptions,

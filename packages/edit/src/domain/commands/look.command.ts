@@ -20,6 +20,23 @@ export function clearGrade(plan: EditPlan): EditResult {
   return prepareEdit(plan, { key: 'grade', value: undefined, description: 'Removed grade' });
 }
 
+type ReframeInput = NonNullable<PlanSlices['reframe']>;
+
+/**
+ * Sets how the clip is cropped on a canvas narrower or shorter than it: `face` follows the
+ * speaker (the default when the plan has no `reframe`), `center` keeps the fixed centre crop.
+ */
+export function setReframe(
+  plan: EditPlan,
+  options: { readonly reframe: ReframeInput },
+): EditResult {
+  return prepareEdit(plan, {
+    key: 'reframe',
+    value: options.reframe,
+    description: `Set reframe to ${options.reframe}`,
+  });
+}
+
 /** Sets which output canvases (aspect ratios) to render. */
 export function setCanvases(
   plan: EditPlan,

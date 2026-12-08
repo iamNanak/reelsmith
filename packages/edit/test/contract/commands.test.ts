@@ -62,6 +62,7 @@ const CASES: Record<string, EditCommandSubject> = {
   setGrade: { plan: barePlan, step: (p) => edit.setGrade(p, { grade: { lutId: 'cool-02' } }) },
   clearGrade: { plan: richPlan, step: (p) => edit.clearGrade(p) },
   setCanvases: { plan: richPlan, step: (p) => edit.setCanvases(p, { canvases: ['9:16', '1:1'] }) },
+  setReframe: { plan: richPlan, step: (p) => edit.setReframe(p, { reframe: 'center' }) },
 };
 
 /** Exported functions that are not command factories. */

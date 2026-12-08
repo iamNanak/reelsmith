@@ -14,6 +14,7 @@ export interface PlanSlices {
   readonly visuals: EditPlanInput['visuals'];
   readonly camera: EditPlanInput['camera'];
   readonly grade: EditPlanInput['grade'];
+  readonly reframe: EditPlanInput['reframe'];
   readonly music: AudioInput['music'];
   readonly sfx: AudioInput['sfx'];
 }
@@ -38,6 +39,7 @@ const READERS: Readers = {
   visuals: (plan) => plan.visuals,
   camera: (plan) => plan.camera,
   grade: (plan) => plan.grade,
+  reframe: (plan) => plan.reframe,
   music: (plan) => plan.audio.music,
   sfx: (plan) => plan.audio.sfx,
 };
@@ -50,6 +52,7 @@ const WRITERS: Writers = {
   visuals: (plan, visuals) => withoutUndefined({ ...plan, visuals }),
   camera: (plan, camera) => withoutUndefined({ ...plan, camera }),
   grade: (plan, grade) => withoutUndefined({ ...plan, grade }),
+  reframe: (plan, reframe) => withoutUndefined({ ...plan, reframe }),
   music: (plan, music) => ({ ...plan, audio: withoutUndefined({ ...plan.audio, music }) }),
   sfx: (plan, sfx) => ({ ...plan, audio: withoutUndefined({ ...plan.audio, sfx }) }),
 };

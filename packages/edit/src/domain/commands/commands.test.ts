@@ -6,7 +6,7 @@ import { addSfx, clearMusic, setMusic } from './audio.command.js';
 import { removeCameraMove } from './camera.command.js';
 import { clearCaptionOverride, setCaptionEmphasis, setCaptionOverride } from './caption.command.js';
 import { addCut, removeCut, retimeCut } from './cut.command.js';
-import { setGrade } from './look.command.js';
+import { setGrade, setReframe } from './look.command.js';
 import { clearStyleSlot, swapStyle } from './style.command.js';
 import { removeVisual, updateVisual } from './visual.command.js';
 
@@ -136,6 +136,25 @@ describe('optional sections', () => {
     expect(update.ok && update.value.description).toBe('Updated visual viz-orders (layout)');
     const grade = setGrade(barePlan(), { grade: { lutId: 'warm', strength: 0.5 } });
     expect(grade.ok && grade.value.description).toBe('Set grade to warm at 50%');
+  });
+
+  it('sets reframe, undoes back to no field, and refuses the same mode twice', () => {
+    const plan = barePlan();
+    const command = setReframe(plan, { reframe: 'center' });
+    if (!command.ok) throw new Error('setReframe failed');
+    expect(command.value.description).toBe('Set reframe to center');
+    const centred = applied(plan, command);
+    expect(centred.reframe).toBe('center');
+    const undone = command.value.undo(centred);
+    expect(undone.ok && Object.keys(undone.value)).not.toContain('reframe');
+    expect(codes(setReframe(centred, { reframe: 'center' }))).toEqual(['NO_CHANGE']);
+    expect(applied(centred, setReframe(centred, { reframe: 'face' })).reframe).toBe('face');
+  });
+
+  it('rejects an unknown reframe mode with a schema issue', () => {
+    const bad = setReframe(barePlan(), { reframe: 'left' as 'face' });
+    expect(bad.ok).toBe(false);
+    expect(!bad.ok && bad.error[0]?.path).toBe('reframe');
   });
 
   it('reports a clear on a plan without the field as NO_CHANGE', () => {
