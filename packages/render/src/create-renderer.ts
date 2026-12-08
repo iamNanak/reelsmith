@@ -54,7 +54,8 @@ export function createRenderer(deps: RendererDeps): Renderer {
     validateStyleSlots,
     fonts: createFsFontProvider(deps),
     createPainter: createCanvasKitPainter,
-    createSurface: createNapiSurface,
+    // Band compositing (0006 point 7); `bands: false` is the switch back to whole frames.
+    createSurface: (size) => createNapiSurface(size, { bands: true }),
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: createFsFaceTrackSource(),
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),

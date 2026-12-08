@@ -16,7 +16,7 @@ interface CachedLayer {
   readonly canvas: Canvas;
 }
 
-function clamped(bytes: Uint8Array): Uint8ClampedArray {
+export function clamped(bytes: Uint8Array): Uint8ClampedArray {
   return new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
@@ -102,6 +102,22 @@ export interface FullPath {
   drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
   drawLayer(layer: RgbaRegion): void;
   read(): Uint8Array;
+}
+
+/** One recorded Surface call, kept until the frame is composited. */
+export type Step =
+  | { readonly kind: 'clear' }
+  | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
+  | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
+  | { readonly kind: 'band'; readonly frame: RgbaFrame; readonly band: FrameBand }
+  | { readonly kind: 'layer'; readonly region: RgbaRegion };
+
+export function replay(full: FullPath, step: Step): void {
+  if (step.kind === 'clear') full.clear();
+  else if (step.kind === 'frame') full.drawFrame(step.frame, step.view);
+  else if (step.kind === 'masked') full.drawMasked(step.frame, step.view);
+  else if (step.kind === 'band') full.drawFrameBand(step.frame, step.band);
+  else full.drawLayer(step.region);
 }
 
 export function createFullPath(size: Size, layerCanvas: LayerCanvas): FullPath {

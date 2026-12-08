@@ -1,7 +1,15 @@
-import type { Rect, Size } from '../domain/geometry.js';
+import { planComposite, type DrawStep } from '../domain/composite-plan.js';
+import type { Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { FrameBand, RgbaRegion, Surface } from '../ports/surface.port.js';
-import { createFullPath, createLayerCache, type FullPath } from './napi-full-path.js';
+import { createBandPath } from './napi-band-path.js';
+import {
+  createFullPath,
+  createLayerCache,
+  replay,
+  type FullPath,
+  type Step,
+} from './napi-full-path.js';
 
 /**
  * The compositor, on @napi-rs/canvas (native Skia). It blends fast where CanvasKit is slow
@@ -41,26 +49,24 @@ function checkRegion(region: RgbaRegion, size: Size): void {
 }
 
 /** How a read was composited, or a restore: the canvas caught up before a camera draw. */
-export type CompositeKind = 'full' | 'restore';
+export type CompositeKind = 'footage' | 'band' | 'full' | 'restore';
 
 export interface NapiSurfaceOptions {
+  /**
+   * Composite frames that only change a band of rows through a canvas as tall as the band
+   * (default true). False keeps every frame on the whole-frame path: the kill switch.
+   */
+  readonly bands?: boolean;
   /** Called once per read with its path, and once per restore (tests and benchmarks). */
   readonly onComposite?: (kind: CompositeKind) => void;
 }
 
-type Step =
-  | { readonly kind: 'clear' }
-  | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
-  | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
-  | { readonly kind: 'band'; readonly frame: RgbaFrame; readonly band: FrameBand }
-  | { readonly kind: 'layer'; readonly region: RgbaRegion };
-
-function replay(full: FullPath, step: Step): void {
-  if (step.kind === 'clear') full.clear();
-  else if (step.kind === 'frame') full.drawFrame(step.frame, step.view);
-  else if (step.kind === 'masked') full.drawMasked(step.frame, step.view);
-  else if (step.kind === 'band') full.drawFrameBand(step.frame, step.band);
-  else full.drawLayer(step.region);
+function drawStep(step: Step): DrawStep {
+  if (step.kind === 'layer') return { kind: 'layer', box: step.region.box };
+  if (step.kind === 'frame' || step.kind === 'masked') {
+    return { kind: step.kind, source: step.frame, scaled: step.view !== undefined };
+  }
+  return { kind: step.kind };
 }
 
 /**
@@ -80,6 +86,7 @@ function createStepLog(full: FullPath, report: (kind: CompositeKind) => void) {
   };
   return {
     sync,
+    current: (): readonly Step[] => log,
     add(step: Step) {
       log.push(step);
     },
@@ -97,14 +104,40 @@ function createStepLog(full: FullPath, report: (kind: CompositeKind) => void) {
   };
 }
 
+/** The step log plus the read that picks footage, band or whole-frame compositing. */
+function createCompositor(size: Size, options: NapiSurfaceOptions) {
+  const layerCanvas = createLayerCache();
+  const full = createFullPath(size, layerCanvas);
+  const bandPath = createBandPath(size.width, layerCanvas);
+  const report = options.onComposite ?? (() => undefined);
+  const steps = createStepLog(full, report);
+  const read = (): Uint8Array => {
+    const log = steps.current();
+    const plan =
+      options.bands === false ? undefined : planComposite(log.map(drawStep), size.height);
+    if (plan?.kind === 'footage' && log[0]?.kind === 'frame') {
+      report('footage');
+      return bandPath.footage(log[0].frame);
+    }
+    if (plan?.kind === 'band') {
+      report('band');
+      return bandPath.band({ steps: log, top: plan.top, bottom: plan.bottom });
+    }
+    // Footage and band reads leave the whole canvas behind; it catches up here on the steps
+    // it has not drawn (a camera base caught up before it was recorded).
+    steps.sync();
+    report('full');
+    return full.read();
+  };
+  return { steps, read };
+}
+
 /**
  * Drawing is recorded and checked at once (same throws as before), and composited at read().
  * Callers must not change a frame's or region's bytes between drawing it and the next read.
  */
 export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}): Surface {
-  const full = createFullPath(size, createLayerCache());
-  const report = options.onComposite ?? (() => undefined);
-  const steps = createStepLog(full, report);
+  const { steps, read } = createCompositor(size, options);
   return {
     width: size.width,
     height: size.height,
@@ -129,10 +162,6 @@ export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}):
       checkRegion(layer, size);
       steps.add({ kind: 'layer', region: layer });
     },
-    read() {
-      steps.sync();
-      report('full');
-      return full.read();
-    },
+    read,
   };
 }

@@ -9,6 +9,7 @@ import { createNapiSurface, type CompositeKind } from './napi-surface.adapter.js
 
 surfaceContract('fake', createFakeSurface);
 surfaceContract('@napi-rs/canvas', createNapiSurface);
+surfaceContract('@napi-rs/canvas, bands off', (size) => createNapiSurface(size, { bands: false }));
 
 /** Big enough that a camera draw shows the canvas's earlier content in a few bytes. */
 const SIZE: Size = { width: 108, height: 192 };
@@ -54,7 +55,7 @@ describe('napi surface: deferred drawing', () => {
     for (const camera of views) {
       const today = createFullPath(SIZE, createLayerCache());
       draw(today, camera);
-      const surface = createNapiSurface(SIZE);
+      const surface = createNapiSurface(SIZE, { bands: false });
       draw(surface, camera);
       expect(Buffer.compare(surface.read(), today.read())).toBe(0);
     }
