@@ -53,6 +53,26 @@ export interface RunningProcess {
   done(): Promise<Result<ProcessExit, ProcessError>>;
 }
 
+/** How a frame-reading child ended. `partialBytes` > 0: its stdout ended mid-frame. */
+export interface FrameReadExit extends ProcessExit {
+  readonly partialBytes: number;
+}
+
+/**
+ * A child whose stdout is read off the calling thread and cut into fixed-size frames, so the
+ * child keeps producing while the caller's event loop is busy.
+ */
+export interface FrameReading {
+  /**
+   * The frames in order, each a fresh Uint8Array over its own ArrayBuffer that the consumer
+   * may keep. Ends at end of output (a trailing partial frame is reported by done()). Leaving
+   * the loop early stops the child, and done() then says 'aborted'. Iterate once only.
+   */
+  frames(): AsyncIterable<Uint8Array>;
+  /** As RunningProcess.done(), once the child and the reader thread have both stopped. */
+  done(): Promise<Result<FrameReadExit, ProcessError>>;
+}
+
 /** Runs external programs. Child stdio is always piped; nothing is inherited. */
 export interface ProcessRunner {
   /** Runs to completion and buffers stdout. Exit code 0 is ok; anything else is an error. */
