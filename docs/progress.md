@@ -66,7 +66,11 @@ gate rehearsal passes on an M5. What is left is people and assets:
    `trepidation` is 5.5 LU quieter than the rest.
 4. **Golden baselines:** no `golden-expected-v1` release yet, so `golden:sync` 404s; the lead's
    local `tests/golden/expected/` (billboard-fixture and mural, Dec 8) is the reference.
-5. **Small engineering follow-ups:** none open. Dec 8: captions, cues and speaker boxes follow the
+5. **Render speed (after the Step 7 gate):** compositing 32 % faster on talking-head-01 × mural
+   (26.1 → 17.8 s, framemd5 unchanged): the speaker redraw is skipped when nothing sits under it,
+   and the readback buffer goes to the sink uncopied. Next: composite only the caption/cue region
+   (est. −8 s more), then overlap decode with compositing.
+6. **Small engineering follow-ups:** none open. Dec 8: captions, cues and speaker boxes follow the
    reframe crop; `plan_edit` warns `VISUAL_CAPTIONS_MAY_MOVE` off 9:16. Possible next: a render
    warning when a visual is dropped beside moved captions.
 
