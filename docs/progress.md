@@ -25,40 +25,41 @@ when it merges. Workers report status to the lead, not by editing this file.
 | P1-G  | Audio shorter than video: speech spans padded with silence (was `OUTPUT_INVALID`); encoder true-peak target −2 dBTP so AAC stays ≤ −1 dBTP                                                                                               | agent `p1-audio-tail` + lead                                                                                                     | merged Dec 7        | merged   | —                               |
 | P1-S1 | Mural v0 (codename Billboard) as an engineering stand-in (`styles/mural/`); a designer's template replaces it before release ([0009](decisions/0009-billboard-standin.md))                                                               | agent `p1-billboard`                                                                                                             | merged Dec 7        | merged   | —                               |
 | P1-E  | Featured cue placed from the speaker's head (`x-reelsmith.placement: {to: head, overlapPx}`, head top = face top − 0.42 × face height, median per cue, clamped to safe box and caption block); Mural opts in with overlapPx 40           | agent `p1-face-anchor`                                                                                                           | merged Dec 7        | merged   | —                               |
-| P1-B  | Golden baseline approved locally for the smoke set (talking-head-01, fillers-pauses-02, hinglish-hindi-01 × `billboard-fixture`); pinned run SSIM match, determinism pass                                                                | lead                                                                                                                             | local `expected/`   | done     | release upload needs Nanak's OK |
+| P1-B  | Golden baseline approved locally for the smoke set (talking-head-01, fillers-pauses-02, hinglish-hindi-01) × `billboard-fixture` and, on Dec 8, × `mural` (fresh run all green, approved, pinned run SSIM + drift + determinism pass)    | lead                                                                                                                             | local `expected/`   | done     | release upload needs Nanak's OK |
+| P1-R  | Gate rehearsal (Dec 8): 30 s talking-head-01 trim → Mural reel via `pnpm mcp:smoke`, 3 runs on a quiet M5: 26.9 / 26.9 / 28.5 s (analyze 11 s, render 15 s); 1080×1920 H.264 High, −14.1 LUFS, −1.2 dBTP, every check green              | lead                                                                                                                             | —                   | done     | M1 Air run (D6)                 |
 | D4    | MCP host limits (Claude Desktop, Codex, OpenCode)                                                                                                                                                                                        | owner                                                                                                                            | —                   | open     | owner time                      |
 | D5    | HDR → SDR: `tests/golden/hdr/compare.sh` ready (avconvert reference vs today's filters vs VideoToolbox `scale_vt`)                                                                                                                       | lead                                                                                                                             | merged Dec 7        | waiting  | `gate-01` clip                  |
 | D6    | End-to-end speed on M1                                                                                                                                                                                                                   | 30 s clip in 30.9 s median on an M5 (3 runs), 6× inside the 3 min target; M1 Air run still open. [0008](decisions/0008-speed.md) |
-| S1    | Billboard v0 Lottie template                                                                                                                                                                                                             | owner                                                                                                                            | —                   | open     | —                               |
+| S1    | Designer Mural Lottie template replacing the engineering stand-in (0009)                                                                                                                                                                 | owner                                                                                                                            | —                   | open     | template source (decision due)  |
 | P2-M1 | Phase 2 early: person masks on Windows/Linux (ONNX), new adapter in `packages/analyze`                                                                                                                                                   | `rishabh21g`                                                                                                                     | `p2/onnx-masks`     | now P2-1 | —                               |
 | P2-V1 | Phase 2 early: `packages/viz` domain and layout (no drawing yet)                                                                                                                                                                         | `rishabh21g`                                                                                                                     | `p2/viz-layout`     | now P2-4 | —                               |
 | P2-C1 | Phase 2 early: `packages/clone` design note, then code                                                                                                                                                                                   | `rishabh21g`                                                                                                                     | —                   | now P2-5 | —                               |
 
 Phase 2 work that can start now, and what it must not touch: [`phase2-early-work.md`](phase2-early-work.md).
 
-## Next session: start here (Dec 7)
+## Next session: start here (Dec 8)
 
-All Phase 2 code workstreams P2-1…P2-15 are merged. No agents are running and no worktrees are
-left. The next session builds; nothing is waiting to merge.
+All engineering for Phase 1 and Phase 2 is merged; P2-16…P2-18 and the Windows CI fix landed
+Dec 8. No agents are running; nothing is waiting to merge. The Mural baseline is approved and the
+gate rehearsal passes on an M5. What is left is people and assets:
 
-What is still open for Phase 2 exit (all 9 styles on Mac and Windows, on the golden suite):
-
-1. **Styles need designer Lottie files.** `styles/mural/` (S1, ex-Billboard v0) first, then
-   Golden, Punch, Countdown, Quote, Glass, Studio, Notebook and Docu. The engine side (style
-   registry, slots, caption look per style) is done; names are in
-   [`research/style-catalogue.md`](research/style-catalogue.md).
-2. **Listen to the 20 music tracks** (`packages/encode/assets/music/index.json`); none has been
-   heard yet. `trepidation` is 5.5 LU quieter than the rest.
-3. **Golden baselines:** no `golden-expected-v1` release exists, so `golden:sync` 404s. The lead's
-   local `tests/golden/expected/` (approved after P2-12 reframe and P2-13 faces) is the reference
-   until a release is cut; cut one so CI and other machines can compare.
-4. **Small follow-ups:** mcp doesn't pass `captionBox` to `validateVisual` (P2-11); optional
-   `reframe?: 'face' | 'center'` plan field and source-mode reframe (P2-12, lead schema call);
-   ONNX edge choke for the 1–2 px hair fringe (P2-13); `pnpm knip` unused exports.
-5. **For Nanak:** `render-canvases.test.ts` times out under load; Hindi whisper U+FFFD test fails
-   with real models (skips in CI).
-6. **Lead:** the `CLAUDE.md` line freezing `container.ts`, MCP tools and `tests/golden` is out of
-   date (W5 and P2-7 merged); update it by hand.
+1. **Templates (both gates).** A designer-made Mural template replaces the stand-in (S1), then
+   Golden, Punch, Countdown, Quote, Glass, Studio, Notebook and Docu
+   ([`research/style-catalogue.md`](research/style-catalogue.md)). Where they come from is the
+   next decision. Bundled templates must be MIT/BSD/Apache-2.0/ISC/Unlicense/CC0 or owned
+   (`CLAUDE.md`); OrionEdits' own templates are a look reference only.
+2. **Nanak:** `gate-01` HDR clip (D5); `labels.txt` for three clips (D2 ±80 ms); D4 host tests in
+   Claude Desktop, Codex, OpenCode; Hindi shaping check (also: Devanagari caption words in the
+   Mural stills sit a few px off a shared headline, check whether that is the word-pop or a
+   baseline bug); M1 Air speed run (D6); OK to upload `golden-expected-v1`; Hindi whisper U+FFFD
+   test fails with real models (skips in CI).
+3. **Anyone:** listen to the 20 music tracks (`packages/encode/assets/music/index.json`);
+   `trepidation` is 5.5 LU quieter than the rest.
+4. **Golden baselines:** no `golden-expected-v1` release yet, so `golden:sync` 404s; the lead's
+   local `tests/golden/expected/` (billboard-fixture and mural, Dec 8) is the reference.
+5. **Small engineering follow-ups:** `plan-diff` doesn't list `reframe`; captions and cues are
+   placed as if the crop were centred when face reframe moves it; plan-time caption band ignores
+   the 16:9 off-face shift.
 
 ## Phase 2 board
 
@@ -72,23 +73,27 @@ The early rows P2-M1, P2-V1 and P2-C1 are folded into P2-1, P2-4 and P2-5; the f
 P2-2 and P2-3 were merged before the Phase 1 gate on rishabh21g's call; Phase 1 rows that touch
 render or encode (P1-F, P1-A1) rebase on them.
 
-| Id    | Work                                                                                            | Owner                  | Branch       | Status | Blocked on |
-| ----- | ----------------------------------------------------------------------------------------------- | ---------------------- | ------------ | ------ | ---------- |
-| P2-1  | `packages/analyze`: ONNX person masks, face track                                               | agent `p2-analyze`     | merged Dec 7 | merged | —          |
-| P2-2  | `packages/render`: canvases, registries, camera, visual pass                                    | agent `p2-render`      | merged Dec 7 | merged | —          |
-| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                                    | agent `p2-encode`      | merged Dec 7 | merged | —          |
-| P2-4  | `packages/viz`: engine and 8 templates                                                          | agent `p2-viz`         | merged Dec 7 | merged | —          |
-| P2-5  | `packages/clone`: style profiles                                                                | agent `p2-clone`       | merged Dec 7 | merged | —          |
-| P2-6  | `packages/edit`: edit commands and undo                                                         | agent `p2-edit`        | merged Dec 7 | merged | —          |
-| P2-7  | `packages/mcp`: wiring and new tools                                                            | agent `p2-mcp`         | merged Dec 7 | merged | —          |
-| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                            | agent `p2-windows`     | merged Dec 7 | merged | —          |
-| P2-9  | `packages/render`: font library (~30 popular OFL families)                                      | agent `p2-fonts`       | merged Dec 7 | merged | —          |
-| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change) | agent `p2-story`       | merged Dec 7 | merged | —          |
-| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                        | agent `p2-layout`      | merged Dec 7 | merged | —          |
-| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)        | agent `p2-reframe`     | merged Dec 7 | merged | —          |
-| P2-14 | CC0 music catalogue (20 tracks, fetched on demand)                                              | agent `p2-music`       | merged Dec 7 | merged | —          |
-| P2-13 | analyze: dim-frame mask retry, long-range face model, halo check                                | session `reelsmith-06` | merged Dec 7 | merged | —          |
-| P2-15 | On-demand asset store (fonts, models, music) and `install_assets`                               | agent `p2-assets`      | merged Dec 7 | merged | —          |
+| Id    | Work                                                                                                                                                                                                        | Owner                      | Branch       | Status | Blocked on |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------ | ------ | ---------- |
+| P2-1  | `packages/analyze`: ONNX person masks, face track                                                                                                                                                           | agent `p2-analyze`         | merged Dec 7 | merged | —          |
+| P2-2  | `packages/render`: canvases, registries, camera, visual pass                                                                                                                                                | agent `p2-render`          | merged Dec 7 | merged | —          |
+| P2-3  | `packages/encode`: canvases, LUT grades, SFX                                                                                                                                                                | agent `p2-encode`          | merged Dec 7 | merged | —          |
+| P2-4  | `packages/viz`: engine and 8 templates                                                                                                                                                                      | agent `p2-viz`             | merged Dec 7 | merged | —          |
+| P2-5  | `packages/clone`: style profiles                                                                                                                                                                            | agent `p2-clone`           | merged Dec 7 | merged | —          |
+| P2-6  | `packages/edit`: edit commands and undo                                                                                                                                                                     | agent `p2-edit`            | merged Dec 7 | merged | —          |
+| P2-7  | `packages/mcp`: wiring and new tools                                                                                                                                                                        | agent `p2-mcp`             | merged Dec 7 | merged | —          |
+| P2-8  | Windows CI (+ Linux ONNX coverage) and Windows fixes                                                                                                                                                        | agent `p2-windows`         | merged Dec 7 | merged | —          |
+| P2-9  | `packages/render`: font library (~30 popular OFL families)                                                                                                                                                  | agent `p2-fonts`           | merged Dec 7 | merged | —          |
+| P2-10 | Story mode: script in, video out (fixed 160 wpm pace, optional own voiceover; no schema change)                                                                                                             | agent `p2-story`           | merged Dec 7 | merged | —          |
+| P2-11 | Visuals never overlap captions or hide behind the speaker (render + viz)                                                                                                                                    | agent `p2-layout`          | merged Dec 7 | merged | —          |
+| P2-12 | Face-aware reframe for narrow canvases; pad/trim audio to video length (encode + render)                                                                                                                    | agent `p2-reframe`         | merged Dec 7 | merged | —          |
+| P2-14 | CC0 music catalogue (20 tracks, fetched on demand)                                                                                                                                                          | agent `p2-music`           | merged Dec 7 | merged | —          |
+| P2-13 | analyze: dim-frame mask retry, long-range face model, halo check                                                                                                                                            | session `reelsmith-06`     | merged Dec 7 | merged | —          |
+| P2-15 | On-demand asset store (fonts, models, music) and `install_assets`                                                                                                                                           | agent `p2-assets`          | merged Dec 7 | merged | —          |
+| P2-16 | Small fixes: `plan_edit` checks visuals against the style's caption band (`Renderer.captionBox`), render-canvases test timeout, knip clean (24 → 0), CLAUDE.md freeze line removed                          | agent `p2-small-fixes`     | merged Dec 8 | merged | —          |
+| P2-17 | Optional plan `reframe: 'face' \| 'center'` (lead schema call), `REFRAME_NO_FACE_TRACK` instead of a silent centre crop, source mode follows the face, `set-reframe` edit command; default output unchanged | agent `p2-reframe-field`   | merged Dec 8 | merged | —          |
+| P2-18 | ONNX mask edge choke (`lut` 80→176 after upscale): see-through tail 0.76→0.26 px (talking-head-01), 2.31→1.05 (backlit-02); IoU vs Vision unchanged (±0.002)                                                | agent `p2-onnx-edge-choke` | merged Dec 8 | merged | —          |
+| P2-F  | `main` was red on Windows since P2-15 (`container-assets.test.ts` hard-coded `/`); fixed                                                                                                                    | lead                       | merged Dec 8 | merged | —          |
 
 ## Phase 1 goal
 
@@ -96,8 +101,9 @@ In Claude Code: "make ~/Desktop/take1.mov into a Billboard short" → analyze �
 render → look → a postable 9:16 MP4 in `~/Movies/Reelsmith/`, on an M1, in under 3 minutes,
 with no manual steps.
 
-**Status: the full flow works.** `pnpm mcp:smoke <clip> --style <id>` makes a real 9:16 reel
-through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total 62 s). It uses the test style `billboard-fixture` until Billboard v0 exists.
+**Status: rehearsal passes.** `pnpm mcp:smoke <clip>` (default style `mural`) turns a 30 s clip
+into a 9:16 Mural reel in 27–29 s on an M5 with every check green (P1-R). The gate still needs
+the M1 Air run (D6) and a designer-made Mural template instead of the stand-in (S1).
 
 ## Packages
 
@@ -111,8 +117,8 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 | `packages/edit`     | Edit commands on a plan (apply/undo by id), undo/redo history                                              | Done: 22 commands, composite edits, undo/redo history, contract test |
 | `packages/render`   | Caption layout, Lottie slot filling, cue timing, slot validation, drawing engine                           | Done; caption look per style in P1-A1                                |
 | `packages/mcp`      | The five MCP tools, job queue, long-poll, crash recovery, real engine wiring                               | Done                                                                 |
-| `tests/golden`      | Synthetic test clips, quality checks, recipe → plan                                                        | Checks done; runner in P1-A2                                         |
-| `styles/billboard`  | Designer Lottie template                                                                                   | Waiting on the design                                                |
+| `tests/golden`      | Golden clips, quality checks, recipe → plan, runner (`golden:run/approve/sync`)                            | Done; Mural baseline approved locally                                |
+| `styles/mural`      | Mural v0 Lottie template (engineering stand-in, 0009)                                                      | Works; designer template still needed                                |
 
 ## Spike decisions
 
@@ -123,83 +129,26 @@ through the five MCP tools (73 s clip on an M5: analyze 23 s, render 39 s, total
 | D3    | Which renderer?                     | Hybrid: CanvasKit draws Lottie and captions, @napi-rs/canvas composites. 46.8 fps. [0006](decisions/0006-renderer.md)                                         |
 | D4    | MCP host time limits                | Design done (job + long-poll); host measurements pending. [0002](decisions/0002-mcp-long-calls.md)                                                            |
 | D5    | HDR → SDR without zscale            | Script ready (`tests/golden/hdr/compare.sh`); on a synthetic clip today's filters fail (SSIM 0.84) and `scale_vt` passes (0.97). Real verdict needs `gate-01` |
-| D6    | End-to-end speed on M1              | In progress: needs three runs on a quiet machine                                                                                                              |
+| D6    | End-to-end speed on M1              | M5, quiet machine, 3 runs: 30 s clip in 26.9–28.5 s (P1-R). M1 Air run still open. [0008](decisions/0008-speed.md)                                            |
 
-## Phase 1: next session starts here (Dec 7, evening)
+## Phase 1 gate status (Dec 8)
 
-Code side is done on `main`. What is left, in order:
-
-1. **Mural golden baseline (lead).** Recipes `tests/golden/recipes/<clip>.mural.recipe.json` are
-   on `main` (Dec 7) for talking-head-01, fillers-pauses-02, hinglish-hindi-01. A fresh run
-   (`pnpm golden:run --set smoke --style mural --fresh`) passes every check (loudness −14.0 to
-   −14.6 LUFS, peaks ≤ −1.7 dBTP, cut padding, durations). Devanagari draws in the Mural hero
-   word through font fallback. On talking-head-01 the hijab hides the middle of "COLLABORATION"
-   (the known one-head-top-factor limit). **Still to do:** the lead looks at the stills, runs
-   `pnpm golden:approve --yes` (local `expected/` only), then a `--pinned` run. Face models must
-   be present: `REELSMITH_MODELS_DIR=$PWD/models pnpm --filter @reelsmith/analyze models:fetch`.
-2. **Gate rehearsal.** A 30 s raw clip → postable Mural reel through `pnpm mcp:smoke <clip>`
-   (default style is now `mural`), under 3 min, every check green.
-3. **Owner inputs (Nanak):** `gate-01` iPhone HDR clip (then `tests/golden/hdr/compare.sh`);
-   `labels.txt` for talking-head-01, fillers-pauses-01, hinglish-hindi-01 (`LABELS.md`); D4 host
-   tests (Claude Desktop, Codex, OpenCode); Hindi shaping look at
-   `spikes/d3/results/t2-contact-sheet.png`; an M1 Air speed run (0008); decide on uploading the
-   golden release.
-4. **Before release:** a designer's Mural template replaces the stand-in (0009).
-
-Open questions: the rare 25× slow render (0008, cause unknown; use the watchdog described
-there). Known limits: placement ignores camera punch-ins; one head-top factor for hair and hijab.
-
-## Phase 1: where it stands (Dec 7)
-
-About 78% done (lead's estimate). Engineering is close to done; the rest mostly waits on the
-owner's inputs.
-
-**Done and on `main`:** analyze with person masks, render engine, encode, the five MCP tools on
-the real engine, CI. `pnpm mcp:smoke` makes a real reel end to end, and every golden check
-passes on it.
-
-**Code still to do (lead and agents):**
-
-| #   | Work                                                                                  | Blocked on     |
-| --- | ------------------------------------------------------------------------------------- | -------------- |
-| 1   | W5 golden runner: re-render the golden clips on every change and compare              | —              |
-| 2   | D6 speed: three smoke runs on a quiet machine (one run was 25× slower, cause unknown) | —              |
-| 3   | Fit long words inside a style's text box ("collaboration" overflows the fixture card) | —              |
-| 4   | Caption look per style (font, size, colours, position)                                | —              |
-| 5   | Small follow-ups (list below)                                                         | —              |
-| 6   | Wire in Billboard v0: check slots, render, golden                                     | S1 template    |
-| 7   | D5 HDR colour on iPhone clips                                                         | `gate-01` clip |
-
-**Owner still to do:** Billboard v0 template (the biggest blocker: the gate asks for a
-"Billboard short"); record `gate-01` on an iPhone; try the server in Claude Desktop, Codex and
-OpenCode (D4); check the Hindi shaping; label words in three clips.
-
-**Order:** W5 + D6 → Billboard v0 → gate rehearsal → Phase 1 gate.
-
-**Phase 2 fields in the schema (Dec 7):** the schema now allows `visuals`, `camera`, `grade` and
-`audio.sfx` (see the schema commit for Phase 2). The Phase 1 engine does not draw them, so
-`plan_edit` rejects a plan that uses them with `FEATURE_NOT_YET` instead of silently ignoring
-them.
+Engineering is done; the Mural baseline is approved and the rehearsal passes on an M5 (P1-R).
+To pass the gate: the M1 Air run (D6) and a designer-made Mural template (S1). Nanak's inputs
+(D2 labels, D4 hosts, D5 `gate-01`, Hindi check) close the spikes. Known limits: placement
+ignores camera punch-ins; one head-top factor for hair and hijab (the hijab hides the middle of
+"COLLABORATION" on talking-head-01); the rare 25× slow render (0008, cause unknown).
 
 ## Known follow-ups
 
-- encode warns `MASK_SHORT` when a cut keeps the tail of a clip whose audio outlasts its video
-  (e.g. `talking-head-02`). Render is still right; the warning is not. Compare against the video
-  stream's frame count.
 - analyze never reports `masks.person: 'none'`; an empty mask is `'ready'`. Not fixed in Phase 1
   on purpose: render draws the full frame first, so an empty mask puts the text in front, which
   is right when nobody is in the frame.
-- A cached analysis whose `person-mask.mkv` was deleted still says `'ready'`; encode then warns
-  `MASK_NOT_FOUND` and renders without it.
-- A long featured word overflows the fixture style's hero box: text needs fit-to-box sizing
-  (render or style), before Billboard v0.
 - One smoke run on Dec 7 took 25× longer (analyze 287 s, render 1198 s) right after a full
   integration run; the next run was 62 s. Cause not found. D6 must time 3 runs on a quiet machine.
 - `docs/examples/billboard-analysis.json` lacks `media.frameRate`.
 - Codex and OpenCode registration (mcp README) not tried by hand yet (D4).
-- Captions use one fixed look; styles need a caption-look field before Billboard v0 (S1).
 - platform `WorkFs` has no `rename`; encode keeps a small adapter until it does.
-- `pnpm knip` reports old unused exports in several packages (not part of `pnpm check`).
 - clone (P2-5) is tuned on generated clips only: re-check its cut, caption-band and tempo thresholds
   on real reels; tempo can halve fast songs (180 → 90 bpm); ducked music may read as none; a static
   watermark can win over captions.
@@ -252,10 +201,7 @@ them.
   F1–F21, decisions in section 5).
 - layout (P2-11): visuals stay clear of the real caption box on every canvas; captions draw
   last; behind-speaker visuals move beside the speaker (face track) or draw in front with
-  `VISUAL_OVER_SPEAKER`. Open: mcp doesn't pass `captionBox` to `validateVisual`; placement
-  ignores mask coverage and punch-ins; face track is read three times per render.
-- **For Nanak:** `render-canvases.test.ts` (P1-C) times out under heavy load (passes alone,
-  13/13); give its CanvasKit tests a longer timeout.
+  `VISUAL_OVER_SPEAKER`. Placement ignores mask coverage and punch-ins; face track is read three times per render.
 - Style names: the brief now uses our own names (Mural, Golden; Punch, Countdown, Quote, Glass,
   Studio, Notebook, Docu). S1 Billboard v0 lands as `styles/mural/`.
 - reframe (P2-12): narrower canvases follow the face (±10 % dead zone, 250 ms confirm, 500 ms
@@ -263,8 +209,8 @@ them.
   changes on purpose on wide sources; local baselines re-approved. A/V padding moved to P1-G;
   **for Nanak:** branch `p2-12-dropped-av-pad` (e11bb64) on the lead's Mac has a working
   `apad` + source-mode hold with the real `-t 30 -c copy` regression test, and that trim's
-  reel peaks at −0.7 dBTP (over −1) because it needs +8 dB. Open: no on/off plan field
-  (suggested `reframe?: 'face' | 'center'`), source mode doesn't reframe, silent fallback.
+  reel peaks at −0.7 dBTP (over −1) because it needs +8 dB. The on/off plan field,
+  source-mode reframe and the warning instead of a silent fallback landed in P2-17.
 - Windows (P2-8): CI on ubuntu, macOS and windows; OS encoders (VideoToolbox, Media Foundation
   `h264_mf`, OpenH264; never x264); Windows path fixes in platform, analyze, encode, mcp tests.
   Docs-only pushes skip CI; Windows push job is lean (2m20s), full Windows integration nightly.
@@ -278,7 +224,7 @@ them.
   long-range BlazeFace (Apache-2.0, optional model) fills missed faces and splits merged boxes
   on wide shots; Hinglish reframe now keeps the speaker in frame. Halo: ONNX leaves a 1–2 px
   dark fringe on the hijab edge (talking-head-01) and a bright rim on backlit-02; Vision is
-  cleaner. Edge choke for ONNX is a follow-up.
+  cleaner. ONNX edge choke landed in P2-18.
 - **For Nanak:** with real models, `whisper.int.test.ts` "decodes Hindi to words without
   U+FFFD" fails on main too (whisper-cli from Homebrew, ggml-small). It skips without models,
   so CI never sees it.
