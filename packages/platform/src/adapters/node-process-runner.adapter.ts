@@ -2,7 +2,7 @@ import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from 'node:c
 import { Readable } from 'node:stream';
 import { err, ok, type Result } from '@reelsmith/schema';
 import { formatCommand } from '../domain/format-command.js';
-import { createStderrCollector, type StderrCollector } from '../domain/stderr-collector.js';
+import { createStderrCollector } from '../domain/stderr-collector.js';
 import type {
   Command,
   ProcessError,
@@ -12,26 +12,7 @@ import type {
   RunningProcess,
   RunOptions,
 } from '../ports/process-runner.port.js';
-
-/** How long a child gets to exit after SIGTERM before it is sent SIGKILL. */
-const KILL_GRACE_MS = 2000;
-
-interface AbortWatch {
-  readonly aborted: () => boolean;
-  readonly dispose: () => void;
-}
-
-interface ExitContext {
-  readonly command: string;
-  readonly stderr: StderrCollector;
-  readonly abort: AbortWatch;
-}
-
-interface ExitFacts {
-  readonly code: number | null;
-  readonly signal: NodeJS.Signals | null;
-  readonly spawnError?: NodeJS.ErrnoException;
-}
+import { exitResult, watchAbort, type ExitContext, type ExitFacts } from './process-exit.js';
 
 function spawnOptions(cmd: Command, opts: RunOptions): SpawnOptions {
   const options: SpawnOptions = {
@@ -44,49 +25,17 @@ function spawnOptions(cmd: Command, opts: RunOptions): SpawnOptions {
   return options;
 }
 
-function watchAbort(child: ChildProcess, signal: AbortSignal | undefined): AbortWatch {
-  let aborted = false;
-  let timer: NodeJS.Timeout | undefined;
-  const onAbort = (): void => {
-    aborted = true;
-    child.kill('SIGTERM');
-    timer = setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS);
-  };
-  if (signal?.aborted === true) onAbort();
-  else signal?.addEventListener('abort', onAbort, { once: true });
-  return {
-    aborted: () => aborted,
-    dispose: () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-    },
-  };
-}
-
-function toResult(facts: ExitFacts, ctx: ExitContext): Result<ProcessExit, ProcessError> {
-  const stderrTail = ctx.stderr.tail();
-  const base = { command: ctx.command, stderrTail };
-  if (facts.spawnError !== undefined) {
-    const cause = facts.spawnError.code ?? 'UNKNOWN';
-    const kind = cause === 'ENOENT' ? 'not-found' : 'not-executable';
-    return err({ ...base, kind, cause });
-  }
-  if (ctx.abort.aborted()) return err({ ...base, kind: 'aborted' });
-  if (facts.signal !== null) return err({ ...base, kind: 'signal', signal: facts.signal });
-  if (facts.code !== 0) return err({ ...base, kind: 'exit', exitCode: facts.code ?? -1 });
-  return ok({ exitCode: 0, stderrTail });
-}
-
 function waitForExit(child: ChildProcess, ctx: ExitContext) {
   return new Promise<Result<ProcessExit, ProcessError>>((resolve) => {
     const finish = (facts: ExitFacts): void => {
       ctx.abort.dispose();
       ctx.stderr.finish();
-      resolve(toResult(facts, ctx));
+      resolve(exitResult(facts, ctx));
     };
     child.once('error', (error: NodeJS.ErrnoException) => {
       // Without a pid the program never started and 'close' may not follow.
-      if (child.pid === undefined) finish({ code: null, signal: null, spawnError: error });
+      if (child.pid === undefined)
+        finish({ code: null, signal: null, spawnErrorCode: error.code ?? 'UNKNOWN' });
     });
     child.once('close', (code: number | null, signal: NodeJS.Signals | null) => {
       if (child.pid !== undefined) finish({ code, signal });
@@ -104,7 +53,9 @@ function startProcess(cmd: Command, opts: RunOptions = {}): RunningProcess {
   child.stderr?.on('data', (chunk: Uint8Array) => {
     stderr.push(chunk);
   });
-  const abort = watchAbort(child, opts.signal);
+  const abort = watchAbort((signal) => {
+    child.kill(signal);
+  }, opts.signal);
   const finished = waitForExit(child, {
     command: formatCommand(cmd.file, cmd.args),
     stderr,
