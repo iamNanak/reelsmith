@@ -114,7 +114,7 @@ export async function createRealEngine(
     styles: createRealStyleCatalog(renderer),
     music: createEncodeMusicLibrary(music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
-    visuals: createVizVisualCatalog(),
+    visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
     backdrops: createRealBackdropMaker(encode.value, fs),
   });

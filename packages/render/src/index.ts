@@ -48,3 +48,5 @@ export type {
   VisualFrameFn,
   VisualFrameRequest,
 } from './ports/visual-frames.port.js';
+export { defaultCaptionBox } from './domain/caption-band.js';
+export type { StyleCaptionBand } from './application/style-caption-band.js';

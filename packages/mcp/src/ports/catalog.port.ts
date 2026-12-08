@@ -77,10 +77,35 @@ export interface VisualMomentInfo {
   readonly places?: readonly string[];
 }
 
-/** @reelsmith/viz for plan_edit and find_visual_moments: pure, no I/O. */
+/** A rectangle on the output frame, in frame pixels. */
+export interface FrameBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The frame one visual is checked on. */
+export interface VisualFrameCheck {
+  readonly canvas: Canvas;
+  /** Where captions can appear on it (`captionBox`); absent when the reel has no captions. */
+  readonly captionBox?: FrameBox;
+}
+
+/** @reelsmith/viz for plan_edit and find_visual_moments, with render's caption band. */
 export interface VisualCatalog {
   listTemplates(): VisualTemplateInfo[];
-  /** Every problem with one visual on one canvas; paths are relative to the visual. */
-  validate(visual: Visual, canvas: Canvas): PlanIssue[];
+  /**
+   * Every problem with one visual on one frame; paths are relative to the visual. A visual
+   * that reaches into `captionBox` gets OUTSIDE_SAFE_AREA. Limitation: on canvases other than
+   * 9:16, render moves the captions off the speaker's face at render time when they would
+   * cover it; plan time has no face track, so visuals are checked against the unmoved band.
+   */
+  validate(visual: Visual, frame: VisualFrameCheck): PlanIssue[];
+  /**
+   * Where a style's captions can appear on a canvas: render's caption band (its tallest page,
+   * from the style's captions.json and design canvas); undefined when the style is unreadable.
+   */
+  captionBox(styleId: string, canvas: Canvas): Promise<FrameBox | undefined>;
   findMoments(words: readonly TranscriptWord[]): VisualMomentInfo[];
 }

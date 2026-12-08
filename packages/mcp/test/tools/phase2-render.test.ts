@@ -98,6 +98,25 @@ describe('plan_edit with Phase 2 fields', () => {
     expect(result.text).toContain('Did you mean "stat-counter"?');
   });
 
+  it('rejects a visual that reaches into the caption band, unless captions are off', async () => {
+    const clipPath = await h.clip('take1.mov');
+    const analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
+    const steps = [0, 1, 2, 3, 4].map((i) => `Step ${String(i)} cut every long pause now`);
+    const tall = { ...visual, template: 'steps-list', layout: 'full-screen' };
+    const visuals = [{ ...tall, data: { title: 'Steps', steps } }];
+    const result = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId, { visuals }) });
+    expect(result.isError).toBe(true);
+    const issues = result.structured['issues'] as { code: string; path: string }[];
+    expect(issues.map((issue) => [issue.code, issue.path])).toEqual([
+      ['OUTSIDE_SAFE_AREA', 'visuals[0].data'],
+    ]);
+    const captions = { enabled: false };
+    const off = await h.call('plan_edit', {
+      plan: h.plan(clipPath, analysisId, { visuals, captions }),
+    });
+    expect(off.isError).toBe(false);
+  });
+
   it('rejects an unknown style profile and warns about a visual image', async () => {
     const clipPath = await h.clip('take1.mov');
     const analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);

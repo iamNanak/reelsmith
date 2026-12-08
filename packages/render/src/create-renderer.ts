@@ -7,6 +7,7 @@ import { createFsFontProvider } from './adapters/fs-font-provider.adapter.js';
 import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
+import { createStyleCaptionBand, type StyleCaptionBand } from './application/style-caption-band.js';
 import { createStyleRegistry, type StyleSummary } from './application/style-registry.js';
 import { createValidateStyleSlots } from './application/validate-style-slots.js';
 import { DEFAULT_CAPTION_DESIGN } from './domain/caption-paint.js';
@@ -30,6 +31,11 @@ export interface Renderer {
   readonly render: RenderFn;
   listStyles(): Promise<StyleSummary[]>;
   validateStyleSlots(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
+  /**
+   * Where a style's captions can appear on a canvas (its tallest page), for plan checks that
+   * keep visuals clear of them; undefined when the style cannot be read.
+   */
+  readonly captionBox: StyleCaptionBand;
 }
 
 /**
@@ -55,5 +61,6 @@ export function createRenderer(deps: RendererDeps): Renderer {
     ...(deps.images === undefined ? {} : { images: deps.images }),
     now: () => performance.now(),
   });
-  return { render, listStyles: () => styles.catalog(), validateStyleSlots };
+  const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });
+  return { render, listStyles: () => styles.catalog(), validateStyleSlots, captionBox };
 }

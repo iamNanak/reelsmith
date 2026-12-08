@@ -2,6 +2,7 @@ import {
   checkPlanAgainstAnalysis,
   hasErrors,
   parseEditPlan,
+  type Canvas,
   type EditPlan,
   type EngineError,
   type PlanIssue,
@@ -13,10 +14,12 @@ import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
 import { visualImageIssues, visualIssues } from '../domain/visual-issues.js';
 import type {
   AssetCatalog,
+  FrameBox,
   MusicLibrary,
   SlotValidator,
   StyleCatalog,
   VisualCatalog,
+  VisualFrameCheck,
 } from '../ports/catalog.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
@@ -104,13 +107,14 @@ async function engineIssues(
   plan: EditPlan,
   stored: StoredAnalysis,
 ): Promise<PlanIssue[]> {
-  const [styles, tracks, luts, sounds, profileIds, slotIssues] = await Promise.all([
+  const [styles, tracks, luts, sounds, profileIds, slotIssues, frameOf] = await Promise.all([
     deps.styles.listStyles(),
     deps.music.listTracks(),
     deps.assets.listLuts(),
     deps.assets.listSounds(),
     deps.work.listStyleProfileIds(),
     deps.validator.validate(plan, stored.analysis),
+    visualFrames(deps.visuals, plan),
   ]);
   const capability = capabilityIssues({
     plan,
@@ -127,12 +131,33 @@ async function engineIssues(
     profileIds,
   });
   const visuals = [
-    ...visualIssues(plan, (visual, canvas) => deps.visuals.validate(visual, canvas)),
+    ...visualIssues(plan, (visual, canvas) => deps.visuals.validate(visual, frameOf(canvas))),
     ...visualImageIssues(plan),
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
   return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues)];
+}
+
+/**
+ * The frame each canvas checks visuals on, with render's caption band so visuals keep clear of
+ * the captions. No band when the plan has no visuals or no captions.
+ */
+async function visualFrames(
+  visuals: VisualCatalog,
+  plan: EditPlan,
+): Promise<(canvas: Canvas) => VisualFrameCheck> {
+  const boxes = new Map<Canvas, FrameBox>();
+  if ((plan.visuals ?? []).length > 0 && plan.captions.enabled) {
+    for (const canvas of plan.canvases) {
+      const box = await visuals.captionBox(plan.style.id, canvas);
+      if (box !== undefined) boxes.set(canvas, box);
+    }
+  }
+  return (canvas) => {
+    const captionBox = boxes.get(canvas);
+    return captionBox === undefined ? { canvas } : { canvas, captionBox };
+  };
 }
 
 function asIssue(error: EngineError, path: string): PlanIssue {

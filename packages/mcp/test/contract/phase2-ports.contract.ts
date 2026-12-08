@@ -31,23 +31,51 @@ function visualOf(template: string, layout: string, data: Readonly<Record<string
   };
 }
 
-/** What plan_edit and find_visual_moments rely on from any VisualCatalog. */
-export function visualCatalogContract(name: string, make: () => VisualCatalog): void {
+/** Five long steps: they fit a full 9:16 frame, but not the part above the captions. */
+const longSteps = {
+  title: 'Steps',
+  steps: [0, 1, 2, 3, 4].map((i) => `Step ${String(i)} cut every long pause now`),
+};
+
+async function expectCaptionOverlap(catalog: VisualCatalog, styleId: string): Promise<void> {
+  const captionBox = await catalog.captionBox(styleId, '9:16');
+  expect(captionBox).toBeDefined();
+  if (captionBox === undefined) return;
+  const visual = visualOf('steps-list', 'full-screen', longSteps);
+  const codes = (frame: Parameters<VisualCatalog['validate']>[1]) =>
+    catalog.validate(visual, frame).map((issue) => [issue.code, issue.path]);
+  expect(codes({ canvas: '9:16' })).toEqual([]);
+  expect(codes({ canvas: '9:16', captionBox })).toEqual([['OUTSIDE_SAFE_AREA', 'data']]);
+}
+
+/**
+ * What plan_edit and find_visual_moments rely on from any VisualCatalog. `styleId` names a
+ * style the catalog knows the caption band of.
+ */
+export function visualCatalogContract(
+  name: string,
+  subject: { make: () => VisualCatalog; styleId: string },
+): void {
   describe(`VisualCatalog contract: ${name}`, () => {
-    const catalog = make();
+    const catalog = subject.make();
     it('lists templates whose example data passes validation', () => {
       const templates = catalog.listTemplates();
       expect(templates.length).toBeGreaterThanOrEqual(8);
       for (const template of templates) {
         const visual = visualOf(template.id, template.layouts[0] ?? '', template.example);
-        expect(catalog.validate(visual, '16:9').filter((i) => i.severity === 'error')).toEqual([]);
+        expect(
+          catalog.validate(visual, { canvas: '16:9' }).filter((i) => i.severity === 'error'),
+        ).toEqual([]);
       }
     });
 
     it('rejects an unknown template with a did-you-mean', () => {
       const visual = visualOf('stat-countr', 'full-screen', {});
-      expect(catalog.validate(visual, '9:16')[0]?.hint).toContain('stat-counter');
+      expect(catalog.validate(visual, { canvas: '9:16' })[0]?.hint).toContain('stat-counter');
     });
+
+    it("flags a visual reaching into the style's caption band as OUTSIDE_SAFE_AREA", () =>
+      expectCaptionOverlap(catalog, subject.styleId));
 
     it('finds numbered moments in words, by transcript index', () => {
       const text = 'we went from 100 to 400 customers in a year';
