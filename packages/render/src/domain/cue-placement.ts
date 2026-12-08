@@ -100,26 +100,32 @@ export interface BaselineRule {
   /** Frame pixels. */
   readonly overlapPx: number;
   readonly range: BaselineRange;
-  /** A source row (fraction of the source height) → frame row, through the footage's fit. */
-  readonly sourceToRow: (y: number) => number;
+  /**
+   * A source row (fraction of the source height) seen at a source moment → frame row, through
+   * the way that moment's frame was cut (the reframe crop, else the centre cover-fit).
+   */
+  readonly sourceToRow: (y: number, sourceMs: number) => number | undefined;
 }
 
-function headTopsIn(window: CueWindow): number[] {
+/** The head tops while the cue shows, as frame rows. */
+function headRowsIn(window: CueWindow, rule: BaselineRule): number[] {
   return window.samples.flatMap(({ atMs, box }) => {
     const at = window.toOutputMs(atMs);
     if (box === undefined || at === undefined || at < window.fromMs || at > window.toMs) return [];
-    return [headTopOf(box)];
+    const row = rule.sourceToRow(headTopOf(box), atMs);
+    return row === undefined ? [] : [row];
   });
 }
 
 /**
- * The frame row for the cue's baseline: one position per cue (the median head top while it
- * shows, so the word never jitters), `overlapPx` below it, kept inside the range. Undefined
- * when no face was seen then, or the range is empty: the cue keeps the template's place.
+ * The frame row for the cue's baseline: one position per cue (the median head top on the
+ * frame while it shows, so the word never jitters), `overlapPx` below it, kept inside the
+ * range. Undefined when no face was seen then, or the range is empty: the cue keeps the
+ * template's place.
  */
 export function cueBaselineY(window: CueWindow, rule: BaselineRule): number | undefined {
-  const head = median(headTopsIn(window));
+  const head = median(headRowsIn(window, rule));
   const { min, max } = rule.range;
   if (head === undefined || min > max) return undefined;
-  return Math.min(max, Math.max(min, rule.sourceToRow(head) + rule.overlapPx));
+  return Math.min(max, Math.max(min, head + rule.overlapPx));
 }

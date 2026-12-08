@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ok, type EngineError, type FrameRate, type Result } from '@reelsmith/schema';
-import type { FrameSink, FrameSource, RgbaFrame } from '../../src/ports/frame.port.js';
+import type { FrameCrop, FrameSink, FrameSource, RgbaFrame } from '../../src/ports/frame.port.js';
 
 /**
  * Synthetic footage like spike D3's: a colour gradient whose alpha is a soft ellipse (the
@@ -47,11 +47,19 @@ export interface SourceOptions {
   readonly size?: { width: number; height: number };
   /** Throw this from the iterator before frame `at`. */
   readonly failAt?: { at: number; cause: Error };
+  /** Encode's auto-reframe: frame i carries crops[i], and `crops()` lists them all up front. */
+  readonly crops?: readonly FrameCrop[];
 }
 
 export function syntheticSource(options: SourceOptions): FrameSource {
   const frames = baseFrames(options.size ?? { width: W, height: H }, options.mask ?? true);
   const deliver = options.deliver ?? options.frameCount;
+  const { crops } = options;
+  const at = (i: number): RgbaFrame => {
+    const frame = frames[i % frames.length] as RgbaFrame;
+    const crop = crops?.[i];
+    return crop === undefined ? frame : { ...frame, crop };
+  };
   return {
     frameRate: options.rate ?? { num: 30, den: 1 },
     frameCount: options.frameCount,
@@ -59,9 +67,10 @@ export function syntheticSource(options: SourceOptions): FrameSource {
       for (let i = 0; i < deliver; i += 1) {
         if (options.failAt?.at === i) throw options.failAt.cause;
         await Promise.resolve();
-        yield frames[i % frames.length] as RgbaFrame;
+        yield at(i);
       }
     },
+    ...(crops === undefined ? {} : { crops: () => Promise.resolve(crops) }),
   };
 }
 

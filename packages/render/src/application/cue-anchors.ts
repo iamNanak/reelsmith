@@ -1,5 +1,5 @@
-import { toOutputMs, type Analysis, type PlanIssue, type Timeline } from '@reelsmith/schema';
-import { sourceToFrame } from '../domain/camera-view.js';
+import { toOutputMs, type PlanIssue, type Timeline } from '@reelsmith/schema';
+import type { SourceToFrameAt } from '../domain/camera-view.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import { captionBlockTop } from '../domain/caption-placement.js';
 import { baselineRange, cueBaselineY, type BaselineRule } from '../domain/cue-placement.js';
@@ -20,7 +20,8 @@ export interface CueAnchorInput {
   readonly cues: readonly { readonly key: string; readonly schedule: ScheduledCue }[];
   readonly rules: readonly CueAnchorRule[];
   readonly timeline: Timeline;
-  readonly analysis: Analysis;
+  /** Face-track points → frame pixels, the way the footage was cut (camera-view.ts). */
+  readonly toFrame: SourceToFrameAt;
   readonly layout: FrameLayout;
   readonly look: CaptionLook;
   /** False when the reel has no captions: only the safe box bounds the word below. */
@@ -56,8 +57,7 @@ function frameRule(input: CueAnchorInput, rule: CueAnchorRule) {
     ...(input.captions ? { captionTopPx: captionBlockTop(look) } : {}),
     gapPx: look.padPx,
   });
-  const source = { width: input.analysis.media.width, height: input.analysis.media.height };
-  const sourceToRow = (y: number) => sourceToFrame({ x: 0, y }, source, layout.size).y;
+  const sourceToRow = (y: number, sourceMs: number) => input.toFrame({ x: 0, y }, sourceMs)?.y;
   const placed: BaselineRule = { overlapPx: rule.overlapPx * scale, range, sourceToRow };
   return { placed, designedY: layout.designDest.y + rule.baselineY * scale };
 }

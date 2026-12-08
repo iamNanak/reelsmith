@@ -28,6 +28,12 @@ export interface FrameSource {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
   frames(): AsyncIterable<RgbaFrame>;
+  /**
+   * Every output frame's crop, index for index, before any frame streams: the same numbers
+   * each frame's `crop` carries. Render places the captions and cues from the face before
+   * the first frame, so it needs them up front. Undefined, or no method: the centre crop.
+   */
+  crops?(): Promise<readonly FrameCrop[] | undefined>;
 }
 
 export interface FrameSink {

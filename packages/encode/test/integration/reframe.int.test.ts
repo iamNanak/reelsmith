@@ -58,6 +58,10 @@ describe.skipIf(!ffmpegPresent)('auto-reframe (real ffmpeg)', () => {
   });
 
   async function frames(faceTrackPath?: string): Promise<RgbaFrame[]> {
+    return (await opened(faceTrackPath)).frames;
+  }
+
+  async function opened(faceTrackPath?: string) {
     const source = openSourceFrames(
       { ...deps(), faceTracks: createFsFaceTrackReader() },
       {
@@ -68,9 +72,10 @@ describe.skipIf(!ffmpegPresent)('auto-reframe (real ffmpeg)', () => {
       },
     );
     if (!source.ok) throw new Error(source.error.message);
+    const crops = await source.value.crops();
     const out: RgbaFrame[] = [];
     for await (const frame of source.value.frames()) out.push(frame);
-    return out;
+    return { frames: out, crops };
   }
 
   it('follows the face, keeps the mask aligned and reports the real crop per frame', async () => {
@@ -94,6 +99,12 @@ describe.skipIf(!ffmpegPresent)('auto-reframe (real ffmpeg)', () => {
     const last = all[44] as RgbaFrame;
     expect(leftEdge(last)).toBeGreaterThan(200);
     expect(leftEdge(last)).toBeLessThan(700);
+  });
+
+  it('lists the crops up front exactly as the frames carry them', async () => {
+    const run = await opened(track);
+    expect(run.crops).toEqual(run.frames.map((frame) => frame.crop));
+    expect((await opened()).crops).toBeUndefined();
   });
 
   it('keeps the centre crop and sends no crop without a face track', async () => {

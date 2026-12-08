@@ -1,6 +1,7 @@
 import { engineError, err, ok, type Visual } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { fixtureAnalysis } from '../../test/render-harness.js';
+import { sourceToFrameAt } from '../domain/camera-view.js';
 import { defaultTheme } from '../domain/visual-themes.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import { placeSpeakers } from './speaker-setup.js';
@@ -29,6 +30,8 @@ const track = (samples: unknown[]): FaceTrackSource => ({
   read: () => Promise.resolve(ok({ version: 1, samples })),
 });
 const frame = { width: 1080, height: 1920 };
+const { width, height } = fixtureAnalysis.media;
+const toFrame = sourceToFrameAt({ source: { width, height }, frame });
 const box = { x: 0.4, y: 0.2, w: 0.2, h: 0.1 };
 
 describe('placeSpeakers', () => {
@@ -38,7 +41,7 @@ describe('placeSpeakers', () => {
       { atMs: 9000, box: { ...box, x: 0 } },
     ]);
     const visuals = [scheduled('behind-speaker'), scheduled('lower-plate')];
-    const input = { visuals, analysis: fixtureAnalysis, frame, faceTracks, faceTrackPath: 'f' };
+    const input = { visuals, toFrame, frame, faceTracks, faceTrackPath: 'f' };
     const placed = await placeSpeakers(input);
     expect(placed.issues).toEqual([]);
     expect(placed.visuals[0]?.speakerBoxes).toHaveLength(2);
@@ -50,7 +53,7 @@ describe('placeSpeakers', () => {
       read: () => Promise.resolve(err(engineError('FACE_TRACK_UNREADABLE', 'gone'))),
     };
     const visuals = [scheduled('behind-speaker')];
-    const input = { visuals, analysis: fixtureAnalysis, frame, faceTracks };
+    const input = { visuals, toFrame, frame, faceTracks };
     const placed = await placeSpeakers(input);
     expect(placed.visuals).toEqual(visuals);
     expect(placed.issues.map((issue) => issue.code)).toEqual(['VISUAL_SPEAKER_UNKNOWN']);

@@ -1,4 +1,5 @@
-import type { Analysis, PlanIssue, TimeRange } from '@reelsmith/schema';
+import type { PlanIssue, TimeRange } from '@reelsmith/schema';
+import type { SourceToFrameAt } from '../domain/camera-view.js';
 import type { FaceSample } from '../domain/face-path.js';
 import type { Size } from '../domain/geometry.js';
 import { speakerBoxes } from '../domain/speaker-boxes.js';
@@ -13,8 +14,9 @@ import type { ScheduledVisual } from './visual-setup.js';
  */
 export interface SpeakerSetupInput {
   readonly visuals: readonly ScheduledVisual[];
-  readonly analysis: Analysis;
   readonly frame: Size;
+  /** Face-track points → frame pixels, the way the footage was cut (camera-view.ts). */
+  readonly toFrame: SourceToFrameAt;
   readonly faceTracks: FaceTrackSource;
   readonly faceTrackPath?: string;
 }
@@ -54,8 +56,7 @@ function withSpeaker(
 ) {
   const range = sourceRange(item);
   if (item.visual.layout !== 'behind-speaker' || range === undefined) return item;
-  const source = { width: input.analysis.media.width, height: input.analysis.media.height };
-  const boxes = speakerBoxes({ samples, range, source, frame: input.frame });
+  const boxes = speakerBoxes({ samples, range, toFrame: input.toFrame, frame: input.frame });
   return boxes.length === 0 ? item : { ...item, speakerBoxes: boxes };
 }
 

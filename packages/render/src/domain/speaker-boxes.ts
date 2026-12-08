@@ -1,5 +1,5 @@
 import type { TimeRange } from '@reelsmith/schema';
-import { sourceToFrame } from './camera-view.js';
+import type { SourceToFrameAt } from './camera-view.js';
 import type { FaceSample } from './face-path.js';
 import type { Rect, Size } from './geometry.js';
 
@@ -22,16 +22,21 @@ interface Span {
   readonly y1: number;
 }
 
-function facesIn(samples: readonly FaceSample[], range: TimeRange): Span | undefined {
-  const boxes = samples.flatMap(({ atMs, box }) =>
-    box !== undefined && atMs >= range.startMs && atMs <= range.endMs ? [box] : [],
-  );
-  if (boxes.length === 0) return undefined;
+/** The faces seen over the range, in frame pixels, each mapped the way its frame was cut. */
+function facesIn(input: SpeakerInput): Span | undefined {
+  const { range, toFrame } = input;
+  const spans = input.samples.flatMap(({ atMs, box }) => {
+    if (box === undefined || atMs < range.startMs || atMs > range.endMs) return [];
+    const a = toFrame({ x: box.x, y: box.y }, atMs);
+    const b = toFrame({ x: box.x + box.w, y: box.y + box.h }, atMs);
+    return a === undefined || b === undefined ? [] : [{ x0: a.x, y0: a.y, x1: b.x, y1: b.y }];
+  });
+  if (spans.length === 0) return undefined;
   return {
-    x0: Math.min(...boxes.map((b) => b.x)),
-    y0: Math.min(...boxes.map((b) => b.y)),
-    x1: Math.max(...boxes.map((b) => b.x + b.w)),
-    y1: Math.max(...boxes.map((b) => b.y + b.h)),
+    x0: Math.min(...spans.map((s) => s.x0)),
+    y0: Math.min(...spans.map((s) => s.y0)),
+    x1: Math.max(...spans.map((s) => s.x1)),
+    y1: Math.max(...spans.map((s) => s.y1)),
   };
 }
 
@@ -47,16 +52,16 @@ export interface SpeakerInput {
   readonly samples: readonly FaceSample[];
   /** Source ms the visual is on screen for. */
   readonly range: TimeRange;
-  /** The source picture, before encode fits it to the frame. */
-  readonly source: Size;
+  /** Source points → frame pixels, the way the footage was cut (camera-view.ts). */
+  readonly toFrame: SourceToFrameAt;
   readonly frame: Size;
 }
 
 export function speakerBoxes(input: SpeakerInput): Rect[] {
-  const face = facesIn(input.samples, input.range);
+  const face = facesIn(input);
   if (face === undefined) return [];
-  const a = sourceToFrame({ x: face.x0, y: face.y0 }, input.source, input.frame);
-  const b = sourceToFrame({ x: face.x1, y: face.y1 }, input.source, input.frame);
+  const a = { x: face.x0, y: face.y0 };
+  const b = { x: face.x1, y: face.y1 };
   const w = b.x - a.x;
   const h = b.y - a.y;
   const head = {

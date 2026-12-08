@@ -86,3 +86,9 @@ export function frameCrop(path: CropPath | undefined, index: number): FrameCrop 
   if (path === undefined) return undefined;
   return { ...cropAt(path, index), ...path.scaled };
 }
+
+/** Every output frame's crop, index for index, as the frames carry them; undefined without a path. */
+export function frameCrops(path: CropPath | undefined, count: number): FrameCrop[] | undefined {
+  if (path === undefined) return undefined;
+  return Array.from({ length: count }, (_, index) => ({ ...cropAt(path, index), ...path.scaled }));
+}

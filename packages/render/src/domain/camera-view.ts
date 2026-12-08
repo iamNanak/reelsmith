@@ -1,3 +1,5 @@
+import type { FrameRate } from '@reelsmith/schema';
+import { frameIndexAtMs } from './frame-clock.js';
 import type { Rect, Size } from './geometry.js';
 
 /**
@@ -26,6 +28,51 @@ export function sourceToCrop(
   crop: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
 ): { x: number; y: number } {
   return { x: point.x * crop.width - crop.x, y: point.y * crop.height - crop.y };
+}
+
+type Point = { readonly x: number; readonly y: number };
+
+/**
+ * Where a source point (fractions of the source) seen at a source moment lands on the frame,
+ * in frame pixels; undefined when no output frame shows that moment (it was cut).
+ */
+export type SourceToFrameAt = (
+  point: Point,
+  sourceMs: number,
+) => { x: number; y: number } | undefined;
+
+export interface FramingInput {
+  readonly source: Size;
+  readonly frame: Size;
+  /**
+   * Encode's auto-reframe crops, output frame by output frame (`FrameSource.crops`), with the
+   * frame rate and the cut map that find a source moment's frame. Absent: the centre cover-fit.
+   */
+  readonly crops?: {
+    readonly list: readonly Rect[];
+    readonly rate: FrameRate;
+    readonly toOutputMs: (sourceMs: number) => number | undefined;
+  };
+}
+
+/**
+ * Maps face-track points onto the frame the way the footage was cut: through the crop of the
+ * output frame that shows them when encode moved the crop (sourceToCrop, as the camera and the
+ * split band do), else through the centre cover-fit (sourceToFrame), at any moment.
+ */
+export function sourceToFrameAt(input: FramingInput): SourceToFrameAt {
+  const { crops, source, frame } = input;
+  if (crops === undefined || crops.list.length === 0) {
+    return (point) => sourceToFrame(point, source, frame);
+  }
+  const last = crops.list.length - 1;
+  return (point, sourceMs) => {
+    const outputMs = crops.toOutputMs(sourceMs);
+    if (outputMs === undefined) return undefined;
+    const index = Math.min(last, Math.max(0, frameIndexAtMs(crops.rate, outputMs)));
+    const crop = crops.list[index];
+    return crop === undefined ? undefined : sourceToCrop(point, crop);
+  };
 }
 
 function clamp(value: number, min: number, max: number): number {

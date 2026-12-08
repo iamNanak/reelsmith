@@ -146,3 +146,40 @@ describe('openSourceFrames with the plan reframe', () => {
     }
   });
 });
+
+describe('openSourceFrames crops up front', () => {
+  function opened(req: Partial<SourceFramesRequest>) {
+    const { deps, commands } = fakeDeps();
+    const probes: string[] = [];
+    const counted: ReelDeps = {
+      ...deps,
+      probe: {
+        probe: (path, signal) => {
+          probes.push(path);
+          return deps.probe.probe(path, signal);
+        },
+      },
+    };
+    const source = openSourceFrames(counted, { analysis, timeline, ...req });
+    if (!source.ok) throw new Error(source.error.message);
+    return { source: source.value, commands, probes };
+  }
+
+  it("lists every frame's crop before streaming, the same as the frames carry", async () => {
+    const { source, commands, probes } = opened({ faceTrackPath: TRACK_PATH });
+    const crops = await source.crops();
+    expect(commands).toEqual([]);
+    const frames: RgbaFrame[] = [];
+    for await (const frame of source.frames()) frames.push(frame);
+    expect(crops).toHaveLength(FRAMES);
+    expect(crops).toEqual(frames.map((frame) => frame.crop));
+    expect(probes).toHaveLength(1);
+  });
+
+  it('has no crops for the centre crop', async () => {
+    for (const req of [{}, { faceTrackPath: TRACK_PATH, reframe: 'center' as const }]) {
+      const { source } = opened(req);
+      expect(await source.crops()).toBeUndefined();
+    }
+  });
+});

@@ -23,7 +23,13 @@ import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnin
 import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
-import { frameCrop, resolveReframe, type FrameCrop, type ReframeMode } from './reframe-source.js';
+import {
+  frameCrop,
+  frameCrops,
+  resolveReframe,
+  type FrameCrop,
+  type ReframeMode,
+} from './reframe-source.js';
 import { resolveMask } from './source-mask.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
@@ -39,6 +45,11 @@ export interface FrameSource {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
   frames(): AsyncIterable<RgbaFrame>;
+  /**
+   * Every output frame's `crop`, index for index, before any frame streams (render places
+   * captions and cues from the face up front). Undefined for the centre crop.
+   */
+  crops(): Promise<readonly FrameCrop[] | undefined>;
 }
 
 export interface SourceFramesRequest {
@@ -93,21 +104,33 @@ interface StreamContext {
   readonly grade: LutGrade | undefined;
 }
 
-async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamContext) {
+/** The probed video stream and the reframe path: worked out once per source, then shared. */
+async function framingFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamContext) {
   const probed = await deps.probe.probe(req.analysis.media.path, req.signal);
   if (!probed.ok) throw new EncodeFailure(probed.error);
   const { video } = probed.value;
   if (video === undefined) {
     throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip has no video stream.'));
   }
+  const display = { width: video.displayWidth, height: video.displayHeight };
+  const framing = await resolveReframe({ ...ctx, ...req, reader: deps.faceTracks, display });
+  return { video, framing };
+}
+
+type Framing = Awaited<ReturnType<typeof framingFor>>;
+
+async function commandFor(
+  deps: ReelDeps,
+  req: SourceFramesRequest,
+  ctx: StreamContext & { readonly framed: () => Promise<Framing> },
+) {
+  const { video, framing } = await ctx.framed();
   const videoFrames = videoFramesOnGrid(video, ctx.rate);
   const mask = await resolveMask(deps.probe, {
     ...req,
     ...ctx,
     ...(videoFrames === undefined ? {} : { videoFrames }),
   });
-  const display = { width: video.displayWidth, height: video.displayHeight };
-  const framing = await resolveReframe({ ...ctx, ...req, reader: deps.faceTracks, display });
   const reframe = framing.path;
   const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
@@ -133,7 +156,7 @@ async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
 async function* streamFrames(
   deps: ReelDeps,
   req: SourceFramesRequest,
-  ctx: StreamContext,
+  ctx: StreamContext & { readonly framed: () => Promise<Framing> },
 ): AsyncGenerator<RgbaFrame> {
   const { args, warnings, reframe } = await commandFor(deps, req, ctx);
   for (const warning of warnings) req.onWarning?.(warning);
@@ -189,10 +212,13 @@ export function openSourceFrames(
     frameCount: plan.frameCount,
   });
   if (!grade.ok) return grade;
-  const ctx = { plan, rate: rate.value, size: reelSize(req.canvas), grade: grade.value };
+  const base = { plan, rate: rate.value, size: reelSize(req.canvas), grade: grade.value };
+  let framing: Promise<Framing> | undefined;
+  const ctx = { ...base, framed: () => (framing ??= framingFor(deps, req, base)) };
   return ok({
     frameRate: rate.value,
     frameCount: plan.frameCount,
     frames: () => streamFrames(deps, req, ctx),
+    crops: async () => frameCrops((await ctx.framed()).framing.path, plan.frameCount),
   });
 }

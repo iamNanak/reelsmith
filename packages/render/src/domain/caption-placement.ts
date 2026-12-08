@@ -1,8 +1,7 @@
-import type { FaceBox } from '@reelsmith/schema';
-import { sourceToFrame } from './camera-view.js';
+import type { SourceToFrameAt } from './camera-view.js';
 import { MAX_LINES } from './caption-pages.js';
 import type { CaptionLook } from './caption-paint.js';
-import type { Size } from './geometry.js';
+import type { FaceSample } from './face-path.js';
 
 /**
  * Keeps captions off the speaker's face on canvases that crop the footage hard (a portrait
@@ -24,16 +23,25 @@ function percentile(sorted: readonly number[], share: number): number {
   return sorted[index] ?? 0;
 }
 
-/** The face band on the frame in whole pixels, from face-track boxes (fractions of the source). */
+/**
+ * The face band on the frame in whole pixels, from face-track samples (boxes as fractions of
+ * the source), each mapped the way its own frame was cut (`toFrame`). Samples no output frame
+ * shows count only under the centre crop, which maps every moment alike.
+ */
 export function faceSpan(
-  boxes: readonly FaceBox[],
-  context: { readonly source: Size; readonly frame: Size },
+  samples: readonly FaceSample[],
+  toFrame: SourceToFrameAt,
 ): FaceSpan | undefined {
-  if (boxes.length === 0) return undefined;
-  const { source, frame } = context;
-  const rowOf = (y: number) => Math.round(sourceToFrame({ x: 0, y }, source, frame).y);
-  const tops = boxes.map((box) => rowOf(box.y)).sort((a, b) => a - b);
-  const bottoms = boxes.map((box) => rowOf(box.y + box.h)).sort((a, b) => a - b);
+  const rows = samples.flatMap(({ atMs, box }) => {
+    if (box === undefined) return [];
+    const top = toFrame({ x: 0, y: box.y }, atMs);
+    const bottom = toFrame({ x: 0, y: box.y + box.h }, atMs);
+    if (top === undefined || bottom === undefined) return [];
+    return [{ top: Math.round(top.y), bottom: Math.round(bottom.y) }];
+  });
+  if (rows.length === 0) return undefined;
+  const tops = rows.map((row) => row.top).sort((a, b) => a - b);
+  const bottoms = rows.map((row) => row.bottom).sort((a, b) => a - b);
   return { top: percentile(tops, 0.1), bottom: percentile(bottoms, 0.9) };
 }
 

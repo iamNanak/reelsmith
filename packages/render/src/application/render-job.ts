@@ -27,7 +27,13 @@ import { loadFontFaces, requireInstalled, styleFaces } from './font-faces.js';
 import { reportCues } from './report-cues.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
-import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
+import {
+  chooseCanvas,
+  setUpScene,
+  type RenderScene,
+  type SceneDeps,
+  type SceneRequest,
+} from './render-scene.js';
 import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
@@ -257,6 +263,12 @@ function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
   };
 }
 
+/** Encode's reframe crops for every frame, known before the first one streams. */
+async function framingOf(source: FrameSource): Promise<Pick<SceneRequest, 'framing'>> {
+  const crops = await source.crops?.();
+  return crops === undefined ? {} : { framing: { crops, rate: source.frameRate } };
+}
+
 async function run(
   deps: RenderDeps,
   req: RenderRequest,
@@ -268,7 +280,8 @@ async function run(
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
   const sceneDeps = { ...deps, captionDesign: prepared.value.captionDesign };
-  const scene = await setUpScene(sceneDeps, { ...req, canvas: canvas.value }, prepared.value);
+  const sceneReq = { ...req, canvas: canvas.value, ...(await framingOf(req.source)) };
+  const scene = await setUpScene(sceneDeps, sceneReq, prepared.value);
   const drawn = await draw(deps, req, { prepared: prepared.value, scene });
   if (!drawn.ok) return drawn;
   const renderMs = Math.max(0, deps.now() - startedAt);

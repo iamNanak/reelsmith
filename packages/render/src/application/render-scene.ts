@@ -2,24 +2,27 @@ import {
   canvasSize,
   engineError,
   err,
-  FaceTrackSchema,
   ok,
+  toOutputMs,
   type Analysis,
   type Canvas,
   type EditPlan,
   type EngineError,
+  type FrameRate,
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { sourceToFrameAt, type SourceToFrameAt } from '../domain/camera-view.js';
 import { captionLookFor, type CaptionDesign, type CaptionLook } from '../domain/caption-paint.js';
 import { faceSpan, keepCaptionsOffFace, type FaceSpan } from '../domain/caption-placement.js';
 import { frameLayout, type FrameLayout } from '../domain/frame-layout.js';
-import type { Size } from '../domain/geometry.js';
+import type { Rect, Size } from '../domain/geometry.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
 import { setUpCamera, type CameraRig } from './camera-setup.js';
 import { anchorCues } from './cue-anchors.js';
+import { readFaceSamples } from './face-track.js';
 import type { PassVisuals } from './frame-passes.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
@@ -55,6 +58,8 @@ export interface SceneRequest {
   readonly analysis: Analysis;
   readonly canvas?: Canvas;
   readonly faceTrackPath?: string;
+  /** Encode's auto-reframe crops per output frame (`FrameSource.crops`); absent: centre crop. */
+  readonly framing?: { readonly crops: readonly Rect[]; readonly rate: FrameRate };
 }
 
 const NO_IMAGES: ImageSource = { image: () => undefined };
@@ -72,6 +77,16 @@ export function chooseCanvas(req: SceneRequest): Result<Canvas, EngineError> {
   );
 }
 
+/** Face-track points → frame pixels, through the reframe crops when encode moved the crop. */
+function faceToFrame(req: SceneRequest, prepared: PreparedRender, frame: Size): SourceToFrameAt {
+  const { width, height } = req.analysis.media;
+  const { framing } = req;
+  if (framing === undefined) return sourceToFrameAt({ source: { width, height }, frame });
+  const toOutput = (ms: number) => toOutputMs(prepared.timeline, ms);
+  const crops = { list: framing.crops, rate: framing.rate, toOutputMs: toOutput };
+  return sourceToFrameAt({ source: { width, height }, frame, crops });
+}
+
 /**
  * Where the face sits on this canvas, to keep captions off it. Only off 9:16, whose output stays
  * as in Phase 1 (a portrait clip is shown whole there, so its face sits above the captions).
@@ -81,17 +96,11 @@ export function chooseCanvas(req: SceneRequest): Result<Canvas, EngineError> {
 async function captionFace(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
-  frame: Size,
+  toFrame: SourceToFrameAt,
 ): Promise<FaceSpan | undefined> {
   if (req.canvas === '9:16' || req.faceTrackPath === undefined) return undefined;
-  const raw = await deps.faceTracks.read(req.faceTrackPath);
-  const track = raw.ok ? FaceTrackSchema.safeParse(raw.value) : undefined;
-  if (track?.success !== true) return undefined;
-  const boxes = track.data.samples.flatMap((sample) =>
-    sample.box === undefined ? [] : [sample.box],
-  );
-  const { width, height } = req.analysis.media;
-  return faceSpan(boxes, { source: { width, height }, frame });
+  const track = await readFaceSamples(deps.faceTracks, req.faceTrackPath);
+  return 'problem' in track ? undefined : faceSpan(track.samples, toFrame);
 }
 
 interface SceneVisuals {
@@ -104,9 +113,9 @@ interface SceneVisuals {
 async function sceneVisuals(
   deps: SceneDeps,
   req: SceneRequest,
-  context: { prepared: PreparedRender; size: Size },
+  context: { prepared: PreparedRender; size: Size; toFrame: SourceToFrameAt },
 ): Promise<SceneVisuals> {
-  const { size } = context;
+  const { size, toFrame } = context;
   const scheduled = setUpVisuals(req.plan, context.prepared.timeline, deps.visualFrames);
   const track = {
     faceTracks: deps.faceTracks,
@@ -114,8 +123,8 @@ async function sceneVisuals(
   };
   const speakers = await placeSpeakers({
     visuals: scheduled.visuals,
-    analysis: req.analysis,
     frame: size,
+    toFrame,
     ...track,
   });
   const split = await setUpSplits({ visuals: speakers.visuals, frame: size, ...track });
@@ -133,14 +142,19 @@ async function sceneVisuals(
 function placeCues(
   deps: SceneDeps,
   req: SceneRequest,
-  context: { prepared: PreparedRender; layout: FrameLayout; look: CaptionLook },
+  context: {
+    prepared: PreparedRender;
+    layout: FrameLayout;
+    look: CaptionLook;
+    toFrame: SourceToFrameAt;
+  },
 ) {
   const { prepared } = context;
   return anchorCues({
     cues: prepared.cues,
     rules: prepared.anchorRules,
     timeline: prepared.timeline,
-    analysis: req.analysis,
+    toFrame: context.toFrame,
     layout: context.layout,
     look: context.look,
     captions: prepared.captionUnits.length > 0,
@@ -164,10 +178,11 @@ export async function setUpScene(
     faceTracks: deps.faceTracks,
     ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
   });
-  const visuals = await sceneVisuals(deps, req, { prepared, size });
-  const face = await captionFace(deps, req, size);
+  const toFrame = faceToFrame(req, prepared, size);
+  const visuals = await sceneVisuals(deps, req, { prepared, size, toFrame });
+  const face = await captionFace(deps, req, toFrame);
   const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
-  const anchors = await placeCues(deps, req, { prepared, layout, look });
+  const anchors = await placeCues(deps, req, { prepared, layout, look, toFrame });
   return {
     canvas: req.canvas,
     layout,

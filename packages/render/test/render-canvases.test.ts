@@ -1,6 +1,7 @@
 import { canvasSize, CanvasSchema, ok, type Canvas, type EditPlan } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../src/domain/geometry.js';
+import type { FrameCrop } from '../src/ports/frame.port.js';
 import type { VisualFrameRequest } from '../src/ports/visual-frames.port.js';
 import { createFakePainter } from './fakes/fake-painter.js';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
@@ -164,7 +165,11 @@ describe('captions and the face on 16:9', HEAVY, () => {
   /** The fixture clip is 1080×1920: on 16:9 it is cover-fitted and its middle band shown. */
   const face = { version: 1, samples: [{ atMs: 0, box: { x: 0.35, y: 0.45, w: 0.3, h: 0.2 } }] };
 
-  async function captionBoxes(canvas: Canvas, faceTrackPath?: string): Promise<Rect[]> {
+  async function captionBoxes(
+    canvas: Canvas,
+    faceTrackPath?: string,
+    crops?: readonly FrameCrop[],
+  ): Promise<Rect[]> {
     const boxes: Rect[] = [];
     const harness = fakeHarness({
       faceTracks: { read: () => Promise.resolve(ok(face)) },
@@ -183,12 +188,37 @@ describe('captions and the face on 16:9', HEAVY, () => {
       plan: on(canvas),
       analysis: fixtureAnalysis,
       ...(faceTrackPath === undefined ? {} : { faceTrackPath }),
-      source: syntheticSource({ frameCount: 21, size: canvasSize(canvas) }),
+      source: syntheticSource({
+        frameCount: 21,
+        size: canvasSize(canvas),
+        ...(crops === undefined ? {} : { crops }),
+      }),
       sink: recordingSink(),
     });
     expect(result.ok).toBe(true);
     return boxes;
   }
+
+  /** Encode's face reframe on 16:9: the 1080×1920 clip scaled to 1920×3413, cut from row `y`. */
+  const cropsAt = (y: number): FrameCrop[] =>
+    Array.from({ length: 21 }, () => ({ x: 0, y, width: 1920, height: 3413 }));
+
+  it('places the face from the reframe crop, not the centre crop', async () => {
+    // Cut from row 1700, face rows 0.45–0.65 land on −164…518: clear of the captions (702–832),
+    // so they stay where the style puts them. The centre crop would put the face on them.
+    const plain = await captionBoxes('16:9');
+    const reframed = await captionBoxes('16:9', '/work/a1/face-track.json', cropsAt(1700));
+    expect(reframed).toEqual(plain);
+  });
+
+  it('moves the captions off a face the reframe crop brings onto them', async () => {
+    // Cut from row 1000, the face lands on 536…1218, over the captions, so they go just above
+    // it, lower than above the centre-crop face (370).
+    const reframed = await captionBoxes('16:9', '/work/a1/face-track.json', cropsAt(1000));
+    const bottom = (box: Rect | undefined) => (box === undefined ? NaN : box.y + box.height);
+    expect(bottom(reframed[0])).toBeLessThanOrEqual(536);
+    expect(bottom(reframed[0])).toBeGreaterThan(370);
+  });
 
   it('moves the captions above a face that covers the caption band', async () => {
     // Face rows 0.45–0.65 of the clip land on frame rows 370–1053; captions sit at 702–832.

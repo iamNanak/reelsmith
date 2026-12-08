@@ -1,6 +1,7 @@
 import { canvasSize, engineError, err, ok, type Analysis, type Canvas } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { fixtureAnalysis } from '../../test/render-harness.js';
+import { sourceToFrameAt, type FramingInput } from '../domain/camera-view.js';
 import { captionLookFor } from '../domain/caption-paint.js';
 import { HEAD_ROOM_SHARE } from '../domain/cue-placement.js';
 import type { ScheduledCue } from '../domain/cue-schedule.js';
@@ -22,19 +23,28 @@ const track = (samples: unknown[]): FaceTrackSource => ({
 });
 const box = (y: number, h = 0.2) => ({ x: 0.4, y, w: 0.2, h });
 
-function input(overrides: Partial<CueAnchorInput> & { canvas?: Canvas }): CueAnchorInput {
-  const layout = frameLayout(canvasSize(overrides.canvas ?? '9:16'), design);
+interface Overrides extends Partial<CueAnchorInput> {
+  readonly canvas?: Canvas;
+  readonly analysis?: Analysis;
+  readonly crops?: FramingInput['crops'];
+}
+
+function input(overrides: Overrides): CueAnchorInput {
+  const { canvas, analysis = fixtureAnalysis, crops, ...rest } = overrides;
+  const layout = frameLayout(canvasSize(canvas ?? '9:16'), design);
+  const { width, height } = analysis.media;
+  const framing = { source: { width, height }, frame: layout.size };
   return {
     cues: [cue('a', 1000, 2000), cue('b', 3000, 4000)],
     rules: [rule],
     timeline: { durationMs: 9000, segments: [], words: [] },
-    analysis: fixtureAnalysis,
+    toFrame: sourceToFrameAt(crops === undefined ? framing : { ...framing, crops }),
     layout,
     look: captionLookFor(layout),
     captions: true,
     faceTracks: track([]),
     faceTrackPath: '/work/face-track.json',
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -112,5 +122,25 @@ describe('anchorCues', () => {
     const templateBaseline = designDest.y + 620 * designScale;
     const expected = Math.round(head + 60 * designScale - templateBaseline);
     expect(anchors.shifts.get('featured/a')).toBe(expected);
+  });
+
+  it("places the cue from the head on encode's reframe crop when it moved", async () => {
+    // A 3:4 clip on 16:9 is scaled ×4 to 1920×2560. The crop cuts from row 300 instead of the
+    // centre 740, so the head sits 440 px lower on the frame than the centre crop puts it.
+    const analysis: Analysis = {
+      ...fixtureAnalysis,
+      media: { ...fixtureAnalysis.media, width: 480, height: 640 },
+    };
+    const faceTracks = track([{ atMs: 1500, box: box(0.45, 0.2) }]);
+    const list = Array.from({ length: 300 }, () => ({ x: 0, y: 300, width: 1920, height: 2560 }));
+    const crops = { list, rate: { num: 30, den: 1 }, toOutputMs: (ms: number) => ms };
+    const base = { canvas: '16:9' as const, analysis, faceTracks, timeline: uncut };
+    const centred = await anchorCues(input(base));
+    const reframed = await anchorCues(input({ ...base, crops }));
+    const { designScale, designDest } = input(base).layout;
+    const head = (0.45 - HEAD_ROOM_SHARE * 0.2) * 2560 - 300;
+    const expected = Math.round(head + 60 * designScale - (designDest.y + 620 * designScale));
+    expect(reframed.shifts.get('featured/a')).toBe(expected);
+    expect(centred.shifts.get('featured/a')).toBe(expected - 440);
   });
 });
