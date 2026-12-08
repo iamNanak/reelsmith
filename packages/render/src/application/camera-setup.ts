@@ -21,7 +21,9 @@ import { readFaceSamples } from './face-track.js';
 export interface CameraRig {
   /**
    * The footage rect to show at `outputMs`; undefined means the whole frame. `crop` is the
-   * frame's own crop from encode's auto-reframe, so aim follows the moved crop.
+   * frame's own crop from encode's auto-reframe, so aim follows the moved crop. Without it
+   * (plan `reframe: 'center'`, or `face` with no usable face track) encode cut the centre, and
+   * aim goes through the same centre cover-fit (within a pixel of encode's even sizes).
    */
   viewAt(outputMs: number, crop?: FrameCrop): Rect | undefined;
 }

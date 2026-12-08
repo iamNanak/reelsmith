@@ -97,6 +97,26 @@ describe('setUpCamera', () => {
     expect(camera.rig.viewAt(1500, right)?.x).toBe(360);
   });
 
+  it("aims through encode's centre crop on a 16:9 clip when the plan says reframe center", async () => {
+    // encode: 1920×1080 → cover 3414×1920, centre crop at x 1167, frames carry no crop.
+    const wide = { ...analysis, media: { ...analysis.media, width: 1920, height: 1080 } };
+    const face = {
+      version: 1,
+      samples: [0, 1000, 2000].map((atMs) => ({ atMs, box: { x: 0.5, y: 0.4, w: 0.1, h: 0.1 } })),
+    };
+    const camera = await setUpCamera({
+      plan: { ...moveTo('face'), reframe: 'center' },
+      analysis: wide,
+      timeline,
+      frame: FRAME,
+      faceTracks: tracks(face),
+      faceTrackPath: '/f.json',
+    });
+    const encodeX = 0.55 * 3414 - 1167;
+    expect(camera.rig.viewAt(1500)?.x).toBeCloseTo(encodeX - 360, 0);
+    expect(camera.rig.viewAt(1500)?.width).toBe(720);
+  });
+
   it('never reads the track for a fixed target', async () => {
     const source = tracks(FACE_LEFT);
     const camera = await setup({ x: 1, y: 1 }, source, '/f.json');
