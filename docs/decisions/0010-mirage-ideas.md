@@ -22,18 +22,34 @@ Built on branch `p1-mirage-ideas` (Steps 0–4):
 | 3    | Camera accents `punch` and `hit` on one stressed word                                                                                                        | Designed, deterministic curves (sine lead-in, exponential decay, exactly 1 at the end) run on output time, so cuts do not make them jump. Small scale ranges per kind keep them subtle. No random shake                 |
 | 4    | A share copy under 28,000,000 bytes beside any bigger reel                                                                                                   | Only the video is re-encoded, and the audio is copied so the loudness stays exact. The allowed encoders have no two-pass mode, so we measure the result and retry once. Any problem is a warning, never a failed render |
 
-The lead re-opened Steps 5–7 on 2026-12-08:
+The lead re-opened Steps 5–7 on 2026-12-08 and built Steps 5 and 6:
 
 | Step | What                                                                                                                   | Why this shape                                                                                                                                                                                                                                                                                   |
 | ---- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 5    | `grade.ranges`: another look over a span of words, fading 500 ms in before the first word and out after the last       | Anchored to words like visuals, so cuts never strand a key. Each range is a graded copy overlaid only inside its frames (`enable`), with frame-exact fades; a per-frame `blend` expression was about 25× slower. New CC0 LUT `contrast`                                                          |
 | 6    | Visual `layout: "split"`: the visual in the top half, the speaker's footage in the bottom half, hard cuts on its words | One schema rule (`splitRow`, `splitActiveRange`) tells viz and render the same row and frames. The speaker half is an unscaled band of footage (`Surface.drawFrameBand`, exact bytes) aimed at the median face, so it never drifts. Only 9:16 and 1:1 split; elsewhere the visual is full-screen |
 
-Still deferred:
+Stopped at the gate:
 
-- **Step 7, chunk cache** (re-render only the changed seconds): it is the riskiest change.
-  If one input is missing from a chunk's fingerprint, the reel shows an old frame. Do it only
-  when render time blocks a real workflow, with exact frame-match tests for every edit type.
+- **Step 7, chunk cache** (re-render only the changed seconds). The plan allowed it only if a
+  warm re-render saved at least 40 % for both a one-word cut and a caption text change. Measured
+  on an M5 with a 73 s talking-head clip (2192 frames at 29.97 fps, median of 3 runs, a quiet
+  machine):
+
+  | Part of a full render                               | Time   | Share |
+  | --------------------------------------------------- | ------ | ----- |
+  | Full render                                         | 45.4 s | 100 % |
+  | Decoding the source frames (needed on every render) | 16.0 s | 35 %  |
+  | Compositing (captions, cues, visuals)               | 21.6 s | 48 %  |
+  | Encoding and finishing                              | 7.8 s  | 17 %  |
+
+  Counting the 2 s chunks each edit makes dirty (a new chunk at every cut) gives an estimated
+  warm re-render of about 27 s for the one-word cut (381 frames redrawn, about 41 % saved) and
+  about 23 s for the caption change (120 frames, about 48 % saved). Decoding, the encoder start
+  and the 4 s audio-loudness-and-join tail stay on every render. The cut passes by about one
+  point, while runs varied by ±5 s, and a missed fingerprint input would show an old frame. The
+  lead stopped Step 7 and chose to make compositing faster instead: it is the biggest cost, runs
+  on one thread, and speeds up every render with no stale-frame risk.
 
 ## Consequences
 
