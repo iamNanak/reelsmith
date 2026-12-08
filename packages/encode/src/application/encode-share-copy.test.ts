@@ -55,6 +55,9 @@ function fake(opts: FakeOptions) {
     spawn: () => {
       throw new Error('not used');
     },
+    spawnFrames: () => {
+      throw new Error('not used');
+    },
   };
   const deps: EncoderDeps = {
     runner,

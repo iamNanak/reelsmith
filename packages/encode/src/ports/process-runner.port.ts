@@ -45,8 +45,28 @@ export interface RunningProcess {
   done(): Promise<Result<{ exitCode: number; stderrTail: string }, ProcessError>>;
 }
 
+interface FrameReadOptions {
+  signal?: AbortSignal;
+  /** Every frame is exactly this many bytes. */
+  frameBytes: number;
+  /** Frames read ahead of the consumer (default 4). */
+  ahead?: number;
+}
+
+/** stdout read off the main thread and cut into frames (0003, runner port). */
+export interface FrameReading {
+  /** In order; each frame is a fresh buffer the consumer may keep. Leaving early stops the child. */
+  frames(): AsyncIterable<Uint8Array>;
+  /** partialBytes > 0: stdout ended mid-frame. */
+  done(): Promise<
+    Result<{ exitCode: number; stderrTail: string; partialBytes: number }, ProcessError>
+  >;
+}
+
 export interface ProcessRunner {
   run(cmd: Command, opts?: RunOptions): Promise<Result<ProcessOutput, ProcessError>>;
   /** Streaming: write frames to stdin / read raw stdout with backpressure. */
   spawn(cmd: Command, opts?: RunOptions): RunningProcess;
+  /** Streaming frames out of stdout, read on a worker thread so the child never stalls. */
+  spawnFrames(cmd: Command, opts: FrameReadOptions): FrameReading;
 }

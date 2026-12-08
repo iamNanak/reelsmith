@@ -57,6 +57,9 @@ function fake(opts: { probes: Record<string, Result<ProbeFacts, EngineError>>; f
     spawn: () => {
       throw new Error('not used');
     },
+    spawnFrames: () => {
+      throw new Error('not used');
+    },
   };
   const deps: EncoderDeps = {
     runner,

@@ -1,5 +1,5 @@
 import { canvasSize, err, ok, type Analysis, type Timeline } from '@reelsmith/schema';
-import type { ProcessRunner, RunningProcess } from '@reelsmith/platform';
+import type { FrameReading, ProcessRunner } from '@reelsmith/platform';
 import { describe, expect, it } from 'vitest';
 import { rgbaFrameBytes } from '../domain/canvas.js';
 import type { ProbeFacts, VideoFacts } from '../domain/probe-facts.js';
@@ -34,31 +34,63 @@ const sourceVideo: VideoFacts = {
 };
 const source: ProbeFacts = { formatName: 'matroska,webm', durationMs: 1000, video: sourceVideo };
 
-/** A runner whose child prints `frames` frames and, like the real one, says 'aborted' after an abort. */
-function fakeDeps(frames: number, facts: ProbeFacts = source) {
+interface FakeChild {
+  /** Frames the fake ffmpeg writes before it exits. */
+  readonly frames: number;
+  readonly facts?: ProbeFacts;
+  /** Bytes of a last, incomplete frame. */
+  readonly partialBytes?: number;
+  /** How ffmpeg exits when it was not aborted. */
+  readonly exit?: { kind: 'signal'; signal: string } | { kind: 'exit'; exitCode: number };
+}
+
+interface SpawnCall {
+  readonly args: readonly string[];
+  readonly frameBytes: number;
+  readonly ahead: number | undefined;
+  readonly signal: AbortSignal | undefined;
+}
+
+/**
+ * A runner whose child streams `frames` frames through spawnFrames, then exits; like the real
+ * one it stops at an abort and then says 'aborted'.
+ */
+function fakeDeps(child: FakeChild | number, facts: ProbeFacts = source) {
+  const spec = typeof child === 'number' ? { frames: child, facts } : child;
+  const calls: SpawnCall[] = [];
   const commands: (readonly string[])[] = [];
-  const spawn = (cmd: { args: readonly string[] }, opts?: { signal?: AbortSignal }) => {
+  const spawnFrames = (
+    cmd: { args: readonly string[] },
+    opts: { signal?: AbortSignal; frameBytes: number; ahead?: number },
+  ): FrameReading => {
     commands.push(cmd.args);
-    async function* stdout() {
-      for (let i = 0; i < frames; i += 1) yield await Promise.resolve(new Uint8Array(FRAME_BYTES));
+    calls.push({
+      args: cmd.args,
+      frameBytes: opts.frameBytes,
+      ahead: opts.ahead,
+      signal: opts.signal,
+    });
+    async function* frames() {
+      for (let i = 0; i < spec.frames && opts.signal?.aborted !== true; i += 1)
+        yield await Promise.resolve(new Uint8Array(opts.frameBytes).fill(i % 256));
     }
-    const done = () =>
-      Promise.resolve(
-        opts?.signal?.aborted === true
-          ? err({ kind: 'aborted' as const, command: 'ffmpeg', stderrTail: '' })
-          : ok({ exitCode: 0, stderrTail: '' }),
-      );
-    return { stdin: null, stdout: stdout(), done } as unknown as RunningProcess;
+    const exited = () => {
+      if (opts.signal?.aborted === true)
+        return err({ kind: 'aborted' as const, command: 'ffmpeg', stderrTail: '' });
+      if (spec.exit !== undefined) return err({ ...spec.exit, command: 'ffmpeg', stderrTail: '' });
+      return ok({ exitCode: 0, stderrTail: '', partialBytes: spec.partialBytes ?? 0 });
+    };
+    return { frames, done: () => Promise.resolve(exited()) };
   };
   const deps: ReelDeps = {
-    runner: { spawn } as unknown as ProcessRunner,
+    runner: { spawnFrames } as unknown as ProcessRunner,
     ffmpegPath: 'ffmpeg',
     ffprobePath: 'ffprobe',
-    probe: { probe: () => Promise.resolve(ok(facts)) },
+    probe: { probe: () => Promise.resolve(ok(spec.facts ?? source)) },
     fs: {} as OutputFs,
     assets: {} as AssetLibrary,
   };
-  return { deps, commands };
+  return { deps, commands, calls };
 }
 
 async function drain(deps: ReelDeps): Promise<number> {
@@ -86,5 +118,84 @@ describe('openSourceFrames frame count', () => {
     expect(failure).toBeInstanceOf(EncodeFailure);
     expect((failure as EncodeFailure).error.code).toBe('INPUT_CORRUPT');
     expect((failure as EncodeFailure).error.message).toMatch(/6 frames early/);
+  });
+});
+
+describe('openSourceFrames reads frames through spawnFrames', () => {
+  it('asks for canvas-size frames, 4 ahead, and yields them in order', async () => {
+    const { deps, calls } = fakeDeps(10);
+    const opened = openSourceFrames(deps, { analysis, timeline });
+    if (!opened.ok) throw new Error(opened.error.message);
+    const firsts: number[] = [];
+    for await (const frame of opened.value.frames()) firsts.push(frame.data[0] ?? -1);
+    expect(firsts).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ frameBytes: FRAME_BYTES, ahead: 4 });
+  });
+
+  it('starts nothing until frames() is iterated', () => {
+    const { deps, calls } = fakeDeps(10);
+    const opened = openSourceFrames(deps, { analysis, timeline, signal: AbortSignal.abort() });
+    if (!opened.ok) throw new Error(opened.error.message);
+    opened.value.frames();
+    expect(calls).toEqual([]);
+  });
+
+  it('stops ffmpeg when the consumer stops at frameCount on a longer source', async () => {
+    const { deps, calls } = fakeDeps(15);
+    const opened = openSourceFrames(deps, { analysis, timeline });
+    if (!opened.ok) throw new Error(opened.error.message);
+    let count = 0;
+    for await (const frame of opened.value.frames()) {
+      count += frame.data.length > 0 ? 1 : 0;
+      if (count === opened.value.frameCount) break;
+    }
+    expect(count).toBe(10);
+    expect(calls[0]?.signal?.aborted).toBe(true);
+  });
+
+  it('stops ffmpeg when the consumer throws', async () => {
+    const { deps, calls } = fakeDeps(10);
+    const opened = openSourceFrames(deps, { analysis, timeline });
+    if (!opened.ok) throw new Error(opened.error.message);
+    const consume = async () => {
+      for await (const frame of opened.value.frames())
+        throw new Error(`SOURCE_SIZE_MISMATCH ${String(frame.width)}`);
+    };
+    await expect(consume()).rejects.toThrow('SOURCE_SIZE_MISMATCH');
+    expect(calls[0]?.signal?.aborted).toBe(true);
+  });
+
+  it('repeats the last frame as a fresh copy when the source ends one frame early', async () => {
+    const opened = openSourceFrames(fakeDeps(9).deps, { analysis, timeline });
+    if (!opened.ok) throw new Error(opened.error.message);
+    const frames: Uint8Array[] = [];
+    for await (const frame of opened.value.frames()) frames.push(frame.data);
+    expect(frames).toHaveLength(10);
+    expect(frames[9]?.[0]).toBe(8);
+    expect(frames[9]?.buffer).not.toBe(frames[8]?.buffer);
+  });
+
+  it('handles one- and two-frame clips', async () => {
+    for (const frames of [1, 2]) {
+      const ms = frames * 100;
+      const short: Timeline = {
+        durationMs: ms,
+        segments: [{ sourceStartMs: 0, sourceEndMs: ms, outputStartMs: 0 }],
+        words: [],
+      };
+      const opened = openSourceFrames(fakeDeps(frames).deps, { analysis, timeline: short });
+      if (!opened.ok) throw new Error(opened.error.message);
+      expect(opened.value.frameCount).toBe(frames);
+      let count = 0;
+      for await (const frame of opened.value.frames()) count += frame.data.length > 0 ? 1 : 0;
+      expect(count).toBe(frames);
+    }
+  });
+
+  it('classifies an ffmpeg failure on a frame boundary', async () => {
+    const deps = fakeDeps({ frames: 3, exit: { kind: 'exit', exitCode: 1 } }).deps;
+    const failure = await drain(deps).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(EncodeFailure);
   });
 });

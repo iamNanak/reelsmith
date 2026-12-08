@@ -20,7 +20,8 @@ import type { LutGrade } from '../domain/grade-chain.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnings.js';
-import { EncodeFailure, fixedSizeFrames, linkedAbort } from './frame-stream.js';
+import { EncodeFailure, linkedAbort } from './frame-stream.js';
+import type { FrameReading } from '../ports/process-runner.port.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
 import {
@@ -94,6 +95,12 @@ export function frameRateOf(analysis: Analysis): Result<FrameRate, EngineError> 
   );
 }
 
+/**
+ * Frames ffmpeg may run ahead of render. Measured on talking-head-01: 2 left render waiting,
+ * 8 gained nothing over 4. Memory stays under (4 + 2) × 8.3 MB at 1080×1920.
+ */
+const READ_AHEAD_FRAMES = 4;
+
 /** Ending at most one frame early is a rounding edge at the clip's end: repeat the last. */
 const SHORT_FRAME_TOLERANCE = 1;
 
@@ -153,6 +160,16 @@ async function commandFor(
   };
 }
 
+/** After the last frame: how ffmpeg ended. */
+async function checkExit(reading: FrameReading, frameBytes: number): Promise<void> {
+  const exit = await reading.done();
+  if (!exit.ok) throw new EncodeFailure(classifyFfmpegFailure(exit.error));
+  const partial = exit.value.partialBytes;
+  if (partial !== 0) {
+    throw new Error(`stream ended mid-frame (${String(partial)} of ${String(frameBytes)} bytes)`);
+  }
+}
+
 async function* streamFrames(
   deps: ReelDeps,
   req: SourceFramesRequest,
@@ -161,8 +178,11 @@ async function* streamFrames(
   const { args, warnings, reframe } = await commandFor(deps, req, ctx);
   for (const warning of warnings) req.onWarning?.(warning);
   const stop = linkedAbort(req.signal);
-  const running = deps.runner.spawn({ file: deps.ffmpegPath, args }, { signal: stop.signal });
-  const stdout = running.stdout as AsyncIterable<Uint8Array>;
+  const frameBytes = rgbaFrameBytes(ctx.size);
+  const reading = deps.runner.spawnFrames(
+    { file: deps.ffmpegPath, args },
+    { signal: stop.signal, frameBytes, ahead: READ_AHEAD_FRAMES },
+  );
   let count = 0;
   const frame = (data: Uint8Array): RgbaFrame => {
     const crop = frameCrop(reframe, count);
@@ -171,7 +191,7 @@ async function* streamFrames(
   let last: Uint8Array | undefined;
   let drained = false;
   try {
-    for await (const data of fixedSizeFrames(stdout, rgbaFrameBytes(ctx.size))) {
+    for await (const data of reading.frames()) {
       last = data;
       const next = frame(data);
       count += 1;
@@ -183,8 +203,7 @@ async function* streamFrames(
     // must not be aborted here, or its exit reads as ABORTED instead of INPUT_CORRUPT below.
     if (!drained) stop.abort();
   }
-  const exit = await running.done();
-  if (!exit.ok) throw new EncodeFailure(classifyFfmpegFailure(exit.error));
+  await checkExit(reading, frameBytes);
   const missing = ctx.plan.frameCount - count;
   if (missing > SHORT_FRAME_TOLERANCE || last === undefined) {
     throw new EncodeFailure(

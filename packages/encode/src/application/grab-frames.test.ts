@@ -31,6 +31,9 @@ function fakeDeps(reply: Reply, probed: ProbeFacts = facts) {
     spawn: () => {
       throw new Error('not used');
     },
+    spawnFrames: () => {
+      throw new Error('not used');
+    },
   };
   const deps: GrabDeps = {
     runner,

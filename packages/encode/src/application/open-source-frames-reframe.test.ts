@@ -1,5 +1,5 @@
 import { canvasSize, ok, type Analysis, type Timeline } from '@reelsmith/schema';
-import type { ProcessRunner, RunningProcess } from '@reelsmith/platform';
+import type { FrameReading, ProcessRunner } from '@reelsmith/platform';
 import { describe, expect, it } from 'vitest';
 import { rgbaFrameBytes } from '../domain/canvas.js';
 import type { ProbeFacts } from '../domain/probe-facts.js';
@@ -54,16 +54,16 @@ const TRACK_PATH = '/work/a1/face-track.json';
 
 function fakeDeps() {
   const commands: (readonly string[])[] = [];
-  const spawn = (cmd: { args: readonly string[] }) => {
+  const spawnFrames = (cmd: { args: readonly string[] }): FrameReading => {
     commands.push(cmd.args);
-    async function* stdout() {
+    async function* frames() {
       for (let i = 0; i < FRAMES; i += 1) yield await Promise.resolve(new Uint8Array(FRAME_BYTES));
     }
-    const done = () => Promise.resolve(ok({ exitCode: 0, stderrTail: '' }));
-    return { stdin: null, stdout: stdout(), done } as unknown as RunningProcess;
+    const done = () => Promise.resolve(ok({ exitCode: 0, stderrTail: '', partialBytes: 0 }));
+    return { frames, done };
   };
   const deps: ReelDeps = {
-    runner: { spawn } as unknown as ProcessRunner,
+    runner: { spawnFrames } as unknown as ProcessRunner,
     ffmpegPath: 'ffmpeg',
     ffprobePath: 'ffprobe',
     probe: { probe: () => Promise.resolve(ok(source)) },
