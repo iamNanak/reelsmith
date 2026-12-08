@@ -220,6 +220,9 @@ interface FrameSource {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
   frames(): AsyncIterable<RgbaFrame>;
+  // Every frame's reframe crop before streaming (render places captions and cues from it);
+  // undefined or absent for the centre crop. Encode's source implements it.
+  crops?(): Promise<readonly FrameCrop[] | undefined>;
 }
 interface FrameSink {
   write(frame: Uint8Array): Promise<void>; // resolves when accepted (backpressure)

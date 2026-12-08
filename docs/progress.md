@@ -66,9 +66,9 @@ gate rehearsal passes on an M5. What is left is people and assets:
    `trepidation` is 5.5 LU quieter than the rest.
 4. **Golden baselines:** no `golden-expected-v1` release yet, so `golden:sync` 404s; the lead's
    local `tests/golden/expected/` (billboard-fixture and mural, Dec 8) is the reference.
-5. **Small engineering follow-ups:** captions and cues are
-   placed as if the crop were centred when face reframe moves it; plan-time caption band ignores
-   the 16:9 off-face shift.
+5. **Small engineering follow-ups:** none open. Dec 8: captions, cues and speaker boxes follow the
+   reframe crop; `plan_edit` warns `VISUAL_CAPTIONS_MAY_MOVE` off 9:16. Possible next: a render
+   warning when a visual is dropped beside moved captions.
 
 ## Phase 2 board
 
