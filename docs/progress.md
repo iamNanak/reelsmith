@@ -66,7 +66,7 @@ gate rehearsal passes on an M5. What is left is people and assets:
    `trepidation` is 5.5 LU quieter than the rest.
 4. **Golden baselines:** no `golden-expected-v1` release yet, so `golden:sync` 404s; the lead's
    local `tests/golden/expected/` (billboard-fixture and mural, Dec 8) is the reference.
-5. **Small engineering follow-ups:** `plan-diff` doesn't list `reframe`; captions and cues are
+5. **Small engineering follow-ups:** captions and cues are
    placed as if the crop were centred when face reframe moves it; plan-time caption band ignores
    the 16:9 off-face shift.
 

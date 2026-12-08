@@ -18,6 +18,7 @@ export function planDiff(before: EditPlan, after: EditPlan): string[] {
     ...LISTS.map(([name, read]) => listLine(name, read(before), read(after))),
     valueLine('grade', gradeText(before), gradeText(after)),
     valueLine('music', musicText(before), musicText(after)),
+    valueLine('reframe', reframeText(before), reframeText(after)),
   ];
   const changed = lines.filter((line): line is string => line !== undefined);
   return changed.length === 0 ? ['no change'] : changed;
@@ -31,6 +32,11 @@ const LISTS: readonly [string, (plan: EditPlan) => readonly WithId[]][] = [
 
 function musicText(plan: EditPlan): string {
   return plan.audio.music?.trackId ?? 'none';
+}
+
+/** An absent `reframe` means `face` (schema EditPlan.reframe; encode's resolveReframe). */
+function reframeText(plan: EditPlan): string {
+  return plan.reframe ?? 'face (default)';
 }
 
 function listLine(

@@ -104,6 +104,16 @@ describe('planDiff', () => {
       'style profile: none → ali',
     ]);
   });
+
+  it('names reframe changes, reading an absent reframe as the face default', () => {
+    const plan = examplePlan();
+    const center = { ...plan, reframe: 'center' as const };
+    const face = { ...plan, reframe: 'face' as const };
+    expect(planDiff(plan, center)).toEqual(['reframe: face (default) → center']);
+    expect(planDiff(center, plan)).toEqual(['reframe: center → face (default)']);
+    expect(planDiff(center, face)).toEqual(['reframe: center → face']);
+    expect(planDiff(plan, face)).toEqual(['reframe: face (default) → face']);
+  });
 });
 
 describe('visual checks', () => {
