@@ -120,6 +120,23 @@ p95 ≤ 60 ms per frame with at most 4 workers.
    21.0 s → 10.8 s (−48 %; 6 footage, 2,186 band, 0 whole frames); the same clip with camera
    moves and behind, lower-plate, split and full-screen visuals 39.1 s → 31.2 s (−20 %; 6 / 1,377
    / 809, 4 restores). Per-frame MD5s and the golden smoke framemd5 are unchanged.
+   **Platform fallback (added 2026-12-09):** leaving the speaker out of the rows outside the
+   band, like the speaker pass skipping its redraw when nothing is under it, assumes that
+   blending a frame's own pixels over its opaque copy changes no byte. Arm64 Skia builds of
+   @napi-rs/canvas do that (macOS, and linux/arm64 in Docker); the x64 builds round some
+   blends one step off (CI on ubuntu and Windows; linux/amd64 in Docker: 252 of 256 alpha
+   values, at most 1). `createRenderer` therefore probes the blend once per process
+   (`napi-blend-probe.ts`: every value at every alpha, about 15 ms) and turns both speed paths
+   on only where it is exact; elsewhere every frame takes the whole-frame path with the
+   speaker drawn, byte-identical to before the speed steps. No tolerance was added to the
+   byte tests; `napi-blend-probe.test.ts` pins the probe's answer per platform, so arm64
+   losing the property fails a test instead of silently slowing down. The band path keeps
+   one canvas pair per band height (up to four) rather than making a pair at every height
+   change (36 pairs in the 1,800-frame soak, 5 now). Locally this changed neither speed nor
+   RSS measurably: the soak's RSS growth is noise of ±70 MB with bands on or off, and a
+   5,400-frame run levels off by frame 900 either way (no leak found). macOS CI's soak grew
+   +24 to +148 MB before band compositing and +94 and +167 MB after it, so the 150 MB bar is
+   close to CI's noise.
 
 ## Decision (proposed)
 
