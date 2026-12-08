@@ -55,6 +55,25 @@ function drawingCases(create: (size: Size) => Surface) {
     surface.drawMasked(frame([10, 20, 30, 255]));
     expect(pixelAt(surface, 1, 1)).toEqual([10, 20, 30, 255]);
   });
+
+  it('changes no byte drawing a masked frame over its own footage with no view', () => {
+    // Every channel value at every alpha: the speaker pass skips this redraw as a no-op.
+    const size = { width: 256, height: 256 };
+    const data = new Uint8Array(size.width * size.height * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      const [value, alpha] = [(i / 4) % 256, Math.floor(i / 4 / 256)];
+      data.set([value, 255 - value, (value * 7) % 256, alpha], i);
+    }
+    const footage = { ...size, data };
+    const surface = create(size);
+    surface.drawFrame(footage);
+    const before = new Uint8Array(data.length);
+    surface.readInto(before);
+    surface.drawMasked(footage);
+    const after = new Uint8Array(data.length);
+    surface.readInto(after);
+    expect(after).toEqual(before);
+  });
 }
 
 function layerCases(create: (size: Size) => Surface) {

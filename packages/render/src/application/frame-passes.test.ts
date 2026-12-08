@@ -34,10 +34,11 @@ function passes(maskReady: boolean, extra: Partial<PassInput> = {}) {
 }
 
 describe('createPasses', () => {
-  it('has no caption pass when no word is kept', async () => {
+  it('has no caption pass when no word is kept, nor a speaker redraw with nothing under it', async () => {
     const { surface, draw } = passes(true);
     draw.draw(await firstFrame(true), 0);
-    expect(surface.calls).toEqual(['frame', 'masked']);
+    expect(surface.calls).toEqual(['frame']);
+    expect(draw.maskMisses).toBe(0);
   });
 
   it('skips the masked pass when the mask is not ready', async () => {
@@ -110,6 +111,26 @@ describe('createPasses with a camera and visuals', () => {
     ]);
   });
 
+  it('skips the speaker redraw when only visuals over the speaker are drawn', async () => {
+    const rect = {
+      kind: 'rect' as const,
+      x: 0,
+      y: 0,
+      width: 9,
+      height: 9,
+      fill: 'accent' as const,
+    };
+    const visuals = {
+      frames: () => ({ items: [rect] }),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('plate', 'lower-plate')],
+    };
+    const { surface, draw } = passes(true, { visuals });
+    draw.draw(await firstFrame(true), 0);
+    expect(surface.calls).toEqual(['frame', 'layer']);
+  });
+
   it('tells viz where the captions sit, and nothing when there are none', async () => {
     const asked: VisualFrameRequest[] = [];
     const visuals = {
@@ -158,7 +179,8 @@ describe('createPasses with a camera and visuals', () => {
     };
     const { surface, draw } = passes(true, { visuals });
     draw.draw(await firstFrame(true), 0);
-    expect(surface.calls).toEqual(['frame', 'masked', 'layer']);
+    // Moved in front, it is not under the speaker, so the speaker redraw is skipped.
+    expect(surface.calls).toEqual(['frame', 'layer']);
     expect(draw.visualsInFront).toEqual(['behind']);
     expect(asked[0]?.speakerBoxes).toEqual(speakerBoxes);
   });

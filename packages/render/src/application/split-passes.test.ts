@@ -66,13 +66,13 @@ describe('split-screen passes', () => {
     const { surface, draw } = passes();
     const f = await frame();
     draw.draw(f, 29);
-    expect(surface.calls.splice(0)).toEqual(['frame', 'masked']);
+    expect(surface.calls.splice(0)).toEqual(['frame']);
     draw.draw(f, 30);
     expect(surface.calls.splice(0)).toEqual(['clear', 'band']);
     draw.draw(f, 59);
     expect(surface.calls.splice(0)).toEqual(['clear', 'band']);
     draw.draw(f, 60);
-    expect(surface.calls.splice(0)).toEqual(['frame', 'masked']);
+    expect(surface.calls.splice(0)).toEqual(['frame']);
     expect(draw.splitRanges).toEqual([{ startMs: 1000, endMs: 2000 }]);
   });
 
@@ -117,7 +117,7 @@ describe('split-screen passes', () => {
   it('does not split on a canvas that cannot', async () => {
     const { surface, draw } = passes({}, '16:9');
     draw.draw(await frame(1920, 1080), 40);
-    expect(surface.calls).toEqual(['frame', 'masked']);
+    expect(surface.calls).toEqual(['frame']);
     expect(draw.splitRanges).toEqual([]);
   });
 });

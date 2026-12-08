@@ -98,12 +98,13 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
   return (frame: RgbaFrame, index: number) => {
     const atMs = frameStartMs(input.rate, index);
     const split = splitAt(windows, atMs);
+    const marks = { drawnUnderSpeaker: false };
     if (split === undefined || input.splits === undefined) {
-      return { index, atMs, view: input.camera?.viewAt(atMs, frame.crop) };
+      return { index, atMs, view: input.camera?.viewAt(atMs, frame.crop), marks };
     }
     const at = { frame: size, source: input.splits.source };
     const band = splitBand(split, frame.crop === undefined ? at : { ...at, crop: frame.crop });
-    return { index, atMs, view: undefined, split: band };
+    return { index, atMs, view: undefined, split: band, marks };
   };
 }
 

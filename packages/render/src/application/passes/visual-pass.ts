@@ -66,20 +66,27 @@ export class VisualPass implements LayerPass {
     if (ctx.split !== undefined && this.input.behindSpeaker === true) return;
     let splitDrawn = false;
     for (const item of this.input.visuals) {
-      const drawn = this.draw(item, ctx.atMs);
+      const drawn = this.draw(item, ctx);
       if (drawn && item.visual.layout === 'split') splitDrawn = true;
     }
     if (ctx.split !== undefined && !splitDrawn) this.emptySplits += 1;
   }
 
-  /** Paints one visual, now or deferred over the speaker; false when it drew nothing. */
-  private draw(item: ScheduledVisual, atMs: number): boolean {
-    const painted = this.paint(item, atMs);
+  /**
+   * Paints one visual, now or deferred over the speaker; false when it drew nothing. A
+   * behind-speaker visual drawn now marks the frame, so the speaker is drawn over it.
+   */
+  private draw(item: ScheduledVisual, ctx: PassContext): boolean {
+    const painted = this.paint(item, ctx.atMs);
     if (painted?.region === undefined) return false;
-    if (painted.inFront && this.input.behindSpeaker === true) {
+    const behind = this.input.behindSpeaker === true;
+    if (painted.inFront && behind) {
       this.movedInFront.add(item.visual.id);
       this.deferred.push(painted.region);
-    } else this.input.surface.drawLayer(painted.region);
+      return true;
+    }
+    this.input.surface.drawLayer(painted.region);
+    if (behind) ctx.marks.drawnUnderSpeaker = true;
     return true;
   }
 

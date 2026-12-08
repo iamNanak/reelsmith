@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { createFakeSurface } from '../../../test/fakes/fake-surface.js';
+import type { RgbaFrame } from '../../ports/frame.port.js';
+import type { Surface } from '../../ports/surface.port.js';
+import { FootagePass, SpeakerPass } from './footage-passes.js';
+import type { PassContext } from './layer-pass.js';
+
+const SIZE = { width: 8, height: 4 };
+
+/** A soft mask: alpha steps across the frame, so edges are partly transparent. */
+function masked(): RgbaFrame {
+  const data = new Uint8Array(SIZE.width * SIZE.height * 4);
+  for (let i = 0; i < data.length; i += 4) data.set([i % 251, (i * 3) % 256, 77, (i * 9) % 256], i);
+  return { ...SIZE, data };
+}
+
+function opaque(): RgbaFrame {
+  const frame = masked();
+  for (let i = 3; i < frame.data.length; i += 4) frame.data[i] = 255;
+  return frame;
+}
+
+function ctx(extra: Partial<PassContext> = {}): PassContext {
+  return { index: 0, atMs: 0, view: undefined, marks: { drawnUnderSpeaker: false }, ...extra };
+}
+
+function pixels(surface: Surface): Uint8Array {
+  const out = new Uint8Array(SIZE.width * SIZE.height * 4);
+  surface.readInto(out);
+  return out;
+}
+
+function setup(maskReady = true) {
+  const surface = createFakeSurface(SIZE);
+  return { surface, speaker: new SpeakerPass(surface, maskReady) };
+}
+
+describe('SpeakerPass', () => {
+  it('skips the redraw when nothing was drawn under the speaker and there is no camera', () => {
+    const { surface, speaker } = setup();
+    speaker.render(masked(), ctx());
+    expect(surface.calls).toEqual([]);
+    expect(speaker.maskMisses).toBe(0);
+  });
+
+  it('draws over a cue or behind-speaker visual drawn this frame', () => {
+    const { surface, speaker } = setup();
+    speaker.render(masked(), ctx({ marks: { drawnUnderSpeaker: true } }));
+    expect(surface.calls).toEqual(['masked']);
+  });
+
+  it('draws through a camera view even when nothing was drawn under it', () => {
+    const { surface, speaker } = setup();
+    speaker.render(masked(), ctx({ view: { x: 0, y: 0, width: 4, height: 2 } }));
+    expect(surface.calls).toEqual(['masked+camera']);
+  });
+
+  it('still counts a frame with no mask as a miss when it skips', () => {
+    const { surface, speaker } = setup();
+    speaker.render(opaque(), ctx());
+    speaker.render(opaque(), ctx({ marks: { drawnUnderSpeaker: true } }));
+    expect(surface.calls).toEqual([]);
+    expect(speaker.maskMisses).toBe(2);
+  });
+
+  it('leaves the same bytes as drawing it (the skip is a no-op)', () => {
+    const frame = masked();
+    const drawn = createFakeSurface(SIZE);
+    drawn.drawFrame(frame);
+    drawn.drawMasked(frame);
+    const { surface, speaker } = setup();
+    new FootagePass(surface).render(frame, ctx());
+    speaker.render(frame, ctx());
+    expect(pixels(surface)).toEqual(pixels(drawn));
+  });
+});

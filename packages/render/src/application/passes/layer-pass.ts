@@ -2,6 +2,15 @@ import type { Rect } from '../../domain/geometry.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { FrameBand } from '../../ports/surface.port.js';
 
+/** What passes note about the frame while drawing it, read by later passes. */
+interface FrameMarks {
+  /**
+   * Set by a pass that drew between the footage and the speaker (a cue, a behind-speaker
+   * visual). Without it the speaker cut-out would only repaint the footage's own pixels.
+   */
+  drawnUnderSpeaker: boolean;
+}
+
 /** What every pass knows about the output frame being drawn. */
 export interface PassContext {
   /** Output frame index. */
@@ -15,6 +24,8 @@ export interface PassContext {
    * holds still, and the cue and the speaker cut-out are not drawn (the visual half covers them).
    */
   readonly split?: FrameBand;
+  /** Fresh for each frame. */
+  readonly marks: FrameMarks;
 }
 
 /**

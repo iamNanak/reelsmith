@@ -39,7 +39,9 @@ export class CuePass implements LayerPass {
       );
       const cue = group.find((item) => item.schedule === active?.cue);
       const region = active === undefined ? undefined : cue?.animation.paint(active.frame);
-      if (region !== undefined) this.surface.drawLayer(region);
+      if (region === undefined) continue;
+      this.surface.drawLayer(region);
+      ctx.marks.drawnUnderSpeaker = true;
     }
   }
 }
