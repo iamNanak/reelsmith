@@ -47,6 +47,9 @@ nextFreeName(base: string, existing: ReadonlySet<string>): string // "take1.mp4"
 createNodeProcessRunner(): ProcessRunner
 createNodeWorkFs(): WorkFs
 findBinary(name: string, env?: NodeJS.ProcessEnv): Promise<string | undefined> // PATH + /opt/homebrew/bin
+stillColour(colour: StreamColour): StillColour // JPEG-still colour: explicit matrix + range, HDR approximated
+inputMatrix({ matrix?, height }): ColourMatrix // untagged: under 720 px tall → BT.601, else BT.709
+toBt709Steps(matrix, deep): ColourStep[]; STILL_SCALE_FLAGS
 ```
 
 Rules: `Command.env` REPLACES the child's whole environment (Node behaviour); to add one variable
@@ -124,6 +127,8 @@ createEncode(deps: { runner: ProcessRunner; ffmpegPath: string; ffprobePath: str
   encodeSourceReel(req): Promise<Result<SourceReelResult, EngineError>>; // no render pass (fallback)
   grabFrames(req: { path; atMs: readonly number[] /* ≤ 8, clamped, de-duplicated */; maxSize; signal? })
     : Promise<Result<GrabbedFrame[] /* { atMs, jpeg } */, EngineError>>; // ≤ 400 KB each, never upscaled
+  makeShareCopy(req: { reelPath; sharePath; onProgress?; signal? })
+    : Promise<Result<ShareCopyResult, EngineError>>; // under 28 MB, only for a bigger reel
 }
 ```
 
@@ -133,6 +138,19 @@ frame: `MASK_SHORT`, `MASK_NOT_FOUND`, `MASK_UNREADABLE` (render goes on without
 8), `GRAB_TIME_INVALID`, `GRAB_SIZE_INVALID` (maxSize 16–4096), `GRAB_TOO_LARGE`, `CLIP_NOT_FOUND`,
 `CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `ABORTED`. `createNodeOutputFs(work?)` wraps platform's WorkFs
 (platform has no `rename` yet).
+
+Stills (`grabFrames`, and analyze's own stills) take the clip's colour matrix and range from its
+tags through platform's `stillColour`, never ffmpeg's `auto`, so `look` shows the colours of the
+reel (Mirage Step 1, [0010](0010-mirage-ideas.md)).
+
+`makeShareCopy` (Mirage Step 4): a reel of 28,000,000 bytes or less answers `not-needed`. A bigger
+one gets `<sharePath>.part`: the video re-encoded with the machine's encoder at the bitrate that fits
+27.5 MB, the audio copied as mixed, checked like a reel and renamed. One retry at a lower bitrate if
+the encoder overshoots. `skipped` carries a warning: `SHARE_COPY_TOO_LONG` (under 300 kbit/s,
+about 7 minutes), `SHARE_COPY_TOO_BIG` or `SHARE_COPY_FAILED`. Only a cancel is an error
+(`ABORTED`). The file size comes from ffprobe (`ProbeFacts.sizeBytes`). mcp names the copy
+`<reel> share.mp4` and reports `ReelOutput.shareOutputPath`: the reel itself when it is small
+enough, absent when no copy was made.
 
 The caller picks a free output name (`nextFreeName`); encode never overwrites.
 
