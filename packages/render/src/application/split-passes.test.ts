@@ -55,6 +55,7 @@ function passes(extra: Partial<PassInput> = {}, canvas: Canvas = '9:16') {
     captions: { pages: [], layouts: [] },
     look: captionLookFor(frameLayout(size, canvasSize('9:16'))),
     maskReady: true,
+    skipSpeakerOverOwnFootage: true,
     splits,
     ...extra,
   });

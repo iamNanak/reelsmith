@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../ports/surface.port.js';
+import { napiCompositing } from './napi-blend-probe.js';
 import { createNapiSurface, type CompositeKind } from './napi-surface.adapter.js';
 
 /**
- * Equivalence fuzz: the same drawing goes to a surface with bands on and one with bands off
- * (today's whole-frame path, same napi build), and every read must match byte for byte.
+ * Equivalence fuzz: the same drawing goes to a surface as the composition root configures it
+ * for this build and one with bands off (the whole-frame path, same napi build), and every
+ * read must match byte for byte. Bands are on where the probe finds the self-blend exact
+ * (arm64, pinned in napi-blend-probe.test); elsewhere every read must take the whole-frame path.
  */
+const { bands } = napiCompositing();
 
 type Random = () => number;
 
@@ -161,7 +165,7 @@ function runScenario(seed: number, size: Size, kinds: CompositeKind[]): void {
   const next = random(seed);
   const pair: Pair = {
     size,
-    bands: createNapiSurface(size, { onComposite: (kind) => kinds.push(kind) }),
+    bands: createNapiSurface(size, { bands, onComposite: (kind) => kinds.push(kind) }),
     whole: createNapiSurface(size, { bands: false }),
   };
   const run: Run = { next, pair, kept: [] };
@@ -192,15 +196,15 @@ describe('napi surface: band compositing equals the whole-frame path', () => {
     for (let seed = 1; seed <= 200; seed += 1) {
       runScenario(seed, SIZES[seed % SIZES.length] ?? { width: 16, height: 8 }, kinds);
     }
-    // No vacuous pass: every path ran.
-    for (const kind of ['footage', 'band', 'full', 'restore'] as const) {
-      expect(kinds).toContain(kind);
-    }
+    // No vacuous pass: every path ran, or only the whole-frame one where bands are off.
+    const ran = bands ? ['footage', 'band', 'full', 'restore'] : ['full'];
+    expect(new Set(kinds)).toEqual(new Set(ran));
   }, 60_000);
 
   it('matches byte for byte at 1080×1920', () => {
     const kinds: CompositeKind[] = [];
     for (const seed of [7, 99]) runScenario(seed, { width: 1080, height: 1920 }, kinds);
-    expect(kinds).toContain('band');
+    if (bands) expect(kinds).toContain('band');
+    else expect(new Set(kinds)).toEqual(new Set(['full']));
   }, 60_000);
 });

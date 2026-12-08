@@ -5,6 +5,7 @@ import { createCanvasKitPainter } from './adapters/canvaskit-painter.adapter.js'
 import { createFsFaceTrackSource } from './adapters/fs-face-track-source.adapter.js';
 import { createFsFontProvider } from './adapters/fs-font-provider.adapter.js';
 import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
+import { napiCompositing } from './adapters/napi-blend-probe.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
 import { createStyleCaptionBand, type StyleCaptionBand } from './application/style-caption-band.js';
@@ -49,13 +50,16 @@ export function createRenderer(deps: RendererDeps): Renderer {
     styles,
     validator: createAjvSlotValidator(),
   });
+  // Band compositing and the speaker skip only where this Skia build blends a frame over
+  // itself exactly (arm64); elsewhere whole frames, as before the speed steps (0006 point 7).
+  const compositing = napiCompositing();
   const render = createRenderJob({
     styles,
     validateStyleSlots,
     fonts: createFsFontProvider(deps),
     createPainter: createCanvasKitPainter,
-    // Band compositing (0006 point 7); `bands: false` is the switch back to whole frames.
-    createSurface: (size) => createNapiSurface(size, { bands: true }),
+    createSurface: (size) => createNapiSurface(size, { bands: compositing.bands }),
+    skipSpeakerOverOwnFootage: compositing.skipSpeakerOverOwnFootage,
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: createFsFaceTrackSource(),
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),

@@ -28,6 +28,7 @@ function passes(maskReady: boolean, extra: Partial<PassInput> = {}) {
     captions: { pages: [], layouts: [] },
     look: captionLookFor(frameLayout(canvasSize('9:16'), canvasSize('9:16'))),
     maskReady,
+    skipSpeakerOverOwnFootage: true,
     ...extra,
   });
   return { surface, draw };

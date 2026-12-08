@@ -41,6 +41,8 @@ export interface PassInput {
   readonly look: CaptionLook;
   /** False skips the masked speaker pass for the whole render. */
   readonly maskReady: boolean;
+  /** The composition root's choice for this build (SpeakerPassOptions.skipOverOwnFootage). */
+  readonly skipSpeakerOverOwnFootage: boolean;
   /** Moves the footage and the speaker cut-out; absent keeps the frame still. */
   readonly camera?: CameraRig;
   /** Data visuals; absent draws none. */
@@ -133,7 +135,10 @@ function passList(
 }
 
 export function createPasses(input: PassInput): FramePasses {
-  const speaker = new SpeakerPass(input.surface, input.maskReady);
+  const speaker = new SpeakerPass(input.surface, {
+    maskReady: input.maskReady,
+    skipOverOwnFootage: input.skipSpeakerOverOwnFootage,
+  });
   const captionBox = captionBoxFor(input.captions.layouts, input.look);
   const visuals = visualPasses(input, captionBox);
   const size = { width: input.surface.width, height: input.surface.height };

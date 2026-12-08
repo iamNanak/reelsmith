@@ -54,6 +54,8 @@ export interface RenderDeps extends SceneDeps {
   readonly fonts: FontProvider;
   readonly createPainter: (options: PainterOptions) => Promise<LayerPainter & DisplayListPainter>;
   readonly createSurface: (size: Size) => Surface;
+  /** Skip the speaker over its own footage; only where the surface blends that exactly. */
+  readonly skipSpeakerOverOwnFootage: boolean;
   readonly now: () => number;
 }
 
@@ -195,6 +197,7 @@ async function draw(
       cues: cues.value.cues,
       captions: { pages: captions.pages, layouts: captions.layouts },
       maskReady: prepared.maskReady,
+      skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
       ...sceneInput(req, scene),
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };

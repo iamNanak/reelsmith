@@ -23,9 +23,9 @@ function ctx(extra: Partial<PassContext> = {}): PassContext {
   return { index: 0, atMs: 0, view: undefined, marks: { drawnUnderSpeaker: false }, ...extra };
 }
 
-function setup(maskReady = true) {
+function setup(maskReady = true, skipOverOwnFootage = true) {
   const surface = createFakeSurface(SIZE);
-  return { surface, speaker: new SpeakerPass(surface, maskReady) };
+  return { surface, speaker: new SpeakerPass(surface, { maskReady, skipOverOwnFootage }) };
 }
 
 describe('SpeakerPass', () => {
@@ -34,6 +34,12 @@ describe('SpeakerPass', () => {
     speaker.render(masked(), ctx());
     expect(surface.calls).toEqual([]);
     expect(speaker.maskMisses).toBe(0);
+  });
+
+  it('draws over its own footage where the build blends inexactly (skip off)', () => {
+    const { surface, speaker } = setup(true, false);
+    speaker.render(masked(), ctx());
+    expect(surface.calls).toEqual(['masked']);
   });
 
   it('draws over a cue or behind-speaker visual drawn this frame', () => {

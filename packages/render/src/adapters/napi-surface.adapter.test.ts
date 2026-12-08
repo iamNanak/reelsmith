@@ -4,12 +4,18 @@ import type { RgbaFrame } from '../ports/frame.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import { surfaceContract } from '../../test/contract/surface.contract.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
+import { napiSelfBlendIsExact } from './napi-blend-probe.js';
 import { createFullPath, createLayerCache } from './napi-full-path.js';
 import { createNapiSurface, type CompositeKind } from './napi-surface.adapter.js';
 
 surfaceContract('fake', createFakeSurface);
-surfaceContract('@napi-rs/canvas', createNapiSurface);
-surfaceContract('@napi-rs/canvas, bands off', (size) => createNapiSurface(size, { bands: false }));
+// Where the probe finds the self-blend inexact (x64), the identity case does not run and the
+// composition root keeps the speaker skip and bands off; the probe test pins which builds.
+const exactSelfBlend = napiSelfBlendIsExact();
+surfaceContract('@napi-rs/canvas', createNapiSurface, { exactSelfBlend });
+surfaceContract('@napi-rs/canvas, bands off', (size) => createNapiSurface(size, { bands: false }), {
+  exactSelfBlend,
+});
 
 /** Big enough that a camera draw shows the canvas's earlier content in a few bytes. */
 const SIZE: Size = { width: 108, height: 192 };

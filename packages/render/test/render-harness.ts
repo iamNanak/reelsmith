@@ -48,6 +48,8 @@ export function fakeHarness(overrides: Partial<RenderDeps> = {}, stylesDir = STY
       surfaces.push(surface);
       return surface;
     },
+    // The fake surface blends exactly, as arm64 Skia does.
+    skipSpeakerOverOwnFootage: true,
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: NO_FACE_TRACKS,
     now: () => (clock += 300),

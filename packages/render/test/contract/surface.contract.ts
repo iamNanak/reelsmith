@@ -31,7 +31,16 @@ function expectNear(actual: number[], expected: number[]): void {
   });
 }
 
-function drawingCases(create: (size: Size) => Surface) {
+interface ContractOptions {
+  /**
+   * The surface blends a frame's own pixels over its opaque copy without changing a byte
+   * (default true). Only builds that do may use the speed paths that rely on it; the napi
+   * adapter passes its probe's answer, which napi-blend-probe.test pins per platform.
+   */
+  readonly exactSelfBlend?: boolean;
+}
+
+function drawingCases(create: (size: Size) => Surface, options: ContractOptions) {
   it('clears to opaque black', () => {
     const surface = create(SIZE);
     surface.clear();
@@ -55,21 +64,25 @@ function drawingCases(create: (size: Size) => Surface) {
     expect(pixelAt(surface, 1, 1)).toEqual([10, 20, 30, 255]);
   });
 
-  it('changes no byte drawing a masked frame over its own footage with no view', () => {
-    // Every channel value at every alpha: the speaker pass skips this redraw as a no-op.
-    const size = { width: 256, height: 256 };
-    const data = new Uint8Array(size.width * size.height * 4);
-    for (let i = 0; i < data.length; i += 4) {
-      const [value, alpha] = [(i / 4) % 256, Math.floor(i / 4 / 256)];
-      data.set([value, 255 - value, (value * 7) % 256, alpha], i);
-    }
-    const footage = { ...size, data };
-    const surface = create(size);
-    surface.drawFrame(footage);
-    const before = surface.read();
-    surface.drawMasked(footage);
-    expect(surface.read()).toEqual(before);
-  });
+  const exact = options.exactSelfBlend ?? true;
+  it.runIf(exact)(
+    'changes no byte drawing a masked frame over its own footage with no view',
+    () => {
+      // Every channel value at every alpha: the speaker pass may skip this redraw as a no-op.
+      const size = { width: 256, height: 256 };
+      const data = new Uint8Array(size.width * size.height * 4);
+      for (let i = 0; i < data.length; i += 4) {
+        const [value, alpha] = [(i / 4) % 256, Math.floor(i / 4 / 256)];
+        data.set([value, 255 - value, (value * 7) % 256, alpha], i);
+      }
+      const footage = { ...size, data };
+      const surface = create(size);
+      surface.drawFrame(footage);
+      const before = surface.read();
+      surface.drawMasked(footage);
+      expect(surface.read()).toEqual(before);
+    },
+  );
 }
 
 /** Every byte varies, alpha included, at an odd size, so a skipped or shifted row shows. */
@@ -252,9 +265,13 @@ function bandCases(create: (size: Size) => Surface) {
   });
 }
 
-export function surfaceContract(name: string, create: (size: Size) => Surface) {
+export function surfaceContract(
+  name: string,
+  create: (size: Size) => Surface,
+  options: ContractOptions = {},
+) {
   describe(`Surface contract: ${name}`, () => {
-    drawingCases(create);
+    drawingCases(create, options);
     layerCases(create);
     cameraCases(create);
     bandCases(create);
