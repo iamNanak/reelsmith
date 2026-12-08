@@ -24,8 +24,6 @@ Before starting a task, check `.claude/skills/` and the Superpowers skills, and 
 - Rebase on `origin/main` at least daily. A red `main` is fixed before anything else merges.
 - Phase 2 contracts (schema additions, package handoffs, wiring order) are in
   `docs/decisions/0007-phase-2-contracts.md`.
-- Phase 2 agents do not edit `packages/mcp/src/container.ts`, add or change MCP tools, or touch
-  `tests/golden` until the lead says so (after W5 and P2-7).
 
 ## Decisions from the brief
 
