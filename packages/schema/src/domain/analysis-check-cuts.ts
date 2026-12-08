@@ -5,7 +5,7 @@ import { formatPath, type PlanIssue } from './issues.js';
 import type { TimeRange } from './time.js';
 
 /** Cut edges closer than this to a kept word risk clipping its first or last sound. */
-export const MIN_EDGE_GAP_MS = 120;
+const MIN_EDGE_GAP_MS = 120;
 
 export interface CutsAgainstWordsInput {
   readonly cuts: readonly Cut[];

@@ -3,7 +3,7 @@ import { mergeCutRanges } from './cut-spans.js';
 import { formatPath, type PlanIssue } from './issues.js';
 
 /** The shortest output worth rendering. */
-export const MIN_OUTPUT_MS = 1000;
+const MIN_OUTPUT_MS = 1000;
 
 export interface CutRangesInput {
   readonly cuts: readonly Cut[];
