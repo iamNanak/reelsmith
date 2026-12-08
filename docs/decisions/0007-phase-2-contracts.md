@@ -54,6 +54,17 @@ reading pace). It lands with P2-8.
   jump. One accent at a time; an accent inside a punch-in or zoom multiplies its scale and uses
   that move's aim; the product stops at 2. Checks: `CAMERA_SCALE_RANGE`, `CAMERA_ACCENT_RANGE`
   (errors), `CAMERA_ACCENT_CUT`, `CAMERA_ACCENTS_CLOSE`, `CAMERA_ACCENTS_MANY` (warnings).
+- **Split screen** (Mirage Step 6). A visual with `layout: 'split'` shows in the top half and the
+  speaker's footage in the bottom half, only while its words are spoken (schema
+  `splitActiveRange`: hard cut in and out, ended early by the next visual). Schema `splitRow`
+  gives the row both halves meet at: half the height on 9:16 and 1:1; none on other canvases or
+  when the captions start in the top half, and then the visual is full-screen (viz `layoutOn`,
+  render `SPLIT_CANVAS_FALLBACK`). viz draws an opaque top panel and a `SPLIT_SEAM_PX` accent seam
+  and lays the template out in the panel. Render clears the surface and copies an unscaled band of
+  footage rows with `Surface.drawFrameBand(frame, { srcY, destY, height })` (fully opaque, exact
+  bytes, the rest of the surface untouched), aimed so the median face sits 40% down the band.
+  During a split the speaker cut-out, behind-speaker visuals and Lottie cues are not drawn
+  (`CUE_IN_SPLIT`); captions stay on top.
 - **Canvases.** One template adapts by placing its safe box inside `canvasSize`; the 9:16 safe zones
   scale with the frame. Render and encode drop their hard-coded 1080×1920 constants.
 - **Encode.** Grades go through `FilterGraphBuilder` (`lut3d`, blended by `strength`); SFX join

@@ -11,7 +11,7 @@ Ops and their fields:
 - cuts: add_cut { cut: { id, range: { startMs, endMs } (source ms), reason: "dead-air" | "filler" | "retake" | "manual" } }, remove_cut { id }, retime_cut { id, range }
 - captions: set_captions_enabled { enabled }, set_caption_emphasis { word, emphasized }, set_caption_override { word, text }, clear_caption_override { word }, set_caption_replace { from, to } (a dictionary fix applied everywhere the words are spoken, e.g. a misheard name: from "Wicked Club" to "Wiki Club"; also fixes featured text), clear_caption_replace { from }
 - style: swap_style { id, slots? }, set_style_slot { slot, value }, clear_style_slot { slot }
-- visuals: add_visual { visual }, remove_visual { id }, update_visual { id, changes }
+- visuals: add_visual { visual }, remove_visual { id }, update_visual { id, changes } (layout "split": visual in the top half, speaker below, hard cuts on its words; 9:16 and 1:1 only, else full-screen; one hook number for 2–5 s)
 - camera: add_camera_move { move: { id, range, kind?, target?, scale? } } (kind "punch-in", "zoom", or the accents "punch" and "hit" on a stressed word), remove_camera_move { id }
 - audio: set_music { music }, clear_music, add_sfx { sfx: { id, trackId, atMs, gainDb? } }, remove_sfx { id }
 - look: set_grade { grade: { lutId, strength?, ranges? } } (ranges are kept unless given; [] removes them), clear_grade, set_canvases { canvases }

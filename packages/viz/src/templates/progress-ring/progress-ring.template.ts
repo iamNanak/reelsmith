@@ -119,7 +119,7 @@ export const progressRingTemplate = defineTemplate({
   id: 'progress-ring',
   summary:
     'A ring filling to a share of a whole, percentage in the middle. Data: value, max?, label',
-  layouts: ['full-screen', 'lower-plate', 'behind-speaker'],
+  layouts: ['full-screen', 'lower-plate', 'behind-speaker', 'split'],
   slots: ProgressRingSlots,
   example: { value: 68, label: 'of viewers leave in 3 seconds' },
   frame,

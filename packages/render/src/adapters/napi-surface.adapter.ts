@@ -1,7 +1,7 @@
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import type { RgbaRegion, Surface } from '../ports/surface.port.js';
+import type { FrameBand, RgbaRegion, Surface } from '../ports/surface.port.js';
 
 /**
  * The compositor, on @napi-rs/canvas (native Skia). It blends fast where CanvasKit is slow
@@ -31,6 +31,14 @@ function checkFrame(frame: RgbaFrame, size: Size): void {
     throw new Error(
       `frame is ${String(frame.width)}×${String(frame.height)} (${String(frame.data.length)} bytes), expected ${String(size.width)}×${String(size.height)}`,
     );
+  }
+}
+
+function checkBand(band: FrameBand, size: Size): void {
+  const { srcY, destY, height } = band;
+  const fits = (y: number) => Number.isInteger(y) && y >= 0 && y + height <= size.height;
+  if (!fits(srcY) || !fits(destY) || !Number.isInteger(height) || height <= 0) {
+    throw new Error(`frame band ${JSON.stringify(band)} does not fit the surface`);
   }
 }
 
@@ -107,6 +115,12 @@ function drawFootage(target: Footage, frame: RgbaFrame, view: Rect | undefined):
   drawThrough(target.ctx, target.scratch, view);
 }
 
+/** The dirty-rect form of putImageData copies only the band's rows, exact bytes. */
+function drawBand(target: Footage, frame: RgbaFrame, band: FrameBand): void {
+  const image = opaqueCopy(frame, target.opaque);
+  target.ctx.putImageData(image, 0, band.destY - band.srcY, 0, band.srcY, frame.width, band.height);
+}
+
 export function createNapiSurface(size: Size): Surface {
   const canvas = createCanvas(size.width, size.height);
   const ctx = canvas.getContext('2d');
@@ -131,6 +145,11 @@ export function createNapiSurface(size: Size): Surface {
     drawMasked(frame, view) {
       checkFrame(frame, size);
       drawMaskedWith(ctx, speaker, { frame, view });
+    },
+    drawFrameBand(frame, band) {
+      checkFrame(frame, size);
+      checkBand(band, size);
+      drawBand(footage, frame, band);
     },
     drawLayer(layer) {
       checkRegion(layer, size);

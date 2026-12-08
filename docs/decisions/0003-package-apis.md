@@ -297,6 +297,25 @@ SkSL effects (`EFFECT_UNKNOWN`, `EFFECT_INVALID`) are registries. New visual cod
 (`CAPTION_WORD_SPLIT` and `CAPTION_RTL_UNSUPPORTED` come from the Phase 1 caption work, `9c24d37`
 and `f25d6e6`.)
 
+### Split screen (Mirage Step 6)
+
+```ts
+// schema
+splitRow(size: CanvasSize, captionTop?: number): number | undefined  // 960 on 9:16, 540 on 1:1; else undefined
+splitActiveRange(window: TimeRange, exitByMs?: number): TimeRange    // exactly the words, cut by the next visual
+SPLIT_SEAM_PX = 4
+// render Surface port
+interface FrameBand { srcY: number; destY: number; height: number }
+drawFrameBand(frame: RgbaFrame, band: FrameBand): void  // footage rows, opaque, unscaled; throws if the band does not fit
+```
+
+A visual with `layout: 'split'` takes the top half; the footage pass clears the surface and copies
+a band of rows into the bottom half, aimed at the median face (40% down the band). The speaker,
+behind-speaker visual and cue passes skip split frames. Report warnings: `SPLIT_CANVAS_FALLBACK`
+(no split on this canvas, shown full-screen), `SPLIT_PANEL_EMPTY` (a split frame with nothing in the
+top half), `CUE_IN_SPLIT` (a cue hidden by the split; `cueEvents` leave those frames out) and
+`FACE_TRACK_MISSING` (the band aims at the centre).
+
 ### Phase 2: font library (P2-9, `c0805c0`)
 
 ```ts

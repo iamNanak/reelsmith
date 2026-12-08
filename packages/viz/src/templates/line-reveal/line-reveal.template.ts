@@ -108,7 +108,7 @@ export const lineRevealTemplate = defineTemplate({
   id: 'line-reveal',
   summary:
     'A trend drawn left to right, end value highlighted. Data: title?, unit?, points[{x, y}]',
-  layouts: ['full-screen', 'behind-speaker'],
+  layouts: ['full-screen', 'behind-speaker', 'split'],
   slots: LineRevealSlots,
   example: {
     title: 'Subscribers',

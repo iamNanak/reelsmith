@@ -23,6 +23,7 @@ import { anchorCues } from './cue-anchors.js';
 import type { PassVisuals } from './frame-passes.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
+import { setUpSplits, type SplitCandidate } from './split-setup.js';
 import { setUpVisuals } from './visual-setup.js';
 
 /**
@@ -35,6 +36,8 @@ export interface RenderScene {
   readonly look: CaptionLook;
   readonly camera: CameraRig;
   readonly visuals: PassVisuals | undefined;
+  /** Split visuals' times and aims; the row is set once the captions are laid out. */
+  readonly splits: readonly SplitCandidate[];
   /** Cue key → vertical move in frame pixels for slots placed from the head (cue-anchors.ts). */
   readonly cueShifts: ReadonlyMap<string, number>;
   readonly issues: readonly PlanIssue[];
@@ -91,26 +94,39 @@ async function captionFace(
   return faceSpan(boxes, { source: { width, height }, frame });
 }
 
+interface SceneVisuals {
+  readonly visuals: PassVisuals | undefined;
+  readonly splits: readonly SplitCandidate[];
+  readonly issues: PlanIssue[];
+}
+
 /** The data visuals scheduled and placed clear of the speaker; undefined draws none. */
 async function sceneVisuals(
   deps: SceneDeps,
   req: SceneRequest,
   context: { prepared: PreparedRender; size: Size },
-): Promise<{ visuals: PassVisuals | undefined; issues: PlanIssue[] }> {
+): Promise<SceneVisuals> {
   const { size } = context;
   const scheduled = setUpVisuals(req.plan, context.prepared.timeline, deps.visualFrames);
+  const track = {
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  };
   const speakers = await placeSpeakers({
     visuals: scheduled.visuals,
     analysis: req.analysis,
     frame: size,
-    faceTracks: deps.faceTracks,
-    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+    ...track,
   });
-  const issues = [...scheduled.issues, ...speakers.issues];
+  const split = await setUpSplits({ visuals: speakers.visuals, frame: size, ...track });
+  const issues = [...scheduled.issues, ...speakers.issues, ...split.issues];
   const frames = deps.visualFrames;
-  if (frames === undefined || speakers.visuals.length === 0) return { visuals: undefined, issues };
+  if (frames === undefined || speakers.visuals.length === 0) {
+    return { visuals: undefined, splits: [], issues };
+  }
   const images = deps.images ?? NO_IMAGES;
-  return { visuals: { frames, images, size, scheduled: speakers.visuals }, issues };
+  const visuals = { frames, images, size, scheduled: speakers.visuals };
+  return { visuals, splits: split.splits, issues };
 }
 
 /** Moves the cues of slots placed from the head (cue-anchors.ts). */
@@ -158,6 +174,7 @@ export async function setUpScene(
     look,
     camera: camera.rig,
     visuals: visuals.visuals,
+    splits: visuals.splits,
     cueShifts: anchors.shifts,
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues],
   };

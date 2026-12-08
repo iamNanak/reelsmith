@@ -1,7 +1,7 @@
 import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmith/schema';
 import type { DisplayItem } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
-import { boxContains, visualArea, type Box } from '../domain/safe-area.js';
+import { allowedArea, boxContains, layoutOn, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate, VizIssue } from '../domain/template.js';
 import { DEFAULT_VIZ_FONTS } from '../domain/theme.js';
 import { findTemplate, listTemplates } from './templates.js';
@@ -42,9 +42,9 @@ function layoutIssue(visual: VizSpec, template: VisualTemplate): VizIssue[] {
   ];
 }
 
-function safeAreaIssues(items: readonly DisplayItem[], frame: Frame): VizIssue[] {
+function safeAreaIssues(items: readonly DisplayItem[], frame: Frame & Layout): VizIssue[] {
   const { size } = frame;
-  const area = visualArea(size, frame.captionBox);
+  const area = allowedArea(frame.layout, size, frame.captionBox);
   const outside = items.some((item) => {
     const box = itemBox(item);
     return box !== undefined && !boxContains(area, box);
@@ -59,6 +59,10 @@ function safeAreaIssues(items: readonly DisplayItem[], frame: Frame): VizIssue[]
       hint: 'Use shorter text or fewer items, or the full-screen layout.',
     },
   ];
+}
+
+interface Layout {
+  readonly layout: VizSpec['layout'];
 }
 
 /** The frame a visual is checked on. */
@@ -79,7 +83,7 @@ function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Fra
     report,
   });
   const items = template.frame(visual.data, ctx);
-  return [...issues.values(), ...safeAreaIssues(items, frame)];
+  return [...issues.values(), ...safeAreaIssues(items, { ...frame, layout: visual.layout })];
 }
 
 /**
@@ -95,5 +99,7 @@ export function validateVisual(visual: VizSpec, options: ValidateVisualOptions =
   const size = options.size ?? canvasSize('9:16');
   const frame =
     options.captionBox === undefined ? { size } : { size, captionBox: options.captionBox };
-  return [...issues, ...readabilityIssues(visual, template, frame)];
+  // A split is checked as the layout really drawn (full-screen on 16:9 or under top captions).
+  const drawn = { ...visual, layout: layoutOn(visual.layout, size, options.captionBox) };
+  return [...issues, ...readabilityIssues(drawn, template, frame)];
 }

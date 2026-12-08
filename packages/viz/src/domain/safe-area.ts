@@ -1,4 +1,4 @@
-import type { CanvasSize, VizSpec } from '@reelsmith/schema';
+import { splitRow, type CanvasSize, type VizSpec } from '@reelsmith/schema';
 
 export type VizLayout = VizSpec['layout'];
 
@@ -115,8 +115,37 @@ export function plateBox(layout: VizLayout, size: CanvasSize, captionBox?: Box):
   return { x: area.x, y: area.y + area.height - height, width: area.width, height };
 }
 
+/**
+ * The layout a visual really uses on this frame: a split falls back to full-screen where the
+ * canvas cannot split (16:9, 4:5, 4:3) or the captions sit in the top half.
+ */
+export function layoutOn(layout: VizLayout, size: CanvasSize, captionBox?: Box): VizLayout {
+  if (layout !== 'split') return layout;
+  return splitRow(size, captionBox?.y) === undefined ? 'full-screen' : layout;
+}
+
+/**
+ * The part of the top (visual) half of a split a template may use: the safe margins, ending
+ * half a text line above the split row. Undefined when the canvas does not split.
+ */
+function splitPanelArea(size: CanvasSize): Box | undefined {
+  const row = splitRow(size);
+  if (row === undefined) return undefined;
+  const safe = safeBox(size);
+  const bottom = row - Math.round(minTextPx(size) * 0.5);
+  return { ...safe, height: Math.max(0, bottom - safe.y) };
+}
+
+/** Where a visual's content may land at all: the split panel, else the visual area. */
+export function allowedArea(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box {
+  const panel = layout === 'split' ? splitPanelArea(size) : undefined;
+  return panel ?? visualArea(size, captionBox);
+}
+
 /** The box a template lays its content out in, for a placement mode. */
 export function contentBox(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box {
+  const panel = layout === 'split' ? splitPanelArea(size) : undefined;
+  if (panel !== undefined) return panel;
   const area = visualArea(size, captionBox);
   const plate = plateBox(layout, size, captionBox);
   if (plate !== undefined) return insetBox(plate, Math.round(minTextPx(size) * 0.6));

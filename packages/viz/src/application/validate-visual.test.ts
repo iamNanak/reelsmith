@@ -21,7 +21,7 @@ describe('validateVisual', () => {
       expect.objectContaining({
         code: 'LAYOUT_NOT_SUPPORTED',
         path: 'layout',
-        hint: 'Use layout "full-screen" or "behind-speaker".',
+        hint: 'Use layout "full-screen" or "behind-speaker" or "split".',
       }),
     ]);
   });

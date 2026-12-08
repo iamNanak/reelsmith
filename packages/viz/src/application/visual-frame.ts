@@ -1,8 +1,8 @@
-import type { VizSpec } from '@reelsmith/schema';
+import { SPLIT_SEAM_PX, splitRow, type VizSpec } from '@reelsmith/schema';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
 import { motionAt } from '../domain/motion.js';
-import { boxesOverlap, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
+import { boxesOverlap, layoutOn, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate } from '../domain/template.js';
 import { frameContext, type VisualFrameRequest } from './frame-context.js';
 import { speakerPlacement } from './speaker-placement.js';
@@ -12,9 +12,21 @@ export type { VisualFrameRequest } from './frame-context.js';
 
 const EMPTY: DisplayList = { items: [] };
 
+/** The opaque top half of a split, and the seam line where it meets the speaker. */
+function splitBackdrop(request: VisualFrameRequest): DisplayItem[] {
+  const { width } = request.size;
+  const row = splitRow(request.size) ?? 0;
+  const seamY = row - SPLIT_SEAM_PX / 2;
+  return [
+    { kind: 'rect', x: 0, y: 0, width, height: row, fill: 'background' },
+    { kind: 'rect', x: 0, y: seamY, width, height: SPLIT_SEAM_PX, fill: 'accent' },
+  ];
+}
+
 function backdrop(request: VisualFrameRequest): DisplayItem[] {
   const { size, captionBox } = request;
   const { layout } = request.visual;
+  if (layout === 'split') return splitBackdrop(request);
   if (layout === 'full-screen') {
     return [
       { kind: 'rect', x: 0, y: 0, width: size.width, height: size.height, fill: 'background' },
@@ -32,6 +44,14 @@ function usableTemplate(visual: VizSpec): VisualTemplate | undefined {
   return template?.layouts.includes(visual.layout) === true ? template : undefined;
 }
 
+/** The request with the layout this canvas really uses (a split shows full-screen on 16:9, or under top captions). */
+function onCanvas(request: VisualFrameRequest): VisualFrameRequest {
+  const layout = layoutOn(request.visual.layout, request.size, request.captionBox);
+  return layout === request.visual.layout
+    ? request
+    : { ...request, visual: { ...request.visual, layout } };
+}
+
 /** True when a template item reaches into the captions (it did not fit beside them). */
 function reachesCaptions(items: readonly DisplayItem[], captionBox: Box | undefined): boolean {
   if (captionBox === undefined) return false;
@@ -46,16 +66,22 @@ function reachesCaptions(items: readonly DisplayItem[], captionBox: Box | undefi
  * template, an unsupported layout, data that fails the slot schema, a time outside the
  * visual's active range, or content too big to fit beside the captions all give an empty list.
  * Use validateVisual to see why. A behind-speaker visual is placed clear of `speakerBoxes`.
+ * A split visual fills the top half with hard cuts on its words; on a canvas that cannot
+ * split it is drawn as full-screen.
  */
-export function visualFrame(request: VisualFrameRequest): DisplayList {
+export function visualFrame(asked: VisualFrameRequest): DisplayList {
+  const request = onCanvas(asked);
+  const split = request.visual.layout === 'split';
   const template = usableTemplate(request.visual);
-  const motion = motionAt(request, request.atMs);
+  const motion = motionAt({ ...request, hardCut: split }, request.atMs);
   if (template === undefined || motion === undefined) return EMPTY;
   const placement = speakerPlacement(template, request);
   const box = placement === undefined ? {} : { box: placement.box };
   const ctx = frameContext({ request, motion, report: () => undefined, ...box });
   const content = template.frame(request.visual.data, ctx);
-  if (content.length === 0 || reachesCaptions(content, request.captionBox)) return EMPTY;
+  if (content.length === 0) return EMPTY;
+  // A split's content sits in the top half; the captions sit on the speaker below it.
+  if (!split && reachesCaptions(content, request.captionBox)) return EMPTY;
   const items = [...backdrop(request), ...content].map((item) => fadeItem(item, motion.opacity));
   return placement?.inFront === true ? { items, inFront: true } : { items };
 }

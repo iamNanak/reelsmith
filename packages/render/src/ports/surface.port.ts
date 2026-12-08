@@ -7,6 +7,13 @@ export interface RgbaRegion {
   readonly data: Uint8Array;
 }
 
+/** Rows of the frame copied to the surface at the same width: `height` rows from `srcY`. */
+export interface FrameBand {
+  readonly srcY: number;
+  readonly destY: number;
+  readonly height: number;
+}
+
 /**
  * The compositor: one output frame being built from passes. Every method throws on a size
  * mismatch, because a wrong size is a bug, not an expected failure.
@@ -30,6 +37,11 @@ export interface Surface {
    * same `view` as drawFrame so the cut-out moves with the footage.
    */
   drawMasked(frame: RgbaFrame, view?: Rect): void;
+  /**
+   * A band of footage rows, fully opaque and unscaled (exact bytes): the speaker's half of a
+   * split screen. The rest of the surface is left as it is.
+   */
+  drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
   /** Blends a transparent layer (a Lottie cue, a caption page) over the surface. */
   drawLayer(layer: RgbaRegion): void;
   /** Copies the finished frame (RGBA, alpha 255) into `target` (width × height × 4 bytes). */

@@ -128,10 +128,40 @@ function cameraCases(create: (size: Size) => Surface) {
   });
 }
 
+/** Rows coloured by y (red = y × 20), alpha 0, so a band's source rows are recognisable. */
+function rows(): RgbaFrame {
+  const data = new Uint8Array(SIZE.width * SIZE.height * 4);
+  for (let i = 0; i < data.length; i += 4)
+    data.set([Math.floor(i / 4 / SIZE.width) * 20, 9, 9, 0], i);
+  return { width: SIZE.width, height: SIZE.height, data };
+}
+
+function bandCases(create: (size: Size) => Surface) {
+  it('copies a band of footage rows, opaque and unscaled, leaving the rest alone', () => {
+    const surface = create(SIZE);
+    surface.clear();
+    surface.drawFrameBand(rows(), { srcY: 1, destY: 4, height: 4 });
+    expect(pixelAt(surface, 0, 3)).toEqual([0, 0, 0, 255]);
+    expect(pixelAt(surface, 5, 4)).toEqual([20, 9, 9, 255]);
+    expect(pixelAt(surface, 15, 7)).toEqual([80, 9, 9, 255]);
+  });
+
+  it('throws on a band outside the frame or the surface (a bug)', () => {
+    const surface = create(SIZE);
+    expect(() => {
+      surface.drawFrameBand(rows(), { srcY: 6, destY: 0, height: 4 });
+    }).toThrow();
+    expect(() => {
+      surface.drawFrameBand(rows(), { srcY: 0, destY: 6, height: 4 });
+    }).toThrow();
+  });
+}
+
 export function surfaceContract(name: string, create: (size: Size) => Surface) {
   describe(`Surface contract: ${name}`, () => {
     drawingCases(create);
     layerCases(create);
     cameraCases(create);
+    bandCases(create);
   });
 }

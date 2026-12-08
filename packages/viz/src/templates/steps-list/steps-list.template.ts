@@ -108,7 +108,7 @@ export const stepsListTemplate = defineTemplate({
   id: 'steps-list',
   summary:
     'Numbered steps that tick in one by one; the newest is highlighted. Data: title?, steps[2–6]',
-  layouts: ['full-screen', 'behind-speaker'],
+  layouts: ['full-screen', 'behind-speaker', 'split'],
   slots: StepsListSlots,
   example: {
     title: 'Three steps',

@@ -13,7 +13,6 @@ import {
 } from '@reelsmith/schema';
 import { captionEvents } from '../domain/caption-frame.js';
 import type { CaptionDesign, CaptionLook } from '../domain/caption-paint.js';
-import { cueEvents } from '../domain/cue-schedule.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
@@ -25,6 +24,7 @@ import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import { loadFontFaces, requireInstalled, styleFaces } from './font-faces.js';
+import { reportCues } from './report-cues.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import { chooseCanvas, setUpScene, type RenderScene, type SceneDeps } from './render-scene.js';
@@ -148,6 +148,19 @@ function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
   return { files, dest: scene.layout.designDest, shifts: scene.cueShifts };
 }
 
+/** The passes' inputs that come straight from the scene: look, camera, visuals and splits. */
+function sceneInput(req: RenderRequest, scene: RenderScene) {
+  const { width, height } = req.analysis.media;
+  return {
+    rate: req.source.frameRate,
+    look: scene.look,
+    camera: scene.camera,
+    ...(scene.visuals === undefined ? {} : { visuals: scene.visuals }),
+    // The split candidates and the source frame size the bands are cut from.
+    splits: { candidates: scene.splits, source: { width, height } },
+  };
+}
+
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
@@ -173,13 +186,10 @@ async function draw(
     const passes = createPasses({
       surface,
       painter,
-      rate: req.source.frameRate,
       cues: cues.value.cues,
       captions: { pages: captions.pages, layouts: captions.layouts },
-      look: scene.look,
       maskReady: prepared.maskReady,
-      camera: scene.camera,
-      ...(scene.visuals === undefined ? {} : { visuals: scene.visuals }),
+      ...sceneInput(req, scene),
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
     const frames = await renderTimeline(run);
@@ -204,6 +214,10 @@ function passIssues(passes: FramePasses): PlanIssue[] {
     const message = `Visual images not found, so they were skipped: ${passes.missingImages.join(', ')}.`;
     issues.push(warning('VISUAL_IMAGE_MISSING', message));
   }
+  if (passes.emptySplitFrames > 0) {
+    const message = `${String(passes.emptySplitFrames)} split-screen frames had nothing to show in the top half, so it stayed black.`;
+    issues.push(warning('SPLIT_PANEL_EMPTY', message));
+  }
   if (passes.visualsInFront.length > 0) {
     const message = `No room clear of the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker.`;
     issues.push(warning('VISUAL_OVER_SPEAKER', message));
@@ -222,6 +236,8 @@ interface ReportContext {
 function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
   const { prepared, drawn } = context;
   const rate = req.source.frameRate;
+  const schedule = prepared.cues.map((cue) => cue.schedule);
+  const cues = reportCues(schedule, drawn.passes.splitRanges);
   return {
     version: 1,
     outputPath: context.outputPath,
@@ -229,13 +245,14 @@ function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
     frameRate: rate,
     frames: drawn.frames,
     captionEvents: captionEvents(prepared.captionUnits, rate),
-    cueEvents: cueEvents(prepared.cues.map((cue) => cue.schedule)),
+    cueEvents: cues.events,
     stageMs: { render: context.renderMs },
     issues: [
       ...prepared.issues,
       ...context.scene.issues,
       ...drawn.issues,
       ...passIssues(drawn.passes),
+      ...cues.issues,
     ],
   };
 }

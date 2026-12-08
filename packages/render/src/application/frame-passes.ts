@@ -1,15 +1,18 @@
-import type { CanvasSize, FrameRate } from '@reelsmith/schema';
+import type { CanvasSize, FrameRate, TimeRange } from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
+import type { Rect, Size } from '../domain/geometry.js';
+import { splitAt, splitBand, type SplitWindow } from '../domain/split-band.js';
 import type { DisplayListPainter, ImageSource } from '../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
 import type { CameraRig } from './camera-setup.js';
+import { splitWindows, type SplitCandidate } from './split-setup.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
@@ -42,6 +45,8 @@ export interface PassInput {
   readonly camera?: CameraRig;
   /** Data visuals; absent draws none. */
   readonly visuals?: PassVisuals;
+  /** Split-screen windows (split-setup.ts), with the source size their aim is given in. */
+  readonly splits?: { readonly candidates: readonly SplitCandidate[]; readonly source: Size };
 }
 
 export interface FramePasses {
@@ -59,12 +64,18 @@ export interface FramePasses {
   readonly missingImages: readonly string[];
   /** Behind-speaker visuals drawn in front: no room clear of the speaker kept them readable. */
   readonly visualsInFront: readonly string[];
+  /** Split frames whose top half no visual drew (it stayed black). */
+  readonly emptySplitFrames: number;
+  /** Output ms the split screens are on (cues are hidden there). */
+  readonly splitRanges: readonly TimeRange[];
 }
 
-function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass } | undefined {
+function visualPasses(
+  input: PassInput,
+  captionBox: Rect | undefined,
+): { behind: VisualPass; front: VisualPass } | undefined {
   const { visuals } = input;
   if (visuals === undefined || visuals.scheduled.length === 0) return undefined;
-  const captionBox = captionBoxFor(input.captions.layouts, input.look);
   const make = (behind: boolean) =>
     new VisualPass({
       surface: input.surface,
@@ -81,11 +92,29 @@ function visualPasses(input: PassInput): { behind: VisualPass; front: VisualPass
   return { behind: make(true), front: make(false) };
 }
 
-export function createPasses(input: PassInput): FramePasses {
-  const speaker = new SpeakerPass(input.surface, input.maskReady);
-  const visuals = visualPasses(input);
+/** The pass context for one frame: the split band, else the camera view. */
+function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
+  const size = { width: input.surface.width, height: input.surface.height };
+  return (frame: RgbaFrame, index: number) => {
+    const atMs = frameStartMs(input.rate, index);
+    const split = splitAt(windows, atMs);
+    if (split === undefined || input.splits === undefined) {
+      return { index, atMs, view: input.camera?.viewAt(atMs, frame.crop) };
+    }
+    const at = { frame: size, source: input.splits.source };
+    const band = splitBand(split, frame.crop === undefined ? at : { ...at, crop: frame.crop });
+    return { index, atMs, view: undefined, split: band };
+  };
+}
+
+/** The passes in paint order: footage, cues, visuals around the speaker, captions on top. */
+function passList(
+  input: PassInput,
+  speaker: SpeakerPass,
+  visuals: ReturnType<typeof visualPasses>,
+): LayerPass[] {
   const { pages, layouts } = input.captions;
-  const passes: LayerPass[] = [
+  return [
     new FootagePass(input.surface),
     new CuePass(input.surface, input.cues),
     ...(visuals === undefined ? [] : [visuals.behind]),
@@ -100,6 +129,16 @@ export function createPasses(input: PassInput): FramePasses {
       look: input.look,
     }),
   ];
+}
+
+export function createPasses(input: PassInput): FramePasses {
+  const speaker = new SpeakerPass(input.surface, input.maskReady);
+  const captionBox = captionBoxFor(input.captions.layouts, input.look);
+  const visuals = visualPasses(input, captionBox);
+  const size = { width: input.surface.width, height: input.surface.height };
+  const windows = splitWindows(input.splits?.candidates ?? [], size, captionBox);
+  const context = contextFor(input, windows);
+  const passes = passList(input, speaker, visuals);
   return {
     get maskMisses() {
       return speaker.maskMisses;
@@ -111,9 +150,12 @@ export function createPasses(input: PassInput): FramePasses {
     get visualsInFront() {
       return visuals?.behind.inFront ?? [];
     },
+    splitRanges: windows.map((w) => w.range),
+    get emptySplitFrames() {
+      return visuals?.front.emptySplitFrames ?? 0;
+    },
     draw(frame, index) {
-      const atMs = frameStartMs(input.rate, index);
-      const ctx = { index, atMs, view: input.camera?.viewAt(atMs, frame.crop) };
+      const ctx = context(frame, index);
       for (const pass of passes) pass.render(frame, ctx);
     },
   };

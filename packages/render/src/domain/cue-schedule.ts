@@ -70,3 +70,23 @@ export function cueEvents(schedule: readonly ScheduledCue[]): CueEvent[] {
       endMs: Math.round(cue.visibleToMs),
     }));
 }
+
+/**
+ * The cue events with the parts inside `hidden` ranges taken out (a split screen covers the
+ * cue there): an event is trimmed, split in two, or dropped when it is hidden throughout.
+ */
+export function withoutHidden(
+  events: readonly CueEvent[],
+  hidden: readonly TimeRange[],
+): CueEvent[] {
+  return hidden.reduce<CueEvent[]>(
+    (kept, range) =>
+      kept.flatMap((event) => {
+        if (event.endMs <= range.startMs || event.startMs >= range.endMs) return [event];
+        const before = { ...event, endMs: Math.round(range.startMs) };
+        const after = { ...event, startMs: Math.round(range.endMs) };
+        return [before, after].filter((part) => part.endMs > part.startMs);
+      }),
+    [...events],
+  );
+}

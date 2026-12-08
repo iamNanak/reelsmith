@@ -31,6 +31,7 @@ export {
 export { StyleSchema, type Style } from './domain/style.js';
 export { VizLayoutSchema, VizSpecSchema, type VizSpec } from './domain/viz-spec.js';
 export { VisualSchema, type Visual } from './domain/visual.js';
+export { SPLIT_SEAM_PX, splitActiveRange, splitRow } from './domain/split-layout.js';
 export {
   ACCENT_KINDS,
   ACCENT_LENGTH_MS,

@@ -1,5 +1,6 @@
 import type { Rect } from '../../domain/geometry.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
+import type { FrameBand } from '../../ports/surface.port.js';
 
 /** What every pass knows about the output frame being drawn. */
 export interface PassContext {
@@ -9,6 +10,11 @@ export interface PassContext {
   readonly atMs: number;
   /** The camera's view of the footage; undefined shows the whole frame. */
   readonly view: Rect | undefined;
+  /**
+   * Set while a split visual is on screen: the footage rows the speaker half shows. The camera
+   * holds still, and the cue and the speaker cut-out are not drawn (the visual half covers them).
+   */
+  readonly split?: FrameBand;
 }
 
 /**

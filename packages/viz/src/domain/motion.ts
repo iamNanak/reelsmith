@@ -1,4 +1,4 @@
-import type { TimeRange, TimelineWord } from '@reelsmith/schema';
+import { splitActiveRange, type TimeRange, type TimelineWord } from '@reelsmith/schema';
 import { easeCubicIn, easeCubicOut } from 'd3-ease';
 
 /** Entry length: inside the 300–500 ms the design rules allow, eased out. */
@@ -18,10 +18,13 @@ export interface MotionTiming {
   readonly words?: readonly TimelineWord[];
   /** Output ms the visual must be gone by: the next visual's start. */
   readonly exitByMs?: number;
+  /** True for a split visual: hard cuts on its words, no lead, hold, fade or rise. */
+  readonly hardCut?: boolean;
 }
 
 /** Output ms during which the visual draws anything. */
 export function visualActiveRange(timing: MotionTiming): TimeRange {
+  if (timing.hardCut === true) return splitActiveRange(timing.window, timing.exitByMs);
   const startMs = Math.max(0, timing.window.startMs - LEAD_MS);
   const holdEnd = timing.window.endMs + HOLD_MS;
   const endMs = Math.min(holdEnd, timing.exitByMs ?? holdEnd);
@@ -76,6 +79,7 @@ export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined
   const localMs = atMs - range.startMs;
   const durationMs = range.endMs - range.startMs;
   const exitStartMs = Math.max(0, durationMs - EXIT_MS);
+  if (timing.hardCut === true) return hardCutMotion(timing, range, localMs);
   const settleMs = settleTime(timing, range.startMs, exitStartMs);
   const entry = easedProgress(localMs, 0, ENTRY_MS);
   const exit = 1 - easeCubicIn(clamp01((localMs - exitStartMs) / EXIT_MS));
@@ -86,6 +90,21 @@ export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined
     exitStartMs,
     entry,
     opacity: Math.min(entry, exit),
+    value: easedProgress(localMs, 0, settleMs),
+  };
+}
+
+/** Fully in place from the first frame to the last; only the data (a counter) still moves. */
+function hardCutMotion(timing: MotionTiming, range: TimeRange, localMs: number): Motion {
+  const durationMs = range.endMs - range.startMs;
+  const settleMs = Math.min(durationMs, settleTime(timing, range.startMs, durationMs));
+  return {
+    localMs,
+    durationMs,
+    settleMs,
+    exitStartMs: durationMs,
+    entry: 1,
+    opacity: 1,
     value: easedProgress(localMs, 0, settleMs),
   };
 }

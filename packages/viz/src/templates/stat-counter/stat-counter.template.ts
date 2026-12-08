@@ -47,7 +47,7 @@ function frame(data: StatCounterData, ctx: FrameContext): DisplayItem[] {
 export const statCounterTemplate = defineTemplate({
   id: 'stat-counter',
   summary: 'One big number rolling up to its value, with a label. Data: value, unit?, label, from?',
-  layouts: ['full-screen', 'lower-plate', 'behind-speaker'],
+  layouts: ['full-screen', 'lower-plate', 'behind-speaker', 'split'],
   slots: StatCounterSlots,
   example: { value: 3_200_000, label: 'people watched the launch' },
   frame,

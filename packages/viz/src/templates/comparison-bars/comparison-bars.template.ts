@@ -118,7 +118,7 @@ export const comparisonBarsTemplate = defineTemplate({
   id: 'comparison-bars',
   summary:
     'Horizontal bars comparing 2–5 items; one highlighted. Data: title?, unit?, items[{label, value, highlight?}]',
-  layouts: ['full-screen', 'behind-speaker'],
+  layouts: ['full-screen', 'behind-speaker', 'split'],
   slots: ComparisonBarsSlots,
   example: {
     title: 'Monthly cost',

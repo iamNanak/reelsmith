@@ -110,6 +110,11 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
+- **Split screen:** at most one visual with `layout: "split"`, for the hook number, anchored to
+  2–5 s of words. The visual fills the top half and the speaker the bottom half, with hard cuts
+  in and out on its words. Keep the hook word in `captions.emphasis`: the captions stay on the
+  speaker half, but the Mural big-word cue is hidden while the split is on. Only 9:16 and 1:1
+  split; other canvases show the visual full-screen.
 
 ## 5. Check the render before you hand it over
 
@@ -218,3 +223,4 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                                                                     |
 | `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |
 | `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`            | Anchor the range to kept words; leave 1 s between ranges or join them                                       |
+| `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |

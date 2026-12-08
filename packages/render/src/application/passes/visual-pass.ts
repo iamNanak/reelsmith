@@ -39,6 +39,7 @@ export class VisualPass implements LayerPass {
   private readonly last = new Map<string, Painted>();
   private readonly missing = new Set<string>();
   private readonly movedInFront = new Set<string>();
+  private emptySplits = 0;
   /** Regions to draw over the speaker this frame. */
   deferred: RgbaRegion[] = [];
 
@@ -49,6 +50,11 @@ export class VisualPass implements LayerPass {
     return [...this.missing].sort();
   }
 
+  /** Split frames where no split visual drew anything, so the top half stayed black. */
+  get emptySplitFrames(): number {
+    return this.emptySplits;
+  }
+
   /** Ids of behind-speaker visuals drawn in front of the speaker, sorted. */
   get inFront(): string[] {
     return [...this.movedInFront].sort();
@@ -56,14 +62,25 @@ export class VisualPass implements LayerPass {
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
     this.deferred = [];
+    // A behind-speaker visual has no speaker to sit behind while a split is on screen.
+    if (ctx.split !== undefined && this.input.behindSpeaker === true) return;
+    let splitDrawn = false;
     for (const item of this.input.visuals) {
-      const painted = this.paint(item, ctx.atMs);
-      if (painted?.region === undefined) continue;
-      if (painted.inFront && this.input.behindSpeaker === true) {
-        this.movedInFront.add(item.visual.id);
-        this.deferred.push(painted.region);
-      } else this.input.surface.drawLayer(painted.region);
+      const drawn = this.draw(item, ctx.atMs);
+      if (drawn && item.visual.layout === 'split') splitDrawn = true;
     }
+    if (ctx.split !== undefined && !splitDrawn) this.emptySplits += 1;
+  }
+
+  /** Paints one visual, now or deferred over the speaker; false when it drew nothing. */
+  private draw(item: ScheduledVisual, atMs: number): boolean {
+    const painted = this.paint(item, atMs);
+    if (painted?.region === undefined) return false;
+    if (painted.inFront && this.input.behindSpeaker === true) {
+      this.movedInFront.add(item.visual.id);
+      this.deferred.push(painted.region);
+    } else this.input.surface.drawLayer(painted.region);
+    return true;
   }
 
   private request(item: ScheduledVisual, atMs: number): VisualFrameRequest {

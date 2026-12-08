@@ -1,6 +1,6 @@
 import type { Rect, Size } from '../../src/domain/geometry.js';
 import type { RgbaFrame } from '../../src/ports/frame.port.js';
-import type { RgbaRegion, Surface } from '../../src/ports/surface.port.js';
+import type { FrameBand, RgbaRegion, Surface } from '../../src/ports/surface.port.js';
 
 /** Plain-JS compositor with the Surface contract's maths (source-over, unpremultiplied in). */
 export interface FakeSurface extends Surface {
@@ -54,6 +54,17 @@ function viewed(frame: RgbaFrame, view: Rect | undefined): Uint8Array {
   return out;
 }
 
+/** Copies the band's rows of the frame into the surface, opaque. */
+function copyBand(pixels: Uint8Array, frame: RgbaFrame, band: FrameBand): void {
+  const { srcY, destY, height } = band;
+  const fits = (y: number) => y >= 0 && y + height <= frame.height;
+  if (!fits(srcY) || !fits(destY) || height <= 0) throw new Error('band does not fit');
+  const rowBytes = frame.width * 4;
+  const rows = frame.data.subarray(srcY * rowBytes, (srcY + height) * rowBytes);
+  pixels.set(rows, destY * rowBytes);
+  for (let i = destY * rowBytes + 3; i < (destY + height) * rowBytes; i += 4) pixels[i] = 255;
+}
+
 export function createFakeSurface(size: Size): FakeSurface {
   const pixels = new Uint8Array(size.width * size.height * 4);
   const calls: string[] = [];
@@ -77,6 +88,11 @@ export function createFakeSurface(size: Size): FakeSurface {
       checkFrame(frame, size);
       calls.push(view === undefined ? 'masked' : 'masked+camera');
       blendRegion(pixels, { box: full, data: viewed(frame, view) }, size);
+    },
+    drawFrameBand(frame, band) {
+      checkFrame(frame, size);
+      copyBand(pixels, frame, band);
+      calls.push('band');
     },
     drawLayer(layer) {
       calls.push('layer');

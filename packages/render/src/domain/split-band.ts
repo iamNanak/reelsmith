@@ -1,0 +1,70 @@
+import type { TimeRange } from '@reelsmith/schema';
+import { sourceToCrop, sourceToFrame } from './camera-view.js';
+import type { FacePoint } from './face-path.js';
+import type { Size } from './geometry.js';
+
+/**
+ * Where the speaker half of a split screen comes from. The bottom half shows a full-width
+ * band of the footage, unscaled, aimed so the face sits 40% down it. The aim is fixed for the
+ * whole split (the median face position), so the band never drifts.
+ */
+export interface SplitWindow {
+  /** Output ms the split is on screen (schema splitActiveRange). */
+  readonly range: TimeRange;
+  /** The split row: the visual above, the speaker from here down. */
+  readonly row: number;
+  /** The aim, as fractions of the source frame. */
+  readonly aim: { readonly x: number; readonly y: number };
+}
+
+/** Where the face sits inside the speaker band, from its top. */
+const FACE_IN_BAND = 0.4;
+
+/** The split on screen at `atMs`, if any. */
+export function splitAt(windows: readonly SplitWindow[], atMs: number): SplitWindow | undefined {
+  return windows.find((w) => atMs >= w.range.startMs && atMs < w.range.endMs);
+}
+
+/** The median face position over a source time range; the frame centre without one. */
+export function medianAim(
+  path: readonly FacePoint[],
+  source: TimeRange,
+): { readonly x: number; readonly y: number } {
+  const inside = path.filter((p) => p.atMs >= source.startMs && p.atMs <= source.endMs);
+  if (inside.length === 0) return { x: 0.5, y: 0.5 };
+  const median = (values: number[]): number => {
+    const sorted = values.sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1
+      ? (sorted[mid] ?? 0.5)
+      : ((sorted[mid - 1] ?? 0.5) + (sorted[mid] ?? 0.5)) / 2;
+  };
+  return { x: median(inside.map((p) => p.x)), y: median(inside.map((p) => p.y)) };
+}
+
+export interface BandFrame {
+  readonly frame: Size;
+  readonly source: Size;
+  /** The frame's crop from encode's auto-reframe; absent is the centre cover-fit. */
+  readonly crop?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+/** The rows to copy for one frame: from the aimed row, into the bottom half, whole pixels. */
+export function splitBand(
+  win: SplitWindow,
+  at: BandFrame,
+): { srcY: number; destY: number; height: number } {
+  const height = at.frame.height - win.row;
+  const face =
+    at.crop === undefined
+      ? sourceToFrame(win.aim, at.source, at.frame)
+      : sourceToCrop(win.aim, at.crop);
+  const top = Math.round(face.y - height * FACE_IN_BAND);
+  const srcY = Math.min(at.frame.height - height, Math.max(0, top));
+  return { srcY, destY: win.row, height };
+}

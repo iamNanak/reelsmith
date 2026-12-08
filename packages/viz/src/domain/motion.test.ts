@@ -85,3 +85,22 @@ describe('motionAt', () => {
     expect(motionAt(timing, end - 1)?.opacity).toBeLessThan(0.05);
   });
 });
+
+describe('hard-cut motion (split)', () => {
+  it('is on screen exactly over its words, fully in place, with no lead or hold', () => {
+    expect(visualActiveRange({ window, hardCut: true })).toEqual(window);
+    expect(motionAt({ window, hardCut: true }, window.startMs - 1)).toBeUndefined();
+    expect(motionAt({ window, hardCut: true }, window.endMs)).toBeUndefined();
+    const first = motionAt({ window, words, hardCut: true }, window.startMs);
+    expect(first).toMatchObject({ entry: 1, opacity: 1, value: 0 });
+    const last = motionAt({ window, words, hardCut: true }, window.endMs - 1);
+    expect(last).toMatchObject({ entry: 1, opacity: 1 });
+  });
+
+  it('settles its values by the end and stops at the next visual', () => {
+    const short = { startMs: 1000, endMs: 1300 };
+    const motion = motionAt({ window: short, hardCut: true }, 1299);
+    expect(motion?.settleMs).toBe(300);
+    expect(visualActiveRange({ window, exitByMs: 1500, hardCut: true }).endMs).toBe(1500);
+  });
+});
