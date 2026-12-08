@@ -52,6 +52,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     grade?: Grade;
     /** Auto-reframe: the crop follows the face for footage and mask alike. */
     faceTrackPath?: string;
+    /** The plan's `reframe`; `center` keeps the centre crop. Absent → `face`. */
+    reframe?: NonNullable<EditPlan['reframe']>;
     onWarning?: (warning: SourceWarning) => void;
     signal?: AbortSignal;
   }): Result<Source, EngineError>;
@@ -94,7 +96,7 @@ const ABORTED = engineError('ABORTED', 'Render was cancelled.');
  * ReelRenderer on the real engine: plan → timeline → encode's source frames (person mask,
  * colour grade, canvas size) → render draws every frame (captions, cues, camera moves aimed by
  * the face track, data visuals) into encode's reel encoder (cut audio plus sound effects) →
- * verified MP4. Encode's warnings (MASK_*, SFX_*) join the report's issues. On any failure the
+ * verified MP4. Encode's warnings (MASK_*, SFX_*, REFRAME_*) join the report's issues. On any failure the
  * sink is aborted and `<outPath>.part` removed; a cancel always comes back as ABORTED.
  */
 export function createRealReelRenderer<Source, Sink extends AbortableSink>(
@@ -185,6 +187,7 @@ function openSource<Source, Sink extends AbortableSink>(
       maskPath: engines.maskPath(req.analysis),
       grade: req.plan.grade,
       faceTrackPath: engines.faceTrackPath(req.analysis),
+      reframe: req.plan.reframe,
     }),
     ...open.shape,
     onWarning: open.onWarning,

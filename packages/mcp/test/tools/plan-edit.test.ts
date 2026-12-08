@@ -52,6 +52,15 @@ describe('plan_edit', () => {
     expect(codes(result.structured)).toEqual(['CLIP_CHANGED']);
   });
 
+  it('saves a plan with reframe and rejects an unknown reframe mode', async () => {
+    const plan = (over: Record<string, unknown>) => h.plan(clipPath, analysisId, over);
+    const saved = await h.call('plan_edit', { plan: plan({ reframe: 'center' }) });
+    expect(saved.isError).toBe(false);
+    const bad = await h.call('plan_edit', { plan: plan({ reframe: 'left' }) });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain('reframe');
+  });
+
   it('accepts a clip that was only touched (same content, new mtime)', async () => {
     const later = new Date(Date.now() + 60_000);
     await utimes(clipPath, later, later);

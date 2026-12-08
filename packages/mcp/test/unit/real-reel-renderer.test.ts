@@ -215,7 +215,29 @@ describe('real ReelRenderer adapter', () => {
     expect(seen[0]).not.toHaveProperty('grade');
     expect(seen[0]).not.toHaveProperty('faceTrackPath');
     expect(seen[1]).not.toHaveProperty('faceTrackPath');
+    expect(seen[0]).not.toHaveProperty('reframe');
   });
+
+  it.each(['face', 'center'] as const)(
+    "passes the plan's reframe %s to encode with the face track; its warning joins the report",
+    async (reframe) => {
+      const seen: Record<string, unknown>[] = [];
+      const s = stub({
+        openSourceFrames: (req) => {
+          seen.push({ reframe: req.reframe, faceTrackPath: req.faceTrackPath });
+          req.onWarning?.({ code: 'REFRAME_NO_FACE_TRACK', message: 'no face track' });
+          return ok('source');
+        },
+        faceTrackPath: () => '/work/an-1/face-track.json',
+      });
+      const plan = examplePlan({ reframe });
+      const result = await createRealReelRenderer(s.engines).render({ ...request, plan });
+      expect(seen).toEqual([{ reframe, faceTrackPath: '/work/an-1/face-track.json' }]);
+      expect(result.ok && result.value.issues).toEqual([
+        { severity: 'warning', code: 'REFRAME_NO_FACE_TRACK', path: '', message: 'no face track' },
+      ]);
+    },
+  );
 
   it('gives a missing LUT or sound file the command that rebuilds the bundled assets', async () => {
     const missing = engineError('LUT_MISSING', 'The LUT "warm" is listed but its file is missing.');
