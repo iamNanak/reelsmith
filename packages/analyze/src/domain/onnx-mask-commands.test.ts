@@ -20,11 +20,11 @@ describe('onnxMaskArgs', () => {
     ]);
   });
 
-  it('scales 256x256 gray masks up to the mask size and stores FFV1 gray at the grid rate', () => {
+  it('scales 256x256 gray masks up to the mask size, chokes the edge, stores FFV1 gray', () => {
     expect(args.encode).toEqual([
       ...['-v', 'error', '-nostdin', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray'],
       ...['-s', '256x256', '-r', '30000/1001', '-i', '-'],
-      ...['-vf', 'scale=540:960:flags=bilinear'],
+      ...['-vf', 'scale=540:960:flags=bilinear,lut=y=clip(round((val-80)*255/96)\\,0\\,255)'],
       ...['-c:v', 'ffv1', '-pix_fmt', 'gray', '/work/an-1/person-mask.mkv'],
     ]);
   });
