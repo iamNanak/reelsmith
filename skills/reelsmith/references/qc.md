@@ -1,0 +1,50 @@
+# Checking the video before anyone sees it
+
+Check the real render, never your memory of the plan. Every problem a viewer would notice in the
+first watch should be caught here.
+
+## Frames to pull with `look`
+
+- 6 frames spread over the video (call `look` with no times).
+- The first frame and the last second.
+- The middle of every featured word, visual and cut, **and every caption change**. A visual can
+  look fine in its middle and still clash with a caption as it enters or leaves.
+- Every canvas the plan renders (9:16, 16:9…), not just the first.
+
+`look` takes up to 8 times per call; call it as often as you need. Times are output times, after
+cuts.
+
+## The checklist
+
+- [ ] **First frame:** a stranger knows what this is about.
+- [ ] **Hook:** the question is asked inside 3 seconds.
+- [ ] **Reads without captions:** every featured word and visual makes sense on its own.
+- [ ] **Nothing hidden:** no featured word behind the speaker's head, nothing important under the
+      captions or cut off at the frame edges.
+- [ ] **Contrast:** every word readable on its background, at phone size.
+- [ ] **On the word:** every featured word, visual and cut lands within 0.1 s of its spoken word.
+- [ ] **Spelling:** brand, product and people's names, numbers and currency signs. No empty boxes
+      where a glyph is missing.
+- [ ] **Facts on screen match the script and its sources,** digit for digit.
+- [ ] **Cuts:** no clipped words, no flash frames, no jump that loses the thread.
+- [ ] **Sound:** speech clear over any music; nothing clipped at the start or end.
+- [ ] **Small-size test:** shrink a frame to thumbnail size. Can you still read the key word?
+- [ ] **The file:** plays, the length is what you planned, the size suits the platform.
+
+Read `plan_edit` and `render` warnings too; each comes with a hint.
+
+## Fix, render, look again
+
+Fix with `revise` (it's one undoable step per change), render again, and pull the same frames. Repeat
+until every box is ticked. Don't tell the user it's done before that.
+
+For a video that matters (a launch, a client, a sponsor), ask a fresh agent that didn't make it to
+run this checklist on the frames. You'll have stopped seeing your own mistakes.
+
+## Reporting
+
+Tell the user:
+
+- what you checked, and how (which frames, which times);
+- what you couldn't check (sound on their speakers, how it looks in the app's own player);
+- the three changes you'd make next, most valuable first.

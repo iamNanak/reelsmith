@@ -15,6 +15,14 @@ agent ──render────▶ local engine: Skia + Lottie templates + FFmpeg
 agent ──look──────▶ stills of the result, revise until right
 ```
 
+## The reelsmith skill
+
+[`skills/reelsmith`](skills/reelsmith/SKILL.md) is a skill for your agent that runs the whole job
+around these tools: finding a topic worth posting, researching it, writing the script, mapping
+words to visuals, checking the frames and writing the post for each platform. To use it with
+Claude Code, copy or link the folder into `~/.claude/skills/`; other agents that read `SKILL.md`
+folders take it the same way.
+
 ## Status
 
 Early development: the engine parts are built and tested, but a reel cannot be made end to end
