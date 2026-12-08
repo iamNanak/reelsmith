@@ -3,3 +3,6 @@ dist
 coverage
 LICENSE
 .changeset/*.md
+
+# Third-party Lottie files kept byte-for-byte as upstream
+docs/research/motion-library/assets

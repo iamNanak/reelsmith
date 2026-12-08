@@ -1,0 +1,14 @@
+{
+  "font": "fonts/Montserrat-Bold.ttf",
+  "sizePx": 80,
+  "lineHeight": 1.15,
+  "color": "#E6E9EE",
+  "highlightColor": "#8FB8FF",
+  "emphasisColor": "#C9D6FF",
+  "stroke": {
+    "color": "#0E1116",
+    "widthPx": 5
+  },
+  "bottomY": 1480,
+  "uppercase": false
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "AI DRAFT for motion-designer review: template.json was hand-authored by an AI agent, not exported by a designer. Not a shipping style. This file declares only `featured` so the style works with plans that fill one slot; slots.schema.full.json has every slot the template draws.",
+  "title": "Wine (AI draft)",
+  "description": "Wine-red studio wall behind the speaker, a frosted phone card with a gold script hook word, and a huge punch word near the end.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["featured"],
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startWord", "endWord"],
+      "properties": {
+        "startWord": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endWord": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "properties": {
+    "featured": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "The hook word: written in gold script on a frosted phone card behind the head. One word per entry (a big word is never reused).",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 640,
+        "minSizePx": 80,
+        "placement": {
+          "to": "head",
+          "overlapPx": 30
+        }
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 14,
+            "description": "Optional. Shown instead of the spoken words (at most 14 characters)."
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

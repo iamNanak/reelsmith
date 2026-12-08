@@ -1,0 +1,14 @@
+{
+  "font": "fonts/Inter-SemiBold.ttf",
+  "sizePx": 84,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#C9B6FF",
+  "emphasisColor": "#C9B6FF",
+  "stroke": {
+    "color": "#1B1530",
+    "widthPx": 5
+  },
+  "bottomY": 1480,
+  "uppercase": false
+}

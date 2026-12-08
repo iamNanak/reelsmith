@@ -564,3 +564,7 @@ Claude Doc of record) still uses the OrionEdits names until it is re-pulled with
   always renders the same frames. Random or procedural noise shake stays banned.
 - **Film cadence.** A cadence effect (for example a 16 fps frame hold) is allowed as a style effect
   (F1). The output keeps the source frame rate, and the golden checks still assert it.
+- **Calm drift (2026-12-08).** A slow, constant camera drift (the Mirage look: under 0.15° and a
+  fraction of a percent of scale, see `motion-library/varun-maya-mirage.md`) is allowed as a style
+  effect. It must be a fixed, designer-authored curve, so the same plan renders the same frames;
+  random or procedural noise stays banned, as for shake.

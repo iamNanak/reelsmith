@@ -1,0 +1,14 @@
+{
+  "font": "fonts/DMSans-Bold.ttf",
+  "sizePx": 92,
+  "lineHeight": 1.12,
+  "color": "#FFFFFF",
+  "highlightColor": "#FF7A59",
+  "emphasisColor": "#FFE36E",
+  "stroke": {
+    "color": "#1D1A16",
+    "widthPx": 6
+  },
+  "bottomY": 1480,
+  "uppercase": false
+}

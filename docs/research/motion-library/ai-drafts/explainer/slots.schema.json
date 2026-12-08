@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "AI DRAFT: template.json was hand-authored by an agent at the Phase 2 lead's request, for a motion designer to review and redo. Not a shipped style.",
+  "title": "Explainer (AI draft)",
+  "description": "A cream paper card above the speaker: the key word in coral serif italic slides up onto a highlighter swipe and gets underlined in ink.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["featured"],
+  "properties": {
+    "featured": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "The key word of a sentence, shown in coral italic on a paper card, highlighted and underlined while it is said. Anchor one word (16 characters at most).",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 700,
+        "minSizePx": 90
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startWord", "endWord"],
+            "properties": {
+              "startWord": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "endWord": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Optional. Shown instead of the spoken words (at most 16 characters), e.g. '100' for 'hundred'."
+          }
+        }
+      }
+    }
+  }
+}

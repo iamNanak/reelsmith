@@ -1,0 +1,13 @@
+{
+  "font": "fonts/Inter-ExtraBold.ttf",
+  "sizePx": 80,
+  "lineHeight": 1.12,
+  "color": "#FFFFFF",
+  "highlightColor": "#8FB0FF",
+  "stroke": {
+    "color": "#0B1020",
+    "widthPx": 8
+  },
+  "bottomY": 1480,
+  "uppercase": true
+}

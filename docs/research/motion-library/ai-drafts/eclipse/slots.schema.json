@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "AI DRAFT: template.json was hand-authored by an agent at the Phase 2 lead's request, for a motion designer to review and redo. Not a shipped style.",
+  "title": "Eclipse (AI draft)",
+  "description": "Huge solid cobalt words slam in behind the speaker's head with a designed hit, then drift sideways while they are said; heavy outlined captions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["featured"],
+  "properties": {
+    "featured": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "One short punch word per phrase, slammed in huge behind the speaker while it is said. Anchor one short word (14 characters at most; 4 to 6 letters stay huge, longer words shrink).",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 820,
+        "minSizePx": 77,
+        "placement": {
+          "to": "head",
+          "overlapPx": 30
+        }
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startWord", "endWord"],
+            "properties": {
+              "startWord": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "endWord": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 14,
+            "description": "Optional. Shown instead of the spoken words (at most 14 characters), e.g. '100' for 'hundred'."
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "font": "fonts/BebasNeue-Regular.ttf",
+  "sizePx": 100,
+  "lineHeight": 1.05,
+  "color": "#F3E6C8",
+  "highlightColor": "#F2B33D",
+  "emphasisColor": "#E0442E",
+  "stroke": {
+    "color": "#1A0D07",
+    "widthPx": 7
+  },
+  "bottomY": 1480,
+  "uppercase": true
+}

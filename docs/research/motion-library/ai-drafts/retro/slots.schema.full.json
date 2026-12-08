@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "AI DRAFT for motion-designer review: template.json was hand-authored by an AI agent, not exported by a designer. Not a shipping style. Full slot set: the anchored-text binder rejects a slot that is missing from the plan, so every slot is required here; pass [] for a slot you do not use.",
+  "title": "Retro (AI draft)",
+  "description": "1980s printed posters behind the cut-out speaker: sunburst and stripes, tall condensed headlines with a deep 3D shadow, and stamps.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["featured", "stripes", "stamp"],
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startWord", "endWord"],
+      "properties": {
+        "startWord": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endWord": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "properties": {
+    "featured": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "A poster scene: red and cream sunburst behind the cut-out speaker, with a tall condensed headline (1-2 words) in cream with a deep 3D shadow above the head. Alternate with `stripes` for a new poster every 1-3 s.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 820,
+        "minSizePx": 120
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Optional. Shown instead of the spoken words (at most 16 characters)."
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "stripes": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "Second poster scene: forest and cream stripes with a navy banner holding the headline. Never anchor it to words that overlap a featured entry. Pass [] when unused.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "stripe-hero",
+        "fitWidthPx": 820,
+        "minSizePx": 110
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Optional. Shown instead of the spoken words (at most 16 characters)."
+          }
+        }
+      }
+    },
+    "stamp": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "Rubber stamp slammed down at the top right on one impact word (12 characters at most). Pass [] when unused.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "stamp",
+        "fitWidthPx": 400,
+        "minSizePx": 77
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "description": "Optional. Shown instead of the spoken words (at most 12 characters)."
+          }
+        }
+      }
+    }
+  }
+}

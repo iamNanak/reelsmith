@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "AI DRAFT for motion-designer review: template.json was hand-authored by an AI agent, not exported by a designer. Not a shipping style. Full slot set: the anchored-text binder rejects a slot that is missing from the plan, so every slot is required here; pass [] for a slot you do not use.",
+  "title": "Wine (AI draft)",
+  "description": "Wine-red studio wall behind the speaker, a frosted phone card with a gold script hook word, and a huge punch word near the end.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["studio", "featured", "punch"],
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startWord", "endWord"],
+      "properties": {
+        "startWord": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endWord": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "properties": {
+    "studio": {
+      "type": "array",
+      "maxItems": 2,
+      "description": "Backdrop: the room is replaced by a wine-red studio wall while these words are spoken. Use one entry anchored from the first kept word to the last. Its text is a short label at the top (the topic or the creator name). Needs the person mask: without it the wall covers the speaker. Pass [] when unused.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "studio",
+        "fitWidthPx": 760,
+        "minSizePx": 77
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "description": "Optional. Shown instead of the spoken words (at most 12 characters)."
+          }
+        }
+      }
+    },
+    "featured": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "The hook word: written in gold script on a frosted phone card behind the head. One word per entry (a big word is never reused).",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 640,
+        "minSizePx": 80,
+        "placement": {
+          "to": "head",
+          "overlapPx": 30
+        }
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 14,
+            "description": "Optional. Shown instead of the spoken words (at most 14 characters)."
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "punch": {
+      "type": "array",
+      "maxItems": 2,
+      "description": "Punch word: one huge serif word above the head near the end. Do not overlap a featured entry in time. Pass [] when unused.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "punch",
+        "fitWidthPx": 820,
+        "minSizePx": 100,
+        "placement": {
+          "to": "head",
+          "overlapPx": 40
+        }
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "description": "Optional. Shown instead of the spoken words (at most 12 characters)."
+          }
+        }
+      }
+    }
+  }
+}

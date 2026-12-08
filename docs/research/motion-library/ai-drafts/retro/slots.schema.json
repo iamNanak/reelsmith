@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "AI DRAFT for motion-designer review: template.json was hand-authored by an AI agent, not exported by a designer. Not a shipping style. This file declares only `featured` so the style works with plans that fill one slot; slots.schema.full.json has every slot the template draws.",
+  "title": "Retro (AI draft)",
+  "description": "1980s printed posters behind the cut-out speaker: sunburst and stripes, tall condensed headlines with a deep 3D shadow, and stamps.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["featured"],
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startWord", "endWord"],
+      "properties": {
+        "startWord": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endWord": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "properties": {
+    "featured": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "A poster scene: red and cream sunburst behind the cut-out speaker, with a tall condensed headline (1-2 words) in cream with a deep 3D shadow above the head. Alternate with `stripes` for a new poster every 1-3 s.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 820,
+        "minSizePx": 120
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Optional. Shown instead of the spoken words (at most 16 characters)."
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}
