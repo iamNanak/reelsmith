@@ -62,7 +62,7 @@ reading pace). It lands with P2-8.
   render `SPLIT_CANVAS_FALLBACK`). viz draws an opaque top panel and a `SPLIT_SEAM_PX` accent seam
   and lays the template out in the panel. Render clears the surface and copies an unscaled band of
   footage rows with `Surface.drawFrameBand(frame, { srcY, destY, height })` (fully opaque, exact
-  bytes, the rest of the surface untouched), aimed so the median face sits 40% down the band.
+  bytes, the rest of the surface untouched), aimed so the median face sits 25% down the band.
   During a split the speaker cut-out, behind-speaker visuals and Lottie cues are not drawn
   (`CUE_IN_SPLIT`); captions stay on top.
 - **Canvases.** One template adapts by placing its safe box inside `canvasSize`; the 9:16 safe zones

@@ -310,7 +310,7 @@ drawFrameBand(frame: RgbaFrame, band: FrameBand): void  // footage rows, opaque,
 ```
 
 A visual with `layout: 'split'` takes the top half; the footage pass clears the surface and copies
-a band of rows into the bottom half, aimed at the median face (40% down the band). The speaker,
+a band of rows into the bottom half, aimed at the median face (25% down the band). The speaker,
 behind-speaker visual and cue passes skip split frames. Report warnings: `SPLIT_CANVAS_FALLBACK`
 (no split on this canvas, shown full-screen), `SPLIT_PANEL_EMPTY` (a split frame with nothing in the
 top half), `CUE_IN_SPLIT` (a cue hidden by the split; `cueEvents` leave those frames out) and

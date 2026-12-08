@@ -125,9 +125,9 @@ describe('split-screen passes', () => {
 describe('split band', () => {
   const win = { range: { startMs: 0, endMs: 1 }, row: 960, aim: { x: 0.5, y: 0.3 } };
 
-  it('puts the face 40% down the speaker half, as whole rows', () => {
+  it('puts the face 25% down the speaker half, as whole rows', () => {
     const band = splitBand(win, { frame: SOURCE, source: SOURCE });
-    expect(band).toEqual({ srcY: Math.round(0.3 * 1920 - 0.4 * 960), destY: 960, height: 960 });
+    expect(band).toEqual({ srcY: Math.round(0.3 * 1920 - 0.25 * 960), destY: 960, height: 960 });
   });
 
   it('stays inside the frame for a face near the top or bottom', () => {
@@ -142,7 +142,7 @@ describe('split band', () => {
   it('follows the reframe crop of the frame', () => {
     const crop = { x: 0, y: 200, width: 1080, height: 2400 };
     expect(splitBand(win, { frame: SOURCE, source: SOURCE, crop }).srcY).toBe(
-      Math.round(0.3 * 2400 - 200 - 384),
+      Math.round(0.3 * 2400 - 200 - 240),
     );
   });
 

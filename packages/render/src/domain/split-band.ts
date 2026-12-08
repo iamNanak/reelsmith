@@ -5,7 +5,7 @@ import type { Size } from './geometry.js';
 
 /**
  * Where the speaker half of a split screen comes from. The bottom half shows a full-width
- * band of the footage, unscaled, aimed so the face sits 40% down it. The aim is fixed for the
+ * band of the footage, unscaled, aimed so the face sits 25% down it. The aim is fixed for the
  * whole split (the median face position), so the band never drifts.
  */
 export interface SplitWindow {
@@ -17,8 +17,9 @@ export interface SplitWindow {
   readonly aim: { readonly x: number; readonly y: number };
 }
 
-/** Where the face sits inside the speaker band, from its top. */
-const FACE_IN_BAND = 0.4;
+/** Where the face sits inside the speaker band, from its top: high enough that the captions
+ * below sit under the chin, not on the mouth. */
+const FACE_IN_BAND = 0.25;
 
 /** The split on screen at `atMs`, if any. */
 export function splitAt(windows: readonly SplitWindow[], atMs: number): SplitWindow | undefined {
