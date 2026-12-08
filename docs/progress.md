@@ -70,8 +70,12 @@ gate rehearsal passes on an M5. What is left is people and assets:
    (26.1 → 17.8 s, framemd5 unchanged): the speaker redraw is skipped when nothing sits under it,
    and the readback buffer goes to the sink uncopied. Step 3 (Dec 9): band compositing, only the
    rows layers touch go through Skia (mural compositing 21.0 → 10.8 s, −48 %; visual-heavy scene
-   −20 %; framemd5 unchanged on 4 canvases; decision 0006 point 7). Next: overlap decode with
-   compositing (step 4, in progress).
+   −20 %; framemd5 unchanged on 4 canvases; decision 0006 point 7). Step 4 (Dec 9): source frames are
+   read on a worker thread (`ProcessRunner.spawnFrames`), so ffmpeg no longer stalls while we
+   composite: main-thread source wait 6.6 → 0.16 s, full render 37.8 → 27.2 s on its own; steps 3+4
+   together keep framemd5 equal on the smoke set. Peak memory rose ~175–190 MB (not a leak: a
+   20-run abort soak stays flat); check it on the 8 GB M1 Air. Next: the encoder side still waits
+   5–10 s per render (step 5).
 6. **Small engineering follow-ups:** none open. Dec 8: captions, cues and speaker boxes follow the
    reframe crop; `plan_edit` warns `VISUAL_CAPTIONS_MAY_MOVE` off 9:16. Possible next: a render
    warning when a visual is dropped beside moved captions.
