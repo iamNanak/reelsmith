@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { engineError, err } from '@reelsmith/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeShareCopier } from '../../src/adapters/fakes/fake-share-copier.adapter.js';
@@ -82,11 +82,7 @@ describe('share copies', () => {
   it('never names a new reel beside an old share copy', async () => {
     h = await startHarness();
     const { planId, clipPath } = await analyzedAndPlanned(h);
-    const stem =
-      clipPath
-        .split('/')
-        .at(-1)
-        ?.replace(/\.mov$/, '') ?? '';
+    const stem = basename(clipPath, '.mov');
     await writeFile(join(h.home, `${stem} share.mp4`), 'old');
     const started = await h.call('render', { planId });
     const done = await untilDone(h, started.structured['jobId']);
