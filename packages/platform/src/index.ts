@@ -2,6 +2,9 @@
 export { nextFreeName } from './domain/next-free-name.js';
 export type {
   Command,
+  FrameReadExit,
+  FrameReading,
+  FrameReadOptions,
   ProcessError,
   ProcessErrorKind,
   ProcessExit,

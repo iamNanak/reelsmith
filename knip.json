@@ -19,6 +19,9 @@
     "packages/encode": {
       "entry": ["scripts/*.ts"]
     },
+    "packages/platform": {
+      "entry": ["src/adapters/frame-pump.worker.ts"]
+    },
     "packages/*": {
       "entry": ["src/main.ts"]
     }

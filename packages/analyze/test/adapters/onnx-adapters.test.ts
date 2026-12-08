@@ -35,6 +35,10 @@ function setup(options: { models?: Record<string, string>; freeBytes?: number } 
       spawned.push(cmd.file);
       throw new Error('not expected');
     },
+    spawnFrames: (cmd) => {
+      spawned.push(cmd.file);
+      throw new Error('not expected');
+    },
   };
   const loader: TensorModelLoader = {
     load: () => Promise.resolve(err(engineError('TOOL_MISSING', 'no runtime', 'reinstall'))),

@@ -12,6 +12,7 @@ import type {
   RunningProcess,
   RunOptions,
 } from '../ports/process-runner.port.js';
+import { spawnFrames } from './node-frame-pump.adapter.js';
 import { exitResult, watchAbort, type ExitContext, type ExitFacts } from './process-exit.js';
 
 function spawnOptions(cmd: Command, opts: RunOptions): SpawnOptions {
@@ -84,7 +85,14 @@ async function runToEnd(
   return ok({ ...result.value, stdout: Buffer.concat(chunks) });
 }
 
-/** Runs programs with node:child_process: argument arrays only, no shell, all stdio piped. */
+/**
+ * Runs programs with node:child_process: argument arrays only, no shell, all stdio piped.
+ * spawnFrames reads the child's stdout on a worker thread (node-frame-pump.adapter.ts).
+ */
 export function createNodeProcessRunner(): ProcessRunner {
-  return { run: runToEnd, spawn: startProcess };
+  return {
+    run: runToEnd,
+    spawn: startProcess,
+    spawnFrames: (cmd, opts) => spawnFrames(cmd, opts),
+  };
 }

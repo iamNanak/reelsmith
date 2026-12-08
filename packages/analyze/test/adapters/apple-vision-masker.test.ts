@@ -30,6 +30,10 @@ function setup(freeBytes: number) {
       spawned.push(cmd.file);
       throw new Error('not expected');
     },
+    spawnFrames: (cmd) => {
+      spawned.push(cmd.file);
+      throw new Error('not expected');
+    },
   };
   const masker = createAppleVisionMasker({
     runner,

@@ -53,6 +53,13 @@ export interface RunningProcess {
   done(): Promise<Result<ProcessExit, ProcessError>>;
 }
 
+export interface FrameReadOptions extends Pick<RunOptions, 'signal'> {
+  /** Every frame is exactly this many bytes (e.g. 8,294,400 for 1080×1920 RGBA). */
+  readonly frameBytes: number;
+  /** Frames read ahead of the consumer; memory stays under (ahead + 2) × frameBytes. Default 4. */
+  readonly ahead?: number;
+}
+
 /** How a frame-reading child ended. `partialBytes` > 0: its stdout ended mid-frame. */
 export interface FrameReadExit extends ProcessExit {
   readonly partialBytes: number;
@@ -78,4 +85,9 @@ export interface ProcessRunner {
   /** Runs to completion and buffers stdout. Exit code 0 is ok; anything else is an error. */
   run(cmd: Command, opts?: RunOptions): Promise<Result<ProcessOutput, ProcessError>>;
   spawn(cmd: Command, opts?: RunOptions): RunningProcess;
+  /**
+   * Streams stdout as fixed-size frames read on a worker thread, so the child keeps writing
+   * while this thread is busy. Kill escalation and error kinds are the same as spawn().
+   */
+  spawnFrames(cmd: Command, opts: FrameReadOptions): FrameReading;
 }
