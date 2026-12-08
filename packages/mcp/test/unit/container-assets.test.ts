@@ -9,9 +9,9 @@ describe('real asset store wiring', () => {
     const dirs = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a' }, '/home/u');
     expect(dirs).toEqual({
       root: '/a',
-      fonts: '/a/fonts',
-      models: '/a/models',
-      music: '/a/music',
+      fonts: join('/a', 'fonts'),
+      models: join('/a', 'models'),
+      music: join('/a', 'music'),
     });
     const models = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a', REELSMITH_MODELS_DIR: '/m' }, '/h');
     expect(models.models).toBe('/m');
