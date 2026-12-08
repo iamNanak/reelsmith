@@ -98,9 +98,8 @@ export function createFakeSurface(size: Size): FakeSurface {
       calls.push('layer');
       blendRegion(pixels, layer, size);
     },
-    readInto(target) {
-      if (target.length !== pixels.length) throw new Error('target size mismatch');
-      target.set(pixels);
+    read() {
+      return pixels.slice();
     },
   };
 }

@@ -155,9 +155,10 @@ export function createNapiSurface(size: Size): Surface {
       checkRegion(layer, size);
       ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);
     },
-    readInto(target) {
-      if (target.length !== size.width * size.height * 4) throw new Error('target size mismatch');
-      target.set(ctx.getImageData(0, 0, size.width, size.height).data);
+    read() {
+      // getImageData copies the pixels out into a new buffer on every call: hand that over.
+      const { data } = ctx.getImageData(0, 0, size.width, size.height);
+      return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     },
   };
 }

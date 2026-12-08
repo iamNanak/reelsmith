@@ -44,6 +44,9 @@ export interface Surface {
   drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
   /** Blends a transparent layer (a Lottie cue, a caption page) over the surface. */
   drawLayer(layer: RgbaRegion): void;
-  /** Copies the finished frame (RGBA, alpha 255) into `target` (width × height × 4 bytes). */
-  readInto(target: Uint8Array): void;
+  /**
+   * The finished frame (RGBA, alpha 255; width × height × 4 bytes) in a new buffer each call,
+   * which the surface never touches again, so the caller may hand it on and keep it.
+   */
+  read(): Uint8Array;
 }

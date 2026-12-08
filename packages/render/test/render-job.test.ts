@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { buildTimeline, engineError, err, RenderReportSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { prepareRender } from '../src/application/prepare-render.js';
@@ -65,6 +66,22 @@ describe('render job on fakes: the happy path', { timeout: 60_000 }, () => {
     });
     const calls = harness.surfaces[0]?.calls ?? [];
     expect(calls.slice(-4)).toEqual(['frame', 'layer', 'masked', 'layer']);
+  });
+
+  it('hands the sink a new buffer each frame, which later frames never change', async () => {
+    const kept: Uint8Array[] = [];
+    const sink = recordingSink({ onWrite: () => undefined });
+    const write = sink.write.bind(sink);
+    sink.write = (frame) => (kept.push(frame), write(frame));
+    await job(fakeHarness())({
+      plan: fixturePlan,
+      analysis: fixtureAnalysis,
+      source: source(6),
+      sink,
+    });
+    const hash = (frame: Uint8Array) => createHash('sha256').update(frame).digest('hex');
+    expect(kept.map(hash)).toEqual(sink.hashes);
+    expect(new Set(kept.map((frame) => frame.buffer)).size).toBe(6);
   });
 
   it('reports progress about once a second and 100% at the end', async () => {

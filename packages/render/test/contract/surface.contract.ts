@@ -20,8 +20,7 @@ function region(box: RgbaRegion['box'], rgba: readonly number[]): RgbaRegion {
 }
 
 function pixelAt(surface: Surface, x: number, y: number): number[] {
-  const out = new Uint8Array(SIZE.width * SIZE.height * 4);
-  surface.readInto(out);
+  const out = surface.read();
   const at = (y * SIZE.width + x) * 4;
   return Array.from(out.subarray(at, at + 4));
 }
@@ -67,12 +66,24 @@ function drawingCases(create: (size: Size) => Surface) {
     const footage = { ...size, data };
     const surface = create(size);
     surface.drawFrame(footage);
-    const before = new Uint8Array(data.length);
-    surface.readInto(before);
+    const before = surface.read();
     surface.drawMasked(footage);
-    const after = new Uint8Array(data.length);
-    surface.readInto(after);
-    expect(after).toEqual(before);
+    expect(surface.read()).toEqual(before);
+  });
+}
+
+function readCases(create: (size: Size) => Surface) {
+  it('reads the whole frame into a new buffer each time, which later drawing never changes', () => {
+    const surface = create(SIZE);
+    surface.drawFrame(frame([1, 2, 3, 255]));
+    const first = surface.read();
+    surface.drawFrame(frame([9, 8, 7, 255]));
+    const second = surface.read();
+    expect(first).toBeInstanceOf(Uint8Array);
+    expect(first.length).toBe(SIZE.width * SIZE.height * 4);
+    expect(first.buffer).not.toBe(second.buffer);
+    expect(Array.from(first.subarray(0, 4))).toEqual([1, 2, 3, 255]);
+    expect(Array.from(second.subarray(0, 4))).toEqual([9, 8, 7, 255]);
   });
 }
 
@@ -182,5 +193,6 @@ export function surfaceContract(name: string, create: (size: Size) => Surface) {
     layerCases(create);
     cameraCases(create);
     bandCases(create);
+    readCases(create);
   });
 }

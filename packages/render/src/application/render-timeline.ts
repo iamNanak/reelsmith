@@ -98,7 +98,6 @@ async function finish(run: TimelineRun, written: number, last: Uint8Array | unde
  */
 export async function renderTimeline(run: TimelineRun): Promise<Result<number, EngineError>> {
   const report = progress(run);
-  const bytes = run.surface.width * run.surface.height * 4;
   let written = 0;
   let last: Uint8Array | undefined;
   for await (const frame of run.source.frames()) {
@@ -108,9 +107,8 @@ export async function renderTimeline(run: TimelineRun): Promise<Result<number, E
       return err(sizeMismatch(frame, run.surface));
     }
     run.passes.draw(frame, written);
-    // A fresh buffer each frame: the sink may still hold the previous one.
-    last = new Uint8Array(bytes);
-    run.surface.readInto(last);
+    // A new buffer each frame (Surface.read): the sink may still hold the previous one.
+    last = run.surface.read();
     const sent = await write(run.sink, last);
     if (!sent.ok) return sent;
     written += 1;

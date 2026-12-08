@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeSurface } from '../../../test/fakes/fake-surface.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
-import type { Surface } from '../../ports/surface.port.js';
 import { FootagePass, SpeakerPass } from './footage-passes.js';
 import type { PassContext } from './layer-pass.js';
 
@@ -22,12 +21,6 @@ function opaque(): RgbaFrame {
 
 function ctx(extra: Partial<PassContext> = {}): PassContext {
   return { index: 0, atMs: 0, view: undefined, marks: { drawnUnderSpeaker: false }, ...extra };
-}
-
-function pixels(surface: Surface): Uint8Array {
-  const out = new Uint8Array(SIZE.width * SIZE.height * 4);
-  surface.readInto(out);
-  return out;
 }
 
 function setup(maskReady = true) {
@@ -71,6 +64,6 @@ describe('SpeakerPass', () => {
     const { surface, speaker } = setup();
     new FootagePass(surface).render(frame, ctx());
     speaker.render(frame, ctx());
-    expect(pixels(surface)).toEqual(pixels(drawn));
+    expect(surface.read()).toEqual(drawn.read());
   });
 });
