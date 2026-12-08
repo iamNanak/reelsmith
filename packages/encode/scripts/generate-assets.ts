@@ -45,6 +45,15 @@ const LUTS: readonly { id: string; title: string; map: (rgb: Rgb) => Rgb }[] = [
       ];
     },
   },
+  {
+    // For a beat that should hit harder (a grade range on a twist or a number); no tint.
+    id: 'contrast',
+    title: 'Punchy contrast',
+    map: ([r, g, b]) => {
+      const strong = (x: number): number => clamp(x - 0.08 * Math.sin(2 * Math.PI * x));
+      return [strong(r), strong(g), strong(b)];
+    },
+  },
 ];
 
 function cubeText(title: string, map: (rgb: Rgb) => Rgb): string {

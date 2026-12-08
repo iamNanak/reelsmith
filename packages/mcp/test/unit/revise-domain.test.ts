@@ -44,6 +44,21 @@ describe('revision commands', () => {
     ]);
   });
 
+  it('the diff lists grade ranges by their words', () => {
+    const plan = examplePlan();
+    const ranged = {
+      ...plan,
+      grade: {
+        lutId: 'neutral',
+        strength: 0,
+        ranges: [{ anchor: { startWord: 2, endWord: 4 }, lutId: 'warm', strength: 0.8 }],
+      },
+    };
+    expect(planDiff(plan, ranged)).toEqual([
+      'grade: none → neutral at 0%; warm at 80% on words 2–4',
+    ]);
+  });
+
   it('reports bad commands with their path under commands', () => {
     const parsed = parseRevisionCommands([{ op: 'add_cut', cut: { id: 'Bad Id' } }]);
     expect(!parsed.ok && parsed.error.map((issue) => issue.path)).toEqual(

@@ -103,6 +103,10 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   `range.startMs` to the word's start and `range.endMs` about 400 ms later; leave `scale` out
   (1.04 and 1.06). Keep them 1 s or more apart in the reel. An accent may sit inside a
   `punch-in`; never put one on a word that is cut.
+- **Look changes:** at most two `grade.ranges`, each over a whole beat (the twist, the key
+  number), never one word. `contrast` makes a beat hit harder; keep the base look calm
+  (`{ lutId: "neutral", strength: 0 }` for none). Ranges fade 0.5 s in and out, so leave 1 s or
+  more between them.
 - **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
@@ -213,3 +217,4 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `CUT_TOO_TIGHT` on a clip with no gaps between words | Keep the cut on the word edges and ask the user to listen there                                             |
 | The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                                                                     |
 | `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |
+| `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`            | Anchor the range to kept words; leave 1 s between ranges or join them                                       |

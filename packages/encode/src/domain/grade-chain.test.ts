@@ -45,4 +45,56 @@ describe('grade chain', () => {
     expect(graph.build()).toBe(`[rgb]lut3d=${escapeGraphText(options)}[graded0]`);
     expect(graph.build()).not.toContain("it's");
   });
+
+  it('ranges are visible even when the base strength is 0', () => {
+    const range = {
+      lutPath: '/l/c.cube',
+      strength: 1,
+      fadeInFrom: 0,
+      fullFrom: 0,
+      fullTo: 5,
+      endBefore: 5,
+    };
+    expect(isVisibleGrade({ lutPath: '/l/n.cube', strength: 0, ranges: [range] })).toBe(true);
+  });
+
+  it('lays a range over the base: lut3d, strength alpha, fades and overlay in frames', () => {
+    const graph = new FilterGraphBuilder();
+    const out = buildGrade(graph, 'rgb', {
+      lutPath: '/l/warm.cube',
+      strength: 1,
+      ranges: [
+        {
+          lutPath: '/l/c.cube',
+          strength: 0.5,
+          fadeInFrom: 10,
+          fullFrom: 22,
+          fullTo: 40,
+          endBefore: 52,
+        },
+      ],
+    });
+    const win = 'between(n\\,10\\,51)';
+    expect(out).toBe('rangeout4');
+    expect(graph.build()).toBe(
+      '[rgb]lut3d=file=/l/warm.cube:interp=tetrahedral[graded0];' +
+        '[graded0]split=2[keep1][tograde2];' +
+        `[tograde2]format=gbrap,lut3d=file=/l/c.cube:interp=tetrahedral:enable=${win},` +
+        'colorchannelmixer=aa=0.5,fade=t=in:s=10:n=12:alpha=1,fade=t=out:s=40:n=12:alpha=1[ranged3];' +
+        `[keep1][ranged3]overlay=format=gbrp:enable=${win}[rangeout4]`,
+    );
+  });
+
+  it('a range with no room to fade gets no fade filters; base 0 starts from the input', () => {
+    const graph = new FilterGraphBuilder();
+    buildGrade(graph, 'rgb', {
+      lutPath: '/l/n.cube',
+      strength: 0,
+      ranges: [
+        { lutPath: '/l/c.cube', strength: 1, fadeInFrom: 0, fullFrom: 0, fullTo: 9, endBefore: 9 },
+      ],
+    });
+    expect(graph.build()).toMatch(/^\[rgb\]split=2/);
+    expect(graph.build()).not.toContain('fade=');
+  });
 });

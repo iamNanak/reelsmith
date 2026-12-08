@@ -17,16 +17,79 @@ const assets: AssetLibrary = {
 };
 
 describe('resolveGrade', () => {
+  const word = (i: number, startMs: number, endMs: number) => ({
+    i,
+    text: `w${String(i)}`,
+    emphasis: false,
+    source: { startMs, endMs },
+    output: { startMs, endMs },
+  });
+  const placement = {
+    rate: { num: 25, den: 1 },
+    frameCount: 100,
+    timeline: {
+      durationMs: 4000,
+      segments: [{ sourceStartMs: 0, sourceEndMs: 4000, outputStartMs: 0 }],
+      words: [word(0, 0, 400), word(1, 1000, 2000), word(2, 3800, 4000)],
+    },
+  };
+  const ranged = (lutId: string, startWord: number, strength = 1) => ({
+    anchor: { startWord, endWord: startWord },
+    lutId,
+    strength,
+  });
+
   it('finds the LUT file and keeps the strength', () => {
-    expect(resolveGrade(assets, { lutId: 'warm', strength: 0.6 })).toEqual(
+    expect(resolveGrade(assets, { lutId: 'warm', strength: 0.6 }, placement)).toEqual(
       ok({ lutPath: '/a/luts/warm.cube', strength: 0.6 }),
     );
-    expect(resolveGrade(assets, undefined)).toEqual(ok(undefined));
+    expect(resolveGrade(assets, undefined, placement)).toEqual(ok(undefined));
   });
 
   it('checks the id even at strength 0, but adds no grade', () => {
-    expect(resolveGrade(assets, { lutId: 'warm', strength: 0 })).toEqual(ok(undefined));
-    const unknown = resolveGrade(assets, { lutId: 'teal', strength: 0 });
+    expect(resolveGrade(assets, { lutId: 'warm', strength: 0 }, placement)).toEqual(ok(undefined));
+    const unknown = resolveGrade(assets, { lutId: 'teal', strength: 0 }, placement);
+    expect(unknown.ok ? undefined : unknown.error.code).toBe('LUT_UNKNOWN');
+  });
+
+  it('places ranges on the frame grid, even with a base at strength 0', () => {
+    const grade = { lutId: 'warm', strength: 0, ranges: [ranged('warm', 1, 0.5)] };
+    expect(resolveGrade(assets, grade, placement)).toEqual(
+      ok({
+        lutPath: '/a/luts/warm.cube',
+        strength: 0,
+        ranges: [
+          {
+            lutPath: '/a/luts/warm.cube',
+            strength: 0.5,
+            fadeInFrom: 13,
+            fullFrom: 25,
+            fullTo: 50,
+            endBefore: 63,
+          },
+        ],
+      }),
+    );
+  });
+
+  it('clips a range at the reel start and end', () => {
+    const grade = { lutId: 'warm', strength: 0, ranges: [ranged('warm', 0), ranged('warm', 2)] };
+    const result = resolveGrade(assets, grade, placement);
+    const ranges = result.ok ? result.value?.ranges : undefined;
+    expect(ranges?.map((r) => [r.fadeInFrom, r.fullFrom, r.fullTo, r.endBefore])).toEqual([
+      [0, 0, 10, 23],
+      [83, 95, 100, 100],
+    ]);
+  });
+
+  it('skips a range at strength 0, and fails on an unknown range LUT', () => {
+    const quiet = { lutId: 'warm', strength: 0, ranges: [ranged('warm', 1, 0)] };
+    expect(resolveGrade(assets, quiet, placement)).toEqual(ok(undefined));
+    const unknown = resolveGrade(
+      assets,
+      { lutId: 'warm', strength: 1, ranges: [ranged('teal', 1)] },
+      placement,
+    );
     expect(unknown.ok ? undefined : unknown.error.code).toBe('LUT_UNKNOWN');
   });
 });

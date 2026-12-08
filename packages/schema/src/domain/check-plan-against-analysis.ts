@@ -1,5 +1,6 @@
 import type { Analysis } from './analysis.js';
 import { checkCaptionWords } from './analysis-check-captions.js';
+import { gradeRangeIssues } from './analysis-check-grade.js';
 import { checkPlanExtras } from './analysis-check-extras.js';
 import { checkCutsAgainstWords } from './analysis-check-cuts.js';
 import { checkCutRanges } from './analysis-check-ranges.js';
@@ -23,6 +24,7 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
   const { media, transcript } = analysis;
   const { cuts, captions } = plan;
   const { words } = transcript;
+  const timeline = buildTimeline(plan, analysis);
   const spans = mergeCutRanges(
     cuts.map((cut) => cut.range),
     media.durationMs,
@@ -31,14 +33,10 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
     ...checkCutRanges({ cuts, durationMs: media.durationMs }),
     ...checkCutsAgainstWords({ cuts, spans, words }),
     ...checkCaptionWords({ captions, spans, media, words }),
-    ...checkCaptionReplace({ captions, kept: keptWords(plan, analysis) }),
+    ...checkCaptionReplace({ captions, kept: timeline.words.flatMap((w) => words[w.i] ?? []) }),
     ...checkPlanExtras({ plan, durationMs: media.durationMs, spans, words }),
+    ...gradeRangeIssues({ grade: plan.grade, timeline, wordCount: words.length }),
   ];
-}
-
-function keptWords(plan: EditPlan, analysis: Analysis) {
-  const { words } = analysis.transcript;
-  return buildTimeline(plan, analysis).words.flatMap((word) => words[word.i] ?? []);
 }
 
 const RERUN_HINT = 'Run analyze again on this clip and use the new analysisId in the plan.';

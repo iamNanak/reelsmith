@@ -89,11 +89,16 @@ function styleLines(before: EditPlan, after: EditPlan): (string | undefined)[] {
   ];
 }
 
+const percent = (strength: number): string => `${String(Math.round(strength * 100))}%`;
+
 function gradeText(plan: EditPlan): string {
   const grade = plan.grade;
-  return grade === undefined
-    ? 'none'
-    : `${grade.lutId} at ${String(Math.round(grade.strength * 100))}%`;
+  if (grade === undefined) return 'none';
+  const ranges = (grade.ranges ?? []).map(
+    ({ anchor, lutId, strength }) =>
+      `${lutId} at ${percent(strength)} on words ${String(anchor.startWord)}–${String(anchor.endWord)}`,
+  );
+  return [`${grade.lutId} at ${percent(grade.strength)}`, ...ranges].join('; ');
 }
 
 function sameJson(a: unknown, b: unknown): boolean {

@@ -22,10 +22,14 @@ Built on branch `p1-mirage-ideas` (Steps 0–4):
 | 3    | Camera accents `punch` and `hit` on one stressed word                                                                                                        | Designed, deterministic curves (sine lead-in, exponential decay, exactly 1 at the end) run on output time, so cuts do not make them jump. Small scale ranges per kind keep them subtle. No random shake                 |
 | 4    | A share copy under 28,000,000 bytes beside any bigger reel                                                                                                   | Only the video is re-encoded, and the audio is copied so the loudness stays exact. The allowed encoders have no two-pass mode, so we measure the result and retry once. Any problem is a warning, never a failed render |
 
-Deferred (not on the backlog until the lead re-opens them):
+The lead re-opened Steps 5–7 on 2026-12-08:
 
-- **Step 5, grade keys** (a look that changes during the reel): each LUT is one more
-  full-frame pass, and the value for talking-head reels is unproven.
+| Step | What                                                                                                             | Why this shape                                                                                                                                                                                                                          |
+| ---- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5    | `grade.ranges`: another look over a span of words, fading 500 ms in before the first word and out after the last | Anchored to words like visuals, so cuts never strand a key. Each range is a graded copy overlaid only inside its frames (`enable`), with frame-exact fades; a per-frame `blend` expression was about 25× slower. New CC0 LUT `contrast` |
+
+Still deferred:
+
 - **Step 6, split-screen** (a data visual on top, the speaker below): this needs a new surface
   destination, a pass order and a check of every visual template in a half-size box. It is a
   bigger feature than the rest together.
@@ -36,11 +40,12 @@ Deferred (not on the backlog until the lead re-opens them):
 ## Consequences
 
 - Schema v1 gains only optional fields and enum values: `captions.replace`,
-  `TimelineWord.joinedTo` and camera kinds `punch` and `hit`. An older engine cannot read a
+  `TimelineWord.joinedTo`, camera kinds `punch` and `hit`, and `grade.ranges`. An older engine cannot read a
   plan that uses them; that is the normal v1 rule.
 - New plan checks: `DUPLICATE_REPLACE`, `REPLACE_NO_MATCH`, `REPLACE_OVERLAP`,
   `REPLACE_SKIPPED_OVERRIDE`, `CAMERA_SCALE_RANGE`, `CAMERA_ACCENT_RANGE`,
-  `CAMERA_ACCENT_CUT`, `CAMERA_ACCENTS_CLOSE` and `CAMERA_ACCENTS_MANY`.
+  `CAMERA_ACCENT_CUT`, `CAMERA_ACCENTS_CLOSE`, `CAMERA_ACCENTS_MANY`, `GRADE_RANGE_OVERLAP`,
+  `GRADE_RANGE_CUT`, `GRADE_RANGES_CLOSE` and `GRADE_RANGES_MANY`.
 - New render warnings: `SHARE_COPY_TOO_LONG`, `SHARE_COPY_TOO_BIG` and `SHARE_COPY_FAILED`.
 - Not checked here: on Windows, how much Media Foundation and OpenH264 overshoot the share-copy
   bitrate (only VideoToolbox was run). The retry logic is tested with fake sizes only.

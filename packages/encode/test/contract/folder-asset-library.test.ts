@@ -7,7 +7,7 @@ import {
   createFolderAssetLibrary,
 } from '../../src/adapters/folder-asset-library.adapter.js';
 
-const LUT_IDS = ['neutral', 'warm'];
+const LUT_IDS = ['neutral', 'warm', 'contrast'];
 const SOUND_IDS = ['whoosh', 'click', 'pop', 'ding'];
 
 function cubeValues(path: string): { size: number; rows: number[][] } {

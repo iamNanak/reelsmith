@@ -14,7 +14,7 @@ Ops and their fields:
 - visuals: add_visual { visual }, remove_visual { id }, update_visual { id, changes }
 - camera: add_camera_move { move: { id, range, kind?, target?, scale? } } (kind "punch-in", "zoom", or the accents "punch" and "hit" on a stressed word), remove_camera_move { id }
 - audio: set_music { music }, clear_music, add_sfx { sfx: { id, trackId, atMs, gainDb? } }, remove_sfx { id }
-- look: set_grade { grade: { lutId, strength? } }, clear_grade, set_canvases { canvases }
+- look: set_grade { grade: { lutId, strength?, ranges? } } (ranges are kept unless given; [] removes them), clear_grade, set_canvases { canvases }
 Commands run in order (a later one can address what an earlier one added). The new plan gets every plan_edit check; you get its planId, what changed, any warnings and the clip's history. Then render the new planId. undo and redo step through the history.`;
 
 const STEP_DESCRIPTION = (verb: string): string =>

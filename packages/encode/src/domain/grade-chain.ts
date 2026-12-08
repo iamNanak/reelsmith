@@ -1,15 +1,18 @@
 import { filter, type Filter, type FilterGraphBuilder } from './filter-graph.js';
+import { buildGradeRanges, type LutRange } from './grade-ranges.js';
 
 /** A colour grade ready for the graph: a resolved .cube file and how much of it to use. */
 export interface LutGrade {
   readonly lutPath: string;
   /** 0 = the source untouched, 1 = the full LUT; in between, a linear mix of the two. */
   readonly strength: number;
+  /** Looks over spans of words, on the output frame grid, laid over the base in order. */
+  readonly ranges?: readonly LutRange[];
 }
 
-/** True when the grade changes any pixel (strength 0 adds no filters at all). */
+/** True when the grade changes any pixel (strength 0 and no ranges adds no filters at all). */
 export function isVisibleGrade(grade: LutGrade | undefined): grade is LutGrade {
-  return grade !== undefined && grade.strength > 0;
+  return grade !== undefined && (grade.strength > 0 || (grade.ranges?.length ?? 0) > 0);
 }
 
 /**
@@ -33,11 +36,16 @@ const lut3d = (grade: LutGrade): Filter =>
   filter('lut3d', { file: grade.lutPath, interp: 'tetrahedral' });
 
 /**
- * Applies a LUT to the RGB pad `input`. Full strength is lut3d alone; partial strength splits
+ * Applies the base LUT to the RGB pad `input`, then any ranges over it. Full strength is lut3d alone; partial strength splits
  * the picture, grades one copy and blends it over the other (`normal` mode with opacity =
  * strength: out = graded × s + source × (1 − s)). Returns the graded pad label.
  */
 export function buildGrade(graph: FilterGraphBuilder, input: string, grade: LutGrade): string {
+  const base = grade.strength > 0 ? buildBaseGrade(graph, input, grade) : input;
+  return buildGradeRanges(graph, base, grade.ranges ?? []);
+}
+
+function buildBaseGrade(graph: FilterGraphBuilder, input: string, grade: LutGrade): string {
   const out = graph.label('graded');
   if (grade.strength >= 1) {
     graph.chain({ inputs: [input], filters: [lut3d(grade)], outputs: [out] });

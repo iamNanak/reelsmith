@@ -31,6 +31,20 @@ describe('capabilityIssues', () => {
     expect(capabilityIssues({ ...base, plan: withAll })).toEqual([]);
   });
 
+  it('checks the LUT of every grade range', () => {
+    const range = (lutId: string, startWord: number) => ({
+      anchor: { startWord, endWord: startWord },
+      lutId,
+    });
+    const issues = capabilityIssues({
+      ...base,
+      plan: plan({ grade: { lutId: 'warm', ranges: [range('warm', 0), range('wram', 2)] } }),
+    });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['LUT_NOT_FOUND', 'grade.ranges[1].lutId'],
+    ]);
+  });
+
   it('rejects an unknown LUT, sound effect or style profile with a did-you-mean', () => {
     const issues = capabilityIssues({
       ...base,

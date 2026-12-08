@@ -6,13 +6,20 @@ import { prepareEdit } from '../slice-command.js';
 type GradeInput = NonNullable<PlanSlices['grade']>;
 type EditResult = Result<EditCommand, PlanIssue[]>;
 
-/** Sets the colour look: an owned LUT by id, blended by `strength` (0–1). */
+/**
+ * Sets the colour look: an owned LUT by id, blended by `strength` (0–1). The plan's grade
+ * ranges are kept unless `ranges` is given, which replaces them (an empty list removes them).
+ */
 export function setGrade(plan: EditPlan, options: { readonly grade: GradeInput }): EditResult {
-  const { lutId, strength = 1 } = options.grade;
+  const { lutId, strength = 1, ranges } = options.grade;
+  const kept = ranges ?? plan.grade?.ranges;
+  const value = { ...options.grade, ...(kept === undefined ? {} : { ranges: kept }) };
+  const count = kept?.length ?? 0;
+  const rangeText = count === 0 ? '' : ` with ${String(count)} range${count === 1 ? '' : 's'}`;
   return prepareEdit(plan, {
     key: 'grade',
-    value: options.grade,
-    description: `Set grade to ${lutId} at ${String(Math.round(strength * 100))}%`,
+    value,
+    description: `Set grade to ${lutId} at ${String(Math.round(strength * 100))}%${rangeText}`,
   });
 }
 

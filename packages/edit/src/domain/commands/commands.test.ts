@@ -164,6 +164,22 @@ describe('optional sections', () => {
     expect(grade.ok && grade.value.description).toBe('Set grade to warm at 50%');
   });
 
+  it('keeps grade ranges on a new base look unless ranges are given, and undoes', () => {
+    const range = { anchor: { startWord: 1, endWord: 2 }, lutId: 'warm', strength: 1 };
+    const plan = applied(
+      barePlan(),
+      setGrade(barePlan(), { grade: { lutId: 'neutral', strength: 0, ranges: [range] } }),
+    );
+    const command = setGrade(plan, { grade: { lutId: 'warm', strength: 0.4 } });
+    expect(command.ok && command.value.description).toBe('Set grade to warm at 40% with 1 range');
+    const kept = applied(plan, command);
+    expect(kept.grade).toEqual({ lutId: 'warm', strength: 0.4, ranges: [range] });
+    const undone = command.ok ? command.value.undo(kept) : undefined;
+    expect(undone?.ok && undone.value.grade).toEqual(plan.grade);
+    const cleared = applied(plan, setGrade(plan, { grade: { lutId: 'warm', ranges: [] } }));
+    expect(cleared.grade?.ranges).toEqual([]);
+  });
+
   it('sets reframe, undoes back to no field, and refuses the same mode twice', () => {
     const plan = barePlan();
     const command = setReframe(plan, { reframe: 'center' });

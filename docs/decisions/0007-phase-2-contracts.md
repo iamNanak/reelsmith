@@ -17,7 +17,7 @@ additions are optional within edit-plan v1: every plan written before still pars
 | `visuals?`        | `Visual[]` = `VizSpec` + `id`; anchored to transcript words                               | viz, render        |
 | `camera?`         | `{ moves: CameraMove[] }`; `range` in source ms, `kind` punch-in/zoom/punch/hit, `target` | render (+ analyze) |
 | `audio.sfx?`      | `Sfx[]` = `{ id, trackId, atMs, gainDb }`; `atMs` in source ms                            | encode             |
-| `grade?`          | `{ lutId, strength }`; an owned `.cube` LUT                                               | encode             |
+| `grade?`          | `{ lutId, strength, ranges? }`; an owned `.cube` LUT; ranges change the look over words   | encode             |
 | `style.profileId` | id of a saved `StyleProfile`                                                              | clone, mcp         |
 
 Also in schema:

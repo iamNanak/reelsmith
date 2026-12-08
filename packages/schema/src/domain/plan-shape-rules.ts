@@ -2,6 +2,7 @@ import { replaceRuleKey } from './caption-replace.js';
 import type { EditPlan } from './edit-plan.js';
 import type { PlanIssue } from './issues.js';
 import { idOwners } from './plan-id-owners.js';
+import { checkGradeRanges } from './plan-shape-grade.js';
 import { checkCameraAccents, checkCameraOrder } from './plan-shape-camera.js';
 
 function error(code: string, path: string, text: { message: string; hint: string }): PlanIssue {
@@ -97,5 +98,6 @@ export function checkPlanShape(plan: EditPlan): PlanIssue[] {
     ...checkReplace(plan.captions.replace),
     ...checkCameraOrder(plan.camera),
     ...checkCameraAccents(plan.camera),
+    ...checkGradeRanges(plan.grade),
   ];
 }

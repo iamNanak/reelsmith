@@ -115,11 +115,18 @@ function notInstalled(trackId: string, install: TrackInstall): PlanIssue {
 
 function gradeIssues(plan: EditPlan, lutIds: readonly string[]): PlanIssue[] {
   const grade = plan.grade;
-  if (grade === undefined || lutIds.includes(grade.lutId)) {
-    return [];
-  }
-  const req = { id: grade.lutId, known: lutIds, code: 'LUT_NOT_FOUND', path: 'grade.lutId' };
-  return [unknownId({ ...req, noun: 'colour LUT', fallback: 'Or remove grade.' })];
+  if (grade === undefined) return [];
+  const used = [
+    { id: grade.lutId, path: 'grade.lutId', fallback: 'Or remove grade.' },
+    ...(grade.ranges ?? []).map((range, i) => ({
+      id: range.lutId,
+      path: `grade.ranges[${String(i)}].lutId`,
+      fallback: 'Or remove the range.',
+    })),
+  ];
+  return used
+    .filter(({ id }) => !lutIds.includes(id))
+    .map((req) => unknownId({ ...req, known: lutIds, code: 'LUT_NOT_FOUND', noun: 'colour LUT' }));
 }
 
 function sfxIssues(plan: EditPlan, sfxIds: readonly string[]): PlanIssue[] {

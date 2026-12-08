@@ -183,7 +183,11 @@ export function openSourceFrames(
   if (!rate.ok) return rate;
   const plan = frameSpans(req.timeline.segments, { rate: rate.value, sampleRate: SAMPLE_RATE });
   if (plan.frameCount === 0) return err(nothingKept());
-  const grade = resolveGrade(deps.assets, req.grade);
+  const grade = resolveGrade(deps.assets, req.grade, {
+    timeline: req.timeline,
+    rate: rate.value,
+    frameCount: plan.frameCount,
+  });
   if (!grade.ok) return grade;
   const ctx = { plan, rate: rate.value, size: reelSize(req.canvas), grade: grade.value };
   return ok({

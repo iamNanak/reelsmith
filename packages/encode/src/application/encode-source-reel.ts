@@ -116,7 +116,11 @@ async function prepare(
   }
   const plan = frameSpans(req.timeline.segments, { rate: req.frameRate, sampleRate: SAMPLE_RATE });
   if (plan.frameCount === 0) return err(nothingKept());
-  const grade = resolveGrade(deps.assets, req.grade);
+  const grade = resolveGrade(deps.assets, req.grade, {
+    timeline: req.timeline,
+    rate: req.frameRate,
+    frameCount: plan.frameCount,
+  });
   if (!grade.ok) return grade;
   const space = await checkSpace(deps.fs, req, plan);
   if (space !== undefined) return err(space);

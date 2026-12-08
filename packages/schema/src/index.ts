@@ -44,7 +44,14 @@ export {
   type Camera,
   type CameraMove,
 } from './domain/camera.js';
-export { GradeSchema, type Grade } from './domain/grade.js';
+export {
+  GRADE_FADE_MS,
+  GradeRangeSchema,
+  GradeSchema,
+  type Grade,
+  type GradeRange,
+} from './domain/grade.js';
+export { gradeRangeTimes, type GradeRangeTime } from './domain/grade-range-times.js';
 export {
   FACE_TRACK_VERSION,
   FaceBoxSchema,
