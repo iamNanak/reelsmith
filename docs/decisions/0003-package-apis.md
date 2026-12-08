@@ -57,6 +57,20 @@ pass `{ ...process.env, X }`. `writeFileAtomic` throws on disk-full, so callers 
 before large writes. Arguments are always an array, never a shell string. Child stdio is always
 piped; nothing is inherited (stdout of the MCP server is the protocol).
 
+**Revision (render speed step 4): `spawnFrames`.** `ProcessRunner` gains
+`spawnFrames(cmd, { signal?, frameBytes, ahead? /* default 4 */ }): FrameReading`, where
+`FrameReading` is `{ frames(): AsyncIterable<Uint8Array>; done(): Promise<Result<ProcessExit &
+{ partialBytes: number }, ProcessError>> }`. A worker thread (the frame pump,
+`adapters/frame-pump.worker.ts`, Node built-ins only) owns the child's stdout, cuts it into frames
+of exactly `frameBytes`, each a fresh `ArrayBuffer` transferred to the caller (who may keep it),
+and stays at most `ahead` frames ahead. Why: while the main event loop is blocked (compositing),
+a child can write only one pipe buffer ahead (64 KB on macOS; one 1080×1920 RGBA frame is 8.3
+MB), so ffmpeg sat idle. Kill escalation and `ProcessError` kinds are the same as `spawn()` and
+are decided on the main thread; leaving the loop early aborts; after an abort the pump thread is
+stopped only after the child's exit is reported, or after 5 s, when the child is first killed by
+pid. `partialBytes > 0` means stdout ended mid-frame. Only encode's `openSourceFrames` uses it;
+encode's port mirrors the shape. No `SharedArrayBuffer` (napi `ImageData` rejects it).
+
 ## `@reelsmith/analyze`
 
 ```ts
