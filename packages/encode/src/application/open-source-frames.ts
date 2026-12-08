@@ -160,13 +160,15 @@ async function commandFor(
   };
 }
 
-/** After the last frame: how ffmpeg ended. */
-async function checkExit(reading: FrameReading, frameBytes: number): Promise<void> {
+/**
+ * After the last frame: how ffmpeg ended. A failed exit is classified even when it cut a frame
+ * short (a crash mid-frame); a clean exit that left a partial frame means unreadable output.
+ */
+async function checkExit(reading: FrameReading): Promise<void> {
   const exit = await reading.done();
   if (!exit.ok) throw new EncodeFailure(classifyFfmpegFailure(exit.error));
-  const partial = exit.value.partialBytes;
-  if (partial !== 0) {
-    throw new Error(`stream ended mid-frame (${String(partial)} of ${String(frameBytes)} bytes)`);
+  if (exit.value.partialBytes !== 0) {
+    throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip ended mid-frame.'));
   }
 }
 
@@ -203,7 +205,7 @@ async function* streamFrames(
     // must not be aborted here, or its exit reads as ABORTED instead of INPUT_CORRUPT below.
     if (!drained) stop.abort();
   }
-  await checkExit(reading, frameBytes);
+  await checkExit(reading);
   const missing = ctx.plan.frameCount - count;
   if (missing > SHORT_FRAME_TOLERANCE || last === undefined) {
     throw new EncodeFailure(

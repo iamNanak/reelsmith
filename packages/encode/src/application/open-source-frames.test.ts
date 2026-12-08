@@ -199,3 +199,27 @@ describe('openSourceFrames reads frames through spawnFrames', () => {
     expect(failure).toBeInstanceOf(EncodeFailure);
   });
 });
+
+describe('openSourceFrames when ffmpeg output ends mid-frame', () => {
+  it('reports a clean exit mid-frame as INPUT_CORRUPT', async () => {
+    const deps = fakeDeps({ frames: 10, partialBytes: 1234 }).deps;
+    const failure = await drain(deps).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(EncodeFailure);
+    expect((failure as EncodeFailure).error.code).toBe('INPUT_CORRUPT');
+    expect((failure as EncodeFailure).error.message).toBe('The clip ended mid-frame.');
+  });
+
+  it('reports a crash mid-frame as the classified ffmpeg failure', async () => {
+    const crashed = fakeDeps({
+      frames: 4,
+      partialBytes: 1234,
+      exit: { kind: 'signal', signal: 'SIGSEGV' },
+    });
+    const viaCrash = await drain(crashed.deps).catch((e: unknown) => e);
+    const plain = fakeDeps({ frames: 4, exit: { kind: 'signal', signal: 'SIGSEGV' } });
+    const viaBoundary = await drain(plain.deps).catch((e: unknown) => e);
+    expect(viaCrash).toBeInstanceOf(EncodeFailure);
+    expect((viaCrash as EncodeFailure).error).toEqual((viaBoundary as EncodeFailure).error);
+    expect((viaCrash as EncodeFailure).error.code).not.toBe('INPUT_CORRUPT');
+  });
+});
