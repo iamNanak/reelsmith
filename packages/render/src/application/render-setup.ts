@@ -5,7 +5,7 @@ import {
   shownText,
   type CaptionLayout,
 } from '../domain/caption-layout.js';
-import { buildCaptionPages, type CaptionPage } from '../domain/caption-pages.js';
+import { buildCaptionPagesWith, type CaptionPage } from '../domain/caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import { captionLayoutOptions } from '../domain/caption-spacing.js';
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
@@ -156,11 +156,11 @@ export function layoutCaptions(
 ): CaptionSetup {
   const { uppercase } = look;
   const options = captionLayoutOptions(look);
-  const pages = buildCaptionPages(
-    prepared.captionUnits,
-    captionLineFits(painter.measurer, options),
-    look.lines,
-  );
+  const pages = buildCaptionPagesWith(prepared.captionUnits, {
+    fits: captionLineFits(painter.measurer, options),
+    rule: look.lines,
+    translation: prepared.translationSegments,
+  });
   const layouts = pages.map((page) => layoutCaptionPage(page, painter.measurer, options));
   const glyphs = captionGlyphIssues(prepared.captionUnits, (text) =>
     painter.missingGlyphs(shownText(text, uppercase)),

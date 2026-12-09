@@ -11,6 +11,11 @@ import {
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
+import {
+  segmentBoundaries,
+  sortSegments,
+  type TranslationSegment,
+} from '../domain/caption-segments.js';
 import { buildCaptionUnits, type CaptionUnit } from '../domain/caption-units.js';
 import { captionScriptIssues } from '../domain/caption-warnings.js';
 import { designSizeOf } from '../domain/frame-layout.js';
@@ -30,6 +35,11 @@ export interface PreparedRender {
    * fonts (`layoutCaptions`), so a line never outgrows the safe box.
    */
   readonly captionUnits: readonly CaptionUnit[];
+  /**
+   * Translation segments sorted by `startWord`, for the pages built later. Empty unless the
+   * translation is drawn (captions on, a translation, `show` not false): then nothing changes.
+   */
+  readonly translationSegments: readonly TranslationSegment[];
   readonly cues: readonly PreparedCue[];
   /** Slots placed from the head (`x-reelsmith.placement`); empty keeps every cue as designed. */
   readonly anchorRules: readonly CueAnchorRule[];
@@ -82,6 +92,13 @@ function maskIssue(analysis: Analysis): PlanIssue[] {
   ];
 }
 
+/** The translation segments in word order, when the plan draws a translation; else none. */
+function drawnSegments(plan: EditPlan): readonly TranslationSegment[] {
+  const { translation, enabled } = plan.captions;
+  if (!enabled || translation === undefined || translation.show === false) return [];
+  return sortSegments(translation.segments);
+}
+
 /**
  * Works out the whole render before any pixel: the output timeline, caption units,
  * the scheduled cues with their filled templates, and the warnings. Pure.
@@ -93,10 +110,14 @@ export function prepareRender(
 ): Result<PreparedRender, EngineError> {
   const cues = prepareCues(style, { plan, analysis });
   if (!cues.ok) return cues;
-  const units = plan.captions.enabled ? buildCaptionUnits(cues.value.timeline.words) : [];
+  const segments = drawnSegments(plan);
+  const units = plan.captions.enabled
+    ? buildCaptionUnits(cues.value.timeline.words, segmentBoundaries(segments))
+    : [];
   return ok({
     timeline: cues.value.timeline,
     captionUnits: units,
+    translationSegments: segments,
     cues: cues.value.cues,
     anchorRules: cues.value.anchorRules,
     maskReady: analysis.masks.person === 'ready',

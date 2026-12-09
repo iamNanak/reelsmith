@@ -1,4 +1,11 @@
 import { DEFAULT_LINE_RULE, maxLinesOf, type LineRule } from './caption-axes.js';
+import {
+  crossesBoundary,
+  segmentBoundaries,
+  segmentIndexOf,
+  sortSegments,
+  type TranslationSegment,
+} from './caption-segments.js';
 import { PAUSE_MS, type CaptionUnit } from './caption-units.js';
 import { graphemeCount } from './scripts.js';
 
@@ -13,6 +20,11 @@ export interface CaptionPage {
   readonly lines: readonly (readonly CaptionUnit[])[];
   readonly startMs: number;
   readonly endMs: number;
+  /**
+   * The translated second line of the segment this page lies in. Only on pages inside a segment,
+   * and only when the plan draws a translation; a segment over several pages repeats it.
+   */
+  readonly translation?: { readonly text: string; readonly segment: number };
 }
 
 /** Sentence ends: . ? ! (with optional closing quote/bracket) and the Devanagari danda । ॥. */
@@ -22,8 +34,15 @@ function lineLength(line: readonly CaptionUnit[]): number {
   return graphemeCount(line.map((unit) => unit.text).join(' '));
 }
 
-function breaksAfter(previous: CaptionUnit, next: CaptionUnit): boolean {
-  return next.startMs - previous.endMs >= PAUSE_MS || SENTENCE_END.test(previous.text);
+function breaksAfter(context: PlaceContext, unit: CaptionUnit): boolean {
+  const { previous, boundaries } = context;
+  if (previous === undefined) return false;
+  const lastWord = Math.max(...previous.words);
+  return (
+    unit.startMs - previous.endMs >= PAUSE_MS ||
+    SENTENCE_END.test(previous.text) ||
+    crossesBoundary(boundaries, lastWord, unit.words[0] ?? lastWord)
+  );
 }
 
 /** Whether a line of more than one unit is narrow enough to show. */
@@ -47,12 +66,9 @@ function fitsLastLine(draft: Draft, unit: CaptionUnit, context: PlaceContext): b
 }
 
 function placeUnit(drafts: Draft[], unit: CaptionUnit, context: PlaceContext): void {
-  const { previous, rule } = context;
+  const { rule } = context;
   const draft = drafts.at(-1);
-  const newPage =
-    draft === undefined ||
-    rule.kind === 'word' ||
-    (previous !== undefined && breaksAfter(previous, unit));
+  const newPage = draft === undefined || rule.kind === 'word' || breaksAfter(context, unit);
   if (newPage) {
     drafts.push([[unit]]);
   } else if (fitsLastLine(draft, unit, context)) {
@@ -68,12 +84,51 @@ interface PlaceContext {
   readonly previous: CaptionUnit | undefined;
   readonly fits: LineFits;
   readonly rule: LineRule;
+  readonly boundaries: readonly number[];
 }
 
-function toPage(lines: Draft): CaptionPage {
+function translationOf(
+  first: CaptionUnit | undefined,
+  segments: readonly TranslationSegment[],
+): CaptionPage['translation'] {
+  const segment = segmentIndexOf(segments, first?.words[0] ?? -1);
+  const text = segment === undefined ? undefined : segments[segment]?.text;
+  return text === undefined || segment === undefined ? undefined : { text, segment };
+}
+
+function toPage(lines: Draft, segments: readonly TranslationSegment[]): CaptionPage {
   const first = lines[0]?.[0];
   const last = lines.at(-1)?.at(-1);
-  return { lines, startMs: first?.startMs ?? 0, endMs: last?.highlightEndMs ?? 0 };
+  const page = { lines, startMs: first?.startMs ?? 0, endMs: last?.highlightEndMs ?? 0 };
+  const translation = translationOf(first, segments);
+  return translation === undefined ? page : { ...page, translation };
+}
+
+/** How pages are filled: the width check, the line rule and the translation segments. */
+export interface PageOptions {
+  readonly fits?: LineFits;
+  readonly rule?: LineRule;
+  /** The plan's translation segments, any order. Each boundary starts a new page. */
+  readonly translation?: readonly TranslationSegment[];
+}
+
+/**
+ * Builds the pages. Each translation segment boundary starts a new page, and each page inside a
+ * segment carries its text; `segment` indexes the segments in word order. Without segments the
+ * pages are exactly those of `buildCaptionPages(units, fits, rule)`.
+ */
+export function buildCaptionPagesWith(
+  units: readonly CaptionUnit[],
+  options: PageOptions,
+): CaptionPage[] {
+  const { fits = ANY_WIDTH, rule = DEFAULT_LINE_RULE } = options;
+  const segments = sortSegments(options.translation ?? []);
+  const boundaries = segmentBoundaries(segments);
+  const drafts: Draft[] = [];
+  units.forEach((unit, index) => {
+    placeUnit(drafts, unit, { previous: units[index - 1], fits, rule, boundaries });
+  });
+  return drafts.map((draft) => toPage(draft, segments));
 }
 
 export function buildCaptionPages(
@@ -81,9 +136,5 @@ export function buildCaptionPages(
   fits: LineFits = ANY_WIDTH,
   rule: LineRule = DEFAULT_LINE_RULE,
 ): CaptionPage[] {
-  const drafts: Draft[] = [];
-  units.forEach((unit, index) => {
-    placeUnit(drafts, unit, { previous: units[index - 1], fits, rule });
-  });
-  return drafts.map(toPage);
+  return buildCaptionPagesWith(units, { fits, rule });
 }

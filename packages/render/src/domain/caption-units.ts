@@ -1,4 +1,5 @@
 import type { TimelineWord } from '@reelsmith/schema';
+import { crossesBoundary } from './caption-segments.js';
 
 /**
  * A caption unit is what lights up as one step of the word-by-word highlight. Usually one word;
@@ -36,20 +37,32 @@ function closeTo(earlierEndMs: number, laterStartMs: number): boolean {
   return laterStartMs - earlierEndMs < PAUSE_MS;
 }
 
-function joinsCurrent(current: Group | undefined, word: TimelineWord, next?: TimelineWord) {
-  if (current === undefined) return false;
+/** Whether two kept words lie in different translation segments. */
+type Across = (left: TimelineWord, right: TimelineWord) => boolean;
+
+function joinsCurrent(current: Group | undefined, word: TimelineWord, context: JoinContext) {
+  const last = current?.at(-1);
+  if (current === undefined || last === undefined || context.across(last, word)) return false;
   const range = span(current);
   if (!closeTo(range.endMs, word.output.startMs)) return false;
   if (isShort(range)) return true;
-  const noCloseNext = next === undefined || !closeTo(word.output.endMs, next.output.startMs);
+  const { next, across } = context;
+  const noCloseNext =
+    next === undefined || across(word, next) || !closeTo(word.output.endMs, next.output.startMs);
   return isShort(word.output) && noCloseNext;
 }
 
-function groupWords(words: readonly TimelineWord[]): Group[] {
+interface JoinContext {
+  readonly next: TimelineWord | undefined;
+  readonly across: Across;
+}
+
+function groupWords(words: readonly TimelineWord[], boundaries: readonly number[]): Group[] {
+  const across: Across = (left, right) => crossesBoundary(boundaries, left.i, right.i);
   const groups: Group[] = [];
   words.forEach((word, index) => {
     const current = groups.at(-1);
-    if (joinsCurrent(current, word, words[index + 1])) current?.push(word);
+    if (joinsCurrent(current, word, { next: words[index + 1], across })) current?.push(word);
     else groups.push([word]);
   });
   return groups;
@@ -91,10 +104,17 @@ function toUnit(group: Group, nextStartMs: number | undefined, joined: Joined): 
   };
 }
 
-/** Turns the kept timeline words into highlight units, in order. */
-export function buildCaptionUnits(words: readonly TimelineWord[]): CaptionUnit[] {
+/**
+ * Turns the kept timeline words into highlight units, in order. A short word never joins across a
+ * translation boundary (`segmentBoundaries`); a boundary inside a joined `captions.replace` span
+ * therefore falls at the end of the span, because the span is one folded word.
+ */
+export function buildCaptionUnits(
+  words: readonly TimelineWord[],
+  boundaries: readonly number[] = [],
+): CaptionUnit[] {
   const folded = foldJoined(words);
-  const groups = groupWords(folded.words);
+  const groups = groupWords(folded.words, boundaries);
   return groups.map((group, index) => {
     const next = groups[index + 1];
     return toUnit(group, next === undefined ? undefined : span(next).startMs, folded.joined);

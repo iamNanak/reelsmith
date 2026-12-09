@@ -82,4 +82,38 @@ describe('buildCaptionUnits', () => {
     const units = buildCaptionUnits([{ ...word(5, 'club', [0, 300]), joinedTo: 4 }]);
     expect(units).toEqual([expect.objectContaining({ words: [5], text: 'club' })]);
   });
+
+  describe('translation boundaries', () => {
+    it('does not join a short word across a segment boundary', () => {
+      const words = [word(0, 'thank', [0, 300]), word(1, 'you', [320, 400])];
+      expect(buildCaptionUnits(words, [1])).toHaveLength(2);
+      expect(buildCaptionUnits(words)).toHaveLength(1);
+    });
+
+    it('lets a short word join backward when its next word is across the boundary', () => {
+      const words = [
+        word(0, 'so', [0, 300]),
+        word(1, 'I', [320, 400]),
+        word(2, 'went', [420, 700]),
+      ];
+      expect(buildCaptionUnits(words, [2]).map((u) => u.words)).toEqual([[0, 1], [2]]);
+    });
+
+    it('moves a boundary inside a replace span to the end of the span', () => {
+      const words = [
+        word(0, 'we', [0, 300]),
+        word(1, '3D-printed', [320, 900]),
+        { ...word(2, 'it', [900, 950]), joinedTo: 1 },
+        word(3, 'fast', [960, 1300]),
+      ];
+      const units = buildCaptionUnits(words, [2]);
+      expect(units.map((u) => u.words)).toEqual([[0], [1, 2], [3]]);
+    });
+
+    it('is the same as no boundaries when none is given or none is crossed', () => {
+      const words = [word(0, 'a', [0, 80]), word(1, 'b', [100, 400]), word(2, 'c', [420, 700])];
+      expect(buildCaptionUnits(words, [])).toEqual(buildCaptionUnits(words));
+      expect(buildCaptionUnits(words, [50])).toEqual(buildCaptionUnits(words));
+    });
+  });
 });

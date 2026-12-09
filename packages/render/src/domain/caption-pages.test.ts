@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCaptionPages } from './caption-pages.js';
+import { buildCaptionPages, buildCaptionPagesWith } from './caption-pages.js';
 import type { CaptionUnit } from './caption-units.js';
 
 function unit(text: string, timing: [number, number]): CaptionUnit {
@@ -130,6 +130,70 @@ describe('buildCaptionPages', () => {
       expect(paused).toHaveLength(2);
       const sentence = buildCaptionPages(flowing(['done.', 'next']), undefined, rule);
       expect(sentence).toHaveLength(2);
+    });
+  });
+
+  describe('translation segments', () => {
+    /** Unit k covers transcript word k, so segments can name them. */
+    function numbered(texts: readonly string[]): CaptionUnit[] {
+      return flowing(texts).map((u, index) => ({ ...u, words: [index] }));
+    }
+    const words = ['Nobody', 'tells', 'you', 'this', 'about', 'running', 'a', 'small', 'shop'];
+
+    it('starts a new page at a segment boundary in the middle of a line (B8)', () => {
+      const pages = buildCaptionPagesWith(numbered(words.slice(0, 4)), {
+        translation: [
+          { startWord: 0, endWord: 1, text: 'Pehle' },
+          { startWord: 2, endWord: 3, text: 'Baad' },
+        ],
+      });
+      expect(lineTexts(pages)).toEqual([['Nobody tells'], ['you this']]);
+      expect(pages.map((p) => p.translation)).toEqual([
+        { text: 'Pehle', segment: 0 },
+        { text: 'Baad', segment: 1 },
+      ]);
+    });
+
+    it('repeats the translation on every page of a long segment (B9)', () => {
+      const pages = buildCaptionPagesWith(numbered(words), {
+        translation: [{ startWord: 0, endWord: 8, text: 'Whole' }],
+      });
+      expect(pages).toHaveLength(2);
+      expect(pages.map((p) => p.translation)).toEqual([
+        { text: 'Whole', segment: 0 },
+        { text: 'Whole', segment: 0 },
+      ]);
+    });
+
+    it('keeps the translation constant across word pages (B10)', () => {
+      const pages = buildCaptionPagesWith(numbered(words.slice(0, 3)), {
+        rule: { kind: 'word' },
+        translation: [{ startWord: 0, endWord: 2, text: 'Same' }],
+      });
+      expect(pages).toHaveLength(3);
+      expect(new Set(pages.map((p) => p.translation?.text))).toEqual(new Set(['Same']));
+    });
+
+    it('gives pages of words in no segment no translation and sorts segments (B5)', () => {
+      const pages = buildCaptionPagesWith(numbered(words.slice(0, 4)), {
+        translation: [
+          { startWord: 3, endWord: 3, text: 'Last' },
+          { startWord: 0, endWord: 0, text: 'First' },
+        ],
+      });
+      expect(lineTexts(pages)).toEqual([['Nobody'], ['tells you'], ['this']]);
+      expect(pages.map((p) => p.translation)).toEqual([
+        { text: 'First', segment: 0 },
+        undefined,
+        { text: 'Last', segment: 1 },
+      ]);
+      expect(pages[1]).not.toHaveProperty('translation');
+    });
+
+    it('builds the very same pages, with no translation key, without segments', () => {
+      const units = numbered(words);
+      expect(buildCaptionPagesWith(units, { translation: [] })).toEqual(buildCaptionPages(units));
+      expect(buildCaptionPages(units).every((p) => !('translation' in p))).toBe(true);
     });
   });
 });

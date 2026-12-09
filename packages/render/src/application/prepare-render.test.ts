@@ -103,4 +103,40 @@ describe('issuesToError', () => {
     });
     expect(issuesToError([])).toBeUndefined();
   });
+
+  describe('translation segments', () => {
+    const segments = [
+      { startWord: 3, endWord: 5, text: 'Teen' },
+      { startWord: 0, endWord: 2, text: 'Ek' },
+    ];
+    const translated = (extra: object = {}, captions: object = {}) =>
+      withPlan({
+        captions: {
+          ...plan.captions,
+          translation: { lang: 'hi', segments, ...extra },
+          ...captions,
+        },
+      });
+
+    it('passes the segments sorted by startWord and breaks units at their boundaries', () => {
+      const result = prepareRender(translated(), analysis, style);
+      if (!result.ok) throw new Error(result.error.message);
+      expect(result.value.translationSegments.map((s) => s.startWord)).toEqual([0, 3]);
+      const plain = prepareRender(plan, analysis, style);
+      const crossing = (units: readonly { words: readonly number[] }[]) =>
+        units.some((u) => u.words.includes(2) && u.words.includes(3));
+      expect(crossing(result.value.captionUnits)).toBe(false);
+      expect(plain.ok && plain.value.translationSegments).toEqual([]);
+    });
+
+    it('draws nothing extra when show is false or captions are off', () => {
+      const plain = prepareRender(plan, analysis, style);
+      const hidden = prepareRender(translated({ show: false }), analysis, style);
+      const off = prepareRender(translated({}, { enabled: false }), analysis, style);
+      if (!plain.ok || !hidden.ok || !off.ok) throw new Error('prepare failed');
+      expect(hidden.value.translationSegments).toEqual([]);
+      expect(hidden.value.captionUnits).toEqual(plain.value.captionUnits);
+      expect(off.value.translationSegments).toEqual([]);
+    });
+  });
 });
