@@ -40,22 +40,24 @@ attention. The last line is a mic drop or an invitation, never a summary.
 
 Plan one cue per beat or payoff, not one per sentence.
 
-| Where                 | Feature                                         | Example `text`        |
-| --------------------- | ----------------------------------------------- | --------------------- |
-| Hook (first 3 s)      | The word that opens the question                | `LEAKED`, `DROPPED`   |
-| Stakes                | The pain, in one word                           | `STOCK TRASH`         |
-| First 20 s            | A hard number. Use `text` so it shows as digits | `158 MB`, `2X FASTER` |
-| Each tutorial step    | The action or tool, never the word "step"       | `MOTION CONTROL`      |
-| News timeline         | The date or number that makes it credible       | `AUG 26`, `25–45%`    |
-| Reaction beat         | The verdict word                                | `DIVIDED`             |
-| Twist                 | The reframe                                     | `ART DIRECTOR`        |
-| CTA (comment keyword) | The exact keyword the viewer must type          | `LIPSYNC`             |
+| Where                 | Feature                                                        | Example `text`        |
+| --------------------- | -------------------------------------------------------------- | --------------------- |
+| Hook (first 3 s)      | The word that opens the question (after the hook card, if any) | `LEAKED`, `DROPPED`   |
+| Stakes                | The pain, in one word                                          | `STOCK TRASH`         |
+| First 20 s            | A hard number. Use `text` so it shows as digits                | `158 MB`, `2X FASTER` |
+| Each tutorial step    | The action or tool, never the word "step"                      | `MOTION CONTROL`      |
+| News timeline         | The date or number that makes it credible                      | `AUG 26`, `25–45%`    |
+| Reaction beat         | The verdict word                                               | `DIVIDED`             |
+| Twist                 | The reframe                                                    | `ART DIRECTOR`        |
+| CTA (comment keyword) | The exact keyword the viewer must type                         | `LIPSYNC`             |
 
 Rules:
 
 1. **The first cue lands on the hook,** inside the first 3 seconds. That frame is effectively the
    reel's thumbnail, so anchor the hook cue from the first spoken word: an empty first frame wastes
-   the thumbnail.
+   the thumbnail. **With a hook card** (below) the card is the first frame instead, so put the
+   first featured cue on the first strong word **after the card ends**. A cue planned inside the
+   hook time is moved after it, with a `HOOK_OVERLAPS_CUE` warning.
 2. **A number beats an adjective.** "2X" says more than "FASTER". Write numbers as digits in
    `text` ("hundred" → `100`, "two times" → `2X`) and add the same override to
    `captions.overrides` so the caption matches. Use a per-word override here, not
@@ -76,6 +78,51 @@ Rules:
    give it time to read (`text` sets what is shown).
 9. **Hindi and mixed reels:** feature the word the viewer would say back. Devanagari works, drawn in
    Noto Sans Devanagari Bold. Digits read the same in both, so numbers are always safe.
+
+### The hook card (optional)
+
+A hook card is a bold title on plates over the first 2–4 seconds, drawn in front of the
+speaker ("3 MISTAKES I MADE AS A NEW RUNNER"). It tells a scrolling viewer why to stay. Add it
+in `style.slots.hook` when the opening line does not already say that on its own; leave the
+slot out for no card.
+
+```json
+"hook": { "text": "3 mistakes I made as a new runner", "untilWord": 9 }
+```
+
+Writing the text:
+
+- **One sentence that promises the payoff** of the reel: what the viewer will get or learn.
+- **8 words or fewer** where you can (60 characters and 3 lines at most; the engine breaks
+  the lines and shows them in capitals).
+- **Numbers as digits:** `3 mistakes`, not `three mistakes`.
+- **No emoji** (rejected with `HOOK_TEXT_UNSUPPORTED`). Hindi in Devanagari works.
+- **Not a copy of the first spoken sentence:** the captions already say that. Promise the
+  outcome instead ("Why your 5K time is stuck", not "So today I want to talk about running").
+
+Timing: set `untilWord` to the **last word of the spoken opening line**, so the card shows for
+2–4 seconds and leaves as the speaker moves on. Without it the card shows for 3 s; it is always
+kept between 1.5 and 5 s. Cut warm-up before the hook as usual (section 3): the card starts at
+the first frame of the reel.
+
+Choices (leave them out for the defaults):
+
+- `preset`: `pills` (default; a rounded plate behind each line, the safe all-round choice) or
+  `box` (one dark box behind the block, first line in an accent colour; news and bold claims).
+  Both are engineering stand-ins until the designer's presets land; `list_assets` lists them.
+- `palette`: `pills`: `white` (default), `lime`, `ink`. `box`: `ink` (default), `paper`,
+  `night`. Use `"captions"` to match the caption highlight, but only with the `classic`,
+  `word-pop` or `reveal` caption presets: with `karaoke-box` or `keyword` it reads badly.
+- `position`: `auto` (default: the first of `upper`, `middle`, `top` that is clear of the face),
+  or one of those names.
+- `captions`: `hide` (default) hides the captions while the card shows; `show` keeps both.
+
+The hook wins the first seconds: with a hook card, the first featured cue and any split screen
+start after the card ends. The engine moves one that you plan inside the hook time, with a
+warning (`HOOK_OVERLAPS_CUE`, `HOOK_OVERLAPS_SPLIT`), so plan them after it.
+
+Change or remove it later with `revise`: `set_style_slot` (slot `hook`, the whole object) or
+`clear_style_slot` (slot `hook`).
 
 ## 3. Shaping the clip around the beats
 
@@ -129,7 +176,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
 - **Split screen:** at most one visual with `layout: "split"`, for the hook number, anchored to
-  2–5 s of words. The visual fills the top half and the speaker the bottom half, with hard cuts
+  2–5 s of words. With a hook card, anchor it after the card ends (it is moved there anyway,
+  with `HOOK_OVERLAPS_SPLIT`). The visual fills the top half and the speaker the bottom half, with hard cuts
   in and out on its words. Keep the hook word in `captions.emphasis`: the captions stay on the
   speaker half, but the Mural big-word cue is hidden while the split is on. Only 9:16 and 1:1
   split; other canvases show the visual full-screen.
@@ -153,6 +201,9 @@ Look at the real output, not your memory of the plan.
    - **"What is this?":** cover the captions in your head. Does each visual and big word read on its
      own? If it only makes sense with a label, the choice is wrong, not the label.
 3. Check the first frame: would a stranger scrolling past know what this reel is about?
+   **With a hook card**, also `look` at 0 ms, 400 ms, the middle of the card and 200 ms after it
+   ends. Check that the text is inside its plates, not over the face (`HOOK_COVERS_FACE`), the
+   captions are back after it, and the first featured cue comes after it.
 4. Fix with `revise` (`set_style_slot` for `featured`, `add_cut` for pacing) and render again. Don't
    tell the user it's done until the frames pass.
 
@@ -231,7 +282,7 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | What you see                                         | Fix                                                                                                         |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The head hides the middle of the big word            | Use a shorter word (7 letters or fewer); never a long phrase                                                |
-| The first frame has no big word                      | Anchor the hook cue from the first spoken word                                                              |
+| The first frame has no big word                      | Anchor the hook cue from the first spoken word, or add a hook card                                          |
 | Lime word on a bright green or yellow background     | Move that cue to another moment or another word                                                             |
 | `CUE_TEXT_OVERFLOW`                                  | Shorten `text`                                                                                              |
 | `CUE_PLACEMENT_NO_FACE`                              | Analyse again with face tracking, or check every cue frame closely                                          |
@@ -244,4 +295,9 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `CAPTION_KEYWORD_NO_EMPHASIS`                        | Add the key words to `captions.emphasis`, or use another caption preset                                     |
 | `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (`classic`, `karaoke-box`, `word-pop`, `reveal`, `keyword`)   |
 | `CAPTION_TWEAK_INVALID`                              | Keep the tweak inside the range the message names, or drop it                                               |
+| `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`         | Shorten the hook text: 8 words or fewer, shorter words                                                      |
+| `HOOK_TEXT_UNSUPPORTED`                              | Remove the emoji or symbol from the hook text                                                               |
+| `HOOK_COVERS_FACE` or `HOOK_CAPTION_COLLISION`       | Use `position: "auto"` or another named position, or `captions: "hide"`                                     |
+| `HOOK_OVERLAPS_CUE` or `HOOK_OVERLAPS_SPLIT`         | Move the featured cue or split screen after the hook card (or end the card earlier with `untilWord`)        |
+| `HOOK_PRESET_UNKNOWN` or `HOOK_PALETTE_UNKNOWN`      | Use a preset and palette `list_assets` lists for Mural (`pills`, `box`)                                     |
 | `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |

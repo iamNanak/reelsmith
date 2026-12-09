@@ -80,11 +80,36 @@ describe('fillHook on the stand-in pills preset', () => {
     expect(opacity(lottie, 'box:line-1')).not.toBe(0);
   });
 
-  it('sizes a box:block plate to the widest line', () => {
+  /** box:line-2 turned into one plate behind all 3 lines (centre y 960, 2 × 132 + 124 tall). */
+  function blockTemplate(): unknown {
     const block = structuredClone(template);
-    layer(block, 'box:line-1').nm = 'box:block';
+    const plate = layer(block, 'box:line-2');
+    plate.nm = 'box:block';
+    const shapes = plate.shapes as { it: { ty: string; s?: { k: number[] } }[] }[];
+    const rect = shapes[0]?.it.find((item) => item.ty === 'rc');
+    if (rect?.s !== undefined) rect.s.k = [720, 2 * 132 + 124];
+    return block;
+  }
+
+  function plateCentre(lottie: unknown, name: string): unknown {
+    const shapes = layer(lottie, name).shapes as { it: { ty: string; p?: { k: unknown } }[] }[];
+    return shapes[0]?.it.find((item) => item.ty === 'rc')?.p?.k;
+  }
+
+  it('sizes a box:block plate to the widest line and trims unused lines from its bottom', () => {
+    const block = blockTemplate();
     const { lottie } = fill({ template: block, lottie: block });
-    expect(plateSize(lottie, 'box:block')).toEqual([17 * 48 + 432, 124]);
+    // 2 of 3 lines used: one line step (132) shorter, centre 66 higher (on the 2 used lines).
+    expect(plateSize(lottie, 'box:block')).toEqual([17 * 48 + 432, 132 + 124]);
+    expect(plateCentre(lottie, 'box:block')).toEqual([0, -66]);
+  });
+
+  it('keeps a box:block plate at its designed height when every line is used', () => {
+    const block = blockTemplate();
+    const text = 'Why nobody\ntells you this\nabout sleep';
+    const { lottie } = fill({ template: block, lottie: block, hook: { ...HOOK, text } });
+    expect(plateSize(lottie, 'box:block')).toEqual([14 * 48 + 432, 2 * 132 + 124]);
+    expect(plateCentre(lottie, 'box:block')).toEqual([0, 0]);
   });
 
   it('shrinks every line to one shared size, with line height in proportion', () => {

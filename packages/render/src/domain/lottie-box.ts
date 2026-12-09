@@ -20,9 +20,20 @@ import { isObject, objectsIn, stringField, type JsonObject } from './lottie-json
  * (the settled plate). The layer and its groups are assumed unscaled (100%), so rectangle
  * units are design pixels. `'hidden'` sets the layer's opacity to 0 (clean in Skottie; also
  * hides strokes, which a zero width would not).
+ *
+ * `trimHeightPx` (a `box:block` plate with fewer lines than designed): the plate is designed
+ * around all `maxLines` lines, and the engine fills lines from the top, so it loses the unused
+ * lines' height from its bottom edge: every height shrinks by `trimHeightPx` and the rectangle's
+ * centre moves up by half of it, keeping the top edge and the padding as designed.
  */
 export type BoxFit =
-  { readonly textWidthPx: number; readonly designedTextWidthPx: number } | 'hidden';
+  | {
+      readonly textWidthPx: number;
+      readonly designedTextWidthPx: number;
+      /** Height to remove from the bottom edge, design px (`box:block` only); default 0. */
+      readonly trimHeightPx?: number;
+    }
+  | 'hidden';
 
 export interface BoxSite {
   readonly kind: 'box';
@@ -30,6 +41,8 @@ export interface BoxSite {
   readonly layer: JsonObject;
   /** The rectangle's size property `s`: `{ a: 0, k: [w, h] }` or keyframed. */
   readonly size: JsonObject;
+  /** The rectangle's centre property `p`, when it has one. */
+  readonly centre?: JsonObject;
 }
 
 const SHAPE_LAYER = 4;
@@ -60,11 +73,12 @@ export function boxSites(layer: JsonObject): Result<BoxSite[], EngineError> {
   if (found.length !== 1 || rect === undefined || !isObject(rect.s)) {
     return err(invalid(short, `has ${String(found.length)} rectangles, not 1`));
   }
-  return ok([{ kind: 'box', name: short, layer, size: rect.s }]);
+  const centre = isObject(rect.p) ? { centre: rect.p } : {};
+  return ok([{ kind: 'box', name: short, layer, size: rect.s, ...centre }]);
 }
 
-/** Every [w, h] pair in the size property: the static value, or each keyframe's s/e. */
-function sizePairs(size: JsonObject): number[][] {
+/** Every numeric pair in a property: the static value, or each keyframe's s/e. */
+function numberPairs(size: JsonObject): number[][] {
   const pairs = size.a === 1 ? objectsIn(size.k).flatMap((key) => [key.s, key.e]) : [size.k];
   return pairs.filter(
     (pair): pair is number[] =>
@@ -74,7 +88,7 @@ function sizePairs(size: JsonObject): number[][] {
 
 export function validBoxFit(fit: BoxFit): boolean {
   if (fit === 'hidden') return true;
-  const widths = [fit.textWidthPx, fit.designedTextWidthPx];
+  const widths = [fit.textWidthPx, fit.designedTextWidthPx, fit.trimHeightPx ?? 0];
   return widths.every((width) => Number.isFinite(width) && width >= 0);
 }
 
@@ -83,17 +97,27 @@ function hide(layer: JsonObject): void {
   layer.ks = { ...transform, o: { a: 0, k: 0 } };
 }
 
+/** Shortens the plate from its bottom edge: heights shrink, the centre moves up by half. */
+function trimBottom(site: BoxSite, trimHeightPx: number): void {
+  if (trimHeightPx <= 0) return;
+  for (const pair of numberPairs(site.size)) pair[1] = Math.max(0, (pair[1] ?? 0) - trimHeightPx);
+  for (const pair of site.centre === undefined ? [] : numberPairs(site.centre)) {
+    pair[1] = (pair[1] ?? 0) - trimHeightPx / 2;
+  }
+}
+
 /** Resizes (or hides) one plate in place, following the sizing rule above. */
 export function fitBox(site: BoxSite, fit: BoxFit): void {
   if (fit === 'hidden') {
     hide(site.layer);
     return;
   }
-  const pairs = sizePairs(site.size);
+  const pairs = numberPairs(site.size);
   const designed = Math.max(0, ...pairs.map((pair) => pair[0] ?? 0));
   const width = Math.max(0, fit.textWidthPx + designed - fit.designedTextWidthPx);
   for (const pair of pairs) {
     const designedWidth = pair[0] ?? 0;
     pair[0] = designedWidth === designed ? width : (designedWidth * width) / designed;
   }
+  trimBottom(site, fit.trimHeightPx ?? 0);
 }

@@ -42,6 +42,44 @@
           }
         }
       }
+    },
+    "hook": {
+      "type": "object",
+      "description": "Optional hook card: a bold title over the first 2–4 seconds that tells a scrolling viewer why to stay. Write one sentence that promises the payoff, 8 words or fewer where you can, numbers as digits, no emoji, not a copy of the first spoken sentence (e.g. '3 mistakes I made as a new runner'). Set untilWord to the last word of the spoken opening line. Leave it out for no hook card.",
+      "x-reelsmith": { "binder": "hook" },
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The words on the card as they should read (at most 60 characters, 3 lines). The engine breaks the lines; '\\n' forces a break."
+        },
+        "preset": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "A hook preset of this style (list_assets lists them); default: the style's default preset."
+        },
+        "palette": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "A colour set of the preset, or 'captions' to match the caption highlight colour; default: the preset's default."
+        },
+        "position": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+          "description": "A named position of the preset (upper, middle, top) or 'auto' (the default: the first one clear of the face)."
+        },
+        "untilWord": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Transcript word index: the card holds until this word ends, then plays its exit. Default: the preset's default length (3 s)."
+        },
+        "captions": {
+          "enum": ["hide", "show"],
+          "description": "Hide captions while the card shows (the default) or show both."
+        }
+      }
     }
   }
 }

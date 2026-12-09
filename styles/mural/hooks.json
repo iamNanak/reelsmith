@@ -1,0 +1,43 @@
+{
+  "defaultPreset": "pills",
+  "presets": {
+    "pills": {
+      "label": "Pills (stand-in)",
+      "description": "Engineering stand-in: a rounded plate behind each line, bold Anton text. The safe all-round choice.",
+      "file": "hooks/pills.json",
+      "maxLines": 3,
+      "maxChars": 60,
+      "lineStepPx": 132,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": { "upper": 520, "middle": 860, "top": 330 },
+      "defaultPalette": "white",
+      "palettes": {
+        "white": { "plate": "#FFFFFF", "text": "#111111" },
+        "lime": { "plate": "#C6FF3D", "text": "#111111" },
+        "ink": { "plate": "#111111", "text": "#FFFFFF" }
+      }
+    },
+    "box": {
+      "label": "Box (stand-in)",
+      "description": "Engineering stand-in: one dark box behind the whole block, first line in an accent colour. For news and bold claims.",
+      "file": "hooks/box.json",
+      "maxLines": 3,
+      "maxChars": 60,
+      "lineStepPx": 132,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": { "upper": 520, "middle": 860, "top": 330 },
+      "defaultPalette": "ink",
+      "palettes": {
+        "ink": { "plate": "#111111", "text": "#FFFFFF", "accent": "#C6FF3D" },
+        "paper": { "plate": "#FFFFFF", "text": "#111111", "accent": "#B3122E" },
+        "night": { "plate": "#1B1F3B", "text": "#FFFFFF", "accent": "#FFE14D" }
+      }
+    }
+  }
+}

@@ -23,7 +23,8 @@ import { fitFloor, type MeasureCueText } from './text-fit.js';
  *
  * Plate sizing: the designer's placeholder text in each `slot:line-N` of the unfilled preset,
  * measured at its designed size, is the plate's designed text width; the real line's width at
- * the shared size is its new text width. `box:block` uses the widest of each.
+ * the shared size is its new text width. `box:block` uses the widest of each, and loses one
+ * line step of height (from its bottom edge) for each unused line.
  */
 export interface HookFillInput {
   readonly hook: HookCue;
@@ -123,7 +124,12 @@ function plateFits(input: HookFillInput, lines: HookLines): Record<string, BoxFi
   });
   if (boxes.has(BLOCK_BOX)) {
     const textWidthPx = Math.max(0, ...lines.widthsPx);
-    fits[BLOCK_BOX] = { textWidthPx, designedTextWidthPx: Math.max(0, ...designed) };
+    const unused = Math.max(0, input.hook.maxLines - lines.lines.length);
+    fits[BLOCK_BOX] = {
+      textWidthPx,
+      designedTextWidthPx: Math.max(0, ...designed),
+      trimHeightPx: unused * input.hook.lineStepPx,
+    };
   }
   return fits;
 }

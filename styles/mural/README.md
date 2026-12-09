@@ -18,9 +18,10 @@ Layer order (engine): footage → this template's word → speaker cut-out → c
 
 ## Slots
 
-| Slot       | Binder          | What the agent fills                                         |
-| ---------- | --------------- | ------------------------------------------------------------ |
-| `featured` | `anchored-text` | 1–12 entries `{ id, anchor: { startWord, endWord }, text? }` |
+| Slot       | Binder          | What the agent fills                                                                      |
+| ---------- | --------------- | ----------------------------------------------------------------------------------------- |
+| `featured` | `anchored-text` | 1–12 entries `{ id, anchor: { startWord, endWord }, text? }`                              |
+| `hook`     | `hook`          | Optional. `{ text, preset?, palette?, position?, untilWord?, captions? }` (decision 0013) |
 
 - Show one word or a short phrase. The shown text is the spoken word(s) with edge punctuation
   removed, or `text`. Either way it is at most 16 characters, and it stays on one line (point
@@ -81,6 +82,68 @@ Notes:
   words, so it would barely show.
 - `keyword` needs emphasis words in the plan (`captions.emphasis`); without them nothing is
   highlighted and `plan_edit` warns `CAPTION_KEYWORD_NO_EMPHASIS`.
+
+## Hook presets (`hooks.json`, `hooks/`)
+
+> **ENGINEERING STAND-IN hook presets.** Like the template (decision 0009), engineering made
+> these by hand (generated JSON, no animation tool) under decision 0013's answer 1, so agents and
+> the engine have real hook cards to work with. They are labelled "(stand-in)" in `hooks.json`.
+> The motion designer's presets (hook card plan, section 9) **must replace them before any public
+> release**. They are the project's own work, under the repository's licence, and use only
+> Mural's OFL Anton font.
+
+| Preset            | Look                                                                                  | Palettes (`color:` names)                                     |
+| ----------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `pills` (default) | A fully rounded plate behind each line (`box:line-1..3`), dark text                   | `white` (default), `lime`, `ink` (`plate`, `text`)            |
+| `box`             | One box behind the whole block (`box:block`), line 1 in an accent colour, rest `text` | `ink` (default), `paper`, `night` (`plate`, `text`, `accent`) |
+
+Both presets share:
+
+- Canvas 1080 × 1920, 30 fps. Text layers `slot:line-1..3`: point text, centre-justified, x 540,
+  Anton 96 px, upper case through the caps setting (`ca: 1`), placeholder `HOOK LINE`
+  (356 px wide at 96 px). Line centres y 828 / 960 / 1092 (`lineStepPx` 132), so the designed
+  3-line block is centred on y 960; baselines are 42 px below each centre (half Anton's cap
+  height), so capitals sit in the middle of their plate.
+- Text colour through a `color:text` (or `color:accent`) Fill effect; plate colour through a
+  `color:plate` shape fill. No strokes, glow, images or expressions.
+- Markers: `hook.in` frames 0–9 (300 ms: fade in and rise 24 px, ease-out), `hook.hold` at
+  frame 9 (0 frames, a still), `hook.out` frames 30–36 (200 ms: fade out, ease-in). A cut at any
+  frame of `out` just removes a partly faded card.
+- Positions (block centre y, designer order): `upper` 520, `middle` 860, `top` 330. Length 3000 ms
+  default, 1500–5000 ms. Captions hidden during the hook by default.
+
+Plates (sized by the engine to the text; see "Hook card" in `docs/styles/slot-contract.md`):
+
+| Preset  | Plate                                 | Padding left/right | Padding top/bottom                   | Corner radius |
+| ------- | ------------------------------------- | ------------------ | ------------------------------------ | ------------- |
+| `pills` | 436 × 116 per line (16 px between)    | 40 px              | 17 px around the 82 px capitals      | 58 (full)     |
+| `box`   | 452 × 436 for 3 lines (one line: 172) | 48 px              | 28 px beyond the outer lines' 116 px | 20            |
+
+Contrast (WCAG 2.2, text or accent against the plate; `style:check` asks for 4.5 : 1):
+
+| Preset  | Palette | Plate     | Text / accent         | Contrast            |
+| ------- | ------- | --------- | --------------------- | ------------------- |
+| `pills` | `white` | `#FFFFFF` | `#111111`             | 18.9 : 1            |
+| `pills` | `lime`  | `#C6FF3D` | `#111111`             | 16.0 : 1            |
+| `pills` | `ink`   | `#111111` | `#FFFFFF`             | 18.9 : 1            |
+| `box`   | `ink`   | `#111111` | `#FFFFFF` / `#C6FF3D` | 18.9 : 1 / 16.0 : 1 |
+| `box`   | `paper` | `#FFFFFF` | `#111111` / `#B3122E` | 18.9 : 1 / 6.9 : 1  |
+| `box`   | `night` | `#1B1F3B` | `#FFFFFF` / `#FFE14D` | 16.1 : 1 / 12.4 : 1 |
+
+`palette: "captions"` swaps the caption highlight into the default palette's `accent` (`box`) or
+`plate` (`pills`). With `classic`, `word-pop` and `reveal` (`#FFE14D`) that is 14.5 : 1 on both
+presets. With `karaoke-box` (`#B3122E`, 2.7 : 1) or `keyword` (`#111111`, 1 : 1) it is
+unreadable, so the guide tells agents not to combine them.
+
+Known limits of the stand-ins:
+
+- The engine fits each line's **text** to 820 px, not text plus plate. A line close to 820 px
+  gets a plate up to 40 px (`pills`) or 48 px (`box`) wider on each side than the safe box
+  (x 130–950). Typical hooks break into shorter lines; an engine follow-up should subtract the
+  plate padding from the fit width.
+- Only 9:16 was checked by eye, on a plain gradient, with the test strings `WAIT`,
+  `3 MISTAKES I MADE AS A NEW RUNNER` and `Why nobody tells you this about sleep` (1, 2 and 2
+  lines; 3 lines checked with forced breaks).
 
 ## Fonts and licences
 

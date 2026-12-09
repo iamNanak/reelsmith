@@ -420,7 +420,18 @@ styles/<id>/
   `box:block` (one plate behind the whole block). Each is **one rectangle shape**, centred on its
   text. The engine changes **only the rectangle's size** so the plate hugs the text; it keeps
   your padding and corner radius. State the padding (left/right, top/bottom) and radius in your
-  README. (The exact sizing rule is settled with you in the engine spike.)
+  README. The sizing rule (settled in the Skottie spike, `packages/render/src/domain/lottie-box.ts`):
+  - Draw each plate around the **placeholder text** of its line layer at the designed size.
+    Padding = designed rectangle width − placeholder width; the new width is the real line's
+    width plus that padding (`box:block`: the widest line and the widest placeholder).
+  - Keep plate layers and their groups **unscaled (100%)**, so rectangle units are design
+    pixels.
+  - A keyframed size (a plate that grows in) is scaled proportionally: every keyframe's width
+    is multiplied by new width ÷ the widest keyframe's width (the settled plate).
+  - Plates of unused lines are hidden with layer opacity 0. A `box:block` drawn for all
+    `maxLines` lines loses one line step (`lineStepPx`) of height from its bottom edge for each
+    unused line, and its rectangle centre moves up by half of that, so it stays centred on the
+    lines used.
 - **Colour layers** `color:<name>` (e.g. `color:plate`, `color:text`, `color:accent`) on fills or
   Fill effects. The engine writes the chosen palette's colours into them.
 - **Markers** `hook.in` (entrance, about 250–500 ms), `hook.hold` (0 frames = a still; must be a
