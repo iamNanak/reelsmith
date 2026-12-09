@@ -75,6 +75,18 @@ describe('caption preset commands', () => {
     expect(undone(spaced, command)).toEqual(first);
   });
 
+  it('reports empty tweaks as NO_CHANGE instead of writing an empty object', () => {
+    const plan = barePlan();
+    const code = (tweaks: object): string | false => {
+      const result = setCaptionTweaks(plan, { tweaks });
+      return !result.ok && (result.error[0]?.code ?? false);
+    };
+    expect(code({})).toBe('NO_CHANGE');
+    expect(code({ pop: {} })).toBe('NO_CHANGE');
+    const sized = applied(plan, setCaptionTweaks(plan, { tweaks: { sizePx: 80, pop: {} } }));
+    expect(sized.captions.tweaks).toEqual({ sizePx: 80 });
+  });
+
   it('rejects out-of-range tweaks as issues', () => {
     expect(setCaptionTweaks(barePlan(), { tweaks: { sizePx: 500 } }).ok).toBe(false);
   });

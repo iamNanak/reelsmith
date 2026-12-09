@@ -11,3 +11,6 @@ tweaks) and `clear_caption_tweaks`, backed by undoable `setCaptionPreset`, `setC
 `setCaptionTweaks` merges `pop` field by field, so setting only `pop.scale` keeps an earlier
 `pop.ms` or `pop.spacing` (it used to drop them). `set_caption_tweaks` documents
 `pop.spacing: "keep" | "full"`.
+
+Empty tweaks (`{}` or `{ pop: {} }`) are `NO_CHANGE` instead of writing an empty object and a new
+plan id.

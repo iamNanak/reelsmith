@@ -1,5 +1,12 @@
-import type { CaptionTweaks, EditPlan, PlanIssue, Result } from '@reelsmith/schema';
+import {
+  err,
+  type CaptionTweaks,
+  type EditPlan,
+  type PlanIssue,
+  type Result,
+} from '@reelsmith/schema';
 import type { EditCommand } from '../edit-command.js';
+import { noChange } from '../edit-issues.js';
 import { prepareEdit } from '../slice-command.js';
 
 type EditResult = Result<EditCommand, PlanIssue[]>;
@@ -23,15 +30,26 @@ function mergedTweaks(earlier: CaptionTweaks | undefined, next: CaptionTweaks): 
   return { ...merged, pop: { ...earlier.pop, ...next.pop } };
 }
 
-/** Adds small caption changes on top of the preset; fields given here win over earlier tweaks. */
+/** The tweaks without an empty `pop`, which would change nothing but the plan id. */
+function givenTweaks(tweaks: CaptionTweaks): CaptionTweaks {
+  if (tweaks.pop === undefined || Object.keys(tweaks.pop).length > 0) return tweaks;
+  return Object.fromEntries(Object.entries(tweaks).filter(([key]) => key !== 'pop'));
+}
+
+/**
+ * Adds small caption changes on top of the preset; fields given here win over earlier tweaks.
+ * No fields at all (`{}` or `{ pop: {} }`) is NO_CHANGE, not an empty object in the plan.
+ */
 export function setCaptionTweaks(
   plan: EditPlan,
   options: { readonly tweaks: CaptionTweaks },
 ): EditResult {
+  const tweaks = givenTweaks(options.tweaks);
+  if (Object.keys(tweaks).length === 0) return err([noChange('Caption tweaks (none given)')]);
   return prepareEdit(plan, {
     key: 'captions',
-    value: { ...plan.captions, tweaks: mergedTweaks(plan.captions.tweaks, options.tweaks) },
-    description: `Caption tweaks → ${Object.keys(options.tweaks).join(', ')}`,
+    value: { ...plan.captions, tweaks: mergedTweaks(plan.captions.tweaks, tweaks) },
+    description: `Caption tweaks → ${Object.keys(tweaks).join(', ')}`,
   });
 }
 
