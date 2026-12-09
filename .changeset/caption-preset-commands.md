@@ -14,3 +14,6 @@ tweaks) and `clear_caption_tweaks`, backed by undoable `setCaptionPreset`, `setC
 
 Empty tweaks (`{}` or `{ pop: {} }`) are `NO_CHANGE` instead of writing an empty object and a new
 plan id.
+
+`list_assets` also puts each style's `captionPresets` in its structured reply, names the plan field
+in the text line (`caption presets (captions.preset)`) and skips styles that have no presets.

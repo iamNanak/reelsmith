@@ -53,11 +53,11 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     `style profiles (style.profileId): ${profiles.length === 0 ? 'none yet (make one with clone_style)' : profiles.join(', ')}`,
     `canvases: ${CANVASES.join(', ')}`,
     ...downloadLines(downloads),
-    ...styles.map(presetLine),
+    ...styles.flatMap(presetLines),
     ...styles.flatMap((style) => guideLines(style)),
   ];
   return textResult(lines.join('\n'), {
-    styles: styles.map((s) => ({ id: s.id, title: s.title })),
+    styles: styles.map((s) => ({ id: s.id, title: s.title, captionPresets: s.captionPresets })),
     templates,
     luts,
     sounds,
@@ -108,12 +108,16 @@ function musicLines(tracks: readonly MusicTrackInfo[], music: MusicLibrary): str
   ];
 }
 
-/** One line per style: its caption presets (`captions.preset`), the default marked. */
-function presetLine(style: StyleInfo): string {
+/**
+ * One line per style: its caption presets, the default marked. A style that failed to load has
+ * none and gets no line.
+ */
+function presetLines(style: StyleInfo): string[] {
+  if (style.captionPresets.length === 0) return [];
   const presets = style.captionPresets.map(
     (p) => `${p.id}${p.isDefault ? ' (default)' : ''} — ${p.description ?? p.label}`,
   );
-  return `${style.id} caption presets: ${presets.join(', ')}`;
+  return [`${style.id} caption presets (captions.preset): ${presets.join(', ')}`];
 }
 
 function idList(items: readonly AssetInfo[]): string {

@@ -69,7 +69,18 @@ describe('caption presets in list_assets', () => {
     h = await startHarness();
     const assets = await h.call('list_assets', {});
     expect(assets.text).toContain(
-      'caption presets: classic (default) — Two lines, bottom third, karaoke-box — Boxed words',
+      'caption presets (captions.preset): classic (default) — Two lines, bottom third, karaoke-box — Boxed words',
     );
+  });
+
+  it("puts each style's caption presets in the structured reply too", async () => {
+    h = await startHarness();
+    const assets = await h.call('list_assets', {});
+    const styles = assets.structured['styles'] as {
+      id: string;
+      captionPresets: { id: string }[];
+    }[];
+    const style = styles.find((s) => s.id === FAKE_STYLE_ID);
+    expect(style?.captionPresets.map((p) => p.id)).toEqual(['classic', 'karaoke-box']);
   });
 });
