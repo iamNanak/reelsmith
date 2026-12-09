@@ -22,6 +22,14 @@ export {
   setCaptionPreset,
   setCaptionTweaks,
 } from './domain/commands/caption-preset.command.js';
+export {
+  clearCaptionTranslation,
+  clearCaptionTranslations,
+  setCaptionTranslation,
+  setCaptionTranslations,
+  setCaptionTranslationShow,
+  type SetCaptionTranslationOptions,
+} from './domain/commands/caption-translation.command.js';
 export { clearStyleSlot, setStyleSlot, swapStyle } from './domain/commands/style.command.js';
 export {
   addVisual,

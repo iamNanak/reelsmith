@@ -13,6 +13,17 @@ const visual = {
 const move = { id: 'cam-new', range: { startMs: 4000, endMs: 4800 } };
 const sfx = { id: 'sfx-new', trackId: 'pop-01', atMs: 4200 };
 const music = { id: 'music-2', trackId: 'upbeat-02' };
+const translation = {
+  lang: 'es',
+  segments: [
+    { startWord: 0, endWord: 3, text: 'Nadie te dice esto' },
+    { startWord: 8, endWord: 9, text: 'Tu primer' },
+  ],
+};
+const translatedPlan = () => {
+  const plan = richPlan();
+  return { ...plan, captions: { ...plan.captions, translation } };
+};
 
 /** One case per command factory, on a plan with and (where it matters) without the field. */
 const CASES: Record<string, EditCommandSubject> = {
@@ -63,6 +74,30 @@ const CASES: Record<string, EditCommandSubject> = {
   clearCaptionReplace: {
     plan: richPlan,
     step: (p) => edit.clearCaptionReplace(p, { from: 'WORD3 word4.' }),
+  },
+  setCaptionTranslations: {
+    plan: translatedPlan,
+    step: (p) =>
+      edit.setCaptionTranslations(p, {
+        lang: 'en',
+        segments: [{ startWord: 4, endWord: 7, text: 'about running a store' }],
+      }),
+  },
+  setCaptionTranslation: {
+    plan: translatedPlan,
+    step: (p) => edit.setCaptionTranslation(p, { startWord: 4, endWord: 7, text: 'sobre' }),
+  },
+  clearCaptionTranslation: {
+    plan: translatedPlan,
+    step: (p) => edit.clearCaptionTranslation(p, { startWord: 8 }),
+  },
+  clearCaptionTranslations: {
+    plan: translatedPlan,
+    step: (p) => edit.clearCaptionTranslations(p),
+  },
+  setCaptionTranslationShow: {
+    plan: translatedPlan,
+    step: (p) => edit.setCaptionTranslationShow(p, { show: false }),
   },
   swapStyle: { plan: richPlan, step: (p) => edit.swapStyle(p, { id: 'layercut', slots: {} }) },
   setStyleSlot: {
