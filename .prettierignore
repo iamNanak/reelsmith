@@ -6,3 +6,6 @@ LICENSE
 
 # Third-party Lottie files kept byte-for-byte as upstream
 docs/research/motion-library/assets
+
+# Local agent workspace (git-ignored scratch)
+.superpowers
