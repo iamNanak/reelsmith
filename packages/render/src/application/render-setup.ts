@@ -6,7 +6,8 @@ import {
   type CaptionLayout,
 } from '../domain/caption-layout.js';
 import { buildCaptionPages, type CaptionPage } from '../domain/caption-pages.js';
-import { captionTextArea, type CaptionLook } from '../domain/caption-paint.js';
+import type { CaptionLook } from '../domain/caption-paint.js';
+import { captionLayoutOptions } from '../domain/caption-spacing.js';
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
 import { planCueFonts, type CueFontSource } from '../domain/lottie-fonts.js';
@@ -123,7 +124,8 @@ export interface CaptionSetup {
 /**
  * Breaks the caption units into pages and lays each out, all with the painter's own measurer,
  * so a line is only ever as wide as the text area (the safe box less any plate padding; the
- * painter draws each piece where layout put it and never wraps). Collects the caption warnings.
+ * painter draws each piece where layout put it and never wraps; pop spacing `full` widens the
+ * word gaps). Collects the caption warnings.
  */
 export function layoutCaptions(
   painter: LayerPainter,
@@ -131,12 +133,7 @@ export function layoutCaptions(
   look: CaptionLook,
 ): CaptionSetup {
   const { uppercase } = look;
-  const options = {
-    maxWidth: captionTextArea(look).width,
-    fontPx: look.fontPx,
-    minFontPx: look.minFontPx,
-    uppercase,
-  };
+  const options = captionLayoutOptions(look);
   const pages = buildCaptionPages(
     prepared.captionUnits,
     captionLineFits(painter.measurer, options),

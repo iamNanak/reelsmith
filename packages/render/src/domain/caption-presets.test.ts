@@ -108,6 +108,21 @@ describe('parseCaptionPresets', () => {
     expectInvalid(withPreset({ lines: { max: 3, chars: 18 } }), 'presets.x.lines.max');
   });
 
+  it('reads pop spacing, and leaves it out when absent', () => {
+    for (const spacing of ['keep', 'full']) {
+      const json = withPreset({ highlight: { kind: 'pop', scale: 1.15, ms: 180, spacing } });
+      const result = parseCaptionPresets(json, ctx);
+      if (!result.ok) throw new Error(result.error.message);
+      const { highlight } = result.value.presets.get('x')?.design ?? {};
+      expect(highlight).toEqual({ kind: 'pop', scale: 1.15, ms: 180, spacing });
+    }
+  });
+
+  it('rejects an unknown pop spacing, naming the allowed values', () => {
+    const wide = withPreset({ highlight: { kind: 'pop', scale: 1.1, ms: 180, spacing: 'wide' } });
+    expectInvalid(wide, 'presets.x.highlight.spacing', '"keep" or "full"');
+  });
+
   it('rejects pop values outside the limits', () => {
     expectInvalid(
       withPreset({ highlight: { kind: 'pop', scale: 1.3, ms: 180 } }),

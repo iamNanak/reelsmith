@@ -17,11 +17,24 @@ export type Treatment =
       readonly padY: number;
     };
 
+/**
+ * How a popped word meets its neighbours: `keep` (the default when absent) caps its growth so a
+ * share of the word gap stays clear; `full` lays words out with room for the full peak.
+ */
+export type PopSpacing = 'keep' | 'full';
+
+export const POP_SPACINGS: readonly PopSpacing[] = ['keep', 'full'];
+
 export type Highlight =
   | { readonly kind: 'none' | 'colour' | 'reveal' }
   | { readonly kind: 'box'; readonly color: string }
   | { readonly kind: 'karaoke'; readonly upcomingColor: string }
-  | { readonly kind: 'pop'; readonly scale: number; readonly ms: number }
+  | {
+      readonly kind: 'pop';
+      readonly scale: number;
+      readonly ms: number;
+      readonly spacing?: PopSpacing;
+    }
   | { readonly kind: 'keyword'; readonly style: 'colour' }
   | { readonly kind: 'keyword'; readonly style: 'pill'; readonly color: string };
 

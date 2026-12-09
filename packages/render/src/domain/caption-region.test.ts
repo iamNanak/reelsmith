@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canvasSize } from '@reelsmith/schema';
 import { captionBandFor } from './caption-band.js';
 import { captionBoxFor } from './caption-box.js';
-import type { CaptionLayout } from './caption-layout.js';
+import { layoutCaptionPage, type CaptionLayout } from './caption-layout.js';
 import {
   captionLookFor,
   captionPaintAt,
@@ -12,6 +12,7 @@ import {
   type CaptionLook,
 } from './caption-paint.js';
 import { parseCaptionPresets } from './caption-presets.js';
+import { captionLayoutOptions } from './caption-spacing.js';
 import type { CaptionUnit } from './caption-units.js';
 import { frameLayout } from './frame-layout.js';
 import { isInsideBox, type Rect } from './geometry.js';
@@ -44,6 +45,8 @@ const HIGHLIGHTS: Record<string, unknown> = {
   'keyword-pill': { kind: 'keyword', style: 'pill', color: '#111111' },
   'pop-1.05': { kind: 'pop', scale: 1.05, ms: 180 },
   'pop-1.2': { kind: 'pop', scale: 1.2, ms: 180 },
+  'pop-1.05-full': { kind: 'pop', scale: 1.05, ms: 180, spacing: 'full' },
+  'pop-1.2-full': { kind: 'pop', scale: 1.2, ms: 180, spacing: 'full' },
 };
 
 /** Caption fonts as shares of the em: Anton, and a deeper face at the band's bound. */
@@ -102,10 +105,46 @@ function unit(text: string): CaptionUnit {
   return { words: [0], text, emphasis: true, startMs: 0, endMs: 1, highlightEndMs: 1 };
 }
 
+function metricsAt(font: keyof typeof FONTS, fontPx: number) {
+  const em = FONTS[font];
+  return {
+    ascent: em.ascent * fontPx,
+    capHeight: em.capHeight * fontPx,
+    descent: em.descent * fontPx,
+  };
+}
+
+/**
+ * Pop spacing `full`: the page from layout itself, two equal words a line, as wide as layout
+ * still fits them at the look's size (so the line runs about edge to edge).
+ */
+function spacedPage(look: CaptionLook, font: keyof typeof FONTS, lines: number) {
+  const options = captionLayoutOptions(look);
+  const units = Array.from({ length: 2 * lines }, (_, at) => unit(at % 2 === 0 ? 'LEFT' : 'RIGHT'));
+  const page = {
+    lines: [0, 2].slice(0, lines).map((at) => units.slice(at, at + 2)),
+    startMs: 0,
+    endMs: 1,
+  };
+  for (let share = 0.5; share > 0.1; share -= 0.005) {
+    const word = share * options.maxWidth;
+    const measurer = {
+      measure: (text: string) => text.split(' ').length * word + (text.split(' ').length - 1) * 20,
+      fontMetrics: (fontPx: number) => metricsAt(font, fontPx),
+    };
+    const layout = layoutCaptionPage(page, measurer, options);
+    if (layout.lines.length === lines && layout.fontPx === look.fontPx) return { layout, units };
+  }
+  throw new Error('no LEFT RIGHT width fits a full-spacing line');
+}
+
 /** A page that fills the text area edge to edge on every line: two emphasised words a line. */
 function fullPage(look: CaptionLook, font: keyof typeof FONTS, lines: number) {
+  const { highlight } = look;
+  if (highlight.kind === 'pop' && highlight.spacing === 'full') {
+    return spacedPage(look, font, lines);
+  }
   const width = captionTextArea(look).width;
-  const em = FONTS[font];
   const fontPx = look.fontPx;
   const units: CaptionUnit[] = [];
   const placed = Array.from({ length: lines }, () => {
@@ -121,12 +160,12 @@ function fullPage(look: CaptionLook, font: keyof typeof FONTS, lines: number) {
       ],
     };
   });
-  const metrics = {
-    ascent: em.ascent * fontPx,
-    capHeight: em.capHeight * fontPx,
-    descent: em.descent * fontPx,
+  const layout: CaptionLayout = {
+    fontPx,
+    metrics: metricsAt(font, fontPx),
+    issues: [],
+    lines: placed,
   };
-  const layout: CaptionLayout = { fontPx, metrics, issues: [], lines: placed };
   return { layout, units };
 }
 
@@ -182,7 +221,7 @@ describe('caption region holds every plate, pill and popped word', () => {
   const grid = cases();
 
   it('covers the whole grid of legal values', () => {
-    expect(grid).toHaveLength(3 * 2 * 3 * 5 * 2);
+    expect(grid).toHaveLength(3 * 2 * 3 * 7 * 2);
   });
 
   it.each(Object.keys(FONTS) as (keyof typeof FONTS)[])(

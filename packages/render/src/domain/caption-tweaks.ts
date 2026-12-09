@@ -60,7 +60,12 @@ function popStep(design: CaptionDesign, pop: NonNullable<CaptionTweaks['pop']>):
       },
     };
   }
-  const next = { ...highlight, scale: pop.scale ?? highlight.scale, ms: pop.ms ?? highlight.ms };
+  const next = {
+    ...highlight,
+    scale: pop.scale ?? highlight.scale,
+    ms: pop.ms ?? highlight.ms,
+    ...(pop.spacing === undefined ? {} : { spacing: pop.spacing }),
+  };
   return { design: { ...design, highlight: next } };
 }
 
@@ -84,11 +89,19 @@ function fitOf(design: CaptionDesign, ctx: TweakContext): Fit {
   return { ok: bottomY >= top && bottomY <= bottom, top, bottom };
 }
 
+/** The preset's highlight, keeping the spacing tweak (spacing never changes the caption's height). */
+function withSpacingOf(original: CaptionDesign, design: CaptionDesign): CaptionDesign['highlight'] {
+  const { highlight } = design;
+  if (original.highlight.kind !== 'pop' || highlight.kind !== 'pop') return original.highlight;
+  if (highlight.spacing === undefined) return original.highlight;
+  return { ...original.highlight, spacing: highlight.spacing };
+}
+
 /** Puts one size-affecting field back to the preset's value. */
 function revert(design: CaptionDesign, original: CaptionDesign, field: Field): CaptionDesign {
   if (field === 'sizePx') return { ...design, fontPx: original.fontPx };
   if (field === 'bottomY') return { ...design, bottomInsetPx: original.bottomInsetPx };
-  if (field === 'pop') return { ...design, highlight: original.highlight };
+  if (field === 'pop') return { ...design, highlight: withSpacingOf(original, design) };
   return { ...design, lines: original.lines };
 }
 

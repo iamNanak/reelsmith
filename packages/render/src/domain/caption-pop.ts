@@ -68,6 +68,39 @@ export function popScaleFor(
 /** The share of a word gap a popped word always leaves clear of its neighbour's ink. */
 export const POP_CLEARANCE = 0.25;
 
+/**
+ * The ink a popped run and its neighbour add on top of the scaled letters: the popped outline
+ * (peak × stroke), the neighbour's own (stroke) and one pixel for the runs' rounding.
+ */
+function popInk(pop: { readonly peak: number; readonly strokePx: number }): number {
+  return (1 + pop.peak) * pop.strokePx + 1;
+}
+
+/** The outline round every caption run on a look: none under a box treatment's plates. */
+export function popStrokePx(look: {
+  readonly treatment: { readonly kind: string };
+  readonly stroke?: { readonly widthPx: number };
+}): number {
+  return look.treatment.kind === 'box' ? 0 : (look.stroke?.widthPx ?? 0);
+}
+
+/** Pop spacing `full` in layout: the preset's peak and the outline its runs are drawn with. */
+export interface SpacedPop {
+  readonly peak: number;
+  readonly strokePx: number;
+}
+
+/**
+ * Pop spacing `full`: how much wider than a plain space to make the gap on each side of a word
+ * of `width`, so the word at its full peak passes `runPeak` uncapped. The gap needs
+ * ((peak − 1) × width / 2 + ink) / (1 − POP_CLEARANCE); the space already gives `space` of it.
+ * Whole pixels, rounded up, so the float sums of layout never land a hair short.
+ */
+export function spacedPad(width: number, space: number, pop: SpacedPop): number {
+  const need = ((pop.peak - 1) * width) / 2 + popInk(pop);
+  return Math.max(0, Math.ceil(need / (1 - POP_CLEARANCE) - space));
+}
+
 /** What bounds one popped run's growth. */
 export interface PopLimits {
   /** The preset's peak scale. */
@@ -92,7 +125,7 @@ export interface RunFit {
  * rounding. Never below 1.
  */
 export function runPeak(fit: RunFit, limits: PopLimits): number {
-  const ink = (1 + limits.peak) * limits.strokePx + 1;
+  const ink = popInk(limits);
   const side = (gap: number | undefined) =>
     gap === undefined ? limits.edgeRoom : gap * (1 - POP_CLEARANCE) - ink;
   const room = Math.min(side(fit.leftGap), side(fit.rightGap));

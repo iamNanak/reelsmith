@@ -109,8 +109,9 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 
   Write `captions.tweaks` (`lines`, `sizePx`, `bottomY`, `uppercase`, `pop`) **only when the user
   asks** for a change such as "bigger captions" or "one line"; colours and fonts cannot be
-  tweaked. Use `revise` with `set_caption_preset`, `set_caption_tweaks` or
-  `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
+  tweaked. Pop presets also accept `pop: { spacing: "full" }` for a bigger pop on full lines
+  (each word gets room for its full pop, so lines wrap sooner). Use `revise` with
+  `set_caption_preset`, `set_caption_tweaks` or `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
   preset with `look`.
 
 - **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one

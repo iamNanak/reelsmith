@@ -63,6 +63,39 @@ describe('applyCaptionTweaks', () => {
     ]);
   });
 
+  it('pop spacing tweak beats the preset, and keeps scale and ms', () => {
+    const full = applyCaptionTweaks(popDesign, { pop: { spacing: 'full' } }, ctx);
+    expect(full.design.highlight).toEqual({ kind: 'pop', scale: 1.1, ms: 200, spacing: 'full' });
+    expect(full.issues).toEqual([]);
+    const presetFull: CaptionDesign = {
+      ...popDesign,
+      highlight: { kind: 'pop', scale: 1.1, ms: 200, spacing: 'full' },
+    };
+    const keep = applyCaptionTweaks(presetFull, { pop: { spacing: 'keep' } }, ctx);
+    expect(keep.design.highlight).toEqual({ kind: 'pop', scale: 1.1, ms: 200, spacing: 'keep' });
+    const scaleOnly = applyCaptionTweaks(presetFull, { pop: { scale: 1.2 } }, ctx);
+    expect(scaleOnly.design.highlight).toEqual({
+      kind: 'pop',
+      scale: 1.2,
+      ms: 200,
+      spacing: 'full',
+    });
+  });
+
+  it('ignores pop spacing on a preset that does not pop, with a warning', () => {
+    const out = applyCaptionTweaks(base, { pop: { spacing: 'full' } }, ctx);
+    expect(out.design).toEqual(base);
+    expect(out.issues).toEqual([
+      expect.objectContaining({ code: 'CAPTION_TWEAK_IGNORED', path: 'captions.tweaks.pop' }),
+    ]);
+  });
+
+  it('a pop scale reverted for room keeps the spacing tweak', () => {
+    const edge = { ...popDesign, bottomInsetPx: 1536 - 208 };
+    const out = applyCaptionTweaks(edge, { pop: { scale: 1.2, spacing: 'full' } }, ctx);
+    expect(out.design.highlight).toEqual({ kind: 'pop', scale: 1.1, ms: 200, spacing: 'full' });
+  });
+
   it('applies pop scale 1.2 and keeps ms when absent', () => {
     const out = applyCaptionTweaks(popDesign, { pop: { scale: 1.2 } }, ctx);
     expect(out.design.highlight).toEqual({ kind: 'pop', scale: 1.2, ms: 200 });

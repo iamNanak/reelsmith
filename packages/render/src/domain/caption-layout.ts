@@ -1,6 +1,7 @@
 import type { PlanIssue } from '@reelsmith/schema';
 import type { CaptionFontMetrics, TextMeasurer } from '../ports/text-measurer.port.js';
 import type { CaptionPage, LineFits } from './caption-pages.js';
+import { spacedPad, type SpacedPop } from './caption-pop.js';
 import type { CaptionUnit } from './caption-units.js';
 import { graphemes } from './scripts.js';
 
@@ -16,6 +17,11 @@ export interface CaptionLayoutOptions {
   readonly minFontPx: number;
   /** Lay out (and so draw) the upper-cased text. */
   readonly uppercase?: boolean;
+  /**
+   * Pop spacing `full` only: widen each word gap so a word at this peak clears its neighbours
+   * (lines are measured with those gaps, so they wrap sooner). Absent: plain spaces.
+   */
+  readonly pop?: SpacedPop;
 }
 
 /**
@@ -55,9 +61,29 @@ interface Token {
 interface Sizing {
   readonly measurer: TextMeasurer;
   readonly fontPx: number;
+  readonly pop?: SpacedPop;
+}
+
+function sizingAt(measurer: TextMeasurer, fontPx: number, options: CaptionLayoutOptions): Sizing {
+  return options.pop === undefined ? { measurer, fontPx } : { measurer, fontPx, pop: options.pop };
+}
+
+/** Each token's width and the gap after it (0 after the last): a space, widened for `full`. */
+function spaced(tokens: readonly Token[], sizing: Sizing) {
+  const { measurer, fontPx, pop } = sizing;
+  const space = measurer.measure(' ', fontPx);
+  const widths = tokens.map((token) => measurer.measure(token.text, fontPx));
+  const pads = widths.map((width) => (pop === undefined ? 0 : spacedPad(width, space, pop)));
+  return widths.map((width, at) => {
+    const next = pads[at + 1];
+    return { width, gap: next === undefined ? 0 : (pads[at] ?? 0) + space + next };
+  });
 }
 
 function lineWidth(tokens: readonly Token[], sizing: Sizing): number {
+  if (sizing.pop !== undefined) {
+    return spaced(tokens, sizing).reduce((sum, token) => sum + token.width + token.gap, 0);
+  }
   const text = tokens.map((token) => token.text).join(' ');
   return sizing.measurer.measure(text, sizing.fontPx);
 }
@@ -68,7 +94,7 @@ function lineWidth(tokens: readonly Token[], sizing: Sizing): number {
  * size. Pages built with it never need re-wrapping; only a single over-long word still splits.
  */
 export function captionLineFits(measurer: TextMeasurer, options: CaptionLayoutOptions): LineFits {
-  const sizing = { measurer, fontPx: options.minFontPx };
+  const sizing = sizingAt(measurer, options.minFontPx, options);
   return (line) => {
     const tokens = line.map((unit) => ({ unit, text: shownText(unit.text, options.uppercase) }));
     return lineWidth(tokens, sizing) <= options.maxWidth;
@@ -84,10 +110,13 @@ function fittingSize(
   measurer: TextMeasurer,
   options: CaptionLayoutOptions,
 ) {
-  const width = widest(lines, { measurer, fontPx: options.fontPx });
+  const width = widest(lines, sizingAt(measurer, options.fontPx, options));
   if (width <= options.maxWidth) return options.fontPx;
   let fontPx = Math.max(options.minFontPx, Math.floor((options.fontPx * options.maxWidth) / width));
-  while (fontPx > options.minFontPx && widest(lines, { measurer, fontPx }) > options.maxWidth) {
+  while (
+    fontPx > options.minFontPx &&
+    widest(lines, sizingAt(measurer, fontPx, options)) > options.maxWidth
+  ) {
     fontPx -= 1;
   }
   return fontPx;
@@ -133,7 +162,22 @@ function rewrap(line: readonly Token[], sizing: Sizing, maxWidth: number): Rewra
   return { lines, split };
 }
 
+/** Pop spacing `full`: each word after the widened gap before it. */
+function placeSpaced(line: readonly Token[], sizing: Sizing, maxWidth: number): PlacedLine {
+  const tokens = spaced(line, sizing);
+  const width = tokens.reduce((sum, token) => sum + token.width + token.gap, 0);
+  let x = (maxWidth - width) / 2;
+  const pieces = line.map((token, at) => {
+    const { width: pieceWidth, gap } = tokens[at] ?? { width: 0, gap: 0 };
+    const piece = { unit: token.unit, text: token.text, x, width: pieceWidth };
+    x += pieceWidth + gap;
+    return piece;
+  });
+  return { pieces, width };
+}
+
 function place(line: readonly Token[], sizing: Sizing, maxWidth: number): PlacedLine {
+  if (sizing.pop !== undefined) return placeSpaced(line, sizing, maxWidth);
   const width = lineWidth(line, sizing);
   const space = sizing.measurer.measure(' ', sizing.fontPx);
   let x = (maxWidth - width) / 2;
@@ -164,7 +208,7 @@ export function layoutCaptionPage(
   const lines: Token[][] = page.lines.map((line) =>
     line.map((unit) => ({ unit, text: shownText(unit.text, options.uppercase) })),
   );
-  const sizing = { measurer, fontPx: fittingSize(lines, measurer, options) };
+  const sizing = sizingAt(measurer, fittingSize(lines, measurer, options), options);
   const tooWide = (line: readonly Token[]) => lineWidth(line, sizing) > options.maxWidth;
   const rewrapped = lines.map((line) =>
     tooWide(line) ? rewrap(line, sizing, options.maxWidth) : { lines: [line], split: [] },

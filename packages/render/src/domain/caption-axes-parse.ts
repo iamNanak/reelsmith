@@ -1,5 +1,12 @@
 import { closestKey, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { CAPTION_LIMITS, type Highlight, type LineRule, type Treatment } from './caption-axes.js';
+import {
+  CAPTION_LIMITS,
+  POP_SPACINGS,
+  type Highlight,
+  type LineRule,
+  type PopSpacing,
+  type Treatment,
+} from './caption-axes.js';
 import { isNumber, keyProblem, nested, opaqueColorProblem, type Fail } from './caption-look.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
@@ -84,10 +91,17 @@ export function parseTreatment(
   return ok({ kind } as Treatment);
 }
 
+function isPopSpacing(value: unknown): value is PopSpacing {
+  return POP_SPACINGS.some((spacing) => spacing === value);
+}
+
 function parsePop(json: JsonObject, inner: Fail): Result<Highlight, EngineError> {
-  const problem = keyProblem(json, ['kind', 'scale', 'ms'], inner);
+  const problem = keyProblem(json, ['kind', 'scale', 'ms', 'spacing'], inner);
   if (problem !== undefined) return err(problem);
-  const { scale, ms } = json;
+  const { scale, ms, spacing } = json;
+  if (spacing !== undefined && !isPopSpacing(spacing)) {
+    return err(inner('spacing', 'must be "keep" or "full"'));
+  }
   const [s0, s1] = CAPTION_LIMITS.popScale;
   if (!inRange(scale, CAPTION_LIMITS.popScale)) {
     return err(inner('scale', `must be a number from ${String(s0)} to ${String(s1)}`));
@@ -96,7 +110,7 @@ function parsePop(json: JsonObject, inner: Fail): Result<Highlight, EngineError>
   if (!inRange(ms, CAPTION_LIMITS.popMs)) {
     return err(inner('ms', `must be a number from ${String(m0)} to ${String(m1)} (ms)`));
   }
-  return ok({ kind: 'pop', scale, ms });
+  return ok({ kind: 'pop', scale, ms, ...(spacing === undefined ? {} : { spacing }) });
 }
 
 function parseKeyword(json: JsonObject, inner: Fail): Result<Highlight, EngineError> {

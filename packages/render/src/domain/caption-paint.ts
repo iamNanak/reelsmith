@@ -7,7 +7,7 @@ import {
 import { pageUnits, pillsFor, revealedCount, type PageMarks } from './caption-highlight.js';
 import { markedRows, markPad, platesFor, type PageLines, type Plate } from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
-import { popMargin, poppedRows, type PopLimits } from './caption-pop.js';
+import { popMargin, poppedRows, popStrokePx, type PopLimits } from './caption-pop.js';
 import { drawOrder, lineBoxes, placeRuns, type TextRun } from './caption-runs.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
@@ -170,8 +170,7 @@ function popLimits(look: CaptionLook): PopLimits | undefined {
   const { highlight, safeBox } = look;
   if (highlight.kind !== 'pop') return undefined;
   const edgeRoom = popMargin(highlight, safeBox.width - 2 * (markPad(look)?.padX ?? 0));
-  const strokePx = look.treatment.kind === 'box' ? 0 : (look.stroke?.widthPx ?? 0);
-  return { peak: highlight.scale, edgeRoom, strokePx };
+  return { peak: highlight.scale, edgeRoom, strokePx: popStrokePx(look) };
 }
 
 /** Room for a pop look's popped glyphs (and their shadow pad) on every line of the page. */
