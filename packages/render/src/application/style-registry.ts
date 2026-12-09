@@ -4,12 +4,7 @@ import { implicitPresetSet, type CaptionPresetSet } from '../domain/caption-pres
 import { isObject, stringField } from '../domain/lottie-json.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 
-/**
- * Every style the engine can render. Styles register themselves by existing: each source
- * (a styles folder on disk in production) lists its style folders, and the registry merges
- * the sources in order. Adding a style is adding a folder; nothing here or in the render core
- * changes. When two sources have the same id, the first source wins.
- */
+/** One caption preset a style offers, as listed to agents. */
 export interface CaptionPresetSummary {
   readonly id: string;
   readonly label: string;
@@ -17,6 +12,12 @@ export interface CaptionPresetSummary {
   readonly isDefault: boolean;
 }
 
+/**
+ * Every style the engine can render. Styles register themselves by existing: each source
+ * (a styles folder on disk in production) lists its style folders, and the registry merges
+ * the sources in order. Adding a style is adding a folder; nothing here or in the render core
+ * changes. When two sources have the same id, the first source wins.
+ */
 export interface StyleSummary {
   readonly id: string;
   readonly title: string;
