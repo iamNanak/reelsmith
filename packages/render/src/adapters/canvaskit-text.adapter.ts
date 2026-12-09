@@ -1,9 +1,8 @@
 import type { Canvas, Paragraph, Typeface, TypefaceFontProvider } from 'canvaskit-wasm';
 import type { CaptionPaint, CaptionShadow, CaptionStroke } from '../domain/caption-paint.js';
-import { nearestWeight } from '../domain/font-catalog.js';
 import { graphemes } from '../domain/scripts.js';
-import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
-import type { CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
+import type { FontFace } from '../ports/font-provider.port.js';
+import type { CaptionText, CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
 import {
   captionShadows,
@@ -14,6 +13,14 @@ import {
 } from './canvaskit-caption-draw.js';
 import { createCaptionMetrics } from './canvaskit-caption-metrics.js';
 import {
+  faceChain,
+  registerBundled,
+  registerFaces,
+  type FontMatch,
+  type Fonts,
+  type Registered,
+} from './canvaskit-font-chain.js';
+import {
   beginLayer,
   readRegion,
   toArrayBuffer,
@@ -23,21 +30,14 @@ import {
 /**
  * Caption text with CanvasKit's Paragraph: real shaping (Devanagari conjuncts, emoji ZWJ
  * sequences) with only the style's caption font and the bundled fonts, falling back
- * caption → latin → Devanagari → emoji.
+ * caption → latin → Devanagari → emoji. Translation runs (the second line) are drawn at their
+ * own size, in the translation's own font first when the style gives one.
  */
-const FAMILIES = ['RS Latin', 'RS Devanagari', 'RS Emoji'];
-/** The bundled fallback chain, for other text painters that share this font provider. */
-export const BUNDLED_FAMILIES: readonly string[] = FAMILIES;
-const FAMILY_OF = { latin: 'RS Latin', devanagari: 'RS Devanagari', emoji: 'RS Emoji' } as const;
+export { BUNDLED_FAMILIES } from './canvaskit-font-chain.js';
 /** Joiners and variation selectors need no glyph of their own. */
 const NO_GLYPH = new Set(['\u200C', '\u200D', '\uFE0E', '\uFE0F']);
 const SPACE = /^\s$/u;
 const WIDE = 100_000;
-
-interface FontMatch {
-  readonly family: string;
-  readonly weight: number;
-}
 
 export interface CkText {
   /** The bundled fonts under BUNDLED_FAMILIES, and every named face under its own family. */
@@ -51,15 +51,10 @@ export interface CkText {
   readonly measurer: TextMeasurer;
   measureCueText(request: CueTextRequest): number;
   missingGlyphs(text: string): string[];
+  /** The translation's own font chain; only when it has its own font. */
+  readonly translation?: CaptionText;
   paint(paint: CaptionPaint): Uint8Array;
   dispose(): void;
-}
-
-interface Fonts {
-  readonly provider: TypefaceFontProvider;
-  readonly families: readonly string[];
-  /** The caption face's weight; absent for the bundled chain (each family has one face). */
-  readonly weight?: number;
 }
 
 interface RunStyle {
@@ -162,10 +157,23 @@ function createMeasurer(stage: CkStage, fonts: Fonts): Pick<TextMeasurer, 'measu
   };
 }
 
-function drawRuns(stage: CkStage, canvas: Canvas, context: { fonts: Fonts; paint: CaptionPaint }) {
-  const { fonts, paint } = context;
+/** The chains a paint draws with: the caption chain, and the translation's for its runs. */
+interface PaintChains {
+  readonly main: Fonts;
+  readonly translation: Fonts;
+}
+
+function drawRuns(
+  stage: CkStage,
+  canvas: Canvas,
+  context: { chains: PaintChains; paint: CaptionPaint },
+) {
+  const { chains, paint } = context;
   for (const { run, shadow } of runLayers(paint)) {
-    const paragraph = makeParagraph(stage, fonts, { ...run, fontPx: paint.fontPx, shadow });
+    // Only translation runs carry a size: they use the translation chain at that size.
+    const fonts = run.fontPx === undefined ? chains.main : chains.translation;
+    const fontPx = run.fontPx ?? paint.fontPx;
+    const paragraph = makeParagraph(stage, fonts, { ...run, fontPx, shadow });
     drawScaled(canvas, run, () => {
       canvas.drawParagraph(paragraph, run.x, run.y);
     });
@@ -202,56 +210,35 @@ function createCueMeasurer(stage: CkStage) {
   };
 }
 
-/** Registers each named face under its family and returns how to match a request to them. */
-function registerFaces(provider: TypefaceFontProvider, faces: readonly FontFace[]) {
-  const families = new Map<string, { family: string; weights: number[] }>();
-  for (const face of faces) {
-    provider.registerFont(toArrayBuffer(face.bytes), face.family);
-    const key = face.family.toLowerCase();
-    const known = families.get(key) ?? { family: face.family, weights: [] };
-    families.set(key, { family: known.family, weights: [...known.weights, face.weight] });
-  }
-  const match = (family: string, weight: number): FontMatch => {
-    const known = families.get(family.toLowerCase());
-    if (known === undefined) return { family, weight };
-    return { family: known.family, weight: nearestWeight(known.weights, weight) };
+/** One caption chain's measuring, coverage and metrics, with `face` first. */
+interface ChainText extends CaptionText {
+  readonly fonts: Fonts;
+  dispose(): void;
+}
+
+function chainText(stage: CkStage, base: Registered, face: FontFace | undefined): ChainText {
+  const chain = faceChain(stage, base, face);
+  const own = chain.typeface === undefined ? [] : [chain.typeface];
+  const typefaces = [...own, ...base.typefaces];
+  const metrics = createCaptionMetrics(stage, {
+    bytes: face?.bytes ?? base.latinBytes,
+    paragraph: (text, fontPx) =>
+      makeParagraph(stage, chain.fonts, { text, fontPx, color: '#FFFFFF', shadow: 'none' }),
+  });
+  return {
+    fonts: chain.fonts,
+    measurer: {
+      ...createMeasurer(stage, chain.fonts),
+      fontMetrics: (fontPx) => metrics.at(fontPx),
+    },
+    missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
+    dispose() {
+      own.forEach((typeface) => {
+        typeface.delete();
+      });
+      metrics.dispose();
+    },
   };
-  return { match, has: (family: string) => families.has(family.toLowerCase()) };
-}
-
-/** The bundled fonts under BUNDLED_FAMILIES, plus the typefaces used to check glyph coverage. */
-function registerBundled(stage: CkStage, fonts: readonly BundledFont[]) {
-  const provider = stage.ck.TypefaceFontProvider.Make();
-  const typefaces: Typeface[] = [];
-  for (const font of fonts) {
-    provider.registerFont(toArrayBuffer(font.bytes), FAMILY_OF[font.role]);
-    const face = stage.ck.Typeface.MakeTypefaceFromData(toArrayBuffer(font.bytes));
-    if (face !== null) typefaces.push(face);
-  }
-  return { provider, typefaces };
-}
-
-/**
- * The caption family chain: the style's caption face first (found through the same family
- * lookup as every named face, registered under its own name if the lookup lacks it), then
- * the bundled Noto chain. Never system fonts.
- */
-function captionChain(
-  stage: CkStage,
-  base: ReturnType<typeof registerBundled> & { named: ReturnType<typeof registerFaces> },
-  caption: FontFace | undefined,
-): Fonts {
-  if (caption === undefined) return { provider: base.provider, families: FAMILIES };
-  const face = stage.ck.Typeface.MakeTypefaceFromData(toArrayBuffer(caption.bytes));
-  if (face !== null) base.typefaces.unshift(face);
-  if (!base.named.has(caption.family)) {
-    // Not among the named faces: its own family with one face, so no weight to pick.
-    base.provider.registerFont(toArrayBuffer(caption.bytes), caption.family);
-    return { provider: base.provider, families: [caption.family, ...FAMILIES] };
-  }
-  const resolved = base.named.match(caption.family, caption.weight);
-  const families = [resolved.family, ...FAMILIES];
-  return { provider: base.provider, families, weight: resolved.weight };
 }
 
 export function createCkText(
@@ -259,36 +246,36 @@ export function createCkText(
   fonts: PainterFonts,
   faces: readonly FontFace[] = [],
 ): CkText {
-  const base = registerBundled(stage, fonts.bundled);
-  const named = registerFaces(base.provider, faces);
-  const chain = captionChain(stage, { ...base, named }, fonts.caption);
-  const { typefaces } = base;
+  const bundled = registerBundled(stage, fonts.bundled);
+  const latinBytes = fonts.bundled.find((font) => font.role === 'latin')?.bytes;
+  const base = { ...bundled, latinBytes, named: registerFaces(bundled.provider, faces) };
+  const main = chainText(stage, base, fonts.caption);
+  const second =
+    fonts.translation === undefined ? undefined : chainText(stage, base, fonts.translation);
+  const chains = { main: main.fonts, translation: (second ?? main).fonts };
   const cue = createCueMeasurer(stage);
-  const metrics = createCaptionMetrics(stage, {
-    bytes: fonts.caption?.bytes ?? fonts.bundled.find((font) => font.role === 'latin')?.bytes,
-    paragraph: (text, fontPx) =>
-      makeParagraph(stage, chain, { text, fontPx, color: '#FFFFFF', shadow: 'none' }),
-  });
   return {
-    fonts: chain.provider,
-    match: named.match,
-    measurer: { ...createMeasurer(stage, chain), fontMetrics: (fontPx) => metrics.at(fontPx) },
+    fonts: bundled.provider,
+    match: base.named.match,
+    measurer: main.measurer,
     measureCueText: (request) => cue.measure(request),
-    missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
+    missingGlyphs: (text) => main.missingGlyphs(text),
+    ...(second === undefined ? {} : { translation: second }),
     paint(paint) {
       const canvas = beginLayer(stage, paint.box);
       drawPlates(stage, canvas, paint.plates);
-      drawRuns(stage, canvas, { fonts: chain, paint });
+      drawRuns(stage, canvas, { chains, paint });
       canvas.restore();
       return readRegion(stage, canvas, paint.box);
     },
     dispose() {
-      typefaces.forEach((face) => {
+      main.dispose();
+      second?.dispose();
+      bundled.typefaces.forEach((face) => {
         face.delete();
       });
-      chain.provider.delete();
+      bundled.provider.delete();
       cue.dispose();
-      metrics.dispose();
     },
   };
 }

@@ -1,8 +1,9 @@
 import type { Treatment, TranslationDesign } from './caption-axes.js';
+import { platesFor, type Plate } from './caption-plates.js';
 import type { TextRun } from './caption-runs.js';
 import type { TranslationLayout } from './caption-translation-layout.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
-import { minTranslationPx, type Rect } from './geometry.js';
+import { minTranslationPx, unionRect, type Rect } from './geometry.js';
 
 /**
  * Where the translated second line sits. It is the bottom of the caption block (its bottom row
@@ -99,4 +100,36 @@ export function translationRuns(
     color: look.color,
     fontPx,
   }));
+}
+
+/** The second line as the paint placed it: its layout and its runs, line for line. */
+export interface PlacedTranslation {
+  readonly layout: TranslationLayout | undefined;
+  readonly runs: readonly TextRun[];
+}
+
+/**
+ * A box treatment's plates with the second line added, in the same colour and padding (rows
+ * from the translation font's metrics): `line` adds one plate per translation line, `block`
+ * grows the main block's plate to hold both blocks. The main plates when there is no segment.
+ */
+export function withTranslationPlates(
+  main: readonly Plate[],
+  second: PlacedTranslation,
+  box: Extract<Treatment, { kind: 'box' }>,
+): Plate[] {
+  const { layout, runs } = second;
+  if (layout === undefined || runs.length === 0) return [...main];
+  const lines = runs.map((run, at) => ({
+    x: run.x,
+    y: run.y,
+    width: Math.round(layout.lines[at]?.width ?? 0),
+  }));
+  const own = platesFor({ lines, metrics: layout.metrics, box });
+  const [block] = main;
+  const [around] = own;
+  if (box.shape === 'line' || block === undefined || around === undefined) {
+    return [...main, ...own];
+  }
+  return [{ ...block, rect: unionRect([block.rect, around.rect]) }];
 }

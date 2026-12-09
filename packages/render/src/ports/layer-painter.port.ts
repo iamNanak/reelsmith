@@ -21,6 +21,18 @@ export interface PainterFonts {
    * family is looked up among the named faces like any other request.
    */
   readonly caption?: FontFace;
+  /**
+   * The translation's own font (the second caption line), tried first for translation runs,
+   * before the bundled fallbacks. Absent: translation runs use the caption chain.
+   */
+  readonly translation?: FontFace;
+}
+
+/** Measuring and glyph coverage with one caption font chain. */
+export interface CaptionText {
+  readonly measurer: TextMeasurer;
+  /** Characters in `text` that none of the chain's fonts can draw. */
+  missingGlyphs(text: string): string[];
 }
 
 export interface CueTextRequest {
@@ -50,6 +62,11 @@ export interface LayerPainter {
   measureCueText(request: CueTextRequest): number;
   /** Characters in `text` that none of the caption fonts can draw. */
   missingGlyphs(text: string): string[];
+  /**
+   * The translation font chain (its own font, then the bundled fallbacks), only when the style
+   * gives the translation its own font; else translations use `measurer` and `missingGlyphs`.
+   */
+  readonly translation?: CaptionText;
   /** TEMPLATE_INVALID when the Lottie player cannot read the template. */
   loadCue(template: CueTemplate): Result<CueAnimation, EngineError>;
   paintCaption(paint: CaptionPaint): RgbaRegion | undefined;

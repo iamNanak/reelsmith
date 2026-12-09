@@ -15,7 +15,7 @@ import {
   type TranslationLayout,
 } from '../domain/caption-translation-layout.js';
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
-import { captionGlyphIssues } from '../domain/caption-warnings.js';
+import { captionGlyphIssues, translationGlyphIssues } from '../domain/caption-warnings.js';
 import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import { cueMeasurer, planFontsFor, type FontFiles } from './cue-fonts.js';
@@ -157,7 +157,11 @@ export interface CaptionSetup {
 /** What layout needs from the prepared render. */
 export type CaptionInput = Pick<PreparedRender, 'captionUnits' | 'translationSegments'>;
 
-/** The segments laid out with the look's translation design, and a warning per overflow. */
+/**
+ * The segments laid out with the look's translation design, measured with the translation's
+ * own font chain when the painter has one (so layout matches drawing), a warning per overflow
+ * and one for characters that chain cannot draw.
+ */
 function layoutTranslations(
   painter: LayerPainter,
   segments: readonly TranslationSegment[],
@@ -165,17 +169,23 @@ function layoutTranslations(
 ) {
   const options = translationLayoutOptions(look);
   if (options === undefined) return { translations: [], issues: [] };
+  const text = painter.translation ?? painter;
   const translations = segments.map((segment) =>
-    layoutTranslation(segment.text, painter.measurer, options),
+    layoutTranslation(segment.text, text.measurer, options),
   );
-  const issues = segments.flatMap((segment, at) =>
+  const tooLong = segments.flatMap((segment, at) =>
     translations[at]?.tooLong === true ? [translationTooLong(segment, options.maxLines)] : [],
   );
-  return { translations, issues };
+  const shown = segments.map((segment) => ({
+    ...segment,
+    text: shownText(segment.text, options.uppercase),
+  }));
+  const glyphs = translationGlyphIssues(shown, (value) => text.missingGlyphs(value));
+  return { translations, issues: [...tooLong, ...glyphs] };
 }
 
 /** The page's layout with its segment's translation, when one is laid out. */
-function withTranslation(
+function withPageTranslation(
   layout: CaptionLayout,
   page: CaptionPage,
   translations: readonly TranslationLayout[],
@@ -205,7 +215,11 @@ export function layoutCaptions(
   });
   const second = layoutTranslations(painter, prepared.translationSegments, look);
   const layouts = pages.map((page) =>
-    withTranslation(layoutCaptionPage(page, painter.measurer, options), page, second.translations),
+    withPageTranslation(
+      layoutCaptionPage(page, painter.measurer, options),
+      page,
+      second.translations,
+    ),
   );
   const glyphs = captionGlyphIssues(prepared.captionUnits, (text) =>
     painter.missingGlyphs(shownText(text, uppercase)),

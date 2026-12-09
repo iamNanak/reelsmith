@@ -1,6 +1,5 @@
 import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 import {
-  engineError,
   err,
   hasErrors,
   ok,
@@ -24,7 +23,8 @@ import type { TextFitRule } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
-import { loadFontFaces, requireInstalled, styleFaces } from './font-faces.js';
+import { captionFonts } from './caption-fonts.js';
+import { loadFontFaces, requireInstalled } from './font-faces.js';
 import { reportCues } from './report-cues.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
@@ -47,6 +47,8 @@ interface PainterOptions {
   readonly size: Size;
   /** The style's caption font (captions.json), tried before the bundled fallbacks. */
   readonly captionFont?: FontFace;
+  /** The translation block's own font, tried first for the second line. */
+  readonly translationFont?: FontFace;
 }
 
 export interface RenderDeps extends SceneDeps {
@@ -114,22 +116,6 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   return ok({ ...prepared.value, captionDesign: caption.design, fitRules: rules });
 }
 
-/** The caption file under the family name inside it, as `loadFontFaces` registers it. */
-function captionFace(fileName: string, bytes: Uint8Array): FontFace {
-  const [face] = styleFaces(new Map([[fileName, bytes]]));
-  return face ?? { family: `RS Caption ${fileName}`, weight: 400, bytes };
-}
-
-function captionFont(
-  files: FontFiles,
-  look: CaptionLook,
-): Result<FontFace | undefined, EngineError> {
-  if (look.fontFamily === undefined) return ok(undefined);
-  const bytes = files.style.get(look.fontFamily);
-  if (bytes !== undefined) return ok(captionFace(look.fontFamily, bytes));
-  return err(engineError('FONT_MISSING', `The caption font ${look.fontFamily} could not be read.`));
-}
-
 /** Families the visuals' themes name; each must be installed before anything is drawn. */
 function themeFamilies(scene: RenderScene): string[] {
   const themes = (scene.visuals?.scheduled ?? []).map((visual) => visual.theme.fonts);
@@ -138,20 +124,19 @@ function themeFamilies(scene: RenderScene): string[] {
   );
 }
 
-/** P2-9's named faces (style then library), and the caption face looked up among them. */
+/** P2-9's named faces (style then library), and the caption and translation faces. */
 async function namedFonts(
   deps: RenderDeps,
   files: FontFiles,
   scene: RenderScene,
-): Promise<Result<Pick<PainterOptions, 'faces' | 'captionFont'>, EngineError>> {
+): Promise<Result<Pick<PainterOptions, 'faces' | 'captionFont' | 'translationFont'>, EngineError>> {
   const named = await loadFontFaces(deps.fonts, files.style);
   if (!named.ok) return named;
   const installed = requireInstalled(named.value.families, themeFamilies(scene));
   if (!installed.ok) return installed;
-  const caption = captionFont(files, scene.look);
+  const caption = captionFonts(files, scene.look);
   if (!caption.ok) return caption;
-  const faces = named.value.faces;
-  return ok(caption.value === undefined ? { faces } : { faces, captionFont: caption.value });
+  return ok({ faces: named.value.faces, ...caption.value });
 }
 
 /** Cues draw into the design frame on this canvas, moved by head or hook placement. */

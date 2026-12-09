@@ -75,6 +75,13 @@ describe('layoutTranslation', () => {
     expect(texts('hello')).toEqual(['hello']);
     expect(texts('hello', { uppercase: true })).toEqual(['HELLO']);
   });
+
+  it('upper-cases locale-independently: Turkish i becomes I, not İ; ß becomes SS (B16)', () => {
+    expect(texts('istanbul', { uppercase: true })).toEqual(['ISTANBUL']);
+    expect(texts('straße', { uppercase: true })).toEqual(['STRASSE']);
+    // Scripts without case are unchanged.
+    expect(texts('कोई नहीं', { uppercase: true })).toEqual(['कोई नहीं']);
+  });
 });
 
 describe('translationTooLong', () => {

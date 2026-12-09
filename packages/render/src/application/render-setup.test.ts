@@ -68,3 +68,63 @@ describe('layoutCaptions with a translation', () => {
     expect(setup.layouts.some((laid) => 'translation' in laid)).toBe(false);
   });
 });
+
+describe('layoutCaptions translation fonts and glyphs', () => {
+  it('warns CAPTION_GLYPH_MISSING at captions.translation for characters no font draws (B14)', () => {
+    const han = [
+      { startWord: 0, endWord: 1, text: '没人告诉你' },
+      { startWord: 2, endWord: 2, text: 'esto' },
+      { startWord: 3, endWord: 3, text: '这个' },
+    ];
+    const setup = layoutCaptions(painter, { captionUnits, translationSegments: han }, bilingual);
+    const glyphs = setup.issues.filter((issue) => issue.code === 'CAPTION_GLYPH_MISSING');
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0]?.path).toBe('captions.translation');
+    expect(glyphs[0]?.severity).toBe('warning');
+    expect(glyphs[0]?.message).toContain('0–1');
+    expect(glyphs[0]?.message).toContain('3–3');
+    expect(glyphs[0]?.message).not.toContain('2–2');
+  });
+
+  it('checks the translation as drawn: upper-cased only by its own flag', () => {
+    const seen: string[] = [];
+    const spy = {
+      ...painter,
+      missingGlyphs: (text: string) => {
+        seen.push(text);
+        return [];
+      },
+    };
+    const upper = captionLookFor(layout, {
+      ...DEFAULT_CAPTION_DESIGN,
+      translation: { ...translation, uppercase: true },
+    });
+    layoutCaptions(spy, { captionUnits, translationSegments: segments }, upper);
+    expect(seen).toContain('NADIE TE DICE');
+  });
+
+  it('warns nothing for the translation when the look draws none', () => {
+    const han = [{ startWord: 0, endWord: 1, text: '没人告诉你' }];
+    const setup = layoutCaptions(painter, { captionUnits, translationSegments: han }, plain);
+    expect(setup.issues).toEqual([]);
+  });
+
+  it("measures and checks the translation with the painter's translation fonts when it has them", () => {
+    const own = {
+      measurer: {
+        ...painter.measurer,
+        measure: (text: string, fontPx: number) => text.length * fontPx * 2,
+      },
+      missingGlyphs: (text: string) => (text.includes('esto') ? ['e'] : []),
+    };
+    const setup = layoutCaptions(
+      { ...painter, translation: own },
+      { captionUnits, translationSegments: segments },
+      bilingual,
+    );
+    // 4 graphemes × 62 px × 2 = 496 px wide with the translation measurer (124 with the main one).
+    expect(setup.translations[1]?.lines[0]?.width).toBe(496);
+    const glyphs = setup.issues.filter((issue) => issue.code === 'CAPTION_GLYPH_MISSING');
+    expect(glyphs.map((issue) => issue.path)).toEqual(['captions.translation']);
+  });
+});

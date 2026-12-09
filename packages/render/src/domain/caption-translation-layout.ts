@@ -101,7 +101,9 @@ export function layoutTranslation(
   measurer: TextMeasurer,
   options: TranslationLayoutOptions,
 ): TranslationLayout {
-  // Locale-independent, like the main line's `shownText` (so Turkish 'i' becomes 'I', not 'İ').
+  // Locale-independent, like the main line's `shownText`. Known limitation: Turkish 'i' becomes
+  // 'I', not 'İ' (and German 'ß' becomes 'SS'), so a designer keeps `uppercase` false (the
+  // default) for a style meant for those languages. Devanagari, CJK and Arabic have no case.
   const shown = options.uppercase ? text.toUpperCase() : text;
   const { fontPx, lines } = fitted(shown, measurer, options);
   return {

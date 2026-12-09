@@ -42,3 +42,34 @@ export function captionGlyphIssues(
     },
   ];
 }
+
+/** The words a translation segment translates, inclusive. */
+interface SegmentText {
+  readonly startWord: number;
+  readonly endWord: number;
+  /** As drawn (already upper-cased when the translation look says so). */
+  readonly text: string;
+}
+
+/** Translation text no font in the translation chain can draw (CJK, Thai, … are not bundled). */
+export function translationGlyphIssues(
+  segments: readonly SegmentText[],
+  missingGlyphs: (text: string) => readonly string[],
+): PlanIssue[] {
+  const missing = new Set<string>();
+  const ranges = segments.flatMap((segment) => {
+    const chars = missingGlyphs(segment.text);
+    chars.forEach((char) => missing.add(char));
+    return chars.length === 0 ? [] : [`${String(segment.startWord)}–${String(segment.endWord)}`];
+  });
+  if (ranges.length === 0) return [];
+  return [
+    {
+      severity: 'warning',
+      code: 'CAPTION_GLYPH_MISSING',
+      path: 'captions.translation',
+      message: `No bundled font can draw ${[...missing].join(' ')} in the translation (segments ${ranges.join(', ')}); they show as empty boxes.`,
+      hint: 'Write those segments in a script the fonts cover (Latin or Devanagari), or give the translation a style font that has them.',
+    },
+  ];
+}

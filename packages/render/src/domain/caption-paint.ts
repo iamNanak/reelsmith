@@ -6,7 +6,7 @@ import {
   type Treatment,
 } from './caption-axes.js';
 import { pageUnits, pillsFor, revealedCount, type PageMarks } from './caption-highlight.js';
-import { markPad, platesFor, type Plate } from './caption-plates.js';
+import { markPad, platesFor, type LineBox, type Plate } from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { paintBox } from './caption-paint-box.js';
 import { popMargin, popStrokePx, type PopLimits } from './caption-pop.js';
@@ -16,10 +16,13 @@ import {
   translationReservePx,
   translationRuns,
   translationTextArea,
+  withTranslationPlates,
+  type PlacedTranslation,
   type TranslationLook,
 } from './caption-translation-paint.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
+import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
 import type { Rect, Size } from './geometry.js';
 
 /**
@@ -227,6 +230,17 @@ function secondLine(layout: CaptionLayout, look: CaptionLook, mainBottom: number
   });
 }
 
+/** A box treatment's plates around the main lines and the second line; none otherwise. */
+function boxPlates(
+  treatment: Treatment,
+  main: { readonly lines: readonly LineBox[]; readonly metrics: CaptionFontMetrics },
+  second: PlacedTranslation,
+): Plate[] {
+  if (treatment.kind !== 'box') return [];
+  const plates = platesFor({ ...main, box: treatment });
+  return withTranslationPlates(plates, second, treatment);
+}
+
 /** A caption page on one frame; the box never depends on the moment. */
 export function captionPaintAt(
   layout: CaptionLayout,
@@ -244,13 +258,14 @@ export function captionPaintAt(
   const { treatment } = look;
   const { lines, pieces } = lineBoxes(layout, runs);
   const { metrics, fontPx } = layout;
+  const below = secondLine(layout, look, look.bottomY - belowPx);
+  const second = { layout: layout.translation, runs: below };
   const plates = [
-    ...(treatment.kind === 'box' ? platesFor({ lines, metrics, box: treatment }) : []),
+    ...boxPlates(treatment, { lines, metrics }, second),
     ...pillsFor({ runs: pieces, marks, metrics }, look),
   ];
   const page = { top, count: layout.lines.length, lineHeightPx, metrics };
   const box = paintBox(look, { lines: page, belowPx, plates });
-  const below = secondLine(layout, look, look.bottomY - belowPx);
   const shadow = SHADOW_OF[treatment.kind];
   const paint = { box, fontPx, runs: drawOrder([...runs, below]), shadow, plates };
   const stroked = look.stroke !== undefined && treatment.kind !== 'box';

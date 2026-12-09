@@ -1,0 +1,103 @@
+{
+  "font": "fonts/Anton-Regular.ttf",
+  "sizePx": 88,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#FFE14D",
+  "stroke": { "color": "#111111", "widthPx": 5 },
+  "bottomY": 1480,
+  "uppercase": true,
+  "translation": {
+    "sizePx": 62,
+    "lineHeight": 1.2,
+    "gapPx": 12,
+    "maxLines": 2,
+    "color": "#9BE7FF",
+    "uppercase": false
+  },
+  "defaultPreset": "soft",
+  "presets": {
+    "none": { "label": "No treatment", "treatment": { "kind": "none" } },
+    "soft": { "label": "Soft shadow", "treatment": { "kind": "soft" } },
+    "strong": { "label": "Strong shadow", "treatment": { "kind": "strong" } },
+    "outline": { "label": "Outline", "treatment": { "kind": "outline" } },
+    "box-line": {
+      "label": "Box per line",
+      "color": "#111111",
+      "highlightColor": "#D7263D",
+      "treatment": {
+        "kind": "box",
+        "shape": "line",
+        "color": "#FFE14D",
+        "radiusPx": 18,
+        "padX": 24,
+        "padY": 6
+      },
+      "translation": {
+        "sizePx": 62,
+        "lineHeight": 1.2,
+        "gapPx": 24,
+        "maxLines": 2,
+        "color": "#111111",
+        "uppercase": false
+      }
+    },
+    "box-block": {
+      "label": "Box around both",
+      "color": "#111111",
+      "highlightColor": "#D7263D",
+      "treatment": {
+        "kind": "box",
+        "shape": "block",
+        "color": "#FFE14D",
+        "radiusPx": 18,
+        "padX": 24,
+        "padY": 6
+      },
+      "translation": {
+        "sizePx": 62,
+        "lineHeight": 1.2,
+        "gapPx": 12,
+        "maxLines": 2,
+        "color": "#111111",
+        "uppercase": false
+      }
+    },
+    "highlight-box": {
+      "label": "Box behind the word",
+      "highlight": { "kind": "box", "color": "#D7263D" }
+    },
+    "karaoke": {
+      "label": "Karaoke",
+      "highlight": { "kind": "karaoke", "upcomingColor": "#6B5A10" }
+    },
+    "pop": {
+      "label": "Word pop",
+      "lines": "word",
+      "sizePx": 120,
+      "treatment": { "kind": "strong" },
+      "highlight": { "kind": "pop", "scale": 1.15, "ms": 180 }
+    },
+    "keyword-colour": {
+      "label": "Keyword colour",
+      "highlight": { "kind": "keyword", "style": "colour" }
+    },
+    "keyword-pill": {
+      "label": "Keyword pill",
+      "highlight": { "kind": "keyword", "style": "pill", "color": "#111111" }
+    },
+    "reveal": { "label": "Reveal", "highlight": { "kind": "reveal" } },
+    "own-font": {
+      "label": "Translation in its own font, upper-cased",
+      "translation": {
+        "sizePx": 62,
+        "lineHeight": 1.2,
+        "gapPx": 12,
+        "maxLines": 2,
+        "color": "#9BE7FF",
+        "uppercase": true,
+        "font": "fonts/Inter-Bold.ttf"
+      }
+    }
+  }
+}
