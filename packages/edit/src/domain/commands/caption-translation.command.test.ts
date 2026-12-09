@@ -50,6 +50,19 @@ describe('setCaptionTranslations (replace all)', () => {
     expect(after.captions.translation).toEqual({ ...next, show: false });
   });
 
+  it('keeps an existing show: false when show is not given (still file-only)', () => {
+    const plan = applied(translated(), setCaptionTranslationShow(translated(), { show: false }));
+    const next = { lang: 'es', segments: [{ startWord: 0, endWord: 3, text: 'Nadie lo dice' }] };
+    const after = applied(plan, setCaptionTranslations(plan, next));
+    expect(after.captions.translation).toEqual({ ...next, show: false });
+  });
+
+  it('draws again when show: true is given over show: false (the key is dropped)', () => {
+    const plan = applied(translated(), setCaptionTranslationShow(translated(), { show: false }));
+    const after = applied(plan, setCaptionTranslations(plan, { ...SPANISH, show: true }));
+    expect(after).toEqual(translated());
+  });
+
   it('reports schema problems with their path, and NO_CHANGE for the same translation', () => {
     const plan = translated();
     expect(codes(setCaptionTranslations(plan, SPANISH))).toEqual(['NO_CHANGE']);

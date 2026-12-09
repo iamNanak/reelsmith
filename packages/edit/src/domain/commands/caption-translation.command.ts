@@ -47,12 +47,17 @@ function withTranslation(plan: EditPlan, translation: CaptionTranslation): Capti
   return { ...plan.captions, translation: { lang, segments } };
 }
 
-/** Replaces the whole translation: its language, every segment and, when given, `show`. */
+/**
+ * Replaces the whole translation: its language and every segment. `show` is replaced when given;
+ * without it the current `show` is kept, so a file-only translation (`show: false`) stays file-only.
+ */
 export function setCaptionTranslations(plan: EditPlan, options: CaptionTranslation): EditResult {
   const count = options.segments.length;
+  const show = options.show ?? plan.captions.translation?.show;
+  const translation = show === undefined ? options : { ...options, show };
   return prepareEdit(plan, {
     key: 'captions',
-    value: withTranslation(plan, options),
+    value: withTranslation(plan, translation),
     description: `Set the ${options.lang} translation (${String(count)} segment${count === 1 ? '' : 's'})`,
   });
 }
