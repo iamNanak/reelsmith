@@ -3,5 +3,7 @@
   "style": "presets-fixture",
   "canvases": ["9:16"],
   "cuts": "suggested",
+  "emphasis": [{ "text": "inspiring" }],
+  "featured": [{ "id": "f-1", "text": "collaboration" }],
   "captionPreset": "one-line"
 }
