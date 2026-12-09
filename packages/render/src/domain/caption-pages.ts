@@ -16,7 +16,7 @@ export interface CaptionPage {
 }
 
 /** Sentence ends: . ? ! (with optional closing quote/bracket) and the Devanagari danda । ॥. */
-const SENTENCE_END = /[.?!।॥]["'”’)\]]*$/u;
+export const SENTENCE_END = /[.?!।॥]["'”’)\]]*$/u;
 
 function lineLength(line: readonly CaptionUnit[]): number {
   return graphemeCount(line.map((unit) => unit.text).join(' '));
