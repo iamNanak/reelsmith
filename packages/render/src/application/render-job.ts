@@ -12,7 +12,7 @@ import {
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
-import { captionEvents } from '../domain/caption-frame.js';
+import { shownCaptionEvents } from '../domain/caption-hidden.js';
 import type { CaptionDesign, CaptionLook } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
@@ -196,7 +196,7 @@ async function draw(
       surface,
       painter,
       cues: cues.value.cues,
-      captions: { pages: captions.pages, layouts: captions.layouts },
+      captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
       maskReady: prepared.maskReady,
       skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
       ...sceneInput(req, scene),
@@ -254,7 +254,11 @@ function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
     durationMs: Math.round(frameStartMs(rate, drawn.frames)),
     frameRate: rate,
     frames: drawn.frames,
-    captionEvents: captionEvents(prepared.captionUnits, rate),
+    captionEvents: shownCaptionEvents(
+      prepared.captionUnits,
+      rate,
+      context.scene.captionHiddenRanges,
+    ),
     cueEvents: cues.events,
     stageMs: { render: context.renderMs },
     issues: [

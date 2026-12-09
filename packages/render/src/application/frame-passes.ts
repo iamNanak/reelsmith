@@ -1,5 +1,6 @@
 import type { CanvasSize, FrameRate, TimeRange } from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
+import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
@@ -37,6 +38,8 @@ export interface PassInput {
   readonly captions: {
     readonly pages: readonly CaptionPage[];
     readonly layouts: readonly CaptionLayout[];
+    /** Output ms where no caption draws (the hook card); absent hides nothing. */
+    readonly hiddenRanges?: CaptionHiddenRanges;
   };
   readonly look: CaptionLook;
   /** False skips the masked speaker pass for the whole render. */
@@ -116,7 +119,7 @@ function passList(
   speaker: SpeakerPass,
   visuals: ReturnType<typeof visualPasses>,
 ): LayerPass[] {
-  const { pages, layouts } = input.captions;
+  const { pages, layouts, hiddenRanges } = input.captions;
   return [
     new FootagePass(input.surface),
     new CuePass(input.surface, input.cues),
@@ -131,6 +134,7 @@ function passList(
       layouts,
       look: input.look,
       rate: input.rate,
+      ...(hiddenRanges === undefined ? {} : { hiddenRanges }),
     }),
   ];
 }

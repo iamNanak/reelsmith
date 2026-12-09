@@ -12,6 +12,7 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import { sourceToFrameAt, type SourceToFrameAt } from '../domain/camera-view.js';
 import { captionLookFor, type CaptionDesign, type CaptionLook } from '../domain/caption-paint.js';
 import { faceSpan, keepCaptionsOffFace, type FaceSpan } from '../domain/caption-placement.js';
@@ -43,6 +44,11 @@ export interface RenderScene {
   readonly splits: readonly SplitCandidate[];
   /** Cue key → vertical move in frame pixels for slots placed from the head (cue-anchors.ts). */
   readonly cueShifts: ReadonlyMap<string, number>;
+  /**
+   * Output ms where no caption draws and captionEvents are trimmed (decision 0013: captions hide
+   * while the hook card is on). Empty draws captions as before.
+   */
+  readonly captionHiddenRanges: CaptionHiddenRanges;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -191,6 +197,8 @@ export async function setUpScene(
     visuals: visuals.visuals,
     splits: visuals.splits,
     cueShifts: anchors.shifts,
+    // Seam for the hook card: its visible range goes here when the plan hides captions.
+    captionHiddenRanges: [],
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues],
   };
 }

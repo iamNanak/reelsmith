@@ -72,14 +72,15 @@ export function cueEvents(schedule: readonly ScheduledCue[]): CueEvent[] {
 }
 
 /**
- * The cue events with the parts inside `hidden` ranges taken out (a split screen covers the
- * cue there): an event is trimmed, split in two, or dropped when it is hidden throughout.
+ * The events with the parts inside `hidden` ranges taken out (a split screen covers a cue, a
+ * hook card hides the captions): an event is trimmed, split in two, or dropped when it is
+ * hidden throughout.
  */
-export function withoutHidden(
-  events: readonly CueEvent[],
+export function withoutHidden<E extends TimeRange>(
+  events: readonly E[],
   hidden: readonly TimeRange[],
-): CueEvent[] {
-  return hidden.reduce<CueEvent[]>(
+): E[] {
+  return hidden.reduce<E[]>(
     (kept, range) =>
       kept.flatMap((event) => {
         if (event.endMs <= range.startMs || event.startMs >= range.endMs) return [event];

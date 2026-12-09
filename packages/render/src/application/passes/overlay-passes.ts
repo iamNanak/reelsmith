@@ -1,5 +1,6 @@
 import type { FrameRate } from '@reelsmith/schema';
 import { captionAt, type CaptionState } from '../../domain/caption-frame.js';
+import { captionHiddenAt, type CaptionHiddenRanges } from '../../domain/caption-hidden.js';
 import type { CaptionLayout } from '../../domain/caption-layout.js';
 import type { CaptionPage } from '../../domain/caption-pages.js';
 import { captionPaintAt, pageMarks, type CaptionLook } from '../../domain/caption-paint.js';
@@ -58,6 +59,8 @@ export interface CaptionPassInput {
   readonly look: CaptionLook;
   /** The output frame grid: a pop is timed from the first frame that shows its word. */
   readonly rate: FrameRate;
+  /** Output ms where no caption draws (the hook card); absent or empty hides nothing. */
+  readonly hiddenRanges?: CaptionHiddenRanges;
 }
 
 interface Painted {
@@ -90,9 +93,9 @@ export class CaptionPass implements LayerPass {
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
     const { input } = this;
-    const state = captionAt(input.pages, ctx.atMs);
-    const layout = state === undefined ? undefined : input.layouts[state.pageIndex];
-    if (state === undefined || layout === undefined) return;
+    const at = this.captionAt(ctx.atMs);
+    if (at === undefined) return;
+    const { state, layout } = at;
     const clock = { rate: input.rate, atMs: ctx.atMs };
     const scaleKey = Math.round(popScaleFor(input.look.highlight, state.unit, clock) * 1000);
     const shown = shownAt(input.look, layout, { ...state, atMs: ctx.atMs });
@@ -105,6 +108,15 @@ export class CaptionPass implements LayerPass {
     const painted = same ? last : this.paint(layout, { ...state, scaleKey, shown }, ctx.atMs);
     // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
     if (painted.region !== undefined) input.surface.drawLayer(painted.region);
+  }
+
+  /** The page and layout to draw at `atMs`; undefined when none shows or it is hidden. */
+  private captionAt(atMs: number) {
+    const { input } = this;
+    if (captionHiddenAt(input.hiddenRanges ?? [], atMs)) return undefined;
+    const state = captionAt(input.pages, atMs);
+    const layout = state === undefined ? undefined : input.layouts[state.pageIndex];
+    return state === undefined || layout === undefined ? undefined : { state, layout };
   }
 
   private paint(layout: CaptionLayout, at: Moment, atMs: number): Painted {

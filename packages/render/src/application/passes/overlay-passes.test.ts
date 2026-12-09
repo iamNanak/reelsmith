@@ -159,4 +159,49 @@ describe('CaptionPass', () => {
       [false, false],
     ]);
   });
+
+  describe('hiddenRanges (the hook card)', () => {
+    const rate = { num: 30, den: 1 };
+    const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), DEFAULT_CAPTION_DESIGN);
+
+    /** The frames (0–29, a 1 s page at 30 fps) that draw a caption, and the final pixels. */
+    function drawnFrames(hiddenRanges?: readonly { startMs: number; endMs: number }[]) {
+      const surface = createFakeSurface(NINE_SIXTEEN);
+      const input = { surface, painter: createFakePainter(NINE_SIXTEEN), look, rate };
+      const hidden = hiddenRanges === undefined ? {} : { hiddenRanges };
+      const pass = new CaptionPass({ ...input, pages: [page], layouts: [layout], ...hidden });
+      const drawn: number[] = [];
+      for (let index = 0; index < 30; index += 1) {
+        const before = surface.calls.length;
+        pass.render(FRAME, { ...ctx(frameStartMs(rate, index)), index });
+        if (surface.calls.length > before) drawn.push(index);
+      }
+      return { drawn, pixels: surface.read() };
+    }
+
+    it('draws nothing inside a range and draws again on the first frame after it', () => {
+      // [300, 600) hides frames 9 (300 ms) to 17 (566.7 ms); frame 18 (600 ms) draws again.
+      const { drawn } = drawnFrames([{ startMs: 300, endMs: 600 }]);
+      const all = Array.from({ length: 30 }, (_, index) => index);
+      expect(drawn).toEqual(all.filter((index) => index < 9 || index >= 18));
+    });
+
+    it('hides a frame starting at the range start, not the one starting at its end', () => {
+      // [33.3, 66.7): frame 1 (33.3 ms) is hidden, frame 2 (66.7 ms) draws.
+      const { drawn } = drawnFrames([
+        { startMs: frameStartMs(rate, 1), endMs: frameStartMs(rate, 2) },
+      ]);
+      expect(drawn.slice(0, 3)).toEqual([0, 2, 3]);
+    });
+
+    it('resumes mid-page on the first frame after the range, without re-timing', () => {
+      // Hidden from the page start: the first drawn frame is 500 ms, halfway through the page.
+      const { drawn } = drawnFrames([{ startMs: 0, endMs: 500 }]);
+      expect(drawn[0]).toBe(15);
+    });
+
+    it('draws exactly as before with an empty list', () => {
+      expect(drawnFrames([])).toEqual(drawnFrames());
+    });
+  });
 });
