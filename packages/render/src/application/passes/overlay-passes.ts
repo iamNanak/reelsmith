@@ -4,6 +4,7 @@ import type { CaptionLayout } from '../../domain/caption-layout.js';
 import type { CaptionPage } from '../../domain/caption-pages.js';
 import { captionPaintAt, type CaptionLook } from '../../domain/caption-paint.js';
 import { popScaleFor } from '../../domain/caption-pop.js';
+import type { CaptionUnit } from '../../domain/caption-units.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
@@ -61,7 +62,7 @@ export interface CaptionPassInput {
 
 interface Painted {
   readonly page: number;
-  readonly unit: unknown;
+  readonly unit: CaptionUnit | undefined;
   readonly scaleKey: number;
   readonly region: RgbaRegion | undefined;
 }

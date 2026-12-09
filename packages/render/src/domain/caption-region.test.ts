@@ -134,7 +134,7 @@ function outside(rect: Rect, region: Rect | undefined): boolean {
   return region === undefined || !isInsideBox(rect, region);
 }
 
-/** Each spoken run at the preset's peak scale: its cap-top-to-descent rect, scaled. */
+/** Each spoken run at the preset's peak: its ascent-to-descent rect, scaled. */
 function poppedRects(look: CaptionLook, layout: CaptionLayout, spoken: CaptionUnit): Rect[] {
   if (look.highlight.kind !== 'pop') return [];
   const popScale = look.highlight.scale;
@@ -144,7 +144,7 @@ function poppedRects(look: CaptionLook, layout: CaptionLayout, spoken: CaptionUn
     if (run.pop === undefined) return [];
     const { scale, pivotX, pivotY } = run.pop;
     const half = ((widths.get(run.text) ?? 0) * scale) / 2;
-    const top = pivotY - (scale * metrics.capHeight) / 2;
+    const top = pivotY - scale * (metrics.ascent - metrics.capHeight / 2);
     const bottom = pivotY + scale * (metrics.capHeight / 2 + metrics.descent);
     return [{ x: pivotX - half, y: top, width: 2 * half, height: bottom - top }];
   });

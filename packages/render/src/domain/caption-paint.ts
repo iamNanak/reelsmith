@@ -7,7 +7,7 @@ import {
 import { pageUnits, pillsFor } from './caption-highlight.js';
 import { markedRows, markPad, platesFor, type PageLines, type Plate } from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
-import { popMargin, poppedRows } from './caption-pop.js';
+import { popMargin, poppedRows, type PopLimits } from './caption-pop.js';
 import { drawOrder, lineBoxes, placeRuns, type TextRun } from './caption-runs.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
@@ -165,6 +165,15 @@ export function captionTextArea(look: CaptionLook): { x: number; width: number }
   return { x: look.safeBox.x + inset + margin, width: width - 2 * margin };
 }
 
+/** What bounds a popped run on this look; undefined unless the look pops. */
+function popLimits(look: CaptionLook): PopLimits | undefined {
+  const { highlight, safeBox } = look;
+  if (highlight.kind !== 'pop') return undefined;
+  const edgeRoom = popMargin(highlight, safeBox.width - 2 * (markPad(look)?.padX ?? 0));
+  const strokePx = look.treatment.kind === 'box' ? 0 : (look.stroke?.widthPx ?? 0);
+  return { peak: highlight.scale, edgeRoom, strokePx };
+}
+
 /** Room for a pop look's popped glyphs (and their shadow pad) on every line of the page. */
 function popReserve(look: CaptionLook, page: PageLines): Rect[] {
   const rows = poppedRows(look.highlight, page);
@@ -231,9 +240,10 @@ export function captionPaintAt(
   const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
   const top = look.bottomY - layout.lines.length * lineHeightPx;
   const marks = { spoken: moment.unit, order: pageUnits(layout.lines) };
-  const popScale = look.highlight.kind === 'pop' ? moment.popScale : undefined;
+  const limits = popLimits(look);
+  const pop = limits === undefined ? undefined : { scale: moment.popScale, limits };
   const left = captionTextArea(look).x;
-  const runs = placeRuns(layout, { left, top, lineHeightPx, marks, popScale }, look);
+  const runs = placeRuns(layout, { left, top, lineHeightPx, marks, pop }, look);
   const { treatment } = look;
   const { lines, pieces } = lineBoxes(layout, runs);
   const { metrics, fontPx } = layout;

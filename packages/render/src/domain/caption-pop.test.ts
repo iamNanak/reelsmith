@@ -85,11 +85,27 @@ describe('popScaleFor', () => {
     expect(popScaleFor(POP, word, { rate, atMs: start + 63 })).toBeCloseTo(1.15, 2);
   });
 
-  it('a 120 ms unit gets a 120 ms pop', () => {
-    const rate = { num: 1000, den: 1 };
-    const word = unit('you', [1000, 1120]);
-    expect(popScaleFor(POP, word, { rate, atMs: 1000 + 42 })).toBeCloseTo(1.15, 2);
-    expect(popScaleFor(POP, word, { rate, atMs: 1120 })).toBe(1);
+  it.each(
+    ['24', '29.97', '30', '60'].flatMap((name) => [1000, 1010].map((at) => [name, at] as const)),
+  )('a 120 ms unit at %s fps from %i ms is back to 1 on its last shown frame', (name, start) => {
+    const rate = RATES[name] ?? { num: 30, den: 1 };
+    const word = unit('you', [start, start + 120]);
+    const peak = { ...POP, scale: 1.2 };
+    const first = firstFrameAtOrAfter(rate, word.startMs);
+    const last = firstFrameAtOrAfter(rate, word.highlightEndMs) - 1;
+    const scales = Array.from({ length: last - first + 1 }, (_, i) =>
+      popScaleFor(peak, word, { rate, atMs: frameStartMs(rate, first + i) }),
+    );
+    expect(scales.at(-1)).toBeLessThanOrEqual(1.005);
+    // Still a pop: some shown frame is clearly larger (24 fps shows the word on 3 frames).
+    expect(Math.max(...scales)).toBeGreaterThan(1.1);
+  });
+
+  it('a unit longer than the pop keeps the pop length', () => {
+    const rate = { num: 30, den: 1 };
+    const word = unit('tells', [1000, 1600]);
+    expect(popScaleFor(POP, word, { rate, atMs: 1000 + 63 })).toBeCloseTo(1.15, 2);
+    expect(popScaleFor(POP, word, { rate, atMs: 1000 + 180 })).toBe(1);
   });
 
   it('is 1 for other highlights and between words', () => {
@@ -149,10 +165,14 @@ describe('pop paint', () => {
   it('pop headroom keeps a line-end word inside safeBox', () => {
     for (const scale of [1.05, 1.15, 1.2]) {
       const look = popLook({ max: 2, chars: 18 }, scale);
-      const paint = captionPaintAt(lineEndPage(look), look, { unit: right, popScale: scale });
-      const run = paint.runs.find((candidate) => candidate.text === 'TELLS');
+      // One word as wide as the text area: nothing beside it, so it grows to the full peak.
+      const { width } = captionTextArea(look);
+      const piece = { unit: right, text: 'TELLS', x: 0, width };
+      const solo = { ...lineEndPage(look), lines: [{ width, pieces: [piece] }] };
+      const paint = captionPaintAt(solo, look, { unit: right, popScale: scale });
+      const [run] = paint.runs;
       if (run?.pop === undefined) throw new Error('expected a popped run');
-      const width = captionTextArea(look).width - Math.floor(captionTextArea(look).width / 2);
+      expect(run.pop.scale).toBe(scale);
       const halfScaled = (width * scale) / 2;
       const { safeBox } = look;
       expect(run.pop.pivotX + halfScaled).toBeLessThanOrEqual(safeBox.x + safeBox.width);
@@ -162,17 +182,15 @@ describe('pop paint', () => {
 
   it('popped run is drawn last, scaled about its centre', () => {
     const look = popLook({ max: 2, chars: 18 });
-    const page = lineEndPage(look);
-    const flipped = {
-      ...page,
-      lines: [{ ...page.lines[0], pieces: [...(page.lines[0]?.pieces ?? [])].reverse() }],
-    } as CaptionLayout;
-    const paint = captionPaintAt(flipped, look, { unit: right, popScale: 1.1 });
-    expect(paint.runs.map((run) => run.text)).toEqual(['NOBODY', 'TELLS']);
+    // NOBODY is spoken: it comes first on the line but is drawn after TELLS.
+    const paint = captionPaintAt(lineEndPage(look), look, { unit: left, popScale: 1.15 });
+    expect(paint.runs.map((run) => run.text)).toEqual(['TELLS', 'NOBODY']);
     const [still, run] = paint.runs;
     if (run?.pop === undefined) throw new Error('expected a popped run');
     expect(run.color).toBe('#FFE14D');
-    expect(run.pop.scale).toBe(1.1);
+    // Capped by the 20 px gap to TELLS (see caption-pop-gap.test.ts), but still a pop.
+    expect(run.pop.scale).toBeGreaterThan(1);
+    expect(run.pop.scale).toBeLessThan(1.15);
     expect(run.pop.pivotY).toBeCloseTo(run.y + METRICS.ascent - METRICS.capHeight / 2);
     expect(still?.pop).toBeUndefined();
   });
@@ -183,10 +201,12 @@ describe('pop paint', () => {
     const still = captionPaintFor(page, undefined, look);
     const popped = captionPaintAt(page, look, { unit: right, popScale: 1.15 });
     expect(popped.box).toEqual(still.box);
-    // The box reserves the popped glyphs above and below the line.
-    const top = page.lines.length === 1 ? 1480 - Math.round(100 * look.lineHeight) : 0;
+    // The box reserves the popped glyphs above the line, up to the scaled ascent.
+    const top = 1480 - Math.round(100 * look.lineHeight);
     const pivot = top + METRICS.ascent - METRICS.capHeight / 2;
-    expect(still.box.y).toBeLessThanOrEqual(pivot - (1.15 * METRICS.capHeight) / 2);
+    expect(still.box.y).toBeLessThanOrEqual(
+      pivot - 1.15 * (METRICS.ascent - METRICS.capHeight / 2),
+    );
   });
 
   it('leaves colour presets unchanged', () => {

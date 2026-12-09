@@ -1,7 +1,7 @@
 import { unitColor, type HighlightLook, type PageMarks } from './caption-highlight.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { LineBox } from './caption-plates.js';
-import { runPop, type RunPop } from './caption-pop.js';
+import { cappedScale, runPeak, runPop, type PopLimits, type RunPop } from './caption-pop.js';
 
 /**
  * A laid-out caption page as text runs: where each piece sits, its colour and (for pop) its
@@ -25,8 +25,25 @@ export interface PageRows {
   readonly top: number;
   readonly lineHeightPx: number;
   readonly marks: PageMarks;
-  /** The spoken unit's scale on a pop look; undefined for other looks. */
-  readonly popScale: number | undefined;
+  /** The curve's scale on a pop look and what bounds each run; undefined for other looks. */
+  readonly pop: { readonly scale: number; readonly limits: PopLimits } | undefined;
+}
+
+type Piece = CaptionLayout['lines'][number]['pieces'][number];
+
+/** The piece's scale: the curve's, capped by the gaps to the pieces beside it on its line. */
+function pieceScale(pieces: readonly Piece[], at: number, pop: NonNullable<PageRows['pop']>) {
+  const piece = pieces[at];
+  if (piece === undefined) return 1;
+  const prev = pieces[at - 1];
+  const next = pieces[at + 1];
+  const fit = {
+    width: piece.width,
+    leftGap: prev === undefined ? undefined : piece.x - (prev.x + prev.width),
+    rightGap: next === undefined ? undefined : next.x - (piece.x + piece.width),
+  };
+  const { limits } = pop;
+  return cappedScale(pop.scale, runPeak(fit, limits), limits.peak);
 }
 
 /**
@@ -34,18 +51,18 @@ export interface PageRows {
  * a pop look the spoken unit's runs carry their scale (1 included, so they always draw last).
  */
 export function placeRuns(layout: CaptionLayout, rows: PageRows, look: HighlightLook): TextRun[][] {
-  const { left, marks, popScale } = rows;
+  const { left, marks, pop } = rows;
   return layout.lines.map((line, index) =>
-    line.pieces.map((piece) => {
+    line.pieces.map((piece, at) => {
       const run = {
         text: piece.text,
         x: Math.round(left + piece.x),
         y: rows.top + index * rows.lineHeightPx,
         color: unitColor(piece.unit, marks, look),
       };
-      if (popScale === undefined || piece.unit !== marks.spoken) return run;
-      const pop = runPop({ ...run, width: piece.width }, layout.metrics, popScale);
-      return { ...run, pop };
+      if (pop === undefined || piece.unit !== marks.spoken) return run;
+      const scale = pieceScale(line.pieces, at, pop);
+      return { ...run, pop: runPop({ ...run, width: piece.width }, layout.metrics, scale) };
     }),
   );
 }

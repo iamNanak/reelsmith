@@ -2,6 +2,7 @@ import type { FrameRate } from '@reelsmith/schema';
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
 import type { Highlight } from './caption-axes.js';
 import { shownAtMs } from './caption-frame.js';
+import { firstFrameAtOrAfter, frameStartMs } from './frame-clock.js';
 import type { CaptionUnit } from './caption-units.js';
 
 /**
@@ -39,10 +40,18 @@ export interface PopClock {
   readonly atMs: number;
 }
 
+/** The start of the last frame that shows the unit, in whole ms (as `shownAtMs`). */
+function lastShownMs(rate: FrameRate, unit: CaptionUnit): number {
+  const last = firstFrameAtOrAfter(rate, unit.highlightEndMs) - 1;
+  return Math.round(frameStartMs(rate, last));
+}
+
 /**
  * The spoken unit's scale on the frame at `atMs`. The pop starts on the first frame that shows
- * the unit (so every frame rate gets the same shape) and lasts the preset's ms, or the unit's
- * own length when that is shorter. 1 for other highlights and between words.
+ * the unit (so every frame rate gets the same shape) and lasts the preset's ms, or, for a unit
+ * shown for less than that, until its last shown frame, which is then back at exactly 1 (no
+ * snap when the next word lights). All times in whole frame-start ms. 1 for other highlights
+ * and between words.
  */
 export function popScaleFor(
   highlight: Highlight,
@@ -50,9 +59,51 @@ export function popScaleFor(
   clock: PopClock,
 ): number {
   if (highlight.kind !== 'pop' || unit === undefined) return 1;
-  const elapsed = clock.atMs - shownAtMs(clock.rate, unit.startMs);
-  const duration = Math.min(highlight.ms, unit.highlightEndMs - unit.startMs);
+  const first = shownAtMs(clock.rate, unit.startMs);
+  const elapsed = Math.round(clock.atMs) - first;
+  const duration = Math.min(highlight.ms, lastShownMs(clock.rate, unit) - first);
   return popScaleAt(highlight.scale, elapsed, duration);
+}
+
+/** The share of a word gap a popped word always leaves clear of its neighbour's ink. */
+export const POP_CLEARANCE = 0.25;
+
+/** What bounds one popped run's growth. */
+export interface PopLimits {
+  /** The preset's peak scale. */
+  readonly peak: number;
+  /** Room each side of a run with no neighbour there (a line end): `popMargin`. */
+  readonly edgeRoom: number;
+  /** The outline width drawn round every run (0 for none). */
+  readonly strokePx: number;
+}
+
+/** A run's width and its gaps to the pieces beside it on its line (undefined at a line end). */
+export interface RunFit {
+  readonly width: number;
+  readonly leftGap: number | undefined;
+  readonly rightGap: number | undefined;
+}
+
+/**
+ * The largest scale a run may reach: the preset's peak, or less where it would come closer
+ * than POP_CLEARANCE of the word gap to a neighbour's ink. The popped outline grows with the
+ * word (peak × stroke) and the neighbour has its own (stroke); one pixel more covers the runs'
+ * rounding. Never below 1.
+ */
+export function runPeak(fit: RunFit, limits: PopLimits): number {
+  const ink = (1 + limits.peak) * limits.strokePx + 1;
+  const side = (gap: number | undefined) =>
+    gap === undefined ? limits.edgeRoom : gap * (1 - POP_CLEARANCE) - ink;
+  const room = Math.min(side(fit.leftGap), side(fit.rightGap));
+  if (fit.width <= 0) return limits.peak;
+  return Math.max(1, Math.min(limits.peak, 1 + (2 * room) / fit.width));
+}
+
+/** The curve's scale for a run whose own peak is `capped`: the same shape, a smaller growth. */
+export function cappedScale(scale: number, capped: number, peak: number): number {
+  if (peak <= 1) return 1;
+  return 1 + ((scale - 1) * (capped - 1)) / (peak - 1);
 }
 
 /** A popped run's scale and the point it scales about (the middle of its capitals). */
@@ -84,7 +135,8 @@ export function popMargin(highlight: Highlight, width: number): number {
 
 /**
  * The rows a page's popped glyphs can reach at the preset's peak, whatever word is lit: from
- * the first line's scaled cap top to the last line's scaled descent. Undefined for other
+ * the first line's scaled ascent (accents and tall glyphs reach above the capitals) to the last
+ * line's scaled descent. Undefined for other
  * highlights and for a page without lines.
  */
 export function poppedRows(
@@ -103,7 +155,7 @@ export function poppedRows(
   const first = page.top + metrics.ascent - half;
   const last = first + (page.count - 1) * page.lineHeightPx;
   return {
-    top: Math.floor(first - scale * half),
+    top: Math.floor(first - scale * (metrics.ascent - half)),
     bottom: Math.ceil(last + scale * (half + metrics.descent)),
   };
 }
