@@ -21,10 +21,50 @@ describe('createRenderSubtitleMaker', () => {
     const made = maker.make(request(['vtt', 'srt']));
     expect(made.ok).toBe(true);
     if (!made.ok) return;
-    expect(made.value.map((file) => file.format)).toEqual(['vtt', 'srt']);
-    expect(made.value[0]?.text.startsWith('WEBVTT')).toBe(true);
-    expect(made.value[1]?.text).toMatch(/^1\r?\n\d\d:\d\d:\d\d,\d{3} --> /);
-    expect(made.value[1]?.text).toContain('Nobody');
+    const { files, warnings } = made.value;
+    expect(files.map((file) => file.format)).toEqual(['vtt', 'srt']);
+    expect(files.map((file) => file.lang)).toEqual([undefined, undefined]);
+    expect(files[0]?.text.startsWith('WEBVTT')).toBe(true);
+    expect(files[1]?.text).toMatch(/^1\r?\n\d\d:\d\d:\d\d,\d{3} --> /);
+    expect(files[1]?.text).toContain('Nobody');
+    expect(warnings).toEqual([]);
+  });
+
+  const translation = {
+    lang: 'es',
+    show: false,
+    segments: [
+      { startWord: 0, endWord: 7, text: 'Nadie te cuenta esto sobre llevar una tienda.' },
+      { startWord: 9, endWord: 19, text: 'x'.repeat(90) },
+    ],
+  };
+  const bilingual = { ...plan, captions: { ...plan.captions, translation } };
+
+  it('with translation, adds one translation file per format after the spoken ones', () => {
+    const made = maker.make({ ...request(['srt', 'vtt']), plan: bilingual, translation: true });
+    if (!made.ok) throw new Error(made.error.code);
+    const { files, warnings } = made.value;
+    expect(files.map((file) => [file.format, file.lang])).toEqual([
+      ['srt', undefined],
+      ['vtt', undefined],
+      ['srt', 'es'],
+      ['vtt', 'es'],
+    ]);
+    expect(files[2]?.text).toContain('Nadie te cuenta');
+    expect(files[3]?.text.startsWith('WEBVTT')).toBe(true);
+    expect(warnings.map((w) => w.code)).toEqual(['SUBTITLE_CUE_LONG']);
+  });
+
+  it('without translation: true writes only the spoken file, even when the plan has one', () => {
+    const made = maker.make({ ...request(['srt']), plan: bilingual });
+    expect(made.ok && made.value.files.map((file) => file.lang)).toEqual([undefined]);
+    expect(made.ok && made.value.warnings).toEqual([]);
+  });
+
+  it('says SUBTITLES_NO_TRANSLATION for translation: true on a plan without one', () => {
+    const made = maker.make({ ...request(['srt']), translation: true });
+    expect(made.ok).toBe(false);
+    if (!made.ok) expect(made.error.code).toBe('SUBTITLES_NO_TRANSLATION');
   });
 
   it('passes the facade error through', () => {
@@ -42,8 +82,18 @@ describe('createFakeSubtitleMaker', () => {
   it('returns a placeholder per format and records calls', () => {
     const fake = createFakeSubtitleMaker();
     const made = fake.make(request(['srt', 'vtt']));
-    expect(made.ok && made.value.map((f) => f.format)).toEqual(['srt', 'vtt']);
+    expect(made.ok && made.value.files.map((f) => f.format)).toEqual(['srt', 'vtt']);
     expect(fake.calls).toHaveLength(1);
+  });
+
+  it('mirrors translation: a placeholder per format in the plan language, or NO_TRANSLATION', () => {
+    const fake = createFakeSubtitleMaker();
+    const translation = { lang: 'en', segments: [{ startWord: 0, endWord: 1, text: 'hi' }] };
+    const bilingual = { ...plan, captions: { ...plan.captions, translation } };
+    const made = fake.make({ ...request(['srt']), plan: bilingual, translation: true });
+    expect(made.ok && made.value.files.map((f) => f.lang)).toEqual([undefined, 'en']);
+    const missing = fake.make({ ...request(['srt']), translation: true });
+    expect(!missing.ok && missing.error.code).toBe('SUBTITLES_NO_TRANSLATION');
   });
 
   it('returns the supplied outcome', () => {

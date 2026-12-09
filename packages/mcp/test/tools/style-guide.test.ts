@@ -133,9 +133,12 @@ describe('bilingual captions for agents', () => {
     expect(planEdit).toContain('only when the user asks');
     expect(planEdit).toContain('Arabic and Hebrew');
     expect(planEdit).toContain('show: false');
+    expect(planEdit).toContain('export_subtitles with translation: true');
+    expect(description('export_subtitles')).toContain('take1.<lang>.srt next to take1.srt');
     expect(description('revise')).toContain('set_caption_translations');
     const text = promptText(await h.client.getPrompt({ name: 'edit_reel', arguments: {} }));
     expect(text).toContain('only when I ask');
     expect(text).toContain('about 22 characters per line');
+    expect(text).toContain('export_subtitles with translation: true');
   });
 });

@@ -45,6 +45,14 @@ is not a render), `JOB_NOT_FINISHED` (still running, failed, cancelled, or no re
 `SUBTITLES_EMPTY` (no spoken words kept; nothing is written), `SUBTITLES_UNAVAILABLE` (this engine
 build has no subtitle maker). Running it again rewrites the same bytes.
 
+With `translation: true` it also writes the plan's `captions.translation` as `take1.<lang>.srt`
+(and `.vtt` when asked) beside `take1.srt`, `lang` verbatim (`take1.en.srt`, `take1.pt-BR.vtt`):
+one cue per translation segment, lined up with the spoken file, whose cues break at the segment
+boundaries whenever the plan has a translation (drawn or `show: false`). `SUBTITLES_NO_TRANSLATION`
+when the plan has none (nothing is written); `SUBTITLE_CUE_LONG` warnings (in the reply and in
+`structured.warnings`) name a segment over 7 s or two lines of 42 characters, which is written
+whole.
+
 Manual follow-up (not yet done): upload the golden clip's SRT to YouTube (unlisted) and to
 LinkedIn, and confirm the timing and the Devanagari text display correctly.
 
@@ -153,6 +161,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/take1 16x9.mp4                    other canvases (one copy number for the set)
 <REELSMITH_HOME>/take1.mp4.part                    while rendering; removed on failure/cancel
 <REELSMITH_HOME>/take1.srt, take1.vtt              from export_subtitles; named after the job's first output
+<REELSMITH_HOME>/take1.<lang>.srt                   from export_subtitles with translation: true
 <REELSMITH_HOME>/.work/<analysisId>/analysis.json
 <REELSMITH_HOME>/.work/<analysisId>/plan-<hash>.json
 <REELSMITH_HOME>/.work/<analysisId>/revisions.json   revise/undo/redo history (plan ids)

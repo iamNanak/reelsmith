@@ -39,14 +39,20 @@ export function sharePathFor(reelPath: string): string {
   return `${stem}${SHARE_SUFFIX}`;
 }
 
-/** The subtitle file beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2).srt". */
-export function subtitlePathFor(reelPath: string, ext: 'srt' | 'vtt'): string {
+/**
+ * The subtitle file beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2).srt", and with a
+ * translation language (`captions.translation.lang`, verbatim) "/r/take1 (2).en.srt".
+ */
+export function subtitlePathFor(reelPath: string, ext: 'srt' | 'vtt', lang?: string): string {
   const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
-  return `${stem}.${ext}`;
+  return lang === undefined ? `${stem}.${ext}` : `${stem}.${lang}.${ext}`;
 }
 
-/** "take1.srt", "take1.en.srt", "take1.pt-BR.vtt" → the stem "take1" (language: 2–3 letters). */
-const SUBTITLE_NAME = /^(.+?)\.[A-Za-z]{2,3}(?:-[A-Za-z]{2})?\.(?:srt|vtt)$/;
+/**
+ * "take1.en.srt", "take1.pt-BR.vtt", "take1.hi-Latn.srt" → the stem "take1" (a language code as
+ * `captions.translation.lang` allows: 2–3 letters, then subtags of 2–8 letters or digits).
+ */
+const SUBTITLE_NAME = /^(.+?)\.[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\.(?:srt|vtt)$/;
 const SUBTITLE_EXT = /^(.+)\.(?:srt|vtt)$/;
 
 /**

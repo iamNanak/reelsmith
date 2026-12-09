@@ -6,6 +6,7 @@ import {
   type EditPlan,
   type EngineError,
   type FrameRate,
+  type PlanIssue,
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
@@ -25,6 +26,21 @@ export interface ExportSubtitlesDeps {
 export interface WrittenSubtitle {
   readonly format: SubtitleFormat;
   readonly path: string;
+  /** The translation language, on a translation file only. */
+  readonly lang?: string;
+}
+
+export interface ExportedSubtitles {
+  readonly files: WrittenSubtitle[];
+  /** Warnings that did not stop the export (SUBTITLE_CUE_LONG). */
+  readonly warnings: PlanIssue[];
+}
+
+export interface ExportSubtitlesRequest {
+  readonly jobId: string;
+  readonly formats: readonly SubtitleFormat[];
+  /** Also write `take1.<lang>.srt` from `captions.translation`. */
+  readonly translation?: boolean;
 }
 
 /** The first rendered canvas: its file name names the subtitles, its report times them. */
@@ -36,13 +52,14 @@ interface FirstOutput {
 
 /**
  * Subtitle files for a finished render, written beside its first reel ("take1.mp4" →
- * "take1.srt"). Pure text work from the saved plan and analysis: no re-render. Running it again
+ * "take1.srt", with `translation` also "take1.<lang>.srt"). Pure text work from the saved plan
+ * and analysis: no re-render. Nothing is written when the maker fails. Running it again
  * overwrites the same files with the same text.
  */
 export async function exportSubtitles(
   deps: ExportSubtitlesDeps,
-  req: { jobId: string; formats: readonly SubtitleFormat[] },
-): Promise<Result<WrittenSubtitle[], EngineError>> {
+  req: ExportSubtitlesRequest,
+): Promise<Result<ExportedSubtitles, EngineError>> {
   const { subtitleMaker } = deps;
   if (subtitleMaker === undefined) {
     return err(unavailable());
@@ -61,11 +78,13 @@ export async function exportSubtitles(
     frameRate: first.value.frameRate,
     durationMs: first.value.durationMs,
     formats: [...new Set(req.formats)],
+    ...(req.translation === true ? { translation: true } : {}),
   });
   if (!made.ok) {
     return made;
   }
-  return writeFiles(deps.work, first.value.outputPath, made.value);
+  const written = await writeFiles(deps.work, first.value.outputPath, made.value.files);
+  return written.ok ? ok({ files: written.value, warnings: made.value.warnings }) : written;
 }
 
 function unavailable(): EngineError {
@@ -95,12 +114,13 @@ async function writeFiles(
 ): Promise<Result<WrittenSubtitle[], EngineError>> {
   const written: WrittenSubtitle[] = [];
   for (const file of files) {
-    const path = subtitlePathFor(reelPath, file.format);
+    const path = subtitlePathFor(reelPath, file.format, file.lang);
     const saved = await work.writeReelText(path, file.text);
     if (!saved.ok) {
       return saved;
     }
-    written.push({ format: file.format, path });
+    const lang = file.lang === undefined ? {} : { lang: file.lang };
+    written.push({ format: file.format, path, ...lang });
   }
   return ok(written);
 }

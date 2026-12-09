@@ -358,6 +358,8 @@ subtitlesFor(req: SubtitlesRequest): Result<readonly SubtitleCue[], EngineError>
 interface SubtitlesRequest { plan: EditPlan; analysis: Analysis; frameRate: FrameRate /* report.frameRate */; durationMs: number /* report.durationMs */ }
 interface SubtitleCue { startMs: number; endMs: number; lines: readonly string[] }  // output ms
 formatSrt(cues: readonly SubtitleCue[]): string; formatVtt(cues: readonly SubtitleCue[]): string
+translationSubtitlesFor(req: SubtitlesRequest): Result<TranslationSubtitles, EngineError>
+interface TranslationSubtitles { lang: string; cues: readonly SubtitleCue[]; warnings: readonly PlanIssue[] }
 ```
 
 Pure text work on the kept words after cuts, overrides and the caption dictionary. Limits: 2 lines
@@ -365,6 +367,13 @@ of 42 graphemes, 7 s per cue at most, 833 ms at least (grown into silence only);
 frame-snapped like `captionEvents`; text is never upper-cased; whitespace in a word is collapsed;
 cues are built even when `captions.enabled` is false. A plan that keeps no speech fails
 `SUBTITLES_EMPTY`.
+
+Bilingual (`captions.translation`): `translationSubtitlesFor` makes one cue per segment that keeps
+a word (fully cut segments and gaps get none), timed like the spoken cues, wrapped at 42 graphemes,
+never split by time; a segment over 7 s or two lines gets a `SUBTITLE_CUE_LONG` warning and is
+written whole. `SUBTITLES_NO_TRANSLATION` without a translation. Whenever the plan has a
+translation (`show` does not matter), `subtitlesFor` breaks spoken cues at its segment boundaries
+so both files line up; without one its cues are unchanged.
 
 ## `@reelsmith/viz` (P2-4, `63d02cc`, `ffd8a65`)
 
@@ -475,6 +484,8 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   subtitle files beside the first output, via the optional `SubtitleMaker` port (render's
   `subtitlesFor`) and `WorkStore.writeReelText` (atomic, `PATH_OUTSIDE_HOME` outside the home).
   Quick call, no job; `takenReelNames` reserves a reel's name while its `.srt`/`.vtt` exists.
+  `translation: true` also writes `take1.<lang>.srt` (per format) from `captions.translation`;
+  `SubtitleMaker.make` returns `{ files (lang on a translation file), warnings }`.
 - `clone_style`: 1–10 local files (3–5 advised) + `name` (+ `profileId`) → a saved profile in
   `<home>/.work/styles/<profileId>.json`; long runs return a jobId.
 - `revise`: planId + 1–30 commands `{ op, … }` → a new planId as one undo step. Ops: `add_cut`,

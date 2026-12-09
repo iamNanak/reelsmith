@@ -66,6 +66,11 @@ describe('subtitlePathFor', () => {
     expect(subtitlePathFor('/r/take1 (2).mp4', 'srt')).toBe('/r/take1 (2).srt');
     expect(subtitlePathFor('C:\\r\\take1 16x9.mp4', 'vtt')).toBe('C:\\r\\take1 16x9.vtt');
   });
+
+  it('puts the translation language before the extension, verbatim', () => {
+    expect(subtitlePathFor('/r/take1.mp4', 'srt', 'en')).toBe('/r/take1.en.srt');
+    expect(subtitlePathFor('/r/take1 (2).mp4', 'vtt', 'pt-BR')).toBe('/r/take1 (2).pt-BR.vtt');
+  });
 });
 
 describe('takenReelNames with subtitle files', () => {
@@ -76,8 +81,9 @@ describe('takenReelNames with subtitle files', () => {
       'b.en.srt',
       'c.pt-BR.vtt',
       'd 16x9.srt',
+      'e.hi-Latn.srt',
     ]);
-    for (const reel of ['take1.mp4', 'a (2).mp4', 'b.mp4', 'c.mp4', 'd 16x9.mp4']) {
+    for (const reel of ['take1.mp4', 'a (2).mp4', 'b.mp4', 'c.mp4', 'd 16x9.mp4', 'e.mp4']) {
       expect(taken.has(reel)).toBe(true);
     }
   });
