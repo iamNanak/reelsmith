@@ -1,0 +1,157 @@
+import {
+  engineError,
+  err,
+  ok,
+  type Analysis,
+  type EditPlan,
+  type EngineError,
+  type FrameRate,
+  type RenderReport,
+  type Result,
+} from '@reelsmith/schema';
+import type { Job, JobResult } from '../domain/job.js';
+import { subtitlePathFor } from '../domain/naming.js';
+import type { SubtitleFile, SubtitleFormat, SubtitleMaker } from '../ports/subtitle-maker.port.js';
+import type { WorkStore } from '../ports/work-store.port.js';
+import type { JobQueue } from './job-queue.js';
+
+export interface ExportSubtitlesDeps {
+  readonly queue: JobQueue;
+  readonly work: WorkStore;
+  /** Optional like the share copier: an engine without one answers SUBTITLES_UNAVAILABLE. */
+  readonly subtitleMaker?: SubtitleMaker;
+}
+
+export interface WrittenSubtitle {
+  readonly format: SubtitleFormat;
+  readonly path: string;
+}
+
+/** The first rendered canvas: its file name names the subtitles, its report times them. */
+interface FirstOutput {
+  readonly outputPath: string;
+  readonly frameRate: FrameRate;
+  readonly durationMs: number;
+}
+
+/**
+ * Subtitle files for a finished render, written beside its first reel ("take1.mp4" →
+ * "take1.srt"). Pure text work from the saved plan and analysis: no re-render. Running it again
+ * overwrites the same files with the same text.
+ */
+export async function exportSubtitles(
+  deps: ExportSubtitlesDeps,
+  req: { jobId: string; formats: readonly SubtitleFormat[] },
+): Promise<Result<WrittenSubtitle[], EngineError>> {
+  const { subtitleMaker } = deps;
+  if (subtitleMaker === undefined) {
+    return err(unavailable());
+  }
+  const job = await deps.queue.get(req.jobId);
+  const first = firstOutput(job, req.jobId);
+  if (!first.ok) {
+    return first;
+  }
+  const saved = await loadPlanAndAnalysis(deps.work, job?.input.planId ?? '');
+  if (!saved.ok) {
+    return saved;
+  }
+  const made = subtitleMaker.make({
+    ...saved.value,
+    frameRate: first.value.frameRate,
+    durationMs: first.value.durationMs,
+    formats: [...new Set(req.formats)],
+  });
+  if (!made.ok) {
+    return made;
+  }
+  return writeFiles(deps.work, first.value.outputPath, made.value);
+}
+
+function unavailable(): EngineError {
+  return engineError(
+    'SUBTITLES_UNAVAILABLE',
+    'This Reelsmith engine cannot make subtitle files.',
+    'Update Reelsmith, or restart the server.',
+  );
+}
+
+async function loadPlanAndAnalysis(
+  work: WorkStore,
+  planId: string,
+): Promise<Result<{ plan: EditPlan; analysis: Analysis }, EngineError>> {
+  const plan = await work.loadPlan(planId);
+  if (!plan.ok) {
+    return plan;
+  }
+  const stored = await work.loadAnalysis(plan.value.source.analysisId);
+  return stored.ok ? ok({ plan: plan.value, analysis: stored.value.analysis }) : stored;
+}
+
+async function writeFiles(
+  work: WorkStore,
+  reelPath: string,
+  files: readonly SubtitleFile[],
+): Promise<Result<WrittenSubtitle[], EngineError>> {
+  const written: WrittenSubtitle[] = [];
+  for (const file of files) {
+    const path = subtitlePathFor(reelPath, file.format);
+    const saved = await work.writeReelText(path, file.text);
+    if (!saved.ok) {
+      return saved;
+    }
+    written.push({ format: file.format, path });
+  }
+  return ok(written);
+}
+
+/** The first canvas of a finished render job, or why there is none. */
+function firstOutput(job: Job | undefined, jobId: string): Result<FirstOutput, EngineError> {
+  if (job === undefined) {
+    return err(
+      engineError(
+        'JOB_NOT_FOUND',
+        `There is no job "${jobId}".`,
+        'Use the jobId returned by render.',
+      ),
+    );
+  }
+  if (job.kind !== 'render') {
+    return err(
+      engineError(
+        'JOB_NOT_RENDER',
+        `Job "${jobId}" is a ${job.kind} job, not a render.`,
+        'Pass the jobId returned by render.',
+      ),
+    );
+  }
+  const first = job.state === 'succeeded' ? firstOfResult(job.result) : undefined;
+  if (first === undefined) {
+    return err(
+      engineError(
+        'JOB_NOT_FINISHED',
+        `Render "${jobId}" has not finished (${job.state}).`,
+        'Wait for it with job_status, then call export_subtitles again.',
+      ),
+    );
+  }
+  return ok({
+    outputPath: first.outputPath,
+    frameRate: first.report.frameRate,
+    durationMs: first.report.durationMs,
+  });
+}
+
+/** `outputs[0]`, or the single `outputPath` + `report` of a result without `outputs`. */
+function firstOfResult(
+  result: JobResult | undefined,
+): { outputPath: string; report: RenderReport } | undefined {
+  const first = result?.outputs?.[0];
+  if (first !== undefined) {
+    return first;
+  }
+  if (result?.outputPath === undefined || result.report === undefined) {
+    return undefined;
+  }
+  return { outputPath: result.outputPath, report: result.report };
+}

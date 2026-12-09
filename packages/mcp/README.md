@@ -15,6 +15,7 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                        |
 | `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                 |
 | `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word          |
+| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words    |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
@@ -29,6 +30,20 @@ numbers timed as spoken), 0.5 s in, with 1 s at the end. A paced story has no su
 person mask and no face track. With `voiceoverPath` (the user's own local recording) the backdrop
 carries the voice and the normal analyzer times the words with whisper. A story is at most 3 minutes
 (about 430 words at 160 wpm).
+
+### Subtitle files (`export_subtitles`)
+
+Pure text work, no re-render and no change to the plan: it takes a finished render's `jobId`,
+loads that render's plan and analysis (a story reel works the same), and writes the spoken words
+as `.srt` (default) and, with `formats: ["srt","vtt"]`, `.vtt`, next to the reel's first output
+(`take1 (2).mp4` → `take1 (2).srt`; a multi-canvas job gets one file, named after the first).
+The text is what the captions show (cuts, overrides, replace rules), never upper-cased, built even
+when `captions.enabled` is false. Errors: `JOB_NOT_FOUND`, `JOB_NOT_RENDER`, `JOB_NOT_FINISHED`,
+`SUBTITLES_EMPTY` (no spoken words kept; nothing is written), `SUBTITLES_UNAVAILABLE`. Running it
+again rewrites the same bytes.
+
+Manual follow-up (not yet done): upload the golden clip's SRT to YouTube (unlisted) and to
+LinkedIn, and confirm the timing and the Devanagari text display correctly.
 
 ## Status
 
@@ -134,6 +149,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/take1.mp4                         finished 9:16 reel ("take1 (2).mp4" if taken)
 <REELSMITH_HOME>/take1 16x9.mp4                    other canvases (one copy number for the set)
 <REELSMITH_HOME>/take1.mp4.part                    while rendering; removed on failure/cancel
+<REELSMITH_HOME>/take1.srt, take1.vtt              from export_subtitles; named after the job's first output
 <REELSMITH_HOME>/.work/<analysisId>/analysis.json
 <REELSMITH_HOME>/.work/<analysisId>/plan-<hash>.json
 <REELSMITH_HOME>/.work/<analysisId>/revisions.json   revise/undo/redo history (plan ids)

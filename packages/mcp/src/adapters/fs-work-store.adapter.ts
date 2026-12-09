@@ -53,6 +53,13 @@ export function createFsWorkStore(home: string): WorkStore {
       const free = nextFreeName(fileName, takenReelNames(await listNames(reelsDir)));
       return join(reelsDir, free);
     },
+    writeReelText: async (path, text) => {
+      if (!isInside(normalizePath(path), reelsDir)) {
+        return err(outsideHome(path));
+      }
+      await writeFileAtomic(path, text);
+      return ok(undefined);
+    },
     removeFile: async (path) => {
       if (isInside(normalizePath(path), reelsDir)) {
         await rm(path, { force: true });
@@ -106,5 +113,13 @@ function planNotFound(planId: string): EngineError {
     'PLAN_NOT_FOUND',
     `There is no saved plan "${planId}".`,
     'Call plan_edit with the plan first and use the planId it returns.',
+  );
+}
+
+function outsideHome(path: string): EngineError {
+  return engineError(
+    'PATH_OUTSIDE_HOME',
+    `"${path}" is outside the Reelsmith folder, so nothing was written.`,
+    'Reelsmith only writes inside REELSMITH_HOME.',
   );
 }

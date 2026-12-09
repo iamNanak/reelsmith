@@ -39,21 +39,36 @@ export function sharePathFor(reelPath: string): string {
   return `${stem}${SHARE_SUFFIX}`;
 }
 
+/** The subtitle file beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2).srt". */
+export function subtitlePathFor(reelPath: string, ext: 'srt' | 'vtt'): string {
+  const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
+  return `${stem}.${ext}`;
+}
+
+/** "take1.srt", "take1.en.srt", "take1.pt-BR.vtt" → the stem "take1" (language: 2–3 letters). */
+const SUBTITLE_NAME = /^(.+?)(?:\.[A-Za-z]{2,3}(?:-[A-Za-z]{2})?)?\.(?:srt|vtt)$/;
+
 /**
  * Names in the reels folder that a new reel must not take: every file, every `.part` under its
- * final name, and for a share copy its reel's name too, so a new reel never lands beside an
- * old share copy ("take1.mp4" next to someone else's "take1 share.mp4").
+ * final name, and for a share copy or a subtitle file its reel's name too, so a new reel never
+ * lands beside an old share copy ("take1.mp4" next to someone else's "take1 share.mp4").
  */
 export function takenReelNames(listing: readonly string[]): Set<string> {
   return new Set(
     listing.flatMap((name) => {
       const final = name.replace(/\.part$/, '');
-      const reel = final.endsWith(SHARE_SUFFIX)
-        ? [`${final.slice(0, -SHARE_SUFFIX.length)}.mp4`]
-        : [];
-      return [name, final, ...reel];
+      return [name, final, ...reelNameOf(final)];
     }),
   );
+}
+
+/** The reel a share copy or a subtitle file belongs to ("take1 share.mp4" → "take1.mp4"). */
+function reelNameOf(final: string): string[] {
+  if (final.endsWith(SHARE_SUFFIX)) {
+    return [`${final.slice(0, -SHARE_SUFFIX.length)}.mp4`];
+  }
+  const stem = SUBTITLE_NAME.exec(final)?.[1];
+  return stem === undefined ? [] : [`${stem}.mp4`];
 }
 
 /** Plan ids are "pl-" plus the first 16 hex characters of the plan's content hash. */

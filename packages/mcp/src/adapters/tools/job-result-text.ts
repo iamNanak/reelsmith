@@ -39,7 +39,10 @@ function shareLines(outputs: readonly ReelOutput[]): string[] {
 function nextLines(result: JobResult, canvases: number, kind: JobKind | undefined): string[] {
   if (result.outputPath !== undefined) {
     const which = canvases > 1 ? ' (pass canvas to see the other shapes)' : '';
-    return [`next: call look with this jobId to check the reel${which}.`];
+    return [
+      `next: call look with this jobId to check the reel${which}.`,
+      'optional: for YouTube or LinkedIn subtitles, call export_subtitles with this jobId.',
+    ];
   }
   if (result.analysisId !== undefined) {
     const again =

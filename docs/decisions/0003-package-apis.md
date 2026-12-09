@@ -442,7 +442,7 @@ with `ASSET_NOT_INSTALLED` and the fetch command).
 ### Phase 2 wiring and tools (P2-7, `2be1695`)
 
 Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
-`find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`.
+`find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`, and later `export_subtitles`.
 
 - `render` writes one file per canvas in `plan.canvases` (`take1 16x9.mp4`); 9:16 keeps its Phase 1
   name and decodes to the same frames and audio as before. `look` takes `canvas`.
@@ -454,6 +454,10 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
 - `plan_edit` no longer answers `CANVAS_NOT_YET` / `FEATURE_NOT_YET`; it validates visuals with viz
   and gives did-you-mean hints for LUT, SFX and style-profile ids.
 - `find_visual_moments`: analysisId → viz moments with the suggested templates.
+- `export_subtitles`: jobId of a finished render (+ `formats` `srt`/`vtt`, default `srt`) → the
+  subtitle files beside the first output, via the optional `SubtitleMaker` port (render's
+  `subtitlesFor`) and `WorkStore.writeReelText` (atomic, `PATH_OUTSIDE_HOME` outside the home).
+  Quick call, no job; `takenReelNames` reserves a reel's name while its `.srt`/`.vtt` exists.
 - `clone_style`: 1–10 local files (3–5 advised) + `name` (+ `profileId`) → a saved profile in
   `<home>/.work/styles/<profileId>.json`; long runs return a jobId.
 - `revise`: planId + 1–30 commands `{ op, … }` → a new planId as one undo step. Ops: `add_cut`,

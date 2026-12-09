@@ -3,6 +3,7 @@ import {
   planIdFromHash,
   reelFileName,
   sharePathFor,
+  subtitlePathFor,
   shouldSendProgress,
   takenReelNames,
 } from './naming.js';
@@ -56,5 +57,34 @@ describe('takenReelNames', () => {
 
   it('reads a share part file the same way', () => {
     expect(takenReelNames(['take1 (2) share.mp4.part']).has('take1 (2).mp4')).toBe(true);
+  });
+});
+
+describe('subtitlePathFor', () => {
+  it('keeps the folder and stem, after any copy number or canvas', () => {
+    expect(subtitlePathFor('/r/take1.mp4', 'srt')).toBe('/r/take1.srt');
+    expect(subtitlePathFor('/r/take1 (2).mp4', 'srt')).toBe('/r/take1 (2).srt');
+    expect(subtitlePathFor('C:\\r\\take1 16x9.mp4', 'vtt')).toBe('C:\\r\\take1 16x9.vtt');
+  });
+});
+
+describe('takenReelNames with subtitle files', () => {
+  it('S18: a subtitle file takes its reel name (plain, copy number, language)', () => {
+    const taken = takenReelNames([
+      'take1.srt',
+      'a (2).vtt',
+      'b.en.srt',
+      'c.pt-BR.vtt',
+      'd 16x9.srt',
+    ]);
+    for (const reel of ['take1.mp4', 'a (2).mp4', 'b.mp4', 'c.mp4', 'd 16x9.mp4']) {
+      expect(taken.has(reel)).toBe(true);
+    }
+  });
+
+  it('does not read other files as subtitles', () => {
+    const taken = takenReelNames(['notes.srt.txt', 'x.toolong.srt', 'y.mp4']);
+    expect(taken.has('notes.mp4')).toBe(false);
+    expect(taken.has('x.mp4')).toBe(false);
   });
 });
