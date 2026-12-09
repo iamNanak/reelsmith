@@ -11,6 +11,7 @@ import type { FrameGrabber } from '../ports/frame-grabber.port.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { AssetInstaller } from '../ports/asset-installer.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
+import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
 import type { AnalyzeDeps } from './analyze-clip.js';
 import type { CloneDeps } from './clone-style.js';
@@ -36,4 +37,6 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly visuals: VisualCatalog;
   readonly learner: StyleLearner;
   readonly installer: AssetInstaller;
+  /** Subtitle text from a plan; both real and fake mode provide it. */
+  readonly subtitleMaker?: SubtitleMaker;
 }
