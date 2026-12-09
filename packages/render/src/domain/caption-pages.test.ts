@@ -195,5 +195,17 @@ describe('buildCaptionPages', () => {
       expect(buildCaptionPagesWith(units, { translation: [] })).toEqual(buildCaptionPages(units));
       expect(buildCaptionPages(units).every((p) => !('translation' in p))).toBe(true);
     });
+
+    it('breaks after a replace span when a boundary falls inside it', () => {
+      const span: CaptionUnit = { ...unit('3D-printed', [0, 300]), words: [1, 2] };
+      const after: CaptionUnit = { ...unit('fast', [320, 600]), words: [3] };
+      const pages = buildCaptionPagesWith([span, after], {
+        translation: [
+          { startWord: 0, endWord: 1, text: 'Pehle' },
+          { startWord: 2, endWord: 3, text: 'Baad' },
+        ],
+      });
+      expect(pages.map((p) => p.translation?.segment)).toEqual([0, 1]);
+    });
   });
 });

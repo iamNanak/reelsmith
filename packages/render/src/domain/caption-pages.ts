@@ -37,7 +37,8 @@ function lineLength(line: readonly CaptionUnit[]): number {
 function breaksAfter(context: PlaceContext, unit: CaptionUnit): boolean {
   const { previous, boundaries } = context;
   if (previous === undefined) return false;
-  const lastWord = Math.max(...previous.words);
+  // A joined span counts as its first word, as in the units: a boundary inside it falls after it.
+  const lastWord = previous.words[0] ?? 0;
   return (
     unit.startMs - previous.endMs >= PAUSE_MS ||
     SENTENCE_END.test(previous.text) ||
@@ -92,8 +93,8 @@ function translationOf(
   segments: readonly TranslationSegment[],
 ): CaptionPage['translation'] {
   const segment = segmentIndexOf(segments, first?.words[0] ?? -1);
-  const text = segment === undefined ? undefined : segments[segment]?.text;
-  return text === undefined || segment === undefined ? undefined : { text, segment };
+  const text = segments[segment ?? -1]?.text;
+  return segment === undefined || text === undefined ? undefined : { text, segment };
 }
 
 function toPage(lines: Draft, segments: readonly TranslationSegment[]): CaptionPage {
