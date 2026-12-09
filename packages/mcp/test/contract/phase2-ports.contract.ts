@@ -52,10 +52,36 @@ async function expectCaptionOverlap(catalog: VisualCatalog, styleId: string): Pr
  * What plan_edit and find_visual_moments rely on from any VisualCatalog. `styleId` names a
  * style the catalog knows the caption band of.
  */
-export function visualCatalogContract(
-  name: string,
-  subject: { make: () => VisualCatalog; styleId: string },
-): void {
+export interface VisualCatalogSubject {
+  readonly make: () => VisualCatalog;
+  readonly styleId: string;
+  /** A style with a one-line preset beside a two-line default; absent when bands ignore presets. */
+  readonly presets?: { readonly styleId: string; readonly oneLine: string };
+}
+
+async function expectPresetBand(
+  catalog: VisualCatalog,
+  presets: NonNullable<VisualCatalogSubject['presets']>,
+): Promise<void> {
+  const two = await catalog.captionBox(presets.styleId, '9:16');
+  const one = await catalog.captionBox(presets.styleId, '9:16', { preset: presets.oneLine });
+  expect(two).toBeDefined();
+  expect(one?.height).toBeLessThan(two?.height ?? 0);
+}
+
+/** The caption band follows the plan's preset; an unknown one gives the default band. */
+function presetBandTests(catalog: VisualCatalog, subject: VisualCatalogSubject): void {
+  it('captionBox falls back to the default band for an unknown preset', async () => {
+    const unknown = await catalog.captionBox(subject.styleId, '9:16', { preset: 'no-such' });
+    expect(unknown).toEqual(await catalog.captionBox(subject.styleId, '9:16'));
+  });
+  const { presets } = subject;
+  if (presets !== undefined) {
+    it("captionBox uses the preset's band", () => expectPresetBand(catalog, presets));
+  }
+}
+
+export function visualCatalogContract(name: string, subject: VisualCatalogSubject): void {
   describe(`VisualCatalog contract: ${name}`, () => {
     const catalog = subject.make();
     it('lists templates whose example data passes validation', () => {
@@ -76,6 +102,8 @@ export function visualCatalogContract(
 
     it("flags a visual reaching into the style's caption band as OUTSIDE_SAFE_AREA", () =>
       expectCaptionOverlap(catalog, subject.styleId));
+
+    presetBandTests(catalog, subject);
 
     it('finds numbered moments in words, by transcript index', () => {
       const text = 'we went from 100 to 400 customers in a year';

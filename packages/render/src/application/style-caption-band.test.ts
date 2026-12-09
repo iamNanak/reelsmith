@@ -13,11 +13,28 @@ const designed: StyleFiles = {
   captions: implicitPresetSet({ ...DEFAULT_CAPTION_DESIGN, fontPx: 120, bottomInsetPx: 200 }),
 };
 const plain: StyleFiles = { id: 'plain', template: {}, slotSchema: {} };
+const twoLines = {
+  ...DEFAULT_CAPTION_DESIGN,
+  lines: { kind: 'lines', max: 2, chars: 18 },
+} as const;
+const oneLine = { ...DEFAULT_CAPTION_DESIGN, lines: { kind: 'lines', max: 1, chars: 18 } } as const;
+const withPresets: StyleFiles = {
+  id: 'presets',
+  template: {},
+  slotSchema: {},
+  captions: {
+    defaultId: 'two-lines',
+    presets: new Map([
+      ['two-lines', { label: 'Two lines', design: twoLines }],
+      ['one-line', { label: 'One line', design: oneLine }],
+    ]),
+  },
+};
 
 const styles: StyleSource = {
-  listStyleIds: () => Promise.resolve(['big', 'plain']),
+  listStyleIds: () => Promise.resolve(['big', 'plain', 'presets']),
   readStyle: (id) => {
-    const style = [designed, plain].find((s) => s.id === id);
+    const style = [designed, plain, withPresets].find((s) => s.id === id);
     return Promise.resolve(style ? ok(style) : err(engineError('STYLE_UNKNOWN', 'none')));
   },
 };
@@ -39,6 +56,25 @@ describe('createStyleCaptionBand', () => {
       design: DEFAULT_CAPTION_DESIGN,
     });
     expect(await band('plain', '1:1')).toEqual(expected);
+  });
+
+  it("uses the plan's preset band: one line is shorter than the default two", async () => {
+    const two = await band('presets', '9:16');
+    const one = await band('presets', '9:16', { preset: 'one-line' });
+    expect(two).toBeDefined();
+    expect(one?.height).toBeLessThan(two?.height ?? 0);
+  });
+
+  it("applies the plan's tweaks to the band", async () => {
+    const plainBand = await band('presets', '9:16');
+    const bigger = await band('presets', '9:16', { tweaks: { sizePx: 100 } });
+    expect(bigger?.height).toBeGreaterThan(plainBand?.height ?? Infinity);
+  });
+
+  it('falls back to the default band for an unknown preset', async () => {
+    expect(await band('presets', '9:16', { preset: 'nope' })).toEqual(
+      await band('presets', '9:16'),
+    );
   });
 
   it('is undefined for a style it cannot read', async () => {

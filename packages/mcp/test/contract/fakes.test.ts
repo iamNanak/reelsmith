@@ -35,6 +35,9 @@ import { styleCatalogContract } from './style-catalog.contract.js';
 
 const clock = createSystemClock();
 const stylesDir = fileURLToPath(new URL('../../../../styles/', import.meta.url));
+const FIXTURE_STYLES_DIR = fileURLToPath(
+  new URL('../../../render/test/fixtures/static-style/', import.meta.url),
+);
 const EXAMPLE_PATH = fileURLToPath(
   new URL('../../../../docs/examples/billboard-analysis.json', import.meta.url),
 );
@@ -100,6 +103,15 @@ visualCatalogContract('viz (default caption band, fake mode)', {
 visualCatalogContract('viz + render caption band (styles/mural)', {
   make: () => createVizVisualCatalog({ captionBox: createRenderer({ stylesDir }).captionBox }),
   styleId: 'mural',
+});
+// Render's fixture styles: presets-fixture has a two-line default and a one-line preset.
+visualCatalogContract('viz + render caption band (render fixture styles)', {
+  make: () =>
+    createVizVisualCatalog({
+      captionBox: createRenderer({ stylesDir: FIXTURE_STYLES_DIR }).captionBox,
+    }),
+  styleId: 'presets-fixture',
+  presets: { styleId: 'presets-fixture', oneLine: 'one-line' },
 });
 
 styleLearnerContract('fake', async () => {

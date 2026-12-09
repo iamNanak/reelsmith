@@ -1,5 +1,7 @@
 import { utimes, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createVizVisualCatalog } from '../../src/adapters/viz-visual-catalog.adapter.js';
+import type { VisualCatalog } from '../../src/ports/catalog.port.js';
 import { startHarness, type Harness } from '../harness.js';
 
 let h: Harness;
@@ -99,5 +101,36 @@ describe('plan_edit', () => {
     const a = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
     const b = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
     expect(a.structured['planId']).toBe(b.structured['planId']);
+  });
+});
+
+describe('plan_edit caption band', () => {
+  it("checks visuals against the band of the plan's caption preset and tweaks", async () => {
+    const asked: Parameters<VisualCatalog['captionBox']>[] = [];
+    const visuals = createVizVisualCatalog({
+      captionBox: (...args) => {
+        asked.push(args);
+        return Promise.resolve(undefined);
+      },
+    });
+    const harness = await startHarness({ overrides: { visuals } });
+    try {
+      const clip = await harness.clip('take1.mov', 'original bytes');
+      const analyzed = await harness.call('analyze', { clipPath: clip });
+      const id = String(analyzed.structured['analysisId']);
+      const captions = { preset: 'one-line', tweaks: { sizePx: 90 } };
+      const visual = {
+        id: 'viz-1',
+        template: 'stat-counter',
+        anchor: { startWord: 10, endWord: 12 },
+        layout: 'lower-plate',
+        data: { value: 100, label: 'first orders' },
+      };
+      const plan = harness.plan(clip, id, { captions, visuals: [visual] });
+      await harness.call('plan_edit', { plan });
+      expect(asked).toEqual([['billboard', '9:16', expect.objectContaining(captions)]]);
+    } finally {
+      await harness.close();
+    }
   });
 });

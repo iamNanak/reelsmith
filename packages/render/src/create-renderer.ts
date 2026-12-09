@@ -49,6 +49,7 @@ export function createRenderer(deps: RendererDeps): Renderer {
   const validateStyleSlots = createValidateStyleSlots({
     styles,
     validator: createAjvSlotValidator(),
+    captionDesign: DEFAULT_CAPTION_DESIGN,
   });
   // Band compositing and the speaker skip only where this Skia build blends a frame over
   // itself exactly (arm64); elsewhere whole frames, as before the speed steps (0006 point 7).

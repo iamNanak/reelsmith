@@ -1,6 +1,7 @@
 import type {
   Analysis,
   Canvas,
+  Captions,
   EditPlan,
   PlanIssue,
   TranscriptWord,
@@ -118,8 +119,14 @@ export interface VisualCatalog {
   validate(visual: Visual, frame: VisualFrameCheck): PlanIssue[];
   /**
    * Where a style's captions can appear on a canvas: render's caption band (its tallest page,
-   * from the style's captions.json and design canvas); undefined when the style is unreadable.
+   * from the style's captions.json and design canvas) for the plan's caption preset and tweaks
+   * when given, else the style's default preset; undefined when the style is unreadable. An
+   * unknown preset gives the default band (plan checks report it), never an error.
    */
-  captionBox(styleId: string, canvas: Canvas): Promise<FrameBox | undefined>;
+  captionBox(
+    styleId: string,
+    canvas: Canvas,
+    captions?: Pick<Captions, 'preset' | 'tweaks'>,
+  ): Promise<FrameBox | undefined>;
   findMoments(words: readonly TranscriptWord[]): VisualMomentInfo[];
 }

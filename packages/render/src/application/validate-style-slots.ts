@@ -6,14 +6,18 @@ import {
   type EngineError,
   type PlanIssue,
 } from '@reelsmith/schema';
+import { DEFAULT_CAPTION_DESIGN, type CaptionDesign } from '../domain/caption-paint.js';
 import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { SlotSchemaValidator } from '../ports/slot-schema-validator.port.js';
-import type { StyleSource } from '../ports/style-source.port.js';
+import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
+import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 
 export interface ValidateStyleSlotsDeps {
   readonly styles: StyleSource;
   readonly validator: SlotSchemaValidator;
+  /** The design for a style without captions.json, as render uses; the default when absent. */
+  readonly captionDesign?: CaptionDesign;
 }
 
 export type ValidateStyleSlots = (plan: EditPlan, analysis: Analysis) => Promise<PlanIssue[]>;
@@ -43,10 +47,49 @@ function unknownStyle(id: string, known: readonly string[]): PlanIssue {
   };
 }
 
+function keywordWithoutEmphasis(): PlanIssue {
+  return {
+    severity: 'warning',
+    code: 'CAPTION_KEYWORD_NO_EMPHASIS',
+    path: 'captions.emphasis',
+    message: 'The caption preset highlights keywords, but captions.emphasis marks none.',
+    hint: 'Add the word indexes to highlight to captions.emphasis, or pick another preset.',
+  };
+}
+
+/** The plan's caption preset and tweaks against the style, as render resolves them. */
+function captionIssues(plan: EditPlan, style: StyleFiles, fallback: CaptionDesign): PlanIssue[] {
+  const { captions } = plan;
+  if (!captions.enabled) return [];
+  const resolved = resolveStyleCaptionDesign(style, fallback, captions);
+  const keyword = resolved.design.highlight.kind === 'keyword' && captions.emphasis.length === 0;
+  return [...resolved.issues, ...(keyword ? [keywordWithoutEmphasis()] : [])];
+}
+
+/** The slot checks: shape, then the template and anchors once the shape is right. */
+function slotIssues(
+  deps: ValidateStyleSlotsDeps,
+  input: { plan: EditPlan; analysis: Analysis; style: StyleFiles },
+): PlanIssue[] {
+  const { plan, analysis, style } = input;
+  const shape = deps.validator.validate(style.slotSchema, plan.style.slots);
+  if (!shape.ok) return [styleIssue(shape.error)];
+  if (shape.value.length > 0) return shape.value;
+  const configs = readBinderConfigs(style.slotSchema);
+  if (!configs.ok) return [styleIssue(configs.error)];
+  const templateIssues = checkTemplateForBinders(style.template, configs.value);
+  const timeline = buildTimeline(plan, analysis);
+  const captionOverrides = plan.captions.overrides;
+  const bindInput = { slots: plan.style.slots, timeline, analysis, captionOverrides };
+  const bound = bindSlots(bindInput, configs.value);
+  return [...templateIssues.map(styleIssue), ...bound.issues];
+}
+
 /**
  * Checks `plan.style` against its style folder, all at once so the agent can fix everything in
  * one go: the style exists, slots match slots.schema.json, the template has what the binders
- * need, and every anchor points at kept words (via buildTimeline). Used by plan_edit and render.
+ * need, every anchor points at kept words (via buildTimeline), and the caption preset and
+ * tweaks fit the style (reported even when the slots are wrong). Used by plan_edit and render.
  */
 export function createValidateStyleSlots(deps: ValidateStyleSlotsDeps): ValidateStyleSlots {
   return async (plan, analysis) => {
@@ -54,16 +97,8 @@ export function createValidateStyleSlots(deps: ValidateStyleSlotsDeps): Validate
     if (!known.includes(plan.style.id)) return [unknownStyle(plan.style.id, known)];
     const style = await deps.styles.readStyle(plan.style.id);
     if (!style.ok) return [styleIssue(style.error)];
-    const shape = deps.validator.validate(style.value.slotSchema, plan.style.slots);
-    if (!shape.ok) return [styleIssue(shape.error)];
-    if (shape.value.length > 0) return shape.value;
-    const configs = readBinderConfigs(style.value.slotSchema);
-    if (!configs.ok) return [styleIssue(configs.error)];
-    const templateIssues = checkTemplateForBinders(style.value.template, configs.value);
-    const timeline = buildTimeline(plan, analysis);
-    const captionOverrides = plan.captions.overrides;
-    const bindInput = { slots: plan.style.slots, timeline, analysis, captionOverrides };
-    const bound = bindSlots(bindInput, configs.value);
-    return [...templateIssues.map(styleIssue), ...bound.issues];
+    const fallback = deps.captionDesign ?? DEFAULT_CAPTION_DESIGN;
+    const captions = captionIssues(plan, style.value, fallback);
+    return [...slotIssues(deps, { plan, analysis, style: style.value }), ...captions];
   };
 }

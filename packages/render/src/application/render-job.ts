@@ -1,4 +1,4 @@
-import { resolveCaptionDesign } from './resolve-caption-design.js';
+import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 import {
   engineError,
   err,
@@ -76,7 +76,7 @@ export interface RenderRequest {
 
 export type RenderFn = (req: RenderRequest) => Promise<Result<RenderReport, EngineError>>;
 
-/** The prepared render plus its caption design: the style's captions.json, else the default. */
+/** The prepared render plus its caption design: the plan's checked preset and tweaks. */
 interface Job extends PreparedRender {
   readonly captionDesign: CaptionDesign;
   /** Slot text layer → how it shrinks to fit (from the binders' x-reelsmith fit fields). */
@@ -107,11 +107,11 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   if (!style.ok) return style;
   const prepared = prepareRender(req.plan, req.analysis, style.value);
   if (!prepared.ok) return prepared;
-  const captionDesign = resolveCaptionDesign(style.value.captions, deps.captionDesign, {});
-  return ok({ ...prepared.value, captionDesign, fitRules: fitRules(style.value.slotSchema) });
+  const caption = resolveStyleCaptionDesign(style.value, deps.captionDesign, req.plan.captions);
+  const rules = fitRules(style.value.slotSchema);
+  return ok({ ...prepared.value, captionDesign: caption.design, fitRules: rules });
 }
 
-/** The style's caption font bytes, when its look names one. */
 /** The caption file under the family name inside it, as `loadFontFaces` registers it. */
 function captionFace(fileName: string, bytes: Uint8Array): FontFace {
   const [face] = styleFaces(new Map([[fileName, bytes]]));

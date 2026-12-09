@@ -5,8 +5,9 @@ import type { VisualCatalog } from '../ports/catalog.port.js';
 
 export interface VizVisualCatalogDeps {
   /**
-   * render's `Renderer.captionBox` (the style's own caption band). Without it every style gets
-   * render's default caption band, which is what fake mode's styles use.
+   * render's `Renderer.captionBox` (the style's own caption band, for the plan's caption preset
+   * and tweaks). Without it every style gets render's default caption band, which is what fake
+   * mode's styles use.
    */
   readonly captionBox?: VisualCatalog['captionBox'];
 }
