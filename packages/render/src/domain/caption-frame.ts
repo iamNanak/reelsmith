@@ -31,7 +31,8 @@ export function captionAt(pages: readonly CaptionPage[], atMs: number): CaptionS
 
 type CaptionEvent = RenderReport['captionEvents'][number];
 
-function shownAtMs(rate: FrameRate, ms: number): number {
+/** The start of the first frame that shows `ms`, in whole ms. */
+export function shownAtMs(rate: FrameRate, ms: number): number {
   return Math.round(frameStartMs(rate, firstFrameAtOrAfter(rate, ms)));
 }
 

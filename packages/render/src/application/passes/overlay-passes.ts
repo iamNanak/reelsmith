@@ -1,7 +1,9 @@
-import { captionAt } from '../../domain/caption-frame.js';
+import type { FrameRate } from '@reelsmith/schema';
+import { captionAt, type CaptionState } from '../../domain/caption-frame.js';
 import type { CaptionLayout } from '../../domain/caption-layout.js';
 import type { CaptionPage } from '../../domain/caption-pages.js';
-import { captionPaintFor, type CaptionLook } from '../../domain/caption-paint.js';
+import { captionPaintAt, type CaptionLook } from '../../domain/caption-paint.js';
+import { popScaleFor } from '../../domain/caption-pop.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
@@ -53,11 +55,24 @@ export interface CaptionPassInput {
   readonly pages: readonly CaptionPage[];
   readonly layouts: readonly CaptionLayout[];
   readonly look: CaptionLook;
+  /** The output frame grid: a pop is timed from the first frame that shows its word. */
+  readonly rate: FrameRate;
 }
 
-/** Word-by-word captions, fixed on the canvas; repainted only when the lit word changes. */
+interface Painted {
+  readonly page: number;
+  readonly unit: unknown;
+  readonly scaleKey: number;
+  readonly region: RgbaRegion | undefined;
+}
+
+/**
+ * Word-by-word captions, fixed on the canvas; repainted only when the lit word or its pop
+ * scale changes. The scale is rounded to 1/1000 and painted at that value, so a frame looks the
+ * same whether or not the previous frame was rendered first; outside a pop it is exactly 1.
+ */
 export class CaptionPass implements LayerPass {
-  private last: { page: number; unit: unknown; region: RgbaRegion | undefined } | undefined;
+  private last: Painted | undefined;
 
   constructor(private readonly input: CaptionPassInput) {}
 
@@ -66,12 +81,20 @@ export class CaptionPass implements LayerPass {
     const state = captionAt(input.pages, ctx.atMs);
     const layout = state === undefined ? undefined : input.layouts[state.pageIndex];
     if (state === undefined || layout === undefined) return;
-    if (this.last?.page !== state.pageIndex || this.last.unit !== state.unit) {
-      const paint = captionPaintFor(layout, state.unit, input.look);
-      const region = input.painter.paintCaption(paint);
-      this.last = { page: state.pageIndex, unit: state.unit, region };
-    }
+    const clock = { rate: input.rate, atMs: ctx.atMs };
+    const scaleKey = Math.round(popScaleFor(input.look.highlight, state.unit, clock) * 1000);
+    const { last } = this;
+    const same =
+      last?.page === state.pageIndex && last.unit === state.unit && last.scaleKey === scaleKey;
+    const painted = same ? last : this.paint(layout, { ...state, scaleKey });
     // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
-    if (this.last.region !== undefined) input.surface.drawLayer(this.last.region);
+    if (painted.region !== undefined) input.surface.drawLayer(painted.region);
+  }
+
+  private paint(layout: CaptionLayout, at: CaptionState & { scaleKey: number }): Painted {
+    const moment = { unit: at.unit, popScale: at.scaleKey / 1000 };
+    const region = this.input.painter.paintCaption(captionPaintAt(layout, this.input.look, moment));
+    this.last = { page: at.pageIndex, unit: at.unit, scaleKey: at.scaleKey, region };
+    return this.last;
   }
 }

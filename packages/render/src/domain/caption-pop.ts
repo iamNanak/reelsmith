@@ -1,0 +1,109 @@
+import type { FrameRate } from '@reelsmith/schema';
+import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
+import type { Highlight } from './caption-axes.js';
+import { shownAtMs } from './caption-frame.js';
+import type { CaptionUnit } from './caption-units.js';
+
+/**
+ * The pop highlight: the spoken unit grows about its centre to the preset's scale and back,
+ * on a fixed engine curve. Pure; the caption pass picks the scale for a frame, the paint
+ * places the scaled run and reserves room for it, the painter only draws.
+ */
+
+/** The share of the pop's length at which the word is largest. */
+const PEAK_AT = 0.35;
+
+function easeOutCubic(t: number): number {
+  return 1 - (1 - t) ** 3;
+}
+
+function easeInOutQuad(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+}
+
+/**
+ * The scale `elapsedMs` into a pop of `durationMs`: 1 at the start, `peak` at 35 %, back to 1
+ * at the end; 1 outside the pop.
+ */
+export function popScaleAt(peak: number, elapsedMs: number, durationMs: number): number {
+  if (durationMs <= 0) return 1;
+  const p = elapsedMs / durationMs;
+  if (p < 0 || p >= 1) return 1;
+  const growth = peak - 1;
+  if (p < PEAK_AT) return 1 + growth * easeOutCubic(p / PEAK_AT);
+  return 1 + growth * (1 - easeInOutQuad((p - PEAK_AT) / (1 - PEAK_AT)));
+}
+
+export interface PopClock {
+  readonly rate: FrameRate;
+  readonly atMs: number;
+}
+
+/**
+ * The spoken unit's scale on the frame at `atMs`. The pop starts on the first frame that shows
+ * the unit (so every frame rate gets the same shape) and lasts the preset's ms, or the unit's
+ * own length when that is shorter. 1 for other highlights and between words.
+ */
+export function popScaleFor(
+  highlight: Highlight,
+  unit: CaptionUnit | undefined,
+  clock: PopClock,
+): number {
+  if (highlight.kind !== 'pop' || unit === undefined) return 1;
+  const elapsed = clock.atMs - shownAtMs(clock.rate, unit.startMs);
+  const duration = Math.min(highlight.ms, unit.highlightEndMs - unit.startMs);
+  return popScaleAt(highlight.scale, elapsed, duration);
+}
+
+/** A popped run's scale and the point it scales about (the middle of its capitals). */
+export interface RunPop {
+  readonly scale: number;
+  readonly pivotX: number;
+  readonly pivotY: number;
+}
+
+/** Where a run of `width` at (`x`, `y`) scales about. */
+export function runPop(
+  run: { readonly x: number; readonly y: number; readonly width: number },
+  metrics: CaptionFontMetrics,
+  scale: number,
+): RunPop {
+  const pivotY = run.y + metrics.ascent - metrics.capHeight / 2;
+  return { scale, pivotX: run.x + run.width / 2, pivotY };
+}
+
+/**
+ * How far in from each side of `width` a pop look lays its lines out, so a word at a line end
+ * scaled to the preset's peak stays inside `width` (a word is never wider than its line).
+ * One pixel more for the run's rounding. 0 for other highlights.
+ */
+export function popMargin(highlight: Highlight, width: number): number {
+  if (highlight.kind !== 'pop') return 0;
+  return Math.ceil((width - width / highlight.scale) / 2) + 1;
+}
+
+/**
+ * The rows a page's popped glyphs can reach at the preset's peak, whatever word is lit: from
+ * the first line's scaled cap top to the last line's scaled descent. Undefined for other
+ * highlights and for a page without lines.
+ */
+export function poppedRows(
+  highlight: Highlight,
+  page: {
+    readonly top: number;
+    readonly count: number;
+    readonly lineHeightPx: number;
+    readonly metrics: CaptionFontMetrics;
+  },
+): { top: number; bottom: number } | undefined {
+  if (highlight.kind !== 'pop' || page.count === 0) return undefined;
+  const { metrics } = page;
+  const { scale } = highlight;
+  const half = metrics.capHeight / 2;
+  const first = page.top + metrics.ascent - half;
+  const last = first + (page.count - 1) * page.lineHeightPx;
+  return {
+    top: Math.floor(first - scale * half),
+    bottom: Math.ceil(last + scale * (half + metrics.descent)),
+  };
+}

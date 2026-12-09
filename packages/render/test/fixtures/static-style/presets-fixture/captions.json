@@ -45,6 +45,13 @@
     "keyword-pill": {
       "label": "Keyword pill",
       "highlight": { "kind": "keyword", "style": "pill", "color": "#111111" }
+    },
+    "word-pop": {
+      "label": "Word pop",
+      "lines": "word",
+      "sizePx": 120,
+      "treatment": { "kind": "strong" },
+      "highlight": { "kind": "pop", "scale": 1.15, "ms": 180 }
     }
   }
 }

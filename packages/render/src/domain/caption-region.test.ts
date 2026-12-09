@@ -5,6 +5,7 @@ import { captionBoxFor } from './caption-box.js';
 import type { CaptionLayout } from './caption-layout.js';
 import {
   captionLookFor,
+  captionPaintAt,
   captionPaintFor,
   captionTextArea,
   type CaptionDesign,
@@ -16,7 +17,7 @@ import { frameLayout } from './frame-layout.js';
 import { isInsideBox, type Rect } from './geometry.js';
 
 /**
- * Every plate and pill a page can draw stays inside the regions reserved for captions: the
+ * Every plate, pill and popped word a page can draw stays inside the regions reserved for captions: the
  * render's caption box (`captionBoxFor`), the plan checks' band (`captionBandFor`) and, across,
  * the safe box. Checked over a grid of legal preset values, whatever word is spoken. sizePx
  * starts at 77, the smallest a style may set (captions.json rejects 40).
@@ -41,6 +42,8 @@ const HIGHLIGHTS: Record<string, unknown> = {
   colour: { kind: 'colour' },
   box: { kind: 'box', color: '#D7263D' },
   'keyword-pill': { kind: 'keyword', style: 'pill', color: '#111111' },
+  'pop-1.05': { kind: 'pop', scale: 1.05, ms: 180 },
+  'pop-1.2': { kind: 'pop', scale: 1.2, ms: 180 },
 };
 
 /** Caption fonts as shares of the em: Anton, and a deeper face at the band's bound. */
@@ -131,6 +134,30 @@ function outside(rect: Rect, region: Rect | undefined): boolean {
   return region === undefined || !isInsideBox(rect, region);
 }
 
+/** Each spoken run at the preset's peak scale: its cap-top-to-descent rect, scaled. */
+function poppedRects(look: CaptionLook, layout: CaptionLayout, spoken: CaptionUnit): Rect[] {
+  if (look.highlight.kind !== 'pop') return [];
+  const popScale = look.highlight.scale;
+  const { metrics } = layout;
+  const widths = new Map(layout.lines.flatMap((line) => line.pieces.map((p) => [p.text, p.width])));
+  return captionPaintAt(layout, look, { unit: spoken, popScale }).runs.flatMap((run) => {
+    if (run.pop === undefined) return [];
+    const { scale, pivotX, pivotY } = run.pop;
+    const half = ((widths.get(run.text) ?? 0) * scale) / 2;
+    const top = pivotY - (scale * metrics.capHeight) / 2;
+    const bottom = pivotY + scale * (metrics.capHeight / 2 + metrics.descent);
+    return [{ x: pivotX - half, y: top, width: 2 * half, height: bottom - top }];
+  });
+}
+
+/** Every plate and pill, and every popped word at its peak, for each spoken unit. */
+function drawn(look: CaptionLook, layout: CaptionLayout, units: CaptionUnit[]): Rect[] {
+  return [undefined, ...units].flatMap((spoken) => [
+    ...captionPaintFor(layout, spoken, look).plates.map((plate) => plate.rect),
+    ...(spoken === undefined ? [] : poppedRects(look, layout, spoken)),
+  ]);
+}
+
 function problems(test: Case, font: keyof typeof FONTS): string[] {
   const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), test.design);
   const lines = test.design.lines.kind === 'word' ? 1 : test.design.lines.max;
@@ -139,25 +166,23 @@ function problems(test: Case, font: keyof typeof FONTS): string[] {
   const band = captionBandFor(NINE_SIXTEEN, { designSize: NINE_SIXTEEN, design: test.design });
   const { safeBox } = look;
   const found: string[] = [];
-  for (const spoken of [undefined, ...units]) {
-    for (const plate of captionPaintFor(layout, spoken, look).plates) {
-      const { x, width } = plate.rect;
-      const where = `${test.name} (${font}): ${JSON.stringify(plate.rect)}`;
-      if (outside(plate.rect, box)) found.push(`${where} outside box ${JSON.stringify(box)}`);
-      if (outside(plate.rect, band)) found.push(`${where} outside band ${JSON.stringify(band)}`);
-      if (x < safeBox.x || x + width > safeBox.x + safeBox.width) {
-        found.push(`${where} outside the safe box across`);
-      }
+  for (const rect of drawn(look, layout, units)) {
+    const { x, width } = rect;
+    const where = `${test.name} (${font}): ${JSON.stringify(rect)}`;
+    if (outside(rect, box)) found.push(`${where} outside box ${JSON.stringify(box)}`);
+    if (outside(rect, band)) found.push(`${where} outside band ${JSON.stringify(band)}`);
+    if (x < safeBox.x || x + width > safeBox.x + safeBox.width) {
+      found.push(`${where} outside the safe box across`);
     }
   }
   return found;
 }
 
-describe('caption region holds every plate and pill', () => {
+describe('caption region holds every plate, pill and popped word', () => {
   const grid = cases();
 
   it('covers the whole grid of legal values', () => {
-    expect(grid).toHaveLength(3 * 2 * 3 * 3 * 2);
+    expect(grid).toHaveLength(3 * 2 * 3 * 5 * 2);
   });
 
   it.each(Object.keys(FONTS) as (keyof typeof FONTS)[])(

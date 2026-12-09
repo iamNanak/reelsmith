@@ -5,7 +5,13 @@ import { graphemes } from '../domain/scripts.js';
 import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
 import type { CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
-import { captionShadows, drawPlates, hexColor } from './canvaskit-caption-draw.js';
+import {
+  captionShadows,
+  drawPlates,
+  drawScaled,
+  hexColor,
+  runLayers,
+} from './canvaskit-caption-draw.js';
 import { createCaptionMetrics } from './canvaskit-caption-metrics.js';
 import {
   beginLayer,
@@ -158,16 +164,11 @@ function createMeasurer(stage: CkStage, fonts: Fonts): Pick<TextMeasurer, 'measu
 
 function drawRuns(stage: CkStage, canvas: Canvas, context: { fonts: Fonts; paint: CaptionPaint }) {
   const { fonts, paint } = context;
-  const { stroke, fontPx } = paint;
-  // All outlines first, so one word's outline never covers its neighbour's fill.
-  const outlines = stroke === undefined ? [] : paint.runs.map((run) => ({ ...run, stroke }));
-  const fills = paint.runs.map((run) => ({ ...run, stroke: undefined }));
-  for (const run of [...outlines, ...fills]) {
-    // The shadow goes on the lowest layer only, so it is never drawn twice.
-    const lowest = stroke === undefined || run.stroke !== undefined;
-    const shadow = lowest ? paint.shadow : 'none';
-    const paragraph = makeParagraph(stage, fonts, { ...run, fontPx, shadow });
-    canvas.drawParagraph(paragraph, run.x, run.y);
+  for (const { run, shadow } of runLayers(paint)) {
+    const paragraph = makeParagraph(stage, fonts, { ...run, fontPx: paint.fontPx, shadow });
+    drawScaled(canvas, run, () => {
+      canvas.drawParagraph(paragraph, run.x, run.y);
+    });
     paragraph.delete();
   }
 }

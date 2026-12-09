@@ -1,6 +1,7 @@
 import type { Canvas } from 'canvaskit-wasm';
 import type { Plate } from '../domain/caption-plates.js';
-import type { CaptionShadow } from '../domain/caption-paint.js';
+import type { CaptionPaint, CaptionShadow, CaptionStroke } from '../domain/caption-paint.js';
+import type { TextRun } from '../domain/caption-runs.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
 
 /**
@@ -40,4 +41,46 @@ export function drawPlates(stage: CkStage, canvas: Canvas, plates: readonly Plat
     canvas.drawRRect(ck.RRectXY(rect, plate.radiusPx, plate.radiusPx), paint);
   }
   paint.delete();
+}
+
+/** One text layer to draw: a run as an outline (with `stroke`) or a fill, and its shadow. */
+export interface RunLayer {
+  readonly run: TextRun & { readonly stroke: CaptionStroke | undefined };
+  readonly shadow: CaptionShadow;
+}
+
+/**
+ * The order caption text is drawn in. Every outline first, so one word's outline never covers
+ * its neighbour's fill, then every fill; the shadow goes on the lowest layer only, so it is
+ * never drawn twice. Popped runs come after all the others, outline then fill, so a popped word
+ * sits on top of its neighbours.
+ */
+export function runLayers(paint: CaptionPaint): RunLayer[] {
+  const { stroke } = paint;
+  const layers = (runs: readonly TextRun[]): RunLayer[] => {
+    const outlines = stroke === undefined ? [] : runs.map((run) => ({ ...run, stroke }));
+    const fills = runs.map((run) => ({ ...run, stroke: undefined }));
+    return [...outlines, ...fills].map((run) => {
+      const lowest = stroke === undefined || run.stroke !== undefined;
+      return { run, shadow: lowest ? paint.shadow : 'none' };
+    });
+  };
+  const still = paint.runs.filter((run) => run.pop === undefined);
+  const popped = paint.runs.filter((run) => run.pop !== undefined);
+  return [...layers(still), ...layers(popped)];
+}
+
+/** Calls `draw` with the canvas scaled about the run's pivot when it pops; else as it is. */
+export function drawScaled(canvas: Canvas, run: TextRun, draw: () => void): void {
+  const { pop } = run;
+  if (pop === undefined || pop.scale === 1) {
+    draw();
+    return;
+  }
+  canvas.save();
+  canvas.translate(pop.pivotX, pop.pivotY);
+  canvas.scale(pop.scale, pop.scale);
+  canvas.translate(-pop.pivotX, -pop.pivotY);
+  draw();
+  canvas.restore();
 }

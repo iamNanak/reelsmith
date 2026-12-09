@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CaptionPaint } from '../domain/caption-paint.js';
 import type { BundledFont, FontRole } from '../ports/font-provider.port.js';
 import type { RgbaRegion } from '../ports/surface.port.js';
+import { runLayers } from './canvaskit-caption-draw.js';
 import { createCanvasKitPainter } from './canvaskit-painter.adapter.js';
 import { createFsFontProvider } from './fs-font-provider.adapter.js';
 
@@ -120,5 +121,37 @@ describe('canvaskit caption text with a style caption font', { timeout: 30_000 }
       runs: [{ ...RUN, color: '#FFFFFF80' }],
     });
     expect(alphaSum(faded)).toBeLessThan(alphaSum(solid));
+  });
+
+  it('draws a popped run scaled about its pivot, and at scale 1 as if not popped', async () => {
+    const text = await painter();
+    const pivot = { pivotX: 330, pivotY: 1290 };
+    const plain = text.paintCaption(PAINT);
+    const still = text.paintCaption({ ...PAINT, runs: [{ ...RUN, pop: { scale: 1, ...pivot } }] });
+    expect(still?.data).toEqual(plain?.data);
+    const big = text.paintCaption({ ...PAINT, runs: [{ ...RUN, pop: { scale: 1.2, ...pivot } }] });
+    const ratio = alphaSum(big) / alphaSum(plain);
+    // Area grows with the square of the scale: 1.44 (the soft shadow blurs a little less).
+    expect(ratio).toBeGreaterThan(1.3);
+    expect(ratio).toBeLessThan(1.5);
+  });
+});
+
+describe('caption run layers', () => {
+  it('draws popped runs after every other run, outline then fill', () => {
+    const pop = { scale: 1.1, pivotX: 0, pivotY: 0 };
+    const stroke = { color: '#000000', widthPx: 4 };
+    const runs = [RUN, { ...RUN, text: 'tells', pop }, { ...RUN, text: 'you' }];
+    const layers = runLayers({ ...PAINT, runs, stroke });
+    expect(
+      layers.map((layer) => [layer.run.text, layer.run.stroke !== undefined, layer.shadow]),
+    ).toEqual([
+      ['Nobody', true, 'soft'],
+      ['you', true, 'soft'],
+      ['Nobody', false, 'none'],
+      ['you', false, 'none'],
+      ['tells', true, 'soft'],
+      ['tells', false, 'none'],
+    ]);
   });
 });

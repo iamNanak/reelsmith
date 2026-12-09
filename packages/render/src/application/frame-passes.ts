@@ -130,6 +130,7 @@ function passList(
       pages,
       layouts,
       look: input.look,
+      rate: input.rate,
     }),
   ];
 }

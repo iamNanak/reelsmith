@@ -1,0 +1,74 @@
+import { unitColor, type HighlightLook, type PageMarks } from './caption-highlight.js';
+import type { CaptionLayout } from './caption-layout.js';
+import type { LineBox } from './caption-plates.js';
+import { runPop, type RunPop } from './caption-pop.js';
+
+/**
+ * A laid-out caption page as text runs: where each piece sits, its colour and (for pop) its
+ * scale, in drawing order. The paint module adds plates, the box and the shadow.
+ */
+
+/** One piece of caption text at its top-left corner, in frame pixels. */
+export interface TextRun {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  /** '#RRGGBB' or '#RRGGBBAA'. */
+  readonly color: string;
+  /** Only on a pop look's spoken runs: drawn last, scaled about the pivot. */
+  readonly pop?: RunPop;
+}
+
+export interface PageRows {
+  /** The text area's left edge. */
+  readonly left: number;
+  readonly top: number;
+  readonly lineHeightPx: number;
+  readonly marks: PageMarks;
+  /** The spoken unit's scale on a pop look; undefined for other looks. */
+  readonly popScale: number | undefined;
+}
+
+/**
+ * Every piece as a text run at its top-left corner, in its highlight colour; line by line. On
+ * a pop look the spoken unit's runs carry their scale (1 included, so they always draw last).
+ */
+export function placeRuns(layout: CaptionLayout, rows: PageRows, look: HighlightLook): TextRun[][] {
+  const { left, marks, popScale } = rows;
+  return layout.lines.map((line, index) =>
+    line.pieces.map((piece) => {
+      const run = {
+        text: piece.text,
+        x: Math.round(left + piece.x),
+        y: rows.top + index * rows.lineHeightPx,
+        color: unitColor(piece.unit, marks, look),
+      };
+      if (popScale === undefined || piece.unit !== marks.spoken) return run;
+      const pop = runPop({ ...run, width: piece.width }, layout.metrics, popScale);
+      return { ...run, pop };
+    }),
+  );
+}
+
+/** The runs in drawing order: a popped run last, so it covers its neighbours. */
+export function drawOrder(runs: readonly (readonly TextRun[])[]): TextRun[] {
+  const flat = runs.flat();
+  return [...flat.filter((run) => run.pop === undefined), ...flat.filter((run) => run.pop)];
+}
+
+/** Each line's box (from its first run), and every piece with the line it sits on. */
+export function lineBoxes(layout: CaptionLayout, runs: readonly (readonly TextRun[])[]) {
+  const placed = layout.lines.map((line, index) => {
+    const row = runs[index] ?? [];
+    const [first] = row;
+    if (first === undefined) return undefined;
+    const box: LineBox = { x: first.x, y: first.y, width: Math.round(line.width) };
+    const pieces = line.pieces.map((piece, at) => {
+      const x = row[at]?.x ?? first.x;
+      return { unit: piece.unit, x, width: Math.round(piece.width), line: box };
+    });
+    return { box, pieces };
+  });
+  const lines = placed.filter((line) => line !== undefined);
+  return { lines: lines.map((line) => line.box), pieces: lines.flatMap((line) => line.pieces) };
+}

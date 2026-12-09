@@ -47,7 +47,13 @@ describe('fs style source: captions.json', () => {
     });
   });
 
-  it('reads the presets fixture: six presets, two-lines by default', async () => {
+  it('reads the pop highlight of the presets fixture', async () => {
+    const style = await read(await stylesWith(PRESETS));
+    const preset = style.ok ? style.value.captions?.presets.get('word-pop') : undefined;
+    expect(preset?.design.highlight).toEqual({ kind: 'pop', scale: 1.15, ms: 180 });
+  });
+
+  it('reads the presets fixture: seven presets, two-lines by default', async () => {
     const style = await read(await stylesWith(PRESETS));
     const set = style.ok ? style.value.captions : undefined;
     expect(set?.defaultId).toBe('two-lines');
@@ -58,6 +64,7 @@ describe('fs style source: captions.json', () => {
       'box-line',
       'karaoke-box',
       'keyword-pill',
+      'word-pop',
     ]);
     expect(set?.presets.get('word')?.design.lines).toEqual({ kind: 'word' });
     expect(set?.presets.get('one-line')?.design.lines).toEqual({
