@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_FIXTURE, hookBoxFixture } from '../../test/fixtures/hook-box-fixture.js';
+import { injectSlots } from '../domain/lottie-inject.js';
 import { createFsFontProvider } from './fs-font-provider.adapter.js';
 import {
   createStage,
@@ -131,5 +132,52 @@ describe('Skottie box spike', () => {
     const band = [BOX_FIXTURE.line1.y - 80, BOX_FIXTURE.line1.y + 80] as const;
     expect(alphaIn(await renderFrame(hookBoxFixture(), 15), band)).toBeGreaterThan(0);
     expect(alphaIn(await renderFrame(lottie, 15), band)).toBe(0);
+  });
+});
+
+/** An After Effects Fill effect (Bodymovin ty 21, seven params; colour is param 2). */
+function fillEffect(rgba: number[]): Json {
+  const param = (ty: number, k: unknown) => ({ ty, nm: 'p', v: { a: 0, k } });
+  return {
+    ty: 21,
+    nm: 'color:plate',
+    ef: [
+      param(10, 0),
+      param(7, 0),
+      param(2, rgba),
+      param(7, 0),
+      param(0, 0),
+      param(0, 0),
+      param(0, 1),
+    ],
+  };
+}
+
+function filled(lottie: unknown, values: Parameters<typeof injectSlots>[1]): unknown {
+  const result = injectSlots(lottie, values);
+  if (!result.ok) throw new Error(result.error.message);
+  return result.value;
+}
+
+describe('Skottie draws what injectSlots writes', () => {
+  it('fits, recolours and hides plates and empties unused lines', async () => {
+    const lottie = filled(hookBoxFixture(), {
+      texts: { 'line-1': 'HELLO', 'line-2': '' },
+      colors: { plate: '#00FF00' },
+      boxes: { 'line-1': { textWidthPx: 500, designedTextWidthPx: 300 }, 'line-2': 'hidden' },
+    });
+    const data = await renderFrame(lottie, 15);
+    expect(inkSpan(data, ROW1)).toEqual([240, 839]);
+    expect(pixel(data, 250, ROW1)).toEqual([0, 255, 0, 255]);
+    const band = [BOX_FIXTURE.line2.y - 80, BOX_FIXTURE.line2.y + 80] as const;
+    expect(alphaIn(data, band)).toBe(0);
+  });
+
+  it('recolours a layer through a color: Fill effect', async () => {
+    const lottie = hookBoxFixture();
+    plate(lottie, 1).layer.ef = [fillEffect([0, 0, 1, 1])];
+    expect(pixel(await renderFrame(lottie, 15), 350, ROW1)).toEqual([0, 0, 255, 255]);
+    const green = filled(lottie, { texts: {}, colors: { plate: '#00FF00' } });
+    expect(pixel(await renderFrame(green, 15), 350, ROW1)).toEqual([0, 255, 0, 255]);
   });
 });

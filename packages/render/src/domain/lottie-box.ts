@@ -1,0 +1,99 @@
+import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { isObject, objectsIn, stringField, type JsonObject } from './lottie-json.js';
+
+/**
+ * `box:<name>` plates (hook cards): a shape layer holding exactly one rectangle (`rc`), drawn
+ * behind a line of text. The engine changes only the rectangle's width so the plate hugs the
+ * text; height, corner radius, position and motion stay as designed. A Lottie rectangle is
+ * centred on its own `p`, so a plate stays centred while its width changes (verified in
+ * Skottie by canvaskit-box-spike.test.ts).
+ *
+ * Sizing rule: the designer draws each plate around a placeholder text at the designed size.
+ * The caller measures that placeholder (`designedTextWidthPx`) and the real text
+ * (`textWidthPx`), both with the same font and in the same design pixels as the rectangle:
+ *
+ *     padding  = designed rectangle width − designedTextWidthPx
+ *     newWidth = max(0, textWidthPx + padding)
+ *
+ * A keyframed size (a plate that grows in) is scaled proportionally: every keyframe's width is
+ * multiplied by newWidth / designed width, where the designed width is the widest keyframe
+ * (the settled plate). The layer and its groups are assumed unscaled (100%), so rectangle
+ * units are design pixels. `'hidden'` sets the layer's opacity to 0 (clean in Skottie; also
+ * hides strokes, which a zero width would not).
+ */
+export type BoxFit =
+  { readonly textWidthPx: number; readonly designedTextWidthPx: number } | 'hidden';
+
+export interface BoxSite {
+  readonly kind: 'box';
+  readonly name: string;
+  readonly layer: JsonObject;
+  /** The rectangle's size property `s`: `{ a: 0, k: [w, h] }` or keyframed. */
+  readonly size: JsonObject;
+}
+
+const SHAPE_LAYER = 4;
+
+function rectangles(shapes: readonly JsonObject[]): JsonObject[] {
+  return shapes.flatMap((shape) => {
+    if (shape.ty === 'gr') return rectangles(objectsIn(shape.it));
+    return shape.ty === 'rc' ? [shape] : [];
+  });
+}
+
+function invalid(name: string, problem: string): EngineError {
+  return engineError(
+    'TEMPLATE_INVALID',
+    `Layer "box:${name}" ${problem}.`,
+    'A box: layer is a shape layer with exactly one rectangle (no other paths).',
+  );
+}
+
+/** The plate site of `layer` when it is named `box:<name>`; [] for any other layer. */
+export function boxSites(layer: JsonObject): Result<BoxSite[], EngineError> {
+  const name = stringField(layer, 'nm');
+  if (name?.startsWith('box:') !== true) return ok([]);
+  const short = name.slice('box:'.length);
+  if (layer.ty !== SHAPE_LAYER) return err(invalid(short, 'is not a shape layer'));
+  const found = rectangles(objectsIn(layer.shapes));
+  const [rect] = found;
+  if (found.length !== 1 || rect === undefined || !isObject(rect.s)) {
+    return err(invalid(short, `has ${String(found.length)} rectangles, not 1`));
+  }
+  return ok([{ kind: 'box', name: short, layer, size: rect.s }]);
+}
+
+/** Every [w, h] pair in the size property: the static value, or each keyframe's s/e. */
+function sizePairs(size: JsonObject): number[][] {
+  const pairs = size.a === 1 ? objectsIn(size.k).flatMap((key) => [key.s, key.e]) : [size.k];
+  return pairs.filter(
+    (pair): pair is number[] =>
+      Array.isArray(pair) && pair.every((value) => typeof value === 'number'),
+  );
+}
+
+export function validBoxFit(fit: BoxFit): boolean {
+  if (fit === 'hidden') return true;
+  const widths = [fit.textWidthPx, fit.designedTextWidthPx];
+  return widths.every((width) => Number.isFinite(width) && width >= 0);
+}
+
+function hide(layer: JsonObject): void {
+  const transform = isObject(layer.ks) ? layer.ks : {};
+  layer.ks = { ...transform, o: { a: 0, k: 0 } };
+}
+
+/** Resizes (or hides) one plate in place, following the sizing rule above. */
+export function fitBox(site: BoxSite, fit: BoxFit): void {
+  if (fit === 'hidden') {
+    hide(site.layer);
+    return;
+  }
+  const pairs = sizePairs(site.size);
+  const designed = Math.max(0, ...pairs.map((pair) => pair[0] ?? 0));
+  const width = Math.max(0, fit.textWidthPx + designed - fit.designedTextWidthPx);
+  for (const pair of pairs) {
+    const designedWidth = pair[0] ?? 0;
+    pair[0] = designedWidth === designed ? width : (designedWidth * width) / designed;
+  }
+}

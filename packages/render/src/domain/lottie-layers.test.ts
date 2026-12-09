@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hookBoxFixture } from '../../test/fixtures/hook-box-fixture.js';
 import { lottieFixture } from '../../test/fixtures/lottie-fixture.js';
 import { findTemplateSlots } from './lottie-layers.js';
 
@@ -10,7 +11,27 @@ function errorCode(lottie: unknown): string | undefined {
 describe('findTemplateSlots', () => {
   it('finds text slots inside precomps and colour slots on fills and Fill effects', () => {
     const result = findTemplateSlots(lottieFixture());
-    expect(result).toEqual({ ok: true, value: { texts: ['hero'], colors: ['accent'] } });
+    expect(result).toEqual({ ok: true, value: { texts: ['hero'], colors: ['accent'], boxes: [] } });
+  });
+
+  it('finds box: plate layers next to their text and colour slots', () => {
+    expect(findTemplateSlots(hookBoxFixture())).toEqual({
+      ok: true,
+      value: { texts: ['line-1', 'line-2'], colors: ['plate'], boxes: ['line-1', 'line-2'] },
+    });
+  });
+
+  it('rejects a box: layer that is not a shape layer with exactly one rectangle', () => {
+    const notShape = lottieFixture();
+    notShape.layers = [{ ty: 5, nm: 'box:line-1', t: { d: { k: [] } } }];
+    expect(errorCode(notShape)).toBe('TEMPLATE_INVALID');
+    const rect = { ty: 'rc', s: { a: 0, k: [10, 10] } };
+    const two = lottieFixture();
+    two.layers = [{ ty: 4, nm: 'box:line-1', shapes: [{ ty: 'gr', it: [rect, rect] }] }];
+    expect(errorCode(two)).toBe('TEMPLATE_INVALID');
+    const none = lottieFixture();
+    none.layers = [{ ty: 4, nm: 'box:line-1', shapes: [] }];
+    expect(errorCode(none)).toBe('TEMPLATE_INVALID');
   });
 
   it('rejects a document that is not a Lottie', () => {

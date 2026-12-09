@@ -1,18 +1,22 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { boxSites, type BoxSite } from './lottie-box.js';
 import { isObject, objectsIn, stringField, type JsonObject } from './lottie-json.js';
 
 /**
  * Finds the parts of a designer's Lottie the engine may change, by name (see
- * docs/styles/slot-contract.md): `slot:<name>` text layers and `color:<name>` fills or Fill
- * effects, at the top level and inside precomps. Everything else is never touched.
+ * docs/styles/slot-contract.md): `slot:<name>` text layers, `color:<name>` fills or Fill
+ * effects and `box:<name>` plate rectangles (lottie-box.ts), at the top level and inside
+ * precomps. Everything else is never touched.
  */
 export type SlotSite =
   | { readonly kind: 'text'; readonly name: string; readonly layer: JsonObject }
-  | { readonly kind: 'color'; readonly name: string; readonly property: JsonObject };
+  | { readonly kind: 'color'; readonly name: string; readonly property: JsonObject }
+  | BoxSite;
 
 export interface TemplateSlots {
   readonly texts: readonly string[];
   readonly colors: readonly string[];
+  readonly boxes: readonly string[];
 }
 
 const TEXT_LAYER = 5;
@@ -66,7 +70,9 @@ function textSite(layer: JsonObject): Result<SlotSite[], EngineError> {
 function layerSites(layer: JsonObject): Result<SlotSite[], EngineError> {
   const text = textSite(layer);
   if (!text.ok) return text;
-  const sites = [...text.value, ...fillSites(objectsIn(layer.shapes))];
+  const box = boxSites(layer);
+  if (!box.ok) return box;
+  const sites = [...text.value, ...box.value, ...fillSites(objectsIn(layer.shapes))];
   return ok([...sites, ...effectSites(objectsIn(layer.ef))]);
 }
 
@@ -114,5 +120,9 @@ function uniqueNames(sites: readonly SlotSite[], kind: SlotSite['kind']): string
 export function findTemplateSlots(root: unknown): Result<TemplateSlots, EngineError> {
   const sites = collectSlotSites(root);
   if (!sites.ok) return sites;
-  return ok({ texts: uniqueNames(sites.value, 'text'), colors: uniqueNames(sites.value, 'color') });
+  return ok({
+    texts: uniqueNames(sites.value, 'text'),
+    colors: uniqueNames(sites.value, 'color'),
+    boxes: uniqueNames(sites.value, 'box'),
+  });
 }

@@ -1,19 +1,32 @@
 import { closestKey, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { fitBox, validBoxFit, type BoxFit } from './lottie-box.js';
 import { isObject, objectsIn, type JsonObject } from './lottie-json.js';
 import { collectSlotSites, type SlotSite } from './lottie-layers.js';
 
 /**
  * Fills a template's slots by editing the Lottie JSON itself, so any Lottie player renders the
- * result. Only the characters and colours change here; font and animation stay as designed.
- * Before the cue loads, text-fit.ts may shrink a slot's size (and line height) so the text
- * fits its box; size never grows, and motion, position and colour never change.
+ * result. Only the characters, colours and `box:` plate widths change here (lottie-box.ts has
+ * the sizing rule); font and animation stay as designed. Before the cue loads, text-fit.ts may
+ * shrink a slot's size (and line height) so the text fits its box; size never grows, and
+ * motion and position never change.
+ *
+ * Unused lines of a hook card: pass `''` as the line's text and `'hidden'` for its plate.
+ * With no colours and no boxes the output is byte-identical to text-only filling.
  */
 export interface SlotValues {
   /** `slot:<name>` → text, e.g. { hero: 'store' }. */
   readonly texts: Readonly<Record<string, string>>;
   /** `color:<name>` → '#RRGGBB'. */
   readonly colors: Readonly<Record<string, string>>;
+  /** `box:<name>` → measured widths to fit the plate to, or 'hidden'. */
+  readonly boxes?: Readonly<Record<string, BoxFit>>;
 }
+
+const PREFIX: Readonly<Record<SlotSite['kind'], string>> = {
+  text: 'slot:',
+  color: 'color:',
+  box: 'box:',
+};
 
 type Rgb = readonly [number, number, number];
 
@@ -51,7 +64,7 @@ function setText(layer: JsonObject, text: string): void {
 }
 
 function missing(kind: SlotSite['kind'], name: string, known: readonly string[]): EngineError {
-  const prefix = kind === 'text' ? 'slot:' : 'color:';
+  const prefix = PREFIX[kind];
   const guess = closestKey(name, known);
   const hint =
     guess === undefined
@@ -68,6 +81,7 @@ function checkNames(sites: readonly SlotSite[], values: SlotValues): EngineError
   const requested = [
     ...Object.keys(values.texts).map((name) => ['text', name] as const),
     ...Object.keys(values.colors).map((name) => ['color', name] as const),
+    ...Object.keys(values.boxes ?? {}).map((name) => ['box', name] as const),
   ];
   for (const [kind, name] of requested) {
     const known = sites.filter((site) => site.kind === kind).map((site) => site.name);
@@ -86,10 +100,25 @@ function badColor(values: SlotValues): EngineError | undefined {
   );
 }
 
+function badBox(values: SlotValues): EngineError | undefined {
+  const bad = Object.entries(values.boxes ?? {}).find(([, fit]) => !validBoxFit(fit));
+  if (bad === undefined) return undefined;
+  return engineError(
+    'SLOT_BOX_INVALID',
+    `The widths for box:${bad[0]} must be finite numbers ≥ 0.`,
+    'Pass the measured text width and the designed placeholder width in design pixels.',
+  );
+}
+
 function apply(site: SlotSite, values: SlotValues): void {
   if (site.kind === 'text') {
     const text = values.texts[site.name];
     if (text !== undefined) setText(site.layer, text);
+    return;
+  }
+  if (site.kind === 'box') {
+    const fit = values.boxes?.[site.name];
+    if (fit !== undefined) fitBox(site, fit);
     return;
   }
   const rgb = parseHex(values.colors[site.name] ?? '');
@@ -101,7 +130,7 @@ export function injectSlots(template: unknown, values: SlotValues): Result<unkno
   const copy = structuredClone(template);
   const sites = collectSlotSites(copy);
   if (!sites.ok) return sites;
-  const problem = checkNames(sites.value, values) ?? badColor(values);
+  const problem = checkNames(sites.value, values) ?? badColor(values) ?? badBox(values);
   if (problem !== undefined) return err(problem);
   for (const site of sites.value) apply(site, values);
   return ok(copy);
