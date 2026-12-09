@@ -1,5 +1,6 @@
 import type { EngineError, Result } from '@reelsmith/schema';
 import type { CaptionPresetSet } from '../domain/caption-presets.js';
+import type { HookPresetSet } from '../domain/hook-presets.js';
 
 /** The parsed files of one style folder (styles/<id>/). */
 export interface StyleFiles {
@@ -14,6 +15,14 @@ export interface StyleFiles {
    * is used). Each canvas scales a design like the rest of the style.
    */
   readonly captions?: CaptionPresetSet;
+  /** hooks.json, checked, in design pixels: the style's hook card presets; absent when none. */
+  readonly hooks?: HookPresetSet;
+  /**
+   * Each hook preset's parsed Lottie (`hooks/<name>.json`), by preset id, already checked for
+   * slot:line-1..maxLines, hook.in/hold/out markers and the palettes' color: layers. Present
+   * exactly when `hooks` is.
+   */
+  readonly hookTemplates?: Readonly<Record<string, unknown>>;
   /** GUIDE.md: how an agent should plan this style (Markdown); absent when there is none. */
   readonly guide?: string;
 }
@@ -23,7 +32,9 @@ export interface StyleSource {
   listStyleIds(): Promise<string[]>;
   /**
    * TEMPLATE_INVALID / SLOT_SCHEMA_INVALID when a file is missing or not JSON;
-   * CAPTIONS_INVALID / FONT_MISSING when captions.json exists but is wrong.
+   * CAPTIONS_INVALID / FONT_MISSING when captions.json exists but is wrong;
+   * HOOKS_INVALID when hooks.json is wrong, TEMPLATE_INVALID / TEMPLATE_SLOT_MISSING when a
+   * hook preset's Lottie is missing or unusable.
    */
   readStyle(id: string): Promise<Result<StyleFiles, EngineError>>;
 }

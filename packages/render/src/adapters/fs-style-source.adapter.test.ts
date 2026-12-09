@@ -149,3 +149,61 @@ describe('fs style source: GUIDE.md', () => {
     expect(listed?.guide).toBe('# Neon guide\nFeature the hook word.\n');
   });
 });
+
+describe('fs style source: hooks.json', () => {
+  it('loads a style without hooks.json exactly as before', async () => {
+    const style = await read(await stylesWith(PLAIN));
+    expect(style.ok && Object.keys(style.value).sort()).toEqual(['id', 'slotSchema', 'template']);
+  });
+
+  it('reads the stand-in pills preset and its Lottie from the presets fixture', async () => {
+    const style = await read(await stylesWith(PRESETS));
+    if (!style.ok) throw new Error(style.error.message);
+    const { hooks, hookTemplates } = style.value;
+    expect(hooks?.defaultPreset).toBe('pills');
+    expect(hooks?.presets.pills).toMatchObject({
+      file: 'hooks/pills.json',
+      maxLines: 3,
+      lineStepPx: 132,
+      captionsDuringHook: 'hide',
+      firstFrame: 'settled',
+      defaultPalette: 'white',
+    });
+    const pills = JSON.parse(await readFile(join(PRESETS, 'hooks/pills.json'), 'utf8')) as unknown;
+    expect(hookTemplates).toEqual({ pills });
+  });
+
+  it('reports hooks.json that is not JSON as HOOKS_INVALID', async () => {
+    const dir = await stylesWith(PRESETS);
+    await writeFile(join(dir, 'neon', 'hooks.json'), '{ "presets": ');
+    const style = await read(dir);
+    expect(style.ok ? undefined : style.error.code).toBe('HOOKS_INVALID');
+  });
+
+  it('reports a bad hooks.json field as HOOKS_INVALID', async () => {
+    const dir = await stylesWith(PRESETS);
+    await writeFile(join(dir, 'neon', 'hooks.json'), '{ "defaultPreset": "x", "presets": {} }');
+    const style = await read(dir);
+    expect(style.ok ? undefined : style.error.code).toBe('HOOKS_INVALID');
+  });
+
+  it('reports a missing preset Lottie as TEMPLATE_INVALID', async () => {
+    const dir = await stylesWith(PRESETS);
+    await rm(join(dir, 'neon', 'hooks', 'pills.json'));
+    const style = await read(dir);
+    expect(style.ok ? undefined : style.error.code).toBe('TEMPLATE_INVALID');
+    expect(style.ok ? undefined : style.error.message).toContain(
+      'hooks/pills.json (hook preset "pills") unreadable',
+    );
+  });
+
+  it('reports a preset Lottie without slot:line-1 as TEMPLATE_SLOT_MISSING', async () => {
+    const dir = await stylesWith(PRESETS);
+    const path = join(dir, 'neon', 'hooks', 'pills.json');
+    const lottie = JSON.parse(await readFile(path, 'utf8')) as { layers: { nm: string }[] };
+    lottie.layers = lottie.layers.filter((layer) => layer.nm !== 'slot:line-1');
+    await writeFile(path, JSON.stringify(lottie));
+    const style = await read(dir);
+    expect(style.ok ? undefined : style.error.code).toBe('TEMPLATE_SLOT_MISSING');
+  });
+});
