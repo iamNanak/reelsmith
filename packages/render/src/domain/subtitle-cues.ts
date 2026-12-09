@@ -1,5 +1,6 @@
 import type { FrameRate, TimelineWord } from '@reelsmith/schema';
 import { shownAtMs } from './caption-frame.js';
+import { crossesBoundary } from './caption-segments.js';
 import { SENTENCE_END } from './caption-pages.js';
 import { PAUSE_MS, buildCaptionUnits, type CaptionUnit } from './caption-units.js';
 import { graphemeCount } from './scripts.js';
@@ -11,10 +12,10 @@ export interface SubtitleCue {
   readonly lines: readonly string[];
 }
 
-const MAX_LINE_GRAPHEMES = 42;
-const MAX_CUE_MS = 7000;
+export const MAX_LINE_GRAPHEMES = 42;
+export const MAX_CUE_MS = 7000;
 /** 5/6 s: the shortest a cue stays on screen when there is silence to grow into. */
-const MIN_CUE_MS = 833;
+export const MIN_CUE_MS = 833;
 
 /** A cue while it is being built: its units, snapped times and finished lines. */
 interface Draft {
@@ -24,10 +25,8 @@ interface Draft {
 }
 
 /** Agent-written text can hold line breaks or runs of spaces; a cue must not (a blank line ends it). */
-const tidy = (unit: CaptionUnit): CaptionUnit => ({
-  ...unit,
-  text: unit.text.replace(/\s+/gu, ' ').trim(),
-});
+export const tidyText = (text: string): string => text.replace(/\s+/gu, ' ').trim();
+const tidy = (unit: CaptionUnit): CaptionUnit => ({ ...unit, text: tidyText(unit.text) });
 
 const textOf = (units: readonly CaptionUnit[]): string => units.map((u) => u.text).join(' ');
 const width = (text: string): number => graphemeCount(text);
@@ -69,11 +68,18 @@ function startsNewCue(current: readonly CaptionUnit[], unit: CaptionUnit): boole
   return breakLines([...current, unit]) === undefined;
 }
 
-function groupUnits(units: readonly CaptionUnit[]): CaptionUnit[][] {
+/** Whether a translation segment boundary lies between the cue so far and the next unit. */
+function crossesSegment(boundaries: readonly number[], current: CaptionUnit[], unit: CaptionUnit) {
+  const left = Math.max(...(current.at(-1)?.words ?? []));
+  return crossesBoundary(boundaries, left, Math.min(...unit.words));
+}
+
+function groupUnits(units: readonly CaptionUnit[], boundaries: readonly number[]): CaptionUnit[][] {
   const groups: CaptionUnit[][] = [];
   for (const unit of units) {
     const current = groups.at(-1);
-    if (current === undefined || startsNewCue(current, unit)) groups.push([unit]);
+    const fresh = current === undefined || crossesSegment(boundaries, current, unit);
+    if (fresh || startsNewCue(current, unit)) groups.push([unit]);
     else current.push(unit);
   }
   return groups;
@@ -128,13 +134,16 @@ function toCue(draft: Draft): SubtitleCue {
  * Turns the timeline words into subtitle cues for SRT/VTT export. Same units, pauses and frame
  * snapping as the burned-in captions, but grouped by text only: at most 2 lines of 42
  * graphemes and 7 s per cue, a new cue at a pause or sentence end. Text is never upper-cased.
+ * With translation `boundaries` (`segmentBoundaries`), a cue never spans two segments, so the
+ * spoken file lines up with the translation file; without them the cues are as before.
  */
 export function buildSubtitleCues(
   words: readonly TimelineWord[],
   rate: FrameRate,
-  opts: { readonly durationMs: number },
+  opts: { readonly durationMs: number; readonly boundaries?: readonly number[] },
 ): SubtitleCue[] {
-  const groups = groupUnits(buildCaptionUnits(words).map(tidy));
+  const boundaries = opts.boundaries ?? [];
+  const groups = groupUnits(buildCaptionUnits(words, boundaries).map(tidy), boundaries);
   const merged = mergeDegenerate(draftsFrom(groups, rate));
   return withMinimumDuration(merged, opts.durationMs).map(toCue);
 }

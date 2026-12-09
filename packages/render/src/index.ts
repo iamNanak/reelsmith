@@ -53,7 +53,12 @@ export type {
 export { CAPTION_FONT_BOUND_EM, defaultCaptionBox } from './domain/caption-band.js';
 export { readLineMetrics, type LineMetrics } from './domain/sfnt-face.js';
 export type { StyleCaptionBand } from './application/style-caption-band.js';
-export { subtitlesFor, type SubtitlesRequest } from './application/subtitles-for.js';
+export {
+  subtitlesFor,
+  translationSubtitlesFor,
+  type SubtitlesRequest,
+  type TranslationSubtitles,
+} from './application/subtitles-for.js';
 export { formatSrt, formatVtt } from './domain/subtitle-format.js';
 export type { SubtitleCue } from './domain/subtitle-cues.js';
 export { drawsTranslation } from './domain/caption-segments.js';
