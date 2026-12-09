@@ -14,7 +14,7 @@ export interface SlotValidator {
 }
 
 /** One caption preset of a style (`captions.preset`); shaped after render's `CaptionPresetSummary`. */
-export interface CaptionPresetInfo {
+interface CaptionPresetInfo {
   readonly id: string;
   readonly label: string;
   readonly description?: string;

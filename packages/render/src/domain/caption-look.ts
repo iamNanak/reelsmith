@@ -61,7 +61,7 @@ export function keyProblem(json: JsonObject, keys: readonly string[], fail: Fail
   return undefined;
 }
 
-export function colorProblem(json: JsonObject, key: string, fail: Fail) {
+function colorProblem(json: JsonObject, key: string, fail: Fail) {
   const value = json[key];
   if (typeof value === 'string' && COLOR.test(value)) return undefined;
   return fail(key, 'must be a #RRGGBB or #RRGGBBAA colour');

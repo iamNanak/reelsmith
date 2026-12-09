@@ -8,7 +8,7 @@ import { popStrokePx, type SpacedPop } from './caption-pop.js';
  */
 
 /** The peak layout makes room for; undefined unless the look pops with spacing `full`. */
-export function spacedPop(look: CaptionLook): SpacedPop | undefined {
+function spacedPop(look: CaptionLook): SpacedPop | undefined {
   const { highlight } = look;
   if (highlight.kind !== 'pop' || highlight.spacing !== 'full') return undefined;
   return { peak: highlight.scale, strokePx: popStrokePx(look) };

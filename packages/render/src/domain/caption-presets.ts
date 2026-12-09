@@ -22,7 +22,7 @@ import {
 import type { CaptionDesign } from './caption-paint.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
-export interface CaptionPresetEntry {
+interface CaptionPresetEntry {
   readonly label: string;
   readonly description?: string;
   readonly design: CaptionDesign;
@@ -33,7 +33,7 @@ export interface CaptionPresetSet {
   readonly presets: ReadonlyMap<string, CaptionPresetEntry>;
 }
 
-export const IMPLICIT_PRESET_ID = 'default';
+const IMPLICIT_PRESET_ID = 'default';
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const OVERRIDES = [

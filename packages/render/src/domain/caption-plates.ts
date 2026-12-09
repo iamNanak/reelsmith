@@ -48,7 +48,7 @@ export interface MarkPad {
 }
 
 /** Highlights that draw a pill: `box` behind the spoken unit, `keyword` pill behind emphasis. */
-export function drawsPills(highlight: Highlight): boolean {
+function drawsPills(highlight: Highlight): boolean {
   return highlight.kind === 'box' || (highlight.kind === 'keyword' && highlight.style === 'pill');
 }
 
