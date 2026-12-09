@@ -62,6 +62,9 @@ stroke on a plate is noise).
   `scale` (1.05–1.20) at 35 % of the time, back to 1.0 at the end. `t` starts at the first frame that
   shows the word (`shownAtMs`, `caption-frame.ts`), so 24/29.97/30/60 fps get the same shape. Length is
   `min(ms, unit on-screen time)`; clipped at a page end. The popped word draws last.
+  `spacing` (preset default, plan tweak wins; decision 0011): `keep` (also when absent) caps the
+  growth so a quarter of the word gap stays clear; `full` gives every word room for the full peak in
+  layout, so lines wrap sooner.
 - **reveal**: units after the spoken one are not drawn; the spoken one is in `highlightColor`. Every
   unit keeps its final layout position from the page start (no reflow); plates are full size from the
   first unit.
@@ -142,7 +145,7 @@ The user may ask their agent for small changes on top of the preset; the agent w
 | `sizePx`    | ≥ the minimum text size (`minTextPx`, 77 on 1080×1920, scaled per canvas), ≤ 160, and must fit above `bottomY` |
 | `bottomY`   | inside the safe box with room for the lines                                                                    |
 | `uppercase` | boolean                                                                                                        |
-| `pop`       | `scale` 1.05–1.20, `ms` 120–300; only for `pop` presets                                                        |
+| `pop`       | `scale` 1.05–1.20, `ms` 120–300, `spacing` `"keep"` \| `"full"`; only for `pop` presets                        |
 
 - All limits live in one constants module in `packages/render` (domain), shared by the preset parser
   and tweak validation.

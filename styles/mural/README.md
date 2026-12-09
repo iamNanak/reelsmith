@@ -74,9 +74,9 @@ the bundled Noto fonts.
 
 Notes:
 
-- `karaoke-box` uses a darker red (`#B3122E`) than the design spec's example (`#D7263D`): the spec's
-  red is 3.8 : 1 on the yellow plate, below the 4.5 : 1 `style:check` rule. Every text colour on a
-  plate or pill here reaches at least 5.2 : 1.
+- `karaoke-box` uses a darker red (`#B3122E`) than the test fixture's `#D7263D`, which is 3.8 : 1
+  on the yellow plate, below the 4.5 : 1 `style:check` rule. Every text colour on a plate or pill
+  here reaches at least 5.2 : 1.
 - `word-pop` uses one word per page: a pop on full lines would be capped by the gaps between
   words, so it would barely show.
 - `keyword` needs emphasis words in the plan (`captions.emphasis`); without them nothing is
