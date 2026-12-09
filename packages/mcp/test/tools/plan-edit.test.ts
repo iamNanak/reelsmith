@@ -129,6 +129,39 @@ describe('plan_edit caption band', () => {
       const plan = harness.plan(clip, id, { captions, visuals: [visual] });
       await harness.call('plan_edit', { plan });
       expect(asked).toEqual([['billboard', '9:16', expect.objectContaining(captions)]]);
+      expect(asked[0]?.[2]?.bilingual).toBe(false);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('asks for the bilingual band when the plan draws a translation (B20)', async () => {
+    const asked: Parameters<VisualCatalog['captionBox']>[] = [];
+    const visuals = createVizVisualCatalog({
+      captionBox: (...args) => {
+        asked.push(args);
+        return Promise.resolve(undefined);
+      },
+    });
+    const harness = await startHarness({ overrides: { visuals } });
+    try {
+      const clip = await harness.clip('take1.mov', 'original bytes');
+      const analyzed = await harness.call('analyze', { clipPath: clip });
+      const id = String(analyzed.structured['analysisId']);
+      const segments = [{ startWord: 10, endWord: 12, text: 'primeros pedidos' }];
+      const visual = {
+        id: 'viz-1',
+        template: 'stat-counter',
+        anchor: { startWord: 10, endWord: 12 },
+        layout: 'lower-plate',
+        data: { value: 100, label: 'first orders' },
+      };
+      for (const show of [undefined, false]) {
+        const translation = { lang: 'es', segments, ...(show === undefined ? {} : { show }) };
+        const plan = harness.plan(clip, id, { captions: { translation }, visuals: [visual] });
+        await harness.call('plan_edit', { plan });
+      }
+      expect(asked.map((args) => args[2]?.bilingual)).toEqual([true, false]);
     } finally {
       await harness.close();
     }

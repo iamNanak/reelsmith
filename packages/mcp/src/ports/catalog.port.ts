@@ -118,6 +118,11 @@ export interface FrameBox {
   readonly height: number;
 }
 
+/** The plan's caption preset and tweaks, and whether it draws a translation. */
+export type CaptionBandChoice = Pick<Captions, 'preset' | 'tweaks'> & {
+  readonly bilingual?: boolean;
+};
+
 /** The frame one visual is checked on. */
 export interface VisualFrameCheck {
   readonly canvas: Canvas;
@@ -141,12 +146,13 @@ export interface VisualCatalog {
    * Where a style's captions can appear on a canvas: render's caption band (its tallest page,
    * from the style's captions.json and design canvas) for the plan's caption preset and tweaks
    * when given, else the style's default preset; undefined when the style is unreadable. An
-   * unknown preset gives the default band (plan checks report it), never an error.
+   * unknown preset gives the default band (plan checks report it), never an error. `bilingual`
+   * (the plan draws a translation) adds the style's translation block under the lines.
    */
   captionBox(
     styleId: string,
     canvas: Canvas,
-    captions?: Pick<Captions, 'preset' | 'tweaks'>,
+    captions?: CaptionBandChoice,
   ): Promise<FrameBox | undefined>;
   findMoments(words: readonly TranscriptWord[]): VisualMomentInfo[];
 }

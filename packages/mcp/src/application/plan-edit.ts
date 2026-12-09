@@ -140,10 +140,17 @@ async function engineIssues(
   return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues)];
 }
 
+/** Whether the plan draws a translation (render's rule): captions on, `show` not false. */
+function drawsTranslation(captions: EditPlan['captions']): boolean {
+  return (
+    captions.enabled && captions.translation !== undefined && captions.translation.show !== false
+  );
+}
+
 /**
  * The frame each canvas checks visuals on, with render's caption band (for the plan's caption
- * preset and tweaks) so visuals keep clear of the captions. No band when the plan has no
- * visuals or no captions.
+ * preset and tweaks, and its translation block when one is drawn) so visuals keep clear of the
+ * captions. No band when the plan has no visuals or no captions.
  */
 async function visualFrames(
   visuals: VisualCatalog,
@@ -152,7 +159,8 @@ async function visualFrames(
   const boxes = new Map<Canvas, FrameBox>();
   if ((plan.visuals ?? []).length > 0 && plan.captions.enabled) {
     for (const canvas of plan.canvases) {
-      const box = await visuals.captionBox(plan.style.id, canvas, plan.captions);
+      const choice = { ...plan.captions, bilingual: drawsTranslation(plan.captions) };
+      const box = await visuals.captionBox(plan.style.id, canvas, choice);
       if (box !== undefined) boxes.set(canvas, box);
     }
   }
