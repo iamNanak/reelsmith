@@ -80,6 +80,16 @@ gate rehearsal passes on an M5. What is left is people and assets:
 6. **Small engineering follow-ups:** none open. Dec 8: captions, cues and speaker boxes follow the
    reframe crop; `plan_edit` warns `VISUAL_CAPTIONS_MAY_MOVE` off 9:16. Possible next: a render
    warning when a visual is dropped beside moved captions.
+7. **Phase 3 early (lead decision, Dec 9).** Phase 3 is gated on Phase 2 (all 9 styles on Mac
+   and Windows), which waits on templates. Like Phase 2 before it, Phase 3 work that needs no
+   money and no styles may start early, each in its own session and branch: contributor guide
+   for adding styles; docs site; nightly CI smoke tests against each host agent; desktop timeline
+   app design (Electron vs Tauri first). Still blocked: installers with Apple notarization and
+   Windows code signing (paid accounts, owner's call) and the Phase 3 gate itself.
+8. **Next features (plans approved Dec 9, start after caption presets merge):** subtitle export
+   and bilingual captions (`~/reelsmith-paused/plans/bilingual-captions-and-srt-plan.md`), hook
+   card (`~/reelsmith-paused/plans/hook-card-plan.md`). Each plan's "Approved answers" section
+   settles its open questions.
 
 ## Phase 2 board
 
