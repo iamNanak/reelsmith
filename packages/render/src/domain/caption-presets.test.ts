@@ -135,6 +135,15 @@ describe('parseCaptionPresets', () => {
   it('line plates that would overlap the next line fail with a block hint', () => {
     const treatment = { ...karaokeBox.treatment, padY: 10 };
     expectInvalid(withPreset({ treatment }), 'presets.x.treatment.padY', 'shape: block');
+    expectInvalid(
+      withPreset({ treatment }),
+      'presets.x.treatment.padY',
+      'line plates would overlap each other',
+    );
+    // Mural's 88 px × 1.15: 101 − 88 leaves 13 px, so padY 6 is the largest allowed.
+    const allowed = { ...karaokeBox.treatment, padY: 6 };
+    expect(parseCaptionPresets(withPreset({ treatment: allowed }), ctx).ok).toBe(true);
+    expectInvalid(withPreset({ treatment: { ...allowed, padY: 7 } }), 'presets.x.treatment.padY');
   });
 
   it('plate room must fit above bottomY', () => {

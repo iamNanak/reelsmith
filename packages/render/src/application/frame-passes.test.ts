@@ -149,7 +149,8 @@ describe('createPasses with a camera and visuals', () => {
       highlightEndMs: 1,
     };
     const page = { lines: [[unit]], startMs: 0, endMs: 1000 };
-    const layout = { fontPx: 88, issues: [], lines: [{ width: 90, pieces: [] }] };
+    const metrics = { ascent: 88, capHeight: 62, descent: 18 };
+    const layout = { fontPx: 88, metrics, issues: [], lines: [{ width: 90, pieces: [] }] };
     const captions = { pages: [page], layouts: [layout] };
     passes(true, { visuals, captions }).draw.draw(await firstFrame(true), 0);
     passes(true, { visuals }).draw.draw(await firstFrame(true), 0);

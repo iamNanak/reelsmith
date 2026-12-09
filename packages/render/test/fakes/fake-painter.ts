@@ -74,7 +74,10 @@ function fakeCue(box: Rect | undefined) {
 export function createFakePainter(size: Size = NINE_SIXTEEN): LayerPainter & DisplayListPainter {
   return {
     paintDisplayList: (paint) => fakePaintDisplayList(paint, size),
-    measurer: { measure: (text, fontPx) => graphemeCount(text) * fontPx * 0.5 },
+    measurer: {
+      measure: (text, fontPx) => graphemeCount(text) * fontPx * 0.5,
+      fontMetrics: (fontPx) => ({ ascent: fontPx, capHeight: 0.7 * fontPx, descent: 0.2 * fontPx }),
+    },
     measureCueText: ({ text, sizePx }) => graphemeCount(text) * sizePx * 0.5,
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => HAN.test(g)))],
     loadCue(template) {

@@ -24,8 +24,22 @@ const nobody = unit('Nobody');
 const tells = unit('tells');
 const store = unit('store', true);
 
+/**
+ * Anton (Mural's caption font) as CanvasKit lays it out: ascent 1.1763 em, OS/2 cap height
+ * 1760/2048 em, descenders 0.125 em (see canvaskit-text.adapter.test.ts).
+ */
+const ANTON = { ascent: 1.17627, capHeight: 1760 / 2048, descent: 0.125 };
+function antonAt(fontPx: number) {
+  return {
+    ascent: ANTON.ascent * fontPx,
+    capHeight: ANTON.capHeight * fontPx,
+    descent: ANTON.descent * fontPx,
+  };
+}
+
 const layout: CaptionLayout = {
   fontPx: 100,
+  metrics: antonAt(100),
   issues: [],
   lines: [
     {
@@ -204,20 +218,45 @@ describe('caption treatments', () => {
       ],
     };
     const { plates } = captionPaintFor(mixed, tells, muralLook({ ...BOX, shape: 'line' }));
-    // Line height round(100 × 1.15) = 115; plates are padY 6 above and below it.
+    // Line tops 1250 and 1365 (line height 115); baselines 117.6 below them. A plate runs from
+    // padY above the cap height to padY below the descent: 1275.7–1386.1 and 1390.7–1501.1.
     expect(plates).toEqual([
-      { rect: { x: 140, y: 1244, width: 548, height: 127 }, radiusPx: 18, color: '#FFE14D' },
-      { rect: { x: 400, y: 1359, width: 328, height: 127 }, radiusPx: 18, color: '#FFE14D' },
+      { rect: { x: 140, y: 1276, width: 548, height: 110 }, radiusPx: 18, color: '#FFE14D' },
+      { rect: { x: 400, y: 1391, width: 328, height: 110 }, radiusPx: 18, color: '#FFE14D' },
     ]);
   });
 
   it('block plate covers every line', () => {
     const { plates, box } = captionPaintFor(layout, tells, muralLook({ ...BOX, shape: 'block' }));
     expect(plates).toEqual([
-      { rect: { x: 140, y: 1244, width: 548, height: 242 }, radiusPx: 18, color: '#FFE14D' },
+      // The first line's top (1276) to the last line's bottom (1501).
+      { rect: { x: 140, y: 1276, width: 548, height: 225 }, radiusPx: 18, color: '#FFE14D' },
     ]);
     const [plate] = plates;
     expect(plate && isInsideBox(plate.rect, box)).toBe(true);
+  });
+
+  it('line plates with the largest allowed padY do not overlap (Mural sizes)', () => {
+    const look = muralLook({ ...BOX, shape: 'line', padY: 6 });
+    const line = (unit: CaptionUnit) => ({
+      width: 400,
+      pieces: [{ unit, text: unit.text, x: 200, width: 400 }],
+    });
+    const mural: CaptionLayout = {
+      fontPx: 88,
+      metrics: antonAt(88),
+      issues: [],
+      lines: [line(nobody), line(store)],
+    };
+    const [first, second] = captionPaintFor(mural, undefined, look).plates;
+    if (first === undefined || second === undefined) throw new Error('expected two plates');
+    expect(first.rect.y + first.rect.height).toBeLessThanOrEqual(second.rect.y);
+  });
+
+  it('the paint box holds every plate', () => {
+    const deep = { ...layout, metrics: { ascent: 117.6, capHeight: 85.9, descent: 90 } };
+    const { plates, box } = captionPaintFor(deep, tells, muralLook({ ...BOX, shape: 'line' }));
+    expect(plates.every((plate) => isInsideBox(plate.rect, box))).toBe(true);
   });
 
   it('plate box is clamped to the frame on 16:9', () => {

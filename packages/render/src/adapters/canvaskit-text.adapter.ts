@@ -6,6 +6,7 @@ import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
 import type { CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
 import { captionShadows, drawPlates, hexColor } from './canvaskit-caption-draw.js';
+import { createCaptionMetrics } from './canvaskit-caption-metrics.js';
 import {
   beginLayer,
   readRegion,
@@ -137,7 +138,7 @@ function covers(typefaces: readonly Typeface[], grapheme: string): boolean {
   );
 }
 
-function createMeasurer(stage: CkStage, fonts: Fonts): TextMeasurer {
+function createMeasurer(stage: CkStage, fonts: Fonts): Pick<TextMeasurer, 'measure'> {
   const cache = new Map<string, number>();
   const chain = `${fonts.families.join(',')}@${String(fonts.weight ?? '')}`;
   return {
@@ -262,10 +263,15 @@ export function createCkText(
   const chain = captionChain(stage, { ...base, named }, fonts.caption);
   const { typefaces } = base;
   const cue = createCueMeasurer(stage);
+  const metrics = createCaptionMetrics(stage, {
+    bytes: fonts.caption?.bytes ?? fonts.bundled.find((font) => font.role === 'latin')?.bytes,
+    paragraph: (text, fontPx) =>
+      makeParagraph(stage, chain, { text, fontPx, color: '#FFFFFF', shadow: 'none' }),
+  });
   return {
     fonts: chain.provider,
     match: named.match,
-    measurer: createMeasurer(stage, chain),
+    measurer: { ...createMeasurer(stage, chain), fontMetrics: (fontPx) => metrics.at(fontPx) },
     measureCueText: (request) => cue.measure(request),
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
     paint(paint) {
@@ -281,6 +287,7 @@ export function createCkText(
       });
       chain.provider.delete();
       cue.dispose();
+      metrics.dispose();
     },
   };
 }

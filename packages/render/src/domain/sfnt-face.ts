@@ -94,3 +94,25 @@ export function readSfntFace(bytes: Uint8Array): SfntFace | undefined {
     return undefined;
   }
 }
+
+/** OS/2 version 2 and later carry sCapHeight, at byte 88. */
+const CAP_HEIGHT_AT = 88;
+
+/**
+ * The capital height (OS/2 sCapHeight) as a share of the em; undefined when the font has no
+ * such field (OS/2 before version 2, or 0) or the bytes are not a readable sfnt font.
+ */
+export function readCapHeight(bytes: Uint8Array): number | undefined {
+  try {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const tables = tableDirectory(view);
+    const os2 = tables.get('OS/2');
+    const head = tables.get('head');
+    if (os2 === undefined || head === undefined || view.getUint16(os2.offset) < 2) return undefined;
+    const capHeight = view.getInt16(os2.offset + CAP_HEIGHT_AT);
+    const unitsPerEm = view.getUint16(head.offset + 18);
+    return capHeight > 0 && unitsPerEm > 0 ? capHeight / unitsPerEm : undefined;
+  } catch {
+    return undefined;
+  }
+}

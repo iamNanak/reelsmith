@@ -105,12 +105,14 @@ function treatmentProblem(axes: Axes, json: JsonObject, check: Check): EngineErr
     return fail('treatment', 'is "outline" but the preset has no stroke with widthPx above 0');
   }
   if (treatment.kind !== 'box' || treatment.shape !== 'line') return undefined;
+  // A line plate spans cap height + descent + 2·padY, about sizePx + 2·padY for a caption font
+  // (Anton: 0.98 em), so it clears the next line's plate while 2·padY stays under the gap.
   const gap =
     Math.round((json.sizePx as number) * (json.lineHeight as number)) - (json.sizePx as number);
   if (treatment.padY * 2 < gap) return undefined;
   return fail(
     'treatment.padY',
-    `is too tall: line plates would overlap the next line (padY × 2 must stay under ${String(gap)})`,
+    `is too tall: line plates would overlap each other (padY × 2 must stay under ${String(gap)})`,
     'Use `shape: block` or a smaller padY.',
   );
 }

@@ -49,3 +49,21 @@ export function isInsideBox(rect: Rect, box: Rect): boolean {
     rect.y + rect.height <= box.y + box.height
   );
 }
+
+/** The smallest rectangle holding every one of `rects` (at least one). */
+export function unionRect(rects: readonly Rect[]): Rect {
+  const x = Math.min(...rects.map((rect) => rect.x));
+  const y = Math.min(...rects.map((rect) => rect.y));
+  const right = Math.max(...rects.map((rect) => rect.x + rect.width));
+  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height));
+  return { x, y, width: right - x, height: bottom - y };
+}
+
+/** `rect` cut to a frame of `frame`'s size at the origin. */
+export function clampRect(rect: Rect, frame: Size): Rect {
+  const x = Math.max(0, rect.x);
+  const y = Math.max(0, rect.y);
+  const right = Math.min(frame.width, rect.x + rect.width);
+  const bottom = Math.min(frame.height, rect.y + rect.height);
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+}

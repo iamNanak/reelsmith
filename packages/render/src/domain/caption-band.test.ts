@@ -13,7 +13,12 @@ const defaults = { designSize: nineSixteen, design: DEFAULT_CAPTION_DESIGN };
 
 function pageOf(lines: number, fontPx: number): CaptionLayout {
   const line = { width: 100, pieces: [] };
-  return { fontPx, issues: [], lines: Array.from({ length: lines }, () => line) };
+  return {
+    fontPx,
+    metrics: { ascent: 0, capHeight: 0, descent: 0 },
+    issues: [],
+    lines: Array.from({ length: lines }, () => line),
+  };
 }
 
 function contains(outer: Rect, inner: Rect): boolean {

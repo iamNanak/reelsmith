@@ -4,10 +4,11 @@ import {
   type LineRule,
   type Treatment,
 } from './caption-axes.js';
+import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
-import type { Rect, Size } from './geometry.js';
+import { clampRect, unionRect, type Rect, type Size } from './geometry.js';
 
 /**
  * Turns a laid-out caption page into exact text positions and colours, so the painter only
@@ -189,46 +190,56 @@ interface LineBox {
   readonly width: number;
 }
 
-/** Plates around lines of a fixed height (`lineHeightPx`), never measured from the glyphs. */
-function platesFor(lines: readonly LineBox[], lineHeightPx: number, box: BoxTreatment): Plate[] {
+/**
+ * A plate's top and bottom around one line, from the caption font's metrics (never the line's
+ * glyphs): padY above the capitals and padY below the descenders.
+ */
+function plateRows(line: LineBox, metrics: CaptionFontMetrics, padY: number) {
+  const baseline = line.y + metrics.ascent;
+  return {
+    top: Math.round(baseline - metrics.capHeight - padY),
+    bottom: Math.round(baseline + metrics.descent + padY),
+  };
+}
+
+interface PlateInput {
+  readonly lines: readonly LineBox[];
+  readonly metrics: CaptionFontMetrics;
+  readonly box: BoxTreatment;
+}
+
+/** One plate per line, or one around every line (as wide as the widest) for `block`. */
+function platesFor({ lines, metrics, box }: PlateInput): Plate[] {
   const { padX, padY, radiusPx, color } = box;
-  const plate = (x: number, y: number, size: { width: number; height: number }): Plate => ({
-    rect: {
-      x: x - padX,
-      y: y - padY,
-      width: size.width + 2 * padX,
-      height: size.height + 2 * padY,
-    },
+  const plate = (x: number, width: number, rows: { top: number; bottom: number }): Plate => ({
+    rect: { x: x - padX, y: rows.top, width: width + 2 * padX, height: rows.bottom - rows.top },
     radiusPx,
     color,
   });
   if (box.shape === 'line') {
-    return lines.map((line) => plate(line.x, line.y, { width: line.width, height: lineHeightPx }));
+    return lines.map((line) => plate(line.x, line.width, plateRows(line, metrics, padY)));
   }
   const [first] = lines;
-  if (first === undefined) return [];
+  const last = lines.at(-1);
+  if (first === undefined || last === undefined) return [];
   const width = Math.max(...lines.map((line) => line.width));
   const left = Math.min(...lines.map((line) => line.x));
-  return [plate(left, first.y, { width, height: lines.length * lineHeightPx })];
-}
-
-/** `rect` cut to the frame, so the painter never reads outside it. */
-function clampToFrame(rect: Rect, frame: Size): Rect {
-  const x = Math.max(0, rect.x);
-  const y = Math.max(0, rect.y);
-  const right = Math.min(frame.width, rect.x + rect.width);
-  const bottom = Math.min(frame.height, rect.y + rect.height);
-  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
-}
-
-function paintBox(look: CaptionLook, top: number, height: number): Rect {
-  const box = {
-    x: look.safeBox.x - look.padPx,
-    y: top - look.padPx,
-    width: look.safeBox.width + 2 * look.padPx,
-    height: height + 2 * look.padPx,
+  const rows = {
+    top: plateRows(first, metrics, padY).top,
+    bottom: plateRows(last, metrics, padY).bottom,
   };
-  return clampToFrame(box, look.frame);
+  return [plate(left, width, rows)];
+}
+
+/** The text band plus padPx all round, grown to hold every plate, then cut to the frame. */
+function paintBox(look: CaptionLook, text: { top: number; height: number }, plates: Plate[]) {
+  const band = {
+    x: look.safeBox.x - look.padPx,
+    y: text.top - look.padPx,
+    width: look.safeBox.width + 2 * look.padPx,
+    height: text.height + 2 * look.padPx,
+  };
+  return clampRect(unionRect([band, ...plates.map((plate) => plate.rect)]), look.frame);
 }
 
 /** `highlight` is compared by identity with the units the layout was built from. */
@@ -253,8 +264,9 @@ export function captionPaintFor(
     const [first] = runs[index] ?? [];
     return first === undefined ? [] : [{ x: first.x, y: first.y, width: Math.round(line.width) }];
   });
-  const plates = treatment.kind === 'box' ? platesFor(lines, lineHeightPx, treatment) : [];
-  const box = paintBox(look, top, layout.lines.length * lineHeightPx);
+  const { metrics } = layout;
+  const plates = treatment.kind === 'box' ? platesFor({ lines, metrics, box: treatment }) : [];
+  const box = paintBox(look, { top, height: layout.lines.length * lineHeightPx }, plates);
   const paint = {
     box,
     fontPx: layout.fontPx,

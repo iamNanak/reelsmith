@@ -7,7 +7,12 @@ import { frameLayout } from './frame-layout.js';
 
 function pageOf(lines: number, fontPx: number): CaptionLayout {
   const line = { width: 100, pieces: [] };
-  return { fontPx, issues: [], lines: Array.from({ length: lines }, () => line) };
+  return {
+    fontPx,
+    metrics: { ascent: 0, capHeight: 0, descent: 0 },
+    issues: [],
+    lines: Array.from({ length: lines }, () => line),
+  };
 }
 
 const nineSixteen = canvasSize('9:16');

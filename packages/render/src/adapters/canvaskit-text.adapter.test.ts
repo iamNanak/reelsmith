@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CaptionPaint } from '../domain/caption-paint.js';
 import type { BundledFont, FontRole } from '../ports/font-provider.port.js';
@@ -72,6 +73,32 @@ describe('canvaskit caption text with a style caption font', { timeout: 30_000 }
     const { box } = region;
     const at = ((1270 - box.y) * box.width + (560 - box.x)) * 4;
     expect([...region.data.slice(at, at + 4)]).toEqual([0xff, 0xe1, 0x4d, 255]);
+    // Across the glyphs' middle row the white text shows: the plate is under it, not over it.
+    const row = 1290 - box.y;
+    const blues = Array.from(
+      { length: 360 },
+      (_, i) => region.data[(row * box.width + i + 20) * 4 + 2],
+    );
+    expect(Math.max(...blues.map((blue) => blue ?? 0))).toBeGreaterThan(240);
+  });
+
+  it('reads the caption font metrics once per size (Anton at 88 px)', async () => {
+    const anton = new URL(
+      '../../test/fixtures/static-style/presets-fixture/fonts/Anton-Regular.ttf',
+      import.meta.url,
+    );
+    const bytes = new Uint8Array(readFileSync(anton));
+    const text = await createCanvasKitPainter({
+      fonts: await bundled(),
+      size: { width: 1080, height: 1920 },
+      captionFont: { family: 'Anton', weight: 400, bytes },
+    });
+    const metrics = text.measurer.fontMetrics(88);
+    // Baseline as CanvasKit lays the line out; OS/2 cap height 1760/2048 em; descenders 11 px.
+    expect(metrics.ascent).toBeCloseTo(103.51, 1);
+    expect(metrics.capHeight).toBeCloseTo((1760 / 2048) * 88, 3);
+    expect(metrics.descent).toBeCloseTo(11, 0);
+    expect(text.measurer.fontMetrics(88)).toEqual(metrics);
   });
 
   it('draws a stroke under the fill', async () => {

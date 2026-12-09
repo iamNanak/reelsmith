@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readSfntFace } from '../src/domain/sfnt-face.js';
+import { readCapHeight, readSfntFace } from '../src/domain/sfnt-face.js';
 
 const font = (path: string) =>
   new Uint8Array(readFileSync(new URL(`../assets/fonts/${path}`, import.meta.url)));
@@ -30,5 +30,20 @@ describe('readSfntFace', () => {
   it('returns undefined for bytes that are not a font', () => {
     expect(readSfntFace(new TextEncoder().encode('not a font at all'))).toBeUndefined();
     expect(readSfntFace(new Uint8Array(0))).toBeUndefined();
+  });
+});
+
+describe('readCapHeight', () => {
+  it('reads OS/2 sCapHeight as a share of the em', () => {
+    expect(readCapHeight(font('NotoSans-Bold.ttf'))).toBeCloseTo(714 / 1000, 6);
+    const anton = new URL(
+      '../test/fixtures/static-style/presets-fixture/fonts/Anton-Regular.ttf',
+      import.meta.url,
+    );
+    expect(readCapHeight(new Uint8Array(readFileSync(anton)))).toBeCloseTo(1760 / 2048, 6);
+  });
+
+  it('returns undefined for bytes that are not a font', () => {
+    expect(readCapHeight(new TextEncoder().encode('not a font at all'))).toBeUndefined();
   });
 });

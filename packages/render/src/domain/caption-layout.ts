@@ -1,5 +1,5 @@
 import type { PlanIssue } from '@reelsmith/schema';
-import type { TextMeasurer } from '../ports/text-measurer.port.js';
+import type { CaptionFontMetrics, TextMeasurer } from '../ports/text-measurer.port.js';
 import type { CaptionPage, LineFits } from './caption-pages.js';
 import type { CaptionUnit } from './caption-units.js';
 import { graphemes } from './scripts.js';
@@ -41,6 +41,8 @@ interface PlacedLine {
 
 export interface CaptionLayout {
   readonly fontPx: number;
+  /** The caption font's metrics at `fontPx`, for plates that hug the text. */
+  readonly metrics: CaptionFontMetrics;
   readonly lines: readonly PlacedLine[];
   readonly issues: readonly PlanIssue[];
 }
@@ -171,6 +173,7 @@ export function layoutCaptionPage(
   const split = rewrapped.flatMap((result) => result.split);
   return {
     fontPx: sizing.fontPx,
+    metrics: measurer.fontMetrics(sizing.fontPx),
     lines: fitted.map((line) => place(line, sizing, options.maxWidth)),
     issues: split.length === 0 ? [] : [splitWarning(split)],
   };

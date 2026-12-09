@@ -26,6 +26,8 @@ export function captionBandFor(size: Size, style: CaptionBandStyle): Rect {
   const line = { width: 0, pieces: [] };
   const tallest: CaptionLayout = {
     fontPx: look.fontPx,
+    // Its lines have no text, so no plate is drawn and the metrics are never read.
+    metrics: { ascent: 0, capHeight: 0, descent: 0 },
     issues: [],
     lines: Array.from({ length: maxLinesOf(look.lines) }, () => line),
   };

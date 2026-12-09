@@ -8,6 +8,7 @@ import { graphemeCount } from './scripts.js';
 /** Fake: every grapheme (space included) is 0.5 × font size wide. */
 const halfEm: TextMeasurer = {
   measure: (text, fontPx) => graphemeCount(text) * fontPx * 0.5,
+  fontMetrics: (fontPx) => ({ ascent: fontPx, capHeight: 0.7 * fontPx, descent: 0.2 * fontPx }),
 };
 
 const OPTIONS: CaptionLayoutOptions = { maxWidth: 820, fontPx: 96, minFontPx: 77 };

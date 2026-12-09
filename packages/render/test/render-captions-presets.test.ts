@@ -7,7 +7,16 @@ import { canvasSize, type EditPlan } from '@reelsmith/schema';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createCanvasKitPainter } from '../src/adapters/canvaskit-painter.adapter.js';
 import { createNapiSurface } from '../src/adapters/napi-surface.adapter.js';
-import type { CaptionPaint } from '../src/domain/caption-paint.js';
+import { createFsFontProvider } from '../src/adapters/fs-font-provider.adapter.js';
+import { layoutCaptionPage } from '../src/domain/caption-layout.js';
+import {
+  captionLookFor,
+  captionPaintFor,
+  captionTextArea,
+  type CaptionPaint,
+} from '../src/domain/caption-paint.js';
+import { parseCaptionPresets } from '../src/domain/caption-presets.js';
+import { frameLayout } from '../src/domain/frame-layout.js';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
 import { fakeHarness, fixtureAnalysis, fixturePlan, job, STYLES_DIR } from './render-harness.js';
 
@@ -80,8 +89,64 @@ describe('caption treatments (real engine)', { timeout: 60_000 }, () => {
     expect(Math.abs((probe[0] ?? 0) - r)).toBeLessThanOrEqual(2);
     expect(Math.abs((probe[1] ?? 0) - g)).toBeLessThanOrEqual(2);
     expect(Math.abs((probe[2] ?? 0) - b)).toBeLessThanOrEqual(2);
+    // Across the plate's middle row the text colours show: plates are drawn before the text.
+    const row = plate.rect.y + plate.rect.height / 2;
+    const xs = Array.from({ length: plate.rect.width }, (_, i) => plate.rect.x + i);
+    const textColoured = xs.filter((x) => isColour(pixel(frame, x, row), [0x11, 0x11, 0x11]));
+    expect(textColoured.length).toBeGreaterThan(0);
+  });
+
+  it('keeps mixed-case descenders above the bottom of a box line plate', async () => {
+    const { region, plate } = await paintedPlate('Typing gaps');
+    const { box, data } = region;
+    // The whole painted region, not just the plate: a descender may hang below it.
+    let lowest = -1;
+    for (let y = box.y; y < box.y + box.height; y += 1) {
+      for (let x = plate.rect.x; x < plate.rect.x + plate.rect.width; x += 1) {
+        const at = ((y - box.y) * box.width + (x - box.x)) * 4;
+        const rgb = [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
+        if (data[at + 3] === 255 && isColour(rgb, [0x11, 0x11, 0x11], 40)) lowest = y;
+      }
+    }
+    expect(lowest).toBeGreaterThan(plate.rect.y);
+    expect(lowest).toBeLessThan(plate.rect.y + plate.rect.height);
   });
 });
+
+function isColour(rgb: readonly number[], want: readonly number[], tolerance = 2): boolean {
+  return want.every((value, i) => Math.abs((rgb[i] ?? -999) - value) <= tolerance);
+}
+
+/** `text` painted on its own with the fixture's box-line preset (mixed case), and its plate. */
+async function paintedPlate(text: string) {
+  const dir = join(STYLES_DIR, 'presets-fixture');
+  const json = JSON.parse(await readFile(join(dir, 'captions.json'), 'utf8')) as unknown;
+  const ctx = { styleId: 'presets-fixture', fontFiles: ['Anton-Regular.ttf'], designSize: SIZE };
+  const set = parseCaptionPresets(json, ctx);
+  const design = set.ok ? set.value.presets.get('box-line')?.design : undefined;
+  if (design === undefined) throw new Error('expected the box-line preset');
+  const look = captionLookFor(frameLayout(SIZE, SIZE), { ...design, uppercase: false });
+  const bytes = new Uint8Array(await readFile(join(dir, 'fonts', 'Anton-Regular.ttf')));
+  const fonts = await createFsFontProvider({ stylesDir: STYLES_DIR }).bundled();
+  if (!fonts.ok) throw new Error(fonts.error.message);
+  const painter = await createCanvasKitPainter({
+    fonts: fonts.value,
+    size: SIZE,
+    captionFont: { family: 'Anton', weight: 400, bytes },
+  });
+  const unit = { words: [0], text, emphasis: false, startMs: 0, endMs: 1, highlightEndMs: 1 };
+  const options = { ...look, maxWidth: captionTextArea(look).width };
+  const layout = layoutCaptionPage(
+    { lines: [[unit]], startMs: 0, endMs: 1 },
+    painter.measurer,
+    options,
+  );
+  const paint = captionPaintFor(layout, undefined, look);
+  const region = painter.paintCaption(paint);
+  const [plate] = paint.plates;
+  if (region === undefined || plate === undefined) throw new Error('nothing painted');
+  return { region, plate };
+}
 
 /** One preset per treatment kind, in a copy of the presets fixture. */
 const KINDS: Record<string, Record<string, unknown>> = {
