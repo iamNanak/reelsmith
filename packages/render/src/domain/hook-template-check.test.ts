@@ -65,6 +65,14 @@ function problem(template: unknown, options: Partial<HookPreset> = {}) {
 }
 
 describe('checkHookTemplate', () => {
+  it('reports a palette that leaves out a color: layer of the template as HOOKS_INVALID', () => {
+    const palettes = { white: { plate: '#FFFFFF', text: '#111111' }, lime: { plate: '#C6FF00' } };
+    const error = problem(hookLottie(), { palettes });
+    expect(error?.code).toBe('HOOKS_INVALID');
+    expect(error?.message).toContain('hooks.json presets.pills.palettes.lime');
+    expect(error?.message).toContain('color:text');
+  });
+
   it('accepts a template with lines, markers and palette colours', () => {
     expect(problem(hookLottie())).toBeUndefined();
   });

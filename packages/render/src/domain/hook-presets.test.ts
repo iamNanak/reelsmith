@@ -99,6 +99,12 @@ describe('parseHookPresets: a valid file', () => {
     });
   });
 
+  it('leaves description out when the preset does not set it', () => {
+    const preset = pills();
+    delete preset.description;
+    expect('description' in (parsed(file(preset)).presets.pills ?? {})).toBe(false);
+  });
+
   it('leaves firstFrame out when the preset does not set it', () => {
     expect('firstFrame' in (parsed(file()).presets.pills ?? {})).toBe(false);
   });

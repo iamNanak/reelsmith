@@ -12,7 +12,6 @@
       "minMs": 1500,
       "maxMs": 5000,
       "captionsDuringHook": "hide",
-      "firstFrame": "settled",
       "positions": { "upper": 520, "middle": 860, "top": 330 },
       "defaultPalette": "white",
       "palettes": {

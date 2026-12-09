@@ -166,7 +166,6 @@ describe('fs style source: hooks.json', () => {
       maxLines: 3,
       lineStepPx: 132,
       captionsDuringHook: 'hide',
-      firstFrame: 'settled',
       defaultPalette: 'white',
     });
     const pills = JSON.parse(await readFile(join(PRESETS, 'hooks/pills.json'), 'utf8')) as unknown;

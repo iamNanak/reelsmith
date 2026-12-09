@@ -43,10 +43,26 @@ function missingLayer(
   return colour === undefined ? undefined : `color:${colour}`;
 }
 
+/** HOOKS_INVALID when a palette leaves out one of the template's `color:` layers. */
+function uncoveredColour(colors: readonly string[], check: HookTemplateCheck) {
+  for (const [name, palette] of Object.entries(check.preset.palettes)) {
+    const left = colors.find((colour) => !Object.hasOwn(palette, colour));
+    if (left === undefined) continue;
+    const path = `presets.${check.presetId}.palettes.${name}`;
+    return engineError(
+      'HOOKS_INVALID',
+      `Style "${check.styleId}": hooks.json ${path} has no colour for color:${left}, which ${check.preset.file} uses.`,
+      'Every palette maps every color:<name> layer of its preset (docs/styles/slot-contract.md, "Hook card").',
+    );
+  }
+  return undefined;
+}
+
 /**
  * Checks a hook preset's Lottie: a usable template, text layers `slot:line-1..maxLines`,
- * `hook.in/hold/out` markers in order, and a `color:` layer for every palette key.
- * TEMPLATE_INVALID or TEMPLATE_SLOT_MISSING, with the file and preset named; undefined when fine.
+ * `hook.in/hold/out` markers in order, a `color:` layer for every palette key, and a colour in
+ * every palette for every `color:` layer. TEMPLATE_INVALID, TEMPLATE_SLOT_MISSING or
+ * HOOKS_INVALID, with the file and preset named; undefined when fine.
  */
 export function checkHookTemplate(
   template: unknown,
@@ -57,5 +73,6 @@ export function checkHookTemplate(
   const layer = missingLayer(slots.value, check.preset);
   if (layer !== undefined) return slotMissing(layer, check);
   const markers = readCueMarkers(template, HOOK_MARKER_GROUP);
-  return markers.ok ? undefined : withFile(markers.error, check);
+  if (!markers.ok) return withFile(markers.error, check);
+  return uncoveredColour(slots.value.colors, check);
 }

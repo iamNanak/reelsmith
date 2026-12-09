@@ -18,7 +18,8 @@ type CaptionsDuringHook = 'hide' | 'show';
 
 export interface HookPreset {
   readonly label: string;
-  readonly description: string;
+  /** One line for agents: when to pick this preset. */
+  readonly description?: string;
   /** The preset's Lottie, relative to the style folder: `hooks/<name>.json`. */
   readonly file: string;
   readonly maxLines: number;
@@ -134,8 +135,8 @@ function parseTiming(json: JsonObject, fail: Fail): Result<Timing, EngineError> 
   });
 }
 
-type Texts = Pick<HookPreset, 'label' | 'description' | 'file' | 'captionsDuringHook'> &
-  Partial<Pick<HookPreset, 'firstFrame'>>;
+type Texts = Pick<HookPreset, 'label' | 'file' | 'captionsDuringHook'> &
+  Partial<Pick<HookPreset, 'description' | 'firstFrame'>>;
 
 type Choices = Pick<HookPreset, 'captionsDuringHook'> & Partial<Pick<HookPreset, 'firstFrame'>>;
 
@@ -155,13 +156,17 @@ function parseTexts(json: JsonObject, fail: Fail): Result<Texts, EngineError> {
   if (typeof label !== 'string' || label === '') {
     return err(fail('label', 'must be a non-empty string'));
   }
-  if (typeof description !== 'string') return err(fail('description', 'must be a string'));
+  if (description !== undefined && typeof description !== 'string') {
+    return err(fail('description', 'must be a string'));
+  }
   if (typeof file !== 'string' || !FILE.test(file)) {
     const hint = 'For example "hooks/pills.json".';
     return err(fail('file', 'must be a .json file directly inside hooks/', hint));
   }
   const choices = parseChoices(json, fail);
-  return choices.ok ? ok({ label, description, file, ...choices.value }) : choices;
+  if (!choices.ok) return choices;
+  const about = description === undefined ? {} : { description };
+  return ok({ label, ...about, file, ...choices.value });
 }
 
 function parsePreset(
