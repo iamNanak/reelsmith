@@ -121,24 +121,25 @@ Described for designers in `docs/styles/slot-contract.md` ("Hook card").
 Checked in `createValidateStyleSlots`, so `plan_edit` and `render` agree, plus render-only
 warnings.
 
-| Code                                                                         | Severity      | When                                                                                             |
-| ---------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------ |
-| `SLOT_INVALID` (existing)                                                    | error         | `hook` has the wrong shape, or the style has no `hook` slot                                      |
-| `HOOK_PRESET_UNKNOWN`                                                        | error         | unknown preset (did-you-mean + list); after a style swap it falls back instead (warning)         |
-| `HOOK_PALETTE_UNKNOWN`                                                       | error         | unknown palette; `"captions"` on a preset that cannot take it                                    |
-| `HOOK_POSITION_UNKNOWN`                                                      | error         | unknown position name                                                                            |
-| `HOOK_TEXT_TOO_LONG`                                                         | error         | over `maxChars`, or more forced lines than `maxLines`                                            |
-| `HOOK_TEXT_UNSUPPORTED`                                                      | error         | any emoji (v1), or characters missing from every font for the hook                               |
-| `HOOK_RTL_UNSUPPORTED`                                                       | error         | right-to-left text (Arabic, Hebrew)                                                              |
-| `SLOT_ANCHOR_UNKNOWN_WORD` (reuse)                                           | error         | `untilWord` does not exist                                                                       |
-| `HOOK_END_WORD_CUT`                                                          | error         | `untilWord` is inside a cut                                                                      |
-| `HOOK_TOO_LONG`, `HOOK_TOO_SHORT`                                            | warning       | end clamped to `maxMs` / `minMs`                                                                 |
-| `HOOK_LONGER_THAN_REEL`                                                      | warning       | the reel is shorter than the hook                                                                |
-| `HOOK_TEXT_OVERFLOW`                                                         | warning       | still too wide at the floor (an error in `plan_edit` once it can measure fonts)                  |
-| `HOOK_CAPTION_COLLISION`, `HOOK_COVERS_FACE`                                 | warning       | no position clears the captions; a named position covers the face                                |
-| `HOOK_OVERLAPS_SPLIT`, `HOOK_OVERLAPS_VISUAL`, `HOOK_OVERLAPS_CUE`           | warning       | a split screen, visual or featured cue falls in the hook time (split and cue are moved after it) |
-| `CUE_PLACEMENT_NO_FACE` (reuse)                                              | warning       | `auto` without a face track                                                                      |
-| `HOOKS_INVALID`, `TEMPLATE_INVALID`, `TEMPLATE_SLOT_MISSING`, `FONT_MISSING` | error (style) | designer file mistakes, reported at `style.id`                                                   |
+| Code                                                                         | Severity      | When                                                                                                                                              |
+| ---------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SLOT_INVALID` (existing)                                                    | error         | `hook` has the wrong shape, or the style has no `hook` slot                                                                                       |
+| `HOOK_PRESET_UNKNOWN`                                                        | error         | unknown preset (did-you-mean + list); after a style swap it falls back instead (warning)                                                          |
+| `HOOK_PRESET_FALLBACK`                                                       | warning       | after a style swap, an unknown preset, palette or position falls back to the new style's default (preset, then its `defaultPalette`, then `auto`) |
+| `HOOK_PALETTE_UNKNOWN`                                                       | error         | unknown palette; `"captions"` on a preset that cannot take it                                                                                     |
+| `HOOK_POSITION_UNKNOWN`                                                      | error         | unknown position name                                                                                                                             |
+| `HOOK_TEXT_TOO_LONG`                                                         | error         | over `maxChars`, or more forced lines than `maxLines`                                                                                             |
+| `HOOK_TEXT_UNSUPPORTED`                                                      | error         | any emoji (v1), or characters missing from every font for the hook                                                                                |
+| `HOOK_RTL_UNSUPPORTED`                                                       | error         | right-to-left text (Arabic, Hebrew)                                                                                                               |
+| `SLOT_ANCHOR_UNKNOWN_WORD` (reuse)                                           | error         | `untilWord` does not exist                                                                                                                        |
+| `HOOK_END_WORD_CUT`                                                          | error         | `untilWord` is inside a cut                                                                                                                       |
+| `HOOK_TOO_LONG`, `HOOK_TOO_SHORT`                                            | warning       | end clamped to `maxMs` / `minMs`                                                                                                                  |
+| `HOOK_LONGER_THAN_REEL`                                                      | warning       | the reel is shorter than the hook                                                                                                                 |
+| `HOOK_TEXT_OVERFLOW`                                                         | warning       | still too wide at the floor (an error in `plan_edit` once it can measure fonts)                                                                   |
+| `HOOK_CAPTION_COLLISION`, `HOOK_COVERS_FACE`                                 | warning       | no position clears the captions; a named position covers the face                                                                                 |
+| `HOOK_OVERLAPS_SPLIT`, `HOOK_OVERLAPS_VISUAL`, `HOOK_OVERLAPS_CUE`           | warning       | a split screen, visual or featured cue falls in the hook time (split and cue are moved after it)                                                  |
+| `CUE_PLACEMENT_NO_FACE` (reuse)                                              | warning       | `auto` without a face track                                                                                                                       |
+| `HOOKS_INVALID`, `TEMPLATE_INVALID`, `TEMPLATE_SLOT_MISSING`, `FONT_MISSING` | error (style) | designer file mistakes, reported at `style.id`                                                                                                    |
 
 ## Alternatives considered
 
