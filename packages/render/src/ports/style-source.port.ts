@@ -1,5 +1,5 @@
 import type { EngineError, Result } from '@reelsmith/schema';
-import type { CaptionDesign } from '../domain/caption-paint.js';
+import type { CaptionPresetSet } from '../domain/caption-presets.js';
 
 /** The parsed files of one style folder (styles/<id>/). */
 export interface StyleFiles {
@@ -9,10 +9,11 @@ export interface StyleFiles {
   /** slots.schema.json: what the agent may fill (JSON Schema 2020-12). */
   readonly slotSchema: unknown;
   /**
-   * captions.json, checked, in design pixels; absent when the style has none (the default
-   * design is used). Each canvas scales it like the rest of the style.
+   * captions.json, checked, in design pixels, as a set of caption presets (one implicit
+   * "default" when the file names none); absent when the style has none (the default design
+   * is used). Each canvas scales a design like the rest of the style.
    */
-  readonly captions?: CaptionDesign;
+  readonly captions?: CaptionPresetSet;
   /** GUIDE.md: how an agent should plan this style (Markdown); absent when there is none. */
   readonly guide?: string;
 }

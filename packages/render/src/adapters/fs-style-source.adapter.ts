@@ -1,8 +1,7 @@
 import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canvasSize, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { parseCaptionLook } from '../domain/caption-look.js';
-import type { CaptionDesign } from '../domain/caption-paint.js';
+import { parseCaptionPresets, type CaptionPresetSet } from '../domain/caption-presets.js';
 import { designSizeOf } from '../domain/frame-layout.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 
@@ -24,7 +23,7 @@ async function readJson(
 async function readCaptions(
   dir: string,
   style: { id: string; template: unknown },
-): Promise<Result<CaptionDesign | undefined, EngineError>> {
+): Promise<Result<CaptionPresetSet | undefined, EngineError>> {
   const { id } = style;
   const path = join(dir, 'captions.json');
   const present = await access(path).then(
@@ -39,7 +38,7 @@ async function readCaptions(
   const fontFiles = await readdir(join(dir, 'fonts')).catch(() => []);
   // Checked on the style's design canvas, the same one prepareRender lays the style out on.
   const designSize = designSizeOf(style.template, canvasSize('9:16'));
-  return parseCaptionLook(json.value, { styleId: id, fontFiles, designSize });
+  return parseCaptionPresets(json.value, { styleId: id, fontFiles, designSize });
 }
 
 /** GUIDE.md, the style's planning guide for agents, when the style has one. */

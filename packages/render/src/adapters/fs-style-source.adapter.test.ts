@@ -38,7 +38,7 @@ describe('fs style source: captions.json', () => {
 
   it('reads a valid captions.json into the look', async () => {
     const style = await read(await stylesWith(WITH_CAPTIONS));
-    expect(style.ok && style.value.captions).toMatchObject({
+    expect(style.ok && style.value.captions?.presets.get('default')?.design).toMatchObject({
       fontFamily: 'NotoSans-Bold',
       fontPx: 96,
       uppercase: true,

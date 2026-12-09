@@ -1,3 +1,4 @@
+import { resolveCaptionDesign } from './resolve-caption-design.js';
 import {
   engineError,
   err,
@@ -106,7 +107,7 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   if (!style.ok) return style;
   const prepared = prepareRender(req.plan, req.analysis, style.value);
   if (!prepared.ok) return prepared;
-  const captionDesign = style.value.captions ?? deps.captionDesign;
+  const captionDesign = resolveCaptionDesign(style.value.captions, deps.captionDesign, {});
   return ok({ ...prepared.value, captionDesign, fitRules: fitRules(style.value.slotSchema) });
 }
 

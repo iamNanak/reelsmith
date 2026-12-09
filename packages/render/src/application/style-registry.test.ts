@@ -1,6 +1,8 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
+import { implicitPresetSet } from '../domain/caption-presets.js';
+import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
 import { createStyleRegistry } from './style-registry.js';
 
 function memory(name: string, styles: Record<string, unknown>): StyleSource {
@@ -64,5 +66,31 @@ describe('style registry', () => {
       ['zzz', 'TEMPLATE_INVALID'],
     ]);
     expect(catalog[2]?.slots).toBeNull();
+  });
+
+  it('lists the implicit default preset for a style without captions.json', async () => {
+    const [style] = await createStyleRegistry([builtIn]).summaries();
+    expect(style?.captionPresets).toEqual([{ id: 'default', label: 'Default', isDefault: true }]);
+  });
+
+  it('lists every preset of a style that has a set, marking the default', async () => {
+    const design = DEFAULT_CAPTION_DESIGN;
+    const captions = {
+      defaultId: 'a',
+      presets: new Map([
+        ['a', { label: 'A', design }],
+        ['b', { label: 'B', description: 'Bold', design }],
+      ]),
+    };
+    const source: StyleSource = {
+      listStyleIds: () => Promise.resolve(['mural']),
+      readStyle: (id) => Promise.resolve(ok({ id, template: {}, slotSchema: {}, captions })),
+    };
+    const [style] = await createStyleRegistry([source]).summaries();
+    expect(style?.captionPresets).toEqual([
+      { id: 'a', label: 'A', isDefault: true },
+      { id: 'b', label: 'B', description: 'Bold', isDefault: false },
+    ]);
+    expect(implicitPresetSet(design).defaultId).toBe('default');
   });
 });

@@ -2,6 +2,7 @@ import { canvasSize, engineError, err, ok } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { captionBandFor } from '../domain/caption-band.js';
 import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
+import { implicitPresetSet } from '../domain/caption-presets.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 import { createStyleCaptionBand } from './style-caption-band.js';
 
@@ -9,7 +10,7 @@ const designed: StyleFiles = {
   id: 'big',
   template: { w: 720, h: 1280 },
   slotSchema: {},
-  captions: { ...DEFAULT_CAPTION_DESIGN, fontPx: 120, bottomInsetPx: 200 },
+  captions: implicitPresetSet({ ...DEFAULT_CAPTION_DESIGN, fontPx: 120, bottomInsetPx: 200 }),
 };
 const plain: StyleFiles = { id: 'plain', template: {}, slotSchema: {} };
 
@@ -26,7 +27,7 @@ const band = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN }
 describe('createStyleCaptionBand', () => {
   it("lays out the style's captions.json on its design canvas", async () => {
     const size = canvasSize('16:9');
-    const design = designed.captions ?? DEFAULT_CAPTION_DESIGN;
+    const design = { ...DEFAULT_CAPTION_DESIGN, fontPx: 120, bottomInsetPx: 200 };
     const expected = captionBandFor(size, { designSize: { width: 720, height: 1280 }, design });
     expect(await band('big', '16:9')).toEqual(expected);
   });

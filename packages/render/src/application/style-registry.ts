@@ -1,4 +1,6 @@
 import { closestKey, engineError, err, type EngineError, type Result } from '@reelsmith/schema';
+import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
+import { implicitPresetSet, type CaptionPresetSet } from '../domain/caption-presets.js';
 import { isObject, stringField } from '../domain/lottie-json.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 
@@ -8,6 +10,13 @@ import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
  * the sources in order. Adding a style is adding a folder; nothing here or in the render core
  * changes. When two sources have the same id, the first source wins.
  */
+export interface CaptionPresetSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  readonly isDefault: boolean;
+}
+
 export interface StyleSummary {
   readonly id: string;
   readonly title: string;
@@ -15,6 +24,8 @@ export interface StyleSummary {
   readonly slots: unknown;
   /** The style's planning guide for agents (GUIDE.md, Markdown), when it has one. */
   readonly guide?: string;
+  /** The caption presets the agent may pick; one implicit "default" when the style has none. */
+  readonly captionPresets: readonly CaptionPresetSummary[];
   /** Why the style cannot render (TEMPLATE_INVALID, CAPTIONS_INVALID, FONT_MISSING, ...). */
   readonly problem?: EngineError;
 }
@@ -48,10 +59,22 @@ function unknownStyle(id: string, known: readonly string[]): EngineError {
   );
 }
 
+function presetSummaries(set: CaptionPresetSet): CaptionPresetSummary[] {
+  return [...set.presets].map(([id, entry]) => ({
+    id,
+    label: entry.label,
+    ...(entry.description === undefined ? {} : { description: entry.description }),
+    isDefault: id === set.defaultId,
+  }));
+}
+
 function summary(style: StyleFiles): StyleSummary {
   const schema = style.slotSchema;
   const title = isObject(schema) ? stringField(schema, 'title') : undefined;
-  const base = { id: style.id, title: title ?? style.id, slots: schema };
+  const captionPresets = presetSummaries(
+    style.captions ?? implicitPresetSet(DEFAULT_CAPTION_DESIGN),
+  );
+  const base = { id: style.id, title: title ?? style.id, slots: schema, captionPresets };
   return style.guide === undefined ? base : { ...base, guide: style.guide };
 }
 
@@ -79,7 +102,9 @@ export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegis
       for (const id of await listStyleIds()) {
         const style = await readStyle(id);
         result.push(
-          style.ok ? summary(style.value) : { id, title: id, slots: null, problem: style.error },
+          style.ok
+            ? summary(style.value)
+            : { id, title: id, slots: null, captionPresets: [], problem: style.error },
         );
       }
       return result;
