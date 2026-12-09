@@ -4,7 +4,7 @@ import {
   type LineRule,
   type Treatment,
 } from './caption-axes.js';
-import { pageUnits, pillsFor } from './caption-highlight.js';
+import { pageUnits, pillsFor, revealedCount, type PageMarks } from './caption-highlight.js';
 import { markedRows, markPad, platesFor, type PageLines, type Plate } from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { popMargin, poppedRows, type PopLimits } from './caption-pop.js';
@@ -229,6 +229,15 @@ export function captionPaintFor(
 export interface CaptionMoment {
   readonly unit: CaptionUnit | undefined;
   readonly popScale: number;
+  /** The frame's time, in output ms: a reveal look draws the units started by then. */
+  readonly atMs?: number;
+}
+
+/** The page's marks on one frame; `shown` only on a reveal look. */
+function pageMarks(layout: CaptionLayout, look: CaptionLook, moment: CaptionMoment): PageMarks {
+  const marks = { spoken: moment.unit, order: pageUnits(layout.lines) };
+  const shown = revealedCount(look.highlight, marks, moment.atMs);
+  return shown === undefined ? marks : { ...marks, shown };
 }
 
 /** A caption page on one frame; the box never depends on the moment. */
@@ -239,7 +248,7 @@ export function captionPaintAt(
 ): CaptionPaint {
   const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
   const top = look.bottomY - layout.lines.length * lineHeightPx;
-  const marks = { spoken: moment.unit, order: pageUnits(layout.lines) };
+  const marks = pageMarks(layout, look, moment);
   const limits = popLimits(look);
   const pop = limits === undefined ? undefined : { scale: moment.popScale, limits };
   const left = captionTextArea(look).x;

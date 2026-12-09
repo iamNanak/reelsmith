@@ -24,6 +24,8 @@ export interface PageMarks {
   readonly spoken: CaptionUnit | undefined;
   /** Each unit once (a word split across lines is one unit), as `page.lines.flat()` has them. */
   readonly order: readonly CaptionUnit[];
+  /** Reveal only: how many of `order` are drawn (the rest keep their place, undrawn). */
+  readonly shown?: number;
 }
 
 /** The page's units once each, in reading order, from its laid-out pieces (by identity). */
@@ -31,6 +33,30 @@ export function pageUnits(
   lines: readonly { readonly pieces: readonly { readonly unit: CaptionUnit }[] }[],
 ): CaptionUnit[] {
   return [...new Set(lines.flatMap((line) => line.pieces.map((piece) => piece.unit)))];
+}
+
+/**
+ * Reveal: how many of the page's units are drawn at `atMs`, in reading order: every unit that
+ * has started (so a gap between words keeps the words already said, and a page's first frame
+ * shows its first unit), and never fewer than up to the spoken one. Without a time, up to the
+ * spoken one (all of them between words). Undefined for other highlights: all drawn.
+ */
+export function revealedCount(
+  highlight: Highlight,
+  marks: PageMarks,
+  atMs: number | undefined,
+): number | undefined {
+  if (highlight.kind !== 'reveal') return undefined;
+  const { order, spoken } = marks;
+  const upTo = spoken === undefined ? 0 : order.indexOf(spoken) + 1;
+  if (atMs === undefined) return spoken === undefined ? order.length : upTo;
+  const unsaid = order.findIndex((unit) => unit.startMs > atMs);
+  return Math.max(upTo, unsaid === -1 ? order.length : unsaid);
+}
+
+/** False only for a reveal unit not yet said. */
+export function isShown(unit: CaptionUnit, marks: PageMarks): boolean {
+  return marks.shown === undefined || marks.order.indexOf(unit) < marks.shown;
 }
 
 /** Karaoke: said units in `color`, unsaid ones in `upcomingColor`; past the last, all said. */
@@ -88,7 +114,7 @@ export function pillsFor(input: PillInput, look: HighlightLook): Plate[] {
   const pad = markPad(look);
   if (pad === undefined) return [];
   return input.runs
-    .filter((run) => pills.units.includes(run.unit))
+    .filter((run) => pills.units.includes(run.unit) && isShown(run.unit, input.marks))
     .map((run) => ({
       rect: padRect(run, plateRows(run.line, input.metrics, pad.padY), pad.padX),
       radiusPx: pad.radiusPx,

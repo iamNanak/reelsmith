@@ -154,4 +154,14 @@ describe('caption run layers', () => {
       ['tells', false, 'none'],
     ]);
   });
+
+  it("skips hidden runs (a reveal look's unsaid units) in every layer", () => {
+    const stroke = { color: '#000000', widthPx: 4 };
+    const runs = [RUN, { ...RUN, text: 'tells', hidden: true as const }];
+    const layers = runLayers({ ...PAINT, runs, stroke });
+    expect(layers.map((layer) => [layer.run.text, layer.run.stroke !== undefined])).toEqual([
+      ['Nobody', true],
+      ['Nobody', false],
+    ]);
+  });
 });

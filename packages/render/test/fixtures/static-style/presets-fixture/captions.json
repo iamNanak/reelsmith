@@ -52,6 +52,14 @@
       "sizePx": 120,
       "treatment": { "kind": "strong" },
       "highlight": { "kind": "pop", "scale": 1.15, "ms": 180 }
+    },
+    "reveal": {
+      "label": "Reveal",
+      "lines": { "max": 2, "chars": 18 },
+      "color": "#FFFFFF",
+      "highlightColor": "#FFE14D",
+      "sizePx": 88,
+      "highlight": { "kind": "reveal" }
     }
   }
 }

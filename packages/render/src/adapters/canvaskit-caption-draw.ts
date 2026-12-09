@@ -65,8 +65,10 @@ export function runLayers(paint: CaptionPaint): RunLayer[] {
       return { run, shadow: lowest ? paint.shadow : 'none' };
     });
   };
-  const still = paint.runs.filter((run) => run.pop === undefined);
-  const popped = paint.runs.filter((run) => run.pop !== undefined);
+  // A reveal look's unsaid units are laid out in place but not drawn (their plates still are).
+  const drawn = paint.runs.filter((run) => run.hidden !== true);
+  const still = drawn.filter((run) => run.pop === undefined);
+  const popped = drawn.filter((run) => run.pop !== undefined);
   return [...layers(still), ...layers(popped)];
 }
 

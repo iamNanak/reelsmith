@@ -1,4 +1,4 @@
-import { unitColor, type HighlightLook, type PageMarks } from './caption-highlight.js';
+import { isShown, unitColor, type HighlightLook, type PageMarks } from './caption-highlight.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { LineBox } from './caption-plates.js';
 import { cappedScale, runPeak, runPop, type PopLimits, type RunPop } from './caption-pop.js';
@@ -17,6 +17,8 @@ export interface TextRun {
   readonly color: string;
   /** Only on a pop look's spoken runs: drawn last, scaled about the pivot. */
   readonly pop?: RunPop;
+  /** Only on a reveal look's units not yet said: laid out in place, but not drawn. */
+  readonly hidden?: true;
 }
 
 export interface PageRows {
@@ -48,18 +50,20 @@ function pieceScale(pieces: readonly Piece[], at: number, pop: NonNullable<PageR
 
 /**
  * Every piece as a text run at its top-left corner, in its highlight colour; line by line. On
- * a pop look the spoken unit's runs carry their scale (1 included, so they always draw last).
+ * a pop look the spoken unit's runs carry their scale (1 included, so they always draw last);
+ * on a reveal look the units not yet said are marked hidden.
  */
 export function placeRuns(layout: CaptionLayout, rows: PageRows, look: HighlightLook): TextRun[][] {
   const { left, marks, pop } = rows;
   return layout.lines.map((line, index) =>
     line.pieces.map((piece, at) => {
-      const run = {
+      const placed = {
         text: piece.text,
         x: Math.round(left + piece.x),
         y: rows.top + index * rows.lineHeightPx,
         color: unitColor(piece.unit, marks, look),
       };
+      const run = isShown(piece.unit, marks) ? placed : { ...placed, hidden: true as const };
       if (pop === undefined || piece.unit !== marks.spoken) return run;
       const scale = pieceScale(line.pieces, at, pop);
       return { ...run, pop: runPop({ ...run, width: piece.width }, layout.metrics, scale) };

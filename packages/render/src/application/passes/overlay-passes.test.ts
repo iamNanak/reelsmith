@@ -116,4 +116,47 @@ describe('CaptionPass', () => {
   it('paints a colour page once', () => {
     expect(paintsOverOneSecond({ kind: 'colour' })).toBe(1);
   });
+
+  it('reveal draws the words said by each frame, repainting once per word', () => {
+    const rate = { num: 30, den: 1 };
+    const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), {
+      ...DEFAULT_CAPTION_DESIGN,
+      highlight: { kind: 'reveal' },
+    });
+    const first = { ...word, text: 'NOBODY', endMs: 300, highlightEndMs: 300 };
+    const second = { ...word, startMs: 500, endMs: 1000, highlightEndMs: 1000 };
+    const two: CaptionLayout = {
+      ...layout,
+      lines: [
+        {
+          width: 300,
+          pieces: [
+            { unit: first, text: 'NOBODY', x: 0, width: 140 },
+            { unit: second, text: 'TELLS', x: 160, width: 140 },
+          ],
+        },
+      ],
+    };
+    const painter = createFakePainter(NINE_SIXTEEN);
+    const hidden: boolean[][] = [];
+    const recording = {
+      ...painter,
+      paintCaption: (paint: Parameters<typeof painter.paintCaption>[0]) => {
+        hidden.push(paint.runs.map((run) => run.hidden === true));
+        return painter.paintCaption(paint);
+      },
+    };
+    const pages = [{ lines: [[first, second]], startMs: 0, endMs: 1000 }];
+    const input = { surface: createFakeSurface(NINE_SIXTEEN), painter: recording, look, rate };
+    const pass = new CaptionPass({ ...input, pages, layouts: [two] });
+    for (let index = 0; index < 30; index += 1) {
+      pass.render(FRAME, { ...ctx(frameStartMs(rate, index)), index });
+    }
+    // The first word lit, the gap (first word still shown, none lit), then the second word.
+    expect(hidden).toEqual([
+      [false, true],
+      [false, true],
+      [false, false],
+    ]);
+  });
 });
