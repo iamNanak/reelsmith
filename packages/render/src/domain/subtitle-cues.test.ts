@@ -133,13 +133,24 @@ describe('buildSubtitleCues splitting', () => {
     expect(cues.map((c) => c.lines)).toEqual([['see'], [url], ['now']]);
   });
 
-  it('S11: counts Devanagari conjuncts and emoji as one grapheme each', () => {
-    const hindi = 'क्षत्रिय '.repeat(4).trim().split(' '); // 4 words, 6 graphemes... < 42 together
-    const emoji = Array.from({ length: 20 }, () => '👋🏽'); // 20 + 19 spaces = 39 graphemes, 59 code units
-    const cues = buildSubtitleCues(run([...hindi]), FPS24, OPTS);
-    expect(cues[0]?.lines).toHaveLength(1);
-    const emojiCues = buildSubtitleCues(run([emoji.join(' ')]), FPS24, OPTS);
-    expect(emojiCues[0]?.lines).toHaveLength(1);
+  it('S11: counts emoji as one grapheme each (19 graphemes, 49 UTF-16 units: one line)', () => {
+    const cues = buildSubtitleCues(run(Array.from({ length: 10 }, () => '👋🏽')), FPS24, OPTS);
+    expect(cues).toHaveLength(1);
+    expect(cueAt(cues, 0).lines).toHaveLength(1);
+  });
+
+  it('S11: counts Devanagari conjuncts as one grapheme (31 graphemes, 71 UTF-16 units: one line)', () => {
+    const cues = buildSubtitleCues(run(Array.from({ length: 8 }, () => 'क्षत्रिय')), FPS24, OPTS);
+    expect(cues).toHaveLength(1);
+    expect(cueAt(cues, 0).lines).toHaveLength(1);
+  });
+
+  it('S11: a Devanagari cue over 42 graphemes (55) takes two lines, each within 42', () => {
+    const cues = buildSubtitleCues(run(Array.from({ length: 14 }, () => 'क्षत्रिय')), FPS24, OPTS);
+    expect(cues).toHaveLength(1);
+    const lines = cueAt(cues, 0).lines;
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(graphemeCount(line)).toBeLessThanOrEqual(42);
   });
 });
 
@@ -156,6 +167,17 @@ describe('buildSubtitleCues timing', () => {
     const cues = buildSubtitleCues(words, FPS24, OPTS);
     expect(cueAt(cues, 0).endMs).toBeLessThanOrEqual(cueAt(cues, 1).startMs);
     expect(cueAt(cues, 0).endMs).toBeGreaterThan(cueAt(cues, 0).startMs);
+  });
+
+  it('never shows a cue longer than 7 000 ms, even when the highlight stretches into a short gap', () => {
+    const words = [
+      word(0, 'long', 0, 300),
+      word(1, 'talk', 350, 6_990),
+      word(2, 'next', 7_300, 7_600),
+    ];
+    const cues = buildSubtitleCues(words, FPS24, OPTS);
+    expect(cues).toHaveLength(2);
+    expect(cueAt(cues, 0).endMs - cueAt(cues, 0).startMs).toBeLessThanOrEqual(7_000);
   });
 
   it('S14: the last cue ends by the reel end', () => {
@@ -181,7 +203,7 @@ describe('buildSubtitleCues timing', () => {
 
 describe('S13: degenerate cues merge', () => {
   // Two units that start inside the same 24 fps frame (crafted overlap; real units are >= 120 ms).
-  it('merges a first cue whose snapped end equals its start into the next cue', () => {
+  it('merges a first cue that snaps onto the same frame as the next cue', () => {
     const words = [word(0, 'Hi.', 100, 400), word(1, 'there', 110, 410)];
     const cues = buildSubtitleCues(words, FPS24, OPTS);
     expect(cues).toHaveLength(1);

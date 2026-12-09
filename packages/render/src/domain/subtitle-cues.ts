@@ -90,8 +90,8 @@ function joinDrafts(head: Draft, tail: Draft): Draft {
 
 /**
  * A cue that would show for zero frames (end <= start) or start on the same frame as the cue
- * before it is merged into its neighbour: never a zero-length or out-of-order cue. A first cue
- * like that merges into the one after it. Real units are >= 120 ms so this is a safety net.
+ * before it is merged into its neighbour: never a zero-length or out-of-order cue. A first cue that
+ * snaps onto the next cue's frame is merged by the same check. Real units are >= 120 ms so this is a safety net.
  */
 function mergeDegenerate(drafts: readonly Draft[]): Draft[] {
   const merged: Draft[] = [];
@@ -101,19 +101,15 @@ function mergeDegenerate(drafts: readonly Draft[]): Draft[] {
     if (previous !== undefined && bad) merged[merged.length - 1] = joinDrafts(previous, draft);
     else merged.push(draft);
   }
-  const [first, second] = merged;
-  if (first !== undefined && second !== undefined && first.endMs <= first.startMs) {
-    return [joinDrafts(first, second), ...merged.slice(2)];
-  }
   return merged;
 }
 
-/** Grow a short cue into the silence after it, never into the next cue or past the reel end. */
+/** Grow a short cue into the silence after it, never into the next cue, past the reel end or past 7 s. */
 function withMinimumDuration(drafts: readonly Draft[], durationMs: number): Draft[] {
   return drafts.map((draft, index) => {
     const limit = Math.min(drafts[index + 1]?.startMs ?? durationMs, durationMs);
-    const endMs = Math.min(Math.max(draft.endMs, draft.startMs + MIN_CUE_MS), limit);
-    return { ...draft, endMs: Math.max(endMs, Math.min(draft.endMs, limit)) };
+    const grown = Math.max(draft.endMs, draft.startMs + MIN_CUE_MS);
+    return { ...draft, endMs: Math.min(grown, limit, draft.startMs + MAX_CUE_MS) };
   });
 }
 
