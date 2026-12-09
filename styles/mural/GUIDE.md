@@ -162,9 +162,10 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   preset with `look`.
 
 - **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
-  the spoken words. It is static, mixed case (never upper-cased) and drawn in the bundled Noto
-  Sans Bold: 62 px, line height 1.2, 12 px under the main caption, up to 2 lines, white. It is an
-  engineering stand-in until the motion designer's look replaces it. `karaoke-box` differs: its
+  the spoken words. It is static, mixed case (never upper-cased) and drawn in Anton, the caption
+  font (Devanagari and emoji fall back to the bundled Noto fonts): 62 px, line height 1.2, 12 px
+  under the main caption, up to 2 lines, white. It is an engineering stand-in until the motion
+  designer's look replaces it. `karaoke-box` differs: its
   second line is dark `#111111` (14 px gap) so it reads on the yellow plate. Keep each segment
   short (about one caption page, never over 120 characters). After rendering, `look` at one frame
   of a two-line translation and check that it does not crowd the main caption or the bottom

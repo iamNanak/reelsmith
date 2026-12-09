@@ -75,8 +75,9 @@ the bundled Noto fonts.
 
 Second line (`translation` block, a stand-in like the presets): every preset draws it. Base block
 (`classic`, `word-pop`, `reveal`, `keyword`): 62 px, line height 1.2, 12 px gap, up to 2 lines,
-white, not upper-cased, bundled Noto Sans Bold. `karaoke-box` has its own block: dark `#111111`
-on the yellow plate (gap 14 px, at least 2 × the plate's `padY` 6).
+white, mixed case (not upper-cased), drawn in Anton (the caption font; Devanagari and emoji fall
+back to the bundled Noto fonts). `karaoke-box` has its own block: dark `#111111` on the yellow
+plate (gap 14 px, at least 2 × the plate's `padY` 6).
 
 Notes:
 

@@ -388,15 +388,15 @@ base look or in a preset:
 "translation": { "sizePx": 62, "lineHeight": 1.2, "gapPx": 12, "maxLines": 2, "color": "#FFFFFF", "uppercase": false }
 ```
 
-| Field        | Rule                                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sizePx`     | Required. At least 60 on the 1920 design height (a floor so it stays readable on a phone).                                                                    |
-| `lineHeight` | Required. 0.8 to 2.5, a share of `sizePx`.                                                                                                                    |
-| `gapPx`      | Required. 0 to 240 px between the main caption and the second line. Design rule (not checked by the engine): with a `line` plate keep it at least `2 × padY`. |
-| `color`      | Required. `#RRGGBB` or `#RRGGBBAA`.                                                                                                                           |
-| `maxLines`   | Optional, 1 to 3 (whole number). Default 2.                                                                                                                   |
-| `uppercase`  | Optional, default `false`: a translation is never upper-cased unless the style asks.                                                                          |
-| `font`       | Optional. `fonts/<file>` in the style folder; without it the bundled Noto Sans Bold chain draws it (Devanagari, emoji too).                                   |
+| Field        | Rule                                                                                                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sizePx`     | Required. At least 60 on the 1920 design height (a floor so it stays readable on a phone), at most 160.                                                                                  |
+| `lineHeight` | Required. 0.8 to 2.5, a share of `sizePx`.                                                                                                                                               |
+| `gapPx`      | Required. 0 to 240 px between the main caption and the second line. Design rule (not checked by the engine): with a `line` plate keep it at least `2 × padY`.                            |
+| `color`      | Required. `#RRGGBB` or `#RRGGBBAA`.                                                                                                                                                      |
+| `maxLines`   | Optional, 1 to 3 (whole number). Default 2.                                                                                                                                              |
+| `uppercase`  | Optional, default `false`: a translation is never upper-cased unless the style asks.                                                                                                     |
+| `font`       | Optional. `fonts/<file>` in the style folder, then the bundled fallbacks. Without it the caption font chain draws it (the style's caption font, then Noto Sans Bold, Devanagari, emoji). |
 
 - **A preset block replaces the base block whole**, as `treatment` and `highlight` do: it is not
   merged field by field. A preset with no block uses the base block.
@@ -404,8 +404,13 @@ base look or in a preset:
   the plan draws a translation (`show` is not `false`), `plan_edit` and `render` fail with
   `CAPTION_TRANSLATION_UNSUPPORTED`. `show: false` keeps the text for a subtitle file only.
 - Unknown keys and out-of-range values are `CAPTIONS_INVALID`, naming the field.
+- **It must fit when the style loads.** A base look or preset with a block fails
+  `CAPTIONS_INVALID` at `bottomY` when its caption lines (with any plate or pop headroom) plus
+  the translation block under them (gap and `maxLines` rows) do not fit in the safe box ending at
+  `bottomY`, even for plans that never draw a translation.
 - **Contrast:** `pnpm style:check` also checks the translation colour (base block or preset's)
-  against a plate or pill behind the text, at 4.5 : 1, like the other text colours.
+  against the plate of a box treatment, at 4.5 : 1, like the other text colours. A translation is
+  never drawn on a pill, so it is not paired with one.
 
 **User tweaks.** The user may ask their agent for small changes on top of a preset, written to the
 plan's `captions.tweaks` only when asked: `lines`, `sizePx` (from the canvas minimum, 77 on
