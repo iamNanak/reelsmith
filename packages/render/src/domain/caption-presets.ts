@@ -115,7 +115,7 @@ function treatmentProblem(axes: Axes, json: JsonObject, check: Check): EngineErr
   );
 }
 
-function roomFor(axes: Axes, json: JsonObject): NonNullable<Check['room']> {
+export function roomFor(axes: Axes, json: JsonObject): NonNullable<Check['room']> {
   const lines = maxLinesOf(axes.lines);
   const plate = axes.treatment.kind === 'box' ? axes.treatment.padY : 0;
   const { highlight } = axes;

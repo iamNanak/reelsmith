@@ -108,11 +108,19 @@ function sizeProblem(json: JsonObject, check: Check): EngineError | undefined {
   return bottomProblem(bottomY, Math.round(sizePx * lineHeight), check);
 }
 
+/** The bottomY values that keep the caption (its lines plus plate/pop headroom) inside the safe box. */
+export function bottomRange(
+  designSize: Size,
+  room: NonNullable<Check['room']>,
+  lineHeightPx: number,
+): { readonly top: number; readonly bottom: number } {
+  const box = safeBox(designSize);
+  return { top: box.y + roomAbove(room, lineHeightPx), bottom: box.y + box.height };
+}
+
 function bottomProblem(bottomY: unknown, lineHeightPx: number, check: Check) {
-  const box = safeBox(check.designSize);
   const room = check.room ?? { lines: BASE_LINES, extraTopPx: 0 };
-  const top = box.y + roomAbove(room, lineHeightPx);
-  const bottom = box.y + box.height;
+  const { top, bottom } = bottomRange(check.designSize, room, lineHeightPx);
   if (!isNumber(bottomY) || bottomY < top || bottomY > bottom) {
     const range = `${String(top)} to ${String(bottom)}`;
     const what = room.lines === 1 ? 'one caption line' : 'two caption lines';
