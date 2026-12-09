@@ -79,4 +79,27 @@ describe('applyCaptionTweaks', () => {
   it('applies uppercase', () => {
     expect(applyCaptionTweaks(base, { uppercase: false }, ctx).design.uppercase).toBe(false);
   });
+
+  it('names the allowed bottomY range in a room failure', () => {
+    const tight = { ...base, bottomInsetPx: 1236 };
+    const out = applyCaptionTweaks(tight, { sizePx: 160 }, ctx);
+    expect(out.issues[0]?.message).toMatch(/bottomY must be \d+ to 1536/);
+    expect(out.issues[0]?.hint).toMatch(/combination/);
+  });
+
+  it('reverts a pop scale that makes the caption overflow', () => {
+    const edge = { ...popDesign, bottomInsetPx: 1536 - 208 };
+    expect(applyCaptionTweaks(edge, undefined, ctx).issues).toEqual([]);
+    const out = applyCaptionTweaks(edge, { pop: { scale: 1.2 } }, ctx);
+    expect(out.design.highlight).toEqual({ kind: 'pop', scale: 1.1, ms: 200 });
+    expect(out.issues).toMatchObject([
+      { code: 'CAPTION_TWEAK_INVALID', path: 'captions.tweaks.pop' },
+    ]);
+  });
+
+  it('reports captions.tweaks when nothing is left to revert and it still does not fit', () => {
+    const bad = { ...base, bottomInsetPx: 1400 };
+    const out = applyCaptionTweaks(bad, { uppercase: true }, ctx);
+    expect(out.issues).toMatchObject([{ code: 'CAPTION_TWEAK_INVALID', path: 'captions.tweaks' }]);
+  });
 });

@@ -20,12 +20,12 @@ export interface TweakResult {
   readonly issues: readonly PlanIssue[];
 }
 
-type Field = 'lines' | 'sizePx' | 'bottomY';
+type Field = 'lines' | 'sizePx' | 'bottomY' | 'pop';
 
 const invalid = (field: string, message: string, hint?: string): PlanIssue => ({
   severity: 'error',
   code: 'CAPTION_TWEAK_INVALID',
-  path: `captions.tweaks.${field}`,
+  path: field === '' ? 'captions.tweaks' : `captions.tweaks.${field}`,
   message,
   ...(hint === undefined ? {} : { hint }),
 });
@@ -69,30 +69,52 @@ interface Step {
   readonly issue?: PlanIssue;
 }
 
-function fits(design: CaptionDesign, ctx: TweakContext): boolean {
+interface Fit {
+  readonly ok: boolean;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+function fitOf(design: CaptionDesign, ctx: TweakContext): Fit {
   const lineHeightPx = Math.round(design.fontPx * design.lineHeight);
   const room = roomFor(design, { sizePx: design.fontPx, lineHeight: design.lineHeight });
   const { top, bottom } = bottomRange(ctx.designSize, room, lineHeightPx);
   const box = safeBox(ctx.designSize);
   const bottomY = box.y + box.height - design.bottomInsetPx;
-  return bottomY >= top && bottomY <= bottom;
+  return { ok: bottomY >= top && bottomY <= bottom, top, bottom };
 }
 
 /** Puts one size-affecting field back to the preset's value. */
 function revert(design: CaptionDesign, original: CaptionDesign, field: Field): CaptionDesign {
   if (field === 'sizePx') return { ...design, fontPx: original.fontPx };
   if (field === 'bottomY') return { ...design, bottomInsetPx: original.bottomInsetPx };
+  if (field === 'pop') return { ...design, highlight: original.highlight };
   return { ...design, lines: original.lines };
 }
 
-function roomIssue(field: Field, design: CaptionDesign): PlanIssue {
-  const lines = maxLinesOf(design.lines);
-  const what = lines === 1 ? 'one caption line' : 'two caption lines';
-  const message = `${field} does not fit: ${what} at this size and position would leave the safe box`;
-  return invalid(field, message, 'Lower sizePx, move bottomY up, or use fewer lines.');
+const ROOM_HINT =
+  'The combination of tweaks (sizePx, bottomY, lines, pop) does not fit: lower sizePx, move bottomY up, use fewer lines or a smaller pop scale.';
+
+function roomMessage(what: string, design: CaptionDesign, fit: Fit): string {
+  const lines = maxLinesOf(design.lines) === 1 ? 'one caption line' : 'two caption lines';
+  const range = `${String(fit.top)} to ${String(fit.bottom)}`;
+  return `${what} does not fit: ${lines} (with any plate or pop) must sit inside the safe box, so bottomY must be ${range}`;
 }
 
-/** After all size-affecting tweaks are in, undo them in turn (size, position, lines) until the caption fits. */
+function roomIssue(field: Field, design: CaptionDesign, fit: Fit): PlanIssue {
+  return invalid(field, roomMessage(`${field} tweak`, design, fit), ROOM_HINT);
+}
+
+function presentFields(tweaks: CaptionTweaks, design: CaptionDesign): Field[] {
+  const fields: Field[] = [];
+  if (tweaks.sizePx !== undefined) fields.push('sizePx');
+  if (tweaks.bottomY !== undefined) fields.push('bottomY');
+  if (tweaks.lines !== undefined) fields.push('lines');
+  if (tweaks.pop?.scale !== undefined && design.highlight.kind === 'pop') fields.push('pop');
+  return fields;
+}
+
+/** After all size-affecting tweaks are in, undo them in turn (size, position, lines, pop) until the caption fits. */
 function enforceRoom(
   designs: { readonly applied: CaptionDesign; readonly original: CaptionDesign },
   tweaks: CaptionTweaks,
@@ -101,13 +123,16 @@ function enforceRoom(
   const { original } = designs;
   let design = designs.applied;
   const issues: PlanIssue[] = [];
-  const present: Field[] = (['sizePx', 'bottomY', 'lines'] as const).filter(
-    (f) => tweaks[f] !== undefined,
-  );
-  for (const field of present) {
-    if (fits(design, ctx)) break;
-    issues.push(roomIssue(field, design));
+  for (const field of presentFields(tweaks, design)) {
+    const fit = fitOf(design, ctx);
+    if (fit.ok) break;
+    issues.push(roomIssue(field, design, fit));
     design = revert(design, original, field);
+  }
+  const last = fitOf(design, ctx);
+  if (!last.ok) {
+    const message = roomMessage('The caption', design, last);
+    issues.push(invalid('', message, ROOM_HINT));
   }
   return { design, issues };
 }
