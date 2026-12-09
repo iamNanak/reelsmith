@@ -1,5 +1,6 @@
 import { canvasSize, type Captions, type PlanIssue } from '@reelsmith/schema';
 import type { CaptionDesign } from '../domain/caption-paint.js';
+import { drawsTranslation } from '../domain/caption-segments.js';
 import { translationLengthHints, translationSummary } from '../domain/caption-translation-hint.js';
 import { designSizeOf } from '../domain/frame-layout.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
@@ -14,8 +15,7 @@ const FILE_ONLY = 'set captions.translation.show to false to keep it for the sub
 
 /** Captions are off but a translation would be drawn: nothing shows on the video. */
 export function hiddenTranslation(captions: Captions): PlanIssue[] {
-  const { translation } = captions;
-  if (captions.enabled || translation === undefined || translation.show === false) return [];
+  if (captions.enabled || !drawsTranslation({ ...captions, enabled: true })) return [];
   return [
     {
       severity: 'warning',

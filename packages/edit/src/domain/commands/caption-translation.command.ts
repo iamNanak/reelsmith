@@ -37,8 +37,14 @@ function withoutTranslation(captions: Captions): Captions {
   ) as Captions;
 }
 
+/**
+ * The captions with this translation. `show: true` is the same as no `show` (drawn), so the key
+ * is dropped: hiding then showing gives back the original plan and planId.
+ */
 function withTranslation(plan: EditPlan, translation: CaptionTranslation): Captions {
-  return { ...plan.captions, translation };
+  if (translation.show !== true) return { ...plan.captions, translation };
+  const { lang, segments } = translation;
+  return { ...plan.captions, translation: { lang, segments } };
 }
 
 /** Replaces the whole translation: its language, every segment and, when given, `show`. */

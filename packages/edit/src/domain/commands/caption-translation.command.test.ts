@@ -171,7 +171,14 @@ describe('setCaptionTranslationShow', () => {
     const hidden = applied(plan, hide);
     expect(hidden.captions.translation).toEqual({ ...SPANISH, show: false });
     const shown = applied(hidden, setCaptionTranslationShow(hidden, { show: true }));
-    expect(shown.captions.translation).toEqual({ ...SPANISH, show: true });
+    expect(shown).toEqual(plan);
+    expect(shown.captions.translation && 'show' in shown.captions.translation).toBe(false);
+  });
+
+  it('drops show: true when replacing all, so the plan matches one without it', () => {
+    const plan = richPlan();
+    const after = applied(plan, setCaptionTranslations(plan, { ...SPANISH, show: true }));
+    expect(after).toEqual(translated());
   });
 
   it('needs a translation first', () => {
