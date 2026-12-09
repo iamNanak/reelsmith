@@ -7,7 +7,10 @@ const ctx = {
   fontFiles: ['Anton-Regular.ttf'],
   designSize: { width: 1080, height: 1920 },
 };
-/** A copy of styles/mural/captions.json (domain tests do no file I/O). */
+/**
+ * Mural's base fields (styles/mural/captions.json; domain tests do no file I/O). The real file is
+ * checked in test/mural-presets.test.ts.
+ */
 const mural: Record<string, unknown> = {
   font: 'fonts/Anton-Regular.ttf',
   sizePx: 88,
