@@ -131,7 +131,9 @@ function firstOutput(job: Job | undefined, jobId: string): Result<FirstOutput, E
       engineError(
         'JOB_NOT_FINISHED',
         `Render "${jobId}" has not finished (${job.state}).`,
-        'Wait for it with job_status, then call export_subtitles again.',
+        waiting(job.state)
+          ? 'Wait for it with job_status, then call export_subtitles again.'
+          : 'Render the plan again, then call export_subtitles with the new jobId.',
       ),
     );
   }
@@ -154,4 +156,8 @@ function firstOfResult(
     return undefined;
   }
   return { outputPath: result.outputPath, report: result.report };
+}
+
+function waiting(state: Job['state']): boolean {
+  return state === 'queued' || state === 'running';
 }

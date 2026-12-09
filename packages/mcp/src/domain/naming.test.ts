@@ -82,6 +82,13 @@ describe('takenReelNames with subtitle files', () => {
     }
   });
 
+  it('keeps a dotted clip stem: "x.cut.srt" takes "x.cut.mp4" (and may take "x.mp4")', () => {
+    const taken = takenReelNames(['x.cut.srt', 'take.raw.vtt', 'take1.en.srt', 'take1 (2).srt']);
+    for (const reel of ['x.cut.mp4', 'take.raw.mp4', 'take1.mp4', 'take1 (2).mp4']) {
+      expect(taken.has(reel)).toBe(true);
+    }
+  });
+
   it('does not read other files as subtitles', () => {
     const taken = takenReelNames(['notes.srt.txt', 'x.toolong.srt', 'y.mp4']);
     expect(taken.has('notes.mp4')).toBe(false);

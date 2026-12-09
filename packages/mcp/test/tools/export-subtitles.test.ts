@@ -1,11 +1,13 @@
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { engineError, err } from '@reelsmith/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeReelRenderer } from '../../src/adapters/fakes/fake-reel-renderer.adapter.js';
 import { createSystemClock } from '../../src/adapters/system.adapter.js';
 import { createFakeSubtitleMaker } from '../../src/adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createRenderSubtitleMaker } from '../../src/adapters/real/render-subtitle-maker.adapter.js';
+import { exampleAnalysis } from '../fixtures.js';
 import { analyzedAndPlanned, startHarness, untilDone, type Harness } from '../harness.js';
 
 const clock = createSystemClock();
@@ -79,6 +81,21 @@ describe('export_subtitles', () => {
     expect((await readdir(h.home)).filter((name) => /\.(srt|vtt)$/.test(name))).toEqual([]);
   });
 
+  it('S8: a plan that cuts every word gives SUBTITLES_EMPTY from the real maker, no file', async () => {
+    h = await startHarness({ overrides: real });
+    // Cut each word's own range: 1 s or more of silence stays, so plan_edit accepts the plan.
+    const cutAll = exampleAnalysis().transcript.words.map((word) => ({
+      id: `cut-${String(word.i)}`,
+      range: word.range,
+      reason: 'manual',
+    }));
+    const done = await renderDone({ cuts: cutAll });
+    const out = await h.call('export_subtitles', { jobId: done.structured['jobId'] });
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('SUBTITLES_EMPTY');
+    expect((await readdir(h.home)).filter((name) => /\.(srt|vtt)$/.test(name))).toEqual([]);
+  });
+
   it('S17: a multi-canvas job gets one file, named after the first output', async () => {
     h = await startHarness({ overrides: real });
     const done = await renderDone({ canvases: ['9:16', '16:9'] });
@@ -121,6 +138,23 @@ describe('export_subtitles', () => {
     expect(stopped.structured['state']).toBe('cancelled');
     const cancelled = await h.call('export_subtitles', { jobId });
     expect(cancelled.text).toContain('JOB_NOT_FINISHED');
+  });
+
+  it('S19: a failed render says to render again, not to wait', async () => {
+    const failing = {
+      render: () =>
+        Promise.resolve(err(engineError('RENDER_BROKE', 'The encoder crashed.', 'Try again.'))),
+    };
+    h = await startHarness({ overrides: { ...real, renderer: failing } });
+    const { planId } = await analyzedAndPlanned(h);
+    const started = await h.call('render', { planId });
+    const failed = await untilDone(h, started.structured['jobId']);
+    expect(failed.structured['state']).toBe('failed');
+    const out = await h.call('export_subtitles', { jobId: started.structured['jobId'] });
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('JOB_NOT_FINISHED');
+    expect(out.text).toContain('Render the plan again');
+    expect(out.text).not.toContain('job_status');
   });
 
   it('S20: calling twice overwrites the same file with the same bytes', async () => {

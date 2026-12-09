@@ -46,7 +46,8 @@ export function subtitlePathFor(reelPath: string, ext: 'srt' | 'vtt'): string {
 }
 
 /** "take1.srt", "take1.en.srt", "take1.pt-BR.vtt" → the stem "take1" (language: 2–3 letters). */
-const SUBTITLE_NAME = /^(.+?)(?:\.[A-Za-z]{2,3}(?:-[A-Za-z]{2})?)?\.(?:srt|vtt)$/;
+const SUBTITLE_NAME = /^(.+?)\.[A-Za-z]{2,3}(?:-[A-Za-z]{2})?\.(?:srt|vtt)$/;
+const SUBTITLE_EXT = /^(.+)\.(?:srt|vtt)$/;
 
 /**
  * Names in the reels folder that a new reel must not take: every file, every `.part` under its
@@ -67,8 +68,10 @@ function reelNameOf(final: string): string[] {
   if (final.endsWith(SHARE_SUFFIX)) {
     return [`${final.slice(0, -SHARE_SUFFIX.length)}.mp4`];
   }
-  const stem = SUBTITLE_NAME.exec(final)?.[1];
-  return stem === undefined ? [] : [`${stem}.mp4`];
+  // "x.cut.srt" belongs to "x.cut.mp4", or to "x.mp4" when ".cut" is a language code.
+  const whole = SUBTITLE_EXT.exec(final)?.[1];
+  const noLang = SUBTITLE_NAME.exec(final)?.[1];
+  return [whole, noLang].filter((stem) => stem !== undefined).map((stem) => `${stem}.mp4`);
 }
 
 /** Plan ids are "pl-" plus the first 16 hex characters of the plan's content hash. */
