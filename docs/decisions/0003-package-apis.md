@@ -351,6 +351,21 @@ never fakes one. Static files only: CanvasKit 0.42 draws a variable font's weigh
 `fontVariations`, which Skottie cannot pass. `FontProvider` gains `libraryIndex()` and
 `libraryFont()` (`FONT_MISSING`).
 
+### Subtitle export
+
+```ts
+subtitlesFor(req: SubtitlesRequest): Result<readonly SubtitleCue[], EngineError>
+interface SubtitlesRequest { plan: EditPlan; analysis: Analysis; frameRate: FrameRate /* report.frameRate */; durationMs: number /* report.durationMs */ }
+interface SubtitleCue { startMs: number; endMs: number; lines: readonly string[] }  // output ms
+formatSrt(cues: readonly SubtitleCue[]): string; formatVtt(cues: readonly SubtitleCue[]): string
+```
+
+Pure text work on the kept words after cuts, overrides and the caption dictionary. Limits: 2 lines
+of 42 graphemes, 7 s per cue at most, 833 ms at least (grown into silence only); cue starts are
+frame-snapped like `captionEvents`; text is never upper-cased; whitespace in a word is collapsed;
+cues are built even when `captions.enabled` is false. A plan that keeps no speech fails
+`SUBTITLES_EMPTY`.
+
 ## `@reelsmith/viz` (P2-4, `63d02cc`, `ffd8a65`)
 
 ```ts

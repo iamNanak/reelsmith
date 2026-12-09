@@ -133,11 +133,13 @@ describe('export_subtitles', () => {
     const running = await h.call('export_subtitles', { jobId });
     expect(running.isError).toBe(true);
     expect(running.text).toContain('JOB_NOT_FINISHED');
+    expect(running.text).toContain('has not finished yet (running)');
     expect(running.text).toContain('hint:');
     const stopped = await h.call('job_status', { jobId, cancel: true });
     expect(stopped.structured['state']).toBe('cancelled');
     const cancelled = await h.call('export_subtitles', { jobId });
     expect(cancelled.text).toContain('JOB_NOT_FINISHED');
+    expect(cancelled.text).toContain('did not finish (cancelled)');
   });
 
   it('S19: a failed render says to render again, not to wait', async () => {
@@ -153,6 +155,7 @@ describe('export_subtitles', () => {
     const out = await h.call('export_subtitles', { jobId: started.structured['jobId'] });
     expect(out.isError).toBe(true);
     expect(out.text).toContain('JOB_NOT_FINISHED');
+    expect(out.text).toContain('did not finish (failed)');
     expect(out.text).toContain('Render the plan again');
     expect(out.text).not.toContain('job_status');
   });
@@ -205,5 +208,10 @@ describe('render result next line', () => {
     h = await startHarness();
     const done = await renderDone();
     expect(done.text).toContain('call export_subtitles with this jobId');
+    const lines = done.text.trim().split('\n');
+    expect(lines.at(-1)).toMatch(/^next:/);
+    expect(lines.findIndex((l) => l.startsWith('optional:'))).toBeLessThan(
+      lines.findIndex((l) => l.startsWith('next:')),
+    );
   });
 });

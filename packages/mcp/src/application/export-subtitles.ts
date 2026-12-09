@@ -130,7 +130,7 @@ function firstOutput(job: Job | undefined, jobId: string): Result<FirstOutput, E
     return err(
       engineError(
         'JOB_NOT_FINISHED',
-        `Render "${jobId}" has not finished (${job.state}).`,
+        notFinishedMessage(jobId, job.state),
         waiting(job.state)
           ? 'Wait for it with job_status, then call export_subtitles again.'
           : 'Render the plan again, then call export_subtitles with the new jobId.',
@@ -156,6 +156,12 @@ function firstOfResult(
     return undefined;
   }
   return { outputPath: result.outputPath, report: result.report };
+}
+
+function notFinishedMessage(jobId: string, state: Job['state']): string {
+  if (waiting(state)) return `Render "${jobId}" has not finished yet (${state}).`;
+  if (state === 'succeeded') return `Render "${jobId}" succeeded but has no reel report to read.`;
+  return `Render "${jobId}" did not finish (${state}).`;
 }
 
 function waiting(state: Job['state']): boolean {

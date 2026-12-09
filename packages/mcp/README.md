@@ -38,9 +38,12 @@ loads that render's plan and analysis (a story reel works the same), and writes 
 as `.srt` (default) and, with `formats: ["srt","vtt"]`, `.vtt`, next to the reel's first output
 (`take1 (2).mp4` → `take1 (2).srt`; a multi-canvas job gets one file, named after the first).
 The text is what the captions show (cuts, overrides, replace rules), never upper-cased, built even
-when `captions.enabled` is false. Errors: `JOB_NOT_FOUND`, `JOB_NOT_RENDER`, `JOB_NOT_FINISHED`,
-`SUBTITLES_EMPTY` (no spoken words kept; nothing is written), `SUBTITLES_UNAVAILABLE`. Running it
-again rewrites the same bytes.
+when `captions.enabled` is false. Errors: `JOB_NOT_FOUND` (no such job), `JOB_NOT_RENDER` (the job
+is not a render), `JOB_NOT_FINISHED` (still running, failed, cancelled, or no reel report),
+`PLAN_NOT_FOUND` (the render's plan is gone), `ANALYSIS_NOT_FOUND` (its analysis is gone),
+`PATH_OUTSIDE_HOME` (the reel sits outside `REELSMITH_HOME`; nothing is written),
+`SUBTITLES_EMPTY` (no spoken words kept; nothing is written), `SUBTITLES_UNAVAILABLE` (this engine
+build has no subtitle maker). Running it again rewrites the same bytes.
 
 Manual follow-up (not yet done): upload the golden clip's SRT to YouTube (unlisted) and to
 LinkedIn, and confirm the timing and the Devanagari text display correctly.

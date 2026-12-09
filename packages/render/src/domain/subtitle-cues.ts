@@ -23,6 +23,12 @@ interface Draft {
   readonly endMs: number;
 }
 
+/** Agent-written text can hold line breaks or runs of spaces; a cue must not (a blank line ends it). */
+const tidy = (unit: CaptionUnit): CaptionUnit => ({
+  ...unit,
+  text: unit.text.replace(/\s+/gu, ' ').trim(),
+});
+
 const textOf = (units: readonly CaptionUnit[]): string => units.map((u) => u.text).join(' ');
 const width = (text: string): number => graphemeCount(text);
 
@@ -128,7 +134,7 @@ export function buildSubtitleCues(
   rate: FrameRate,
   opts: { readonly durationMs: number },
 ): SubtitleCue[] {
-  const groups = groupUnits(buildCaptionUnits(words));
+  const groups = groupUnits(buildCaptionUnits(words).map(tidy));
   const merged = mergeDegenerate(draftsFrom(groups, rate));
   return withMinimumDuration(merged, opts.durationMs).map(toCue);
 }

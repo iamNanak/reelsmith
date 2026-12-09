@@ -85,6 +85,17 @@ describe('buildSubtitleCues basics', () => {
   });
 });
 
+describe('buildSubtitleCues whitespace', () => {
+  it('collapses line breaks and runs of whitespace inside a unit before breaking lines', () => {
+    const cues = buildSubtitleCues(
+      [word(0, 'a\n\nb', 0, 300), word(1, ' c \t d', 350, 650)],
+      FPS24,
+      OPTS,
+    );
+    expect(cues.flatMap((c) => c.lines)).toEqual(['a b c d']);
+  });
+});
+
 describe('buildSubtitleCues splitting', () => {
   it('splits at a pause and after a sentence end', () => {
     const words = [

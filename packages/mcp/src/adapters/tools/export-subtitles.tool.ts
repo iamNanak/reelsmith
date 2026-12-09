@@ -6,7 +6,7 @@ import type { Services } from '../../application/services.js';
 import { errorResult, textResult } from './tool-kit.js';
 
 const DESCRIPTION = `Write subtitle files (SRT, and VTT on request) for a finished render, beside the reel: take1.mp4 → take1.srt. The text is the spoken words as the captions show them (cuts, overrides and replace rules applied), in sentence-sized cues, never upper-cased, even when captions are off. Pure text work, answers at once, no re-render.
-Call it after a render finishes, only when the user wants subtitles to upload (YouTube takes SRT or VTT, LinkedIn takes SRT; Reels and TikTok have no upload). A reel in several canvases gets one file, named after the first. Calling again rewrites the same files.`;
+Call it after a render finishes, only when the user wants subtitles to upload (YouTube takes SRT or VTT, LinkedIn takes SRT; Reels and TikTok usually have no subtitle upload). A reel in several canvases gets one file, named after the first. Calling again rewrites the same files.`;
 
 export function registerExportSubtitlesTool(server: McpServer, services: Services): void {
   server.registerTool(
