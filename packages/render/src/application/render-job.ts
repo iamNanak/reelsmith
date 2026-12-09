@@ -107,7 +107,9 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   if (!style.ok) return style;
   const prepared = prepareRender(req.plan, req.analysis, style.value);
   if (!prepared.ok) return prepared;
-  const caption = resolveStyleCaptionDesign(style.value, deps.captionDesign, req.plan.captions);
+  const bilingual = prepared.value.translationSegments.length > 0;
+  const choice = { ...req.plan.captions, bilingual };
+  const caption = resolveStyleCaptionDesign(style.value, deps.captionDesign, choice);
   const rules = fitRules(style.value.slotSchema);
   return ok({ ...prepared.value, captionDesign: caption.design, fitRules: rules });
 }

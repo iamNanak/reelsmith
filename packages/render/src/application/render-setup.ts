@@ -7,7 +7,13 @@ import {
 } from '../domain/caption-layout.js';
 import { buildCaptionPagesWith, type CaptionPage } from '../domain/caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
-import { captionLayoutOptions } from '../domain/caption-spacing.js';
+import type { TranslationSegment } from '../domain/caption-segments.js';
+import { captionLayoutOptions, translationLayoutOptions } from '../domain/caption-spacing.js';
+import {
+  layoutTranslation,
+  translationTooLong,
+  type TranslationLayout,
+} from '../domain/caption-translation-layout.js';
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
 import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text-fit.js';
@@ -140,18 +146,54 @@ export interface CaptionSetup {
   /** Pages and their layouts, index for index. */
   readonly pages: readonly CaptionPage[];
   readonly layouts: readonly CaptionLayout[];
+  /**
+   * Each drawn translation segment laid out once (index = `page.translation.segment`); the
+   * layouts of its pages share it. Empty when the look draws no translation.
+   */
+  readonly translations: readonly TranslationLayout[];
   readonly issues: readonly PlanIssue[];
+}
+
+/** What layout needs from the prepared render. */
+export type CaptionInput = Pick<PreparedRender, 'captionUnits' | 'translationSegments'>;
+
+/** The segments laid out with the look's translation design, and a warning per overflow. */
+function layoutTranslations(
+  painter: LayerPainter,
+  segments: readonly TranslationSegment[],
+  look: CaptionLook,
+) {
+  const options = translationLayoutOptions(look);
+  if (options === undefined) return { translations: [], issues: [] };
+  const translations = segments.map((segment) =>
+    layoutTranslation(segment.text, painter.measurer, options),
+  );
+  const issues = segments.flatMap((segment, at) =>
+    translations[at]?.tooLong === true ? [translationTooLong(segment, options.maxLines)] : [],
+  );
+  return { translations, issues };
+}
+
+/** The page's layout with its segment's translation, when one is laid out. */
+function withTranslation(
+  layout: CaptionLayout,
+  page: CaptionPage,
+  translations: readonly TranslationLayout[],
+): CaptionLayout {
+  const segment = page.translation?.segment;
+  const translation = segment === undefined ? undefined : translations[segment];
+  return translation === undefined ? layout : { ...layout, translation };
 }
 
 /**
  * Breaks the caption units into pages and lays each out, all with the painter's own measurer,
  * so a line is only ever as wide as the text area (the safe box less any plate padding; the
  * painter draws each piece where layout put it and never wraps; pop spacing `full` widens the
- * word gaps). Collects the caption warnings.
+ * word gaps). Lays out each drawn translation segment once. Collects the caption warnings.
  */
 export function layoutCaptions(
   painter: LayerPainter,
-  prepared: PreparedRender,
+  prepared: CaptionInput,
   look: CaptionLook,
 ): CaptionSetup {
   const { uppercase } = look;
@@ -161,9 +203,13 @@ export function layoutCaptions(
     rule: look.lines,
     translation: prepared.translationSegments,
   });
-  const layouts = pages.map((page) => layoutCaptionPage(page, painter.measurer, options));
+  const second = layoutTranslations(painter, prepared.translationSegments, look);
+  const layouts = pages.map((page) =>
+    withTranslation(layoutCaptionPage(page, painter.measurer, options), page, second.translations),
+  );
   const glyphs = captionGlyphIssues(prepared.captionUnits, (text) =>
     painter.missingGlyphs(shownText(text, uppercase)),
   );
-  return { pages, layouts, issues: [...layouts.flatMap((layout) => layout.issues), ...glyphs] };
+  const issues = [...layouts.flatMap((layout) => layout.issues), ...second.issues, ...glyphs];
+  return { pages, layouts, translations: second.translations, issues };
 }

@@ -1,6 +1,7 @@
 import type { SourceToFrameAt } from './camera-view.js';
 import { maxLinesOf } from './caption-axes.js';
 import type { CaptionLook } from './caption-paint.js';
+import { translationReservePx } from './caption-translation-paint.js';
 import type { FaceSample } from './face-path.js';
 
 /**
@@ -45,9 +46,13 @@ export function faceSpan(
   return { top: percentile(tops, 0.1), bottom: percentile(bottoms, 0.9) };
 }
 
-/** Height of the tallest caption page (the look's line count), frame pixels. */
+/**
+ * Height of the tallest caption page (the look's line count, plus the translation block under
+ * it when the look draws one), frame pixels.
+ */
 function blockHeight(look: CaptionLook): number {
-  return maxLinesOf(look.lines) * Math.round(look.fontPx * look.lineHeight);
+  const main = maxLinesOf(look.lines) * Math.round(look.fontPx * look.lineHeight);
+  return main + translationReservePx(look.translation);
 }
 
 /** The top of the caption band: where the tallest page starts, frame pixels. */

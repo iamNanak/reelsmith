@@ -19,6 +19,11 @@ export interface TextRun {
   readonly pop?: RunPop;
   /** Only on a reveal look's units not yet said: laid out in place, but not drawn. */
   readonly hidden?: true;
+  /**
+   * Only on a translation (second line) run: drawn at this size, in the translation's font,
+   * instead of the paint's `fontPx`.
+   */
+  readonly fontPx?: number;
 }
 
 export interface PageRows {

@@ -12,6 +12,7 @@ import {
   type Timeline,
 } from '@reelsmith/schema';
 import {
+  drawsTranslation,
   segmentBoundaries,
   sortSegments,
   type TranslationSegment,
@@ -94,8 +95,8 @@ function maskIssue(analysis: Analysis): PlanIssue[] {
 
 /** The translation segments in word order, when the plan draws a translation; else none. */
 function drawnSegments(plan: EditPlan): readonly TranslationSegment[] {
-  const { translation, enabled } = plan.captions;
-  if (!enabled || translation === undefined || translation.show === false) return [];
+  const { translation } = plan.captions;
+  if (translation === undefined || !drawsTranslation(plan.captions)) return [];
   return sortSegments(translation.segments);
 }
 

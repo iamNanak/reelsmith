@@ -13,6 +13,20 @@ const designed: StyleFiles = {
   captions: implicitPresetSet({ ...DEFAULT_CAPTION_DESIGN, fontPx: 120, bottomInsetPx: 200 }),
 };
 const plain: StyleFiles = { id: 'plain', template: {}, slotSchema: {} };
+const translation = {
+  sizePx: 62,
+  lineHeight: 1.2,
+  gapPx: 12,
+  maxLines: 2,
+  color: '#FFFFFF',
+  uppercase: false,
+} as const;
+const second: StyleFiles = {
+  id: 'second',
+  template: {},
+  slotSchema: {},
+  captions: implicitPresetSet({ ...DEFAULT_CAPTION_DESIGN, translation }),
+};
 const twoLines = {
   ...DEFAULT_CAPTION_DESIGN,
   lines: { kind: 'lines', max: 2, chars: 18 },
@@ -32,9 +46,9 @@ const withPresets: StyleFiles = {
 };
 
 const styles: StyleSource = {
-  listStyleIds: () => Promise.resolve(['big', 'plain', 'presets']),
+  listStyleIds: () => Promise.resolve(['big', 'plain', 'presets', 'second']),
   readStyle: (id) => {
-    const style = [designed, plain, withPresets].find((s) => s.id === id);
+    const style = [designed, plain, withPresets, second].find((s) => s.id === id);
     return Promise.resolve(style ? ok(style) : err(engineError('STYLE_UNKNOWN', 'none')));
   },
 };
@@ -79,5 +93,14 @@ describe('createStyleCaptionBand', () => {
 
   it('is undefined for a style it cannot read', async () => {
     expect(await band('nope', '9:16')).toBeUndefined();
+  });
+
+  it('adds the translation block only when the plan draws a translation (B20)', async () => {
+    const without = await band('second', '9:16');
+    expect(await band('second', '9:16', { bilingual: false })).toEqual(without);
+    const bilingual = await band('second', '9:16', { bilingual: true });
+    // 12 px gap and two rows of round(62 × 1.2) = 74 px.
+    expect(bilingual?.height).toBe((without?.height ?? 0) + 160);
+    expect(bilingual?.y).toBe((without?.y ?? 0) - 160);
   });
 });

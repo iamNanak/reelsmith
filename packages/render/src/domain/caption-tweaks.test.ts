@@ -136,3 +136,38 @@ describe('applyCaptionTweaks', () => {
     expect(out.issues).toMatchObject([{ code: 'CAPTION_TWEAK_INVALID', path: 'captions.tweaks' }]);
   });
 });
+
+describe('applyCaptionTweaks with a translation block (B21)', () => {
+  // Rows of round(62 × 1.2) = 74 px: the block takes 12 + 2 × 74 = 160 px under the main lines.
+  const translation = {
+    sizePx: 62,
+    lineHeight: 1.2,
+    gapPx: 12,
+    maxLines: 2,
+    color: '#FFFFFF',
+    uppercase: false,
+  } as const;
+  // bottomY 400: two 88 px lines (202 px) and the block (160 px) fit; two 120 px lines do not.
+  const high = { ...base, bottomInsetPx: 1136 };
+  const bilingual = { ...high, translation };
+
+  it('reports a sizePx that only fits without the translation', () => {
+    expect(applyCaptionTweaks(high, { sizePx: 120 }, ctx).issues).toEqual([]);
+    const out = applyCaptionTweaks(bilingual, { sizePx: 120 }, ctx);
+    expect(out.design.fontPx).toBe(88);
+    expect(out.issues).toMatchObject([
+      { severity: 'error', code: 'CAPTION_TWEAK_INVALID', path: 'captions.tweaks.sizePx' },
+    ]);
+    expect(out.issues[0]?.message).toContain('translation');
+  });
+
+  it('reports a bottomY that leaves no room for the translation block', () => {
+    expect(applyCaptionTweaks(high, { bottomY: 300 }, ctx).issues).toEqual([]);
+    const out = applyCaptionTweaks(bilingual, { bottomY: 300 }, ctx);
+    expect(out.design.bottomInsetPx).toBe(1136);
+    expect(out.issues).toMatchObject([
+      { code: 'CAPTION_TWEAK_INVALID', path: 'captions.tweaks.bottomY' },
+    ]);
+    expect(out.issues[0]?.message).toMatch(/bottomY must be 362 to 1536/);
+  });
+});

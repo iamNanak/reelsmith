@@ -1,8 +1,7 @@
 import type { CaptionTweaks, PlanIssue } from '@reelsmith/schema';
 import { CAPTION_LIMITS, maxLinesOf, type LineRule } from './caption-axes.js';
-import { bottomRange } from './caption-look.js';
 import type { CaptionDesign } from './caption-paint.js';
-import { roomFor } from './caption-presets.js';
+import { captionFit, type CaptionFit } from './caption-room.js';
 import { minTextPx, safeBox, type Size } from './geometry.js';
 
 /**
@@ -74,19 +73,8 @@ interface Step {
   readonly issue?: PlanIssue;
 }
 
-interface Fit {
-  readonly ok: boolean;
-  readonly top: number;
-  readonly bottom: number;
-}
-
-function fitOf(design: CaptionDesign, ctx: TweakContext): Fit {
-  const lineHeightPx = Math.round(design.fontPx * design.lineHeight);
-  const room = roomFor(design, { sizePx: design.fontPx, lineHeight: design.lineHeight });
-  const { top, bottom } = bottomRange(ctx.designSize, room, lineHeightPx);
-  const box = safeBox(ctx.designSize);
-  const bottomY = box.y + box.height - design.bottomInsetPx;
-  return { ok: bottomY >= top && bottomY <= bottom, top, bottom };
+function fitOf(design: CaptionDesign, ctx: TweakContext): CaptionFit {
+  return captionFit(design, ctx.designSize);
 }
 
 /** The preset's highlight, keeping the spacing tweak (spacing never changes the caption's height). */
@@ -108,13 +96,14 @@ function revert(design: CaptionDesign, original: CaptionDesign, field: Field): C
 const ROOM_HINT =
   'The combination of tweaks (sizePx, bottomY, lines, pop) does not fit: lower sizePx, move bottomY up, use fewer lines or a smaller pop scale.';
 
-function roomMessage(what: string, design: CaptionDesign, fit: Fit): string {
-  const lines = maxLinesOf(design.lines) === 1 ? 'one caption line' : 'two caption lines';
+function roomMessage(what: string, design: CaptionDesign, fit: CaptionFit): string {
+  const count = maxLinesOf(design.lines) === 1 ? 'one caption line' : 'two caption lines';
+  const lines = design.translation === undefined ? count : `${count} and the translation block`;
   const range = `${String(fit.top)} to ${String(fit.bottom)}`;
   return `${what} does not fit: ${lines} (with any plate or pop) must sit inside the safe box, so bottomY must be ${range}`;
 }
 
-function roomIssue(field: Field, design: CaptionDesign, fit: Fit): PlanIssue {
+function roomIssue(field: Field, design: CaptionDesign, fit: CaptionFit): PlanIssue {
   return invalid(field, roomMessage(`${field} tweak`, design, fit), ROOM_HINT);
 }
 

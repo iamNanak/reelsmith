@@ -6,8 +6,15 @@ import { designSizeOf } from '../domain/frame-layout.js';
 import type { Size } from '../domain/geometry.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
 
-/** The plan's caption choice: a preset of the style and tweaks on top. */
-export type CaptionChoice = Pick<Captions, 'preset' | 'tweaks'>;
+/**
+ * The plan's caption choice: a preset of the style and tweaks on top, and whether the reel
+ * draws a translation (`bilingual`: captions on, a translation, `show` not false). Only then
+ * does the design keep the style's translation block, so a reel without one is laid out,
+ * checked and drawn exactly as before.
+ */
+export type CaptionChoice = Pick<Captions, 'preset' | 'tweaks'> & {
+  readonly bilingual?: boolean;
+};
 
 export interface CaptionDesignContext {
   /** The design of a style without captions.json (its implicit "default" preset). */
@@ -35,6 +42,14 @@ function unknownPreset(id: string, set: CaptionPresetSet, styleId: string): Plan
   };
 }
 
+/** The design without its translation block unless the reel draws a translation. */
+function forReel(design: CaptionDesign, bilingual: boolean): CaptionDesign {
+  if (bilingual || design.translation === undefined) return design;
+  const rest: { -readonly [K in keyof CaptionDesign]: CaptionDesign[K] } = { ...design };
+  delete rest.translation;
+  return rest;
+}
+
 /**
  * The one caption design a render uses, and what is wrong with the plan's choice: the asked-for
  * preset of the style's set (a style without captions.json has only the implicit "default" of
@@ -51,7 +66,7 @@ export function resolveCaptionDesign(
   const set = styleSet ?? implicitPresetSet(fallback);
   const asked = choice.preset === undefined ? undefined : set.presets.get(choice.preset);
   const preset = asked ?? set.presets.get(set.defaultId);
-  const design = preset?.design ?? fallback;
+  const design = forReel(preset?.design ?? fallback, choice.bilingual === true);
   const presetIssues =
     choice.preset !== undefined && asked === undefined
       ? [unknownPreset(choice.preset, set, ctx.styleId)]

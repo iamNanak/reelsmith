@@ -6,17 +6,26 @@ import {
   type Treatment,
 } from './caption-axes.js';
 import { pageUnits, pillsFor, revealedCount, type PageMarks } from './caption-highlight.js';
-import { markedRows, markPad, platesFor, type PageLines, type Plate } from './caption-plates.js';
+import { markPad, platesFor, type Plate } from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
-import { popMargin, poppedRows, popStrokePx, type PopLimits } from './caption-pop.js';
+import { paintBox } from './caption-paint-box.js';
+import { popMargin, popStrokePx, type PopLimits } from './caption-pop.js';
 import { drawOrder, lineBoxes, placeRuns, type TextRun } from './caption-runs.js';
+import {
+  translationLookFor,
+  translationReservePx,
+  translationRuns,
+  translationTextArea,
+  type TranslationLook,
+} from './caption-translation-paint.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
-import { clampRect, unionRect, type Rect, type Size } from './geometry.js';
+import type { Rect, Size } from './geometry.js';
 
 /**
  * Turns a laid-out caption page into exact text positions and colours, so the painter only
- * draws. Lines are stacked upwards from `bottomY`, inside the platform safe zone.
+ * draws. Lines are stacked upwards from `bottomY`, inside the platform safe zone; with a
+ * translation, its block takes the bottom and the main lines stack up from above it.
  */
 export interface CaptionLook {
   readonly fontPx: number;
@@ -44,6 +53,8 @@ export interface CaptionLook {
   readonly lines: LineRule;
   readonly treatment: Treatment;
   readonly highlight: Highlight;
+  /** The second line's look; only when the reel draws a translation and the style has one. */
+  readonly translation?: TranslationLook;
 }
 
 export interface CaptionStroke {
@@ -87,9 +98,10 @@ export const DEFAULT_CAPTION_DESIGN: CaptionDesign = {
 
 /** The optional parts of a design, carried over as they are (the stroke width scales). */
 function extras(layout: FrameLayout, design: CaptionDesign) {
-  const { emphasisColor, fontFamily, stroke } = design;
+  const { emphasisColor, fontFamily, stroke, translation } = design;
   return {
     ...(emphasisColor === undefined ? {} : { emphasisColor }),
+    ...(translation === undefined ? {} : { translation: translationLookFor(layout, translation) }),
     ...(fontFamily === undefined ? {} : { fontFamily }),
     ...(stroke === undefined
       ? {}
@@ -176,48 +188,6 @@ function popLimits(look: CaptionLook): PopLimits | undefined {
   return { peak: highlight.scale, edgeRoom, strokePx: popStrokePx(look) };
 }
 
-/** Room for a pop look's popped glyphs (and their shadow pad) on every line of the page. */
-function popReserve(look: CaptionLook, page: PageLines): Rect[] {
-  const rows = poppedRows(look.highlight, page);
-  if (rows === undefined) return [];
-  const { padPx, safeBox } = look;
-  const y = rows.top - padPx;
-  const height = rows.bottom + padPx - y;
-  return [{ x: safeBox.x - padPx, y, width: safeBox.width + 2 * padPx, height }];
-}
-
-/**
- * The text band plus padPx all round, grown to hold every plate and pill the look can draw on
- * this page whatever word is lit (so the caption box never depends on the highlight state),
- * then cut to the frame.
- */
-function paintBox(look: CaptionLook, page: PageLines, plates: Plate[]): Rect {
-  const height = page.count * page.lineHeightPx;
-  const band = {
-    x: look.safeBox.x - look.padPx,
-    y: page.top - look.padPx,
-    width: look.safeBox.width + 2 * look.padPx,
-    height: height + 2 * look.padPx,
-  };
-  const pad = markPad(look);
-  const rows = pad === undefined ? undefined : markedRows(page, pad.padY);
-  const reserved =
-    rows === undefined
-      ? []
-      : [
-          {
-            x: look.safeBox.x,
-            y: rows.top,
-            width: look.safeBox.width,
-            height: rows.bottom - rows.top,
-          },
-        ];
-  return clampRect(
-    unionRect([band, ...reserved, ...popReserve(look, page), ...plates.map((plate) => plate.rect)]),
-    look.frame,
-  );
-}
-
 /** `highlight` is compared by identity with the units the layout was built from. */
 export function captionPaintFor(
   layout: CaptionLayout,
@@ -246,6 +216,17 @@ export function pageMarks(
   return shown === undefined ? marks : { ...marks, shown };
 }
 
+/** The translation runs under the main lines, which end at `mainBottom`; none without one. */
+function secondLine(layout: CaptionLayout, look: CaptionLook, mainBottom: number): TextRun[] {
+  const { translation } = look;
+  if (translation === undefined) return [];
+  const top = mainBottom + translation.gapPx;
+  return translationRuns(layout.translation, translation, {
+    left: translationTextArea(look).x,
+    top,
+  });
+}
+
 /** A caption page on one frame; the box never depends on the moment. */
 export function captionPaintAt(
   layout: CaptionLayout,
@@ -253,7 +234,8 @@ export function captionPaintAt(
   moment: CaptionMoment,
 ): CaptionPaint {
   const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
-  const top = look.bottomY - layout.lines.length * lineHeightPx;
+  const belowPx = translationReservePx(look.translation, layout.translation);
+  const top = look.bottomY - belowPx - layout.lines.length * lineHeightPx;
   const marks = pageMarks(layout, look, moment);
   const limits = popLimits(look);
   const pop = limits === undefined ? undefined : { scale: moment.popScale, limits };
@@ -267,8 +249,10 @@ export function captionPaintAt(
     ...pillsFor({ runs: pieces, marks, metrics }, look),
   ];
   const page = { top, count: layout.lines.length, lineHeightPx, metrics };
-  const box = paintBox(look, page, plates);
-  const paint = { box, fontPx, runs: drawOrder(runs), shadow: SHADOW_OF[treatment.kind], plates };
+  const box = paintBox(look, { lines: page, belowPx, plates });
+  const below = secondLine(layout, look, look.bottomY - belowPx);
+  const shadow = SHADOW_OF[treatment.kind];
+  const paint = { box, fontPx, runs: drawOrder([...runs, below]), shadow, plates };
   const stroked = look.stroke !== undefined && treatment.kind !== 'box';
   return stroked ? { ...paint, stroke: look.stroke } : paint;
 }

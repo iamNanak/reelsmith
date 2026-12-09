@@ -68,4 +68,34 @@ describe('resolveCaptionDesign', () => {
     const codes = resolveCaptionDesign(implicit, { tweaks }, ctx).issues.map((i) => i.code);
     expect(codes).toEqual(['CAPTION_TWEAK_INVALID']);
   });
+
+  describe('bilingual (a translation is drawn)', () => {
+    const translation = {
+      sizePx: 62,
+      lineHeight: 1.2,
+      gapPx: 12,
+      maxLines: 2,
+      color: '#FFFFFF',
+      uppercase: false,
+    } as const;
+    // bottomY 400 (inset 1136): 88 px lines and the 160 px block fit; 120 px lines do not.
+    const second: CaptionDesign = { ...base, bottomInsetPx: 1136, translation };
+    const bilingualSet = implicitPresetSet(second);
+
+    it("keeps the style's translation block only when the reel draws one", () => {
+      expect(resolveCaptionDesign(bilingualSet, { bilingual: true }, ctx).design).toBe(second);
+      const plain = resolveCaptionDesign(bilingualSet, {}, ctx).design;
+      expect('translation' in plain).toBe(false);
+      expect(plain).toEqual({ ...base, bottomInsetPx: 1136 });
+      const off = resolveCaptionDesign(bilingualSet, { bilingual: false }, ctx).design;
+      expect(off).toEqual(plain);
+    });
+
+    it('checks tweak room against the translation block only when bilingual', () => {
+      const tweaks = { sizePx: 120 };
+      expect(resolveCaptionDesign(bilingualSet, { tweaks }, ctx).issues).toEqual([]);
+      const issues = resolveCaptionDesign(bilingualSet, { tweaks, bilingual: true }, ctx).issues;
+      expect(issues.map((issue) => issue.code)).toEqual(['CAPTION_TWEAK_INVALID']);
+    });
+  });
 });

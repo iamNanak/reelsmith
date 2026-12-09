@@ -156,4 +156,11 @@ describe('captions.json translation block', () => {
   it('names the preset in a preset block error', () => {
     invalid(withPreset({ translation: { ...block, sizePx: 10 } }), 'presets.x.translation.sizePx');
   });
+
+  it('needs room above bottomY for the main lines and the translation block', () => {
+    // Two 88 px lines at 1.15 are 202 px; the block is 12 + 2 × 74 = 160 px: bottomY ≥ 362.
+    expect(designOf({ ...withBase(block), bottomY: 362 })?.translation).toBeDefined();
+    invalid({ ...withBase(block), bottomY: 361 }, 'bottomY', 'translation');
+    invalid(withPreset({ bottomY: 361, translation: block }), 'presets.x.bottomY', 'translation');
+  });
 });

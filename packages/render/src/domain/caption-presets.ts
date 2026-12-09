@@ -2,7 +2,6 @@ import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import {
   CAPTION_LIMITS,
   DEFAULT_LINE_RULE,
-  maxLinesOf,
   type Highlight,
   type Treatment,
 } from './caption-axes.js';
@@ -20,6 +19,7 @@ import {
   type Fail,
 } from './caption-look.js';
 import type { CaptionDesign } from './caption-paint.js';
+import { roomFor, translationRoomProblem } from './caption-room.js';
 import { withTranslation } from './caption-translation-look.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
@@ -119,15 +119,6 @@ function treatmentProblem(axes: Axes, json: JsonObject, check: Check): EngineErr
   );
 }
 
-export function roomFor(axes: Axes, json: JsonObject): NonNullable<Check['room']> {
-  const lines = maxLinesOf(axes.lines);
-  const plate = axes.treatment.kind === 'box' ? axes.treatment.padY : 0;
-  const { highlight } = axes;
-  const lineHeightPx = (json.sizePx as number) * (json.lineHeight as number);
-  const pop = highlight.kind === 'pop' ? (lineHeightPx * (highlight.scale - 1)) / 2 : 0;
-  return { lines, extraTopPx: plate + pop };
-}
-
 function extraPad(axes: Axes): number {
   const { treatment } = axes;
   if (treatment.kind === 'strong') return STRONG_EXTRA_PX;
@@ -189,6 +180,8 @@ function buildEntry(
   const styled = { ...flat, ...axes, padPx: flat.padPx + extraPad(axes) };
   const design = withTranslation(styled, { json: merged, fail, ctx });
   if (!design.ok) return design;
+  const room = translationRoomProblem(design.value, { fail, designSize: ctx.designSize });
+  if (room !== undefined) return err(room);
   const description = typeof raw.description === 'string' ? { description: raw.description } : {};
   return ok({ label: raw.label as string, ...description, design: design.value });
 }
@@ -221,6 +214,8 @@ export function parseCaptionPresets(
   const fail = failWith(ctx);
   const withBlock = withTranslation(baseDesign.value, { json: file, fail, ctx });
   if (!withBlock.ok) return withBlock;
+  const room = translationRoomProblem(withBlock.value, { fail, designSize: ctx.designSize });
+  if (room !== undefined) return err(room);
   if (!('presets' in file)) return ok(implicitPresetSet(withBlock.value));
   const { presets } = file;
   if (!isObject(presets) || Object.keys(presets).length === 0) {

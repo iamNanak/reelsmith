@@ -2,6 +2,7 @@ import type { PlanIssue } from '@reelsmith/schema';
 import type { CaptionFontMetrics, TextMeasurer } from '../ports/text-measurer.port.js';
 import type { CaptionPage, LineFits } from './caption-pages.js';
 import { spacedPad, type SpacedPop } from './caption-pop.js';
+import type { TranslationLayout } from './caption-translation-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { graphemes } from './scripts.js';
 
@@ -51,6 +52,8 @@ export interface CaptionLayout {
   readonly metrics: CaptionFontMetrics;
   readonly lines: readonly PlacedLine[];
   readonly issues: readonly PlanIssue[];
+  /** The page's translation segment, laid out once per segment; absent for none drawn. */
+  readonly translation?: TranslationLayout;
 }
 
 interface Token {

@@ -1,4 +1,4 @@
-import type { CaptionTranslationSegment } from '@reelsmith/schema';
+import type { Captions, CaptionTranslationSegment } from '@reelsmith/schema';
 
 /** A translated phrase keyed by the transcript words it covers (inclusive). */
 export type TranslationSegment = CaptionTranslationSegment;
@@ -37,4 +37,13 @@ export function segmentIndexOf(
     ({ startWord, endWord }) => word >= startWord && word <= endWord,
   );
   return index < 0 ? undefined : index;
+}
+
+/**
+ * Whether a plan's captions draw a translation (R2): captions on, a translation, and `show` not
+ * false. `show: false` keeps it for the subtitle file only.
+ */
+export function drawsTranslation(captions: Pick<Captions, 'enabled' | 'translation'>): boolean {
+  const { enabled, translation } = captions;
+  return enabled && translation !== undefined && translation.show !== false;
 }

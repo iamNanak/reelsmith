@@ -49,6 +49,15 @@ const HIGHLIGHTS: Record<string, unknown> = {
   'pop-1.2-full': { kind: 'pop', scale: 1.2, ms: 180, spacing: 'full' },
 };
 
+const SECOND_LINE = {
+  sizePx: 62,
+  lineHeight: 1.2,
+  gapPx: 12,
+  maxLines: 2,
+  color: '#FFFFFF',
+  uppercase: false,
+} as const;
+
 /** Caption fonts as shares of the em: Anton, and a deeper face at the band's bound. */
 const FONTS = {
   anton: { ascent: 1.17627, capHeight: 1760 / 2048, descent: 0.125 },
@@ -228,6 +237,17 @@ describe('caption region holds every plate, pill and popped word', () => {
     'inside captionBoxFor, captionBandFor and the safe box (%s metrics)',
     (font) => {
       expect(grid.flatMap((test) => problems(test, font))).toEqual([]);
+    },
+  );
+  it.each(Object.keys(FONTS) as (keyof typeof FONTS)[])(
+    'still inside them with a translation block under the lines (%s metrics, B28)',
+    (font) => {
+      const translation = { ...SECOND_LINE };
+      const bilingual = grid.map((test) => ({
+        name: `${test.name} + translation`,
+        design: { ...test.design, translation },
+      }));
+      expect(bilingual.flatMap((test) => problems(test, font))).toEqual([]);
     },
   );
 });

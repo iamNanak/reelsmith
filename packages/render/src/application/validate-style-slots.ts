@@ -11,6 +11,7 @@ import {
 } from '@reelsmith/schema';
 import { DEFAULT_CAPTION_DESIGN, type CaptionDesign } from '../domain/caption-paint.js';
 import type { BinderConfig } from '../domain/binder.js';
+import { drawsTranslation } from '../domain/caption-segments.js';
 import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { SlotSchemaValidator } from '../ports/slot-schema-validator.port.js';
@@ -72,7 +73,8 @@ function keywordWithoutEmphasis(): PlanIssue {
 function captionIssues(plan: EditPlan, style: StyleFiles, fallback: CaptionDesign): PlanIssue[] {
   const { captions } = plan;
   if (!captions.enabled) return [];
-  const resolved = resolveStyleCaptionDesign(style, fallback, captions);
+  const choice = { ...captions, bilingual: drawsTranslation(captions) };
+  const resolved = resolveStyleCaptionDesign(style, fallback, choice);
   const keyword = resolved.design.highlight.kind === 'keyword' && captions.emphasis.length === 0;
   return [...resolved.issues, ...(keyword ? [keywordWithoutEmphasis()] : [])];
 }
