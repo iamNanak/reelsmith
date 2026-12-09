@@ -127,4 +127,40 @@ describe('layoutCaptions translation fonts and glyphs', () => {
     const glyphs = setup.issues.filter((issue) => issue.code === 'CAPTION_GLYPH_MISSING');
     expect(glyphs.map((issue) => issue.path)).toEqual(['captions.translation']);
   });
+
+  it('names the translation font chain, not the bundled fonts, in CAPTION_GLYPH_MISSING', () => {
+    const han = [{ startWord: 0, endWord: 1, text: '没人告诉你' }];
+    const setup = layoutCaptions(painter, { captionUnits, translationSegments: han }, bilingual);
+    const glyphs = setup.issues.filter((issue) => issue.code === 'CAPTION_GLYPH_MISSING');
+    expect(glyphs[0]?.message).toMatch(/^No font in the translation's font chain can draw /);
+  });
+});
+
+describe('layoutCaptions with a fully cut segment', () => {
+  // Words 5–6 are not in the timeline (cut): that segment never shows.
+  const cut = { startWord: 5, endWord: 6, text: `没人 ${'abcd '.repeat(20).trim()}` };
+
+  it('warns neither TOO_LONG nor GLYPH_MISSING for a segment that never shows', () => {
+    const setup = layoutCaptions(
+      painter,
+      { captionUnits, translationSegments: [...segments, cut] },
+      bilingual,
+    );
+    expect(setup.issues).toEqual([]);
+  });
+
+  it('keeps the pages and the kept segments’ layouts as they were', () => {
+    const kept = layoutCaptions(
+      painter,
+      { captionUnits, translationSegments: segments },
+      bilingual,
+    );
+    const withCut = layoutCaptions(
+      painter,
+      { captionUnits, translationSegments: [...segments, cut] },
+      bilingual,
+    );
+    expect(withCut.pages).toEqual(kept.pages);
+    expect(withCut.translations.slice(0, 2)).toEqual(kept.translations);
+  });
 });

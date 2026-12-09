@@ -68,7 +68,7 @@ export function translationGlyphIssues(
       severity: 'warning',
       code: 'CAPTION_GLYPH_MISSING',
       path: 'captions.translation',
-      message: `No bundled font can draw ${[...missing].join(' ')} in the translation (segments ${ranges.join(', ')}); they show as empty boxes.`,
+      message: `No font in the translation's font chain can draw ${[...missing].join(' ')} in the translation (segments ${ranges.join(', ')}); they show as empty boxes.`,
       hint: 'Write those segments in a script the fonts cover (Latin or Devanagari), or give the translation a style font that has them.',
     },
   ];

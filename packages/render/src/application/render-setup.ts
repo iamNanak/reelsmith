@@ -157,26 +157,34 @@ export interface CaptionSetup {
 /** What layout needs from the prepared render. */
 export type CaptionInput = Pick<PreparedRender, 'captionUnits' | 'translationSegments'>;
 
+/** Whether a segment keeps at least one word in the timeline (a fully cut one never shows). */
+function keepsAWord(units: CaptionInput['captionUnits']) {
+  const kept = units.flatMap((unit) => unit.words);
+  return (segment: TranslationSegment): boolean =>
+    kept.some((word) => word >= segment.startWord && word <= segment.endWord);
+}
+
 /**
  * The segments laid out with the look's translation design, measured with the translation's
  * own font chain when the painter has one (so layout matches drawing), a warning per overflow
- * and one for characters that chain cannot draw.
+ * and one for characters that chain cannot draw. Every segment is laid out (pages index them by
+ * position), but a fully cut segment never shows, so it gets no warning.
  */
-function layoutTranslations(
-  painter: LayerPainter,
-  segments: readonly TranslationSegment[],
-  look: CaptionLook,
-) {
+function layoutTranslations(painter: LayerPainter, prepared: CaptionInput, look: CaptionLook) {
   const options = translationLayoutOptions(look);
   if (options === undefined) return { translations: [], issues: [] };
   const text = painter.translation ?? painter;
+  const segments = prepared.translationSegments;
   const translations = segments.map((segment) =>
     layoutTranslation(segment.text, text.measurer, options),
   );
+  const shows = keepsAWord(prepared.captionUnits);
   const tooLong = segments.flatMap((segment, at) =>
-    translations[at]?.tooLong === true ? [translationTooLong(segment, options.maxLines)] : [],
+    translations[at]?.tooLong === true && shows(segment)
+      ? [translationTooLong(segment, options.maxLines)]
+      : [],
   );
-  const shown = segments.map((segment) => ({
+  const shown = segments.filter(shows).map((segment) => ({
     ...segment,
     text: shownText(segment.text, options.uppercase),
   }));
@@ -213,7 +221,7 @@ export function layoutCaptions(
     rule: look.lines,
     translation: prepared.translationSegments,
   });
-  const second = layoutTranslations(painter, prepared.translationSegments, look);
+  const second = layoutTranslations(painter, prepared, look);
   const layouts = pages.map((page) =>
     withPageTranslation(
       layoutCaptionPage(page, painter.measurer, options),
