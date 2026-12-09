@@ -6,6 +6,7 @@ import { checkPlanExtras } from './analysis-check-extras.js';
 import { checkCutsAgainstWords } from './analysis-check-cuts.js';
 import { checkCutRanges } from './analysis-check-ranges.js';
 import { checkCaptionReplace } from './analysis-check-replace.js';
+import { checkCaptionTranslation } from './analysis-check-translation.js';
 import { buildTimeline } from './build-timeline.js';
 import { mergeCutRanges } from './cut-spans.js';
 import type { EditPlan } from './edit-plan.js';
@@ -35,6 +36,7 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
     ...checkCutsAgainstWords({ cuts, spans, words }),
     ...checkCaptionWords({ captions, spans, media, words }),
     ...checkCaptionReplace({ captions, kept: timeline.words.flatMap((w) => words[w.i] ?? []) }),
+    ...checkCaptionTranslation({ captions, words, kept: timeline.words }),
     ...checkPlanExtras({ plan, durationMs: media.durationMs, spans, words }),
     ...gradeRangeIssues({ grade: plan.grade, timeline, wordCount: words.length }),
     ...splitIssues({ plan, timeline }),

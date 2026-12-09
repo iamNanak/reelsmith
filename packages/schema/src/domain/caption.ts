@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { WordIndexSchema } from './anchor.js';
+import { CaptionTranslationSchema } from './caption-translation.js';
 import { IdSchema } from './ids.js';
 import { visibleTextSchema } from './text.js';
 
@@ -71,6 +72,8 @@ export const CaptionsSchema = z.strictObject({
   /** A designer preset of the style, by id. No default: a default would change every planId. */
   preset: IdSchema.optional(),
   tweaks: CaptionTweaksSchema.optional(),
+  /** A translated second line under each page. No default (planId). See decision 0012. */
+  translation: CaptionTranslationSchema.optional(),
 });
 
 export type Captions = z.infer<typeof CaptionsSchema>;

@@ -76,3 +76,59 @@ describe('captions.preset and captions.tweaks', () => {
     expect(paths.every((path) => path.startsWith('captions'))).toBe(true);
   });
 });
+
+describe('captions.translation', () => {
+  const segment = { startWord: 0, endWord: 3, text: 'So today I want' };
+
+  it('accepts a translation and keeps it without adding defaults', () => {
+    const result = withCaptions({ translation: { lang: 'hi-Latn', segments: [segment] } });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.captions.translation).toEqual({ lang: 'hi-Latn', segments: [segment] });
+    }
+  });
+
+  it('accepts show: false and normalizes the text to NFC', () => {
+    const result = withCaptions({
+      translation: { lang: 'en', show: false, segments: [{ ...segment, text: ' Café ' }] },
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.captions.translation?.show).toBe(false);
+      expect(result.value.captions.translation?.segments[0]?.text).toBe('Café');
+    }
+  });
+
+  it('rejects a segment that ends before it starts, at the segment path', () => {
+    expect(
+      failurePaths({
+        translation: { lang: 'en', segments: [{ startWord: 5, endWord: 2, text: 'x' }] },
+      }),
+    ).toContain('captions.translation.segments[0]');
+  });
+
+  it.each([
+    ['no segments', { lang: 'en', segments: [] }],
+    ['401 segments', { lang: 'en', segments: Array.from({ length: 401 }, () => segment) }],
+    ['blank text', { lang: 'en', segments: [{ ...segment, text: '   ' }] }],
+    ['121 characters', { lang: 'en', segments: [{ ...segment, text: 'a'.repeat(121) }] }],
+    ['an unknown segment key', { lang: 'en', segments: [{ ...segment, color: 'red' }] }],
+    ['an unknown translation key', { lang: 'en', segments: [segment], font: 'x' }],
+    ['a bad language', { lang: 'english please', segments: [segment] }],
+    ['a missing language', { segments: [segment] }],
+  ])('rejects %s with a path under captions.translation', (_name, translation) => {
+    const paths = failurePaths({ translation });
+
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => path.startsWith('captions.translation'))).toBe(true);
+  });
+
+  it('accepts exactly 400 segments of 120 characters', () => {
+    const text = 'a'.repeat(120);
+    const segments = Array.from({ length: 400 }, (_, i) => ({ startWord: i, endWord: i, text }));
+
+    expect(withCaptions({ translation: { lang: 'pt-BR', segments } }).ok).toBe(true);
+  });
+});

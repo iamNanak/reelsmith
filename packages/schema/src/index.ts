@@ -16,6 +16,12 @@ export {
   type Captions,
 } from './domain/caption.js';
 export {
+  CaptionTranslationSchema,
+  CaptionTranslationSegmentSchema,
+  type CaptionTranslation,
+  type CaptionTranslationSegment,
+} from './domain/caption-translation.js';
+export {
   applyReplacements,
   replaceRuleKey,
   replaceWordKey,

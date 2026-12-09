@@ -49,3 +49,21 @@ describe('planId of a plan with pop tweaks but no pop spacing', () => {
     }
   });
 });
+
+describe('planId of a plan with a translation', () => {
+  it('differs from the same plan without one, and the old plan id is untouched', () => {
+    const withTranslation = parseEditPlan({
+      ...planInput,
+      captions: {
+        translation: { lang: 'hi', segments: [{ startWord: 0, endWord: 1, text: 'namaste' }] },
+      },
+    });
+    const without = parseEditPlan(planInput);
+
+    expect(withTranslation.ok && without.ok).toBe(true);
+    if (withTranslation.ok && without.ok) {
+      expect(planIdOf(withTranslation.value)).not.toBe(planIdOf(without.value));
+      expect(planIdOf(without.value)).toBe('pl-679f6fe54bbe9721');
+    }
+  });
+});
