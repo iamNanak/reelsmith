@@ -55,6 +55,26 @@ describe('caption preset commands', () => {
     expect(over.captions.tweaks).toEqual({ sizePx: 90, uppercase: true });
   });
 
+  it('merges pop field by field, both ways (scale then ms, ms then scale)', () => {
+    const plan = barePlan();
+    const scale = applied(plan, setCaptionTweaks(plan, { tweaks: { pop: { scale: 1.2 } } }));
+    const both = applied(scale, setCaptionTweaks(scale, { tweaks: { pop: { ms: 150 } } }));
+    expect(both.captions.tweaks).toEqual({ pop: { scale: 1.2, ms: 150 } });
+    const ms = applied(plan, setCaptionTweaks(plan, { tweaks: { pop: { ms: 150 } } }));
+    const back = applied(ms, setCaptionTweaks(ms, { tweaks: { pop: { scale: 1.1 } } }));
+    expect(back.captions.tweaks).toEqual({ pop: { ms: 150, scale: 1.1 } });
+  });
+
+  it('sets pop spacing without dropping scale or ms, and undo restores them', () => {
+    const plan = barePlan();
+    const pop = { scale: 1.2, ms: 150 };
+    const first = applied(plan, setCaptionTweaks(plan, { tweaks: { sizePx: 90, pop } }));
+    const command = setCaptionTweaks(first, { tweaks: { pop: { spacing: 'full' } } });
+    const spaced = applied(first, command);
+    expect(spaced.captions.tweaks).toEqual({ sizePx: 90, pop: { ...pop, spacing: 'full' } });
+    expect(undone(spaced, command)).toEqual(first);
+  });
+
   it('rejects out-of-range tweaks as issues', () => {
     expect(setCaptionTweaks(barePlan(), { tweaks: { sizePx: 500 } }).ok).toBe(false);
   });

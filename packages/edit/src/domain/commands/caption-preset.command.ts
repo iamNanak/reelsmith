@@ -13,6 +13,16 @@ export function setCaptionPreset(plan: EditPlan, options: { readonly preset: str
   });
 }
 
+/**
+ * Earlier tweaks with `next` over them; `pop` merges field by field, so setting only its scale
+ * keeps an earlier ms or spacing. (`lines` is replaced whole: its object form needs both fields.)
+ */
+function mergedTweaks(earlier: CaptionTweaks | undefined, next: CaptionTweaks): CaptionTweaks {
+  const merged = { ...earlier, ...next };
+  if (earlier?.pop === undefined || next.pop === undefined) return merged;
+  return { ...merged, pop: { ...earlier.pop, ...next.pop } };
+}
+
 /** Adds small caption changes on top of the preset; fields given here win over earlier tweaks. */
 export function setCaptionTweaks(
   plan: EditPlan,
@@ -20,7 +30,7 @@ export function setCaptionTweaks(
 ): EditResult {
   return prepareEdit(plan, {
     key: 'captions',
-    value: { ...plan.captions, tweaks: { ...plan.captions.tweaks, ...options.tweaks } },
+    value: { ...plan.captions, tweaks: mergedTweaks(plan.captions.tweaks, options.tweaks) },
     description: `Caption tweaks → ${Object.keys(options.tweaks).join(', ')}`,
   });
 }
