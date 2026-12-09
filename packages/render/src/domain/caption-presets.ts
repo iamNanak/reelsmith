@@ -211,9 +211,8 @@ export function parseCaptionPresets(
   if (!isObject(presets) || Object.keys(presets).length === 0) {
     return err(fail('presets', 'must be an object with at least one preset'));
   }
-  const { defaultPreset } = file;
-  const defaultId = defaultPreset === undefined ? Object.keys(presets)[0] : defaultPreset;
-  if (typeof defaultId !== 'string' || !(defaultId in presets)) {
+  const defaultId = file.defaultPreset;
+  if (typeof defaultId !== 'string' || !Object.hasOwn(presets, defaultId)) {
     return err(fail('defaultPreset', 'must name one of the keys of `presets`'));
   }
   const base = Object.fromEntries(Object.entries(file).filter(([key]) => !NOT_BASE.includes(key)));

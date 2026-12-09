@@ -36,7 +36,7 @@ const karaokeBox = {
 };
 
 function withPreset(preset: Record<string, unknown>, extra: Record<string, unknown> = {}) {
-  return { ...mural, presets: { x: { label: 'X', ...preset } }, ...extra };
+  return { ...mural, defaultPreset: 'x', presets: { x: { label: 'X', ...preset } }, ...extra };
 }
 
 function failure(json: unknown) {
@@ -87,10 +87,19 @@ describe('parseCaptionPresets', () => {
     expect(parseCaptionPresets(pill, ctx).ok).toBe(true);
   });
 
-  it('rejects a defaultPreset that is not a key, empty presets and bad ids', () => {
+  it('defaultPreset missing is CAPTIONS_INVALID', () => {
+    const noDefault = { ...mural, presets: { x: { label: 'X' } } };
+    expectInvalid(noDefault, 'defaultPreset');
+  });
+
+  it('rejects a defaultPreset that is not an own key, empty presets and bad ids', () => {
     expectInvalid(withPreset({}, { defaultPreset: 'nope' }), 'defaultPreset');
-    expectInvalid({ ...mural, presets: {} }, 'presets');
-    expectInvalid({ ...mural, presets: { 'Big Pop': { label: 'x' } } }, 'presets.Big Pop');
+    expectInvalid(withPreset({}, { defaultPreset: 'constructor' }), 'defaultPreset');
+    expectInvalid({ ...mural, defaultPreset: 'x', presets: {} }, 'presets');
+    expectInvalid(
+      { ...mural, defaultPreset: 'Big Pop', presets: { 'Big Pop': { label: 'x' } } },
+      'presets.Big Pop',
+    );
   });
 
   it('rejects unknown preset keys and out-of-range lines', () => {

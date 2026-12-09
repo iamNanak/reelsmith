@@ -1,13 +1,12 @@
 import { closestKey, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { CAPTION_LIMITS, type Highlight, type LineRule, type Treatment } from './caption-axes.js';
-import { isNumber, keyProblem, type Fail } from './caption-look.js';
+import { isNumber, keyProblem, nested, opaqueColorProblem, type Fail } from './caption-look.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
 /**
  * Reads the three axes of a captions.json preset (lines, treatment, highlight). `fail` already
  * carries the preset's path prefix; `path` is the axis field name. Pure.
  */
-const OPAQUE = /^#[0-9a-f]{6}$/i;
 const TREATMENTS = ['none', 'soft', 'strong', 'outline', 'box'];
 const HIGHLIGHTS = ['none', 'colour', 'box', 'karaoke', 'pop', 'reveal', 'keyword'];
 
@@ -15,15 +14,8 @@ function inRange(value: unknown, range: readonly [number, number]): value is num
   return isNumber(value) && value >= range[0] && value <= range[1];
 }
 
-function opaque(json: JsonObject, key: string, inner: Fail) {
-  const value = json[key];
-  if (typeof value === 'string' && OPAQUE.test(value)) return undefined;
-  return inner(key, 'must be an opaque #RRGGBB colour (no alpha digits)');
-}
-
-/** A Fail whose paths all sit under `path` (the axis field); '' means the axis itself. */
 function nestedFail(fail: Fail, path: string): Fail {
-  return (inner, problem, hint) => fail(inner === '' ? path : `${path}.${inner}`, problem, hint);
+  return nested(fail, `${path}.`);
 }
 
 function kindOf(json: unknown, known: readonly string[], inner: Fail) {
@@ -65,7 +57,7 @@ function parseBox(json: JsonObject, inner: Fail): Result<Treatment, EngineError>
   if (shape !== 'line' && shape !== 'block') {
     return err(inner('shape', 'must be "line" or "block"'));
   }
-  const bad = opaque(json, 'color', inner);
+  const bad = opaqueColorProblem(json, 'color', inner);
   if (bad !== undefined) return err(bad);
   for (const key of ['radiusPx', 'padX', 'padY']) {
     const value = json[key];
@@ -116,7 +108,7 @@ function parseKeyword(json: JsonObject, inner: Fail): Result<Highlight, EngineEr
     return err(inner('style', 'must be "colour" or "pill"'));
   }
   if (!pill) return ok({ kind: 'keyword', style: 'colour' });
-  const bad = opaque(json, 'color', inner);
+  const bad = opaqueColorProblem(json, 'color', inner);
   return bad === undefined
     ? ok({ kind: 'keyword', style: 'pill', color: json.color as string })
     : err(bad);
@@ -128,7 +120,7 @@ function withColor(
   inner: Fail,
 ): Result<Highlight, EngineError> {
   const problem = keyProblem(json, ['kind', key], inner);
-  const bad = problem ?? opaque(json, key, inner);
+  const bad = problem ?? opaqueColorProblem(json, key, inner);
   if (bad !== undefined) return err(bad);
   const value = json[key] as string;
   return ok(

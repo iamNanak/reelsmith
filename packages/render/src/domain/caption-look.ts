@@ -28,6 +28,7 @@ const REQUIRED = [
 const KEYS = [...REQUIRED, 'emphasisColor', 'stroke', 'defaultPreset', 'presets'];
 const STROKE_KEYS = ['color', 'widthPx'];
 const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+const OPAQUE_COLOR = /^#[0-9a-f]{6}$/i;
 const FONT_PATH = /^fonts\/([A-Za-z0-9 _.-]+)\.(ttf|otf)$/i;
 /** The base look is checked at two caption lines; both must fit inside the safe box above `bottomY`. */
 const BASE_LINES = 2;
@@ -43,8 +44,10 @@ export function failWith(ctx: CaptionLookContext): Fail {
     );
 }
 
+/** Paths sit under `prefix` (which ends in "."); an empty path names the prefix itself. */
 export function nested(fail: Fail, prefix: string): Fail {
-  return (path, problem, hint) => fail(`${prefix}${path}`, problem, hint);
+  return (path, problem, hint) =>
+    fail(path === '' ? prefix.replace(/\.$/, '') : `${prefix}${path}`, problem, hint);
 }
 
 export function keyProblem(json: JsonObject, keys: readonly string[], fail: Fail) {
@@ -62,6 +65,13 @@ export function colorProblem(json: JsonObject, key: string, fail: Fail) {
   const value = json[key];
   if (typeof value === 'string' && COLOR.test(value)) return undefined;
   return fail(key, 'must be a #RRGGBB or #RRGGBBAA colour');
+}
+
+/** Like colorProblem, but no alpha digits: exactly #RRGGBB. */
+export function opaqueColorProblem(json: JsonObject, key: string, fail: Fail) {
+  const value = json[key];
+  if (typeof value === 'string' && OPAQUE_COLOR.test(value)) return undefined;
+  return fail(key, 'must be an opaque #RRGGBB colour (no alpha digits)');
 }
 
 function strokeProblem(stroke: unknown, fail: Fail): EngineError | undefined {
