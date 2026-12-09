@@ -1,6 +1,7 @@
 import { ok, type EngineError, type PlanIssue, type Result } from '@reelsmith/schema';
 import type { HookCue } from '../domain/hook-cue.js';
 import { fillHook } from '../domain/hook-fill.js';
+import type { HookLines } from '../domain/hook-lines.js';
 import { injectSlots } from '../domain/lottie-inject.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import { cueMeasurer, planFontsFor, type FontFiles } from './cue-fonts.js';
@@ -10,6 +11,8 @@ import type { PreparedCue } from './prepare-cues.js';
 export interface LoadedHookLottie {
   readonly lottie: unknown;
   readonly fonts: Record<string, Uint8Array>;
+  /** The lines chosen (their count centres the block, hook-position.ts), size and widths. */
+  readonly lines: HookLines;
   /** HOOK_TEXT_OVERFLOW when the text is too wide even at the floor. */
   readonly issues: readonly PlanIssue[];
 }
@@ -43,5 +46,6 @@ export function loadHookLottie(
     minTextPx: context.minTextPx,
   });
   if (!filled.ok) return filled;
-  return ok({ lottie: filled.value.lottie, fonts: planned.fonts, issues: filled.value.issues });
+  const { lottie, lines, issues } = filled.value;
+  return ok({ lottie, fonts: planned.fonts, lines, issues });
 }
