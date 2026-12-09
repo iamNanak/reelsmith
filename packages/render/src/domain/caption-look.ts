@@ -25,7 +25,7 @@ const REQUIRED = [
   'bottomY',
   'uppercase',
 ];
-const KEYS = [...REQUIRED, 'emphasisColor', 'stroke', 'defaultPreset', 'presets'];
+const KEYS = [...REQUIRED, 'emphasisColor', 'stroke', 'translation', 'defaultPreset', 'presets'];
 const STROKE_KEYS = ['color', 'widthPx'];
 const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 const OPAQUE_COLOR = /^#[0-9a-f]{6}$/i;
@@ -61,7 +61,7 @@ export function keyProblem(json: JsonObject, keys: readonly string[], fail: Fail
   return undefined;
 }
 
-function colorProblem(json: JsonObject, key: string, fail: Fail) {
+export function colorProblem(json: JsonObject, key: string, fail: Fail) {
   const value = json[key];
   if (typeof value === 'string' && COLOR.test(value)) return undefined;
   return fail(key, 'must be a #RRGGBB or #RRGGBBAA colour');

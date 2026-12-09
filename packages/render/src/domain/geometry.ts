@@ -21,6 +21,8 @@ const SIDE_SHARE = 0.12;
 const BOTTOM_SHARE = 0.2;
 /** Text shorter than 4% of the frame height is hard to read on a phone. */
 const MIN_TEXT_SHARE = 0.04;
+/** The translated second line may shrink to 60 px at 1920 high (ruling R3). */
+const MIN_TRANSLATION_SHARE = 60 / 1920;
 
 /**
  * Where text may go on a frame: not in the right 12% (mirrored on the left) and not in the
@@ -39,6 +41,11 @@ export function safeBox(frame: Size): Rect {
 /** 4% of the frame height, rounded up: 77 px at 1920, 44 px at 1080. */
 export function minTextPx(frameHeight: number): number {
   return Math.ceil(frameHeight * MIN_TEXT_SHARE);
+}
+
+/** 60 px at 1920 high, rounded up: 34 px at 1080. The translated line's floor. */
+export function minTranslationPx(frameHeight: number): number {
+  return Math.ceil(frameHeight * MIN_TRANSLATION_SHARE);
 }
 
 export function isInsideBox(rect: Rect, box: Rect): boolean {

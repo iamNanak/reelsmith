@@ -20,6 +20,7 @@ import {
   type Fail,
 } from './caption-look.js';
 import type { CaptionDesign } from './caption-paint.js';
+import { withTranslation } from './caption-translation-look.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
 interface CaptionPresetEntry {
@@ -51,6 +52,7 @@ const OVERRIDES = [
   'stroke',
   'bottomY',
   'uppercase',
+  'translation',
 ];
 const NOT_BASE = ['defaultPreset', 'presets'];
 /** Extra padding the engine adds around a treatment: a strong shadow, or a plate's larger pad. */
@@ -174,12 +176,21 @@ function parsePreset(
     shapeProblem(merged, check) ??
     treatmentProblem(axes.value, merged, check);
   if (problem !== undefined) return err(problem);
+  return buildEntry(raw, { merged, axes: axes.value, ctx, fail });
+}
+
+function buildEntry(
+  raw: JsonObject,
+  { merged, axes, ctx, fail }: { merged: JsonObject; axes: Axes } & Omit<PresetSource, 'base'>,
+): Result<CaptionPresetEntry, EngineError> {
   const family = fontFamily(merged, ctx, fail);
   if (!family.ok) return family;
   const flat = toDesign(merged, { ...ctx, family: family.value });
-  const design = { ...flat, ...axes.value, padPx: flat.padPx + extraPad(axes.value) };
+  const styled = { ...flat, ...axes, padPx: flat.padPx + extraPad(axes) };
+  const design = withTranslation(styled, { json: merged, fail, ctx });
+  if (!design.ok) return design;
   const description = typeof raw.description === 'string' ? { description: raw.description } : {};
-  return ok({ label: raw.label as string, ...description, design });
+  return ok({ label: raw.label as string, ...description, design: design.value });
 }
 
 function parseEach(
@@ -207,8 +218,10 @@ export function parseCaptionPresets(
   const baseDesign = parseCaptionLook(json, ctx);
   if (!baseDesign.ok) return baseDesign;
   const file = json as JsonObject;
-  if (!('presets' in file)) return ok(implicitPresetSet(baseDesign.value));
   const fail = failWith(ctx);
+  const withBlock = withTranslation(baseDesign.value, { json: file, fail, ctx });
+  if (!withBlock.ok) return withBlock;
+  if (!('presets' in file)) return ok(implicitPresetSet(withBlock.value));
   const { presets } = file;
   if (!isObject(presets) || Object.keys(presets).length === 0) {
     return err(fail('presets', 'must be an object with at least one preset'));

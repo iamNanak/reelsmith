@@ -2,6 +2,7 @@ import {
   DEFAULT_LINE_RULE,
   type Highlight,
   type LineRule,
+  type TranslationDesign,
   type Treatment,
 } from './caption-axes.js';
 import { pageUnits, pillsFor, revealedCount, type PageMarks } from './caption-highlight.js';
@@ -66,6 +67,8 @@ export interface CaptionDesign {
   readonly lines: LineRule;
   readonly treatment: Treatment;
   readonly highlight: Highlight;
+  /** The second line's look; absent when the style or preset has no `translation` block. */
+  readonly translation?: TranslationDesign;
 }
 
 /** The look for a style without captions.json (white, yellow highlight, no stroke). */

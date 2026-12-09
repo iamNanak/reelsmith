@@ -1,5 +1,5 @@
 // Caption rules style:check adds on top of render's own captions.json checks:
-// - text that can sit on a plate or pill must reach WCAG contrast 4.5 : 1 against it;
+// - text (incl. the translation line) that can sit on a plate or pill must reach WCAG contrast 4.5 : 1 against it;
 // - the caption font must fit the caption band's bound: hhea ascender at most 1.5 em, and
 //   ascender + |descender| at most 1.8 em.
 import { readFileSync } from 'node:fs';
@@ -61,6 +61,7 @@ function platePairs(design: Design): Pair[] {
     ['color', design.textColor],
     ['highlightColor', design.highlightColor],
     ['emphasisColor', design.emphasisColor],
+    ['translation.color', design.translation?.color],
     ['highlight.upcomingColor', highlight.kind === 'karaoke' ? highlight.upcomingColor : undefined],
   ];
   return texts.flatMap(([field, text]) =>
