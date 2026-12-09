@@ -24,6 +24,14 @@ const PhraseRefSchema = z.strictObject({
   nth: z.number().int().positive().default(1),
 });
 
+const TranslationSchema = z.strictObject({
+  lang: z.string().min(2),
+  /** Each segment covers the words from the start of `from` to the end of `to`. */
+  segments: z
+    .array(z.strictObject({ from: PhraseRefSchema, to: PhraseRefSchema, text: z.string().min(1) }))
+    .min(1),
+});
+
 /** `recipes/<clip>.<style>.recipe.json` */
 export const RecipeSchema = z.strictObject({
   clip: z.string().min(1),
@@ -39,6 +47,8 @@ export const RecipeSchema = z.strictObject({
   music: MusicSchema.optional(),
   /** Becomes `plan.captions.preset`; left out, the style's default preset applies. */
   captionPreset: IdSchema.optional(),
+  /** Becomes `plan.captions.translation` (second caption line), resolved to word indexes. */
+  translation: TranslationSchema.optional(),
 });
 
 export type Recipe = z.output<typeof RecipeSchema>;
@@ -86,10 +96,32 @@ function formatIssue(issue: PlanIssue): string {
   return `${issue.code} at ${issue.path === '' ? 'plan' : issue.path}: ${issue.message}`;
 }
 
+type Translation = NonNullable<Recipe['translation']>;
+
+function resolveTranslation(analysis: Analysis, translation: Translation) {
+  const found = translation.segments.map((segment) => {
+    const from = findPhrase(analysis.transcript.words, segment.from);
+    const to = findPhrase(analysis.transcript.words, segment.to);
+    return { segment, from, to };
+  });
+  const errors = found.flatMap(({ from, to }) => [
+    ...(from.ok ? [] : [from.error]),
+    ...(to.ok ? [] : [to.error]),
+  ]);
+  const segments = found.flatMap(({ segment, from, to }) =>
+    from.ok && to.ok
+      ? [{ startWord: from.value.startWord, endWord: to.value.endWord, text: segment.text }]
+      : [],
+  );
+  return { value: { lang: translation.lang, segments }, errors };
+}
+
 function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]> {
   const emphasis = findAll(analysis, recipe.emphasis, wordIndexes);
   const featured = findAll(analysis, recipe.featured, (anchor, ref) => ({ id: ref.id, anchor }));
-  const errors = [...emphasis.errors, ...featured.errors];
+  const translation =
+    recipe.translation === undefined ? undefined : resolveTranslation(analysis, recipe.translation);
+  const errors = [...emphasis.errors, ...featured.errors, ...(translation?.errors ?? [])];
   if (errors.length > 0) return err(errors);
   const slots = featured.values.length === 0 ? {} : { featured: featured.values };
   return ok({
@@ -102,6 +134,7 @@ function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]
       emphasis: [...new Set(emphasis.values.flat())].sort((a, b) => a - b),
       overrides: [],
       ...(recipe.captionPreset === undefined ? {} : { preset: recipe.captionPreset }),
+      ...(translation === undefined ? {} : { translation: translation.value }),
     },
     style: { id: recipe.style, slots },
     audio: recipe.music === undefined ? {} : { music: recipe.music },

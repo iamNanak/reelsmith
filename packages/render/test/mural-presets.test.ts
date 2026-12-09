@@ -52,7 +52,24 @@ describe("Mural's caption presets", () => {
     const now = await captionsOf(STYLES);
 
     expect(old.defaultId).toBe('default');
-    expect(now.presets.get('classic')?.design).toEqual(old.presets.get('default')?.design);
+    // The second-line (translation) look is new; every other field is unchanged.
+    const classic = { ...now.presets.get('classic')?.design, translation: undefined };
+    expect(classic).toEqual({ ...old.presets.get('default')?.design, translation: undefined });
+  });
+
+  it('every preset draws a second line; karaoke-box has dark text for its yellow plate', async () => {
+    const { presets } = await captionsOf(STYLES);
+    for (const [id, preset] of presets) {
+      expect(preset.design.translation, id).toBeDefined();
+    }
+    const base = { sizePx: 62, lineHeight: 1.2, gapPx: 12, maxLines: 2, uppercase: false };
+    expect(presets.get('classic')?.design.translation).toMatchObject({
+      ...base,
+      color: '#FFFFFF',
+    });
+    const plate = presets.get('karaoke-box')?.design.translation;
+    expect(plate).toMatchObject({ ...base, gapPx: 14, color: '#111111' });
+    expect(plate?.gapPx).toBeGreaterThanOrEqual(2 * 6);
   });
 
   it('the stand-ins pick the axes the guide describes', async () => {

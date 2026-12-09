@@ -30,3 +30,20 @@ over the first seconds, picked by name with `style.slots.hook`; see "Hook card" 
 stand-ins**, labelled "(stand-in)", made under decision 0013 the way decision 0009 allowed for
 Mural's template. They are the project's own work and use only Mural's OFL font. The designer's
 presets must replace them before any public release.
+
+### Adding a second-line (translation) design
+
+A bilingual reel draws the translated text as a second line under the spoken words. The engine
+only draws it when `captions.json` has a `translation` block, either at the top level (every
+preset uses it) or inside a preset (that block replaces the top-level one whole). Without a block,
+a plan that draws a translation fails with `CAPTION_TRANSLATION_UNSUPPORTED`, and `list_assets`
+says "no second line" for that preset.
+
+1. Add `"translation": { "sizePx": 62, "lineHeight": 1.2, "gapPx": 12, "maxLines": 2, "color": "#FFFFFF", "uppercase": false }`
+   to the base look. `sizePx` is at least 60 on the 1920-pixel design height.
+2. For a preset whose plate or pill would hide that colour (a yellow box, say), give the preset its
+   own `translation` block with a readable colour, and a `gapPx` of at least twice the plate's `padY`.
+3. Run `pnpm style:check <id>` (contrast on plates) and look at one frame with a two-line
+   translation. Mural's block is the working example.
+
+Field rules are in "Translation block" in `docs/styles/slot-contract.md`.

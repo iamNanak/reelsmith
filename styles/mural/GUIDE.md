@@ -161,9 +161,14 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   `set_caption_preset`, `set_caption_tweaks` or `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
   preset with `look`.
 
-- **Bilingual captions:** Mural has no second-line (translation) design yet, so a drawn
-  `captions.translation` fails with `CAPTION_TRANSLATION_UNSUPPORTED`. If the user asks for a
-  translation, say so; `show: false` still keeps it for a subtitle file.
+- **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
+  the spoken words. It is static, mixed case (never upper-cased) and drawn in the bundled Noto
+  Sans Bold: 62 px, line height 1.2, 12 px under the main caption, up to 2 lines, white. It is an
+  engineering stand-in until the motion designer's look replaces it. `karaoke-box` differs: its
+  second line is dark `#111111` (14 px gap) so it reads on the yellow plate. Keep each segment
+  short (about one caption page, never over 120 characters). After rendering, `look` at one frame
+  of a two-line translation and check that it does not crowd the main caption or the bottom
+  safe zone. `show: false` still keeps the translation for a subtitle file without drawing it.
 
 - **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one
   on the twist. Nothing on the tutorial steps, where the viewer needs to read.

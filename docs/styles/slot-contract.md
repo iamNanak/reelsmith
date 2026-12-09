@@ -378,6 +378,35 @@ Checks `pnpm style:check` adds (it fails the style; there is no load-time warnin
   the glyphs, well under hhea's. A taller font fails, with the font and its measured height
   named.
 
+### Translation block (second caption line)
+
+A bilingual plan (`captions.translation`) draws the translated text as a static second line under
+the spoken words of each caption page. The look comes from an optional `translation` key, in the
+base look or in a preset:
+
+```json
+"translation": { "sizePx": 62, "lineHeight": 1.2, "gapPx": 12, "maxLines": 2, "color": "#FFFFFF", "uppercase": false }
+```
+
+| Field        | Rule                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sizePx`     | Required. At least 60 on the 1920 design height (a floor so it stays readable on a phone).                                                                    |
+| `lineHeight` | Required. 0.8 to 2.5, a share of `sizePx`.                                                                                                                    |
+| `gapPx`      | Required. 0 to 240 px between the main caption and the second line. Design rule (not checked by the engine): with a `line` plate keep it at least `2 × padY`. |
+| `color`      | Required. `#RRGGBB` or `#RRGGBBAA`.                                                                                                                           |
+| `maxLines`   | Optional, 1 to 3 (whole number). Default 2.                                                                                                                   |
+| `uppercase`  | Optional, default `false`: a translation is never upper-cased unless the style asks.                                                                          |
+| `font`       | Optional. `fonts/<file>` in the style folder; without it the bundled Noto Sans Bold chain draws it (Devanagari, emoji too).                                   |
+
+- **A preset block replaces the base block whole**, as `treatment` and `highlight` do: it is not
+  merged field by field. A preset with no block uses the base block.
+- **No block, no design.** There is no default second-line look: if the preset in use has none and
+  the plan draws a translation (`show` is not `false`), `plan_edit` and `render` fail with
+  `CAPTION_TRANSLATION_UNSUPPORTED`. `show: false` keeps the text for a subtitle file only.
+- Unknown keys and out-of-range values are `CAPTIONS_INVALID`, naming the field.
+- **Contrast:** `pnpm style:check` also checks the translation colour (base block or preset's)
+  against a plate or pill behind the text, at 4.5 : 1, like the other text colours.
+
 **User tweaks.** The user may ask their agent for small changes on top of a preset, written to the
 plan's `captions.tweaks` only when asked: `lines`, `sizePx` (from the canvas minimum, 77 on
 1080 × 1920, to 160, and it must fit above `bottomY`), `bottomY` (inside the safe box with room

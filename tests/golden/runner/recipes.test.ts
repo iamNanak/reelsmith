@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AnalysisSchema } from '@reelsmith/schema';
+import { AnalysisSchema, checkPlanAgainstAnalysis } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { goldenDir, readManifest } from '../manifest.js';
 import { resolveRecipe } from '../harness/recipe.js';
@@ -21,6 +21,19 @@ describe('parseRecipeFile', () => {
       id: 'talking-head-01.billboard',
       clipId: 'talking-head-01',
       style: 'billboard',
+    });
+  });
+
+  it('reads an optional variant: <clip>.<style>.<variant>.recipe.json', () => {
+    const parsed = parseRecipeFile(
+      'hinglish-hindi-01.mural.bilingual.recipe.json',
+      recipe('hinglish-hindi-01', 'mural'),
+    );
+
+    expect(parsed.ok && parsed.value).toMatchObject({
+      id: 'hinglish-hindi-01.mural.bilingual',
+      clipId: 'hinglish-hindi-01',
+      style: 'mural',
     });
   });
 
@@ -78,6 +91,41 @@ describe('the checked-in recipes', () => {
     );
     expect(cases.every((c) => clipIds.has(c.clipId))).toBe(true);
   });
+
+  it('has a Hinglish case with an English second line on Mural, next to the plain one', () => {
+    const ids = cases.filter((c) => c.style === 'mural').map((c) => c.id);
+
+    expect(ids).toContain('hinglish-hindi-01.mural');
+    const bilingual = cases.find((c) => c.id === 'hinglish-hindi-01.mural.bilingual');
+    expect(bilingual?.recipe.translation?.lang).toBe('en');
+    expect(
+      cases.find((c) => c.id === 'hinglish-hindi-01.mural')?.recipe.translation,
+    ).toBeUndefined();
+  });
+
+  // The pinned analysis of this clip (any style; analysis does not depend on it): the bilingual recipe must cover every
+  // kept word, so the plan has no translation gap or cut warnings.
+  const pinned = join(
+    goldenDir,
+    'expected',
+    'hinglish-hindi-01.billboard-fixture',
+    'analysis.json',
+  );
+  it.skipIf(!existsSync(pinned))(
+    'the bilingual Hinglish translation covers every kept word',
+    () => {
+      const analysis = AnalysisSchema.parse(JSON.parse(readFileSync(pinned, 'utf8')));
+      const bilingual = cases.find((c) => c.id === 'hinglish-hindi-01.mural.bilingual');
+      if (bilingual === undefined) throw new Error('bilingual recipe missing');
+
+      const resolved = resolveRecipe(bilingual.recipe, analysis);
+
+      expect(resolved.ok ? [] : resolved.error).toEqual([]);
+      const issues = resolved.ok ? checkPlanAgainstAnalysis(resolved.value, analysis) : [];
+      const translation = issues.filter((issue) => issue.code.startsWith('CAPTION_TRANSLATION'));
+      expect(translation.map((issue) => issue.code)).toEqual([]);
+    },
+  );
 
   const approved = cases
     .map((c) => ({ c, file: join(goldenDir, 'expected', c.id, 'analysis.json') }))

@@ -161,6 +161,57 @@ describe('resolveRecipe', () => {
   });
 });
 
+describe('resolveRecipe translation', () => {
+  const translation = {
+    lang: 'en',
+    segments: [
+      { from: { text: 'Nobody' }, to: { text: 'store' }, text: 'Nobody tells you this.' },
+      { from: { text: 'first hundred' }, to: { text: 'orders' }, text: 'Your first orders.' },
+    ],
+  };
+
+  it('turns each segment into the word range from its first to its last phrase', () => {
+    const resolved = resolveRecipe(recipe({ translation }), analysis);
+
+    expect(resolved.ok && resolved.value.captions.translation).toEqual({
+      lang: 'en',
+      segments: [
+        { startWord: 0, endWord: 7, text: 'Nobody tells you this.' },
+        { startWord: 10, endWord: 12, text: 'Your first orders.' },
+      ],
+    });
+  });
+
+  it('leaves captions.translation out when the recipe has none', () => {
+    const resolved = resolveRecipe(recipe(), analysis);
+
+    expect(resolved.ok && 'translation' in resolved.value.captions).toBe(false);
+  });
+
+  it('names a segment phrase that is not in the transcript', () => {
+    const bad = {
+      ...translation,
+      segments: [{ ...translation.segments[0], to: { text: 'kiwi' } }],
+    };
+
+    const errors = errorsOf(resolveRecipe(recipe({ translation: bad }), analysis));
+
+    expect(errors).toEqual(['recipe word "kiwi" (nth 1) not in transcript, update the recipe']);
+  });
+
+  it('fails a segment that ends before it starts', () => {
+    const bad = {
+      ...translation,
+      segments: [{ from: { text: 'store' }, to: { text: 'Nobody' }, text: 'Backwards.' }],
+    };
+
+    const errors = errorsOf(resolveRecipe(recipe({ translation: bad }), analysis));
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('endWord');
+  });
+});
+
 describe('RecipeSchema', () => {
   it('rejects unknown keys and bad cut modes', () => {
     expect(RecipeSchema.safeParse({ ...billboard, extra: 1 }).success).toBe(false);

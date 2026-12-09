@@ -31,6 +31,7 @@ function muralWith(probe: Json): string {
   return stylesDir;
 }
 
+const DARK_TRANSLATION = { sizePx: 62, lineHeight: 1.2, gapPx: 14, maxLines: 2, uppercase: false };
 const PLATE = { kind: 'box', shape: 'line', color: '#FFE14D', radiusPx: 18, padX: 24, padY: 6 };
 
 describe('contrastRatio', () => {
@@ -86,7 +87,14 @@ describe('caption contrast', () => {
     const check = byName(await checkStyleFolder(faint, 'mural'), 'caption contrast');
     expect(check?.status).toBe('fail');
     expect(check?.detail).toContain('probe: color #11111133 on plate #FFE14D');
-    const solid = muralWith({ color: '#111111FF', highlightColor: '#B3122E', treatment: PLATE });
+    // The probe would otherwise inherit Mural's white second line, which fails on a plate.
+    const translation = { ...DARK_TRANSLATION, color: '#111111' };
+    const solid = muralWith({
+      color: '#111111FF',
+      highlightColor: '#B3122E',
+      treatment: PLATE,
+      translation,
+    });
     expect(byName(await checkStyleFolder(solid, 'mural'), 'caption contrast')?.status).toBe('pass');
   });
 

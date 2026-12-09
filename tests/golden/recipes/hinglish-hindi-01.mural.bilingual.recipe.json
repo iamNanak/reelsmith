@@ -1,0 +1,227 @@
+{
+  "clip": "hinglish-hindi-01",
+  "style": "mural",
+  "language": "hi",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "featured": [
+    {
+      "id": "f-1",
+      "text": "विकिपीटिया"
+    }
+  ],
+  "translation": {
+    "lang": "en",
+    "segments": [
+      {
+        "from": {
+          "text": "मैं आपका परीछे",
+          "nth": 1
+        },
+        "to": {
+          "text": "सकते हैं",
+          "nth": 1
+        },
+        "text": "I can give you a reference."
+      },
+      {
+        "from": {
+          "text": "मैं आपका शुगा",
+          "nth": 1
+        },
+        "to": {
+          "text": "करनाल",
+          "nth": 1
+        },
+        "text": "I am here with Dr. Shweta Yadav, for Karnal."
+      },
+      {
+        "from": {
+          "text": "मैं पने",
+          "nth": 1
+        },
+        "to": {
+          "text": "पिता",
+          "nth": 1
+        },
+        "text": "I studied under your father."
+      },
+      {
+        "from": {
+          "text": "आपका मैंने",
+          "nth": 1
+        },
+        "to": {
+          "text": "को बोलती है",
+          "nth": 1
+        },
+        "text": "I have heard that you tell your students"
+      },
+      {
+        "from": {
+          "text": "कि आप विकिपीटिया",
+          "nth": 1
+        },
+        "to": {
+          "text": "विकिपीटिया पे जाईए",
+          "nth": 1
+        },
+        "text": "to go to Wikipedia."
+      },
+      {
+        "from": {
+          "text": "ज़ाई",
+          "nth": 1
+        },
+        "to": {
+          "text": "पता है",
+          "nth": 1
+        },
+        "text": "As far as I know."
+      },
+      {
+        "from": {
+          "text": "सरे",
+          "nth": 1
+        },
+        "to": {
+          "text": "मुझे जाईए",
+          "nth": 1
+        },
+        "text": "Madam, you say I should go to Wikipedia,"
+      },
+      {
+        "from": {
+          "text": "तो आप",
+          "nth": 1
+        },
+        "to": {
+          "text": "क्यो बोलती है",
+          "nth": 1
+        },
+        "text": "so why do you say that?"
+      },
+      {
+        "from": {
+          "text": "आप बता",
+          "nth": 1
+        },
+        "to": {
+          "text": "सकते है",
+          "nth": 1
+        },
+        "text": "Can you explain?"
+      },
+      {
+        "from": {
+          "text": "आप विकिपीटिया पे",
+          "nth": 3
+        },
+        "to": {
+          "text": "विकिपीटिया पे जाईए",
+          "nth": 2
+        },
+        "text": "Go to Wikipedia,"
+      },
+      {
+        "from": {
+          "text": "कि मैंने",
+          "nth": 1
+        },
+        "to": {
+          "text": "पुट्सीखा",
+          "nth": 1
+        },
+        "text": "because I asked Deepika about it,"
+      },
+      {
+        "from": {
+          "text": "वो कोई",
+          "nth": 1
+        },
+        "to": {
+          "text": "सकता",
+          "nth": 1
+        },
+        "text": "and nobody can edit it,"
+      },
+      {
+        "from": {
+          "text": "या",
+          "nth": 1
+        },
+        "to": {
+          "text": "अगर देता है",
+          "nth": 1
+        },
+        "text": "or if someone does edit,"
+      },
+      {
+        "from": {
+          "text": "तो वो",
+          "nth": 1
+        },
+        "to": {
+          "text": "परिक्षन होता है",
+          "nth": 1
+        },
+        "text": "it gets checked and reviewed."
+      },
+      {
+        "from": {
+          "text": "लोग",
+          "nth": 1
+        },
+        "to": {
+          "text": "नहीं समपादेत",
+          "nth": 1
+        },
+        "text": "Some people edit, some do not,"
+      },
+      {
+        "from": {
+          "text": "देकते",
+          "nth": 1
+        },
+        "to": {
+          "text": "नहीं है",
+          "nth": 1
+        },
+        "text": "and others check whether it is right."
+      },
+      {
+        "from": {
+          "text": "तो इसी",
+          "nth": 1
+        },
+        "to": {
+          "text": "साथ",
+          "nth": 1
+        },
+        "text": "That is why, with every edit,"
+      },
+      {
+        "from": {
+          "text": "कोई नहीं",
+          "nth": 1
+        },
+        "to": {
+          "text": "जुड़ा होता है",
+          "nth": 1
+        },
+        "text": "a source is attached,"
+      },
+      {
+        "from": {
+          "text": "अगर नहीं",
+          "nth": 1
+        },
+        "to": {
+          "text": "अगता देता है",
+          "nth": 1
+        },
+        "text": "and if there is none, it is flagged."
+      }
+    ]
+  }
+}

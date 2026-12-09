@@ -73,6 +73,11 @@ the bundled Noto fonts.
 | `reveal`            | 2 × 18   | Outline (stroke, no shadow)     | Words appear as they are said; spoken word yellow.                     |
 | `keyword`           | 1 × 22   | Soft shadow, stroke             | No tracking; emphasis words dark `#111111` on a yellow `#FFE14D` pill. |
 
+Second line (`translation` block, a stand-in like the presets): every preset draws it. Base block
+(`classic`, `word-pop`, `reveal`, `keyword`): 62 px, line height 1.2, 12 px gap, up to 2 lines,
+white, not upper-cased, bundled Noto Sans Bold. `karaoke-box` has its own block: dark `#111111`
+on the yellow plate (gap 14 px, at least 2 × the plate's `padY` 6).
+
 Notes:
 
 - `karaoke-box` uses a darker red (`#B3122E`) than the test fixture's `#D7263D`, which is 3.8 : 1

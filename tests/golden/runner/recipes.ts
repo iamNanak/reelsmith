@@ -22,12 +22,13 @@ export interface GoldenCase {
   readonly recipe: Recipe;
 }
 
-const FILE_NAME = /^([a-z0-9-]+)\.([a-z0-9-]+)\.recipe\.json$/;
+/** `<clip>.<style>.recipe.json`, or `<clip>.<style>.<variant>.recipe.json` for a second case. */
+const FILE_NAME = /^([a-z0-9-]+)\.([a-z0-9-]+)(?:\.([a-z0-9-]+))?\.recipe\.json$/;
 
 export function parseRecipeFile(name: string, text: string): Result<GoldenCase, string> {
   const match = FILE_NAME.exec(name);
   if (match?.[1] === undefined || match[2] === undefined)
-    return err(`${name}: name it <clip>.<style>.recipe.json`);
+    return err(`${name}: name it <clip>.<style>[.<variant>].recipe.json`);
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -40,7 +41,10 @@ export function parseRecipeFile(name: string, text: string): Result<GoldenCase, 
   if (recipe.clip !== match[1] || recipe.style !== match[2])
     return err(`${name}: recipe says clip "${recipe.clip}" and style "${recipe.style}"`);
   return ok({
-    id: `${recipe.clip}.${recipe.style}`,
+    id:
+      match[3] === undefined
+        ? `${recipe.clip}.${recipe.style}`
+        : `${recipe.clip}.${recipe.style}.${match[3]}`,
     clipId: recipe.clip,
     style: recipe.style,
     recipe,
