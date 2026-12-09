@@ -47,16 +47,32 @@ describe('fs style source: captions.json', () => {
     });
   });
 
-  it('reads the presets fixture: four presets, two-lines by default', async () => {
+  it('reads the presets fixture: six presets, two-lines by default', async () => {
     const style = await read(await stylesWith(PRESETS));
     const set = style.ok ? style.value.captions : undefined;
     expect(set?.defaultId).toBe('two-lines');
-    expect([...(set?.presets.keys() ?? [])]).toEqual(['two-lines', 'one-line', 'word', 'box-line']);
+    expect([...(set?.presets.keys() ?? [])]).toEqual([
+      'two-lines',
+      'one-line',
+      'word',
+      'box-line',
+      'karaoke-box',
+      'keyword-pill',
+    ]);
     expect(set?.presets.get('word')?.design.lines).toEqual({ kind: 'word' });
     expect(set?.presets.get('one-line')?.design.lines).toEqual({
       kind: 'lines',
       max: 1,
       chars: 18,
+    });
+  });
+
+  it('reads the karaoke highlight of the presets fixture', async () => {
+    const style = await read(await stylesWith(PRESETS));
+    const set = style.ok ? style.value.captions : undefined;
+    expect(set?.presets.get('karaoke-box')?.design.highlight).toEqual({
+      kind: 'karaoke',
+      upcomingColor: '#6B5A10',
     });
   });
 

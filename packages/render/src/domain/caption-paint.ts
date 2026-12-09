@@ -5,6 +5,15 @@ import {
   type Treatment,
 } from './caption-axes.js';
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
+import {
+  pageUnits,
+  pillsFor,
+  plateRows,
+  unitColor,
+  type LineBox,
+  type PageMarks,
+  type Plate,
+} from './caption-highlight.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
@@ -135,14 +144,6 @@ interface TextRun {
   readonly color: string;
 }
 
-/** An opaque rounded plate behind caption text (the box treatment), in frame pixels. */
-export interface Plate {
-  readonly rect: Rect;
-  readonly radiusPx: number;
-  /** '#RRGGBB' or '#RRGGBBAA'. */
-  readonly color: string;
-}
-
 export type CaptionShadow = 'none' | 'soft' | 'strong';
 
 /** A caption page ready to draw. */
@@ -155,7 +156,7 @@ export interface CaptionPaint {
   readonly stroke?: CaptionStroke;
   /** The shadow under the lowest text layer. */
   readonly shadow: CaptionShadow;
-  /** Drawn before any text; empty unless the treatment is a box. */
+  /** Drawn before any text: a box treatment's plates, then the highlight's pills. */
   readonly plates: readonly Plate[];
 }
 
@@ -176,30 +177,6 @@ const SHADOW_OF: Record<Treatment['kind'], CaptionShadow> = {
 export function captionTextArea(look: CaptionLook): { x: number; width: number } {
   const inset = look.treatment.kind === 'box' ? look.treatment.padX : 0;
   return { x: look.safeBox.x + inset, width: look.safeBox.width - 2 * inset };
-}
-
-function colorFor(unit: CaptionUnit, highlight: CaptionUnit | undefined, look: CaptionLook) {
-  if (unit === highlight) return look.highlightColor;
-  return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
-}
-
-/** Where each line sits: its top, left edge (its first run) and laid-out width. */
-interface LineBox {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-}
-
-/**
- * A plate's top and bottom around one line, from the caption font's metrics (never the line's
- * glyphs): padY above the capitals and padY below the descenders.
- */
-function plateRows(line: LineBox, metrics: CaptionFontMetrics, padY: number) {
-  const baseline = line.y + metrics.ascent;
-  return {
-    top: Math.round(baseline - metrics.capHeight - padY),
-    bottom: Math.round(baseline + metrics.descent + padY),
-  };
 }
 
 interface PlateInput {
@@ -242,6 +219,42 @@ function paintBox(look: CaptionLook, text: { top: number; height: number }, plat
   return clampRect(unionRect([band, ...plates.map((plate) => plate.rect)]), look.frame);
 }
 
+interface PageRows {
+  readonly top: number;
+  readonly lineHeightPx: number;
+  readonly marks: PageMarks;
+}
+
+/** Every piece as a text run at its top-left corner, in its highlight colour; line by line. */
+function placeRuns(layout: CaptionLayout, rows: PageRows, look: CaptionLook): TextRun[][] {
+  const left = captionTextArea(look).x;
+  return layout.lines.map((line, index) =>
+    line.pieces.map((piece) => ({
+      text: piece.text,
+      x: Math.round(left + piece.x),
+      y: rows.top + index * rows.lineHeightPx,
+      color: unitColor(piece.unit, rows.marks, look),
+    })),
+  );
+}
+
+/** Each line's box (from its first run), and every piece with the line it sits on. */
+function lineBoxes(layout: CaptionLayout, runs: readonly (readonly TextRun[])[]) {
+  const placed = layout.lines.map((line, index) => {
+    const row = runs[index] ?? [];
+    const [first] = row;
+    if (first === undefined) return undefined;
+    const box: LineBox = { x: first.x, y: first.y, width: Math.round(line.width) };
+    const pieces = line.pieces.map((piece, at) => {
+      const x = row[at]?.x ?? first.x;
+      return { unit: piece.unit, x, width: Math.round(piece.width), line: box };
+    });
+    return { box, pieces };
+  });
+  const lines = placed.filter((line) => line !== undefined);
+  return { lines: lines.map((line) => line.box), pieces: lines.flatMap((line) => line.pieces) };
+}
+
 /** `highlight` is compared by identity with the units the layout was built from. */
 export function captionPaintFor(
   layout: CaptionLayout,
@@ -250,30 +263,17 @@ export function captionPaintFor(
 ): CaptionPaint {
   const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
   const top = look.bottomY - layout.lines.length * lineHeightPx;
-  const left = captionTextArea(look).x;
-  const runs = layout.lines.map((line, index) =>
-    line.pieces.map((piece) => ({
-      text: piece.text,
-      x: Math.round(left + piece.x),
-      y: top + index * lineHeightPx,
-      color: colorFor(piece.unit, highlight, look),
-    })),
-  );
+  const marks = { spoken: highlight, order: pageUnits(layout.lines) };
+  const runs = placeRuns(layout, { top, lineHeightPx, marks }, look);
   const { treatment } = look;
-  const lines = layout.lines.flatMap((line, index) => {
-    const [first] = runs[index] ?? [];
-    return first === undefined ? [] : [{ x: first.x, y: first.y, width: Math.round(line.width) }];
-  });
-  const { metrics } = layout;
-  const plates = treatment.kind === 'box' ? platesFor({ lines, metrics, box: treatment }) : [];
+  const { lines, pieces } = lineBoxes(layout, runs);
+  const { metrics, fontPx } = layout;
+  const plates = [
+    ...(treatment.kind === 'box' ? platesFor({ lines, metrics, box: treatment }) : []),
+    ...pillsFor({ runs: pieces, marks, fontPx, metrics }, look),
+  ];
   const box = paintBox(look, { top, height: layout.lines.length * lineHeightPx }, plates);
-  const paint = {
-    box,
-    fontPx: layout.fontPx,
-    runs: runs.flat(),
-    shadow: SHADOW_OF[treatment.kind],
-    plates,
-  };
+  const paint = { box, fontPx, runs: runs.flat(), shadow: SHADOW_OF[treatment.kind], plates };
   const stroked = look.stroke !== undefined && treatment.kind !== 'box';
   return stroked ? { ...paint, stroke: look.stroke } : paint;
 }
