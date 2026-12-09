@@ -11,6 +11,21 @@
   "presets": {
     "two-lines": { "label": "Two lines", "lines": { "max": 2, "chars": 18 } },
     "one-line": { "label": "One line", "lines": { "max": 1, "chars": 18 } },
-    "word": { "label": "One word", "lines": "word" }
+    "word": { "label": "One word", "lines": "word" },
+    "box-line": {
+      "label": "Box per line",
+      "lines": { "max": 1, "chars": 18 },
+      "color": "#111111",
+      "highlightColor": "#D7263D",
+      "treatment": {
+        "kind": "box",
+        "shape": "line",
+        "color": "#FFE14D",
+        "radiusPx": 18,
+        "padX": 24,
+        "padY": 6
+      },
+      "highlight": { "kind": "colour" }
+    }
   }
 }

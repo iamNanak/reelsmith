@@ -7,7 +7,7 @@ import {
 import type { CaptionLayout } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
-import type { Rect } from './geometry.js';
+import type { Rect, Size } from './geometry.js';
 
 /**
  * Turns a laid-out caption page into exact text positions and colours, so the painter only
@@ -21,7 +21,9 @@ export interface CaptionLook {
   /** Bottom edge of the last line, in frame pixels. */
   readonly bottomY: number;
   readonly safeBox: Rect;
-  /** Extra room around the text for the shadow. */
+  /** The whole frame; the paint box never leaves it. */
+  readonly frame: Size;
+  /** Extra room around the text for the shadow (and a strong shadow's or a plate's pad). */
   readonly padPx: number;
   /** '#RRGGBB' or '#RRGGBBAA', like every colour below. */
   readonly textColor: string;
@@ -111,6 +113,7 @@ export function captionLookFor(
     lineHeight: design.lineHeight,
     bottomY: safeBox.y + safeBox.height - scaled(layout, design.bottomInsetPx),
     safeBox,
+    frame: layout.size,
     padPx: scaled(layout, design.padPx),
     textColor: design.textColor,
     highlightColor: design.highlightColor,
@@ -131,19 +134,101 @@ interface TextRun {
   readonly color: string;
 }
 
+/** An opaque rounded plate behind caption text (the box treatment), in frame pixels. */
+export interface Plate {
+  readonly rect: Rect;
+  readonly radiusPx: number;
+  /** '#RRGGBB' or '#RRGGBBAA'. */
+  readonly color: string;
+}
+
+export type CaptionShadow = 'none' | 'soft' | 'strong';
+
 /** A caption page ready to draw. */
 export interface CaptionPaint {
   /** The region the painter returns, in frame pixels; text outside it is clipped. */
   readonly box: Rect;
   readonly fontPx: number;
   readonly runs: readonly TextRun[];
-  /** Drawn under every run's fill; absent for no outline. */
+  /** Drawn under every run's fill; absent for no outline (and always for a box treatment). */
   readonly stroke?: CaptionStroke;
+  /** The shadow under the lowest text layer. */
+  readonly shadow: CaptionShadow;
+  /** Drawn before any text; empty unless the treatment is a box. */
+  readonly plates: readonly Plate[];
+}
+
+type BoxTreatment = Extract<Treatment, { kind: 'box' }>;
+
+const SHADOW_OF: Record<Treatment['kind'], CaptionShadow> = {
+  none: 'none',
+  soft: 'soft',
+  strong: 'strong',
+  outline: 'none',
+  box: 'none',
+};
+
+/**
+ * Where caption lines are laid out, across: the safe box, narrowed by a plate's side padding
+ * so the plates stay inside it. Layout's `maxWidth` and the paint's run origin both use it.
+ */
+export function captionTextArea(look: CaptionLook): { x: number; width: number } {
+  const inset = look.treatment.kind === 'box' ? look.treatment.padX : 0;
+  return { x: look.safeBox.x + inset, width: look.safeBox.width - 2 * inset };
 }
 
 function colorFor(unit: CaptionUnit, highlight: CaptionUnit | undefined, look: CaptionLook) {
   if (unit === highlight) return look.highlightColor;
   return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
+}
+
+/** Where each line sits: its top, left edge (its first run) and laid-out width. */
+interface LineBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+}
+
+/** Plates around lines of a fixed height (`lineHeightPx`), never measured from the glyphs. */
+function platesFor(lines: readonly LineBox[], lineHeightPx: number, box: BoxTreatment): Plate[] {
+  const { padX, padY, radiusPx, color } = box;
+  const plate = (x: number, y: number, size: { width: number; height: number }): Plate => ({
+    rect: {
+      x: x - padX,
+      y: y - padY,
+      width: size.width + 2 * padX,
+      height: size.height + 2 * padY,
+    },
+    radiusPx,
+    color,
+  });
+  if (box.shape === 'line') {
+    return lines.map((line) => plate(line.x, line.y, { width: line.width, height: lineHeightPx }));
+  }
+  const [first] = lines;
+  if (first === undefined) return [];
+  const width = Math.max(...lines.map((line) => line.width));
+  const left = Math.min(...lines.map((line) => line.x));
+  return [plate(left, first.y, { width, height: lines.length * lineHeightPx })];
+}
+
+/** `rect` cut to the frame, so the painter never reads outside it. */
+function clampToFrame(rect: Rect, frame: Size): Rect {
+  const x = Math.max(0, rect.x);
+  const y = Math.max(0, rect.y);
+  const right = Math.min(frame.width, rect.x + rect.width);
+  const bottom = Math.min(frame.height, rect.y + rect.height);
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+}
+
+function paintBox(look: CaptionLook, top: number, height: number): Rect {
+  const box = {
+    x: look.safeBox.x - look.padPx,
+    y: top - look.padPx,
+    width: look.safeBox.width + 2 * look.padPx,
+    height: height + 2 * look.padPx,
+  };
+  return clampToFrame(box, look.frame);
 }
 
 /** `highlight` is compared by identity with the units the layout was built from. */
@@ -154,20 +239,29 @@ export function captionPaintFor(
 ): CaptionPaint {
   const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
   const top = look.bottomY - layout.lines.length * lineHeightPx;
-  const runs = layout.lines.flatMap((line, index) =>
+  const left = captionTextArea(look).x;
+  const runs = layout.lines.map((line, index) =>
     line.pieces.map((piece) => ({
       text: piece.text,
-      x: Math.round(look.safeBox.x + piece.x),
+      x: Math.round(left + piece.x),
       y: top + index * lineHeightPx,
       color: colorFor(piece.unit, highlight, look),
     })),
   );
-  const box = {
-    x: look.safeBox.x - look.padPx,
-    y: top - look.padPx,
-    width: look.safeBox.width + 2 * look.padPx,
-    height: layout.lines.length * lineHeightPx + 2 * look.padPx,
+  const { treatment } = look;
+  const lines = layout.lines.flatMap((line, index) => {
+    const [first] = runs[index] ?? [];
+    return first === undefined ? [] : [{ x: first.x, y: first.y, width: Math.round(line.width) }];
+  });
+  const plates = treatment.kind === 'box' ? platesFor(lines, lineHeightPx, treatment) : [];
+  const box = paintBox(look, top, layout.lines.length * lineHeightPx);
+  const paint = {
+    box,
+    fontPx: layout.fontPx,
+    runs: runs.flat(),
+    shadow: SHADOW_OF[treatment.kind],
+    plates,
   };
-  const paint = { box, fontPx: layout.fontPx, runs };
-  return look.stroke === undefined ? paint : { ...paint, stroke: look.stroke };
+  const stroked = look.stroke !== undefined && treatment.kind !== 'box';
+  return stroked ? { ...paint, stroke: look.stroke } : paint;
 }

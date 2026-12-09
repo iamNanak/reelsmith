@@ -28,6 +28,8 @@ const CAPTION: CaptionPaint = {
     { text: 'Nobody', x: 200, y: 1220, color: '#FFFFFF' },
     { text: 'tells', x: 520, y: 1220, color: '#FFD600' },
   ],
+  shadow: 'soft',
+  plates: [],
 };
 
 function alphaSum(region: RgbaRegion | undefined): number {

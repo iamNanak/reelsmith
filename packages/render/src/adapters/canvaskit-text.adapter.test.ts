@@ -28,6 +28,8 @@ const PAINT: CaptionPaint = {
   box: { x: 106, y: 1196, width: 868, height: 308 },
   fontPx: 88,
   runs: [RUN],
+  shadow: 'soft',
+  plates: [],
 };
 
 function alphaSum(region: RgbaRegion | undefined): number {
@@ -51,6 +53,25 @@ describe('canvaskit caption text with a style caption font', { timeout: 30_000 }
     const latinFirst = await painter('latin');
     expect(latinFirst.measurer.measure('नमस्ते', 100)).toBe(plain.measurer.measure('नमस्ते', 100));
     expect(emojiFirst.missingGlyphs('store बहुत 🔥 中')).toEqual(['中']);
+  });
+
+  it('draws no shadow for none and a heavier one for strong', async () => {
+    const text = await painter();
+    const soft = alphaSum(text.paintCaption(PAINT));
+    expect(alphaSum(text.paintCaption({ ...PAINT, shadow: 'none' }))).toBeLessThan(soft);
+    expect(alphaSum(text.paintCaption({ ...PAINT, shadow: 'strong' }))).toBeGreaterThan(soft);
+  });
+
+  it('draws plates under the text', async () => {
+    const text = await painter();
+    const rect = { x: 180, y: 1210, width: 400, height: 120 };
+    const plate = { rect, radiusPx: 18, color: '#FFE14D' };
+    const region = text.paintCaption({ ...PAINT, shadow: 'none', plates: [plate] });
+    if (region === undefined) throw new Error('nothing painted');
+    // Inside the plate, right of the text: the plate colour, opaque.
+    const { box } = region;
+    const at = ((1270 - box.y) * box.width + (560 - box.x)) * 4;
+    expect([...region.data.slice(at, at + 4)]).toEqual([0xff, 0xe1, 0x4d, 255]);
   });
 
   it('draws a stroke under the fill', async () => {

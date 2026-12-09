@@ -93,7 +93,13 @@ describe('caption layout and paint agree (real fonts)', { timeout: 60_000 }, () 
       const run = { text: sentence, x: LOOK.safeBox.x, y: 1200, color: '#FFFFFF' };
       expect(text.measurer.measure(sentence, LOOK.fontPx)).toBeGreaterThan(OPTIONS.maxWidth);
       const box = { x: 0, y: 1100, width: SIZE.width, height: 500 };
-      const region = text.paintCaption({ box, fontPx: LOOK.fontPx, runs: [run] });
+      const region = text.paintCaption({
+        box,
+        fontPx: LOOK.fontPx,
+        runs: [run],
+        shadow: 'soft',
+        plates: [],
+      });
       if (region === undefined) throw new Error('nothing painted');
       const { bottom } = inkRows(region);
       expect(bottom).toBeLessThanOrEqual(

@@ -1,10 +1,11 @@
 import type { Canvas, Paragraph, Typeface, TypefaceFontProvider } from 'canvaskit-wasm';
-import type { CaptionPaint, CaptionStroke } from '../domain/caption-paint.js';
+import type { CaptionPaint, CaptionShadow, CaptionStroke } from '../domain/caption-paint.js';
 import { nearestWeight } from '../domain/font-catalog.js';
 import { graphemes } from '../domain/scripts.js';
 import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
 import type { CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
 import type { TextMeasurer } from '../ports/text-measurer.port.js';
+import { captionShadows, drawPlates, hexColor } from './canvaskit-caption-draw.js';
 import {
   beginLayer,
   readRegion,
@@ -60,14 +61,7 @@ interface RunStyle {
   readonly color: string;
   /** Draw this run as an outline (under the fill) instead of filled. */
   readonly stroke?: CaptionStroke | undefined;
-  readonly shadow: boolean;
-}
-
-/** '#RRGGBB' or '#RRGGBBAA'. */
-function hexColor(stage: CkStage, hex: string) {
-  const value = Number.parseInt(hex.slice(1, 7), 16);
-  const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7), 16) / 255 : 1;
-  return stage.ck.Color((value >> 16) & 255, (value >> 8) & 255, value & 255, alpha);
+  readonly shadow: CaptionShadow;
 }
 
 function addStroked(stage: CkStage, builder: ReturnType<typeof makeBuilder>, run: RunStyle) {
@@ -90,7 +84,6 @@ function addStroked(stage: CkStage, builder: ReturnType<typeof makeBuilder>, run
 
 function makeBuilder(stage: CkStage, fonts: Fonts, run: RunStyle) {
   const { ck } = stage;
-  const shadow = { color: ck.Color(0, 0, 0, 0.6), offset: [0, 4], blurRadius: 10 };
   const textStyle = new ck.TextStyle({
     color: hexColor(stage, run.color),
     fontFamilies: [...fonts.families],
@@ -98,7 +91,7 @@ function makeBuilder(stage: CkStage, fonts: Fonts, run: RunStyle) {
       ? {}
       : { fontStyle: { weight: ckFontWeight(ck, fonts.weight) } }),
     fontSize: run.fontPx,
-    shadows: run.shadow ? [shadow] : [],
+    shadows: captionShadows(stage, run.shadow),
   });
   const builder = ck.ParagraphBuilder.MakeFromFontProvider(
     new ck.ParagraphStyle({ textStyle }),
@@ -152,7 +145,7 @@ function createMeasurer(stage: CkStage, fonts: Fonts): TextMeasurer {
       const key = `${chain}|${String(fontPx)}|${text}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
-      const run = { text, fontPx, color: '#FFFFFF', shadow: true };
+      const run = { text, fontPx, color: '#FFFFFF', shadow: 'soft' } as const;
       const paragraph = makeParagraph(stage, fonts, run);
       const width = paragraph.getMaxIntrinsicWidth();
       paragraph.delete();
@@ -170,7 +163,8 @@ function drawRuns(stage: CkStage, canvas: Canvas, context: { fonts: Fonts; paint
   const fills = paint.runs.map((run) => ({ ...run, stroke: undefined }));
   for (const run of [...outlines, ...fills]) {
     // The shadow goes on the lowest layer only, so it is never drawn twice.
-    const shadow = stroke === undefined || run.stroke !== undefined;
+    const lowest = stroke === undefined || run.stroke !== undefined;
+    const shadow = lowest ? paint.shadow : 'none';
     const paragraph = makeParagraph(stage, fonts, { ...run, fontPx, shadow });
     canvas.drawParagraph(paragraph, run.x, run.y);
     paragraph.delete();
@@ -193,7 +187,7 @@ function createCueMeasurer(stage: CkStage) {
       if (known !== undefined) return known;
       if (!families.has(family)) provider.registerFont(toArrayBuffer(font.bytes), family);
       families.add(family);
-      const run = { text, fontPx: sizePx, color: '#FFFFFF', shadow: false };
+      const run = { text, fontPx: sizePx, color: '#FFFFFF', shadow: 'none' } as const;
       const paragraph = makeParagraph(stage, { provider, families: [family] }, run);
       const width = paragraph.getMaxIntrinsicWidth();
       paragraph.delete();
@@ -276,6 +270,7 @@ export function createCkText(
     missingGlyphs: (text) => [...new Set(graphemes(text).filter((g) => !covers(typefaces, g)))],
     paint(paint) {
       const canvas = beginLayer(stage, paint.box);
+      drawPlates(stage, canvas, paint.plates);
       drawRuns(stage, canvas, { fonts: chain, paint });
       canvas.restore();
       return readRegion(stage, canvas, paint.box);

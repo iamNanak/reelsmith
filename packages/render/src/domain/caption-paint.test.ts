@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { CaptionLayout } from './caption-layout.js';
 import { canvasSize } from '@reelsmith/schema';
 import { maxLinesOf } from './caption-axes.js';
-import { captionLookFor, captionPaintFor, DEFAULT_CAPTION_DESIGN } from './caption-paint.js';
+import {
+  captionLookFor,
+  captionPaintFor,
+  captionTextArea,
+  DEFAULT_CAPTION_DESIGN,
+} from './caption-paint.js';
+import { parseCaptionPresets } from './caption-presets.js';
+import { isInsideBox } from './geometry.js';
 import { frameLayout, scaled } from './frame-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 
@@ -117,5 +124,108 @@ describe('caption axes', () => {
     expect(maxLinesOf({ kind: 'word' })).toBe(1);
     expect(maxLinesOf({ kind: 'lines', max: 1, chars: 18 })).toBe(1);
     expect(maxLinesOf({ kind: 'lines', max: 2, chars: 18 })).toBe(2);
+  });
+});
+
+/** styles/mural/captions.json (domain tests do no file I/O), with one preset per treatment. */
+const MURAL = {
+  font: 'fonts/Anton-Regular.ttf',
+  sizePx: 88,
+  lineHeight: 1.15,
+  color: '#FFFFFF',
+  highlightColor: '#FFE14D',
+  stroke: { color: '#111111', widthPx: 5 },
+  bottomY: 1480,
+  uppercase: true,
+};
+const BOX = { kind: 'box', color: '#FFE14D', radiusPx: 18, padX: 24, padY: 6 };
+
+function muralLook(treatment?: Record<string, unknown>, canvas: '9:16' | '16:9' = '9:16') {
+  const json = treatment === undefined ? MURAL : { ...MURAL, defaultPreset: 't' };
+  const presets = treatment === undefined ? {} : { presets: { t: { label: 'T', treatment } } };
+  const ctx = { styleId: 'mural', fontFiles: ['Anton-Regular.ttf'], designSize: NINE_SIXTEEN };
+  const set = parseCaptionPresets({ ...json, ...presets }, ctx);
+  const design = set.ok ? set.value.presets.get(set.value.defaultId)?.design : undefined;
+  if (design === undefined) throw new Error('expected a design');
+  return captionLookFor(frameLayout(canvasSize(canvas), NINE_SIXTEEN), design);
+}
+
+describe('caption treatments', () => {
+  it("soft keeps today's paint", () => {
+    const paint = captionPaintFor(layout, tells, muralLook());
+    // Values from 9c2941f, before treatments existed.
+    expect(paint.box).toEqual({ x: 101, y: 1221, width: 878, height: 288 });
+    expect(paint.fontPx).toBe(100);
+    expect(paint.runs).toEqual([
+      { text: 'Nobody', x: 140, y: 1250, color: '#FFFFFF' },
+      { text: 'tells', x: 470, y: 1250, color: '#FFE14D' },
+      { text: 'store', x: 415, y: 1365, color: '#FFE14D' },
+    ]);
+    expect(paint.stroke).toEqual({ color: '#111111', widthPx: 5 });
+    expect(paint.shadow).toBe('soft');
+    expect(paint.plates).toEqual([]);
+  });
+
+  it('strong widens the box by the strong pad', () => {
+    const paint = captionPaintFor(layout, tells, muralLook({ kind: 'strong' }));
+    expect(paint.box).toEqual({ x: 101 - 16, y: 1221 - 16, width: 878 + 32, height: 288 + 32 });
+    expect(paint.shadow).toBe('strong');
+    expect(paint.stroke).toEqual({ color: '#111111', widthPx: 5 });
+  });
+
+  it('outline has stroke and shadow none', () => {
+    const paint = captionPaintFor(layout, tells, muralLook({ kind: 'outline' }));
+    expect(paint.stroke).toEqual({ color: '#111111', widthPx: 5 });
+    expect(paint.shadow).toBe('none');
+    expect(captionPaintFor(layout, tells, muralLook({ kind: 'none' })).shadow).toBe('none');
+  });
+
+  it('box draws no stroke and no shadow, and narrows the text area by padX', () => {
+    const look = muralLook({ ...BOX, shape: 'line' });
+    const paint = captionPaintFor(layout, tells, look);
+    expect('stroke' in paint).toBe(false);
+    expect(paint.shadow).toBe('none');
+    expect(captionTextArea(look)).toEqual({ x: 130 + 24, width: 820 - 48 });
+    expect(captionTextArea(muralLook())).toEqual({ x: 130, width: 820 });
+    // Runs are placed from the narrowed area's left edge.
+    expect(paint.runs.map((run) => run.x)).toEqual([164, 494, 439]);
+  });
+
+  it('line plates, one per line, equal heights for Latin and Devanagari lines', () => {
+    const hindi = unit('नमस्ते');
+    const mixed: CaptionLayout = {
+      ...layout,
+      lines: [
+        layout.lines[0] ?? { width: 0, pieces: [] },
+        {
+          width: 280,
+          pieces: [{ unit: hindi, text: 'नमस्ते', x: 270, width: 280 }],
+        },
+      ],
+    };
+    const { plates } = captionPaintFor(mixed, tells, muralLook({ ...BOX, shape: 'line' }));
+    // Line height round(100 × 1.15) = 115; plates are padY 6 above and below it.
+    expect(plates).toEqual([
+      { rect: { x: 140, y: 1244, width: 548, height: 127 }, radiusPx: 18, color: '#FFE14D' },
+      { rect: { x: 400, y: 1359, width: 328, height: 127 }, radiusPx: 18, color: '#FFE14D' },
+    ]);
+  });
+
+  it('block plate covers every line', () => {
+    const { plates, box } = captionPaintFor(layout, tells, muralLook({ ...BOX, shape: 'block' }));
+    expect(plates).toEqual([
+      { rect: { x: 140, y: 1244, width: 548, height: 242 }, radiusPx: 18, color: '#FFE14D' },
+    ]);
+    const [plate] = plates;
+    expect(plate && isInsideBox(plate.rect, box)).toBe(true);
+  });
+
+  it('plate box is clamped to the frame on 16:9', () => {
+    const wide = muralLook({ ...BOX, shape: 'block' }, '16:9');
+    // Captions moved to the top of the frame (off a face): the pad would reach above y 0.
+    const high = { ...wide, bottomY: 2 * Math.round(100 * wide.lineHeight) + 4 };
+    const { box } = captionPaintFor(layout, tells, high);
+    expect(isInsideBox(box, { x: 0, y: 0, width: 1920, height: 1080 })).toBe(true);
+    expect(box.y).toBe(0);
   });
 });

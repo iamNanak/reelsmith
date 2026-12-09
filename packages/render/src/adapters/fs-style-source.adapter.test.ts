@@ -47,11 +47,11 @@ describe('fs style source: captions.json', () => {
     });
   });
 
-  it('reads the presets fixture: three presets, two-lines by default', async () => {
+  it('reads the presets fixture: four presets, two-lines by default', async () => {
     const style = await read(await stylesWith(PRESETS));
     const set = style.ok ? style.value.captions : undefined;
     expect(set?.defaultId).toBe('two-lines');
-    expect([...(set?.presets.keys() ?? [])]).toEqual(['two-lines', 'one-line', 'word']);
+    expect([...(set?.presets.keys() ?? [])]).toEqual(['two-lines', 'one-line', 'word', 'box-line']);
     expect(set?.presets.get('word')?.design.lines).toEqual({ kind: 'word' });
     expect(set?.presets.get('one-line')?.design.lines).toEqual({
       kind: 'lines',
