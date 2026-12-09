@@ -4,16 +4,15 @@ import {
   type LineRule,
   type Treatment,
 } from './caption-axes.js';
-import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
+import { pageUnits, pillsFor, unitColor, type PageMarks } from './caption-highlight.js';
 import {
-  pageUnits,
-  pillsFor,
-  plateRows,
-  unitColor,
+  markedRows,
+  markPad,
+  platesFor,
   type LineBox,
-  type PageMarks,
+  type PageLines,
   type Plate,
-} from './caption-highlight.js';
+} from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
@@ -160,8 +159,6 @@ export interface CaptionPaint {
   readonly plates: readonly Plate[];
 }
 
-type BoxTreatment = Extract<Treatment, { kind: 'box' }>;
-
 const SHADOW_OF: Record<Treatment['kind'], CaptionShadow> = {
   none: 'none',
   soft: 'soft',
@@ -171,52 +168,45 @@ const SHADOW_OF: Record<Treatment['kind'], CaptionShadow> = {
 };
 
 /**
- * Where caption lines are laid out, across: the safe box, narrowed by a plate's side padding
- * so the plates stay inside it. Layout's `maxWidth` and the paint's run origin both use it.
+ * Where caption lines are laid out, across: the safe box, narrowed by a plate's or pill's side
+ * padding so plates and pills stay inside it. Layout's `maxWidth` and the paint's run origin
+ * both use it.
  */
 export function captionTextArea(look: CaptionLook): { x: number; width: number } {
-  const inset = look.treatment.kind === 'box' ? look.treatment.padX : 0;
+  const inset = markPad(look)?.padX ?? 0;
   return { x: look.safeBox.x + inset, width: look.safeBox.width - 2 * inset };
 }
 
-interface PlateInput {
-  readonly lines: readonly LineBox[];
-  readonly metrics: CaptionFontMetrics;
-  readonly box: BoxTreatment;
-}
-
-/** One plate per line, or one around every line (as wide as the widest) for `block`. */
-function platesFor({ lines, metrics, box }: PlateInput): Plate[] {
-  const { padX, padY, radiusPx, color } = box;
-  const plate = (x: number, width: number, rows: { top: number; bottom: number }): Plate => ({
-    rect: { x: x - padX, y: rows.top, width: width + 2 * padX, height: rows.bottom - rows.top },
-    radiusPx,
-    color,
-  });
-  if (box.shape === 'line') {
-    return lines.map((line) => plate(line.x, line.width, plateRows(line, metrics, padY)));
-  }
-  const [first] = lines;
-  const last = lines.at(-1);
-  if (first === undefined || last === undefined) return [];
-  const width = Math.max(...lines.map((line) => line.width));
-  const left = Math.min(...lines.map((line) => line.x));
-  const rows = {
-    top: plateRows(first, metrics, padY).top,
-    bottom: plateRows(last, metrics, padY).bottom,
-  };
-  return [plate(left, width, rows)];
-}
-
-/** The text band plus padPx all round, grown to hold every plate, then cut to the frame. */
-function paintBox(look: CaptionLook, text: { top: number; height: number }, plates: Plate[]) {
+/**
+ * The text band plus padPx all round, grown to hold every plate and pill the look can draw on
+ * this page whatever word is lit (so the caption box never depends on the highlight state),
+ * then cut to the frame.
+ */
+function paintBox(look: CaptionLook, page: PageLines, plates: Plate[]): Rect {
+  const height = page.count * page.lineHeightPx;
   const band = {
     x: look.safeBox.x - look.padPx,
-    y: text.top - look.padPx,
+    y: page.top - look.padPx,
     width: look.safeBox.width + 2 * look.padPx,
-    height: text.height + 2 * look.padPx,
+    height: height + 2 * look.padPx,
   };
-  return clampRect(unionRect([band, ...plates.map((plate) => plate.rect)]), look.frame);
+  const pad = markPad(look);
+  const rows = pad === undefined ? undefined : markedRows(page, pad.padY);
+  const reserved =
+    rows === undefined
+      ? []
+      : [
+          {
+            x: look.safeBox.x,
+            y: rows.top,
+            width: look.safeBox.width,
+            height: rows.bottom - rows.top,
+          },
+        ];
+  return clampRect(
+    unionRect([band, ...reserved, ...plates.map((plate) => plate.rect)]),
+    look.frame,
+  );
 }
 
 interface PageRows {
@@ -270,9 +260,10 @@ export function captionPaintFor(
   const { metrics, fontPx } = layout;
   const plates = [
     ...(treatment.kind === 'box' ? platesFor({ lines, metrics, box: treatment }) : []),
-    ...pillsFor({ runs: pieces, marks, fontPx, metrics }, look),
+    ...pillsFor({ runs: pieces, marks, metrics }, look),
   ];
-  const box = paintBox(look, { top, height: layout.lines.length * lineHeightPx }, plates);
+  const page = { top, count: layout.lines.length, lineHeightPx, metrics };
+  const box = paintBox(look, page, plates);
   const paint = { box, fontPx, runs: runs.flat(), shadow: SHADOW_OF[treatment.kind], plates };
   const stroked = look.stroke !== undefined && treatment.kind !== 'box';
   return stroked ? { ...paint, stroke: look.stroke } : paint;

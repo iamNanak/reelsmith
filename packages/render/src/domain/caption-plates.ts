@@ -1,0 +1,140 @@
+import type { Highlight, Treatment } from './caption-axes.js';
+import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
+import type { Rect } from './geometry.js';
+
+/**
+ * The geometry of what sits behind caption text: a box treatment's plates and a highlight's
+ * pills. Both share one rule for their rows (from the caption font's metrics) and one padding,
+ * so the paint, the render's caption box and the plan checks' band reserve the same room.
+ */
+
+/** An opaque rounded plate or pill behind caption text, in frame pixels. */
+export interface Plate {
+  readonly rect: Rect;
+  readonly radiusPx: number;
+  /** '#RRGGBB' or '#RRGGBBAA'. */
+  readonly color: string;
+}
+
+/** Where a line sits: its top, left edge (its first run) and laid-out width. */
+export interface LineBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+}
+
+interface Rows {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * A plate's top and bottom around one line, from the caption font's metrics (never the line's
+ * glyphs): padY above the capitals and padY below the descenders. Pills use the same rows.
+ */
+export function plateRows(line: { readonly y: number }, metrics: CaptionFontMetrics, padY: number) {
+  const baseline = line.y + metrics.ascent;
+  return {
+    top: Math.round(baseline - metrics.capHeight - padY),
+    bottom: Math.round(baseline + metrics.descent + padY),
+  };
+}
+
+/** The padding and corner radius of every plate and pill one caption look draws. */
+export interface MarkPad {
+  readonly padX: number;
+  readonly padY: number;
+  readonly radiusPx: number;
+}
+
+/** Highlights that draw a pill: `box` behind the spoken unit, `keyword` pill behind emphasis. */
+export function drawsPills(highlight: Highlight): boolean {
+  return highlight.kind === 'box' || (highlight.kind === 'keyword' && highlight.style === 'pill');
+}
+
+/**
+ * What a look draws behind its text: a box treatment's own padding (pills then match its
+ * plates), else for a pill highlight the engine default, as shares of the look's font size so
+ * it scales with the canvas and with a size tweak (at 88 px: padX 11, padY 6, radius
+ * 18). That padY and radius are the spec's box plate example; padX stays under half of a word
+ * gap (Anton's is about 0.3 em), so pills on two neighbouring keywords never touch. Undefined
+ * when the look draws neither plates nor pills. One pad per look, never per page: a page
+ * shrunk below the look's size keeps it, so the text area, the paint box and the pills agree.
+ */
+export function markPad(look: {
+  readonly fontPx: number;
+  readonly treatment: Treatment;
+  readonly highlight: Highlight;
+}): MarkPad | undefined {
+  const { treatment, fontPx } = look;
+  if (treatment.kind === 'box') {
+    const { padX, padY, radiusPx } = treatment;
+    return { padX, padY, radiusPx };
+  }
+  if (!drawsPills(look.highlight)) return undefined;
+  return {
+    padX: Math.round(fontPx * 0.12),
+    padY: Math.round(fontPx * 0.07),
+    radiusPx: Math.round(fontPx * 0.2),
+  };
+}
+
+/** A plate or pill rect: `x`…`x + width` grown by padX each side, over `rows`. */
+export function padRect(span: { x: number; width: number }, rows: Rows, padX: number): Rect {
+  return {
+    x: span.x - padX,
+    y: rows.top,
+    width: span.width + 2 * padX,
+    height: rows.bottom - rows.top,
+  };
+}
+
+/** The lines of a page, as the paint stacks them. */
+export interface PageLines {
+  readonly top: number;
+  readonly count: number;
+  readonly lineHeightPx: number;
+  readonly metrics: CaptionFontMetrics;
+}
+
+/**
+ * The rows every plate or pill on a page can reach, whatever word is lit: from the first
+ * line's plate top to the last line's plate bottom. Undefined for a page without lines.
+ */
+export function markedRows(page: PageLines, padY: number): Rows | undefined {
+  if (page.count === 0) return undefined;
+  const last = { y: page.top + (page.count - 1) * page.lineHeightPx };
+  return {
+    top: plateRows({ y: page.top }, page.metrics, padY).top,
+    bottom: plateRows(last, page.metrics, padY).bottom,
+  };
+}
+
+export interface PlateInput {
+  readonly lines: readonly LineBox[];
+  readonly metrics: CaptionFontMetrics;
+  readonly box: Extract<Treatment, { kind: 'box' }>;
+}
+
+/** One plate per line, or one around every line (as wide as the widest) for `block`. */
+export function platesFor({ lines, metrics, box }: PlateInput): Plate[] {
+  const { padX, padY, radiusPx, color } = box;
+  const plate = (span: { x: number; width: number }, rows: Rows): Plate => ({
+    rect: padRect(span, rows, padX),
+    radiusPx,
+    color,
+  });
+  if (box.shape === 'line') {
+    return lines.map((line) => plate(line, plateRows(line, metrics, padY)));
+  }
+  const [first] = lines;
+  const last = lines.at(-1);
+  if (first === undefined || last === undefined) return [];
+  const width = Math.max(...lines.map((line) => line.width));
+  const x = Math.min(...lines.map((line) => line.x));
+  const rows = {
+    top: plateRows(first, metrics, padY).top,
+    bottom: plateRows(last, metrics, padY).bottom,
+  };
+  return [plate({ x, width }, rows)];
+}

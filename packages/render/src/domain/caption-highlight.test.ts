@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canvasSize } from '@reelsmith/schema';
 import type { Highlight, Treatment } from './caption-axes.js';
-import { captionEvents } from './caption-frame.js';
+import { captionBoxFor } from './caption-box.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { captionLookFor, captionPaintFor, type CaptionLook } from './caption-paint.js';
 import type { CaptionUnit } from './caption-units.js';
@@ -9,8 +9,8 @@ import { frameLayout } from './frame-layout.js';
 import { isInsideBox } from './geometry.js';
 
 const NINE_SIXTEEN = canvasSize('9:16');
-/** White text, '#FFD600' highlight, soft shadow, 1.3 line height, lines end at y 1480. */
-const BASE = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN));
+/** 100 px white text, '#FFD600' highlight, soft shadow, 1.3 line height, ending at y 1480. */
+const BASE = { ...captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN)), fontPx: 100 };
 
 function lookWith(highlight: Highlight, extra: Partial<CaptionLook> = {}): CaptionLook {
   return { ...BASE, ...extra, highlight };
@@ -93,12 +93,17 @@ describe('caption highlights', () => {
       '#FFFFFF',
       '#FFD600',
     ]);
-    // Engine default pill at 100 px: padX 12, padY 7, radius 20. Run 'tells' at x 470, line top
-    // 1220, baseline 1337.6: caps from 1251.7, descent to 1350.1.
+    // Engine default pill at 100 px: padX 12, padY 7, radius 20. The text area is narrowed by
+    // padX, so 'tells' starts at 130 + 12 + 340 = 482; line top 1220, baseline 1337.6: caps from
+    // 1251.7, descent to 1350.1.
     expect(paint.plates).toEqual([
-      { rect: { x: 458, y: 1245, width: 174, height: 112 }, radiusPx: 20, color: '#1E90FF' },
+      { rect: { x: 470, y: 1245, width: 174, height: 112 }, radiusPx: 20, color: '#1E90FF' },
     ]);
-    expect(paint.plates.every((plate) => isInsideBox(plate.rect, paint.box))).toBe(true);
+    // The render's caption box (painted with no word lit) still holds the spoken word's pill.
+    const box = captionBoxFor([page], lookWith({ kind: 'box', color: '#1E90FF' }));
+    expect(paint.plates.every((plate) => box !== undefined && isInsideBox(plate.rect, box))).toBe(
+      true,
+    );
   });
 
   it('box with no spoken unit draws no pill', () => {
@@ -217,9 +222,9 @@ describe('caption highlights', () => {
   it('keyword pill puts a pill behind every emphasis word on every frame', () => {
     const look = lookWith({ kind: 'keyword', style: 'pill', color: '#1E90FF' });
     const paint = captionPaintFor(page, tells, look);
-    // 'store' at x 415 on the second line (top 1350, baseline 1467.6).
+    // 'store' at x 142 + 285 = 427 on the second line (top 1350, baseline 1467.6).
     expect(paint.plates).toEqual([
-      { rect: { x: 403, y: 1375, width: 274, height: 112 }, radiusPx: 20, color: '#1E90FF' },
+      { rect: { x: 415, y: 1375, width: 274, height: 112 }, radiusPx: 20, color: '#1E90FF' },
     ]);
     expect(captionPaintFor(page, undefined, look).plates).toEqual(paint.plates);
   });
@@ -237,25 +242,8 @@ describe('caption highlights', () => {
     const paint = captionPaintFor(split, undefined, look);
     expect(paint.runs.map((run) => run.color)).toEqual(['#FFD600', '#FFD600']);
     expect(paint.plates.map((plate) => plate.rect)).toEqual([
-      { x: 118, y: 1245, width: 394, height: 112 },
-      { x: 118, y: 1375, width: 424, height: 112 },
+      { x: 130, y: 1245, width: 394, height: 112 },
+      { x: 130, y: 1375, width: 424, height: 112 },
     ]);
-  });
-
-  it('captionEvents are identical across presets', () => {
-    // Events come from the units alone: a highlight changes paint, never timing.
-    const units = [nobody, tells, you, store];
-    const rate = { num: 30, den: 1 };
-    const looks = [
-      lookWith({ kind: 'colour' }),
-      lookWith(KARAOKE),
-      lookWith({ kind: 'keyword', style: 'colour' }),
-    ];
-    const events = looks.map((look) => {
-      captionPaintFor(page, tells, look);
-      return captionEvents(units, rate);
-    });
-    expect(events[1]).toEqual(events[0]);
-    expect(events[2]).toEqual(events[0]);
   });
 });

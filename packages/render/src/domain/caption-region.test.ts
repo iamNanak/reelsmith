@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { canvasSize } from '@reelsmith/schema';
+import { captionBandFor } from './caption-band.js';
+import { captionBoxFor } from './caption-box.js';
+import type { CaptionLayout } from './caption-layout.js';
+import {
+  captionLookFor,
+  captionPaintFor,
+  captionTextArea,
+  type CaptionDesign,
+  type CaptionLook,
+} from './caption-paint.js';
+import { parseCaptionPresets } from './caption-presets.js';
+import type { CaptionUnit } from './caption-units.js';
+import { frameLayout } from './frame-layout.js';
+import { isInsideBox, type Rect } from './geometry.js';
+
+/**
+ * Every plate and pill a page can draw stays inside the regions reserved for captions: the
+ * render's caption box (`captionBoxFor`), the plan checks' band (`captionBandFor`) and, across,
+ * the safe box. Checked over a grid of legal preset values, whatever word is spoken. sizePx
+ * starts at 77, the smallest a style may set (captions.json rejects 40).
+ */
+const NINE_SIXTEEN = canvasSize('9:16');
+const ctx = { styleId: 's', fontFiles: ['Anton-Regular.ttf'], designSize: NINE_SIXTEEN };
+
+const BASE = {
+  font: 'fonts/Anton-Regular.ttf',
+  color: '#FFFFFF',
+  highlightColor: '#FFE14D',
+  bottomY: 1480,
+  uppercase: true,
+};
+
+const TREATMENTS: Record<string, unknown> = {
+  none: { kind: 'none' },
+  soft: { kind: 'soft' },
+  box: { kind: 'box', shape: 'block', color: '#111111', radiusPx: 18, padX: 24, padY: 6 },
+};
+const HIGHLIGHTS: Record<string, unknown> = {
+  colour: { kind: 'colour' },
+  box: { kind: 'box', color: '#D7263D' },
+  'keyword-pill': { kind: 'keyword', style: 'pill', color: '#111111' },
+};
+
+/** Caption fonts as shares of the em: Anton, and a deeper face at the band's bound. */
+const FONTS = {
+  anton: { ascent: 1.17627, capHeight: 1760 / 2048, descent: 0.125 },
+  deep: { ascent: 1.2, capHeight: 0.7, descent: 0.3 },
+};
+
+interface Case {
+  readonly name: string;
+  readonly design: CaptionDesign;
+}
+
+interface Point {
+  readonly sizePx: number;
+  readonly lineHeight: number;
+  readonly t: string;
+  readonly h: string;
+  readonly max: number;
+}
+
+function points(): Point[] {
+  return [77, 88, 160].flatMap((sizePx) =>
+    [1.0, 1.15].flatMap((lineHeight) =>
+      Object.keys(TREATMENTS).flatMap((t) =>
+        Object.keys(HIGHLIGHTS).flatMap((h) =>
+          [1, 2].map((max) => ({ sizePx, lineHeight, t, h, max })),
+        ),
+      ),
+    ),
+  );
+}
+
+function caseAt({ sizePx, lineHeight, t, h, max }: Point): Case {
+  const preset = {
+    label: 'X',
+    lines: { max, chars: 18 },
+    treatment: TREATMENTS[t],
+    highlight: HIGHLIGHTS[h],
+  };
+  const json = { ...BASE, sizePx, lineHeight, defaultPreset: 'x', presets: { x: preset } };
+  const set = parseCaptionPresets(json, ctx);
+  const design = set.ok ? set.value.presets.get('x')?.design : undefined;
+  const name = `${String(sizePx)}px ×${String(lineHeight)} ${t}/${h} ${String(max)} line`;
+  if (design === undefined) {
+    throw new Error(`${name} should be legal: ${set.ok ? '' : set.error.message}`);
+  }
+  return { name, design };
+}
+
+function cases(): Case[] {
+  return points().map(caseAt);
+}
+
+function unit(text: string): CaptionUnit {
+  return { words: [0], text, emphasis: true, startMs: 0, endMs: 1, highlightEndMs: 1 };
+}
+
+/** A page that fills the text area edge to edge on every line: two emphasised words a line. */
+function fullPage(look: CaptionLook, font: keyof typeof FONTS, lines: number) {
+  const width = captionTextArea(look).width;
+  const em = FONTS[font];
+  const fontPx = look.fontPx;
+  const units: CaptionUnit[] = [];
+  const placed = Array.from({ length: lines }, () => {
+    const left = unit('LEFT');
+    const right = unit('RIGHT');
+    units.push(left, right);
+    const half = Math.floor(width / 2);
+    return {
+      width,
+      pieces: [
+        { unit: left, text: 'LEFT', x: 0, width: half - 20 },
+        { unit: right, text: 'RIGHT', x: half, width: width - half },
+      ],
+    };
+  });
+  const metrics = {
+    ascent: em.ascent * fontPx,
+    capHeight: em.capHeight * fontPx,
+    descent: em.descent * fontPx,
+  };
+  const layout: CaptionLayout = { fontPx, metrics, issues: [], lines: placed };
+  return { layout, units };
+}
+
+function outside(rect: Rect, region: Rect | undefined): boolean {
+  return region === undefined || !isInsideBox(rect, region);
+}
+
+function problems(test: Case, font: keyof typeof FONTS): string[] {
+  const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), test.design);
+  const lines = test.design.lines.kind === 'word' ? 1 : test.design.lines.max;
+  const { layout, units } = fullPage(look, font, lines);
+  const box = captionBoxFor([layout], look);
+  const band = captionBandFor(NINE_SIXTEEN, { designSize: NINE_SIXTEEN, design: test.design });
+  const { safeBox } = look;
+  const found: string[] = [];
+  for (const spoken of [undefined, ...units]) {
+    for (const plate of captionPaintFor(layout, spoken, look).plates) {
+      const { x, width } = plate.rect;
+      const where = `${test.name} (${font}): ${JSON.stringify(plate.rect)}`;
+      if (outside(plate.rect, box)) found.push(`${where} outside box ${JSON.stringify(box)}`);
+      if (outside(plate.rect, band)) found.push(`${where} outside band ${JSON.stringify(band)}`);
+      if (x < safeBox.x || x + width > safeBox.x + safeBox.width) {
+        found.push(`${where} outside the safe box across`);
+      }
+    }
+  }
+  return found;
+}
+
+describe('caption region holds every plate and pill', () => {
+  const grid = cases();
+
+  it('covers the whole grid of legal values', () => {
+    expect(grid).toHaveLength(3 * 2 * 3 * 3 * 2);
+  });
+
+  it.each(Object.keys(FONTS) as (keyof typeof FONTS)[])(
+    'inside captionBoxFor, captionBandFor and the safe box (%s metrics)',
+    (font) => {
+      expect(grid.flatMap((test) => problems(test, font))).toEqual([]);
+    },
+  );
+});

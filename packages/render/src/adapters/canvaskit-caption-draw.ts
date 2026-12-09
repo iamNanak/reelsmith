@@ -1,5 +1,5 @@
 import type { Canvas } from 'canvaskit-wasm';
-import type { Plate } from '../domain/caption-highlight.js';
+import type { Plate } from '../domain/caption-plates.js';
 import type { CaptionShadow } from '../domain/caption-paint.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
 
