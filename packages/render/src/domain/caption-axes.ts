@@ -1,0 +1,41 @@
+/**
+ * The three independent caption axes: how many lines a page holds, what sits behind the text
+ * (treatment) and how the spoken word is marked (highlight). Pure types and limits.
+ */
+export type LineRule =
+  | { readonly kind: 'lines'; readonly max: 1 | 2; readonly chars: number }
+  | { readonly kind: 'word' };
+
+export type Treatment =
+  | { readonly kind: 'none' | 'soft' | 'strong' | 'outline' }
+  | {
+      readonly kind: 'box';
+      readonly shape: 'line' | 'block';
+      readonly color: string;
+      readonly radiusPx: number;
+      readonly padX: number;
+      readonly padY: number;
+    };
+
+export type Highlight =
+  | { readonly kind: 'none' | 'colour' | 'reveal' }
+  | { readonly kind: 'box'; readonly color: string }
+  | { readonly kind: 'karaoke'; readonly upcomingColor: string }
+  | { readonly kind: 'pop'; readonly scale: number; readonly ms: number }
+  | { readonly kind: 'keyword'; readonly style: 'colour' }
+  | { readonly kind: 'keyword'; readonly style: 'pill'; readonly color: string };
+
+export const DEFAULT_LINE_RULE: LineRule = { kind: 'lines', max: 2, chars: 18 };
+
+export const CAPTION_LIMITS = {
+  lineMax: [1, 2],
+  chars: [8, 28],
+  popScale: [1.05, 1.2],
+  popMs: [120, 300],
+  maxSizePx: 160,
+} as const;
+
+/** Most lines a page may show; one word at a time is one line. */
+export function maxLinesOf(rule: LineRule): number {
+  return rule.kind === 'word' ? 1 : rule.max;
+}

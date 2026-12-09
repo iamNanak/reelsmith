@@ -1,3 +1,9 @@
+import {
+  DEFAULT_LINE_RULE,
+  type Highlight,
+  type LineRule,
+  type Treatment,
+} from './caption-axes.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 import { scaled, type FrameLayout } from './frame-layout.js';
@@ -28,6 +34,9 @@ export interface CaptionLook {
   readonly stroke?: CaptionStroke;
   /** Upper-case the text before layout, so measuring and splitting see the final text. */
   readonly uppercase: boolean;
+  readonly lines: LineRule;
+  readonly treatment: Treatment;
+  readonly highlight: Highlight;
 }
 
 export interface CaptionStroke {
@@ -48,6 +57,9 @@ export interface CaptionDesign {
   readonly fontFamily?: string;
   readonly stroke?: CaptionStroke;
   readonly uppercase: boolean;
+  readonly lines: LineRule;
+  readonly treatment: Treatment;
+  readonly highlight: Highlight;
 }
 
 /** The look for a style without captions.json (white, yellow highlight, no stroke). */
@@ -59,6 +71,9 @@ export const DEFAULT_CAPTION_DESIGN: CaptionDesign = {
   textColor: '#FFFFFF',
   highlightColor: '#FFD600',
   uppercase: false,
+  lines: DEFAULT_LINE_RULE,
+  treatment: { kind: 'soft' },
+  highlight: { kind: 'colour' },
 };
 
 /** The optional parts of a design, carried over as they are (the stroke width scales). */
@@ -70,6 +85,17 @@ function extras(layout: FrameLayout, design: CaptionDesign) {
     ...(stroke === undefined
       ? {}
       : { stroke: { color: stroke.color, widthPx: Math.max(1, scaled(layout, stroke.widthPx)) } }),
+  };
+}
+
+/** A box treatment's sizes scale with the canvas; every other treatment is copied. */
+function scaledTreatment(layout: FrameLayout, treatment: Treatment): Treatment {
+  if (treatment.kind !== 'box') return treatment;
+  return {
+    ...treatment,
+    radiusPx: scaled(layout, treatment.radiusPx),
+    padX: scaled(layout, treatment.padX),
+    padY: scaled(layout, treatment.padY),
   };
 }
 
@@ -89,6 +115,9 @@ export function captionLookFor(
     textColor: design.textColor,
     highlightColor: design.highlightColor,
     uppercase: design.uppercase,
+    lines: design.lines,
+    treatment: scaledTreatment(layout, design.treatment),
+    highlight: design.highlight,
     ...extras(layout, design),
   };
 }

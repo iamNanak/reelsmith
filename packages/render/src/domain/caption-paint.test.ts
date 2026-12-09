@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CaptionLayout } from './caption-layout.js';
 import { canvasSize } from '@reelsmith/schema';
-import { captionLookFor, captionPaintFor } from './caption-paint.js';
-import { frameLayout } from './frame-layout.js';
+import { maxLinesOf } from './caption-axes.js';
+import { captionLookFor, captionPaintFor, DEFAULT_CAPTION_DESIGN } from './caption-paint.js';
+import { frameLayout, scaled } from './frame-layout.js';
 import type { CaptionUnit } from './caption-units.js';
 
 const NINE_SIXTEEN = canvasSize('9:16');
@@ -74,5 +75,39 @@ describe('captionPaintFor', () => {
       stroke,
     );
     expect('stroke' in captionPaintFor(layout, undefined, DEFAULT_CAPTION_LOOK)).toBe(false);
+  });
+});
+
+describe('caption axes', () => {
+  it('captionLookFor carries the default axes', () => {
+    const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN));
+    expect(look.lines).toEqual({ kind: 'lines', max: 2, chars: 18 });
+    expect(look.treatment.kind).toBe('soft');
+    expect(look.highlight.kind).toBe('colour');
+  });
+
+  it('box treatment sizes scale with the canvas', () => {
+    const wide = frameLayout(canvasSize('16:9'), NINE_SIXTEEN);
+    const treatment = {
+      kind: 'box',
+      shape: 'line',
+      color: '#FFE14D',
+      radiusPx: 18,
+      padX: 24,
+      padY: 6,
+    } as const;
+    const look = captionLookFor(wide, { ...DEFAULT_CAPTION_DESIGN, treatment });
+    expect(look.treatment).toEqual({
+      ...treatment,
+      radiusPx: scaled(wide, 18),
+      padX: scaled(wide, 24),
+      padY: scaled(wide, 6),
+    });
+  });
+
+  it('maxLinesOf reads the line rule', () => {
+    expect(maxLinesOf({ kind: 'word' })).toBe(1);
+    expect(maxLinesOf({ kind: 'lines', max: 1, chars: 18 })).toBe(1);
+    expect(maxLinesOf({ kind: 'lines', max: 2, chars: 18 })).toBe(2);
   });
 });
