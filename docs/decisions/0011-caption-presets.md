@@ -51,7 +51,7 @@ Approaches considered:
 Both fields use `.optional()` with no `.default()`. A plan id is a hash of the plan's canonical
 JSON, so a default (for example `preset: "default"`) would add a key to every parsed plan and
 change every existing plan id. With no default, an old plan parses to exactly the same object and
-keeps its id. A test in `caption.test.ts` pins this with a recorded plan id.
+keeps its id. A test in `packages/schema/test/caption-plan-id.test.ts` pins this with a recorded plan id.
 
 ## Why "preset" and not "look"
 
