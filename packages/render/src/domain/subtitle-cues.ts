@@ -68,9 +68,12 @@ function startsNewCue(current: readonly CaptionUnit[], unit: CaptionUnit): boole
   return breakLines([...current, unit]) === undefined;
 }
 
-/** Whether a translation segment boundary lies between the cue so far and the next unit. */
+/**
+ * Whether a translation segment boundary lies between the cue so far and the next unit. A joined
+ * span counts as its first word, as in the pages (`breaksAfter`): a boundary inside it falls after it.
+ */
 function crossesSegment(boundaries: readonly number[], current: CaptionUnit[], unit: CaptionUnit) {
-  const left = Math.max(...(current.at(-1)?.words ?? []));
+  const left = current.at(-1)?.words[0] ?? -1;
   return crossesBoundary(boundaries, left, Math.min(...unit.words));
 }
 
