@@ -17,7 +17,7 @@ export interface SlotValidator {
  * A preset's second (translated) caption line on the style's design canvas; shaped after
  * render's `TranslationSummary`. `charsPerLine` is an estimate for agents writing translations.
  */
-export interface TranslationInfo {
+interface TranslationInfo {
   readonly sizePx: number;
   readonly charsPerLine: number;
   readonly maxLines: number;
