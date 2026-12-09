@@ -37,10 +37,14 @@ interface Run {
   readonly segment: TranslationSegment;
   readonly planIndex: number;
   readonly units: CaptionUnit[];
+  /** Start of the first kept unit after the run (a gap's or the next segment's), if any. */
+  nextStartMs: number | undefined;
 }
 
 interface Timed {
   readonly run: Run;
+  /** The segment's text, whitespace collapsed (joined texts after a merge). */
+  readonly text: string;
   readonly startMs: number;
   readonly endMs: number;
 }
@@ -50,33 +54,60 @@ function runsOf(input: TranslationCuesInput): Run[] {
   const sorted = sortSegments(input.segments);
   const units = buildCaptionUnits(input.words, segmentBoundaries(sorted));
   const runs: Run[] = [];
-  for (const unit of units) {
+  for (const [position, unit] of units.entries()) {
     const index = segmentIndexOf(sorted, Math.min(...unit.words));
     const segment = index === undefined ? undefined : sorted[index];
     if (segment === undefined) continue;
+    const nextStartMs = units[position + 1]?.startMs;
     const last = runs.at(-1);
-    if (last?.segment === segment) last.units.push(unit);
-    else runs.push({ segment, planIndex: input.segments.indexOf(segment), units: [unit] });
+    if (last?.segment === segment) {
+      last.units.push(unit);
+      last.nextStartMs = nextStartMs;
+    } else
+      runs.push({
+        segment,
+        planIndex: input.segments.indexOf(segment),
+        units: [unit],
+        nextStartMs,
+      });
   }
   return runs;
 }
 
 /**
- * Start = first frame showing the segment's first kept unit; end = its last unit's highlight end,
- * never past the next cue's start. Then the same 833 ms growth as the spoken cues, into silence
- * only. A cue longer than 7 s is kept whole (it gets a warning instead).
+ * Start = first frame showing the segment's first kept unit; end = its last unit's highlight end.
+ * Then the same 833 ms growth as the spoken cues, into silence only: never past the first kept
+ * word after the segment (translated or not) or the reel end. A cue longer than 7 s is kept whole
+ * (it gets a warning instead).
  */
-function timesOf(runs: readonly Run[], input: TranslationCuesInput): Timed[] {
-  const starts = runs.map((run) => shownAtMs(input.rate, run.units[0]?.startMs ?? 0));
-  return runs.map((run, index) => {
-    const startMs = starts[index] ?? 0;
-    const next = runs[index + 1]?.units[0]?.startMs ?? Infinity;
-    const rawEnd = Math.min(run.units.at(-1)?.highlightEndMs ?? 0, next);
-    const limit = Math.min(starts[index + 1] ?? input.durationMs, input.durationMs);
-    const grown = Math.min(startMs + MIN_CUE_MS, limit);
-    const endMs = Math.min(Math.max(shownAtMs(input.rate, rawEnd), grown), limit);
-    return { run, startMs, endMs };
-  });
+function timeOf(run: Run, input: TranslationCuesInput): Timed {
+  const startMs = shownAtMs(input.rate, run.units[0]?.startMs ?? 0);
+  const next = run.nextStartMs;
+  const rawEnd = Math.min(run.units.at(-1)?.highlightEndMs ?? 0, next ?? Infinity);
+  const after = next === undefined ? input.durationMs : shownAtMs(input.rate, next);
+  const limit = Math.min(after, input.durationMs);
+  const grown = Math.min(startMs + MIN_CUE_MS, limit);
+  const endMs = Math.min(Math.max(shownAtMs(input.rate, rawEnd), grown), limit);
+  return { run, text: tidyText(run.segment.text), startMs, endMs };
+}
+
+/**
+ * A cue that would show for zero frames or start on the frame of the cue before it (a segment of
+ * one word shorter than a frame) joins the cue before it, texts joined. A first cue with nothing
+ * before it is pushed to end on the next frame instead. Never a zero-length or out-of-order cue.
+ */
+function mergeDegenerate(timed: readonly Timed[], rate: FrameRate): Timed[] {
+  const merged: Timed[] = [];
+  for (const cue of timed) {
+    const previous = merged.at(-1);
+    const bad = cue.endMs <= cue.startMs || (previous && cue.startMs <= previous.startMs);
+    if (previous !== undefined && bad) {
+      const endMs = Math.max(previous.endMs, cue.endMs);
+      merged[merged.length - 1] = { ...previous, text: `${previous.text} ${cue.text}`, endMs };
+    } else if (bad) merged.push({ ...cue, endMs: shownAtMs(rate, cue.startMs + 1) });
+    else merged.push(cue);
+  }
+  return merged;
 }
 
 /** Greedy wrap at spaces into lines of at most 42 graphemes; a longer word stays whole. */
@@ -118,11 +149,12 @@ function isLong(timed: Timed, text: string, lines: readonly string[]): boolean {
 export function buildTranslationCues(input: TranslationCuesInput): TranslationCues {
   const cues: SubtitleCue[] = [];
   const warnings: PlanIssue[] = [];
-  for (const timed of timesOf(runsOf(input), input)) {
-    const text = tidyText(timed.run.segment.text);
+  const timed = runsOf(input).map((run) => timeOf(run, input));
+  for (const cue of mergeDegenerate(timed, input.rate)) {
+    const { text } = cue;
     const lines = wrap(text);
-    cues.push({ startMs: timed.startMs, endMs: timed.endMs, lines });
-    if (isLong(timed, text, lines)) warnings.push(cueLong(timed, text));
+    cues.push({ startMs: cue.startMs, endMs: cue.endMs, lines });
+    if (isLong(cue, text, lines)) warnings.push(cueLong(cue, text));
   }
   return { cues, warnings };
 }

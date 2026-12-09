@@ -95,6 +95,43 @@ describe('buildTranslationCues: minimum duration', () => {
   });
 });
 
+describe('buildTranslationCues: growth stops at untranslated speech', () => {
+  it('never grows over the kept words of a gap after the segment', () => {
+    const words = [word(0, 'Hi', 1_000, 1_150), word(1, 'gap', 1_300, 1_700)];
+    const later = word(2, 'there', 3_000, 3_400);
+    const { cues } = cuesOf([...words, later], [seg(0, 0, 'Hola'), seg(2, 2, 'ahí')]);
+    expect(at(cues, 0).endMs).toBe(shownAtMs(FPS24, 1_300));
+  });
+});
+
+describe('buildTranslationCues: never zero-length or out of order (24 fps)', () => {
+  it('joins a segment that snaps onto the next segment’s frame into one cue', () => {
+    // Word 0 lasts under one frame; both words first show on the frame at 41.67 ms.
+    const words = [word(0, 'a', 5, 20), word(1, 'b', 30, 400)];
+    const { cues } = cuesOf(words, [seg(0, 0, 'Hola'), seg(1, 1, 'ahí')]);
+    expect(cues).toEqual([
+      { startMs: shownAtMs(FPS24, 5), endMs: shownAtMs(FPS24, 5) + 833, lines: ['Hola ahí'] },
+    ]);
+  });
+
+  it('pushes a lone cue that snaps onto the next word’s frame to the next frame', () => {
+    const words = [word(0, 'a', 5, 20), word(1, 'gap', 30, 400)];
+    const { cues } = cuesOf(words, [seg(0, 0, 'Hola')]);
+    expect(cues).toHaveLength(1);
+    expect(at(cues, 0).startMs).toBe(shownAtMs(FPS24, 5));
+    expect(at(cues, 0).endMs).toBe(shownAtMs(FPS24, 50));
+  });
+
+  it('keeps every cue after the one before it', () => {
+    const words = [word(0, 'a', 0, 300), word(1, 'b', 305, 315), word(2, 'c', 320, 600)];
+    const { cues } = cuesOf(words, [seg(0, 0, 'x'), seg(1, 1, 'y'), seg(2, 2, 'z')]);
+    for (const [index, cue] of cues.entries()) {
+      expect(cue.endMs).toBeGreaterThan(cue.startMs);
+      expect(cue.startMs).toBeGreaterThan(cues[index - 1]?.startMs ?? -1);
+    }
+  });
+});
+
 describe('buildTranslationCues: text', () => {
   it('collapses whitespace and line breaks, never upper-cases', () => {
     const { cues } = cuesOf(run(2), [seg(0, 1, '  Hola\n\n mundo\tiPhone ')]);
