@@ -131,7 +131,7 @@ export interface FrameBox {
 }
 
 /** The plan's caption preset and tweaks, and whether it draws a translation. */
-export type CaptionBandChoice = Pick<Captions, 'preset' | 'tweaks'> & {
+type CaptionBandChoice = Pick<Captions, 'preset' | 'tweaks'> & {
   readonly bilingual?: boolean;
 };
 

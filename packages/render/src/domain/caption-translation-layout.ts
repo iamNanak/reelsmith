@@ -18,7 +18,7 @@ export interface TranslationLayoutOptions {
   readonly uppercase: boolean;
 }
 
-export interface TranslationLine {
+interface TranslationLine {
   readonly text: string;
   /** Left edge, relative to the left of the text area (lines are centred in it). */
   readonly x: number;

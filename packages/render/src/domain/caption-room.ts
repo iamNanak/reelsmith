@@ -6,12 +6,6 @@ import { designReservePx } from './caption-translation-paint.js';
 import { safeBox, type Size } from './geometry.js';
 import type { JsonObject } from './lottie-json.js';
 
-/**
- * Whether a caption design fits its safe box: its lines, any plate or pop headroom above them
- * and, when the design has one, the translation block below them must all sit between the safe
- * box's top and bottom, ending at bottomY. Preset parsing and the plan's tweaks both use it.
- * Pure.
- */
 type Axes = Pick<CaptionDesign, 'lines' | 'treatment' | 'highlight'>;
 
 /** Lines a page may hold and the extra height above them (plate padding, pop headroom). */
@@ -31,6 +25,12 @@ export interface CaptionFit {
   readonly bottom: number;
 }
 
+/**
+ * Whether a caption design fits its safe box: its lines, any plate or pop headroom above them
+ * and, when the design has one, the translation block below them must all sit between the safe
+ * box's top and bottom, ending at bottomY. Preset parsing and the plan's tweaks both use it.
+ * Pure.
+ */
 export function captionFit(design: CaptionDesign, designSize: Size): CaptionFit {
   const lineHeightPx = Math.round(design.fontPx * design.lineHeight);
   const room = roomFor(design, { sizePx: design.fontPx, lineHeight: design.lineHeight });

@@ -64,7 +64,7 @@ function shapeProblem(json: JsonObject, fail: Fail, ctx: CaptionLookContext) {
 }
 
 /** `json` is the raw value of a `translation` key; `fail` is the base or preset level. */
-export function parseTranslation(
+function parseTranslation(
   json: unknown,
   fail: Fail,
   ctx: CaptionLookContext,
