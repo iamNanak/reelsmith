@@ -1,6 +1,8 @@
 // Checks on a style folder that need no render: the files parse, the template's fonts ship in
-// fonts/, captions.json is JSON. Slots, binders and markers are checked through render's public
-// API (the same validation plan_edit runs) once there is an analysis to bind them to.
+// fonts/, captions.json is JSON, caption text on plates and pills has enough contrast, and the
+// caption fonts fit the caption band's height bound. Slots, binders and markers are checked
+// through render's public API (the same validation plan_edit runs) once there is an analysis to
+// bind them to.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import {
@@ -10,6 +12,7 @@ import {
 } from '@reelsmith/render';
 import type { Analysis, EditPlan } from '@reelsmith/schema';
 import { skipped, verdict, type CheckResult } from '../golden/harness/checks/check-result.js';
+import { captionFontExtents, contrastCheck, fontExtentCheck } from './caption-checks.js';
 
 /** fName of every font the Lottie template names (`fonts.list[].fName`). */
 export function templateFonts(template: unknown): string[] {
@@ -65,10 +68,14 @@ export async function checkStyleFolder(stylesDir: string, id: string): Promise<C
       verdict('files', { pass: false, detail: `${style.error.code}: ${style.error.message}` }),
       checkCaptionsFile(join(dir, 'captions.json')),
     ];
+  const { captions } = style.value;
   return [
     verdict('files', { pass: true, detail: 'template.json and slots.schema.json parse' }),
     checkFonts(templateFonts(style.value.template), join(dir, 'fonts')),
     checkCaptionsFile(join(dir, 'captions.json')),
+    ...(captions === undefined
+      ? []
+      : [contrastCheck(captions), fontExtentCheck(captionFontExtents(dir))]),
   ];
 }
 

@@ -24,6 +24,9 @@ export interface CaptionBandStyle {
  */
 const BOUND_EM = { ascent: 1.5, descent: 0.3 };
 
+/** The tallest caption font line (hhea ascender + |descender|, in em) the band holds. */
+export const CAPTION_FONT_EXTENT_EM = BOUND_EM.ascent + BOUND_EM.descent;
+
 function boundMetrics(fontPx: number) {
   const ascent = BOUND_EM.ascent * fontPx;
   return { ascent, capHeight: ascent, descent: BOUND_EM.descent * fontPx };

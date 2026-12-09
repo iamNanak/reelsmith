@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readCapHeight, readSfntFace } from '../src/domain/sfnt-face.js';
+import { readCapHeight, readLineExtent, readSfntFace } from '../src/domain/sfnt-face.js';
 
 const font = (path: string) =>
   new Uint8Array(readFileSync(new URL(`../assets/fonts/${path}`, import.meta.url)));
@@ -45,5 +45,17 @@ describe('readCapHeight', () => {
 
   it('returns undefined for bytes that are not a font', () => {
     expect(readCapHeight(new TextEncoder().encode('not a font at all'))).toBeUndefined();
+  });
+});
+
+describe('readLineExtent', () => {
+  it('reads hhea ascender + |descender| as a share of the em', () => {
+    // Noto Sans Bold: hhea 1069 / -293 on a 1000 em.
+    expect(readLineExtent(font('NotoSans-Bold.ttf'))).toBeCloseTo((1069 + 293) / 1000, 6);
+    expect(readLineExtent(font('library/anton/Anton-Regular.ttf'))).toBeCloseTo(1.505, 2);
+  });
+
+  it('returns undefined for bytes that are not a font', () => {
+    expect(readLineExtent(new TextEncoder().encode('not a font at all'))).toBeUndefined();
   });
 });

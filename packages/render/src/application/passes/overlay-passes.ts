@@ -1,9 +1,8 @@
 import type { FrameRate } from '@reelsmith/schema';
 import { captionAt, type CaptionState } from '../../domain/caption-frame.js';
-import { pageUnits, revealedCount } from '../../domain/caption-highlight.js';
 import type { CaptionLayout } from '../../domain/caption-layout.js';
 import type { CaptionPage } from '../../domain/caption-pages.js';
-import { captionPaintAt, type CaptionLook } from '../../domain/caption-paint.js';
+import { captionPaintAt, pageMarks, type CaptionLook } from '../../domain/caption-paint.js';
 import { popScaleFor } from '../../domain/caption-pop.js';
 import type { CaptionUnit } from '../../domain/caption-units.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
@@ -75,8 +74,7 @@ type Moment = CaptionState & { readonly scaleKey: number; readonly shown: number
 /** How many units a reveal look draws on this frame; undefined (no work) for other looks. */
 function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & { atMs: number }) {
   if (look.highlight.kind !== 'reveal') return undefined;
-  const marks = { spoken: at.unit, order: pageUnits(layout.lines) };
-  return revealedCount(look.highlight, marks, at.atMs);
+  return pageMarks(layout, look, { unit: at.unit, popScale: 1, atMs: at.atMs }).shown;
 }
 
 /**

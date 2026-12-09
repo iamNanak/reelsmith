@@ -116,3 +116,24 @@ export function readCapHeight(bytes: Uint8Array): number | undefined {
     return undefined;
   }
 }
+
+/**
+ * The font's line extent, hhea ascender + |descender|, as a share of the em; undefined when the
+ * font has no hhea or head table or the bytes are not a readable sfnt font. The caption band
+ * assumes it is at most 1.8 em (style:check enforces that for caption fonts).
+ */
+export function readLineExtent(bytes: Uint8Array): number | undefined {
+  try {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const tables = tableDirectory(view);
+    const hhea = tables.get('hhea');
+    const head = tables.get('head');
+    if (hhea === undefined || head === undefined) return undefined;
+    const ascender = view.getInt16(hhea.offset + 4);
+    const descender = view.getInt16(hhea.offset + 6);
+    const unitsPerEm = view.getUint16(head.offset + 18);
+    return unitsPerEm > 0 ? (ascender + Math.abs(descender)) / unitsPerEm : undefined;
+  } catch {
+    return undefined;
+  }
+}

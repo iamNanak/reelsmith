@@ -114,7 +114,27 @@ describe('reveal highlight', () => {
       ],
     ]);
     expect(hidden(captionPaintAt(page, REVEAL, at(a, 319)).runs)).toEqual([false, true]);
-    expect(hidden(captionPaintAt(page, REVEAL, at(printed, 320)).runs)).toEqual([false, false]);
+    const shown = captionPaintAt(page, REVEAL, at(printed, 320)).runs;
+    expect(hidden(shown)).toEqual([false, false]);
+    expect(shown.map((run) => run.text)).toEqual(['a', '3D-printed']);
+  });
+
+  it('an emphasis word, once shown, uses emphasisColor ?? highlightColor', () => {
+    const loud = { ...tells, emphasis: true };
+    const page = pageOf([
+      [
+        [nobody, 10, 300],
+        [loud, 340, 200],
+      ],
+      [[store, 285, 250]],
+    ]);
+    const colors = (look: CaptionLook, u: CaptionUnit, ms: number) =>
+      captionPaintAt(page, look, at(u, ms)).runs.map((run) => [run.color, run.hidden === true]);
+    // Before it is said it is hidden; once said and passed, it keeps its emphasis colour.
+    expect(colors(REVEAL, nobody, 0)[1]).toEqual(['#FFD600', true]);
+    expect(colors(REVEAL, store, 1000)[1]).toEqual(['#FFD600', false]);
+    const emphatic = { ...REVEAL, emphasisColor: '#00C2FF' };
+    expect(colors(emphatic, store, 1000)[1]).toEqual(['#00C2FF', false]);
   });
 
   it('other highlights hide nothing and carry no hidden flag', () => {

@@ -67,6 +67,16 @@ function textCases(create: () => Promise<LayerPainter>) {
     expect(painter.paintCaption(CAPTION)?.data).toEqual(first?.data);
     expect(painter.paintCaption({ ...CAPTION, runs: [] })).toBeUndefined();
   });
+
+  it("skips hidden runs (a reveal look's unsaid units): same bytes as leaving them out", async () => {
+    const painter = await create();
+    const [first, second] = CAPTION.runs;
+    if (first === undefined || second === undefined) throw new Error('expected two runs');
+    const without = painter.paintCaption({ ...CAPTION, runs: [first] });
+    const hidden = painter.paintCaption({ ...CAPTION, runs: [first, { ...second, hidden: true }] });
+    expect(hidden?.data).toEqual(without?.data);
+    expect(hidden?.data).not.toEqual(painter.paintCaption(CAPTION)?.data);
+  });
 }
 
 function cueCases(create: () => Promise<LayerPainter>) {

@@ -32,7 +32,8 @@ function rgb(hex: string): number[] {
 
 function drawRuns(paint: CaptionPaint, box: Rect): Uint8Array {
   const data = new Uint8Array(box.width * box.height * 4);
-  for (const run of paint.runs) {
+  // Hidden runs (a reveal look's unsaid units) are laid out but not drawn, like the real painter.
+  for (const run of paint.runs.filter((r) => r.hidden !== true)) {
     const width = Math.round(graphemeCount(run.text) * paint.fontPx * 0.5);
     for (let row = 0; row < Math.min(paint.fontPx, box.height); row += 1) {
       const y = run.y - box.y + row;

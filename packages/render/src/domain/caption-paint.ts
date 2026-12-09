@@ -233,8 +233,12 @@ export interface CaptionMoment {
   readonly atMs?: number;
 }
 
-/** The page's marks on one frame; `shown` only on a reveal look. */
-function pageMarks(layout: CaptionLayout, look: CaptionLook, moment: CaptionMoment): PageMarks {
+/** The page's marks on one frame; `shown` (the drawn unit count) only on a reveal look. */
+export function pageMarks(
+  layout: CaptionLayout,
+  look: CaptionLook,
+  moment: CaptionMoment,
+): PageMarks {
   const marks = { spoken: moment.unit, order: pageUnits(layout.lines) };
   const shown = revealedCount(look.highlight, marks, moment.atMs);
   return shown === undefined ? marks : { ...marks, shown };
