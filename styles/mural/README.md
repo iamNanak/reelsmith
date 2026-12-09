@@ -55,9 +55,32 @@ back.
 
 ## Captions (`captions.json`)
 
-Anton 88 px, upper case, line height 1.15. White text with a `#FFE14D` highlight on the spoken
-word, a 5 px `#111111` stroke, and the bottom at y 1480. Devanagari and emoji fall back to the
-bundled Noto fonts.
+Base look: Anton 88 px, upper case, line height 1.15. White text with a `#FFE14D` highlight on the
+spoken word, a 5 px `#111111` stroke, and the bottom at y 1480. Devanagari and emoji fall back to
+the bundled Noto fonts.
+
+> **ENGINEERING STAND-IN caption presets.** Like the template (decision 0009), the presets below
+> were set up by engineering so agents and the engine have real looks to work with (decision 0011).
+> The team's own caption designs replace them before any public release; keep `classic` as the
+> default so old plans keep rendering the same.
+
+| Preset              | Lines    | Behind the text                 | Highlight                                                              |
+| ------------------- | -------- | ------------------------------- | ---------------------------------------------------------------------- |
+| `classic` (default) | 2 × 18   | Soft shadow, 5 px stroke        | Spoken word yellow. No overrides: exactly Mural's look before presets. |
+| `karaoke-box`       | 1 × 18   | Yellow `#FFE14D` plate per line | Karaoke: said words `#111111`, spoken `#B3122E`, upcoming `#6B5A10`.   |
+| `word-pop`          | One word | Strong shadow, stroke; 120 px   | Pop 1.15× over 180 ms, spoken word yellow.                             |
+| `reveal`            | 2 × 18   | Outline (stroke, no shadow)     | Words appear as they are said; spoken word yellow.                     |
+| `keyword`           | 1 × 22   | Soft shadow, stroke             | No tracking; emphasis words dark `#111111` on a yellow `#FFE14D` pill. |
+
+Notes:
+
+- `karaoke-box` uses a darker red (`#B3122E`) than the design spec's example (`#D7263D`): the spec's
+  red is 3.8 : 1 on the yellow plate, below the 4.5 : 1 `style:check` rule. Every text colour on a
+  plate or pill here reaches at least 5.2 : 1.
+- `word-pop` uses one word per page: a pop on full lines would be capped by the gaps between
+  words, so it would barely show.
+- `keyword` needs emphasis words in the plan (`captions.emphasis`); without them nothing is
+  highlighted and `plan_edit` warns `CAPTION_KEYWORD_NO_EMPHASIS`.
 
 ## Fonts and licences
 

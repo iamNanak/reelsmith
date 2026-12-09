@@ -263,10 +263,128 @@ value, is `CAPTIONS_INVALID` with the field name. Your caption font is
 tried first; characters it lacks fall back to the bundled Noto Sans, Noto Sans Devanagari and
 Noto Emoji (never system fonts).
 
-Fixed by the engine for every style: at most 2 lines of 18 characters; a new page after a pause
-of 400 ms or a sentence end; text shrinks to fit the safe box but never below 77 px; a word that
-still does not fit wraps mid-word with a warning. Devanagari and emoji fall back to bundled Noto
-fonts, so your font only needs Latin.
+Fixed by the engine for every style: a new page after a pause of 400 ms or a sentence end; text
+shrinks to fit the safe box but never below 77 px; a word that still does not fit wraps mid-word
+with a warning. Devanagari and emoji fall back to bundled Noto fonts, so your font only needs
+Latin.
+
+### Caption presets (`captions.json` v2)
+
+A style may ship several named caption looks, **presets**. The agent picks one by name in the plan
+(`captions.preset`); it never writes colours or motion. The fields above stay the **base** look;
+two more top-level keys add the presets:
+
+```json
+{
+  "font": "fonts/Anton-Regular.ttf",
+  "sizePx": 88,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#FFE14D",
+  "stroke": { "color": "#111111", "widthPx": 5 },
+  "bottomY": 1480,
+  "uppercase": true,
+  "defaultPreset": "classic",
+  "presets": {
+    "classic": { "label": "Classic", "description": "Two lines, the spoken word in yellow" },
+    "karaoke-box": {
+      "label": "Karaoke box",
+      "lines": { "max": 1, "chars": 18 },
+      "color": "#111111",
+      "highlightColor": "#B3122E",
+      "treatment": {
+        "kind": "box",
+        "shape": "line",
+        "color": "#FFE14D",
+        "radiusPx": 18,
+        "padX": 24,
+        "padY": 6
+      },
+      "highlight": { "kind": "karaoke", "upcomingColor": "#6B5A10" }
+    },
+    "word-pop": {
+      "label": "Word pop",
+      "lines": "word",
+      "sizePx": 120,
+      "treatment": { "kind": "strong" },
+      "highlight": { "kind": "pop", "scale": 1.15, "ms": 180 }
+    }
+  }
+}
+```
+
+- **No `presets`:** the style has one implicit preset, `default`, which is exactly the base look
+  (2 lines × 18, soft shadow, the stroke if any, colour highlight). **No `captions.json`:** the
+  implicit `default` uses the default look above. Old styles and old plans render unchanged.
+- `presets` must hold at least one preset; `defaultPreset` must name one of its keys. Preset ids
+  are 1–40 of `a-z`, `0-9` and `-`.
+- A preset is the base look with its own fields laid over it. A preset with no overrides (only a
+  `label`) is the base look exactly.
+
+A preset may set these fields:
+
+| Field                                                                                                        | Rule                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `label`                                                                                                      | Required. Non-empty; shown to agents by `list_assets`.                                                   |
+| `description`                                                                                                | Optional. One line for agents: when to pick it.                                                          |
+| `lines`                                                                                                      | `{ max: 1 \| 2, chars: 8–28 }` or `"word"` (one caption unit per page). Default `{ max: 2, chars: 18 }`. |
+| `treatment`                                                                                                  | What sits behind the text; see below. Default `{ kind: "soft" }`.                                        |
+| `highlight`                                                                                                  | How the spoken word stands out; see below. Default `{ kind: "colour" }`.                                 |
+| `font`, `sizePx`, `lineHeight`, `color`, `highlightColor`, `emphasisColor`, `stroke`, `bottomY`, `uppercase` | As in the base table. `sizePx` is at most 160.                                                           |
+
+**Treatments** (`treatment.kind`):
+
+| Kind      | Behind the text                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`    | Nothing (the stroke still draws, if any).                                                                                                                                                               |
+| `soft`    | Today's soft shadow, plus the stroke.                                                                                                                                                                   |
+| `strong`  | A heavier fixed shadow, plus the stroke.                                                                                                                                                                |
+| `outline` | The stroke and no shadow. Needs a `stroke` with `widthPx` above 0.                                                                                                                                      |
+| `box`     | An opaque rounded plate: `{ kind: "box", shape: "line" \| "block", color: "#RRGGBB", radiusPx, padX, padY }` (px, 0 or more). `line` is one plate per line, `block` one per page. No stroke on a plate. |
+
+**Highlights** (`highlight.kind`). In every kind except `keyword`, emphasis words use
+`emphasisColor ?? highlightColor`.
+
+| Kind      | Fields                                                     | What it does                                                                                                                                                                                                                                  |
+| --------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`    |                                                            | No spoken-word tracking.                                                                                                                                                                                                                      |
+| `colour`  |                                                            | The spoken word in `highlightColor` (the classic look).                                                                                                                                                                                       |
+| `box`     | `color: "#RRGGBB"`                                         | An opaque pill in `color` behind the spoken word; its text in `highlightColor`.                                                                                                                                                               |
+| `karaoke` | `upcomingColor: "#RRGGBB"`                                 | On each page: words already said in `color`, the spoken word in `highlightColor`, words still to come in `upcomingColor`. Each page starts over.                                                                                              |
+| `pop`     | `scale` 1.05–1.20, `ms` 120–300                            | The spoken word in `highlightColor`, scaled up and back by a fixed engine curve, timed from the first frame that shows it. Cut short at a page end or by a neighbouring word.                                                                 |
+| `reveal`  |                                                            | Words appear as they are said, each already in its final place (nothing reflows); the spoken one in `highlightColor`. Plates are full size from the first word.                                                                               |
+| `keyword` | `style: "colour"`, or `style: "pill"` + `color: "#RRGGBB"` | No spoken-word tracking. The plan's emphasis words (`captions.emphasis`) get the highlight for the whole page: text in `highlightColor`, on a pill in `color` for `pill`. Without emphasis words the plan gets `CAPTION_KEYWORD_NO_EMPHASIS`. |
+
+Checks when the style loads (`CAPTIONS_INVALID`, naming the preset and field):
+
+- plate, pill and `upcomingColor` colours are opaque `#RRGGBB`;
+- `line` plates must not overlap the next line: `padY × 2` stays under the gap between lines
+  (`round(sizePx × lineHeight) − sizePx`); use `shape: "block"` or a smaller `padY`;
+- the preset's lines, plus plate padding and pop headroom, fit in the safe box above `bottomY`;
+- `outline` needs a stroke wider than 0; any other key or a bad value is an error.
+
+Checks `pnpm style:check` adds (it fails the style; there is no load-time warning):
+
+- **Contrast:** every text colour that can sit on a plate or pill reaches 4.5 : 1 (WCAG relative
+  luminance) against it: `color`, `highlightColor`, `emphasisColor` (if set) and karaoke
+  `upcomingColor` on a box treatment's plate; `highlightColor` on a `box` or keyword `pill`.
+  Alpha digits in a text colour are ignored.
+- **Caption font height:** each caption font (the base `font` and any preset's) must have
+  hhea ascender + |descender| of at most **1.8 em**. The caption band that plan checks use to keep
+  visuals clear assumes this bound (Anton is 1.51 em, Noto Sans Bold 1.36). A taller font fails,
+  with the font and its measured height named.
+
+**User tweaks.** The user may ask their agent for small changes on top of a preset, written to the
+plan's `captions.tweaks` only when asked: `lines`, `sizePx` (from the canvas minimum, 77 on
+1080 × 1920, to 160, and it must fit above `bottomY`), `bottomY` (inside the safe box with room
+for the lines), `uppercase`, and `pop` (`scale` 1.05–1.20, `ms` 120–300; only on `pop` presets,
+else `CAPTION_TWEAK_IGNORED`). Out of range is `CAPTION_TWEAK_INVALID`. Colours and fonts are
+never tweakable. Face avoidance still wins over a `bottomY` tweak.
+
+**Known limitation: words split mid-word.** A word wider than a line (a URL, a long compound)
+first shrinks to 77 px, then wraps mid-word with `CAPTION_WORD_SPLIT`. That can add a line beyond
+the preset's `max`. The render's own caption box covers the extra line, but the band `plan_edit`
+uses to keep visuals clear may be smaller, so a visual can sit close to such a caption.
 
 ## Example: Layercut
 

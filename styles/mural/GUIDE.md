@@ -96,6 +96,23 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 
 - **Caption emphasis:** add the hook word, the numbers and the CTA keyword to
   `captions.emphasis`.
+- **Caption preset:** leave `captions.preset` out for the classic look (two lines, the spoken word
+  in yellow); it suits most reels. Pick another only when it fits the reel or the user asks:
+  - `karaoke-box`: one line on a yellow plate, the spoken word in red. Busy or bright
+    footage where white captions get lost, and fast, punchy talk.
+  - `word-pop`: one big word at a time that pops. Short, high-energy reels; not for tutorials
+    with tool names to read.
+  - `reveal`: outlined words that appear as they are said. Story-telling, suspense, slower talk.
+  - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill. Needs
+    `captions.emphasis` (the hook word, numbers, the CTA keyword), else `plan_edit` warns
+    `CAPTION_KEYWORD_NO_EMPHASIS` and nothing stands out.
+
+  Write `captions.tweaks` (`lines`, `sizePx`, `bottomY`, `uppercase`, `pop`) **only when the user
+  asks** for a change such as "bigger captions" or "one line"; colours and fonts cannot be
+  tweaked. Use `revise` with `set_caption_preset`, `set_caption_tweaks` or
+  `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
+  preset with `look`.
+
 - **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one
   on the twist. Nothing on the tutorial steps, where the viewer needs to read.
 - **Camera accents:** at most three, each on one stressed word. Use `punch` on the hook word (it
@@ -223,4 +240,7 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                                                                     |
 | `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |
 | `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`            | Anchor the range to kept words; leave 1 s between ranges or join them                                       |
+| `CAPTION_KEYWORD_NO_EMPHASIS`                        | Add the key words to `captions.emphasis`, or use another caption preset                                     |
+| `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (`classic`, `karaoke-box`, `word-pop`, `reveal`, `keyword`)   |
+| `CAPTION_TWEAK_INVALID`                              | Keep the tweak inside the range the message names, or drop it                                               |
 | `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |
