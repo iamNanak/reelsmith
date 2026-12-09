@@ -37,3 +37,15 @@ describe('planId of a plan without captions.preset and captions.tweaks', () => {
     }
   });
 });
+
+describe('planId of a plan with pop tweaks but no pop spacing', () => {
+  it('is the id recorded before pop spacing existed', () => {
+    const captions = { ...planInput.captions, preset: 'word-pop', tweaks: { pop: { scale: 1.2 } } };
+    const result = parseEditPlan({ ...planInput, captions });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(planIdOf(result.value)).toBe('pl-551ce989193ce215');
+    }
+  });
+});

@@ -46,6 +46,21 @@ Approaches considered:
    combinations, and every style would have to support every combination.
 3. Per-segment switching. More variety, but more layout, band and cache complexity. Rejected for v1.
 
+## Added Dec 9: pop spacing
+
+Lead decision (Nanak). Whether a popped word keeps the word gap or gets its full pop is a
+choice: `captions.tweaks.pop.spacing`, optional, `"keep"` or `"full"`, no default. A pop preset in
+`captions.json` may set the same `spacing` as the designer's default; the plan's tweak wins.
+
+- `keep` (also when absent): today's output, byte for byte. A popped word's growth is capped so a
+  quarter of the word gap stays clear of its neighbour.
+- `full`: layout gives every word room for the full peak (outline included), so the cap never
+  bites; lines wrap sooner.
+- On a preset that does not pop, the tweak is `CAPTION_TWEAK_IGNORED`.
+
+No default, so a plan without the field keeps its plan id (pinned in
+`caption-plan-id.test.ts`).
+
 ## Why no defaults
 
 Both fields use `.optional()` with no `.default()`. A plan id is a hash of the plan's canonical

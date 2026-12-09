@@ -52,7 +52,17 @@ describe('captions.preset and captions.tweaks', () => {
     expect(withCaptions({ tweaks: { lines: 'word', sizePx: 1 } }).ok).toBe(true);
   });
 
+  it.each(['keep', 'full'])('accepts pop spacing "%s"', (spacing) => {
+    const result = withCaptions({ tweaks: { pop: { spacing } } });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.captions.tweaks).toEqual({ pop: { spacing } });
+    }
+  });
+
   it.each([
+    ['an unknown pop spacing', { tweaks: { pop: { spacing: 'wide' } } }],
     ['pop.scale above 1.2', { tweaks: { pop: { scale: 1.5 } } }],
     ['lines.chars above 28', { tweaks: { lines: { max: 2, chars: 40 } } }],
     ['lines.max of 3', { tweaks: { lines: { max: 3, chars: 18 } } }],

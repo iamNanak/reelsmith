@@ -53,6 +53,8 @@ export const CaptionTweaksSchema = z.strictObject({
     .strictObject({
       scale: z.number().min(1.05).max(1.2).optional(),
       ms: z.number().int().min(120).max(300).optional(),
+      /** `keep` (the default): growth capped by the word gaps; `full`: the full peak, lines wrap sooner. */
+      spacing: z.enum(['keep', 'full']).optional(),
     })
     .optional(),
 });
