@@ -388,6 +388,121 @@ first shrinks to 77 px, then wraps mid-word with `CAPTION_WORD_SPLIT`. That can 
 the preset's `max`. The render's own caption box covers the extra line, but the band `plan_edit`
 uses to keep visuals clear may be smaller, so a visual can sit close to such a caption.
 
+## Hook card
+
+A hook card is a bold title over the first 2–4 seconds of a reel ("3 MISTAKES I MADE AS A NEW
+RUNNER"). You design the looks, **hook presets**; the agent picks one by name and writes only the
+words, a palette name, a position name and the spoken word where the card ends. Decision record:
+[`0013-hook-card.md`](../decisions/0013-hook-card.md).
+
+### Folder additions
+
+```
+styles/<id>/
+  slots.schema.json      # + a "hook" object slot with "x-reelsmith": { "binder": "hook" }
+  hooks.json             # your presets: files, palettes, positions, limits
+  hooks/<preset>.json    # one Lottie per preset, e.g. hooks/pills.json
+  fonts/                 # OFL fonts, shared with captions
+```
+
+### One Lottie per preset
+
+- Canvas **1080 × 1920, 30 fps**, Bodymovin or Glaxnimate export. Keep text as **text layers**
+  (not converted to shapes). No images, no expressions, no LottieFiles marketplace content.
+- **Text layers** `slot:line-1`, `slot:line-2`, `slot:line-3`: point text, centre-aligned,
+  centred at x 540, designed for the 3-line case with a fixed line step (`lineStepPx` in
+  `hooks.json`). The engine breaks the text into 1–3 balanced lines, fills them and leaves unused
+  lines empty, then moves the block so 1 or 2 lines stay centred on the chosen position.
+- **Designed size** at least 96 px. The engine may shrink all lines together to fit, never below
+  77 px (4% of the height), and never grows them.
+- **Width:** the widest line, plates and glow included, fits in x 130–950 (820 px).
+- **Plate layers** (if the look has plates): `box:line-1` … `box:line-3` (one plate per line) or
+  `box:block` (one plate behind the whole block). Each is **one rectangle shape**, centred on its
+  text. The engine changes **only the rectangle's size** so the plate hugs the text; it keeps
+  your padding and corner radius. State the padding (left/right, top/bottom) and radius in your
+  README. (The exact sizing rule is settled with you in the engine spike.)
+- **Colour layers** `color:<name>` (e.g. `color:plate`, `color:text`, `color:accent`) on fills or
+  Fill effects. The engine writes the chosen palette's colours into them.
+- **Markers** `hook.in` (entrance, about 250–500 ms), `hook.hold` (0 frames = a still; must be a
+  clean still frame), `hook.out` (exit, about 150–300 ms), in order, not overlapping.
+  - **Frame 0 of the reel shows the settled card** (the end of `hook.in`), because the first frame
+    is often the thumbnail. Make that frame look finished.
+  - The `out` must look fine if cut at any frame (the reel may end during it).
+  - A type-on look must finish inside `hook.in` and work for any text length (range selector by
+    percent).
+- No random shake, no stock zooms. Holds currently freeze.
+
+### `hooks.json`
+
+All sizes are design pixels on 1080 × 1920.
+
+```json
+{
+  "defaultPreset": "pills",
+  "presets": {
+    "pills": {
+      "label": "Pills",
+      "description": "White pill behind each line, black text",
+      "file": "hooks/pills.json",
+      "maxLines": 3,
+      "maxChars": 60,
+      "lineStepPx": 132,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": { "upper": 520, "middle": 860, "top": 330 },
+      "defaultPalette": "white",
+      "palettes": {
+        "white": { "plate": "#FFFFFF", "text": "#111111" },
+        "lime": { "plate": "#C6FF00", "text": "#111111" }
+      }
+    }
+  }
+}
+```
+
+| Field                         | Rule                                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultPreset`               | Required. One of the `presets` keys. Used when the plan names no preset, or after a style swap to an unknown preset.                |
+| `presets`                     | Required, at least one. Ids are 1–40 of `a-z`, `0-9` and `-`.                                                                       |
+| `label`, `description`        | `label` required; `description` one line for agents: when to pick it.                                                               |
+| `file`                        | Required. `hooks/<preset>.json` in this style folder.                                                                               |
+| `maxLines`, `maxChars`        | At most 3 lines and 60 characters (the v1 limits).                                                                                  |
+| `lineStepPx`                  | The distance between line baselines in your template.                                                                               |
+| `defaultMs`, `minMs`, `maxMs` | How long the card stays. v1 values: 3000, 1500, 5000.                                                                               |
+| `captionsDuringHook`          | `"hide"` (the default for v1) or `"show"`. The plan may override it per reel.                                                       |
+| `positions`                   | Named y values of the **block's centre**, in order of preference. `auto` tries them in this order.                                  |
+| `defaultPalette`, `palettes`  | Each palette maps every `color:<name>` in the preset to an opaque `#RRGGBB`. 2–4 palettes; text vs plate contrast at least 4.5 : 1. |
+
+A mistake in `hooks.json` is `HOOKS_INVALID`; a preset file missing its line layers or markers is
+`TEMPLATE_SLOT_MISSING` or `TEMPLATE_INVALID`; a missing font is `FONT_MISSING`.
+
+### How the engine uses it
+
+- The card starts at 0 ms, holds until the spoken word the agent picked (or `defaultMs`), kept
+  between `minMs` and `maxMs`, then plays `hook.out`.
+- It is drawn **in front of the speaker**, under the captions:
+  `footage → featured cues → speaker cut-out → visuals → hook → captions`. Captions are hidden
+  while the hook shows unless the plan keeps them; when they show, the hook stays above them.
+- `auto` position picks the first named position clear of the face (and of the captions when
+  they show), always inside the safe box.
+- The hook wins the first seconds: a split screen or featured cue planned inside the hook time
+  starts after it, with a warning to the agent.
+
+### Fonts and text
+
+- **Fonts:** OFL only, the `.ttf` in `fonts/` with its `OFL.txt`. Latin is enough: Devanagari
+  text switches the whole hook to the bundled Noto Sans Devanagari.
+- **No emoji in v1:** the Lottie player has no font fallback, so emoji are rejected
+  (`HOOK_TEXT_UNSUPPORTED`). Right-to-left text is rejected too (`HOOK_RTL_UNSUPPORTED`).
+- Upper-casing comes from your text layer's caps setting; the engine measures text as drawn.
+- **Test strings** for every preset: `WAIT`, `3 MISTAKES I MADE AS A NEW RUNNER`,
+  `Why nobody tells you this about sleep`, `Donaudampfschifffahrt`, `Ye galti mat karna`,
+  `ये गलती मत करना`.
+- **Previews:** a still of each preset at hold with 1, 2 and 3 lines, on a bright and a dark
+  frame, at 9:16 and 16:9, plus a short MP4.
+
 ## Example: Layercut
 
 Full-screen kinetic type cards and heavy motion-blur zoom transitions. Two slots: `cards` and
