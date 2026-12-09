@@ -30,7 +30,7 @@ export interface SubtitleRequest {
 }
 
 /** The files to write and the warnings that did not stop them (SUBTITLE_CUE_LONG). */
-export interface SubtitleSet {
+interface SubtitleSet {
   readonly files: SubtitleFile[];
   readonly warnings: PlanIssue[];
 }
