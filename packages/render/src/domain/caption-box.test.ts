@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { captionBoxFor } from './caption-box.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { captionLookFor, captionPaintFor } from './caption-paint.js';
-import { MAX_LINES } from './caption-pages.js';
 import { frameLayout } from './frame-layout.js';
 
 function pageOf(lines: number, fontPx: number): CaptionLayout {
@@ -33,7 +32,7 @@ describe('captionBoxFor', () => {
   it.each(CanvasSchema.options)('sits in the band viz is tested against on %s', (canvas) => {
     const size = canvasSize(canvas);
     const canvasLook = captionLookFor(frameLayout(size, nineSixteen));
-    const box = captionBoxFor([pageOf(MAX_LINES, canvasLook.fontPx)], canvasLook);
+    const box = captionBoxFor([pageOf(2, canvasLook.fontPx)], canvasLook);
     expect(box).toBeDefined();
     if (box === undefined) return;
     expect(box.y).toBeGreaterThanOrEqual(size.height * 0.635);

@@ -1,0 +1,16 @@
+{
+  "font": "fonts/Anton-Regular.ttf",
+  "sizePx": 88,
+  "lineHeight": 1.15,
+  "color": "#FFFFFF",
+  "highlightColor": "#FFE14D",
+  "stroke": { "color": "#111111", "widthPx": 5 },
+  "bottomY": 1480,
+  "uppercase": true,
+  "defaultPreset": "two-lines",
+  "presets": {
+    "two-lines": { "label": "Two lines", "lines": { "max": 2, "chars": 18 } },
+    "one-line": { "label": "One line", "lines": { "max": 1, "chars": 18 } },
+    "word": { "label": "One word", "lines": "word" }
+  }
+}

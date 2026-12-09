@@ -66,4 +66,10 @@ describe('keepCaptionsOffFace', () => {
   it('leaves them in place when the face fills the safe box', () => {
     expect(keepCaptionsOffFace(LOOK, { top: 60, bottom: 1000 })).toBe(LOOK);
   });
+
+  it("uses the preset's line count for the caption block height", () => {
+    const one = { ...LOOK, lines: { kind: 'lines', max: 1, chars: 18 } } as const;
+    // 1 line fits under the chin (780 + 14 + 65 = 859 ≤ 864); two lines would not and go above.
+    expect(keepCaptionsOffFace(one, { top: 200, bottom: 780 }).bottomY).toBe(780 + 14 + 65);
+  });
 });

@@ -101,6 +101,7 @@ describe('listStyles and validateStyleSlots', { timeout: 60_000 }, () => {
     const styles = await renderer.listStyles();
     expect(styles.map((style) => [style.id, style.title])).toEqual([
       ['billboard-fixture', 'billboard-fixture'],
+      ['presets-fixture', 'presets-fixture'],
     ]);
     expect(styles[0]?.slots).toMatchObject({ required: ['featured'] });
   });

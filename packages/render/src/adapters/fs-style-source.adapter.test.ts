@@ -9,6 +9,7 @@ import { createFsStyleSource } from './fs-style-source.adapter.js';
 
 const FIXTURES = fileURLToPath(new URL('../../test/fixtures/', import.meta.url));
 const PLAIN = join(FIXTURES, 'static-style/billboard-fixture');
+const PRESETS = join(FIXTURES, 'static-style/presets-fixture');
 const WITH_CAPTIONS = join(FIXTURES, 'captions-style/billboard-captions');
 
 const made: string[] = [];
@@ -43,6 +44,19 @@ describe('fs style source: captions.json', () => {
       fontPx: 96,
       uppercase: true,
       stroke: { color: '#000000', widthPx: 6 },
+    });
+  });
+
+  it('reads the presets fixture: three presets, two-lines by default', async () => {
+    const style = await read(await stylesWith(PRESETS));
+    const set = style.ok ? style.value.captions : undefined;
+    expect(set?.defaultId).toBe('two-lines');
+    expect([...(set?.presets.keys() ?? [])]).toEqual(['two-lines', 'one-line', 'word']);
+    expect(set?.presets.get('word')?.design.lines).toEqual({ kind: 'word' });
+    expect(set?.presets.get('one-line')?.design.lines).toEqual({
+      kind: 'lines',
+      max: 1,
+      chars: 18,
     });
   });
 

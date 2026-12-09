@@ -1,4 +1,5 @@
 import { canvasSize, type Canvas } from '@reelsmith/schema';
+import { maxLinesOf } from './caption-axes.js';
 import type { CaptionLayout } from './caption-layout.js';
 import {
   captionLookFor,
@@ -6,7 +7,6 @@ import {
   DEFAULT_CAPTION_DESIGN,
   type CaptionDesign,
 } from './caption-paint.js';
-import { MAX_LINES } from './caption-pages.js';
 import { frameLayout } from './frame-layout.js';
 import type { Rect, Size } from './geometry.js';
 
@@ -18,7 +18,7 @@ export interface CaptionBandStyle {
 
 /**
  * Where captions can appear on a frame before any page is laid out: the paint box of the
- * tallest page (MAX_LINES lines at the style's full size), which holds every box
+ * tallest page (the look's line count at the style's full size), which holds every box
  * `captionBoxFor` gives render's visual pass. Plan checks use it to keep visuals clear.
  */
 export function captionBandFor(size: Size, style: CaptionBandStyle): Rect {
@@ -27,7 +27,7 @@ export function captionBandFor(size: Size, style: CaptionBandStyle): Rect {
   const tallest: CaptionLayout = {
     fontPx: look.fontPx,
     issues: [],
-    lines: Array.from({ length: MAX_LINES }, () => line),
+    lines: Array.from({ length: maxLinesOf(look.lines) }, () => line),
   };
   return captionPaintFor(tallest, undefined, look).box;
 }

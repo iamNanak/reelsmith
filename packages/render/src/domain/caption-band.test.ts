@@ -4,10 +4,10 @@ import { captionBandFor, defaultCaptionBox } from './caption-band.js';
 import { captionBoxFor } from './caption-box.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { captionLookFor, DEFAULT_CAPTION_DESIGN } from './caption-paint.js';
-import { MAX_LINES } from './caption-pages.js';
 import { frameLayout } from './frame-layout.js';
 import type { Rect } from './geometry.js';
 
+const MAX_LINES = 2;
 const nineSixteen = canvasSize('9:16');
 const defaults = { designSize: nineSixteen, design: DEFAULT_CAPTION_DESIGN };
 
@@ -52,5 +52,15 @@ describe('captionBandFor', () => {
 describe('defaultCaptionBox', () => {
   it.each(CanvasSchema.options)('is the default design on %s', (canvas) => {
     expect(defaultCaptionBox(canvas)).toEqual(captionBandFor(canvasSize(canvas), defaults));
+  });
+
+  it('is shorter for a one-line look than for two lines', () => {
+    const one = { ...DEFAULT_CAPTION_DESIGN, lines: { kind: 'lines', max: 1, chars: 18 } } as const;
+    const two = { ...DEFAULT_CAPTION_DESIGN, lines: { kind: 'lines', max: 2, chars: 18 } } as const;
+    const word = { ...DEFAULT_CAPTION_DESIGN, lines: { kind: 'word' } } as const;
+    const heightOf = (design: typeof one | typeof two | typeof word) =>
+      captionBandFor(nineSixteen, { designSize: nineSixteen, design }).height;
+    expect(heightOf(one)).toBeLessThan(heightOf(two));
+    expect(heightOf(word)).toBe(heightOf(one));
   });
 });

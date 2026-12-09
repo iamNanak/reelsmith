@@ -81,4 +81,55 @@ describe('buildCaptionPages', () => {
   it('makes no pages from no units', () => {
     expect(buildCaptionPages([])).toEqual([]);
   });
+
+  describe('line rule', () => {
+    const WORDS = ['one', 'two', 'three', 'four', 'five'];
+
+    it('word rule puts one unit per page', () => {
+      const units = flowing(WORDS);
+      const pages = buildCaptionPages(units, undefined, { kind: 'word' });
+      expect(pages).toHaveLength(5);
+      pages.forEach((page, index) => {
+        const u = units[index];
+        expect(page.lines).toEqual([[u]]);
+        expect(page.startMs).toBe(u?.startMs);
+        expect(page.endMs).toBe(u?.highlightEndMs);
+      });
+    });
+
+    it('one-line rule never makes a second line', () => {
+      const words = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel'];
+      const pages = buildCaptionPages(flowing(words), undefined, {
+        kind: 'lines',
+        max: 1,
+        chars: 18,
+      });
+      expect(pages.length).toBeGreaterThan(1);
+      for (const page of pages) expect(page.lines).toHaveLength(1);
+    });
+
+    it('chars caps the line', () => {
+      const pages = buildCaptionPages(flowing(['hello', 'world']), undefined, {
+        kind: 'lines',
+        max: 2,
+        chars: 8,
+      });
+      expect(lineTexts(pages)).toEqual([['hello', 'world']]);
+    });
+
+    it.each([
+      { kind: 'word' } as const,
+      { kind: 'lines', max: 1, chars: 18 } as const,
+      { kind: 'lines', max: 2, chars: 18 } as const,
+    ])('pause and sentence breaks still end a page (%j)', (rule) => {
+      const paused = buildCaptionPages(
+        [unit('so', [0, 300]), unit('then', [700, 900])],
+        undefined,
+        rule,
+      );
+      expect(paused).toHaveLength(2);
+      const sentence = buildCaptionPages(flowing(['done.', 'next']), undefined, rule);
+      expect(sentence).toHaveLength(2);
+    });
+  });
 });

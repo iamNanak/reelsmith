@@ -105,6 +105,6 @@ describe('validateStyleSlots with broken styles', () => {
     const styles = createFsStyleSource({ stylesDir: STYLES_DIR });
     const result = await styles.readStyle('no-such-style');
     expect(result.ok ? undefined : result.error.code).toBe('TEMPLATE_INVALID');
-    expect(await styles.listStyleIds()).toEqual(['billboard-fixture']);
+    expect(await styles.listStyleIds()).toEqual(['billboard-fixture', 'presets-fixture']);
   });
 });

@@ -1,9 +1,11 @@
+import { DEFAULT_LINE_RULE, maxLinesOf, type LineRule } from './caption-axes.js';
 import { PAUSE_MS, type CaptionUnit } from './caption-units.js';
 import { graphemeCount } from './scripts.js';
 
 /**
- * A caption page is what is on screen at once: at most 2 lines of at most 18 graphemes. A new
- * page starts when a line would overflow the second line, after a pause, or after a sentence.
+ * A caption page is what is on screen at once: by the line rule, one word, or at most 1 or 2 lines
+ * of at most `chars` graphemes (2 lines of 18 by default). A new page starts when a line would
+ * overflow the last line, after a pause, or after a sentence.
  * With a `fits` check (the real fonts, at the smallest caption size) a line also never grows
  * wider than the safe box, so layout never has to break it again.
  */
@@ -12,9 +14,6 @@ export interface CaptionPage {
   readonly startMs: number;
   readonly endMs: number;
 }
-
-const MAX_LINE_GRAPHEMES = 18;
-export const MAX_LINES = 2;
 
 /** Sentence ends: . ? ! (with optional closing quote/bracket) and the Devanagari danda । ॥. */
 const SENTENCE_END = /[.?!।॥]["'”’)\]]*$/u;
@@ -35,21 +34,30 @@ const ANY_WIDTH: LineFits = () => true;
 /** Lines of one page being filled. */
 type Draft = CaptionUnit[][];
 
-function fitsLastLine(draft: Draft, unit: CaptionUnit, fits: LineFits): boolean {
+/** Graphemes a line may hold; a word page has one unit and never grows a line. */
+function charsOf(rule: LineRule): number {
+  return rule.kind === 'word' ? 0 : rule.chars;
+}
+
+function fitsLastLine(draft: Draft, unit: CaptionUnit, context: PlaceContext): boolean {
   const line = draft.at(-1);
   if (line === undefined) return false;
   const longer = [...line, unit];
-  return lineLength(longer) <= MAX_LINE_GRAPHEMES && fits(longer);
+  return lineLength(longer) <= charsOf(context.rule) && context.fits(longer);
 }
 
 function placeUnit(drafts: Draft[], unit: CaptionUnit, context: PlaceContext): void {
-  const { previous, fits } = context;
+  const { previous, rule } = context;
   const draft = drafts.at(-1);
-  if (draft === undefined || (previous !== undefined && breaksAfter(previous, unit))) {
+  const newPage =
+    draft === undefined ||
+    rule.kind === 'word' ||
+    (previous !== undefined && breaksAfter(previous, unit));
+  if (newPage) {
     drafts.push([[unit]]);
-  } else if (fitsLastLine(draft, unit, fits)) {
+  } else if (fitsLastLine(draft, unit, context)) {
     draft.at(-1)?.push(unit);
-  } else if (draft.length < MAX_LINES) {
+  } else if (draft.length < maxLinesOf(rule)) {
     draft.push([unit]);
   } else {
     drafts.push([[unit]]);
@@ -59,6 +67,7 @@ function placeUnit(drafts: Draft[], unit: CaptionUnit, context: PlaceContext): v
 interface PlaceContext {
   readonly previous: CaptionUnit | undefined;
   readonly fits: LineFits;
+  readonly rule: LineRule;
 }
 
 function toPage(lines: Draft): CaptionPage {
@@ -70,10 +79,11 @@ function toPage(lines: Draft): CaptionPage {
 export function buildCaptionPages(
   units: readonly CaptionUnit[],
   fits: LineFits = ANY_WIDTH,
+  rule: LineRule = DEFAULT_LINE_RULE,
 ): CaptionPage[] {
   const drafts: Draft[] = [];
   units.forEach((unit, index) => {
-    placeUnit(drafts, unit, { previous: units[index - 1], fits });
+    placeUnit(drafts, unit, { previous: units[index - 1], fits, rule });
   });
   return drafts.map(toPage);
 }

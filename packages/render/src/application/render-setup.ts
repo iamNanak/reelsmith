@@ -140,6 +140,7 @@ export function layoutCaptions(
   const pages = buildCaptionPages(
     prepared.captionUnits,
     captionLineFits(painter.measurer, options),
+    look.lines,
   );
   const layouts = pages.map((page) => layoutCaptionPage(page, painter.measurer, options));
   const glyphs = captionGlyphIssues(prepared.captionUnits, (text) =>
