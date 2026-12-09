@@ -8,6 +8,8 @@ import type {
 } from '@reelsmith/schema';
 import type { CuePlacement } from './cue-placement.js';
 import type { CueRequest } from './cue-schedule.js';
+import type { CueLayer, HookCue } from './hook-cue.js';
+import type { HookPresetSet } from './hook-presets.js';
 import type { JsonObject } from './lottie-json.js';
 import type { TextFitRule } from './text-fit.js';
 
@@ -29,6 +31,12 @@ export interface BinderConfig {
   readonly fit?: TextFitRule;
   /** `x-reelsmith.placement`, read for every binder: place the cue from the head (cue-placement.ts). */
   readonly placement?: CuePlacement;
+  /**
+   * True when each of the binder's cues plays its own Lottie (the hook binder: one file per
+   * preset, checked when the style is read), so the style's template.json is not checked for
+   * this slot's text layer or markers.
+   */
+  readonly ownTemplate?: boolean;
 }
 
 export interface BindInput {
@@ -40,10 +48,21 @@ export interface BindInput {
    * transcript word) but keeps `captions.replace` fixes, which the timeline text already holds.
    */
   readonly captionOverrides: EditPlan['captions']['overrides'];
+  /** The style's hooks.json presets; the hook binder needs them, others ignore them. */
+  readonly hooks?: HookPresetSet;
+  /**
+   * The plan's caption highlight colour (its preset with tweaks, as render resolves it), for a
+   * hook palette of "captions". The default caption design's when absent.
+   */
+  readonly captionHighlight?: string;
 }
 
 export interface BoundCue extends CueRequest {
   readonly texts: Readonly<Record<string, string>>;
+  /** Where it is painted; 'back' (behind the speaker) when absent. */
+  readonly layer?: CueLayer;
+  /** Present on the hook card cue only (hook-binder.ts). */
+  readonly hook?: HookCue;
 }
 
 export interface BindResult {

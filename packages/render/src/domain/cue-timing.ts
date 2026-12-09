@@ -9,6 +9,11 @@ import type { CueMarkers, PhaseSpan } from './lottie-markers.js';
  * The entrance finishes exactly as the first word starts; the hold lasts while the words are
  * spoken (frozen or looping); the exit plays at natural speed. Times are ms, so the result does
  * not depend on the video's frame rate.
+ *
+ * An **opening** cue (a hook card, decision 0013) is on screen from its anchor's start already
+ * settled: its entrance is skipped, so the first frame shows the end of `in` (a good thumbnail):
+ *
+ *   startMs = anchorStartMs ── hold ──▶ anchorEndMs ── out ──▶ endMs
  */
 export interface Cue {
   readonly markers: CueMarkers;
@@ -22,8 +27,13 @@ function spanMs(span: PhaseSpan, fps: number): number {
   return (span.durationFrames * 1000) / fps;
 }
 
-export function planCue(markers: CueMarkers, anchor: TimeRange): Cue {
-  const inMs = spanMs(markers.in, markers.fps);
+export interface PlanCueOptions {
+  /** Skip the entrance: the cue starts settled at `anchor.startMs`. */
+  readonly opening?: boolean;
+}
+
+export function planCue(markers: CueMarkers, anchor: TimeRange, options: PlanCueOptions = {}): Cue {
+  const inMs = options.opening === true ? 0 : spanMs(markers.in, markers.fps);
   const outMs = spanMs(markers.out, markers.fps);
   return {
     markers,

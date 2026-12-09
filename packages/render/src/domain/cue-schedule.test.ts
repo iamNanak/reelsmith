@@ -42,6 +42,22 @@ describe('scheduleCues', () => {
     });
     expect(schedule[0]?.visibleToMs).toBe(9000);
   });
+
+  it('shows an opening cue (hook) settled from 0 ms, then its exit', () => {
+    const hook = { ...request('hook', 0, 3000), slot: 'hook', opening: true };
+    const [cue] = scheduleCues([hook], { markers: MARKERS, durationMs: 9000 });
+    expect(cue).toMatchObject({ visibleFromMs: 0, visibleToMs: 3500 });
+    expect(cue === undefined ? undefined : cueAt([cue], 0)?.frame).toBe(12);
+  });
+
+  it('ends an opening cue with a reel shorter than the hook (edge case 16)', () => {
+    const hook = { ...request('hook', 0, 1200), slot: 'hook', opening: true };
+    const [cue] = scheduleCues([hook], { markers: MARKERS, durationMs: 1200 });
+    expect(cue).toMatchObject({ visibleFromMs: 0, visibleToMs: 1200 });
+    expect(cueEvents(cue === undefined ? [] : [cue])).toEqual([
+      { slot: 'hook', id: 'hook', startMs: 0, endMs: 1200 },
+    ]);
+  });
 });
 
 describe('cueAt', () => {

@@ -1,6 +1,7 @@
 import { closestKey, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { ANCHORED_TEXT_BINDER } from './anchored-text-binder.js';
 import { readPlacement } from './cue-placement.js';
+import { HOOK_BINDER } from './hook-binder.js';
 import type { BindInput, BindResult, BinderConfig, BoundCue, SlotBinder } from './binder.js';
 import { isObject, stringField, type JsonObject } from './lottie-json.js';
 import type { TextFitRule } from './text-fit.js';
@@ -12,7 +13,7 @@ import type { TextFitRule } from './text-fit.js';
  * Binders are registered, not switched on (open/closed): a new binder is a new module plus one
  * line in BUILTIN_BINDERS; the template check, preparation and the render core never change.
  */
-const BUILTIN_BINDERS: readonly SlotBinder[] = [ANCHORED_TEXT_BINDER];
+const BUILTIN_BINDERS: readonly SlotBinder[] = [ANCHORED_TEXT_BINDER, HOOK_BINDER];
 
 function schemaInvalid(message: string, hint?: string): EngineError {
   return engineError('SLOT_SCHEMA_INVALID', message, hint);

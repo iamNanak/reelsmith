@@ -12,6 +12,11 @@ export interface CueRequest {
   readonly slot: string;
   /** Output-time range of the anchored words (from resolveAnchor). */
   readonly anchor: TimeRange;
+  /**
+   * An opening cue (the hook card) starts settled at `anchor.startMs`, skipping its entrance
+   * (cue-timing.ts); the hold ends at `anchor.endMs`, then `out` plays, cut by the reel's end.
+   */
+  readonly opening?: boolean;
 }
 
 export interface ScheduledCue extends Cue {
@@ -32,7 +37,10 @@ export function scheduleCues(
 ): ScheduledCue[] {
   const cues = [...requests]
     .sort((a, b) => a.anchor.startMs - b.anchor.startMs)
-    .map((request) => ({ request, cue: planCue(options.markers, request.anchor) }));
+    .map((request) => ({
+      request,
+      cue: planCue(options.markers, request.anchor, { opening: request.opening === true }),
+    }));
   return cues.map(({ request, cue }, index) => {
     const nextStartMs = cues[index + 1]?.cue.startMs ?? Infinity;
     return {

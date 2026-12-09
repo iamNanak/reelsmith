@@ -61,3 +61,37 @@ describe('cueFrameAt', () => {
     expect(cueFrameAt(cue, 2100)).toBe(12);
   });
 });
+
+describe('opening cues (hook card, decision 0013)', () => {
+  const hook = planCue(FROZEN, { startMs: 0, endMs: 2750 }, { opening: true });
+
+  it('starts at 0 ms already settled: the first frame is the end of `in`, not its start', () => {
+    expect(hook).toMatchObject({ startMs: 0, anchorStartMs: 0, anchorEndMs: 2750 });
+    expect(cueFrameAt(hook, 0)).toBe(12);
+  });
+
+  it('holds until the end time, then plays `out` at natural speed', () => {
+    expect(cueFrameAt(hook, 2749)).toBe(12);
+    expect(cueFrameAt(hook, 2750)).toBe(60);
+    expect(cueFrameAt(hook, 2750 + 250)).toBeCloseTo(67.5, 9);
+    expect(hook.endMs).toBe(3250);
+    expect(cueFrameAt(hook, 3250)).toBeUndefined();
+  });
+
+  it('skips the entrance even when the anchor does not start at 0', () => {
+    const late = planCue(FROZEN, { startMs: 1000, endMs: 2000 }, { opening: true });
+    expect(late.startMs).toBe(1000);
+    expect(cueFrameAt(late, 999)).toBeUndefined();
+    expect(cueFrameAt(late, 1000)).toBe(12);
+  });
+
+  it('gives the same frame at the same ms for 24, 29.97 and 60 fps renders (edge case 18)', () => {
+    for (const fps of [24, 30000 / 1001, 60]) {
+      const frameMs = 1000 / fps;
+      const atOut = Math.ceil(2750 / frameMs) * frameMs; // first video frame inside `out`
+      const expected = 60 + ((atOut - 2750) * 30) / 1000;
+      expect(cueFrameAt(hook, 0)).toBe(12);
+      expect(cueFrameAt(hook, atOut)).toBeCloseTo(expected, 9);
+    }
+  });
+});

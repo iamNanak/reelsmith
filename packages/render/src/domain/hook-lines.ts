@@ -57,6 +57,11 @@ function forcedSegments(text: string): string[][] {
     .filter((words) => words.length > 0);
 }
 
+/** Lines the agent forced with `\n` (blank ones dropped): the fewest lines the card needs. */
+export function forcedLineCount(text: string): number {
+  return forcedSegments(text).length;
+}
+
 /** Every way to cut `words` into `count` non-empty runs, in order. */
 function splitsInto(words: readonly string[], count: number): string[][] {
   if (count === 1) return [[words.join(' ')]];

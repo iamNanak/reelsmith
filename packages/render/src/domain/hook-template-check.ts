@@ -1,10 +1,8 @@
 import { engineError, type EngineError } from '@reelsmith/schema';
+import { HOOK_MARKER_GROUP } from './hook-cue.js';
 import type { HookPreset } from './hook-presets.js';
 import { findTemplateSlots } from './lottie-layers.js';
 import { readCueMarkers } from './lottie-markers.js';
-
-/** The marker group a hook Lottie names its phases with: `hook.in`, `hook.hold`, `hook.out`. */
-const HOOK_MARKER_GROUP = 'hook';
 
 export interface HookTemplateCheck {
   readonly styleId: string;
