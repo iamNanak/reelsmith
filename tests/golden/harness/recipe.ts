@@ -37,6 +37,8 @@ export const RecipeSchema = z.strictObject({
   emphasis: z.array(PhraseRefSchema).default([]),
   featured: z.array(PhraseRefSchema.extend({ id: IdSchema })).default([]),
   music: MusicSchema.optional(),
+  /** Becomes `plan.captions.preset`; left out, the style's default preset applies. */
+  captionPreset: IdSchema.optional(),
 });
 
 export type Recipe = z.output<typeof RecipeSchema>;
@@ -99,6 +101,7 @@ function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]
       enabled: true,
       emphasis: [...new Set(emphasis.values.flat())].sort((a, b) => a - b),
       overrides: [],
+      ...(recipe.captionPreset === undefined ? {} : { preset: recipe.captionPreset }),
     },
     style: { id: recipe.style, slots },
     audio: recipe.music === undefined ? {} : { music: recipe.music },

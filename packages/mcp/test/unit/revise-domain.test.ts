@@ -13,7 +13,7 @@ import { examplePlan } from '../fixtures.js';
 
 describe('revision commands', () => {
   it('knows one op per @reelsmith/edit command', () => {
-    expect(REVISION_OPS).toHaveLength(24);
+    expect(REVISION_OPS).toHaveLength(27);
   });
 
   it('turns every command into an edit step that applies to the plan', () => {
@@ -91,6 +91,40 @@ describe('caption dictionary ops', () => {
     const cleared = run([{ op: 'clear_caption_replace', from: 'A STORE' }], fixed);
     expect(cleared.captions.replace).toEqual([{ from: 'Nobody tells', to: 'Wiki Club' }]);
     expect(parseRevisionCommands([{ op: 'set_caption_replace', from: 'x' }]).ok).toBe(false);
+  });
+});
+
+describe('caption preset ops', () => {
+  const run = (raw: unknown[], from: ReturnType<typeof examplePlan>) => {
+    const commands = parseRevisionCommands(raw);
+    if (!commands.ok) throw new Error(JSON.stringify(commands.error));
+    const built = buildComposite(from, { steps: commands.value.map(revisionStep) });
+    const applied = built.ok ? built.value.apply(from) : built;
+    if (!applied.ok) throw new Error(JSON.stringify(applied.error));
+    return applied.value;
+  };
+
+  it('sets a preset and tweaks, clears the tweaks, and the diff names them', () => {
+    const plan = examplePlan();
+    const next = run(
+      [
+        { op: 'set_caption_preset', preset: 'one-line' },
+        { op: 'set_caption_tweaks', tweaks: { sizePx: 80 } },
+      ],
+      plan,
+    );
+    expect(next.captions.preset).toBe('one-line');
+    expect(next.captions.tweaks).toEqual({ sizePx: 80 });
+    expect(planDiff(plan, next)).toEqual(['captions: preset one-line; tweaks changed']);
+    const cleared = run([{ op: 'clear_caption_tweaks' }], next);
+    expect('tweaks' in cleared.captions).toBe(false);
+  });
+
+  it('rejects a preset that is not an id, and tweaks out of range', () => {
+    expect(parseRevisionCommands([{ op: 'set_caption_preset', preset: 'Big Pop' }]).ok).toBe(false);
+    expect(parseRevisionCommands([{ op: 'set_caption_tweaks', tweaks: { sizePx: 500 } }]).ok).toBe(
+      false,
+    );
   });
 });
 

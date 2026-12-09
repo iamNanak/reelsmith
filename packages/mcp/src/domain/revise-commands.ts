@@ -2,6 +2,7 @@ import * as edit from '@reelsmith/edit';
 import type { EditStep } from '@reelsmith/edit';
 import {
   CameraMoveSchema,
+  CaptionTweaksSchema,
   CanvasSchema,
   CutSchema,
   formatPath,
@@ -41,6 +42,9 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
     to: z.string().min(1),
   }),
   z.object({ op: z.literal('clear_caption_replace'), from: z.string().min(1) }),
+  z.object({ op: z.literal('set_caption_preset'), preset: IdSchema }),
+  z.object({ op: z.literal('set_caption_tweaks'), tweaks: CaptionTweaksSchema }),
+  z.object({ op: z.literal('clear_caption_tweaks') }),
   id.extend({
     op: z.literal('swap_style'),
     slots: z.record(z.string(), z.unknown()).optional(),
@@ -91,6 +95,9 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
   add_cut: (c) => (plan) => edit.addCut(plan, { cut: c.cut }),
   remove_cut: (c) => (plan) => edit.removeCut(plan, { id: c.id }),
   retime_cut: (c) => (plan) => edit.retimeCut(plan, { id: c.id, range: c.range }),
+  set_caption_preset: (c) => (plan) => edit.setCaptionPreset(plan, { preset: c.preset }),
+  set_caption_tweaks: (c) => (plan) => edit.setCaptionTweaks(plan, { tweaks: c.tweaks }),
+  clear_caption_tweaks: () => (plan) => edit.clearCaptionTweaks(plan),
   set_captions_enabled: (c) => (plan) => edit.setCaptionsEnabled(plan, { enabled: c.enabled }),
   set_caption_emphasis: (c) => (plan) =>
     edit.setCaptionEmphasis(plan, { word: c.word, emphasized: c.emphasized }),

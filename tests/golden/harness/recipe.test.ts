@@ -82,6 +82,14 @@ describe('resolveRecipe', () => {
     expect(resolved.ok && resolved.value.style.slots).toEqual({});
   });
 
+  it('puts captionPreset into captions.preset, and leaves it out when not given', () => {
+    const withPreset = resolveRecipe(recipe({ captionPreset: 'one-line' }), analysis);
+    expect(withPreset.ok && withPreset.value.captions.preset).toBe('one-line');
+    const without = resolveRecipe(recipe(), analysis);
+    expect(without.ok && 'preset' in without.value.captions).toBe(false);
+    expect(RecipeSchema.safeParse({ ...billboard, captionPreset: 'Big Pop' }).success).toBe(false);
+  });
+
   it('emphasises every word of a phrase once, in order', () => {
     const resolved = resolveRecipe(
       recipe({ emphasis: [{ text: 'hundred orders' }, { text: 'first hundred' }] }),

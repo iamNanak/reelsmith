@@ -63,3 +63,13 @@ describe('style planning guides', () => {
     expect(text).not.toContain(GUIDE_TEXT);
   });
 });
+
+describe('caption presets in list_assets', () => {
+  it('lists each style with its caption presets and marks the default', async () => {
+    h = await startHarness();
+    const assets = await h.call('list_assets', {});
+    expect(assets.text).toContain(
+      'caption presets: classic (default) — Two lines, bottom third, karaoke-box — Boxed words',
+    );
+  });
+});

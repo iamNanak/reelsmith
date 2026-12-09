@@ -12,6 +12,14 @@ export interface SlotValidator {
   validate(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
 }
 
+/** One caption preset of a style (`captions.preset`); shaped after render's `CaptionPresetSummary`. */
+export interface CaptionPresetInfo {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  readonly isDefault: boolean;
+}
+
 /** Shaped after `listStyles` in @reelsmith/render (0003). */
 export interface StyleInfo {
   readonly id: string;
@@ -20,6 +28,8 @@ export interface StyleInfo {
   readonly slots: unknown;
   /** The style's planning guide (GUIDE.md, Markdown) that agents must follow; absent if none. */
   readonly guide?: string;
+  /** The presets `captions.preset` can name; the default is marked. */
+  readonly captionPresets: readonly CaptionPresetInfo[];
 }
 
 export interface StyleCatalog {

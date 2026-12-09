@@ -79,6 +79,8 @@ function captionsLine(before: EditPlan, after: EditPlan): string | undefined {
     sameJson(a.emphasis, b.emphasis) ? undefined : `emphasis on words [${b.emphasis.join(', ')}]`,
     sameJson(a.overrides, b.overrides) ? undefined : `${String(b.overrides.length)} text overrides`,
     sameJson(a.replace, b.replace) ? undefined : dictionaryPart(b.replace),
+    a.preset === b.preset ? undefined : `preset ${b.preset ?? 'default'}`,
+    sameJson(a.tweaks, b.tweaks) ? undefined : 'tweaks changed',
   ].filter((part): part is string => part !== undefined);
   return parts.length === 0 ? undefined : `captions: ${parts.join('; ')}`;
 }

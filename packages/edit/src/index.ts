@@ -17,6 +17,11 @@ export {
   setCaptionReplace,
   setCaptionsEnabled,
 } from './domain/commands/caption.command.js';
+export {
+  clearCaptionTweaks,
+  setCaptionPreset,
+  setCaptionTweaks,
+} from './domain/commands/caption-preset.command.js';
 export { clearStyleSlot, setStyleSlot, swapStyle } from './domain/commands/style.command.js';
 export {
   addVisual,

@@ -3,7 +3,12 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { formatBytes } from '@reelsmith/platform';
 import type { Services } from '../../application/services.js';
 import type { AssetStatus } from '../../ports/asset-installer.port.js';
-import type { AssetInfo, MusicLibrary, MusicTrackInfo } from '../../ports/catalog.port.js';
+import type {
+  AssetInfo,
+  MusicLibrary,
+  MusicTrackInfo,
+  StyleInfo,
+} from '../../ports/catalog.port.js';
 import { guideLines } from './style-guides.js';
 import { textResult } from './tool-kit.js';
 
@@ -48,6 +53,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     `style profiles (style.profileId): ${profiles.length === 0 ? 'none yet (make one with clone_style)' : profiles.join(', ')}`,
     `canvases: ${CANVASES.join(', ')}`,
     ...downloadLines(downloads),
+    ...styles.map(presetLine),
     ...styles.flatMap((style) => guideLines(style)),
   ];
   return textResult(lines.join('\n'), {
@@ -100,6 +106,14 @@ function musicLines(tracks: readonly MusicTrackInfo[], music: MusicLibrary): str
           `  Render needs the track installed; tell the user the size, then: ${music.installCall(['<id>'])}`,
         ]),
   ];
+}
+
+/** One line per style: its caption presets (`captions.preset`), the default marked. */
+function presetLine(style: StyleInfo): string {
+  const presets = style.captionPresets.map(
+    (p) => `${p.id}${p.isDefault ? ' (default)' : ''} — ${p.description ?? p.label}`,
+  );
+  return `${style.id} caption presets: ${presets.join(', ')}`;
 }
 
 function idList(items: readonly AssetInfo[]): string {

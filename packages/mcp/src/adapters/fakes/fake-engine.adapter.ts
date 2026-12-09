@@ -77,6 +77,20 @@ export function createFakeStyleCatalog(): StyleCatalog {
           title: 'Billboard (fake)',
           slots: { type: 'object', properties: { featured: { type: 'array' } } },
           guide: FAKE_STYLE_GUIDE,
+          captionPresets: [
+            {
+              id: 'classic',
+              label: 'Classic',
+              description: 'Two lines, bottom third',
+              isDefault: true,
+            },
+            {
+              id: 'karaoke-box',
+              label: 'Karaoke box',
+              description: 'Boxed words',
+              isDefault: false,
+            },
+          ],
         },
       ]),
   };

@@ -32,6 +32,21 @@ const CASES: Record<string, EditCommandSubject> = {
     plan: richPlan,
     step: (p) => edit.setCaptionsEnabled(p, { enabled: false }),
   },
+  setCaptionPreset: {
+    plan: richPlan,
+    step: (p) => edit.setCaptionPreset(p, { preset: 'one-line' }),
+  },
+  setCaptionTweaks: {
+    plan: richPlan,
+    step: (p) => edit.setCaptionTweaks(p, { tweaks: { sizePx: 80 } }),
+  },
+  clearCaptionTweaks: {
+    plan: () => {
+      const plan = richPlan();
+      return { ...plan, captions: { ...plan.captions, tweaks: { sizePx: 80 } } };
+    },
+    step: (p) => edit.clearCaptionTweaks(p),
+  },
   setCaptionEmphasis: {
     plan: richPlan,
     step: (p) => edit.setCaptionEmphasis(p, { word: 4, emphasized: true }),
