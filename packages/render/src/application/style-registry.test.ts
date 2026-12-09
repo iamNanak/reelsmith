@@ -139,4 +139,36 @@ describe('style registry', () => {
       { id: 'box', label: 'Box', description: 'A box', ...facts, isDefault: false },
     ]);
   });
+
+  it("summarises each preset's second line, and none for a preset without one", async () => {
+    const translation = {
+      sizePx: 62,
+      lineHeight: 1.2,
+      gapPx: 12,
+      maxLines: 2 as const,
+      color: '#FFFFFF',
+      uppercase: false,
+    };
+    const captions = {
+      defaultId: 'duo',
+      presets: new Map([
+        ['duo', { label: 'Duo', design: { ...DEFAULT_CAPTION_DESIGN, translation } }],
+        ['solo', { label: 'Solo', design: DEFAULT_CAPTION_DESIGN }],
+      ]),
+    };
+    const source: StyleSource = {
+      listStyleIds: () => Promise.resolve(['mural']),
+      readStyle: (id) => Promise.resolve(ok({ id, template: {}, slotSchema: {}, captions })),
+    };
+    const [style] = await createStyleRegistry([source]).summaries();
+    expect(style?.captionPresets).toEqual([
+      {
+        id: 'duo',
+        label: 'Duo',
+        isDefault: true,
+        translation: { sizePx: 62, charsPerLine: 22, maxLines: 2 },
+      },
+      { id: 'solo', label: 'Solo', isDefault: false },
+    ]);
+  });
 });

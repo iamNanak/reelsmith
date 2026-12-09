@@ -1,7 +1,17 @@
-import { closestKey, engineError, err, type EngineError, type Result } from '@reelsmith/schema';
+import {
+  canvasSize,
+  closestKey,
+  engineError,
+  err,
+  type EngineError,
+  type Result,
+} from '@reelsmith/schema';
 import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
 import { implicitPresetSet, type CaptionPresetSet } from '../domain/caption-presets.js';
 import type { HookPresetSet } from '../domain/hook-presets.js';
+import { translationSummary, type TranslationSummary } from '../domain/caption-translation-hint.js';
+import { designSizeOf } from '../domain/frame-layout.js';
+import type { Size } from '../domain/geometry.js';
 import { isObject, stringField } from '../domain/lottie-json.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 
@@ -11,6 +21,8 @@ export interface CaptionPresetSummary {
   readonly label: string;
   readonly description?: string;
   readonly isDefault: boolean;
+  /** The preset's second (translated) line on the design canvas; absent when it has none. */
+  readonly translation?: TranslationSummary;
 }
 
 /** One hook card preset a style offers (`style.slots.hook.preset`), as listed to agents. */
@@ -78,13 +90,17 @@ function unknownStyle(id: string, known: readonly string[]): EngineError {
   );
 }
 
-function presetSummaries(set: CaptionPresetSet): CaptionPresetSummary[] {
-  return [...set.presets].map(([id, entry]) => ({
-    id,
-    label: entry.label,
-    ...(entry.description === undefined ? {} : { description: entry.description }),
-    isDefault: id === set.defaultId,
-  }));
+function presetSummaries(set: CaptionPresetSet, designSize: Size): CaptionPresetSummary[] {
+  return [...set.presets].map(([id, entry]) => {
+    const translation = translationSummary(entry.design, designSize);
+    return {
+      id,
+      label: entry.label,
+      ...(entry.description === undefined ? {} : { description: entry.description }),
+      isDefault: id === set.defaultId,
+      ...(translation === undefined ? {} : { translation }),
+    };
+  });
 }
 
 function hookSummaries(set: HookPresetSet | undefined): HookPresetSummary[] {
@@ -110,6 +126,7 @@ function summary(style: StyleFiles): StyleSummary {
   const title = isObject(schema) ? stringField(schema, 'title') : undefined;
   const captionPresets = presetSummaries(
     style.captions ?? implicitPresetSet(DEFAULT_CAPTION_DESIGN),
+    designSizeOf(style.template, canvasSize('9:16')),
   );
   const hookPresets = hookSummaries(style.hooks);
   const base = {

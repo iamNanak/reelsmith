@@ -19,6 +19,7 @@ import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 import { styleBindInput } from './prepare-cues.js';
 import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 import { hookCheckIssues, hookSlotIssue, type HookTextMeasure } from './validate-hook.js';
+import { drawnTranslationIssues, hiddenTranslation } from './validate-caption-translation.js';
 
 export interface ValidateStyleSlotsDeps {
   readonly styles: StyleSource;
@@ -72,11 +73,13 @@ function keywordWithoutEmphasis(): PlanIssue {
 /** The plan's caption preset and tweaks against the style, as render resolves them. */
 function captionIssues(plan: EditPlan, style: StyleFiles, fallback: CaptionDesign): PlanIssue[] {
   const { captions } = plan;
-  if (!captions.enabled) return [];
-  const choice = { ...captions, bilingual: drawsTranslation(captions) };
-  const resolved = resolveStyleCaptionDesign(style, fallback, choice);
-  const keyword = resolved.design.highlight.kind === 'keyword' && captions.emphasis.length === 0;
-  return [...resolved.issues, ...(keyword ? [keywordWithoutEmphasis()] : [])];
+  if (!captions.enabled) return hiddenTranslation(captions);
+  const bilingual = drawsTranslation(captions);
+  const resolved = resolveStyleCaptionDesign(style, fallback, { ...captions, bilingual });
+  const { design } = resolved;
+  const keyword = design.highlight.kind === 'keyword' && captions.emphasis.length === 0;
+  const translation = bilingual ? drawnTranslationIssues({ captions, style, design }) : [];
+  return [...resolved.issues, ...(keyword ? [keywordWithoutEmphasis()] : []), ...translation];
 }
 
 /** Shape problems (slots.schema.json), with a hook on a style without one as SLOT_INVALID. */
@@ -119,7 +122,8 @@ async function slotIssues(
  * Checks `plan.style` against its style folder, all at once so the agent can fix everything in
  * one go: the style exists, slots match slots.schema.json, the template has what the binders
  * need, every anchor points at kept words (via buildTimeline), and the caption preset and
- * tweaks fit the style (reported even when the slots are wrong). Used by plan_edit and render.
+ * tweaks fit the style (reported even when the slots are wrong), and a translation can be drawn
+ * by its preset (validate-caption-translation.ts). Used by plan_edit and render.
  */
 export function createValidateStyleSlots(deps: ValidateStyleSlotsDeps): ValidateStyleSlots {
   return async (plan, analysis) => {

@@ -56,3 +56,4 @@ export type { StyleCaptionBand } from './application/style-caption-band.js';
 export { subtitlesFor, type SubtitlesRequest } from './application/subtitles-for.js';
 export { formatSrt, formatVtt } from './domain/subtitle-format.js';
 export type { SubtitleCue } from './domain/subtitle-cues.js';
+export { drawsTranslation } from './domain/caption-segments.js';
