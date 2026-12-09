@@ -25,16 +25,16 @@ const REQUIRED = [
   'bottomY',
   'uppercase',
 ];
-const KEYS = [...REQUIRED, 'emphasisColor', 'stroke'];
+const KEYS = [...REQUIRED, 'emphasisColor', 'stroke', 'defaultPreset', 'presets'];
 const STROKE_KEYS = ['color', 'widthPx'];
 const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 const FONT_PATH = /^fonts\/([A-Za-z0-9 _.-]+)\.(ttf|otf)$/i;
-/** At most two caption lines; both must fit inside the safe box above `bottomY`. */
-const MAX_LINES = 2;
+/** The base look is checked at two caption lines; both must fit inside the safe box above `bottomY`. */
+const BASE_LINES = 2;
 
-type Fail = (path: string, problem: string, hint?: string) => EngineError;
+export type Fail = (path: string, problem: string, hint?: string) => EngineError;
 
-function failWith(ctx: CaptionLookContext): Fail {
+export function failWith(ctx: CaptionLookContext): Fail {
   return (path, problem, hint) =>
     engineError(
       'CAPTIONS_INVALID',
@@ -43,11 +43,11 @@ function failWith(ctx: CaptionLookContext): Fail {
     );
 }
 
-function nested(fail: Fail, prefix: string): Fail {
+export function nested(fail: Fail, prefix: string): Fail {
   return (path, problem, hint) => fail(`${prefix}${path}`, problem, hint);
 }
 
-function keyProblem(json: JsonObject, keys: readonly string[], fail: Fail) {
+export function keyProblem(json: JsonObject, keys: readonly string[], fail: Fail) {
   const unknown = Object.keys(json).find((key) => !keys.includes(key));
   if (unknown !== undefined) {
     const guess = closestKey(unknown, keys);
@@ -58,7 +58,7 @@ function keyProblem(json: JsonObject, keys: readonly string[], fail: Fail) {
   return undefined;
 }
 
-function colorProblem(json: JsonObject, key: string, fail: Fail) {
+export function colorProblem(json: JsonObject, key: string, fail: Fail) {
   const value = json[key];
   if (typeof value === 'string' && COLOR.test(value)) return undefined;
   return fail(key, 'must be a #RRGGBB or #RRGGBBAA colour');
@@ -77,8 +77,12 @@ function strokeProblem(stroke: unknown, fail: Fail): EngineError | undefined {
   return fail('stroke.widthPx', 'must be a number of 0 or more (0 means no stroke)');
 }
 
-function isNumber(value: unknown): value is number {
+export function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+function roomAbove(room: NonNullable<Check['room']>, lineHeightPx: number): number {
+  return room.lines * lineHeightPx + Math.ceil(room.extraTopPx);
 }
 
 function sizeProblem(json: JsonObject, check: Check): EngineError | undefined {
@@ -91,22 +95,31 @@ function sizeProblem(json: JsonObject, check: Check): EngineError | undefined {
   if (!isNumber(lineHeight) || lineHeight <= 0) {
     return fail('lineHeight', 'must be a number above 0 (a share of sizePx)');
   }
-  const box = safeBox(designSize);
-  const top = box.y + MAX_LINES * Math.round(sizePx * lineHeight);
+  return bottomProblem(bottomY, Math.round(sizePx * lineHeight), check);
+}
+
+function bottomProblem(bottomY: unknown, lineHeightPx: number, check: Check) {
+  const box = safeBox(check.designSize);
+  const room = check.room ?? { lines: BASE_LINES, extraTopPx: 0 };
+  const top = box.y + roomAbove(room, lineHeightPx);
   const bottom = box.y + box.height;
   if (!isNumber(bottomY) || bottomY < top || bottomY > bottom) {
     const range = `${String(top)} to ${String(bottom)}`;
-    return fail('bottomY', `must keep two caption lines inside the safe box (${range})`);
+    const what = room.lines === 1 ? 'one caption line' : 'two caption lines';
+    const extra = room.extraTopPx > 0 ? ' and its plate or pop' : '';
+    return check.fail('bottomY', `must keep ${what}${extra} inside the safe box (${range})`);
   }
   return undefined;
 }
 
-interface Check {
+export interface Check {
   readonly fail: Fail;
   readonly designSize: Size;
+  /** Lines the page may hold and any extra height above them (plate padding, pop headroom). */
+  readonly room?: { readonly lines: number; readonly extraTopPx: number };
 }
 
-function shapeProblem(json: JsonObject, check: Check): EngineError | undefined {
+export function shapeProblem(json: JsonObject, check: Check): EngineError | undefined {
   const { fail } = check;
   const missing = REQUIRED.find((key) => !(key in json));
   if (missing !== undefined) return fail(missing, 'is required');
@@ -119,11 +132,15 @@ function shapeProblem(json: JsonObject, check: Check): EngineError | undefined {
   return strokeProblem(json.stroke, fail) ?? sizeProblem(json, check);
 }
 
-function fontFamily(json: JsonObject, ctx: CaptionLookContext): Result<string, EngineError> {
+export function fontFamily(
+  json: JsonObject,
+  ctx: CaptionLookContext,
+  fail: Fail = failWith(ctx),
+): Result<string, EngineError> {
   const font = typeof json.font === 'string' ? json.font : '';
   const match = FONT_PATH.exec(font);
   if (match === null) {
-    return err(failWith(ctx)('font', 'must name a .ttf or .otf file as "fonts/<file>"'));
+    return err(fail('font', 'must name a .ttf or .otf file as "fonts/<file>"'));
   }
   if (ctx.fontFiles.includes(font.slice('fonts/'.length))) return ok(match[1] ?? '');
   return err(
@@ -135,7 +152,10 @@ function fontFamily(json: JsonObject, ctx: CaptionLookContext): Result<string, E
   );
 }
 
-function toDesign(json: JsonObject, ctx: CaptionLookContext & { family: string }): CaptionDesign {
+export function toDesign(
+  json: JsonObject,
+  ctx: CaptionLookContext & { family: string },
+): CaptionDesign {
   const stroke = json.stroke as CaptionStroke | undefined;
   const width = stroke === undefined ? 0 : stroke.widthPx;
   const box = safeBox(ctx.designSize);

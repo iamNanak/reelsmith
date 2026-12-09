@@ -1,0 +1,222 @@
+import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import {
+  CAPTION_LIMITS,
+  DEFAULT_LINE_RULE,
+  maxLinesOf,
+  type Highlight,
+  type Treatment,
+} from './caption-axes.js';
+import { parseHighlight, parseLineRule, parseTreatment } from './caption-axes-parse.js';
+import {
+  failWith,
+  fontFamily,
+  keyProblem,
+  nested,
+  parseCaptionLook,
+  shapeProblem,
+  toDesign,
+  type Check,
+  type CaptionLookContext,
+  type Fail,
+} from './caption-look.js';
+import type { CaptionDesign } from './caption-paint.js';
+import { isObject, type JsonObject } from './lottie-json.js';
+
+export interface CaptionPresetEntry {
+  readonly label: string;
+  readonly description?: string;
+  readonly design: CaptionDesign;
+}
+
+export interface CaptionPresetSet {
+  readonly defaultId: string;
+  readonly presets: ReadonlyMap<string, CaptionPresetEntry>;
+}
+
+export const IMPLICIT_PRESET_ID = 'default';
+
+const ID = /^[a-z0-9-]{1,40}$/;
+const OVERRIDES = [
+  'label',
+  'description',
+  'lines',
+  'treatment',
+  'highlight',
+  'font',
+  'sizePx',
+  'lineHeight',
+  'color',
+  'highlightColor',
+  'emphasisColor',
+  'stroke',
+  'bottomY',
+  'uppercase',
+];
+const NOT_BASE = ['defaultPreset', 'presets'];
+/** Extra padding the engine adds around a treatment: a strong shadow, or a plate's larger pad. */
+const STRONG_EXTRA_PX = 16;
+
+export function implicitPresetSet(design: CaptionDesign): CaptionPresetSet {
+  const entry: CaptionPresetEntry = { label: 'Default', design };
+  return { defaultId: IMPLICIT_PRESET_ID, presets: new Map([[IMPLICIT_PRESET_ID, entry]]) };
+}
+
+interface Axes {
+  readonly lines: CaptionDesign['lines'];
+  readonly treatment: CaptionDesign['treatment'];
+  readonly highlight: CaptionDesign['highlight'];
+}
+
+interface AxisSpec<T> {
+  readonly key: string;
+  readonly parse: (json: unknown, path: string, fail: Fail) => Result<T, EngineError>;
+  readonly fallback: T;
+}
+
+function axis<T>(source: { json: JsonObject; fail: Fail }, spec: AxisSpec<T>) {
+  const { json, fail } = source;
+  return spec.key in json ? spec.parse(json[spec.key], spec.key, fail) : ok(spec.fallback);
+}
+
+function parseAxes(json: JsonObject, fail: Fail): Result<Axes, EngineError> {
+  const source = { json, fail };
+  const lines = axis(source, { key: 'lines', parse: parseLineRule, fallback: DEFAULT_LINE_RULE });
+  if (!lines.ok) return lines;
+  const treatment = axis<Treatment>(source, {
+    key: 'treatment',
+    parse: parseTreatment,
+    fallback: { kind: 'soft' },
+  });
+  if (!treatment.ok) return treatment;
+  const highlight = axis<Highlight>(source, {
+    key: 'highlight',
+    parse: parseHighlight,
+    fallback: { kind: 'colour' },
+  });
+  if (!highlight.ok) return highlight;
+  return ok({ lines: lines.value, treatment: treatment.value, highlight: highlight.value });
+}
+
+function treatmentProblem(axes: Axes, json: JsonObject, check: Check): EngineError | undefined {
+  const { fail } = check;
+  const { treatment } = axes;
+  const stroke = json.stroke as { widthPx: number } | undefined;
+  if (treatment.kind === 'outline' && (stroke === undefined || stroke.widthPx <= 0)) {
+    return fail('treatment', 'is "outline" but the preset has no stroke with widthPx above 0');
+  }
+  if (treatment.kind !== 'box' || treatment.shape !== 'line') return undefined;
+  const gap =
+    Math.round((json.sizePx as number) * (json.lineHeight as number)) - (json.sizePx as number);
+  if (treatment.padY * 2 < gap) return undefined;
+  return fail(
+    'treatment.padY',
+    `is too tall: line plates would overlap the next line (padY × 2 must stay under ${String(gap)})`,
+    'Use `shape: block` or a smaller padY.',
+  );
+}
+
+function roomFor(axes: Axes, json: JsonObject): NonNullable<Check['room']> {
+  const lines = maxLinesOf(axes.lines);
+  const plate = axes.treatment.kind === 'box' ? axes.treatment.padY : 0;
+  const { highlight } = axes;
+  const lineHeightPx = (json.sizePx as number) * (json.lineHeight as number);
+  const pop = highlight.kind === 'pop' ? (lineHeightPx * (highlight.scale - 1)) / 2 : 0;
+  return { lines, extraTopPx: plate + pop };
+}
+
+function extraPad(axes: Axes): number {
+  const { treatment } = axes;
+  if (treatment.kind === 'strong') return STRONG_EXTRA_PX;
+  return treatment.kind === 'box' ? Math.max(treatment.padX, treatment.padY) : 0;
+}
+
+function overrideProblem(merged: JsonObject, fail: Fail): EngineError | undefined {
+  const max = CAPTION_LIMITS.maxSizePx;
+  const size = merged.sizePx;
+  if (typeof size === 'number' && size > max) {
+    return fail('sizePx', `must be at most ${String(max)} (px)`);
+  }
+  return undefined;
+}
+
+function labelProblem(json: JsonObject, fail: Fail): EngineError | undefined {
+  if (typeof json.label !== 'string' || json.label === '') {
+    return fail('label', 'is required and must be a non-empty string');
+  }
+  const { description } = json;
+  if (description !== undefined && typeof description !== 'string') {
+    return fail('description', 'must be a string');
+  }
+  return undefined;
+}
+
+interface PresetSource {
+  readonly base: JsonObject;
+  readonly ctx: CaptionLookContext;
+  readonly fail: Fail;
+}
+
+function parsePreset(
+  raw: unknown,
+  { base, ctx, fail }: PresetSource,
+): Result<CaptionPresetEntry, EngineError> {
+  if (!isObject(raw)) return err(fail('(the preset)', 'must be an object'));
+  const keys = keyProblem(raw, OVERRIDES, fail) ?? labelProblem(raw, fail);
+  if (keys !== undefined) return err(keys);
+  const merged: JsonObject = { ...base, ...raw };
+  const axes = parseAxes(raw, fail);
+  if (!axes.ok) return axes;
+  const check: Check = { fail, designSize: ctx.designSize, room: roomFor(axes.value, merged) };
+  const problem =
+    overrideProblem(merged, fail) ??
+    shapeProblem(merged, check) ??
+    treatmentProblem(axes.value, merged, check);
+  if (problem !== undefined) return err(problem);
+  const family = fontFamily(merged, ctx, fail);
+  if (!family.ok) return family;
+  const flat = toDesign(merged, { ...ctx, family: family.value });
+  const design = { ...flat, ...axes.value, padPx: flat.padPx + extraPad(axes.value) };
+  const description = typeof raw.description === 'string' ? { description: raw.description } : {};
+  return ok({ label: raw.label as string, ...description, design });
+}
+
+function parseEach(
+  presets: JsonObject,
+  base: JsonObject,
+  ctx: CaptionLookContext,
+): Result<Map<string, CaptionPresetEntry>, EngineError> {
+  const out = new Map<string, CaptionPresetEntry>();
+  const top = failWith(ctx);
+  for (const [id, raw] of Object.entries(presets)) {
+    if (!ID.test(id)) {
+      return err(top(`presets.${id}`, 'is not a valid preset id', 'Use 1–40 of a-z, 0-9 and "-".'));
+    }
+    const entry = parsePreset(raw, { base, ctx, fail: nested(top, `presets.${id}.`) });
+    if (!entry.ok) return entry;
+    out.set(id, entry.value);
+  }
+  return ok(out);
+}
+
+export function parseCaptionPresets(
+  json: unknown,
+  ctx: CaptionLookContext,
+): Result<CaptionPresetSet, EngineError> {
+  const baseDesign = parseCaptionLook(json, ctx);
+  if (!baseDesign.ok) return baseDesign;
+  const file = json as JsonObject;
+  if (!('presets' in file)) return ok(implicitPresetSet(baseDesign.value));
+  const fail = failWith(ctx);
+  const { presets } = file;
+  if (!isObject(presets) || Object.keys(presets).length === 0) {
+    return err(fail('presets', 'must be an object with at least one preset'));
+  }
+  const { defaultPreset } = file;
+  const defaultId = defaultPreset === undefined ? Object.keys(presets)[0] : defaultPreset;
+  if (typeof defaultId !== 'string' || !(defaultId in presets)) {
+    return err(fail('defaultPreset', 'must name one of the keys of `presets`'));
+  }
+  const base = Object.fromEntries(Object.entries(file).filter(([key]) => !NOT_BASE.includes(key)));
+  const parsed = parseEach(presets, base, ctx);
+  return parsed.ok ? ok({ defaultId, presets: parsed.value }) : parsed;
+}

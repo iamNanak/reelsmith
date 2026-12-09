@@ -86,6 +86,14 @@ describe('caption axes', () => {
     expect(look.highlight.kind).toBe('colour');
   });
 
+  it('captionLookFor copies non-default lines and highlight from the design', () => {
+    const highlight = { kind: 'pop', scale: 1.15, ms: 180 } as const;
+    const design = { ...DEFAULT_CAPTION_DESIGN, lines: { kind: 'word' }, highlight } as const;
+    const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), design);
+    expect(look.lines).toEqual({ kind: 'word' });
+    expect(look.highlight).toEqual(highlight);
+  });
+
   it('box treatment sizes scale with the canvas', () => {
     const wide = frameLayout(canvasSize('16:9'), NINE_SIXTEEN);
     const treatment = {
