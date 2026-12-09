@@ -27,6 +27,21 @@
           "text": { "type": "string", "minLength": 1, "maxLength": 24 }
         }
       }
+    },
+    "hook": {
+      "type": "object",
+      "description": "Optional hook card over the first seconds (decision 0013).",
+      "x-reelsmith": { "binder": "hook" },
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "preset": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+        "palette": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+        "position": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+        "untilWord": { "type": "integer", "minimum": 0 },
+        "captions": { "enum": ["hide", "show"] }
+      }
     }
   }
 }

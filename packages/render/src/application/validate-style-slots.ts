@@ -11,6 +11,7 @@ import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { SlotSchemaValidator } from '../ports/slot-schema-validator.port.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
+import { styleBindInput } from './prepare-cues.js';
 import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 
 export interface ValidateStyleSlotsDeps {
@@ -79,8 +80,8 @@ function slotIssues(
   if (!configs.ok) return [styleIssue(configs.error)];
   const templateIssues = checkTemplateForBinders(style.template, configs.value);
   const timeline = buildTimeline(plan, analysis);
-  const captionOverrides = plan.captions.overrides;
-  const bindInput = { slots: plan.style.slots, timeline, analysis, captionOverrides };
+  const captionFallback = deps.captionDesign ?? DEFAULT_CAPTION_DESIGN;
+  const bindInput = styleBindInput({ plan, analysis, style, timeline, captionFallback });
   const bound = bindSlots(bindInput, configs.value);
   return [...templateIssues.map(styleIssue), ...bound.issues];
 }

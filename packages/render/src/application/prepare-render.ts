@@ -13,24 +13,15 @@ import {
 } from '@reelsmith/schema';
 import { buildCaptionUnits, type CaptionUnit } from '../domain/caption-units.js';
 import { captionScriptIssues } from '../domain/caption-warnings.js';
-import { scheduleCues, type ScheduledCue } from '../domain/cue-schedule.js';
 import { designSizeOf } from '../domain/frame-layout.js';
 import type { Size } from '../domain/geometry.js';
-import { injectSlots } from '../domain/lottie-inject.js';
-import { readCueMarkers } from '../domain/lottie-markers.js';
-import type { BinderConfig, BoundCue } from '../domain/binder.js';
 import { cueAnchorRules, type CueAnchorRule } from '../domain/slot-baseline.js';
 import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
+import { prepareBoundCues, styleBindInput, type PreparedCue } from './prepare-cues.js';
 
-/** One cue ready to play: when it shows and the template filled with its words. */
-interface PreparedCue {
-  /** Unique across cue groups: `<slot>/<id>`. */
-  readonly key: string;
-  readonly schedule: ScheduledCue;
-  readonly lottie: unknown;
-}
+export type { PreparedCue } from './prepare-cues.js';
 
 /** Everything the render needs that does not depend on pixels or fonts. */
 export interface PreparedRender {
@@ -60,28 +51,6 @@ export function issuesToError(errors: readonly PlanIssue[]): EngineError | undef
   return engineError(first.code, `${first.message}${where}${more}`, first.hint);
 }
 
-function scheduleGroup(
-  config: BinderConfig,
-  bound: readonly BoundCue[],
-  context: { template: unknown; durationMs: number },
-): Result<PreparedCue[], EngineError> {
-  const markers = readCueMarkers(context.template, config.slot);
-  if (!markers.ok) return markers;
-  const requests = bound.filter((cue) => cue.slot === config.slot);
-  const schedule = scheduleCues(requests, {
-    markers: markers.value,
-    durationMs: context.durationMs,
-  });
-  const cues: PreparedCue[] = [];
-  for (const item of schedule) {
-    const texts = requests.find((cue) => cue.id === item.id)?.texts ?? {};
-    const lottie = injectSlots(context.template, { texts, colors: {} });
-    if (!lottie.ok) return lottie;
-    cues.push({ key: `${item.slot}/${item.id}`, schedule: item, lottie: lottie.value });
-  }
-  return ok(cues);
-}
-
 function prepareCues(style: StyleFiles, input: { plan: EditPlan; analysis: Analysis }) {
   const configs = readBinderConfigs(style.slotSchema);
   if (!configs.ok) return configs;
@@ -90,23 +59,13 @@ function prepareCues(style: StyleFiles, input: { plan: EditPlan; analysis: Analy
   const anchorRules = cueAnchorRules(configs.value, style.template);
   if (!anchorRules.ok) return anchorRules;
   const timeline = buildTimeline(input.plan, input.analysis);
-  const bindInput = {
-    slots: input.plan.style.slots,
-    timeline,
-    analysis: input.analysis,
-    captionOverrides: input.plan.captions.overrides,
-  };
-  const bound = bindSlots(bindInput, configs.value);
+  const bound = bindSlots(styleBindInput({ ...input, style, timeline }), configs.value);
   const failure = issuesToError(bound.issues.filter((issue) => issue.severity === 'error'));
   if (failure !== undefined) return err(failure);
-  const context = { template: style.template, durationMs: timeline.durationMs };
-  const cues: PreparedCue[] = [];
-  for (const config of configs.value) {
-    const group = scheduleGroup(config, bound.cues, context);
-    if (!group.ok) return group;
-    cues.push(...group.value);
-  }
-  return ok({ timeline, cues, anchorRules: anchorRules.value, issues: bound.issues });
+  const context = { style, durationMs: timeline.durationMs };
+  const cues = prepareBoundCues(configs.value, bound.cues, context);
+  if (!cues.ok) return cues;
+  return ok({ timeline, cues: cues.value, anchorRules: anchorRules.value, issues: bound.issues });
 }
 
 function maskIssue(analysis: Analysis): PlanIssue[] {

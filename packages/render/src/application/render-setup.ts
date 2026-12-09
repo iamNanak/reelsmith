@@ -10,33 +10,16 @@ import type { CaptionLook } from '../domain/caption-paint.js';
 import { captionLayoutOptions } from '../domain/caption-spacing.js';
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
 import { captionGlyphIssues } from '../domain/caption-warnings.js';
-import { planCueFonts, type CueFontSource } from '../domain/lottie-fonts.js';
 import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text-fit.js';
-import type { BundledFont, FontRole } from '../ports/font-provider.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
+import { cueMeasurer, planFontsFor, type FontFiles } from './cue-fonts.js';
 import type { PassCue } from './frame-passes.js';
+import { loadHookLottie } from './hook-setup.js';
+import type { PreparedCue } from './prepare-cues.js';
 import type { PreparedRender } from './prepare-render.js';
 
 /** Turns the prepared render into things the painter can draw: loaded cues and page layouts. */
-export interface FontFiles {
-  readonly bundled: readonly BundledFont[];
-  readonly style: ReadonlyMap<string, Uint8Array>;
-}
-
-function fontBytes(source: CueFontSource, files: FontFiles): Uint8Array | undefined {
-  const role: FontRole = source.from === 'bundled' ? source.role : 'latin';
-  const bundled = files.bundled.find((font) => font.role === role)?.bytes;
-  return source.from === 'style' ? (files.style.get(source.name) ?? bundled) : bundled;
-}
-
-function cueFonts(sources: Readonly<Record<string, CueFontSource>>, files: FontFiles) {
-  const fonts: Record<string, Uint8Array> = {};
-  for (const [name, source] of Object.entries(sources)) {
-    const bytes = fontBytes(source, files);
-    if (bytes !== undefined) fonts[name] = bytes;
-  }
-  return fonts;
-}
+export type { FontFiles } from './cue-fonts.js';
 
 /** The cues to load and the fit rule of each slot text layer (by layer name). */
 export interface CueJob {
@@ -48,7 +31,7 @@ export interface CueJob {
 
 export interface CueSetup {
   readonly cues: PassCue[];
-  /** CUE_TEXT_OVERFLOW warnings. */
+  /** CUE_TEXT_OVERFLOW and HOOK_TEXT_OVERFLOW warnings. */
   readonly issues: PlanIssue[];
 }
 
@@ -72,12 +55,37 @@ function fitCue(
   return fitSlotText(lottie, {
     rules: context.job.fitRules,
     minTextPx: minTextPx(context.job.designSize.height),
-    measure: ({ text, fontName, sizePx }) => {
-      const bytes = context.fonts[fontName];
-      if (bytes === undefined) return 0;
-      return painter.measureCueText({ text, sizePx, font: { name: fontName, bytes } });
-    },
+    measure: cueMeasurer(painter, context.fonts),
   });
+}
+
+interface FilledCue {
+  readonly lottie: unknown;
+  readonly fonts: Record<string, Uint8Array>;
+  readonly issues: readonly PlanIssue[];
+}
+
+/**
+ * A cue's Lottie with its fonts chosen and text fitted. The hook card's lines are broken and
+ * filled first, in the font the whole hook will use (hook-setup.ts).
+ */
+function fillCue(
+  painter: LayerPainter,
+  cue: PreparedCue,
+  context: { job: CueJob; files: FontFiles },
+): Result<FilledCue, EngineError> {
+  const { job, files } = context;
+  const { hook } = cue;
+  const minPx = minTextPx(job.designSize.height);
+  const planned =
+    hook === undefined
+      ? ok({ ...planFontsFor(cue.lottie, files), issues: [] })
+      : loadHookLottie(painter, { ...cue, hook }, { files, minTextPx: minPx });
+  if (!planned.ok) return planned;
+  const { fonts } = planned.value;
+  const fitted = fitCue(painter, planned.value.lottie, { job, fonts });
+  const overflows = fitted.overflows.map((overflow) => overflowIssue(cue, overflow));
+  return ok({ lottie: fitted.lottie, fonts, issues: [...planned.value.issues, ...overflows] });
 }
 
 /** Where cues are drawn: the design frame on this canvas, moved per cue by `shifts` (y px). */
@@ -98,16 +106,15 @@ export function loadCues(
   place: CuePlace,
 ): Result<CueSetup, EngineError> {
   const { files } = place;
-  const styleNames = new Set(files.style.keys());
   const cues: PassCue[] = [];
   const issues: PlanIssue[] = [];
   for (const cue of job.cues) {
-    const plan = planCueFonts(cue.lottie, styleNames);
-    const fonts = cueFonts(plan.fonts, files);
-    const fitted = fitCue(painter, plan.lottie, { job, fonts });
-    issues.push(...fitted.overflows.map((overflow) => overflowIssue(cue, overflow)));
+    const filled = fillCue(painter, cue, { job, files });
+    if (!filled.ok) return filled;
+    const { lottie, fonts } = filled.value;
+    issues.push(...filled.value.issues);
     const dest = cueDest(place, cue.key);
-    const animation = painter.loadCue({ lottie: fitted.lottie, fonts, dest });
+    const animation = painter.loadCue({ lottie, fonts, dest });
     if (!animation.ok) return err(animation.error);
     cues.push({ key: cue.key, schedule: cue.schedule, animation: animation.value });
   }

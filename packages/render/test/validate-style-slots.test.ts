@@ -68,6 +68,28 @@ describe('validateStyleSlots with the static fixture style', () => {
   });
 });
 
+describe('validateStyleSlots with a hook card (presets-fixture)', () => {
+  const featured = (plan.style.slots as { featured: unknown }).featured;
+  const withHook = (hook?: unknown): EditPlan => ({
+    ...plan,
+    style: { id: 'presets-fixture', slots: hook === undefined ? { featured } : { featured, hook } },
+  });
+
+  it('accepts a plan with or without a hook', async () => {
+    expect(await validate(withHook(), analysis)).toEqual([]);
+    const hook = { text: '3 mistakes I made', palette: 'captions', untilWord: 7 };
+    expect(await validate(withHook(hook), analysis)).toEqual([]);
+  });
+
+  it('reports the hook binder errors at the hook path', async () => {
+    const issues = await validate(withHook({ text: 'Run 🏃', untilWord: 8 }), analysis);
+    expect(issues.map((issue) => [issue.code, issue.path])).toEqual([
+      ['HOOK_TEXT_UNSUPPORTED', 'style.slots.hook.text'],
+      ['HOOK_END_WORD_CUT', 'style.slots.hook.untilWord'],
+    ]);
+  });
+});
+
 describe('validateStyleSlots with broken styles', () => {
   function memoryStyles(template: unknown): StyleSource {
     return {
