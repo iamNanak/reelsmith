@@ -1,9 +1,15 @@
 // Caption rules style:check adds on top of render's own captions.json checks:
 // - text that can sit on a plate or pill must reach WCAG contrast 4.5 : 1 against it;
-// - the caption font's line (hhea ascender + |descender|) must fit the caption band's 1.8 em.
+// - the caption font must fit the caption band's bound: hhea ascender at most 1.5 em, and
+//   ascender + |descender| at most 1.8 em.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CAPTION_FONT_EXTENT_EM, readLineExtent, type StyleFiles } from '@reelsmith/render';
+import {
+  CAPTION_FONT_BOUND_EM,
+  readLineMetrics,
+  type LineMetrics,
+  type StyleFiles,
+} from '@reelsmith/render';
 import { verdict, type CheckResult } from '../golden/harness/checks/check-result.js';
 
 const MIN_CONTRAST = 4.5;
@@ -19,19 +25,31 @@ interface Pair {
   readonly back: string;
 }
 
-/** WCAG 2 relative luminance of '#RRGGBB' (any alpha digits are ignored). */
-function luminance(hex: string): number {
+/** '#RRGGBB' or '#RRGGBBAA' as 0–255 channels and an alpha of 0–1 (1 without alpha digits). */
+function channels(hex: string): { rgb: number[]; alpha: number } {
   const value = Number.parseInt(hex.slice(1, 7), 16);
-  const channel = (shift: number) => {
-    const c = ((value >> shift) & 255) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+  const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1;
+  return { rgb: [(value >> 16) & 255, (value >> 8) & 255, value & 255], alpha };
 }
 
-/** WCAG contrast ratio, 1 (same colour) to 21 (black on white). */
-export function contrastRatio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+/** WCAG 2.2 relative luminance of 0–255 sRGB channels. */
+function luminance([r = 0, g = 0, b = 0]: readonly number[]): number {
+  const linear = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+/**
+ * WCAG contrast ratio of `text` over an opaque `back`, 1 (same colour) to 21 (black on white).
+ * See-through text (#RRGGBBAA) is first blended over the background, as it is drawn.
+ */
+export function contrastRatio(text: string, back: string): number {
+  const fore = channels(text);
+  const under = channels(back).rgb;
+  const seen = fore.rgb.map((c, i) => fore.alpha * c + (1 - fore.alpha) * (under[i] ?? 0));
+  const [hi, lo] = [luminance(seen), luminance(under)].sort((x, y) => y - x);
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 }
 
@@ -82,24 +100,43 @@ export function contrastCheck(captions: PresetSet): CheckResult {
   return verdict('caption contrast', { pass: low.length === 0, detail });
 }
 
-/** One caption font file and its measured line height in em (undefined: unreadable). */
+/** One caption font file and its measured line metrics (undefined: unreadable). */
 export interface FontExtent {
   readonly font: string;
-  readonly extentEm: number | undefined;
+  readonly metrics: LineMetrics | undefined;
 }
 
-/** Fails any caption font taller than the band's bound, or one whose metrics cannot be read. */
+const MAX_EXTENT_EM = CAPTION_FONT_BOUND_EM.ascent + CAPTION_FONT_BOUND_EM.descent;
+const EPSILON = 1e-9;
+
+/** Why one font breaks the band's bound; undefined when it fits. */
+function extentProblem({ font, metrics }: FontExtent): string | undefined {
+  if (metrics === undefined) return `${font}: no hhea/head metrics could be read`;
+  const { ascentEm, descentEm } = metrics;
+  const bound = CAPTION_FONT_BOUND_EM.ascent;
+  if (ascentEm > bound + EPSILON)
+    return `${font} has a ${ascentEm.toFixed(2)} em ascender, above the caption band's ${String(bound)} em`;
+  const extent = ascentEm + descentEm;
+  if (extent <= MAX_EXTENT_EM + EPSILON) return undefined;
+  const measured = `${extent.toFixed(2)} em tall (hhea ascender + descender)`;
+  return `${font} is ${measured}, above the caption band's ${String(MAX_EXTENT_EM)} em`;
+}
+
+/**
+ * Fails any caption font whose ascender or whole line is taller than the band's bound, or whose
+ * metrics cannot be read. The descender alone is not bounded: the engine measures descent from
+ * glyph bounds, well under hhea's (Anton: 0.125 em against 0.329).
+ */
 export function fontExtentCheck(fonts: readonly FontExtent[]): CheckResult {
-  const bound = CAPTION_FONT_EXTENT_EM;
-  const problems = fonts.flatMap(({ font, extentEm }) => {
-    if (extentEm === undefined) return [`${font}: no hhea/head metrics could be read`];
-    if (extentEm <= bound + 1e-9) return [];
-    const measured = `${extentEm.toFixed(2)} em tall (hhea ascender + descender)`;
-    return [`${font} is ${measured}, above the caption band's ${String(bound)} em`];
+  const problems = fonts.flatMap((entry) => extentProblem(entry) ?? []);
+  const sizes = fonts.map(({ font, metrics }) => {
+    const extent = metrics === undefined ? '?' : (metrics.ascentEm + metrics.descentEm).toFixed(2);
+    return `${font} ${extent} em`;
   });
-  const sizes = fonts.map(({ font, extentEm }) => `${font} ${extentEm?.toFixed(2) ?? '?'} em`);
   const detail =
-    problems.length === 0 ? `within ${String(bound)} em: ${sizes.join(', ')}` : problems.join('; ');
+    problems.length === 0
+      ? `within ${String(MAX_EXTENT_EM)} em: ${sizes.join(', ')}`
+      : problems.join('; ');
   return verdict('caption fonts', { pass: problems.length === 0, detail });
 }
 
@@ -113,9 +150,9 @@ export function captionFontExtents(styleDir: string): FontExtent[] {
   const fonts = [...new Set(named.filter((font): font is string => typeof font === 'string'))];
   return fonts.map((font) => {
     try {
-      return { font, extentEm: readLineExtent(readFileSync(join(styleDir, font))) };
+      return { font, metrics: readLineMetrics(readFileSync(join(styleDir, font))) };
     } catch {
-      return { font, extentEm: undefined };
+      return { font, metrics: undefined };
     }
   });
 }

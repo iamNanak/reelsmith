@@ -94,7 +94,7 @@ stroke on a plate is noise).
       "label": "Karaoke box",
       "lines": { "max": 1, "chars": 18 },
       "color": "#111111",
-      "highlightColor": "#D7263D",
+      "highlightColor": "#B3122E",
       "treatment": {
         "kind": "box",
         "shape": "line",
@@ -126,6 +126,9 @@ Rules:
   or a smaller `padY`). Plate padding and pop headroom must fit above `bottomY`.
 - `outline` without a stroke of width > 0 → `CAPTIONS_INVALID`.
 - Text vs plate or pill contrast < 4.5 : 1 fails `pnpm style:check` (no load-time warning channel exists).
+  The test fixture style (`packages/render/test/fixtures/static-style/presets-fixture`) is test
+  data and is not style-checked; it keeps `#D7263D` (3.8 : 1 on its yellow plate) because render
+  tests count its pixels.
 - Designer mistakes are `CAPTIONS_INVALID` errors, as today.
 
 ## User tweaks

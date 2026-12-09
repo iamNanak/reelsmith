@@ -1,10 +1,10 @@
 // Mural's shipped caption presets parse, and its default ("classic") is the look Mural had before
 // presets existed (styles/mural/captions.json at 9f1c6aa), so old plans render unchanged.
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createFsStyleSource } from '../src/adapters/fs-style-source.adapter.js';
 
 const STYLES = fileURLToPath(new URL('../../../styles', import.meta.url));
@@ -43,6 +43,9 @@ describe("Mural's caption presets", () => {
 
   it('classic resolves to exactly the design Mural had before presets', async () => {
     const before = mkdtempSync(join(tmpdir(), 'mural-before-'));
+    onTestFinished(() => {
+      rmSync(before, { recursive: true, force: true });
+    });
     cpSync(join(STYLES, 'mural'), join(before, 'mural'), { recursive: true });
     writeFileSync(join(before, 'mural', 'captions.json'), JSON.stringify(BEFORE));
     const old = await captionsOf(before);

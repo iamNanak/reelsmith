@@ -49,6 +49,6 @@ export type {
   VisualFrameFn,
   VisualFrameRequest,
 } from './ports/visual-frames.port.js';
-export { CAPTION_FONT_EXTENT_EM, defaultCaptionBox } from './domain/caption-band.js';
-export { readLineExtent } from './domain/sfnt-face.js';
+export { CAPTION_FONT_BOUND_EM, defaultCaptionBox } from './domain/caption-band.js';
+export { readLineMetrics, type LineMetrics } from './domain/sfnt-face.js';
 export type { StyleCaptionBand } from './application/style-caption-band.js';

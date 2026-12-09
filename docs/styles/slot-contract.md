@@ -246,16 +246,16 @@ words. The style chooses how they look:
 The file is optional; without it captions use the default look (Noto Sans Bold 88 px, white,
 yellow `#FFD600` highlight, no stroke). With it, every field is checked before any render:
 
-| Field                     | Rule                                                                                                      |
-| ------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `font`                    | Required. `fonts/<file>.ttf` or `.otf` in this style folder, else `FONT_MISSING`.                         |
-| `sizePx`                  | Required. At least 4% of the design height (77 on 1080 × 1920).                                           |
-| `lineHeight`              | Required. Above 0, a share of `sizePx`.                                                                   |
-| `color`, `highlightColor` | Required. `#RRGGBB` or `#RRGGBBAA`. The spoken word uses `highlightColor`.                                |
-| `emphasisColor`           | Optional. Words the plan marks as emphasis; `highlightColor` when absent.                                 |
-| `stroke`                  | Optional. `{ color, widthPx }`, drawn under the fill; `widthPx: 0` means no stroke.                       |
-| `bottomY`                 | Required. Two lines of `sizePx × lineHeight` must fit in the safe box above it (y 0–1536 on 1080 × 1920). |
-| `uppercase`               | Required. `true` upper-cases the text before layout (`ß` → `SS`; Devanagari as is).                       |
+| Field                     | Rule                                                                                                                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `font`                    | Required. `fonts/<file>.ttf` or `.otf` in this style folder, else `FONT_MISSING`.                                                                                                                                            |
+| `sizePx`                  | Required. At least 4% of the design height (77 on 1080 × 1920).                                                                                                                                                              |
+| `lineHeight`              | Required. Above 0, a share of `sizePx`.                                                                                                                                                                                      |
+| `color`, `highlightColor` | Required. `#RRGGBB` or `#RRGGBBAA`. The spoken word uses `highlightColor`.                                                                                                                                                   |
+| `emphasisColor`           | Optional. Words the plan marks as emphasis; `highlightColor` when absent.                                                                                                                                                    |
+| `stroke`                  | Optional. `{ color, widthPx }`, drawn under the fill; `widthPx: 0` means no stroke.                                                                                                                                          |
+| `bottomY`                 | Required. The base look's two lines of `sizePx × lineHeight` must fit in the safe box above it (y 0–1536 on 1080 × 1920). Each preset is checked with its own line count (`lines`), plus its plate padding and pop headroom. |
+| `uppercase`               | Required. `true` upper-cases the text before layout (`ß` → `SS`; Devanagari as is).                                                                                                                                          |
 
 All sizes are design pixels on the style's design canvas (its template's `w × h`), checked
 there; each output canvas scales the look like the rest of the style. Any other key, or a bad
@@ -368,11 +368,13 @@ Checks `pnpm style:check` adds (it fails the style; there is no load-time warnin
 - **Contrast:** every text colour that can sit on a plate or pill reaches 4.5 : 1 (WCAG relative
   luminance) against it: `color`, `highlightColor`, `emphasisColor` (if set) and karaoke
   `upcomingColor` on a box treatment's plate; `highlightColor` on a `box` or keyword `pill`.
-  Alpha digits in a text colour are ignored.
-- **Caption font height:** each caption font (the base `font` and any preset's) must have
-  hhea ascender + |descender| of at most **1.8 em**. The caption band that plan checks use to keep
-  visuals clear assumes this bound (Anton is 1.51 em, Noto Sans Bold 1.36). A taller font fails,
-  with the font and its measured height named.
+  A see-through text colour (`#RRGGBBAA`) is first blended over the plate or pill, as it is drawn.
+- **Caption font height:** each caption font (the base `font` and any preset's) must have an hhea
+  ascender of at most **1.5 em** and hhea ascender + |descender| of at most **1.8 em**. The caption
+  band that plan checks use to keep visuals clear assumes this bound (Anton is 1.18 + 0.33 = 1.51
+  em, Noto Sans Bold 1.36). The descender alone is not bounded: the engine measures descent from
+  the glyphs, well under hhea's. A taller font fails, with the font and its measured height
+  named.
 
 **User tweaks.** The user may ask their agent for small changes on top of a preset, written to the
 plan's `captions.tweaks` only when asked: `lines`, `sizePx` (from the canvas minimum, 77 on

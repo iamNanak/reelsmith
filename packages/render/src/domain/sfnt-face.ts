@@ -117,22 +117,32 @@ export function readCapHeight(bytes: Uint8Array): number | undefined {
   }
 }
 
+/** A font's line metrics as shares of the em. */
+export interface LineMetrics {
+  /** hhea ascender. */
+  readonly ascentEm: number;
+  /** |hhea descender|. */
+  readonly descentEm: number;
+}
+
 /**
- * The font's line extent, hhea ascender + |descender|, as a share of the em; undefined when the
- * font has no hhea or head table or the bytes are not a readable sfnt font. The caption band
- * assumes it is at most 1.8 em (style:check enforces that for caption fonts).
+ * The font's hhea ascender and |descender| as shares of the em; undefined when the font has no
+ * hhea or head table or the bytes are not a readable sfnt font. The caption band assumes caption
+ * fonts stay within its bound (style:check enforces that).
  */
-export function readLineExtent(bytes: Uint8Array): number | undefined {
+export function readLineMetrics(bytes: Uint8Array): LineMetrics | undefined {
   try {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const tables = tableDirectory(view);
     const hhea = tables.get('hhea');
     const head = tables.get('head');
     if (hhea === undefined || head === undefined) return undefined;
-    const ascender = view.getInt16(hhea.offset + 4);
-    const descender = view.getInt16(hhea.offset + 6);
     const unitsPerEm = view.getUint16(head.offset + 18);
-    return unitsPerEm > 0 ? (ascender + Math.abs(descender)) / unitsPerEm : undefined;
+    if (unitsPerEm === 0) return undefined;
+    return {
+      ascentEm: view.getInt16(hhea.offset + 4) / unitsPerEm,
+      descentEm: Math.abs(view.getInt16(hhea.offset + 6)) / unitsPerEm,
+    };
   } catch {
     return undefined;
   }

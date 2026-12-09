@@ -22,14 +22,11 @@ export interface CaptionBandStyle {
  * 1.36) for every font in the repo, and the engine's descent (glyph bounds) is below hhea's.
  * Cap height equals ascent, so a plate's top is never lower than the line's top − padY.
  */
-const BOUND_EM = { ascent: 1.5, descent: 0.3 };
-
-/** The tallest caption font line (hhea ascender + |descender|, in em) the band holds. */
-export const CAPTION_FONT_EXTENT_EM = BOUND_EM.ascent + BOUND_EM.descent;
+export const CAPTION_FONT_BOUND_EM = { ascent: 1.5, descent: 0.3 } as const;
 
 function boundMetrics(fontPx: number) {
-  const ascent = BOUND_EM.ascent * fontPx;
-  return { ascent, capHeight: ascent, descent: BOUND_EM.descent * fontPx };
+  const ascent = CAPTION_FONT_BOUND_EM.ascent * fontPx;
+  return { ascent, capHeight: ascent, descent: CAPTION_FONT_BOUND_EM.descent * fontPx };
 }
 
 /**

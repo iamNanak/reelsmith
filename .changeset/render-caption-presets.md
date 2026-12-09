@@ -9,5 +9,6 @@ word), `reveal` (words appear as they are said, in their final places) and `keyw
 emphasis words in colour or on a pill). Caption regions reserve room for every plate, pill and pop
 the look can draw. A style without presets renders exactly as before.
 
-New exports for style checks: `readLineExtent` (a font's hhea ascender + |descender| in em) and
-`CAPTION_FONT_EXTENT_EM` (1.8, the tallest caption font line the caption band holds).
+New exports for style checks: `readLineMetrics` (a font's hhea ascender and |descender| in em)
+and `CAPTION_FONT_BOUND_EM` (`{ ascent: 1.5, descent: 0.3 }`, the caption font bound the caption
+band assumes).

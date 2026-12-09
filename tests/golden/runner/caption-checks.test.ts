@@ -1,8 +1,8 @@
 // style:check's caption rules: text vs plate/pill contrast, and the caption font height bound.
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { CheckResult } from '../harness/checks/check-result.js';
 import { contrastRatio, fontExtentCheck } from '../../smoke/caption-checks.js';
 import { repoRoot } from '../../smoke/flow.js';
@@ -14,9 +14,15 @@ const byName = (checks: CheckResult[], name: string) => checks.find((c) => c.nam
 
 type Json = Record<string, unknown>;
 
+const made: string[] = [];
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
 /** A copy of Mural whose captions.json has `presets.probe` set to `probe`. */
 function muralWith(probe: Json): string {
   const stylesDir = mkdtempSync(join(tmpdir(), 'caption-check-'));
+  made.push(stylesDir);
   cpSync(MURAL, join(stylesDir, 'mural'), { recursive: true });
   const file = join(stylesDir, 'mural', 'captions.json');
   const captions = JSON.parse(readFileSync(file, 'utf8')) as Json & { presets: Json };
@@ -75,6 +81,15 @@ describe('caption contrast', () => {
     }
   });
 
+  it('blends see-through text over its plate before measuring', async () => {
+    const faint = muralWith({ color: '#11111133', treatment: PLATE });
+    const check = byName(await checkStyleFolder(faint, 'mural'), 'caption contrast');
+    expect(check?.status).toBe('fail');
+    expect(check?.detail).toContain('probe: color #11111133 on plate #FFE14D');
+    const solid = muralWith({ color: '#111111FF', highlightColor: '#B3122E', treatment: PLATE });
+    expect(byName(await checkStyleFolder(solid, 'mural'), 'caption contrast')?.status).toBe('pass');
+  });
+
   it('ignores text with nothing behind it', async () => {
     const stylesDir = muralWith({ color: '#FFE14D', highlightColor: '#FFE14D' });
     const check = byName(await checkStyleFolder(stylesDir, 'mural'), 'caption contrast');
@@ -98,21 +113,31 @@ describe('caption font height', () => {
     expect(check?.detail).toContain('fonts/NotoSans-Bold.ttf 1.36 em');
   });
 
+  const metrics = (ascentEm: number, descentEm: number) => ({ ascentEm, descentEm });
+
   it('fails a font taller than 1.8 em, naming it and its measured height', () => {
     const fonts = [
-      { font: 'fonts/Tall.ttf', extentEm: 1.86 },
-      { font: 'fonts/Anton-Regular.ttf', extentEm: 1.505 },
+      { font: 'fonts/Tall.ttf', metrics: metrics(1.45, 0.41) },
+      { font: 'fonts/Anton-Regular.ttf', metrics: metrics(1.176, 0.329) },
     ];
     expect(fontExtentCheck(fonts)).toMatchObject({
       status: 'fail',
       detail: expect.stringContaining('fonts/Tall.ttf is 1.86 em tall') as unknown,
     });
     expect(fontExtentCheck(fonts.slice(1)).status).toBe('pass');
-    expect(fontExtentCheck([{ font: 'fonts/Edge.ttf', extentEm: 1.8 }]).status).toBe('pass');
+    expect(fontExtentCheck([{ font: 'fonts/Edge.ttf', metrics: metrics(1.5, 0.3) }]).status).toBe(
+      'pass',
+    );
+  });
+
+  it("fails an ascender above the band's 1.5 em even when the total fits", () => {
+    const check = fontExtentCheck([{ font: 'fonts/High.ttf', metrics: metrics(1.6, 0.1) }]);
+    expect(check.status).toBe('fail');
+    expect(check.detail).toContain('fonts/High.ttf has a 1.60 em ascender');
   });
 
   it('fails a font whose metrics cannot be read', () => {
-    const check = fontExtentCheck([{ font: 'fonts/Broken.ttf', extentEm: undefined }]);
+    const check = fontExtentCheck([{ font: 'fonts/Broken.ttf', metrics: undefined }]);
     expect(check).toMatchObject({ status: 'fail' });
     expect(check.detail).toContain('fonts/Broken.ttf');
   });
