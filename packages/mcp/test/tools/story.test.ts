@@ -51,6 +51,8 @@ describe('story', () => {
       style: { id: 'billboard', slots: {} },
       captions: { enabled: true },
     });
+    const style = (told.structured['starterPlan'] as { style: { slots: unknown } }).style;
+    expect(style.slots).toEqual({ hook: { text: 'Why sleep matters' } });
   });
 
   it('feeds plan_edit, render and look like any analysed clip', async () => {

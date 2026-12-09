@@ -5,6 +5,7 @@ import type { Services } from '../../application/services.js';
 import type { AssetStatus } from '../../ports/asset-installer.port.js';
 import type {
   AssetInfo,
+  HookPresetInfo,
   MusicLibrary,
   MusicTrackInfo,
   StyleInfo,
@@ -54,10 +55,11 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     `canvases: ${CANVASES.join(', ')}`,
     ...downloadLines(downloads),
     ...styles.flatMap(presetLines),
+    ...styles.flatMap(hookPresetLines),
     ...styles.flatMap((style) => guideLines(style)),
   ];
   return textResult(lines.join('\n'), {
-    styles: styles.map((s) => ({ id: s.id, title: s.title, captionPresets: s.captionPresets })),
+    styles: styles.map(styleFields),
     templates,
     luts,
     sounds,
@@ -66,6 +68,11 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     canvases: CANVASES,
     downloads,
   });
+}
+
+/** A style in the structured reply: its id, title and the presets a plan can name. */
+function styleFields(s: StyleInfo): Record<string, unknown> {
+  return { id: s.id, title: s.title, captionPresets: s.captionPresets, hookPresets: s.hookPresets };
 }
 
 /**
@@ -118,6 +125,24 @@ function presetLines(style: StyleInfo): string[] {
     (p) => `${p.id}${p.isDefault ? ' (default)' : ''} — ${p.description ?? p.label}`,
   );
   return [`${style.id} caption presets (captions.preset): ${presets.join(', ')}`];
+}
+
+/**
+ * A style's hook card presets (`style.slots.hook`), one line each with the palette and position
+ * names the hook may use and its limits. A style without hooks.json gets no lines.
+ */
+function hookPresetLines(style: StyleInfo): string[] {
+  if (style.hookPresets.length === 0) return [];
+  return [
+    `${style.id} hook presets (style.slots.hook.preset; no emoji in hook.text):`,
+    ...style.hookPresets.map(hookPresetLine),
+  ];
+}
+
+function hookPresetLine(p: HookPresetInfo): string {
+  const palettes = p.palettes.map((name, i) => (i === 0 ? `${name} (default)` : name));
+  const limits = `up to ${String(p.maxChars)} characters and ${String(p.maxLines)} lines, ${String(p.defaultMs / 1000)} s unless untilWord`;
+  return `  ${p.id}${p.isDefault ? ' (default)' : ''} — ${p.description ?? p.label}; palettes: ${palettes.join(', ')}; positions: auto (default), ${p.positions.join(', ')}; ${limits}`;
 }
 
 function idList(items: readonly AssetInfo[]): string {

@@ -7,7 +7,7 @@ import { addCameraMove, removeCameraMove } from './camera.command.js';
 import { clearCaptionOverride, setCaptionEmphasis, setCaptionOverride } from './caption.command.js';
 import { addCut, removeCut, retimeCut } from './cut.command.js';
 import { setGrade, setReframe } from './look.command.js';
-import { clearStyleSlot, swapStyle } from './style.command.js';
+import { clearStyleSlot, setStyleSlot, swapStyle } from './style.command.js';
 import { removeVisual, updateVisual } from './visual.command.js';
 
 function applied(plan: EditPlan, prepared: Result<EditCommand, PlanIssue[]>): EditPlan {
@@ -99,6 +99,23 @@ describe('style commands', () => {
     const plan = richPlan();
     const next = applied(plan, swapStyle(plan, { id: 'layercut' }));
     expect(next.style).toEqual({ ...plan.style, id: 'layercut' });
+  });
+
+  it('sets and clears the hook card slot, and each undoes and redoes exactly', () => {
+    const plan = richPlan();
+    const hook = { text: '3 mistakes I made', preset: 'pills', palette: 'lime' };
+    const set = setStyleSlot(plan, { slot: 'hook', value: hook });
+    const withHook = applied(plan, set);
+    expect(withHook.style.slots).toEqual({ ...plan.style.slots, hook });
+    const undoneSet = set.ok ? set.value.undo(withHook) : undefined;
+    expect(undoneSet?.ok && undoneSet.value).toEqual(plan);
+    expect(applied(plan, set)).toEqual(withHook);
+    const clear = clearStyleSlot(withHook, { slot: 'hook' });
+    const cleared = applied(withHook, clear);
+    expect(cleared.style.slots).toEqual(plan.style.slots);
+    const undoneClear = clear.ok ? clear.value.undo(cleared) : undefined;
+    expect(undoneClear?.ok && undoneClear.value).toEqual(withHook);
+    expect(applied(withHook, clear)).toEqual(cleared);
   });
 
   it('reports a missing slot with the slots that exist', () => {

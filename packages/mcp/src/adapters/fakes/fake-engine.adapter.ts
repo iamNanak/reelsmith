@@ -68,6 +68,19 @@ export function unknownStyle(id: string): PlanIssue {
 /** The fake style's planning guide (GUIDE.md), so replies that carry guides can be tested. */
 export const FAKE_STYLE_GUIDE = '# Fake planning guide\n\nFeature the hook word first.\n';
 
+/** The fake style's one hook card preset, so hook listing and swap fallbacks can be tested. */
+export const FAKE_HOOK_PRESET = {
+  id: 'pills',
+  label: 'Pills (fake)',
+  description: 'A plate behind each line',
+  palettes: ['white', 'lime'],
+  positions: ['upper', 'middle', 'top'],
+  maxChars: 60,
+  maxLines: 3,
+  defaultMs: 3000,
+  isDefault: true,
+} as const;
+
 export function createFakeStyleCatalog(): StyleCatalog {
   return {
     listStyles: () =>
@@ -91,6 +104,7 @@ export function createFakeStyleCatalog(): StyleCatalog {
               isDefault: false,
             },
           ],
+          hookPresets: [FAKE_HOOK_PRESET],
         },
       ]),
   };

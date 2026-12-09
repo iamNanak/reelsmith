@@ -1,6 +1,7 @@
 import { formatBytes } from '@reelsmith/platform';
 import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
+import { hookRenderLook } from '../../domain/hook-look.js';
 import type { JobKind, JobResult, ReelOutput } from '../../domain/job.js';
 
 /**
@@ -41,6 +42,7 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
     const which = canvases > 1 ? ' (pass canvas to see the other shapes)' : '';
     return [
       'optional: for YouTube or LinkedIn subtitles, call export_subtitles with this jobId.',
+      ...hookRenderLook(result.report),
       `next: call look with this jobId to check the reel${which}.`,
     ];
   }

@@ -93,4 +93,50 @@ describe('style registry', () => {
     ]);
     expect(implicitPresetSet(design).defaultId).toBe('default');
   });
+
+  it('lists no hook presets for a style without hooks.json', async () => {
+    const [style] = await createStyleRegistry([builtIn]).summaries();
+    expect(style?.hookPresets).toEqual([]);
+  });
+
+  it('lists hook presets with palettes (default first), positions and limits', async () => {
+    const preset = {
+      label: 'Pills',
+      description: 'A pill per line',
+      file: 'hooks/pills.json',
+      maxLines: 3,
+      maxChars: 60,
+      lineStepPx: 132,
+      defaultMs: 3000,
+      minMs: 1500,
+      maxMs: 5000,
+      captionsDuringHook: 'hide' as const,
+      positions: [
+        { name: 'upper', y: 520 },
+        { name: 'top', y: 330 },
+      ],
+      defaultPalette: 'lime',
+      palettes: { white: { plate: '#FFFFFF' }, lime: { plate: '#C6FF00' } },
+    };
+    const hooks = {
+      defaultPreset: 'pills',
+      presets: { pills: preset, box: { ...preset, label: 'Box', description: 'A box' } },
+    };
+    const source: StyleSource = {
+      listStyleIds: () => Promise.resolve(['mural']),
+      readStyle: (id) => Promise.resolve(ok({ id, template: {}, slotSchema: {}, hooks })),
+    };
+    const [style] = await createStyleRegistry([source]).summaries();
+    const facts = {
+      palettes: ['lime', 'white'],
+      positions: ['upper', 'top'],
+      maxChars: 60,
+      maxLines: 3,
+      defaultMs: 3000,
+    };
+    expect(style?.hookPresets).toEqual([
+      { id: 'pills', label: 'Pills', description: 'A pill per line', ...facts, isDefault: true },
+      { id: 'box', label: 'Box', description: 'A box', ...facts, isDefault: false },
+    ]);
+  });
 });

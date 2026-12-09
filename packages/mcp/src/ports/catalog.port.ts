@@ -21,6 +21,24 @@ interface CaptionPresetInfo {
   readonly isDefault: boolean;
 }
 
+/**
+ * One hook card preset of a style (`style.slots.hook.preset`, decision 0013); shaped after
+ * render's `HookPresetSummary`.
+ */
+export interface HookPresetInfo {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  /** Colour set names (`hook.palette`), the preset's default first. */
+  readonly palettes: readonly string[];
+  /** Named positions (`hook.position`) in order of preference; "auto" is always allowed too. */
+  readonly positions: readonly string[];
+  readonly maxChars: number;
+  readonly maxLines: number;
+  readonly defaultMs: number;
+  readonly isDefault: boolean;
+}
+
 /** Shaped after `listStyles` in @reelsmith/render (0003). */
 export interface StyleInfo {
   readonly id: string;
@@ -31,6 +49,8 @@ export interface StyleInfo {
   readonly guide?: string;
   /** The presets `captions.preset` can name; the default is marked. */
   readonly captionPresets: readonly CaptionPresetInfo[];
+  /** The hook card presets `style.slots.hook.preset` can name; empty when the style has none. */
+  readonly hookPresets: readonly HookPresetInfo[];
 }
 
 export interface StyleCatalog {

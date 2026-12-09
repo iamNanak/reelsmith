@@ -89,12 +89,14 @@ export function storyIdFromHash(hash: string): string {
 
 /**
  * A plan to start from: the backdrop as the source, captions on, nothing cut, the style
- * with empty slots. The agent fills the slots (and visuals) and sends it to plan_edit.
+ * with empty slots except the hook card when one is given (see story-hook.ts). The agent
+ * fills the slots (and visuals) and sends it to plan_edit.
  */
 export function starterStoryPlan(req: {
   readonly backdropPath: string;
   readonly analysisId: string;
   readonly styleId: string;
+  readonly hook?: { readonly text: string } | undefined;
 }): Record<string, unknown> {
   return {
     version: 1,
@@ -102,7 +104,7 @@ export function starterStoryPlan(req: {
     canvases: ['9:16'],
     cuts: [],
     captions: { enabled: true, emphasis: [], overrides: [] },
-    style: { id: req.styleId, slots: {} },
+    style: { id: req.styleId, slots: req.hook === undefined ? {} : { hook: req.hook } },
     audio: {},
   };
 }

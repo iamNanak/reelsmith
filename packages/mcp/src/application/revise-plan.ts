@@ -1,4 +1,4 @@
-import { buildComposite, EditHistory } from '@reelsmith/edit';
+import { buildComposite, EditHistory, type EditStep } from '@reelsmith/edit';
 import {
   err,
   ok,
@@ -8,8 +8,14 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { sortIssues } from '../domain/format-issues.js';
+import { swapStyleStep } from '../domain/hook-fallback.js';
 import { planDiff } from '../domain/plan-diff.js';
-import { parseRevisionCommands, revisionStep } from '../domain/revise-commands.js';
+import {
+  parseRevisionCommands,
+  revisionStep,
+  type RevisionCommand,
+} from '../domain/revise-commands.js';
 import {
   currentPlanId,
   historyLines,
@@ -52,7 +58,7 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
   const loaded = await loadWithAnalysis(deps, req.planId);
   if (!loaded.ok) return loaded;
   const { plan, analysis } = loaded.value;
-  const steps = commands.value.map(revisionStep);
+  const { steps, warnings } = await revisionSteps(deps, commands.value);
   const edit = req.description === undefined ? { steps } : { steps, description: req.description };
   const command = buildComposite(plan, edit);
   if (!command.ok) return command;
@@ -72,9 +78,28 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
     previousPlanId: req.planId,
     description: applied.value.description,
     changes: planDiff(plan, applied.value.plan),
-    warnings: saved.warnings,
+    warnings: sortIssues([...warnings, ...saved.warnings]),
     history: historyLines(log),
   });
+}
+
+/**
+ * One edit step per command. swap_style also fits the plan's hook card to the new style's hook
+ * presets (HOOK_PRESET_FALLBACK warnings, collected while the steps run).
+ */
+async function revisionSteps(
+  deps: PlanEditDeps,
+  commands: readonly RevisionCommand[],
+): Promise<{ steps: EditStep[]; warnings: PlanIssue[] }> {
+  const warnings: PlanIssue[] = [];
+  const swaps = commands.some((command) => command.op === 'swap_style');
+  const styles = swaps ? await deps.styles.listStyles() : [];
+  const steps = commands.map((command) => {
+    if (command.op !== 'swap_style') return revisionStep(command);
+    const presets = styles.find((style) => style.id === command.id)?.hookPresets ?? [];
+    return swapStyleStep(command, presets, warnings);
+  });
+  return { steps, warnings };
 }
 
 /** Undo or redo the last revise of the clip whose current plan is `planId`. */

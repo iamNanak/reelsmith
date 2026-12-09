@@ -1,6 +1,7 @@
 import { closestKey, engineError, err, type EngineError, type Result } from '@reelsmith/schema';
 import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
 import { implicitPresetSet, type CaptionPresetSet } from '../domain/caption-presets.js';
+import type { HookPresetSet } from '../domain/hook-presets.js';
 import { isObject, stringField } from '../domain/lottie-json.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 
@@ -9,6 +10,21 @@ export interface CaptionPresetSummary {
   readonly id: string;
   readonly label: string;
   readonly description?: string;
+  readonly isDefault: boolean;
+}
+
+/** One hook card preset a style offers (`style.slots.hook.preset`), as listed to agents. */
+export interface HookPresetSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  /** Colour set names (`hook.palette`); the preset's default first. */
+  readonly palettes: readonly string[];
+  /** Designer-named positions (`hook.position`), in order of preference; "auto" is also allowed. */
+  readonly positions: readonly string[];
+  readonly maxChars: number;
+  readonly maxLines: number;
+  readonly defaultMs: number;
   readonly isDefault: boolean;
 }
 
@@ -27,6 +43,8 @@ export interface StyleSummary {
   readonly guide?: string;
   /** The caption presets the agent may pick; one implicit "default" when the style has none. */
   readonly captionPresets: readonly CaptionPresetSummary[];
+  /** The hook card presets the agent may pick; empty when the style has no hooks.json. */
+  readonly hookPresets: readonly HookPresetSummary[];
   /** Why the style cannot render (TEMPLATE_INVALID, CAPTIONS_INVALID, FONT_MISSING, ...). */
   readonly problem?: EngineError;
 }
@@ -69,13 +87,38 @@ function presetSummaries(set: CaptionPresetSet): CaptionPresetSummary[] {
   }));
 }
 
+function hookSummaries(set: HookPresetSet | undefined): HookPresetSummary[] {
+  if (set === undefined) return [];
+  return Object.entries(set.presets).map(([id, preset]) => ({
+    id,
+    label: preset.label,
+    ...(preset.description === undefined ? {} : { description: preset.description }),
+    palettes: [
+      preset.defaultPalette,
+      ...Object.keys(preset.palettes).filter((name) => name !== preset.defaultPalette),
+    ],
+    positions: preset.positions.map((position) => position.name),
+    maxChars: preset.maxChars,
+    maxLines: preset.maxLines,
+    defaultMs: preset.defaultMs,
+    isDefault: id === set.defaultPreset,
+  }));
+}
+
 function summary(style: StyleFiles): StyleSummary {
   const schema = style.slotSchema;
   const title = isObject(schema) ? stringField(schema, 'title') : undefined;
   const captionPresets = presetSummaries(
     style.captions ?? implicitPresetSet(DEFAULT_CAPTION_DESIGN),
   );
-  const base = { id: style.id, title: title ?? style.id, slots: schema, captionPresets };
+  const hookPresets = hookSummaries(style.hooks);
+  const base = {
+    id: style.id,
+    title: title ?? style.id,
+    slots: schema,
+    captionPresets,
+    hookPresets,
+  };
   return style.guide === undefined ? base : { ...base, guide: style.guide };
 }
 
@@ -105,7 +148,14 @@ export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegis
         result.push(
           style.ok
             ? summary(style.value)
-            : { id, title: id, slots: null, captionPresets: [], problem: style.error },
+            : {
+                id,
+                title: id,
+                slots: null,
+                captionPresets: [],
+                hookPresets: [],
+                problem: style.error,
+              },
         );
       }
       return result;

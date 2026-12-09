@@ -11,7 +11,7 @@ import { describeJob, errorResult, waitForJob, type ToolExtra } from './tool-kit
 const DESCRIPTION = `Make a story video with no footage: you write the script (from the user's topic or their own text), Reelsmith draws a moving colour backdrop and times every word.
 Timing: a fixed reading pace (default ${String(DEFAULT_WPM)} words per minute, pace ${String(MIN_WPM)}–${String(MAX_WPM)}; a short pause at commas, a longer one at sentence ends, numbers timed as spoken). With voiceoverPath (the user's own local recording) the words are timed from the voice instead and the transcript is what was said.
 If the style has a planning guide (list_assets shows it), write the script by its story-mode section before you call story.
-Returns an analysisId (use it like analyze's), the numbered words ("[0.5s] 0:Sleep"), visual moments found in the script, and a starter plan: fill style.slots and add visuals with data taken from the words, then plan_edit → render as for any clip. Stories lean on visuals and captions; keep a story under 3 minutes (about 430 words at ${String(DEFAULT_WPM)} wpm).
+Returns an analysisId (use it like analyze's), the numbered words ("[0.5s] 0:Sleep"), visual moments found in the script, and a starter plan: when the style has hook presets and you gave a title, its hook card (style.slots.hook) already shows the title, so rewrite it as a hook or clear it; fill style.slots and add visuals with data taken from the words, then plan_edit → render as for any clip. Stories lean on visuals and captions; keep a story under 3 minutes (about 430 words at ${String(DEFAULT_WPM)} wpm).
 Past the wait budget you get a jobId: poll job_status, then call story again with the same arguments (instant once done).`;
 
 const INPUT_SCHEMA = {
@@ -25,7 +25,9 @@ const INPUT_SCHEMA = {
     .string()
     .max(120)
     .optional()
-    .describe('Short title; names the video file ("Why sleep matters.mp4")'),
+    .describe(
+      'Short title, no emoji; names the video file ("Why sleep matters.mp4") and starts the hook card text',
+    ),
   pace: z
     .number()
     .int()
@@ -86,6 +88,7 @@ async function storyTool(
     analysisId,
     page: req.transcriptPage ?? 1,
     styleId: req.styleId,
+    title: req.title,
     voiced: req.voiceoverPath !== undefined,
   });
 }

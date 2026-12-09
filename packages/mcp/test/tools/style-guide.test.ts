@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { FAKE_STYLE_GUIDE, FAKE_STYLE_ID } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import {
+  createFakeStyleCatalog,
+  FAKE_STYLE_GUIDE,
+  FAKE_STYLE_ID,
+} from '../../src/adapters/fakes/fake-engine.adapter.js';
 import { startHarness, type Harness } from '../harness.js';
 
 let h: Harness;
@@ -82,5 +86,31 @@ describe('caption presets in list_assets', () => {
     }[];
     const style = styles.find((s) => s.id === FAKE_STYLE_ID);
     expect(style?.captionPresets.map((p) => p.id)).toEqual(['classic', 'karaoke-box']);
+  });
+});
+
+describe('hook presets in list_assets', () => {
+  it('prints each hook preset with its palettes, positions and limits', async () => {
+    h = await startHarness();
+    const assets = await h.call('list_assets', {});
+    expect(assets.text).toContain(
+      `${FAKE_STYLE_ID} hook presets (style.slots.hook.preset; no emoji in hook.text):\n  pills (default) — A plate behind each line; palettes: white (default), lime; positions: auto (default), upper, middle, top; up to 60 characters and 3 lines, 3 s unless untilWord`,
+    );
+  });
+
+  it("puts each style's hook presets in the structured reply too", async () => {
+    h = await startHarness();
+    const assets = await h.call('list_assets', {});
+    const styles = assets.structured['styles'] as { id: string; hookPresets: { id: string }[] }[];
+    const style = styles.find((s) => s.id === FAKE_STYLE_ID);
+    expect(style?.hookPresets.map((p) => p.id)).toEqual(['pills']);
+  });
+
+  it('prints no hook line for a style without hook presets', async () => {
+    const styles = await createFakeStyleCatalog().listStyles();
+    const bare = styles.map((style) => ({ ...style, hookPresets: [] }));
+    h = await startHarness({ overrides: { styles: { listStyles: () => Promise.resolve(bare) } } });
+    const assets = await h.call('list_assets', {});
+    expect(assets.text).not.toContain('hook presets');
   });
 });

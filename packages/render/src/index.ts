@@ -26,6 +26,7 @@ export type { FontCategory, FontScript } from './domain/font-library-index.js';
 export {
   createStyleRegistry,
   type CaptionPresetSummary,
+  type HookPresetSummary,
   type StyleRegistry,
   type StyleSummary,
 } from './application/style-registry.js';

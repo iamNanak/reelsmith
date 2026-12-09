@@ -3,6 +3,7 @@ import type { Analysis } from '@reelsmith/schema';
 import type { Services } from '../../application/services.js';
 import { formatTranscript, type TranscriptPage } from '../../domain/format-transcript.js';
 import { starterStoryPlan } from '../../domain/story.js';
+import { storyHook } from '../../domain/story-hook.js';
 import type { StyleInfo } from '../../ports/catalog.port.js';
 import { momentLine, templateLines } from './find-visual-moments.tool.js';
 import { guideLines } from './style-guides.js';
@@ -15,6 +16,8 @@ export interface StorySummaryRequest {
   readonly analysisId: string;
   readonly page: number;
   readonly styleId: string | undefined;
+  /** The story's title: the starter plan's hook text when the style has hook presets. */
+  readonly title: string | undefined;
   readonly voiced: boolean;
 }
 
@@ -29,11 +32,7 @@ export async function storySummary(
   }
   const { analysis } = stored.value;
   const style = await pickStyle(services, req.styleId);
-  const starterPlan = starterStoryPlan({
-    backdropPath: analysis.media.path,
-    analysisId: analysis.id,
-    styleId: style?.id ?? FALLBACK_STYLE_ID,
-  });
+  const starterPlan = starterFor(analysis, style, req.title);
   const moments = services.visuals.findMoments(analysis.transcript.words);
   const transcript = formatTranscript(analysis.transcript.words, req.page);
   const lines = [
@@ -58,6 +57,20 @@ export async function storySummary(
     starterPlan,
   };
   return textResult(lines.join('\n'), structured);
+}
+
+/** The starter plan on the backdrop; its hook card shows the title when the style has hooks. */
+function starterFor(
+  analysis: Analysis,
+  style: StyleInfo | undefined,
+  title: string | undefined,
+): Record<string, unknown> {
+  return starterStoryPlan({
+    backdropPath: analysis.media.path,
+    analysisId: analysis.id,
+    styleId: style?.id ?? FALLBACK_STYLE_ID,
+    hook: storyHook(title, style?.hookPresets ?? []),
+  });
 }
 
 function wordLines(transcript: TranscriptPage): string[] {
