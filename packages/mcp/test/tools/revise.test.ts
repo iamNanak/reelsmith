@@ -119,4 +119,28 @@ describe('revise, undo, redo', () => {
     const redo = await h.call('redo', { planId: branchId });
     expect(redo.text).toContain('NOTHING_TO_REDO');
   });
+
+  it('writes, refuses an overlapping segment, and undoes a translation (B23)', async () => {
+    await start();
+    const { planId } = await analyzedAndPlanned(h);
+    const segments = [{ startWord: 0, endWord: 3, text: 'Nadie te dice esto' }];
+    const set = await h.call('revise', {
+      planId,
+      commands: [{ op: 'set_caption_translations', lang: 'es', segments }],
+    });
+    expect(set.isError).toBe(false);
+    expect(set.structured['changes']).toEqual(['captions: translation es, 1 segment']);
+    const spanish = String(set.structured['planId']);
+    const overlap = await h.call('revise', {
+      planId: spanish,
+      commands: [{ op: 'set_caption_translation', startWord: 2, endWord: 5, text: 'x' }],
+    });
+    expect(overlap.isError).toBe(true);
+    expect(overlap.text).toContain('CAPTION_TRANSLATION_OVERLAP');
+    const undone = await h.call('undo', { planId: spanish });
+    expect(undone.structured).toMatchObject({
+      planId,
+      changes: ['captions: translation removed'],
+    });
+  });
 });

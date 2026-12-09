@@ -28,7 +28,6 @@ export {
   setCaptionTranslation,
   setCaptionTranslations,
   setCaptionTranslationShow,
-  type SetCaptionTranslationOptions,
 } from './domain/commands/caption-translation.command.js';
 export { clearStyleSlot, setStyleSlot, swapStyle } from './domain/commands/style.command.js';
 export {

@@ -166,4 +166,39 @@ describe('plan_edit caption band', () => {
       await harness.close();
     }
   });
+
+  it('asks for the bilingual band on every canvas of the plan (B25)', async () => {
+    const asked: Parameters<VisualCatalog['captionBox']>[] = [];
+    const visuals = createVizVisualCatalog({
+      captionBox: (...args) => {
+        asked.push(args);
+        return Promise.resolve(undefined);
+      },
+    });
+    const harness = await startHarness({ overrides: { visuals } });
+    try {
+      const clip = await harness.clip('take1.mov', 'original bytes');
+      const analyzed = await harness.call('analyze', { clipPath: clip });
+      const id = String(analyzed.structured['analysisId']);
+      const translation = {
+        lang: 'es',
+        segments: [{ startWord: 10, endWord: 12, text: 'primeros pedidos' }],
+      };
+      const visual = {
+        id: 'viz-1',
+        template: 'stat-counter',
+        anchor: { startWord: 10, endWord: 12 },
+        layout: 'lower-plate',
+        data: { value: 100, label: 'first orders' },
+      };
+      const over = { canvases: ['9:16', '16:9'], captions: { translation }, visuals: [visual] };
+      await harness.call('plan_edit', { plan: harness.plan(clip, id, over) });
+      expect(asked.map((args) => [args[1], args[2]?.bilingual])).toEqual([
+        ['9:16', true],
+        ['16:9', true],
+      ]);
+    } finally {
+      await harness.close();
+    }
+  });
 });

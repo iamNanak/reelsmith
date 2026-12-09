@@ -71,6 +71,17 @@ function dictionaryPart(rules: EditPlan['captions']['replace']): string {
   return `dictionary ${shown.join(', ')}${more}`;
 }
 
+type Translation = EditPlan['captions']['translation'];
+
+function translationPart(before: Translation, translation: Translation): string | undefined {
+  if (sameJson(before, translation)) return undefined;
+  if (translation === undefined) return 'translation removed';
+  const count = translation.segments.length;
+  const segments = `${String(count)} segment${count === 1 ? '' : 's'}`;
+  const fileOnly = translation.show === false ? ', subtitle file only' : '';
+  return `translation ${translation.lang}, ${segments}${fileOnly}`;
+}
+
 function captionsLine(before: EditPlan, after: EditPlan): string | undefined {
   const a = before.captions;
   const b = after.captions;
@@ -81,6 +92,7 @@ function captionsLine(before: EditPlan, after: EditPlan): string | undefined {
     sameJson(a.replace, b.replace) ? undefined : dictionaryPart(b.replace),
     a.preset === b.preset ? undefined : `preset ${b.preset ?? 'default'}`,
     sameJson(a.tweaks, b.tweaks) ? undefined : 'tweaks changed',
+    translationPart(a.translation, b.translation),
   ].filter((part): part is string => part !== undefined);
   return parts.length === 0 ? undefined : `captions: ${parts.join('; ')}`;
 }

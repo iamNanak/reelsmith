@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { Services } from '../../application/services.js';
 import type { StyleInfo } from '../../ports/catalog.port.js';
+import { bilingualPromptLine } from './bilingual-guidance.js';
 import { guideLines } from './style-guides.js';
 
 /** The named style, else the first one with a guide, else the first one installed. */
@@ -24,6 +25,7 @@ function askText(style: StyleInfo | undefined, args: { clipPath?: string; styleI
   }
   return [
     `${what} Use the ${style.id} style (${style.title}).`,
+    bilingualPromptLine(style),
     'Follow the planning guide below for every step, including its check of the render with look.',
     ...guideLines(style),
   ].join('\n');

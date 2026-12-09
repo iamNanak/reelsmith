@@ -51,11 +51,6 @@ export function setCaptionTranslations(plan: EditPlan, options: CaptionTranslati
   });
 }
 
-export interface SetCaptionTranslationOptions extends Segment {
-  /** Needed when the plan has no translation yet; otherwise it must match the translation's. */
-  readonly lang?: string;
-}
-
 function overlapping(segments: readonly Segment[], range: Segment): Segment[] {
   const same = (s: Segment) => s.startWord === range.startWord && s.endWord === range.endWord;
   return segments.filter(
@@ -97,10 +92,11 @@ function langFor(
 /**
  * Adds one translated segment, or changes the text of the segment with the same word range.
  * A range that shares a word with any other segment is refused (CAPTION_TRANSLATION_OVERLAP).
+ * `lang` is needed when the plan has no translation yet; otherwise it must match the translation's.
  */
 export function setCaptionTranslation(
   plan: EditPlan,
-  options: SetCaptionTranslationOptions,
+  options: Segment & { readonly lang?: string },
 ): EditResult {
   const { startWord, endWord, text } = options;
   const range = { startWord, endWord, text };

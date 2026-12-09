@@ -15,7 +15,7 @@ import { textResult } from './tool-kit.js';
 
 const CANVASES = ['9:16', '16:9', '1:1', '4:5', '4:3'] as const;
 
-const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style) and canvases. Call it before writing a plan that uses any of them.
+const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style), canvases, and each style's caption presets (captions.preset) with their second line for bilingual captions (captions.translation). Call it before writing a plan that uses any of them.
 Also lists the optional downloads (font families, models): bundled, installed or available, with size and licence. Install what a plan needs with install_assets after telling the user the size.`;
 
 export function registerListAssetsTool(server: McpServer, services: Services): void {
@@ -56,6 +56,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     ...downloadLines(downloads),
     ...styles.flatMap(presetLines),
     ...styles.flatMap(hookPresetLines),
+    ...styles.flatMap(translationLines),
     ...styles.flatMap((style) => guideLines(style)),
   ];
   return textResult(lines.join('\n'), {
@@ -143,6 +144,24 @@ function hookPresetLine(p: HookPresetInfo): string {
   const palettes = p.palettes.map((name, i) => (i === 0 ? `${name} (default)` : name));
   const limits = `up to ${String(p.maxChars)} characters and ${String(p.maxLines)} lines, ${String(p.defaultMs / 1000)} s unless untilWord`;
   return `  ${p.id}${p.isDefault ? ' (default)' : ''} — ${p.description ?? p.label}; palettes: ${palettes.join(', ')}; positions: auto (default), ${p.positions.join(', ')}; ${limits}`;
+}
+
+/**
+ * One line per style: each preset's second line for `captions.translation`, or none. Like
+ * presetLines, a style with no presets gets no line.
+ */
+function translationLines(style: StyleInfo): string[] {
+  if (style.captionPresets.length === 0) return [];
+  const head = `${style.id} second line (captions.translation):`;
+  if (style.captionPresets.every((p) => p.translation === undefined)) {
+    return [`${head} no preset has one yet`];
+  }
+  const presets = style.captionPresets.map(({ id, translation: t }) =>
+    t === undefined
+      ? `${id} — no second line`
+      : `${id} — ${String(t.sizePx)} px, about ${String(t.charsPerLine)} characters per line, up to ${String(t.maxLines)} lines`,
+  );
+  return [`${head} ${presets.join('; ')}`];
 }
 
 function idList(items: readonly AssetInfo[]): string {

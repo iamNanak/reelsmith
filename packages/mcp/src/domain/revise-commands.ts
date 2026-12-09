@@ -2,6 +2,7 @@ import * as edit from '@reelsmith/edit';
 import type { EditStep } from '@reelsmith/edit';
 import {
   CameraMoveSchema,
+  CaptionTranslationSchema,
   CaptionTweaksSchema,
   CanvasSchema,
   CutSchema,
@@ -45,6 +46,17 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_caption_preset'), preset: IdSchema }),
   z.object({ op: z.literal('set_caption_tweaks'), tweaks: CaptionTweaksSchema }),
   z.object({ op: z.literal('clear_caption_tweaks') }),
+  CaptionTranslationSchema.extend({ op: z.literal('set_caption_translations') }),
+  z.object({
+    op: z.literal('set_caption_translation'),
+    startWord: WordIndexSchema,
+    endWord: WordIndexSchema,
+    text: z.string().min(1),
+    lang: z.string().min(2).optional(),
+  }),
+  z.object({ op: z.literal('clear_caption_translation'), startWord: WordIndexSchema }),
+  z.object({ op: z.literal('clear_caption_translations') }),
+  z.object({ op: z.literal('set_caption_translation_show'), show: z.boolean() }),
   id.extend({
     op: z.literal('swap_style'),
     slots: z.record(z.string(), z.unknown()).optional(),
@@ -98,6 +110,24 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
   set_caption_preset: (c) => (plan) => edit.setCaptionPreset(plan, { preset: c.preset }),
   set_caption_tweaks: (c) => (plan) => edit.setCaptionTweaks(plan, { tweaks: c.tweaks }),
   clear_caption_tweaks: () => (plan) => edit.clearCaptionTweaks(plan),
+  set_caption_translations: (c) => (plan) =>
+    edit.setCaptionTranslations(plan, {
+      lang: c.lang,
+      segments: c.segments,
+      ...(c.show === undefined ? {} : { show: c.show }),
+    }),
+  set_caption_translation: (c) => (plan) =>
+    edit.setCaptionTranslation(plan, {
+      startWord: c.startWord,
+      endWord: c.endWord,
+      text: c.text,
+      ...(c.lang === undefined ? {} : { lang: c.lang }),
+    }),
+  clear_caption_translation: (c) => (plan) =>
+    edit.clearCaptionTranslation(plan, { startWord: c.startWord }),
+  clear_caption_translations: () => (plan) => edit.clearCaptionTranslations(plan),
+  set_caption_translation_show: (c) => (plan) =>
+    edit.setCaptionTranslationShow(plan, { show: c.show }),
   set_captions_enabled: (c) => (plan) => edit.setCaptionsEnabled(plan, { enabled: c.enabled }),
   set_caption_emphasis: (c) => (plan) =>
     edit.setCaptionEmphasis(plan, { word: c.word, emphasized: c.emphasized }),

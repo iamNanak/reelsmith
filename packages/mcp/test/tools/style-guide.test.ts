@@ -114,3 +114,28 @@ describe('hook presets in list_assets', () => {
     expect(assets.text).not.toContain('hook presets');
   });
 });
+
+describe('bilingual captions for agents', () => {
+  it("lists each preset's second line in list_assets", async () => {
+    h = await startHarness();
+    const assets = await h.call('list_assets', {});
+    expect(assets.text).toContain(
+      `${FAKE_STYLE_ID} second line (captions.translation): classic — 62 px, about 22 characters per line, up to 2 lines; karaoke-box — no second line`,
+    );
+  });
+
+  it('tells the agent when and how to write a translation (plan_edit, revise, edit_reel)', async () => {
+    h = await startHarness();
+    const { tools } = await h.client.listTools();
+    const description = (name: string) => tools.find((tool) => tool.name === name)?.description;
+    const planEdit = description('plan_edit') ?? '';
+    expect(planEdit).toContain('captions.translation');
+    expect(planEdit).toContain('only when the user asks');
+    expect(planEdit).toContain('Arabic and Hebrew');
+    expect(planEdit).toContain('show: false');
+    expect(description('revise')).toContain('set_caption_translations');
+    const text = promptText(await h.client.getPrompt({ name: 'edit_reel', arguments: {} }));
+    expect(text).toContain('only when I ask');
+    expect(text).toContain('about 22 characters per line');
+  });
+});

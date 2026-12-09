@@ -1,3 +1,4 @@
+import { drawsTranslation } from '@reelsmith/render';
 import {
   checkPlanAgainstAnalysis,
   hasErrors,
@@ -138,13 +139,6 @@ async function engineIssues(
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
   return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues)];
-}
-
-/** Whether the plan draws a translation (render's rule): captions on, `show` not false. */
-function drawsTranslation(captions: EditPlan['captions']): boolean {
-  return (
-    captions.enabled && captions.translation !== undefined && captions.translation.show !== false
-  );
 }
 
 /**

@@ -15,7 +15,7 @@ import { examplePlan } from '../fixtures.js';
 
 describe('revision commands', () => {
   it('knows one op per @reelsmith/edit command', () => {
-    expect(REVISION_OPS).toHaveLength(27);
+    expect(REVISION_OPS).toHaveLength(32);
   });
 
   it('turns every command into an edit step that applies to the plan', () => {
@@ -127,6 +127,66 @@ describe('caption preset ops', () => {
     expect(parseRevisionCommands([{ op: 'set_caption_tweaks', tweaks: { sizePx: 500 } }]).ok).toBe(
       false,
     );
+  });
+});
+
+describe('caption translation ops (B23)', () => {
+  const run = (raw: unknown[], from: ReturnType<typeof examplePlan>) => {
+    const commands = parseRevisionCommands(raw);
+    if (!commands.ok) throw new Error(JSON.stringify(commands.error));
+    const built = buildComposite(from, { steps: commands.value.map(revisionStep) });
+    const applied = built.ok ? built.value.apply(from) : built;
+    if (!applied.ok) throw new Error(JSON.stringify(applied.error));
+    return applied.value;
+  };
+  const segments = [{ startWord: 0, endWord: 3, text: 'Nadie te dice esto' }];
+
+  it('sets all, sets one, hides, clears one and clears all, and the diff names them', () => {
+    const plan = examplePlan();
+    const set = run([{ op: 'set_caption_translations', lang: 'es', segments }], plan);
+    expect(planDiff(plan, set)).toEqual(['captions: translation es, 1 segment']);
+    const more = run(
+      [
+        { op: 'set_caption_translation', startWord: 4, endWord: 7, text: 'sobre una tienda' },
+        { op: 'set_caption_translation_show', show: false },
+      ],
+      set,
+    );
+    expect(more.captions.translation?.segments.map((s) => s.startWord)).toEqual([0, 4]);
+    expect(planDiff(set, more)).toEqual([
+      'captions: translation es, 2 segments, subtitle file only',
+    ]);
+    const fewer = run([{ op: 'clear_caption_translation', startWord: 4 }], more);
+    expect(fewer.captions.translation?.segments).toEqual(segments);
+    const none = run([{ op: 'clear_caption_translations' }], fewer);
+    expect('translation' in none.captions).toBe(false);
+    expect(planDiff(fewer, none)).toEqual(['captions: translation removed']);
+  });
+
+  it('starts a translation from one segment with its lang', () => {
+    const plan = examplePlan();
+    const one = { op: 'set_caption_translation', startWord: 0, endWord: 3, text: 'Hola' };
+    const next = run([{ ...one, lang: 'es' }], plan);
+    expect(next.captions.translation).toEqual({
+      lang: 'es',
+      segments: [{ startWord: 0, endWord: 3, text: 'Hola' }],
+    });
+  });
+
+  it('rejects ops without their fields', () => {
+    const bad = parseRevisionCommands([
+      { op: 'set_caption_translations', lang: 'es' },
+      { op: 'set_caption_translation', startWord: 0, text: 'x' },
+      { op: 'clear_caption_translation' },
+      { op: 'set_caption_translation_show' },
+    ]);
+    const paths = bad.ok ? [] : bad.error.map((issue) => issue.path);
+    expect(paths).toEqual([
+      'commands[0].segments',
+      'commands[1].endWord',
+      'commands[2].startWord',
+      'commands[3].show',
+    ]);
   });
 });
 

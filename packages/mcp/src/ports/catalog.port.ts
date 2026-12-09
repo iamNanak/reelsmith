@@ -13,12 +13,24 @@ export interface SlotValidator {
   validate(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
 }
 
+/**
+ * A preset's second (translated) caption line on the style's design canvas; shaped after
+ * render's `TranslationSummary`. `charsPerLine` is an estimate for agents writing translations.
+ */
+export interface TranslationInfo {
+  readonly sizePx: number;
+  readonly charsPerLine: number;
+  readonly maxLines: number;
+}
+
 /** One caption preset of a style (`captions.preset`); shaped after render's `CaptionPresetSummary`. */
 interface CaptionPresetInfo {
   readonly id: string;
   readonly label: string;
   readonly description?: string;
   readonly isDefault: boolean;
+  /** Its second line for `captions.translation`; absent when the preset cannot draw one. */
+  readonly translation?: TranslationInfo;
 }
 
 /**

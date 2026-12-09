@@ -96,6 +96,7 @@ export function createFakeStyleCatalog(): StyleCatalog {
               label: 'Classic',
               description: 'Two lines, bottom third',
               isDefault: true,
+              translation: { sizePx: 62, charsPerLine: 22, maxLines: 2 },
             },
             {
               id: 'karaoke-box',

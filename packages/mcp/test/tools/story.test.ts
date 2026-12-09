@@ -78,6 +78,28 @@ describe('story', () => {
     expect(analysis.analysis.speech).toEqual([]);
   });
 
+  it('takes a translation like any analysed clip: plan_edit, revise, render (B26)', async () => {
+    h = await startHarness();
+    const told = await h.call('story', { script: SCRIPT, title: 'Sleep' });
+    const plan = told.structured['starterPlan'] as { captions?: Record<string, unknown> };
+    const translation = {
+      lang: 'hi',
+      segments: [{ startWord: 0, endWord: 2, text: 'नींद एक महाशक्ति है' }],
+    };
+    const captions = { ...plan.captions, translation };
+    const planned = await h.call('plan_edit', { plan: { ...plan, captions } });
+    expect(planned.isError).toBe(false);
+    const revised = await h.call('revise', {
+      planId: String(planned.structured['planId']),
+      commands: [{ op: 'set_caption_translation_show', show: false }],
+    });
+    expect(revised.structured['changes']).toEqual([
+      'captions: translation hi, 1 segment, subtitle file only',
+    ]);
+    const rendered = await h.call('render', { planId: String(revised.structured['planId']) });
+    expect(rendered.structured).toMatchObject({ state: 'succeeded' });
+  });
+
   it('gives the same story the same analysis, and a new pace a new one', async () => {
     h = await startHarness();
     const first = await h.call('story', { script: SCRIPT });
