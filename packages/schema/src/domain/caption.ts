@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { WordIndexSchema } from './anchor.js';
+import { IdSchema } from './ids.js';
 import { visibleTextSchema } from './text.js';
 
 /** Replace one transcript word's caption text (spelling fixes, Hinglish). Timing is unchanged. */
@@ -31,6 +32,32 @@ export const CaptionReplaceSchema = z.strictObject({
 });
 
 /**
+ * Small user-requested changes on top of the chosen caption preset. Only shapes and the fixed
+ * ranges are checked here; limits that depend on the style or canvas (minimum text size, room
+ * above `bottomY`, whether `pop` applies) are checked in render. Never colours or fonts.
+ */
+export const CaptionTweaksSchema = z.strictObject({
+  lines: z
+    .union([
+      z.literal('word'),
+      z.strictObject({
+        max: z.union([z.literal(1), z.literal(2)]),
+        chars: z.number().int().min(8).max(28),
+      }),
+    ])
+    .optional(),
+  sizePx: z.number().int().min(1).max(160).optional(),
+  bottomY: z.number().int().min(0).optional(),
+  uppercase: z.boolean().optional(),
+  pop: z
+    .strictObject({
+      scale: z.number().min(1.05).max(1.2).optional(),
+      ms: z.number().int().min(120).max(300).optional(),
+    })
+    .optional(),
+});
+
+/**
  * Word-by-word captions. Words and timings come from the transcript by reference;
  * the look comes from the style. The agent only picks emphasis and fixes text.
  */
@@ -39,7 +66,11 @@ export const CaptionsSchema = z.strictObject({
   emphasis: z.array(WordIndexSchema).default([]),
   overrides: z.array(CaptionOverrideSchema).default([]),
   replace: z.array(CaptionReplaceSchema).max(50).default([]),
+  /** A designer preset of the style, by id. No default: a default would change every planId. */
+  preset: IdSchema.optional(),
+  tweaks: CaptionTweaksSchema.optional(),
 });
 
 export type Captions = z.infer<typeof CaptionsSchema>;
+export type CaptionTweaks = z.infer<typeof CaptionTweaksSchema>;
 export type CaptionReplace = z.infer<typeof CaptionReplaceSchema>;

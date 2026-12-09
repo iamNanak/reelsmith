@@ -9,8 +9,10 @@ export { CutReasonSchema, CutSchema, type Cut } from './domain/cut.js';
 export {
   CaptionOverrideSchema,
   CaptionReplaceSchema,
+  CaptionTweaksSchema,
   CaptionsSchema,
   type CaptionReplace,
+  type CaptionTweaks,
   type Captions,
 } from './domain/caption.js';
 export {
