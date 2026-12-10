@@ -60,6 +60,15 @@ describe('emojiPopFrame', () => {
     expect(emojiPopFrame(request(2700, { faceBox: wide }))).toEqual({ items: [], noRoom: true });
   });
 
+  it('tries the safe edges when the head reaches down to the captions', () => {
+    const faceBox = { x: 248, y: 560, width: 591, height: 528 };
+    const captions = { x: 101, y: 1249, width: 878, height: 260 };
+    const edge = emojiSpot(request(2700, { faceBox, captionBox: captions }));
+    expect(edge).toBeDefined();
+    expect((edge?.x ?? 0) + (edge?.width ?? 0)).toBeLessThan(faceBox.x);
+    expect((edge?.y ?? 0) + (edge?.height ?? 0)).toBeLessThan(captions.y);
+  });
+
   it('sits in the lower third without captions', () => {
     const spot = emojiSpot({ pop, atMs: 2700, size });
     expect(spot?.y).toBe(Math.round(size.height * 0.62));

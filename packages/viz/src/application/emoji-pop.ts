@@ -49,7 +49,7 @@ export function popMotion(localMs: number, durationMs: number): { scale: number;
   return { scale: grow * (1 - 0.15 * exit), opacity };
 }
 
-/** Square spots for the emoji at full size, best first: above the captions centre, right, left. */
+/** Square spots for the emoji at full size, best first: above the captions centre, right, left, safe edges. */
 function spots(req: EmojiFrameRequest, side: number): Box[] {
   const { size, captionBox } = req;
   const safe = safeBox(size);
@@ -61,8 +61,8 @@ function spots(req: EmojiFrameRequest, side: number): Box[] {
     captionBox === undefined
       ? safe.x + safe.width
       : Math.min(safe.x + safe.width, captionBox.x + captionBox.width);
-  const centre = Math.round(size.width / 2 - side / 2);
-  const xs = [centre, right - side, left];
+  const edges = [safe.x + safe.width - side, safe.x];
+  const xs = [Math.round(size.width / 2 - side / 2), right - side, left, ...edges];
   return xs.map((x) => ({ x, y: above, width: side, height: side })).filter((box) => box.y >= 0);
 }
 
