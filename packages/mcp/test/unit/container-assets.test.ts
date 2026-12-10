@@ -12,6 +12,7 @@ describe('real asset store wiring', () => {
       fonts: join('/a', 'fonts'),
       models: join('/a', 'models'),
       music: join('/a', 'music'),
+      emoji: join('/a', 'emoji'),
     });
     const models = assetDirsFor({ REELSMITH_ASSETS_DIR: '/a', REELSMITH_MODELS_DIR: '/m' }, '/h');
     expect(models.models).toBe('/m');
@@ -29,6 +30,7 @@ describe('real asset store wiring', () => {
       expect(state('font:mukta')).toBe('available');
       expect(state('model:whisper-base')).toBe('available');
       expect(state('music:sunny-city')).toBe('available');
+      expect(state('emoji:noto')).toBe('available');
       expect(listed.filter((asset) => asset.kind === 'music').length).toBeGreaterThanOrEqual(15);
       expect(listed.filter((asset) => asset.kind === 'font')).toHaveLength(36);
       const unknown = await installer.ensure(['font:nope']);

@@ -19,6 +19,8 @@ import { DEFAULT_CAPTION_DESIGN } from './domain/caption-paint.js';
 import type { ImageSource } from './ports/display-list-painter.port.js';
 import type { ImageDecoder } from './ports/image-decoder.port.js';
 import type { VisualFrameFn } from './ports/visual-frames.port.js';
+import type { EmojiFrameFn } from './ports/emoji-frames.port.js';
+import { createFsEmojiImages } from './adapters/fs-emoji-images.adapter.js';
 
 export interface RendererDeps {
   /** Folder of style folders (`<stylesDir>/<id>/template.json`, `slots.schema.json`). */
@@ -33,6 +35,14 @@ export interface RendererDeps {
   readonly images?: ImageSource;
   /** Decodes B-roll pictures; defaults to the napi adapter (createNapiImageDecoder). */
   readonly imageDecoder?: ImageDecoder;
+  /** Emoji pops: viz's template and where the emoji pack's files are; without it pops are skipped. */
+  readonly emojis?: {
+    readonly frames: EmojiFrameFn;
+    /** The asset store's emoji folder. */
+    readonly dir: string;
+    /** Code → file under `dir` (viz's emojiFileName). */
+    readonly fileFor: (code: string) => string;
+  };
 }
 
 export interface Renderer {
@@ -87,6 +97,9 @@ export function createRenderer(deps: RendererDeps): Renderer {
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),
     ...(deps.images === undefined ? {} : { images: deps.images }),
     imageDecoder: deps.imageDecoder ?? createNapiImageDecoder(),
+    ...(deps.emojis === undefined
+      ? {}
+      : { emojiFrames: deps.emojis.frames, emojiImages: createFsEmojiImages(deps.emojis) }),
     now: () => performance.now(),
   });
   const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });

@@ -227,3 +227,28 @@ describe('openSourceFrames when ffmpeg output ends mid-frame', () => {
     expect((viaCrash as EncodeFailure).error.code).not.toBe('INPUT_CORRUPT');
   });
 });
+
+describe('openSourceFrames with auto colour', () => {
+  const read = async (deps: ReelDeps) => {
+    const opened = openSourceFrames(deps, { analysis, timeline, autoColour: { strength: 0.7 } });
+    if (!opened.ok) throw new Error(opened.error.message);
+    for await (const frame of opened.value.frames()) expect(frame.data.length).toBe(FRAME_BYTES);
+  };
+
+  it('samples the key frames first, then streams the frames', async () => {
+    const { deps, calls, commands } = fakeDeps(10);
+    await read(deps);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.frameBytes).toBe(64 * 64 * 3);
+    expect(commands[0]).toContain('nokey');
+    // These dark fake samples give no usable pixel, so the frame graph is the plain one.
+    const plain = fakeDeps(10);
+    await drain(plain.deps);
+    expect(commands[1]).toEqual(plain.commands[0]);
+  });
+
+  it('fails as INPUT_CORRUPT when no frame could be sampled', async () => {
+    const failure = await read(fakeDeps(0).deps).catch((e: unknown) => e);
+    expect((failure as EncodeFailure).error.code).toBe('INPUT_CORRUPT');
+  });
+});

@@ -2,22 +2,22 @@
 
 The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 
-| Tool                  | What it does                                                                                               |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills           |
-| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan    |
-| `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases  |
-| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template            |
-| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                       |
-| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                         |
-| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `auto_motion`, …) → new planId, as one undo step           |
-| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                     |
-| `render`              | planId (+ `enhanceAudio`, `censor`) → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait     |
-| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                    |
-| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word             |
-| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words       |
-| `export_project`      | Finished render's jobId → FCPXML, Premiere XML, a transparent graphics overlay and the SRT beside the reel |
-| `brand_vocabulary`    | Lists or changes the user's brand terms; `plan_edit` spells them right in every new plan                   |
+| Tool                  | What it does                                                                                                                                                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills                                                                                                                                                                                         |
+| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan                                                                                                                                                                                  |
+| `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases                                                                                                                                                                                |
+| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template                                                                                                                                                                                          |
+| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                                                                                                                                                                                                     |
+| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                                                                                                                                                                                                       |
+| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `auto_motion`, …) → new planId, as one undo step                                                                                                                                                                                         |
+| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                                                                                                                                                                                                   |
+| `render`              | planId (+ `enhanceAudio`, `censor`) → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget. Social look options, all off by default: `emojis` (`off`/`auto`, `emojiOverrides`), `transitions` (`none`/`auto`/a kind), `autoColour` (`off`/`on`, `colourStrength` 0–1) |
+| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                                                                                                                                                                                                  |
+| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word                                                                                                                                                                                           |
+| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words                                                                                                                                                                                     |
+| `export_project`      | Finished render's jobId → FCPXML, Premiere XML, a transparent graphics overlay and the SRT beside the reel                                                                                                                                                                               |
+| `brand_vocabulary`    | Lists or changes the user's brand terms; `plan_edit` spells them right in every new plan                                                                                                                                                                                                 |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
@@ -194,6 +194,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/jobs/<jobId>.json            job records, shared by every server process
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)
+<assets>/emoji/noto/emoji_u<code>.png               Noto Emoji pack (Apache-2.0), install_assets emoji:noto
 ```
 
 stdout is the MCP protocol and nothing else; a test spawns `dist/main.js` and checks every stdout

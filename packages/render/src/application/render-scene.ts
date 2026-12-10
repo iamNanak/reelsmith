@@ -33,6 +33,8 @@ import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
 import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
+import { setUpEmojis, type ScheduledEmoji } from './emoji-setup.js';
+import type { EmojiFrameFn, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 
 /**
  * Everything about one render that depends on its canvas: the frame layout and caption look,
@@ -57,6 +59,8 @@ export interface RenderScene {
   readonly hookPlacer?: HookPlacer | undefined;
   /** The plan's B-roll on the output timeline (decision 0014); nothing scheduled without it. */
   readonly broll: BrollSceneSetup;
+  /** Emoji pops on the timeline with the face boxes they keep clear of; empty draws none. */
+  readonly emojis: readonly ScheduledEmoji[];
   readonly issues: readonly PlanIssue[];
 }
 
@@ -67,6 +71,8 @@ export interface SceneDeps {
   readonly images?: ImageSource;
   /** Decodes B-roll pictures; the B-roll passes use it. */
   readonly imageDecoder?: ImageDecoder;
+  /** @reelsmith/viz's emoji pop template; without it emoji pops are skipped with a warning. */
+  readonly emojiFrames?: EmojiFrameFn;
 }
 
 export interface SceneRequest {
@@ -76,6 +82,8 @@ export interface SceneRequest {
   readonly faceTrackPath?: string;
   /** Encode's auto-reframe crops per output frame (`FrameSource.crops`); absent: centre crop. */
   readonly framing?: { readonly crops: readonly Rect[]; readonly rate: FrameRate };
+  /** Emoji pops to draw (viz's pickEmojiPops); absent or empty draws none. */
+  readonly emojis?: readonly EmojiPopSpec[];
 }
 
 const NO_IMAGES: ImageSource = { image: () => undefined };
@@ -223,6 +231,38 @@ function brollScene(
   });
 }
 
+const EMOJIS_UNAVAILABLE: PlanIssue = {
+  severity: 'warning',
+  code: 'EMOJIS_UNAVAILABLE',
+  path: 'emojis',
+  message: 'Emoji pops were skipped: no emoji template is installed.',
+};
+
+/** The emoji pops placed on the timeline, after the hook decided where captions hide. */
+async function sceneEmojis(
+  deps: SceneDeps,
+  req: SceneRequest,
+  context: {
+    prepared: PreparedRender;
+    size: Size;
+    toFrame: SourceToFrameAt;
+    hidden: CaptionHiddenRanges;
+  },
+): Promise<{ emojis: readonly ScheduledEmoji[]; issues: readonly PlanIssue[] }> {
+  const pops = req.emojis ?? [];
+  if (pops.length === 0) return { emojis: [], issues: [] };
+  if (deps.emojiFrames === undefined) return { emojis: [], issues: [EMOJIS_UNAVAILABLE] };
+  return setUpEmojis({
+    pops,
+    timeline: context.prepared.timeline,
+    hidden: context.hidden,
+    frame: context.size,
+    toFrame: context.toFrame,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -245,6 +285,8 @@ export async function setUpScene(
   const anchors = await placeCues(deps, req, { prepared, layout, look, toFrame });
   const hook = await hookScene(deps, req, { prepared, layout, look, toFrame });
   const broll = await brollScene(deps, req, { prepared, size, toFrame });
+  const hidden = hook.captionHiddenRanges;
+  const emojis = await sceneEmojis(deps, req, { prepared, size, toFrame, hidden });
   return {
     canvas: req.canvas,
     layout,
@@ -256,6 +298,7 @@ export async function setUpScene(
     captionHiddenRanges: hook.captionHiddenRanges,
     hookPlacer: hook.placer,
     broll,
-    issues: [...camera.issues, ...visuals.issues, ...anchors.issues],
+    emojis: emojis.emojis,
+    issues: [...camera.issues, ...visuals.issues, ...anchors.issues, ...emojis.issues],
   };
 }

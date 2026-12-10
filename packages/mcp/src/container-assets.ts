@@ -23,6 +23,7 @@ import {
   type AssetStore,
 } from '@reelsmith/platform';
 import { FONT_KIND, loadFontAssetManifest } from '@reelsmith/render';
+import { EMOJI_KIND, emojiAssetManifest } from '@reelsmith/viz';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -34,6 +35,8 @@ export interface AssetDirs {
   readonly models: string;
   /** Originals in `originals/`, processed tracks next to them (encode's music library). */
   readonly music: string;
+  /** The Noto Emoji pack for emoji pops (render's emoji images). */
+  readonly emoji: string;
 }
 
 export function assetDirsFor(env: Env, homeDir: string): AssetDirs {
@@ -44,6 +47,7 @@ export function assetDirsFor(env: Env, homeDir: string): AssetDirs {
     fonts: join(root, 'fonts'),
     models: defaultModelsDir(options),
     music: join(root, 'music'),
+    emoji: join(root, 'emoji'),
   };
 }
 
@@ -60,6 +64,7 @@ async function openStore(dirs: AssetDirs, options: RealAssetOptions): Promise<As
     modelAssetManifest(),
     ...(fonts.ok ? [fonts.value] : []),
     ...(music.ok ? [musicAssetManifest(music.value)] : []),
+    emojiAssetManifest(),
   ];
   const finishers: Record<string, AssetFinisher> = {};
   if (music.ok) {
@@ -69,7 +74,12 @@ async function openStore(dirs: AssetDirs, options: RealAssetOptions): Promise<As
   return createNodeAssetStore({
     manifests,
     root: dirs.root,
-    dirs: { [FONT_KIND]: dirs.fonts, [MODEL_KIND]: dirs.models, [MUSIC_KIND]: dirs.music },
+    dirs: {
+      [FONT_KIND]: dirs.fonts,
+      [MODEL_KIND]: dirs.models,
+      [MUSIC_KIND]: dirs.music,
+      [EMOJI_KIND]: dirs.emoji,
+    },
     finishers,
   });
 }

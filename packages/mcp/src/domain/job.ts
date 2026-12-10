@@ -1,3 +1,4 @@
+import type { RenderLook } from './render-look.js';
 import {
   err,
   ok,
@@ -21,6 +22,8 @@ export interface JobInput {
   readonly planId?: string;
   /** render: voice clean-up and censoring asked for on top of the plan. */
   readonly render?: RenderOptions;
+  /** render: emoji pops, transitions and auto colour on top of the plan; absent adds none. */
+  readonly look?: RenderLook;
   /** clone: the resolved, real reel paths, the profile name and id. */
   readonly files?: readonly string[];
   readonly name?: string;

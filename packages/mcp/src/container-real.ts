@@ -25,7 +25,7 @@ import {
 } from '@reelsmith/platform';
 import { builtInBrollTransitions, createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { visualFrame } from '@reelsmith/viz';
+import { emojiFileName, emojiPopFrame, pickEmojiPops, visualFrame } from '@reelsmith/viz';
 import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
 import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
@@ -115,10 +115,7 @@ export async function createRealEngine(
   }
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
-  // viz's frame function is pure; render paints the display lists it returns (0007).
-  // Font families downloaded with install_assets are read from the asset store's folder.
-  const installedFontsDir = assetDirsFor(options.env, options.homeDir).fonts;
-  const renderer = createRenderer({ stylesDir, visualFrames: visualFrame, installedFontsDir });
+  const renderer = rendererFor(options, stylesDir);
   // CC0 music is installed on demand (install_assets) into the asset store's music folder.
   const music = createFolderMusicLibrary({
     musicDir: assetDirsFor(options.env, options.homeDir).music,
@@ -140,6 +137,20 @@ export async function createRealEngine(
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
     projectExporter: projectExporter(parts),
+  });
+}
+
+/**
+ * viz's frame functions are pure; render paints the display lists they return (0007). Font
+ * families and the emoji pack downloaded with install_assets are read from the asset store.
+ */
+function rendererFor(options: RealEngineOptions, stylesDir: string): Renderer {
+  const dirs = assetDirsFor(options.env, options.homeDir);
+  return createRenderer({
+    stylesDir,
+    visualFrames: visualFrame,
+    installedFontsDir: dirs.fonts,
+    emojis: { frames: emojiPopFrame, dir: dirs.emoji, fileFor: emojiFileName },
   });
 }
 
@@ -191,6 +202,7 @@ function reelRenderer(parts: {
     probeBroll: (plan, signal) => brollMediaForRender(broll, plan, signal),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
+    emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
     exists: (path) => fs.exists(path),
     remove: (path) => fs.remove(path),
   });

@@ -17,10 +17,12 @@ import { reelSize, rgbaFrameBytes } from '../domain/canvas.js';
 import { sourceFramesCommand } from '../domain/frame-mode.js';
 import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
 import type { LutGrade } from '../domain/grade-chain.js';
+import type { VideoFacts } from '../domain/probe-facts.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnings.js';
 import { EncodeFailure, linkedAbort } from './frame-stream.js';
+import { measureColour } from './measure-colour.js';
 import type { FrameReading } from '../ports/process-runner.port.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
@@ -70,6 +72,11 @@ export interface SourceFramesRequest {
    * the centre crop, and frames carry no `crop`.
    */
   readonly reframe?: ReframeMode;
+  /**
+   * Auto colour correction (white balance, exposure, gentle contrast and saturation from the
+   * clip's own key frames), applied before the grade. Absent: the footage is untouched.
+   */
+  readonly autoColour?: { readonly strength: number };
   /**
    * Called before the first frame of each `frames()` run for each thing worked around
    * (HDR_APPROXIMATE, MASK_SHORT, MASK_NOT_FOUND, MASK_UNREADABLE, REFRAME_NO_FACE_TRACK).
@@ -141,6 +148,7 @@ async function commandFor(
     ...(videoFrames === undefined ? {} : { videoFrames }),
   });
   const { path: reframe, fill } = framing;
+  const correction = await correctionFor(deps, req, video);
   const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
     video,
@@ -151,6 +159,7 @@ async function commandFor(
     ...(mask.input === undefined ? {} : { mask: mask.input }),
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(ctx.grade === undefined ? {} : { grade: ctx.grade }),
+    ...(correction === undefined ? {} : { correction }),
     ...(reframe === undefined ? {} : { reframe }),
     ...(fill === undefined ? {} : { fill }),
   });
@@ -161,6 +170,19 @@ async function commandFor(
     warnings: [...colour, ...mask.warnings, ...reframeWarnings],
     framing,
   };
+}
+
+/** The clip's auto colour correction when asked for; a failed sample stops the render. */
+async function correctionFor(deps: ReelDeps, req: SourceFramesRequest, video: VideoFacts) {
+  if (req.autoColour === undefined) return undefined;
+  const measured = await measureColour(deps, {
+    sourcePath: req.analysis.media.path,
+    video,
+    strength: req.autoColour.strength,
+    ...(req.signal === undefined ? {} : { signal: req.signal }),
+  });
+  if (!measured.ok) throw new EncodeFailure(measured.error);
+  return measured.value;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { Job, JobResult, ReelOutput } from '../domain/job.js';
+import type { RenderLook } from '../domain/render-look.js';
 import { plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
 import {
   applyRenderOptions,
@@ -52,7 +53,7 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
   };
 }
 
-/** Loads the plan, applies the render options (voice, censor), then renders every canvas. */
+/** Loads the plan, applies the render options (voice, censor) and look, then renders every canvas. */
 async function runRender(
   deps: RenderWorkerDeps,
   job: Job,
@@ -70,7 +71,8 @@ async function runRender(
   if (paths.length !== plan.canvases.length) {
     return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
   }
-  const run = { plan, analysis, paths, ...ctx, ...(voice === undefined ? {} : { voice }) };
+  const look = job.input.look === undefined ? {} : { look: job.input.look };
+  const run = { plan, analysis, paths, ...ctx, ...look, ...(voice === undefined ? {} : { voice }) };
   return withVoice(await renderCanvases(deps, run), applied);
 }
 
@@ -100,6 +102,7 @@ function withVoice(
 interface CanvasRun {
   readonly plan: EditPlan;
   readonly voice?: VoiceRequest;
+  readonly look?: RenderLook;
   readonly analysis: Analysis;
   readonly paths: readonly string[];
   readonly signal: AbortSignal;
@@ -157,6 +160,7 @@ async function renderCanvas(
     outPath: run.paths[at.index] ?? '',
     canvas: at.canvas,
     ...(run.voice === undefined ? {} : { voice: run.voice }),
+    ...(run.look === undefined ? {} : { look: run.look }),
     onProgress: (p) => {
       progress({ ...p, percent: (p.percent * renderShare) / 100 });
     },

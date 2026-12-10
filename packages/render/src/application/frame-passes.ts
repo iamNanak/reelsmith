@@ -1,5 +1,6 @@
 import type { CanvasSize, EngineError, FrameRate, Result, TimeRange } from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
+import { captionPaintFor } from '../domain/caption-paint.js';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
@@ -21,6 +22,10 @@ import {
   brollCoverRanges,
   type BrollArtLookup,
 } from './passes/broll-pass.js';
+import type { TransitionRig } from './transition-setup.js';
+import type { ScheduledEmoji } from './emoji-setup.js';
+import { EmojiPass } from './passes/emoji-pass.js';
+import type { EmojiFrameFn } from '../ports/emoji-frames.port.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass, PassContext } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
@@ -70,6 +75,16 @@ export interface PassInput {
     /** Decodes and lets go of pictures before each frame (BrollArtStore.prepare). */
     readonly prepare?: (atMs: number) => Promise<Result<true, EngineError>>;
   };
+  /** Cut transitions (transition-setup.ts); absent keeps every cut plain. */
+  readonly transitions?: TransitionRig;
+  /** Emoji pops (emoji-setup.ts); absent draws none. */
+  readonly emojis?: PassEmojis;
+}
+
+export interface PassEmojis {
+  readonly frames: EmojiFrameFn;
+  readonly images: ImageSource;
+  readonly scheduled: readonly ScheduledEmoji[];
 }
 
 export interface FramePasses {
@@ -101,6 +116,8 @@ export interface FramePasses {
   readonly splitRanges: readonly TimeRange[];
   /** Output ms covering B-roll (full, fit, split, cutout) is on; back cues are hidden there. */
   readonly brollCoverRanges: readonly TimeRange[];
+  /** Words whose emoji pop found no spot clear of the face, so it was not drawn. */
+  readonly emojiNoRoom: readonly number[];
 }
 
 function visualPasses(
@@ -166,8 +183,9 @@ function brollPasses(input: PassInput): { behind: LayerPass[]; front: LayerPass[
 function passList(
   input: PassInput,
   speaker: SpeakerPass,
-  visuals: ReturnType<typeof visualPasses>,
+  extras: { visuals: ReturnType<typeof visualPasses>; emojis: EmojiPass | undefined },
 ): LayerPass[] {
+  const { visuals, emojis } = extras;
   const { pages, layouts, hiddenRanges } = input.captions;
   const broll = brollPasses(input);
   return [
@@ -180,6 +198,7 @@ function passList(
     ...(visuals === undefined ? [] : [visuals.front]),
     ...broll.front,
     new CuePass(input.surface, input.cues, 'front'),
+    ...(emojis === undefined ? [] : [emojis]),
     new CaptionPass({
       surface: input.surface,
       painter: input.painter,
@@ -212,6 +231,40 @@ function beforeDrawOf(input: PassInput): Pick<FramePasses, 'beforeDraw'> {
   return { beforeDraw: (index) => prepare(frameStartMs(input.rate, index)) };
 }
 
+/** Each pop sits by the caption page on screen when it pops, else by the whole caption band. */
+function besidePages(input: PassInput, scheduled: readonly ScheduledEmoji[]): ScheduledEmoji[] {
+  const { pages, layouts } = input.captions;
+  return scheduled.map((item) => {
+    const at = pages.findIndex((p) => p.startMs <= item.pop.atMs && item.pop.atMs < p.endMs);
+    const layout = layouts[at];
+    if (layout === undefined) return item;
+    return { ...item, captionBox: captionPaintFor(layout, undefined, input.look).box };
+  });
+}
+
+function emojiPass(input: PassInput, captionBox: Rect | undefined): EmojiPass | undefined {
+  const { emojis } = input;
+  if (emojis === undefined || emojis.scheduled.length === 0) return undefined;
+  return new EmojiPass({
+    surface: input.surface,
+    painter: input.painter,
+    frames: emojis.frames,
+    images: emojis.images,
+    size: { width: input.surface.width, height: input.surface.height },
+    emojis: besidePages(input, emojis.scheduled),
+    ...(captionBox === undefined ? {} : { captionBox }),
+  });
+}
+
+function missingImagesOf(
+  visuals: ReturnType<typeof visualPasses>,
+  emojis: EmojiPass | undefined,
+): string[] {
+  const visual =
+    visuals === undefined ? [] : [...visuals.behind.missingImages, ...visuals.front.missingImages];
+  return [...new Set([...visual, ...(emojis?.missingImages ?? [])])].sort();
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = new SpeakerPass(passInput.surface, {
     maskReady: passInput.maskReady,
@@ -223,14 +276,17 @@ export function createPasses(passInput: PassInput): FramePasses {
   const size = { width: input.surface.width, height: input.surface.height };
   const windows = splitWindows(candidates, size, captionBox);
   const context = contextFor(input, windows);
-  const passes = passList(input, speaker, visuals);
+  const emojis = emojiPass(input, captionBox);
+  const passes = passList(input, speaker, { visuals, emojis });
   return {
+    get emojiNoRoom() {
+      return emojis?.noRoom ?? [];
+    },
     get maskMisses() {
       return speaker.maskMisses;
     },
     get missingImages() {
-      if (visuals === undefined) return [];
-      return [...new Set([...visuals.behind.missingImages, ...visuals.front.missingImages])].sort();
+      return missingImagesOf(visuals, emojis);
     },
     get visualsInFront() {
       return visuals?.behind.inFront ?? [];
@@ -242,8 +298,9 @@ export function createPasses(passInput: PassInput): FramePasses {
       return visuals?.front.emptySplitFrames ?? 0;
     },
     draw(frame, index) {
-      const ctx = context(frame, index);
-      for (const pass of passes) pass.render(frame, ctx);
+      const plain = context(frame, index);
+      const shown = input.transitions?.apply(frame, plain) ?? { frame, ctx: plain };
+      for (const pass of passes) pass.render(shown.frame, shown.ctx);
     },
     ...beforeDrawOf(input),
   };

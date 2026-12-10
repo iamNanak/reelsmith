@@ -29,3 +29,27 @@ export { validateVisual, type ValidateVisualOptions } from './application/valida
 export { listTemplates } from './application/templates.js';
 export { findVisualMoments, type MomentWord } from './application/find-visual-moments.js';
 export type { MomentKind, VisualMoment } from './domain/visual-moment.js';
+export { EMOJI_TABLE, tableEmojis, type EmojiRow } from './domain/emoji-keywords.js';
+export {
+  EMOJI_MIN_GAP_MS,
+  emojiCode,
+  emojiRowFor,
+  pickEmojiPops,
+  type EmojiOverride,
+  type EmojiPickOptions,
+  type EmojiPop,
+  type EmojiWord,
+} from './domain/emoji-moments.js';
+export {
+  EMOJI_KIND,
+  EMOJI_PACK_ID,
+  emojiAssetManifest,
+  emojiFileName,
+  packEmojis,
+} from './domain/emoji-assets.js';
+export {
+  EMOJI_POP_MS,
+  emojiPopFrame,
+  emojiPopRange,
+  type EmojiFrameRequest,
+} from './application/emoji-pop.js';
