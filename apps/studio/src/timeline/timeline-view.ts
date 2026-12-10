@@ -14,12 +14,13 @@ import { buildTrackItems, type TrackItem } from './tracks.js';
 /** Words stay legible: at least 140 px per second when fitting. */
 const MIN_READABLE_PX_PER_MS = 0.14;
 const HINT =
-  'Click a word to cut, emphasise or feature it · drag edges to retime (snaps to words) · ⌘-scroll to zoom';
+  'Click a word to cut, emphasise or feature it · C to comment · drag edges to retime (snaps to words) · ⌘-scroll to zoom';
 
 export interface TimelineHooks {
   readonly seek: (sourceMs: number) => void;
   readonly commit: (item: TrackItem, range: TimeRange) => Promise<boolean>;
   readonly itemClick: (item: TrackItem, event: PointerEvent, node: HTMLElement) => void;
+  readonly comment: () => void;
 }
 
 export interface TimelineView {
@@ -71,7 +72,7 @@ export function createTimeline(hooks: TimelineHooks): TimelineView {
   wireCanvas({ parts, view, hooks, zoom });
   return {
     element: h('section', { class: 'timeline', 'aria-label': 'Timeline' }, [
-      header(zoom),
+      header(zoom, hooks.comment),
       h('div', { class: 'tl-body' }, [drawLabels(), parts.scroll]),
     ]),
     render,
@@ -94,8 +95,14 @@ function buildParts(): Parts {
   };
 }
 
-function header(zoom: (factor: number) => void): HTMLElement {
+function header(zoom: (factor: number) => void, comment: () => void): HTMLElement {
   return h('div', { class: 'tl-head' }, [
+    iconButton({
+      icon: 'comment',
+      label: 'Comment on the selection',
+      shortcut: 'C',
+      onClick: comment,
+    }),
     iconButton({
       icon: 'zoomOut',
       label: 'Zoom out',
@@ -126,7 +133,8 @@ function fit(
   const width = req.parts.scroll.clientWidth;
   if (width === 0) {
     requestAnimationFrame(() => {
-      req.retry(req.state);
+      // The newest state: one set while the pane had no width must not be drawn over.
+      req.retry(view.last ?? req.state);
     });
     return;
   }
@@ -174,7 +182,24 @@ function drawInto(req: { state: StudioState; parts: Parts; view: ViewState }): v
   parts.canvas.replaceChildren(
     drawRuler(view.durationMs, view.pxPerMs),
     ...drawRows(input),
+    ...clipBoundaries(state, view.pxPerMs),
     parts.playhead,
+  );
+}
+
+/** A line where each joined clip starts (after the first), labelled with its file name. */
+function clipBoundaries(state: StudioState, pxPerMs: number): HTMLElement[] {
+  return state.segments.slice(1).map((segment, i) =>
+    h(
+      'div',
+      {
+        class: 'tl-boundary',
+        style: `transform: translateX(${String(msToPx(segment.startMs, pxPerMs))}px)`,
+        title: `Clip ${String(i + 2)}: ${segment.path.split(/[\\/]/).pop() ?? ''}`,
+        'aria-hidden': 'true',
+      },
+      [h('span', { class: 'tl-boundary-label', text: `Clip ${String(i + 2)}` })],
+    ),
   );
 }
 

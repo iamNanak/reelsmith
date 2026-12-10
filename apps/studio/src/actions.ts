@@ -67,7 +67,7 @@ function rejectAnswer(store: Store, answer: PlanAnswer): void {
 }
 
 /** Puts a plan answer into the state; false (with the issues shown) when the edit was rejected. */
-function applyAnswer(store: Store, answer: PlanAnswer, fallback: string): boolean {
+export function applyAnswer(store: Store, answer: PlanAnswer, fallback: string): boolean {
   const { analysis } = store.get();
   const { plan, planId } = answer;
   if (!answer.ok || plan === undefined || planId === undefined || analysis === undefined) {
@@ -86,7 +86,7 @@ function applyAnswer(store: Store, answer: PlanAnswer, fallback: string): boolea
   return true;
 }
 
-function ids(store: Store): { analysisId: string; planId: string } | undefined {
+export function ids(store: Store): { analysisId: string; planId: string } | undefined {
   const { analysis, planId } = store.get();
   return analysis === undefined || planId === undefined
     ? undefined

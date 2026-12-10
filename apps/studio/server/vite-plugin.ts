@@ -5,6 +5,10 @@ import { resolve } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import { createBridge, type BridgeHandler } from './bridge.js';
 import { startMcpClient, type McpToolClient } from './mcp-client.js';
+import { agentFromEnv } from './producer/chain-agent.js';
+import type { ProducerDeps } from './producer/producer-kit.js';
+import { createProcessPort } from './producer/process-run.js';
+import { createStudioStore } from './producer/studio-store.js';
 import { sendJson } from './http-kit.js';
 import { createWorkFiles, defaultHome } from './work-files.js';
 
@@ -47,8 +51,22 @@ async function startBridge(
     REELSMITH_WAIT_MS: TOOL_WAIT_MS,
   };
   const client = await startMcpClient({ mainJs, env });
-  const bridge = createBridge({ tools: client, files: createWorkFiles(home), pollMs: POLL_MS });
+  const producer = producerDeps({ client, home, root });
+  const files = createWorkFiles(home);
+  const bridge = createBridge({ tools: client, files, pollMs: POLL_MS, producer });
   return { client, bridge };
+}
+
+function producerDeps(req: { client: McpToolClient; home: string; root: string }): ProducerDeps {
+  let guide: Promise<string> | undefined;
+  const reviseGuide = () => (guide ??= req.client.toolDescription('revise'));
+  return {
+    agent: agentFromEnv(process.env, reviseGuide),
+    store: createStudioStore(req.home),
+    proc: createProcessPort(),
+    platform: process.platform,
+    stylesDir: resolve(req.root, '../../styles'),
+  };
 }
 
 async function handle(req: {

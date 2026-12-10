@@ -8,6 +8,7 @@ import type { StudioState, Store, TabId } from './store.js';
 import { buildTrackItems, issueMatches, type TrackId, type TrackItem } from './timeline/tracks.js';
 import { h } from './ui/dom.js';
 import { menuItem, openPopover } from './ui/popover.js';
+import { commentOnSelection } from './producer/comment-box.js';
 
 const TAB_FOR: Readonly<Record<TrackId, TabId>> = {
   words: 'edit',
@@ -45,6 +46,7 @@ export function onItemClick(req: {
   if (item.track !== 'words') {
     store.set({ selectedItem: item.key, tab: TAB_FOR[item.track] });
     req.player.seekSource(item.range.startMs);
+    openItemMenu(store, req.node.isConnected ? req.node : undefined, item);
     return;
   }
   const word = Number(item.key.split(':')[1]);
@@ -90,8 +92,30 @@ function openWordMenu(store: Store, anchor: HTMLElement): void {
       menuItem('More caption options…', () => {
         store.set({ tab: 'text' });
       }),
+      commentItem(store, 0),
     ],
     'Word actions',
+  );
+}
+
+function commentItem(store: Store, atMs: number): HTMLButtonElement {
+  return menuItem(
+    'Comment…',
+    () => {
+      commentOnSelection(store, atMs);
+    },
+    'C',
+  );
+}
+
+function openItemMenu(store: Store, anchor: HTMLElement | undefined, item: TrackItem): void {
+  const node =
+    anchor ?? document.querySelector<HTMLElement>(`[data-key="${CSS.escape(item.key)}"]`);
+  if (node === null) return;
+  openPopover(
+    node,
+    [h('p', { class: 'menu-title', text: item.label }), commentItem(store, item.range.startMs)],
+    'Item actions',
   );
 }
 

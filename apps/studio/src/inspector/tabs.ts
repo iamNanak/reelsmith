@@ -4,6 +4,9 @@ import type { StudioState, TabId } from '../store.js';
 import { h } from '../ui/dom.js';
 import { icon, type IconName } from '../ui/icons.js';
 import { SPRING, enterFrom, pressFeedback, prefersReducedMotion } from '../ui/motion.js';
+import { brandTab } from '../producer/brand-tab.js';
+import { producerTab } from '../producer/producer-tab.js';
+import { versionsTab } from '../producer/versions-tab.js';
 import { audioTab } from './audio-tab.js';
 import { cameraTab } from './camera-tab.js';
 import { canvasTab } from './canvas-tab.js';
@@ -23,6 +26,7 @@ interface TabDef {
 }
 
 export const TABS: readonly TabDef[] = [
+  { id: 'producer', label: 'Producer', icon: 'producer', panel: producerTab },
   { id: 'edit', label: 'Edit', icon: 'cut', panel: editTab },
   { id: 'text', label: 'Text', icon: 'captions', panel: textTab },
   { id: 'featured', label: 'Featured', icon: 'star', panel: featuredTab },
@@ -31,6 +35,8 @@ export const TABS: readonly TabDef[] = [
   { id: 'visuals', label: 'Visuals', icon: 'visuals', panel: visualsTab },
   { id: 'audio', label: 'Music & SFX', icon: 'music', panel: audioTab },
   { id: 'canvas', label: 'Canvas', icon: 'canvas', panel: canvasTab },
+  { id: 'brand', label: 'Brand', icon: 'brand', panel: brandTab },
+  { id: 'versions', label: 'Versions', icon: 'versions', panel: versionsTab },
   { id: 'export', label: 'Export', icon: 'download', panel: exportTab },
 ];
 
@@ -43,7 +49,7 @@ function tabButton(tab: TabDef, req: { index: number; onSelect: (tab: TabId) => 
       class: 'tab',
       id: `tab-${tab.id}`,
       'aria-controls': 'inspector',
-      'data-tip': `${tab.label} (${String(req.index + 1)})`,
+      'data-tip': req.index < 9 ? `${tab.label} (${String(req.index + 1)})` : tab.label,
       'aria-label': tab.label,
     },
     [icon(tab.icon, 20), h('span', { text: tab.label })],

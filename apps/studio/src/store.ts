@@ -1,10 +1,32 @@
 // The studio's state: one object, replaced by `set`, with subscribers called after each change.
-import type { Analysis, Canvas, EditPlan, PlanIssue } from '@reelsmith/schema';
+import type { Analysis, Canvas, EditPlan, PlanIssue, StyleProfile } from '@reelsmith/schema';
 import type { AssetsInfo, JobView, RenderOutput } from './api.js';
 import type { Anchor } from './plan-slots.js';
+import type { BrandKitView, Segment, VersionView } from './producer/producer-api.js';
 
 export type TabId =
-  'edit' | 'text' | 'featured' | 'camera' | 'look' | 'visuals' | 'audio' | 'canvas' | 'export';
+  | 'producer'
+  | 'edit'
+  | 'text'
+  | 'featured'
+  | 'camera'
+  | 'look'
+  | 'visuals'
+  | 'audio'
+  | 'canvas'
+  | 'brand'
+  | 'versions'
+  | 'export';
+
+/** One comment in the producer thread and what became of it. */
+export interface CommentEntry {
+  readonly id: number;
+  readonly text: string;
+  readonly about: string;
+  readonly status: 'pending' | 'applied' | 'rejected' | 'unclear';
+  readonly detail?: string | undefined;
+  readonly source?: string | undefined;
+}
 
 export type RenderStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
 
@@ -43,6 +65,13 @@ export interface StudioState {
   readonly busy?: string | undefined;
   readonly toast?: { readonly text: string; readonly kind: 'info' | 'error' } | undefined;
   readonly lastChanges: readonly string[];
+  readonly comments: readonly CommentEntry[];
+  readonly versions: readonly VersionView[];
+  readonly brandKit?: BrandKitView | undefined;
+  /** Where each joined clip starts and ends in the opened (joined) file. */
+  readonly segments: readonly Segment[];
+  /** The last style learned from a link or a reference file, waiting to be applied. */
+  readonly learned?: { readonly profile: StyleProfile; readonly reference: string } | undefined;
 }
 
 export const initialState: StudioState = {
@@ -53,6 +82,9 @@ export const initialState: StudioState = {
   render: { status: 'idle', outputs: [], warnings: [] },
   previewCanvas: '9:16',
   lastChanges: [],
+  comments: [],
+  versions: [],
+  segments: [],
 };
 
 type Listener = (state: StudioState, previous: StudioState) => void;

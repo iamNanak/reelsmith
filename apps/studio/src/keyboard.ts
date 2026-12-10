@@ -1,11 +1,12 @@
 // Keyboard: Space play/pause, J/K/L shuttle, ←/→ frame step, S cut at playhead, ⌘Z / ⇧⌘Z,
-// ⌘R render, 1–9 tool tabs, -/= zoom. Ignored while typing in a field.
+// C comment, ⌘R render, 1–9 tool tabs, -/= zoom. Ignored while typing in a field.
 
 export interface KeyActions {
   readonly toggle: () => void;
   readonly shuttle: (rate: number) => void;
   readonly step: (frames: number) => void;
   readonly cutAtPlayhead: () => void;
+  readonly comment: () => void;
   readonly undo: () => void;
   readonly redo: () => void;
   readonly render: () => void;
@@ -57,6 +58,7 @@ function keyTable(actions: KeyActions): Record<string, () => void> {
       actions.step(1);
     },
     s: actions.cutAtPlayhead,
+    c: actions.comment,
     'mod+z': actions.undo,
     'mod+shift+z': actions.redo,
     'mod+r': actions.render,

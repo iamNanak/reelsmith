@@ -1,0 +1,233 @@
+/* AI Producer: comment box, comment thread, join list, learned style, versions, brand kit. */
+.comment-box {
+  width: min(360px, calc(100vw - 16px));
+  padding: var(--s2);
+}
+
+.comment-form {
+  display: grid;
+  gap: var(--s2);
+}
+
+.comment-input {
+  resize: vertical;
+  min-height: 56px;
+}
+
+.comment-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font: 500 12px var(--font);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--raised-2);
+}
+
+.comment-issue {
+  padding: var(--s2);
+  border-radius: var(--r-sm);
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: var(--text);
+}
+
+.comment-issue p {
+  margin: 0;
+}
+
+.comment-thread {
+  gap: var(--s2);
+}
+
+.comment-row {
+  display: grid;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  border-left: 3px solid var(--border-strong);
+}
+
+.comment-row p {
+  margin: 0;
+}
+
+.comment-row.applied {
+  border-left-color: var(--t-music);
+}
+
+.comment-row.rejected,
+.comment-row.unclear {
+  border-left-color: var(--warning);
+}
+
+.comment-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.comment-status {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.comment-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.drop-zone {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  padding: var(--s3);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--muted);
+  text-align: center;
+}
+
+.drop-zone p {
+  margin: 0;
+}
+
+.drop-zone.over {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+.join-form {
+  display: grid;
+  gap: var(--s2);
+}
+
+.join-row .list-main {
+  gap: var(--s2);
+}
+
+.learned {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--raised);
+}
+
+.learned-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px var(--s3);
+  margin: 0;
+}
+
+.learned-list dt {
+  color: var(--muted);
+}
+
+.learned-list dd {
+  margin: 0;
+}
+
+.versions {
+  gap: var(--s2);
+}
+
+.version-card {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  border: 1px solid transparent;
+}
+
+.version-card.current {
+  border-color: var(--primary);
+}
+
+.version-thumb {
+  width: 54px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--raised-2);
+}
+
+.version-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.swatches {
+  display: flex;
+  gap: var(--s2);
+}
+
+.swatches input[type='color'] {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: none;
+}
+
+.brand-logo {
+  max-width: 120px;
+  max-height: 60px;
+  object-fit: contain;
+}
+
+.tl-boundary {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--warning);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.tl-boundary-label {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--warning);
+  color: #000;
+  font: 600 10px var(--font);
+  white-space: nowrap;
+}
+
+.comment-details {
+  margin-top: var(--s1);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.comment-details summary {
+  cursor: pointer;
+}
+
+.comment-details ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s3);
+}

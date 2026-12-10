@@ -1,6 +1,9 @@
 // Lucide (ISC) SVG icons and icon buttons with an aria-label, a tooltip and press feedback.
 import {
+  ArrowDown,
+  ArrowUp,
   AudioLines,
+  Bot,
   Captions,
   ChevronLeft,
   ChevronRight,
@@ -8,9 +11,12 @@ import {
   Crop,
   Download,
   FolderOpen,
+  History,
   Image,
   LayoutTemplate,
+  Link,
   ListChecks,
+  MessageSquarePlus,
   Music,
   Palette,
   Pause,
@@ -21,6 +27,7 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
+  Stamp,
   Star,
   Trash2,
   Type,
@@ -36,6 +43,13 @@ import { h } from './dom.js';
 import { pressFeedback } from './motion.js';
 
 const ICONS = {
+  up: ArrowUp,
+  down: ArrowDown,
+  producer: Bot,
+  versions: History,
+  link: Link,
+  comment: MessageSquarePlus,
+  brand: Stamp,
   audio: AudioLines,
   captions: Captions,
   prev: ChevronLeft,
