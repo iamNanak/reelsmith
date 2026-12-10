@@ -113,6 +113,21 @@ describe('restore commands', () => {
     ]);
     expect(restoreCommands(plan, plan).commands).toEqual([]);
   });
+
+  it('clears caption tweaks only when the current plan has some', () => {
+    const bare = { ...plan.captions, tweaks: undefined };
+    const plain = { ...plan, captions: bare };
+    const sized = { ...plan, captions: { ...bare, tweaks: { sizePx: 101 } } };
+    expect(restoreCommands(plain, sized).commands).toEqual([
+      { op: 'set_caption_tweaks', tweaks: { sizePx: 101 } },
+    ]);
+    expect(restoreCommands(sized, plain).commands).toEqual([{ op: 'clear_caption_tweaks' }]);
+    const bigger = { ...plan, captions: { ...bare, tweaks: { sizePx: 120 } } };
+    expect(restoreCommands(bigger, sized).commands).toEqual([
+      { op: 'clear_caption_tweaks' },
+      { op: 'set_caption_tweaks', tweaks: { sizePx: 101 } },
+    ]);
+  });
 });
 
 describe('style from a profile', () => {

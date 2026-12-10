@@ -80,7 +80,7 @@ function captionLook(from: EditPlan, to: EditPlan, out: RestorePlan): void {
     else out.commands.push({ op: 'set_caption_preset', preset: b.preset });
   }
   if (!same(a.tweaks, b.tweaks)) {
-    out.commands.push({ op: 'clear_caption_tweaks' });
+    if (a.tweaks !== undefined) out.commands.push({ op: 'clear_caption_tweaks' });
     if (b.tweaks !== undefined) out.commands.push({ op: 'set_caption_tweaks', tweaks: b.tweaks });
   }
   if (!same(a.translation, b.translation)) {
