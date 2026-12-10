@@ -92,8 +92,8 @@ Analysis always includes `media.frameRate`. A mask failure never fails the analy
 `HELPER_BLOCKED`, `UNSUPPORTED_OS`, `MASK_FAILED`, `DISK_FULL` or `FRAME_RATE_UNKNOWN`. Only
 `ABORTED` fails the analysis. Helper lookup: `REELSMITH_VISION_BIN`, then
 `native/vision/bin/reelsmith-vision`, then PATH. `pipelineVersion` is 2 (ids end in `-v2`). Codes:
-`CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s), `CLIP_TOO_LONG` (> 180 s), `CLIP_NO_VIDEO`,
-`INPUT_CORRUPT`, `TOOL_MISSING`, `MODEL_MISSING`, `TRANSCRIBE_FAILED`, `VAD_FAILED`,
+`CLIP_NOT_FOUND`, `CLIP_TOO_SHORT` (< 1 s), `CLIP_TOO_LONG` (> 3 h; 180 s before 0014),
+`CLIP_NO_VIDEO`, `INPUT_CORRUPT`, `TOOL_MISSING`, `MODEL_MISSING`, `TRANSCRIBE_FAILED`, `VAD_FAILED`,
 `HELPER_BLOCKED`, `FRAME_RATE_UNKNOWN`, `ABORTED`.
 
 ### Person mask file (decision, Dec 8)
