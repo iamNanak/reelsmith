@@ -115,25 +115,68 @@ function place(ctx: MotionContext, hit: Hit, leadMs: number): Placed | undefined
 
 const leadOf = (sound: SoundOption | undefined): number => sound?.peakAtMs ?? 0;
 
-/** Hits in priority order, spaced out, within the reel's per-minute budget. */
-function chooseHits(ctx: MotionContext, kit: SoundKit, moves: readonly CameraMove[]): Placed[] {
-  const { profile } = ctx;
-  const own = (ctx.plan.audio.sfx ?? []).flatMap((s) => toOutputMs(ctx.timeline, s.atMs) ?? []);
-  const budget = Math.floor((profile.sfxPerMinute * ctx.timeline.durationMs) / 60_000);
-  const hits = [...hookHits(ctx), ...moveHits(moves), ...anchorHits(ctx)]
-    .filter((hit) => profile.featuredSfx || !BUSY.has(hit.kind))
-    .sort((a, b) => priority(a) - priority(b) || a.momentMs - b.momentMs);
-  const taken = [...own];
+/** Slots a minute kept for pops, swooshes and impacts, so a card-heavy reel is not all whoosh. */
+const VARIETY_PER_MINUTE = 2;
+const isWhoosh = (hit: Hit): boolean => HIT_SOUND[hit.kind] === 'whoosh';
+
+interface Pass {
+  readonly ctx: MotionContext;
+  readonly kit: SoundKit;
+  /** Output ms already sounding; each pick is added. */
+  readonly taken: number[];
+}
+
+/** The hits placed in order, spaced from what is taken, skipping those `full` refuses. */
+function takeHits(
+  pass: Pass,
+  hits: readonly Hit[],
+  full: (hit: Hit, picked: readonly Placed[]) => boolean,
+): Placed[] {
+  const { ctx, kit, taken } = pass;
   const picked: Placed[] = [];
   for (const hit of hits) {
-    if (taken.length >= budget) break;
+    if (full(hit, picked)) continue;
     const placed = place(ctx, hit, leadOf(variantsFor(kit, HIT_SOUND[hit.kind])[0]));
     if (placed === undefined) continue;
-    if (taken.some((ms) => Math.abs(ms - placed.outputMs) < profile.sfxGapMs)) continue;
+    if (taken.some((ms) => Math.abs(ms - placed.outputMs) < ctx.profile.sfxGapMs)) continue;
     picked.push(placed);
     taken.push(placed.outputMs);
   }
-  return picked.sort((a, b) => a.momentMs - b.momentMs);
+  return picked;
+}
+
+/**
+ * Hits in priority order, spaced out, within the reel's per-minute budget. Whooshes (hook and
+ * featured cards) first leave the variety slots free; slots nothing else used go back to them.
+ */
+function chooseHits(
+  ctx: MotionContext,
+  sounds: readonly SoundOption[],
+  moves: readonly CameraMove[],
+): Placed[] {
+  const { profile, timeline } = ctx;
+  const kit = soundKit(sounds);
+  const own = (ctx.plan.audio.sfx ?? []).filter((s) => toOutputMs(timeline, s.atMs) !== undefined);
+  const taken = own.flatMap((s) => toOutputMs(timeline, s.atMs) ?? []);
+  const total = Math.floor((profile.sfxPerMinute * timeline.durationMs) / 60_000);
+  const budget = total - taken.length;
+  const whooshIds = new Set((kit.get('whoosh') ?? []).map((o) => o.id));
+  const ownWhooshes = own.filter((s) => whooshIds.has(fileOf(s.trackId, sounds))).length;
+  const reserve = Math.ceil((VARIETY_PER_MINUTE * timeline.durationMs) / 60_000);
+  const whooshRoom = total - reserve - ownWhooshes;
+  const hits = [...hookHits(ctx), ...moveHits(moves), ...anchorHits(ctx)]
+    .filter((hit) => profile.featuredSfx || !BUSY.has(hit.kind))
+    .filter((hit) => variantsFor(kit, HIT_SOUND[hit.kind]).length > 0)
+    .sort((a, b) => priority(a) - priority(b) || a.momentMs - b.momentMs);
+  const pass = { ctx, kit, taken };
+  const first = takeHits(pass, hits, (hit, picked) => {
+    const whooshes = picked.filter(isWhoosh).length;
+    return picked.length >= budget || (isWhoosh(hit) && whooshes >= whooshRoom);
+  });
+  const used = new Set(first.map((p) => p.momentMs));
+  const rest = hits.filter((h) => isWhoosh(h) && !used.has(h.momentMs));
+  const more = takeHits(pass, rest, (_, p) => first.length + p.length >= budget);
+  return [...first, ...more].sort((a, b) => a.momentMs - b.momentMs);
 }
 
 const KINDS = Object.keys(HIT_SOUND) as HitKind[];
@@ -152,7 +195,7 @@ export function autoSfx(
   const rotation = new VariantRotation(kit);
   const own = ctx.plan.audio.sfx ?? [];
   const out: Sfx[] = [];
-  for (const hit of chooseHits(ctx, kit, moves)) {
+  for (const hit of chooseHits(ctx, sounds, moves)) {
     const before = [...own, ...out].filter((s) => s.atMs < hit.momentMs).at(-1);
     const previous = before === undefined ? undefined : fileOf(before.trackId, sounds);
     const sound = rotation.pick(HIT_SOUND[hit.kind], previous);

@@ -191,11 +191,14 @@ Grade ranges (schema `gradeRangeTimes`) are placed on output frames and laid ove
 window, so frames outside a range keep their colour (within ±1 from the RGB round trip).
 Sound effects are placed with `toOutputMs`, mixed after ducking (they duck nothing), and go through
 the same two-pass loudness (−14 LUFS, ≤ −1 dBTP); an unknown, missing or cut sound is a warning, not
-an error. Each sound is levelled against the clip's voice (Ghost Editor's rule): the voice peak is
-the p95 of 50 ms peak windows over the kept words, and a sound's peak sits its role's step under it,
-ui (click, tick, pop, ding) −14 dB, whoosh (whoosh, swoosh, riser) −12, impact −8; `sfxLevels`
-changes the steps. The plan's `gainDb` is a trim on its default: −6 plays at the role's level, −9
-three dB under it. With no voice to measure the voice peak is taken as −10 dBFS. Bundled assets: LUTs
+an error. Each sound is levelled against the clip's voice by perceived loudness (Ghost Editor's
+steps): its K-weighted loudness over its active part (`activeLufs` in the index, the 10 ms windows
+within 20 dB of its loudest) sits its role's step under the voice's short-term (3 s) loudness
+around it, ui (click, tick, pop, ding) −14 LU, whoosh (whoosh, swoosh, riser) −12, impact −8, all
+moved by `LOUDNESS_CALIBRATION_DB` (−0.65) so the average matches the approved peak-matched mix;
+`sfxLevels` changes the steps. No hit's peak passes the voice's p95 peak (50 ms windows over kept
+words). In a pause the words' overall loudness stands in; with no voice, −20 LUFS and −6 dBFS. The
+plan's `gainDb` is a trim on its default: −6 plays at the role's level, −9 three dB under it. Bundled assets: LUTs
 `neutral`, `warm`, `contrast` (`assets:generate`); 39 CC0 recordings in whoosh, swoosh, impact,
 pop, riser, ui-click, tick and ding (`sfx:import`, from Barty-Bart/motion-graphics' Kenney and
 Freesound CC0 kit; proof per file in `assets/sfx/PROVENANCE.md`), plus the old ids `whoosh`,
@@ -525,8 +528,11 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   150 ms of one), only emphasis hits may start on a word's onset (others move up to 250 ms earlier
   or are dropped), 6/9/12 hits a minute at most for subtle/normal/punchy, kit variants in turn with
   no file twice in a row, each starting its `peakAtMs` before its moment, `gainDb` −9/−6/−4 (encode
-  sets the level under the voice). With catalogue music whose grid is clear (`hasClearBeat`) the
-  camera starts, accents and these hits move onto the nearest beat within ±120 ms; with no music or
+  sets the level under the voice). Whooshes leave 2 slots a minute of the budget to other sounds
+  (pops, swooshes, impacts), handed back when nothing else fits. With catalogue music whose grid is
+  clear (`hasClearBeat`) the camera starts, accents and these hits move onto the nearest beat
+  within ±120 ms, or, with none in reach, onto the eighth note between two beats (not across a
+  cut) within ±120 ms; with no music or
   an unclear grid (lofi-again, unsolved-investigation) nothing moves, and revise's description says
   which. Added items have `auto-` ids; a re-run replaces only those.
 - Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to

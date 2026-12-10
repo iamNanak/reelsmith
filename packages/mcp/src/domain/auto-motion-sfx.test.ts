@@ -92,6 +92,38 @@ describe('auto motion sound effects', () => {
     expect(ids.some((id) => id === 'whoosh' || id === 'ding')).toBe(false);
   });
 
+  it('keeps 2 slots a minute for pops, swooshes and impacts when cards would fill the budget', () => {
+    const cards = (featured: readonly number[]) =>
+      plan({
+        style: {
+          id: 'mural',
+          slots: { hook: { text: 'x' }, featured: featured.map((w) => cue(`f${String(w)}`, w)) },
+        },
+      });
+    const busy = cards([3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53]);
+    const out = run(busy, 'normal');
+    const kinds = sfx(out).map((s) => categoryOf(s.trackId));
+    const minutes = buildTimeline(out, ANALYSIS).durationMs / 60_000;
+    const budget = Math.floor(9 * minutes);
+    expect(kinds.length).toBe(budget);
+    expect(kinds.filter((k) => k !== 'whoosh').length).toBeGreaterThanOrEqual(
+      Math.ceil(2 * minutes),
+    );
+    // The user's own whoosh counts against the cards' share.
+    const mine = { id: 'mine', trackId: 'whoosh', atMs: 20_000, gainDb: -6 };
+    const withMine = run({ ...busy, audio: { ...busy.audio, sfx: [mine] } }, 'normal');
+    const whooshes = sfx(withMine).filter((x) => categoryOf(x.trackId) === 'whoosh').length;
+    expect(whooshes + 1).toBeLessThanOrEqual(budget - Math.ceil(2 * minutes));
+    // With nothing else to sound, the kept slots go back to the cards.
+    const only = autoMotion({
+      plan: busy,
+      analysis: ANALYSIS,
+      intensity: 'normal',
+      sounds: SOUNDS.filter((x) => x.category === 'whoosh'),
+    });
+    expect(only.sfx.length).toBe(budget);
+  });
+
   it('opens the hook card at 0 and writes the profile gain: role level at normal', () => {
     const out = run(plan({ style: { id: 'mural', slots: { hook: { text: '3 mistakes' } } } }));
     expect(sfx(out)[0]?.atMs).toBe(0);

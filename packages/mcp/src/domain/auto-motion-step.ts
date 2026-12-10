@@ -12,7 +12,7 @@ export interface AutoMotionFacts {
 }
 
 const SNAP_NOTE: Readonly<Record<BeatSnap, string>> = {
-  'on-beat': "; moves and hits on the music's beat",
+  'on-beat': "; moves and hits on the music's beats and eighth notes",
   'no-music': '',
   'unclear-beat': "; the music's beat is unclear, so nothing was snapped to it",
 };
