@@ -28,6 +28,18 @@ transcript are what the plan uses as anchors.
   of visual twice in a row.
 - **Come back to the face** at the twist and the CTA. People trust a face for the conclusion.
 - **No logos and no fake app screens.** Show a product through its shape or a plain silhouette.
+- **The picture must prove the line it sits under.** A number on screen belongs to the claim
+  being spoken, from the same source; a visual about one thing under a sentence about another
+  is worse than no visual.
+- **Show the verb.** When the speaker names an action ("drops", "doubles", "connects"), the change
+  on screen happens on that word, not on the sentence around it.
+- **Comparisons sit side by side.** Before and after, two products, two prices: show both in one
+  frame (a before-and-after or ranked visual), not one after the other, so the eye compares at
+  once.
+- **Never show the same thing twice** unless the script calls back to it. Every visual, and every
+  featured word, is new.
+- **End on a payoff the viewer already knows,** tied to the last line: a familiar comparison, a
+  number they can repeat, the face delivering the punchline. Then stop.
 
 ## Choosing the featured words
 

@@ -29,6 +29,19 @@ cuts.
 - [ ] **Cuts:** no clipped words, no flash frames, no jump that loses the thread.
 - [ ] **Sound:** speech clear over any music; nothing clipped at the start or end.
 - [ ] **Small-size test:** shrink a frame to thumbnail size. Can you still read the key word?
+- [ ] **The first 2 seconds move:** a cut, a big word or an accent lands by 2 s; nothing on
+      screen holds still for more than about 6 s anywhere.
+- [ ] **No flash frames:** every kept piece between two cuts is long enough to be a shot.
+- [ ] **Word endings intact:** listen at every cut after a word ending in t, d, k or p; the
+      transcript often ends those words early, so the cut can clip the last sound.
+- [ ] **The source is clean:** look at the first, middle and last frame of the clip for burned-in
+      captions, watermarks, a platform logo or letterbox bars from an earlier export. Our
+      captions on top of old ones read as a mess; ask for the original file.
+- [ ] **Cut edges are clean:** the frame right after each cut has no flash, fade or wipe left
+      over from the source.
+- [ ] **Sharp:** no part of the reel looks soft from being blown up (`FOOTAGE_UPSCALED`).
+- [ ] **Facts are current:** dates and words like "just launched" or "leaked" are still true
+      today. If a fact is stale, tell the user rather than shipping it.
 - [ ] **The file:** plays, the length is what you planned, the size suits the platform.
 
 Read `plan_edit` and `render` warnings too; each comes with a hint.
