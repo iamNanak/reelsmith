@@ -24,8 +24,8 @@ export interface Fill {
   readonly path: CropPath;
 }
 
-/** How much larger than "fit inside" the picture is drawn: a big face, a little crop. */
-export const FILL_ZOOM = 1.5;
+/** How much larger than "fit inside" the picture is drawn: 16:9 on 9:16 fills 63% of the height. */
+export const FILL_ZOOM = 2;
 
 const evenDown = (v: number): number => 2 * Math.floor(v / 2);
 

@@ -22,9 +22,9 @@ describe('buildFillChain', () => {
     expect(out).toBe('fill4');
     expect(graph.build().split(';')).toEqual([
       '[0:v:0]fps=fps=30/1,scale=w=1080:h=1920,crop=w=1080:h=608:x=0:y=656,split=2[fill_front0][fill_back1]',
-      '[fill_front0]scale=w=1620:h=912:flags=lanczos,crop=w=1080:h=912:x=270:y=0,setsar=1[fill_picture2]',
+      '[fill_front0]scale=w=2160:h=1216:flags=lanczos,crop=w=1080:h=1216:x=540:y=0,setsar=1[fill_picture2]',
       '[fill_back1]scale=w=426:h=240,crop=w=136:h=240:x=145:y=0,gblur=sigma=4,lutyuv=y=val*0.7,scale=w=1080:h=1920:flags=bicubic,setsar=1[fill_backdrop3]',
-      '[fill_backdrop3][fill_picture2]overlay=x=0:y=504[fill4]',
+      '[fill_backdrop3][fill_picture2]overlay=x=0:y=352[fill4]',
     ]);
   });
 });
@@ -33,10 +33,10 @@ describe('fillMaskFilters', () => {
   it('gives the mask the picture cut and fit, padded with 0 to the canvas', () => {
     expect(fillMaskFilters(fill, CANVAS)).toEqual([
       filter('crop', { w: 1080, h: 608, x: 0, y: 656 }),
-      filter('scale', { w: 1620, h: 912, flags: 'lanczos' }),
-      filter('crop', { w: 1080, h: 912, x: '270', y: '0' }),
+      filter('scale', { w: 2160, h: 1216, flags: 'lanczos' }),
+      filter('crop', { w: 1080, h: 1216, x: '540', y: '0' }),
       filter('setsar', ['1']),
-      filter('pad', { w: 1080, h: 1920, x: 0, y: 504, color: 'black' }),
+      filter('pad', { w: 1080, h: 1920, x: 0, y: 352, color: 'black' }),
     ]);
   });
 });
