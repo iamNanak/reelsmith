@@ -96,7 +96,7 @@ describe('bundled assets (CC0: generated LUTs, imported sounds)', () => {
     expect(bytes.reduce((sum, wav) => sum + wav.length, 0)).toBeLessThan(5_000_000);
     const provenance = readFileSync(join(BUNDLED_ASSETS_DIR, 'sfx', 'PROVENANCE.md'), 'utf8');
     for (const entry of entries.filter((e) => e.aliasOf === undefined)) {
-      expect(provenance).toContain(`| ${entry.id} | ${entry.file} |`);
+      expect(provenance).toMatch(new RegExp(`^\\| ${entry.id} +\\| ${entry.file} +\\|`, 'm'));
     }
   });
 
