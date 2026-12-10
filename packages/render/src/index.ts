@@ -24,7 +24,9 @@ export type {
 } from './domain/font-catalog.js';
 export type { FontCategory, FontScript } from './domain/font-library-index.js';
 export {
+  builtInBrollTransitions,
   createStyleRegistry,
+  type BrollTransitionSummary,
   type CaptionPresetSummary,
   type HookPresetSummary,
   type StyleRegistry,

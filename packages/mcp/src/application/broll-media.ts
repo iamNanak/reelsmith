@@ -20,25 +20,41 @@ export interface BrollMediaFound {
   readonly issues: PlanIssue[];
 }
 
-/** The inspector speaks of clips; for B-roll it is a picture (or, later, a video). */
-function asBrollError(error: EngineError): EngineError {
-  if (error.code === 'CLIP_NOT_FOUND') {
-    return engineError(
-      'BROLL_FILE_NOT_FOUND',
-      error.message,
-      'Check the path; drag the picture into the chat to paste its exact path.',
-    );
+const PRIVACY_HINT =
+  'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app that runs Reelsmith (Claude, Terminal, Codex…) to read that folder, then try again. Or move the picture to ~/Pictures.';
+
+/**
+ * The inspector's errors in B-roll words. Its CLIP_NOT_READABLE comes with a hint only for a
+ * macOS privacy block; any other read failure has none and keeps the inspector's reason.
+ */
+function asBrollError(path: string, error: EngineError): EngineError {
+  switch (error.code) {
+    case 'CLIP_NOT_FOUND':
+      return engineError(
+        'BROLL_FILE_NOT_FOUND',
+        `There is no B-roll picture at ${path}.`,
+        'Check the path; drag the picture into the chat to paste its exact path.',
+      );
+    case 'NOT_A_FILE':
+      return engineError(
+        'BROLL_NOT_READABLE',
+        `B-roll picture ${path} is a folder, not a picture.`,
+        'Pass the path of the picture file itself.',
+      );
+    case 'CLIP_NOT_READABLE':
+      return error.hint === undefined
+        ? engineError(
+            'BROLL_NOT_READABLE',
+            `Cannot read the B-roll picture ${path}: ${error.message}`,
+          )
+        : engineError(
+            'BROLL_NOT_READABLE',
+            `macOS did not let Reelsmith read the B-roll picture ${path}.`,
+            PRIVACY_HINT,
+          );
+    default:
+      return error;
   }
-  if (error.code === 'NOT_A_FILE' || error.code === 'CLIP_NOT_READABLE') {
-    const message = error.message.replace('not a video file', 'not a picture');
-    const hint = error.hint?.replace(
-      'Or move the clip to ~/Movies.',
-      'Or move the picture to ~/Pictures.',
-    );
-    const tidy = error.code === 'NOT_A_FILE' ? 'Pass the path of the picture itself.' : hint;
-    return engineError('BROLL_NOT_READABLE', message, tidy);
-  }
-  return error;
 }
 
 /** Inspects, then probes, one file: its facts or the error every item on it gets. */
@@ -47,7 +63,7 @@ async function probeOne(
   path: string,
 ): Promise<Result<BrollMedia, EngineError>> {
   const facts = await deps.files.inspect(path);
-  if (!facts.ok) return err(asBrollError(facts.error));
+  if (!facts.ok) return err(asBrollError(path, facts.error));
   const { realPath, sizeBytes, mtimeMs } = facts.value;
   return deps.probe.probe({ path: realPath, sizeBytes, mtimeMs });
 }

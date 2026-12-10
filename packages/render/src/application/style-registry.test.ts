@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 import { implicitPresetSet } from '../domain/caption-presets.js';
 import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
-import { createStyleRegistry } from './style-registry.js';
+import { builtInBrollTransitions, createStyleRegistry } from './style-registry.js';
 
 function memory(name: string, styles: Record<string, unknown>): StyleSource {
   return {
@@ -169,6 +169,15 @@ describe('style registry', () => {
         translation: { sizePx: 62, charsPerLine: 22, maxLines: 2 },
       },
       { id: 'solo', label: 'Solo', isDefault: false },
+    ]);
+  });
+});
+
+describe('builtInBrollTransitions', () => {
+  it("lists the built-in B-roll look's transitions, the one a style without broll.json uses", () => {
+    expect(builtInBrollTransitions()).toEqual([
+      { id: 'none', label: 'None', sound: 'none' },
+      { id: 'fade', label: 'Fade', sound: 'none' },
     ]);
   });
 });

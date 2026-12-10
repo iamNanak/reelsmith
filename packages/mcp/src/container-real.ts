@@ -23,7 +23,7 @@ import {
   findBinary,
   type WorkFs,
 } from '@reelsmith/platform';
-import { createRenderer, type Renderer } from '@reelsmith/render';
+import { builtInBrollTransitions, createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { visualFrame } from '@reelsmith/viz';
 import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
@@ -126,7 +126,7 @@ export async function createRealEngine(
     renderer: reelRenderer(parts),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
-    styles: createRealStyleCatalog(renderer),
+    styles: createRealStyleCatalog(renderer, builtInBrollTransitions()),
     music: createEncodeMusicLibrary(music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),

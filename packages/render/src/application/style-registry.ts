@@ -8,7 +8,7 @@ import {
 } from '@reelsmith/schema';
 import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
 import { implicitPresetSet, type CaptionPresetSet } from '../domain/caption-presets.js';
-import type { BrollStyle } from '../domain/broll-style.js';
+import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
 import type { HookPresetSet } from '../domain/hook-presets.js';
 import { translationSummary, type TranslationSummary } from '../domain/caption-translation-hint.js';
 import { designSizeOf } from '../domain/frame-layout.js';
@@ -139,6 +139,14 @@ function brollSummaries(broll: BrollStyle | undefined): BrollTransitionSummary[]
     label: t.label,
     sound: t.sound,
   }));
+}
+
+/**
+ * The transitions of the built-in B-roll look (BROLL_STYLE_DEFAULTS), which a style without
+ * broll.json uses; its `brollTransitions` stay empty, so listings show these instead.
+ */
+export function builtInBrollTransitions(): BrollTransitionSummary[] {
+  return brollSummaries(BROLL_STYLE_DEFAULTS);
 }
 
 function summary(style: StyleFiles): StyleSummary {

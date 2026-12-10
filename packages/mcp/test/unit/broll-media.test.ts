@@ -124,10 +124,38 @@ describe('brollMediaFor', () => {
       ['BROLL_NOT_READABLE', 'broll[0].path'],
       ['BROLL_NOT_READABLE', 'broll[1].path'],
     ]);
-    expect(result.issues[0]?.message).toContain('picture');
-    expect(result.issues[0]?.message).not.toContain('video file');
-    expect(result.issues[1]?.hint).toContain(PRIVACY_HINT);
-    expect(result.issues[1]?.hint).not.toContain('clip');
+    expect(result.issues[0]).toMatchObject({
+      message: 'B-roll picture /folder is a folder, not a picture.',
+      hint: 'Pass the path of the picture file itself.',
+    });
+    expect(result.issues[1]).toMatchObject({
+      message: 'macOS did not let Reelsmith read the B-roll picture /locked.jpg.',
+      hint: 'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app that runs Reelsmith (Claude, Terminal, Codex…) to read that folder, then try again. Or move the picture to ~/Pictures.',
+    });
+  });
+
+  it('a missing picture names the path and how to paste it', async () => {
+    const { files } = inspector({});
+    const [issue] = (
+      await brollMediaFor({ files, probe: createFakeBrollProbe() }, planWith(['/gone.jpg']))
+    ).issues;
+    expect(issue).toMatchObject({
+      message: 'There is no B-roll picture at /gone.jpg.',
+      hint: 'Check the path; drag the picture into the chat to paste its exact path.',
+    });
+  });
+
+  it('an unreadable file for another reason keeps the reason', async () => {
+    const { files } = inspector({
+      '/odd.jpg': engineError('CLIP_NOT_READABLE', 'Cannot read /odd.jpg: Error: EIO'),
+    });
+    const [issue] = (
+      await brollMediaFor({ files, probe: createFakeBrollProbe() }, planWith(['/odd.jpg']))
+    ).issues;
+    expect(issue).toMatchObject({
+      code: 'BROLL_NOT_READABLE',
+      message: 'Cannot read the B-roll picture /odd.jpg: Cannot read /odd.jpg: Error: EIO',
+    });
   });
 
   it("a probe failure is an error at the item's path with the engine's code and hint", async () => {

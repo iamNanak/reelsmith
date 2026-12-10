@@ -9,20 +9,18 @@ export interface StyleLister {
 }
 
 /**
- * render's built-in B-roll look (BROLL_STYLE_DEFAULTS in render's broll-style-types.ts), used
- * by a style without broll.json. render lists no transitions for such a style; agents still
- * need the name they can pick. Keep in step with render's defaults.
+ * Styles from render's style folder (REELSMITH_STYLES_DIR, else the repo's `styles/`). render
+ * lists no B-roll transitions for a style without broll.json; such a style gets `builtIn`
+ * (render's `builtInBrollTransitions()`, the look it draws with) so agents still see the names
+ * they can pick. A broken style gets none.
  */
-const BUILT_IN_TRANSITIONS: readonly BrollTransitionInfo[] = [
-  { id: 'fade', label: 'Fade', sound: 'none' },
-];
-
-function withBrollLook(style: ListedStyle): StyleInfo {
-  if (style.brollTransitions.length > 0 || style.problem !== undefined) return style;
-  return { ...style, brollTransitions: BUILT_IN_TRANSITIONS, brollBuiltIn: true };
-}
-
-/** Styles from render's style folder (REELSMITH_STYLES_DIR, else the repo's `styles/`). */
-export function createRealStyleCatalog(engine: StyleLister): StyleCatalog {
+export function createRealStyleCatalog(
+  engine: StyleLister,
+  builtIn: readonly BrollTransitionInfo[],
+): StyleCatalog {
+  const withBrollLook = (style: ListedStyle): StyleInfo =>
+    style.brollTransitions.length > 0 || style.problem !== undefined
+      ? style
+      : { ...style, brollTransitions: builtIn, brollBuiltIn: true };
   return { listStyles: async () => (await engine.listStyles()).map(withBrollLook) };
 }
