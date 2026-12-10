@@ -37,6 +37,8 @@ export type {
   ShareWarningCode,
 } from './application/encode-share-copy.js';
 export { SHARE_LIMIT_BYTES } from './domain/share-copy.js';
+export type { CutSpanRequest, CutSpanResult } from './application/cut-span.js';
+export type { CutMode } from './domain/cut-span.js';
 export { EncodeFailure } from './application/frame-stream.js';
 export type { ToolchainInfo } from './domain/toolchain.js';
 export type { HdrStrategy, ColourWarning } from './domain/colour-steps.js';

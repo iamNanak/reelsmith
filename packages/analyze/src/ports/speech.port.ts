@@ -10,6 +10,11 @@ export interface TranscribeRequest {
   readonly dtwPreset?: string;
   /** Initial prompt, e.g. "Umm, uh," to coax whisper into writing fillers. */
   readonly prompt?: string;
+  /**
+   * Text tokens whisper carries from one 30 s window to the next (whisper-cli `-mc`); 0 stops a
+   * hallucination ("[NON-ENGLISH SPEECH]" after a Hindi stretch) repeating for minutes.
+   */
+  readonly maxContext?: number;
   readonly signal?: AbortSignal;
 }
 

@@ -1,5 +1,5 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { findClipCandidates } from '../domain/clip-candidates.js';
+import { findClipCandidates, type SkippedRepeat } from '../domain/clip-candidates.js';
 import type { ClipLength } from '../domain/clip-lengths.js';
 import { mergeClips, recordOf, shotsIn, type ClipRecord } from '../domain/clip-record.js';
 import { topicKeywords } from '../domain/clip-topic.js';
@@ -31,6 +31,8 @@ export interface FindClipsRequest {
 
 export interface FoundClips {
   readonly clips: readonly ClipRecord[];
+  /** Spans skipped for saying nearly the same words as a picked clip. */
+  readonly duplicates: readonly SkippedRepeat[];
   readonly considered: number;
   readonly keywords: readonly string[];
   readonly topicUnheard: boolean;
@@ -75,6 +77,7 @@ export function createShotsWorker(deps: Pick<FindClipsDeps, 'work' | 'shotScanne
         clipPath,
         analysisId,
         durationMs: stored.value.analysis.media.durationMs,
+        onProgress,
         signal,
       });
       return shots.ok ? ok({ analysisId, shotCount: shots.value.length }) : shots;
@@ -114,6 +117,7 @@ export async function findClips(
   const byId = new Map(merged.map((clip) => [clip.id, clip]));
   return {
     clips: records.map((clip) => byId.get(clip.id) ?? clip),
+    duplicates: found.duplicates,
     considered: found.considered,
     keywords,
     topicUnheard: found.topicUnheard,

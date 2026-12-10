@@ -72,5 +72,13 @@ describe('sceneDetectArgs', () => {
     expect(args).toContain('/c/take.mov');
     expect(args.join(' ')).toContain('scdet=threshold=10:sc_pass=1,metadata=mode=print:file=-');
     expect(args.slice(-3)).toEqual(['-f', 'null', '-']);
+    expect(args).not.toContain('-ss');
+  });
+
+  it('seeks on the input for one window of a long source', () => {
+    const args = sceneDetectArgs('/c/long.mp4', { range: { startMs: 598_000, endMs: 1_198_000 } });
+    const at = args.indexOf('-ss');
+    expect(args.slice(at, at + 4)).toEqual(['-ss', '598.000', '-t', '600.000']);
+    expect(at).toBeLessThan(args.indexOf('-i'));
   });
 });

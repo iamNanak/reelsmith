@@ -59,6 +59,22 @@ export function foundHeader(
 ): string[] {
   const topic = topicText(found, req.prompt);
   return [
+    ...repeatLines(found),
     `clips (${String(found.clips.length)} of ${String(found.considered)} sentence-bounded spans, length ${req.length}${topic}):`,
+  ];
+}
+
+/** Repeated content (a talk given twice): how many spans were skipped, and a few examples. */
+function repeatLines(found: FoundClips): string[] {
+  const { duplicates } = found;
+  if (duplicates.length === 0) return [];
+  const pairs = new Map<string, string>();
+  for (const d of duplicates) if (!pairs.has(d.sameAs)) pairs.set(d.sameAs, d.id);
+  const examples = [...pairs]
+    .slice(0, 3)
+    .map(([kept, skipped]) => `${skipped} repeats ${kept}`)
+    .join(', ');
+  return [
+    `repeats skipped: ${String(duplicates.length)} spans say nearly the same words as a clip below (${examples}).`,
   ];
 }

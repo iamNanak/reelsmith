@@ -6,9 +6,10 @@ import { clipToPlan, type ClipToPlanRequest } from '../../application/clip-to-pl
 import type { Services } from '../../application/services.js';
 import { formatIssues } from '../../domain/format-issues.js';
 import { clock, spanText } from './clip-lines.js';
-import { errorResult, textResult } from './tool-kit.js';
+import { cutStep, type CutDone } from './clip-cut-step.js';
+import { errorResult, textResult, type ToolExtra } from './tool-kit.js';
 
-const DESCRIPTION = `Turn a clip from find_clips into a normal, checked edit plan and save it: the whole video stays the source and everything outside the clip is cut (plus analyze's filler and dead-air cuts inside it), so render, look, revise and Studio work on it as on any plan.
+const DESCRIPTION = `Turn a clip from find_clips into a normal, checked edit plan and save it: the whole video stays the source and everything outside the clip is cut (plus analyze's filler and dead-air cuts inside it), so render, look, revise and Studio work on it as on any plan. For a video over 3 minutes the clip (plus a second each side) is first cut into its own file and analysed (a job: you may get a jobId; poll job_status, then call clip_to_plan again with the same arguments); the plan is made on that file. A clip over 3 minutes cannot become a reel.
 The clip's title (from update_clips, or title here) becomes the hook card when the style has one; featured words and caption emphasis are pre-filled from the words. canvases picks the platform shapes: "9:16" (Reels, Shorts, TikTok), "1:1", "16:9" (the speaker is followed by auto-reframe). With cover (default on), render also writes "<reel> cover.jpg" beside the reel: the best-face keyframe with the title drawn by the style's hook card.
 Returns the planId; next call render with it. Revise the plan like any other to change words, music or camera.`;
 
@@ -60,12 +61,19 @@ export function registerClipToPlanTool(server: McpServer, services: Services): v
       inputSchema: INPUT,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    (args) => clipToPlanTool(services, args),
+    (args, extra) => clipToPlanTool(services, args, extra),
   );
 }
 
-async function clipToPlanTool(services: Services, args: ClipToPlanArgs): Promise<CallToolResult> {
-  const req: ClipToPlanRequest = { ...args };
+async function clipToPlanTool(
+  services: Services,
+  args: ClipToPlanArgs,
+  extra: ToolExtra,
+): Promise<CallToolResult> {
+  const step = await cutStep(services, args, extra);
+  if (step.kind === 'reply') return step.reply;
+  const cut = step.kind === 'cut' ? step.cut : undefined;
+  const req: ClipToPlanRequest = { ...args, ...(cut === undefined ? {} : { cut }) };
   const result = await clipToPlan(services, req);
   if (!result.ok) return errorResult(result.error);
   const outcome = result.value;
@@ -76,14 +84,24 @@ async function clipToPlanTool(services: Services, args: ClipToPlanArgs): Promise
     };
   }
   const { clip, cover } = outcome;
-  const lines = planLines(outcome, args);
+  const lines = [...planLines(outcome, args), ...cutLines(cut)];
   return textResult(lines.join('\n'), {
     planId: outcome.planId,
+    ...(cut === undefined ? {} : { cut }),
     clipId: clip.id,
     styleId: outcome.styleId,
     warnings: outcome.warnings,
     ...(cover === undefined ? {} : { cover }),
   });
+}
+
+/** Where a long source's clip went: its own file, which the plan (and its reel) uses. */
+function cutLines(cut: CutDone | undefined): string[] {
+  if (cut === undefined) return [];
+  const how = cut.mode === 'copy' ? 'stream copy, no quality loss' : 're-encoded, frame-exact';
+  return [
+    `cut: ${cut.path} (${how}); the plan's source is this file (analysisId ${cut.analysisId}), with its own person mask and face track.`,
+  ];
 }
 
 type PlanMade = Extract<Awaited<ReturnType<typeof clipToPlan>>, { ok: true }>['value'] & {

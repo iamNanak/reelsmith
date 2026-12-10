@@ -23,6 +23,7 @@ import {
 import { createFakeProjectExporter } from './adapters/fakes/fake-project-exporter.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
+import { createFakeClipCutter } from './adapters/fakes/fake-clip-cutter.adapter.js';
 import { createFakeShotScanner } from './adapters/fakes/fake-shot-scanner.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
@@ -41,6 +42,7 @@ import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js
 import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
 import { createExportProjectWorker } from './application/export-project.js';
+import { createCutWorker } from './application/clip-cut.js';
 import { createShotsWorker } from './application/find-clips.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
@@ -51,6 +53,7 @@ import type { Services } from './application/services.js';
 import { assetDirsFor, createBrollFor, createRealAssetInstaller } from './container-assets.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
+import type { JobKind } from './domain/job.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { BrollLibrary } from './ports/broll-library.port.js';
 import type { ClipStore } from './ports/clip-store.port.js';
@@ -216,6 +219,7 @@ async function fakeAdapters(req: {
     subtitleMaker: createFakeSubtitleMaker(),
     projectExporter: createFakeProjectExporter(),
     shotScanner: createFakeShotScanner({ workDir: infra.work.workDir }),
+    cutter: createFakeClipCutter(),
   };
 }
 
@@ -253,7 +257,7 @@ function renderWorker(a: Adapters): JobWorker {
   });
 }
 
-function jobWorkers(a: Adapters) {
+function workersFor(a: Adapters): Readonly<Record<JobKind, JobWorker>> {
   return {
     analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
     render: renderWorker(a),
@@ -262,6 +266,7 @@ function jobWorkers(a: Adapters) {
     install: createInstallWorker({ installer: a.installer }),
     export: createExportProjectWorker(a),
     shots: createShotsWorker(a),
+    cut: createCutWorker(a),
   };
 }
 
@@ -281,8 +286,7 @@ function assemble(req: {
     processInfo: a.processInfo,
     pollMs,
   });
-  const workers = jobWorkers(a);
-  const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
+  const queue = new JobQueue({ book, workers: workersFor(a), lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };
   return {
     serverName: SERVER_NAME,

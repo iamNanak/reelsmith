@@ -76,9 +76,8 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
       `next: call look with this jobId to check the reel${which}.`,
     ];
   }
-  if (kind === 'shots') {
-    return ['next: call find_clips again with the same arguments (instant now).'];
-  }
+  const clipKind = clipJobLines(result, kind);
+  if (clipKind !== undefined) return clipKind;
   if (result.analysisId !== undefined) {
     const again =
       kind === 'story'
@@ -109,6 +108,18 @@ function projectLines(project: ProjectFilesResult): string[] {
   ];
 }
 
+/** The clip finder's jobs: the shot scan, and a long source's clip cut out for clip_to_plan. */
+function clipJobLines(result: JobResult, kind: JobKind | undefined): string[] | undefined {
+  if (kind === 'shots') {
+    return ['next: call find_clips again with the same arguments (instant now).'];
+  }
+  if (kind !== 'cut') return undefined;
+  return [
+    `clip cut: ${result.cut?.path ?? ''}, analysisId ${result.analysisId ?? ''}`,
+    'next: call clip_to_plan again with the same arguments (instant now).',
+  ];
+}
+
 function installedLines(ids: readonly string[], result: JobResult): string[] {
   const bytes = formatBytes(result.downloadedBytes ?? 0);
   return [
@@ -117,12 +128,13 @@ function installedLines(ids: readonly string[], result: JobResult): string[] {
   ];
 }
 
-/** Fields of the later job kinds: project export, find_clips and clip covers. */
+/** Fields of the later job kinds: project export, find_clips, clip covers and cuts. */
 function laterFields(result: JobResult): Record<string, unknown> {
   return {
     ...(result.project === undefined ? {} : { project: result.project }),
     ...(result.shotCount === undefined ? {} : { shotCount: result.shotCount }),
     ...(result.coverPath === undefined ? {} : { coverPath: result.coverPath }),
+    ...(result.cut === undefined ? {} : { cut: result.cut }),
   };
 }
 

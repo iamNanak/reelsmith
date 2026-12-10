@@ -1,4 +1,4 @@
-import type { EngineError, Result } from '@reelsmith/schema';
+import type { EngineError, Result, TimeRange } from '@reelsmith/schema';
 import type { ProbeFacts } from '../domain/probe.js';
 
 /** Reads container and stream facts (ffprobe). */
@@ -25,6 +25,8 @@ interface ExtractAudioRequest {
   readonly input: string;
   /** Written as 16 kHz mono signed 16-bit WAV, the format whisper.cpp expects. */
   readonly output: string;
+  /** Only this part of the source (one chunk of a long source); the WAV starts at 0. */
+  readonly range?: TimeRange;
   readonly signal?: AbortSignal;
 }
 

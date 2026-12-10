@@ -1,10 +1,17 @@
-import type { EngineError, FaceTrack, Result } from '@reelsmith/schema';
+import type { EngineError, FaceTrack, Result, TimeRange } from '@reelsmith/schema';
 import type { ShotsFile } from '../domain/shots.js';
 
 /** Finds hard cuts in a clip (ffmpeg scdet). */
 export interface ShotDetector {
-  /** Scene-change times in ms, sorted. CLIP_NOT_FOUND, TOOL_MISSING, INPUT_CORRUPT or ABORTED. */
-  detect(req: { input: string; signal?: AbortSignal }): Promise<Result<number[], EngineError>>;
+  /**
+   * Scene-change times in source ms, sorted; with a range, only cuts inside it.
+   * CLIP_NOT_FOUND, TOOL_MISSING, INPUT_CORRUPT or ABORTED.
+   */
+  detect(req: {
+    input: string;
+    range?: TimeRange;
+    signal?: AbortSignal;
+  }): Promise<Result<number[], EngineError>>;
 }
 
 /** shots.json and face-track.json in an analysis folder. */

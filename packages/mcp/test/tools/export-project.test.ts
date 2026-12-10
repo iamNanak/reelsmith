@@ -46,6 +46,7 @@ async function exportCaller(harness: Harness) {
     story: idle,
     install: idle,
     shots: idle,
+    cut: idle,
   };
   const queue = new JobQueue({
     ...{ book, lock: s.lock, hasher: s.hasher, lockRetryMs: 10, ...pick },

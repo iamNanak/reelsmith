@@ -1,3 +1,4 @@
+import { MAX_CLIP_MS } from '@reelsmith/analyze';
 import { drawsTranslation } from '@reelsmith/render';
 import {
   checkPlanAgainstAnalysis,
@@ -127,6 +128,10 @@ async function loadFreshAnalysis(
   if (!fresh.ok) {
     return { ok: false, issues: [asIssue(fresh.error, 'source.path')] };
   }
+  const durationMs = stored.value.analysis.media.durationMs;
+  if (durationMs > MAX_CLIP_MS) {
+    return { ok: false, issues: [sourceTooLong(durationMs)] };
+  }
   return { ok: true, analysis: stored.value };
 }
 
@@ -137,6 +142,18 @@ async function missingImages(files: FileInspector, plan: EditPlan): Promise<Set<
     named.map(async (file) => ({ file, there: (await files.inspect(file)).ok })),
   );
   return new Set(checked.filter((c) => !c.there).map((c) => c.file));
+}
+
+/** A reel is edited from at most 3 minutes (0003); a longer source is cut into clips first. */
+function sourceTooLong(durationMs: number): PlanIssue {
+  const minutes = (durationMs / 60_000).toFixed(1);
+  return {
+    severity: 'error',
+    code: 'SOURCE_TOO_LONG',
+    path: 'source.analysisId',
+    message: `The video is ${minutes} min; a reel plan takes at most ${String(MAX_CLIP_MS / 60_000)} min of source.`,
+    hint: 'Call find_clips with this analysisId, then clip_to_plan with a clipId: it cuts the clip out and plans that.',
+  };
 }
 
 async function engineIssues(

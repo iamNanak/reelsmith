@@ -10,6 +10,7 @@ import {
 } from './ffmpeg.adapter.js';
 import { createJsonAnalysisStore, createNodeFileInspector } from './fs-files.adapter.js';
 import { createFsModelStore } from './fs-model-store.adapter.js';
+import { createFsPartStore } from './parts.adapter.js';
 import {
   createNodeProcessRunner,
   createNodeWorkFs,
@@ -72,6 +73,7 @@ export async function createNodeAnalyzeDeps(options: NodeDepsOptions = {}): Prom
     models: createFsModelStore({ dirs: options.modelDirs ?? defaultModelDirs() }),
     store: createJsonAnalysisStore(),
     clock: createSystemClock(),
+    parts: createFsPartStore(),
     ...(options.settings ? { settings: options.settings } : {}),
   };
 }
@@ -85,5 +87,6 @@ export async function createNodeShotScanner(): Promise<ShotScanner> {
     detector: createFfmpegShotDetector({ runner, ffmpeg }),
     stills: createFfmpegStillExtractor({ runner, ffmpeg, ffprobe }),
     store: createFsShotStore(),
+    parts: createFsPartStore(),
   });
 }

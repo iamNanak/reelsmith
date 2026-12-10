@@ -6,9 +6,12 @@ export interface HallucinationOptions {
   readonly speech?: readonly TimeRange[];
 }
 
-/** A run repeated this many times in a row is a decoder loop, not speech. */
+/** A short run (up to 4 words) repeated this many times in a row is a decoder loop. */
 const LOOP_REPEATS = 5;
 const MAX_LOOP_WORDS = 4;
+/** A whole phrase (5 to 20 words) said verbatim three times running is a loop too. */
+const PHRASE_REPEATS = 3;
+const MAX_PHRASE_WORDS = 20;
 /** VAD segments are tight; words this close to speech still count as inside it. */
 const SPEECH_PAD_MS = 200;
 const LOW_CONFIDENCE = 0.4;
@@ -20,7 +23,7 @@ const CLOSERS = /[\])*][^\p{L}\p{N}]*$/u;
 
 /**
  * Removes what whisper invents: sound tags ("[Music]", "(upbeat music)", "♪"), decoder loops
- * (the same word or phrase five or more times in a row) and words outside detected speech.
+ * (the same word or short phrase five or more times in a row, a sentence three times) and words outside detected speech.
  */
 export function dropHallucinations(
   words: readonly RawWord[],
@@ -64,8 +67,9 @@ function collapseLoops(words: readonly RawWord[]): RawWord[] {
 
 /** The phrase length of a loop starting at k, if one does. */
 function loopSize(words: readonly RawWord[], k: number): number | undefined {
-  for (let size = 1; size <= MAX_LOOP_WORDS; size++) {
-    if (countRepeats(words, k, size) >= LOOP_REPEATS) {
+  for (let size = 1; size <= MAX_PHRASE_WORDS; size++) {
+    const needed = size <= MAX_LOOP_WORDS ? LOOP_REPEATS : PHRASE_REPEATS;
+    if (countRepeats(words, k, size) >= needed) {
       return size;
     }
   }

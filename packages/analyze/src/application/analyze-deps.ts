@@ -1,5 +1,6 @@
 import type { FaceTracker } from '../ports/face.port.js';
 import type { ModelStore } from '../ports/model-store.port.js';
+import type { PartStore } from '../ports/parts.port.js';
 import type {
   AudioExtractor,
   FileInspector,
@@ -23,6 +24,8 @@ export interface AnalyzeDeps {
   readonly models: ModelStore;
   readonly store: AnalysisStore;
   readonly clock: Clock;
+  /** Per-chunk results of a long source, so a stopped run resumes; none keeps nothing. */
+  readonly parts?: PartStore;
   readonly settings?: Partial<AnalyzeSettings>;
 }
 
@@ -31,6 +34,8 @@ export interface AnalyzeSettings {
   readonly pipelineVersion: number;
   /** Whisper models to try, best first, for the requested language ('auto', 'en', …). */
   readonly whisperModels: (language: string) => readonly string[];
+  /** The same for a source longer than a reel: the fastest good model first. */
+  readonly longWhisperModels: (language: string) => readonly string[];
   readonly vadModels: readonly string[];
   /** Word starts from DTW. Off: on whisper-cli 1.9.5 DTW lags speech by 350–1080 ms (D2). */
   readonly dtw: boolean;
@@ -46,6 +51,11 @@ export const DEFAULT_SETTINGS: AnalyzeSettings = {
     language === 'en'
       ? ['whisper-base.en', 'whisper-small', 'whisper-base']
       : ['whisper-small', 'whisper-base'],
+  // base.en runs a minute of speech in about 2 s on an M3 Pro; small takes about 3 times that.
+  longWhisperModels: (language) =>
+    language === 'en'
+      ? ['whisper-base.en', 'whisper-small', 'whisper-base']
+      : ['whisper-base', 'whisper-small'],
   vadModels: ['silero-vad-v6.2.0', 'silero-vad-v5.1.2'],
   dtw: false,
 };

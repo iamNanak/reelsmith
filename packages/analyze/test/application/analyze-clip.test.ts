@@ -203,7 +203,7 @@ describe('analyzeClip against fakes', () => {
   it.each([
     ['CLIP_NOT_FOUND', request({ path: '/clips/missing.mov' }), {}],
     ['CLIP_TOO_SHORT', request(), { clip: clip({ durationMs: 900 }) }],
-    ['CLIP_TOO_LONG', request(), { clip: clip({ durationMs: 181_000 }) }],
+    ['CLIP_TOO_LONG', request(), { clip: clip({ durationMs: 3 * 3_600_000 + 1 }) }],
     ['ABORTED', request({ signal: AbortSignal.abort() }), {}],
   ] as const)('returns %s', async (code, req, options: Setup) => {
     const result = await setup(options).analyzer.analyzeClip(req);

@@ -10,7 +10,9 @@ import {
   type ShotSpan,
 } from '../domain/shots.js';
 import type { StillExtractor } from '../ports/media.port.js';
+import type { PartStore } from '../ports/parts.port.js';
 import type { SceneDescriber, ShotDetector, ShotStore } from '../ports/shots.port.js';
+import { detectShots } from './detect-shots.js';
 
 export interface ShotScanDeps {
   readonly detector: ShotDetector;
@@ -18,6 +20,8 @@ export interface ShotScanDeps {
   readonly store: ShotStore;
   /** Optional on-device describer; none ships, so descriptions come from the agent. */
   readonly describer?: SceneDescriber;
+  /** Per-window cuts of a long source, so a stopped scan resumes; none keeps nothing. */
+  readonly parts?: PartStore;
 }
 
 export interface ShotScanRequest {
@@ -25,6 +29,8 @@ export interface ShotScanRequest {
   /** The analysis folder (`<workDir>/<analysisId>`). */
   readonly dir: string;
   readonly durationMs: number;
+  /** A long source reports each window: `shots 2/12`. */
+  readonly onProgress?: (p: { stage: string; percent: number }) => void;
   readonly signal?: AbortSignal;
 }
 
@@ -39,8 +45,7 @@ export function createShotScanner(deps: ShotScanDeps): ShotScanner {
     async scan(req) {
       const cached = await deps.store.load(req.dir);
       if (cached?.durationMs === req.durationMs) return ok(cached);
-      const signal = req.signal === undefined ? {} : { signal: req.signal };
-      const changes = await deps.detector.detect({ input: req.input, ...signal });
+      const changes = await detectShots({ ...req, detector: deps.detector, ...partsOf(deps) });
       if (!changes.ok) return changes;
       const spans = buildShotSpans(changes.value, req.durationMs);
       const faces = await deps.store.loadFaceTrack(req.dir);
@@ -56,6 +61,8 @@ export function createShotScanner(deps: ShotScanDeps): ShotScanner {
     },
   };
 }
+
+const partsOf = (deps: ShotScanDeps) => (deps.parts === undefined ? {} : { parts: deps.parts });
 
 interface KeyframeJob {
   readonly req: ShotScanRequest;

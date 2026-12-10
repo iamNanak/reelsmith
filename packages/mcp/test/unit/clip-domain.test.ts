@@ -134,7 +134,7 @@ describe('findClipCandidates', () => {
 
   it('finds nothing when the clip is shorter than the band', () => {
     const found = findClipCandidates(edges, { length: '3-5m', maxClips: 3, keywords: [] });
-    expect(found).toEqual({ clips: [], considered: 0, topicUnheard: false });
+    expect(found).toEqual({ clips: [], duplicates: [], considered: 0, topicUnheard: false });
   });
 });
 

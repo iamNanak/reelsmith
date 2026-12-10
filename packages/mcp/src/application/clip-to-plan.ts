@@ -7,6 +7,7 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { clipInCut } from '../domain/clip-cut.js';
 import { checkTitle, clipPlan } from '../domain/clip-plan.js';
 import type { ClipRecord, CoverInfo } from '../domain/clip-record.js';
 import type { StyleInfo } from '../ports/catalog.port.js';
@@ -33,6 +34,8 @@ export interface ClipToPlanRequest {
   readonly hook: boolean;
   readonly trimFillers: boolean;
   readonly cover: boolean;
+  /** A long source's clip, already cut out (the cut job): plan against the cut's analysis. */
+  readonly cut?: { readonly analysisId: string; readonly offsetMs: number } | undefined;
 }
 
 export type ClipToPlanOutcome =
@@ -64,6 +67,8 @@ function hookTitle(
 interface Resolved {
   readonly stored: StoredAnalysis;
   readonly clip: ClipRecord;
+  /** What the plan is made on: the source itself, or the clip's cut file. */
+  readonly target: { readonly stored: StoredAnalysis; readonly clip: ClipRecord };
   readonly style: StyleInfo;
   readonly title: string | undefined;
 }
@@ -80,7 +85,36 @@ async function resolve(
   if (!style.ok) return style;
   const title = hookTitle(req, clip.value, style.value);
   if (!title.ok) return title;
-  return ok({ stored: stored.value, clip: clip.value, style: style.value, title: title.value });
+  const target = await targetOf(deps, req.cut, { stored: stored.value, clip: clip.value });
+  if (!target.ok) return target;
+  return ok({
+    stored: stored.value,
+    clip: clip.value,
+    target: target.value,
+    style: style.value,
+    title: title.value,
+  });
+}
+
+type Target = Resolved['target'];
+
+/** The cut file's analysis with the clip moved into its time, or the source as it is. */
+async function targetOf(
+  deps: ClipToPlanDeps,
+  cut: ClipToPlanRequest['cut'],
+  source: Target,
+): Promise<Result<Target, EngineError>> {
+  if (cut === undefined) return ok(source);
+  const stored = await loadFreshAnalysis(deps, cut.analysisId);
+  if (!stored.ok) return stored;
+  const { analysis } = stored.value;
+  const clip = clipInCut(source.clip, {
+    offsetMs: cut.offsetMs,
+    words: analysis.transcript.words,
+    speech: analysis.speech,
+    durationMs: analysis.media.durationMs,
+  });
+  return ok({ stored: stored.value, clip });
 }
 
 /** A clip found by find_clips → a saved, checked edit plan (plus its cover, when asked). */
@@ -90,10 +124,10 @@ export async function clipToPlan(
 ): Promise<Result<ClipToPlanOutcome, EngineError>> {
   const resolved = await resolve(deps, req);
   if (!resolved.ok) return resolved;
-  const { stored, clip, style, title } = resolved.value;
+  const { clip, style, title, target } = resolved.value;
   const plan = clipPlan({
-    clip,
-    analysis: stored.analysis,
+    clip: target.clip,
+    analysis: target.stored.analysis,
     styleId: style.id,
     canvases: req.canvases,
     ...(req.reframe === undefined ? {} : { reframe: req.reframe }),
@@ -111,15 +145,28 @@ export async function clipToPlan(
     warnings: outcome.warnings,
     hookShown: title !== undefined,
   };
+  const cover = await saveInfo(deps, { req, resolved: resolved.value, planId: outcome.planId });
+  return ok(cover === undefined ? made : { ...made, cover });
+}
+
+/** The plan's clip id and cover, kept with the analysis the plan is made on. */
+async function saveInfo(
+  deps: ClipToPlanDeps,
+  at: { req: ClipToPlanRequest; resolved: Resolved; planId: string },
+): Promise<CoverInfo | undefined> {
+  const { req, resolved, planId } = at;
+  const { stored, clip, title, target } = resolved;
+  const offsetMs = req.cut?.offsetMs ?? 0;
+  const targetMs = target.stored.analysis.media.durationMs;
   const cover: CoverInfo | undefined = req.cover
     ? {
-        keyframeMs: await coverKeyframe(deps, { stored, clip }),
+        keyframeMs: clamp((await coverKeyframe(deps, { stored, clip })) - offsetMs, targetMs),
         ...(title === undefined ? {} : { title }),
       }
     : undefined;
   const info = { clipId: clip.id, ...(cover === undefined ? {} : { cover }) };
-  await deps.clips.savePlanInfo({ analysisId: req.analysisId, planId: outcome.planId, info });
-  return ok(cover === undefined ? made : { ...made, cover });
+  await deps.clips.savePlanInfo({ analysisId: target.stored.analysis.id, planId, info });
+  return cover;
 }
 
 async function findClip(
@@ -153,6 +200,8 @@ function pickStyle(styles: readonly StyleInfo[], styleId?: string): Result<Style
     engineError('STYLE_NOT_FOUND', `There is no style "${styleId ?? ''}".`, `Styles: ${ids}.`),
   );
 }
+
+const clamp = (ms: number, durationMs: number): number => Math.min(durationMs, Math.max(0, ms));
 
 function hasSlot(style: StyleInfo, name: string): boolean {
   const schema = style.slots as { properties?: Record<string, unknown> } | undefined;

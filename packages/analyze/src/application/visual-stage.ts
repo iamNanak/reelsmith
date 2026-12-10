@@ -59,6 +59,29 @@ export async function visualStage(input: VisualInput): Promise<Result<Visuals, E
 }
 
 /**
+ * A long source gets stills only: masks and the face track are made for each clip when it is
+ * cut out (clip_to_plan), not for hours of footage no reel will show.
+ */
+export async function longVisualStage(input: VisualInput): Promise<Result<Visuals, EngineError>> {
+  const { deps, signal } = input;
+  if (signal?.aborted === true) return err(engineError('ABORTED', 'Analysis was cancelled.'));
+  input.onProgress?.({ stage: 'stills', percent: 70 });
+  const stills = await deps.stills.extract({
+    input: input.path,
+    atMs: pickStillTimes(input.media.durationMs),
+    outDir: `${input.dir}/stills`,
+    ...withSignal(signal),
+  });
+  if (!stills.ok) return stills;
+  input.onProgress?.({
+    stage: 'masks',
+    percent: 90,
+    note: 'Long source: person masks and the face track are made per clip by clip_to_plan.',
+  });
+  return ok({ stills: stills.value, person: 'unavailable', faces: undefined });
+}
+
+/**
  * The person-mask step alone (also re-run on a cache hit whose mask file was deleted).
  * A failure becomes 'unavailable' plus a warning; only a cancel stops the analysis.
  */

@@ -36,6 +36,7 @@ import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapt
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
 import { createRealProjectExporter } from './adapters/real/real-project-exporter.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
+import { createRealClipCutter } from './adapters/real/real-clip-cutter.adapter.js';
 import { createRealShotScanner } from './adapters/real/real-shot-scanner.adapter.js';
 import { createRenderSubtitleMaker } from './adapters/real/render-subtitle-maker.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
@@ -60,6 +61,7 @@ import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
 import type { ProjectExporter } from './ports/project-exporter.port.js';
 import type { ShareCopier } from './ports/share-copier.port.js';
+import type { ClipCutter } from './ports/clip-cutter.port.js';
 import type { ShotScanner } from './ports/shot-scanner.port.js';
 import type { SubtitleMaker } from './ports/subtitle-maker.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
@@ -87,6 +89,8 @@ export interface EngineAdapters {
   readonly projectExporter?: ProjectExporter;
   /** Shots and keyframes (analyze's scdet scanner); none → clips have no scenes. */
   readonly shotScanner?: ShotScanner;
+  /** Cuts a long source's clip into its own file (encode's cutSpan); none → no long sources. */
+  readonly cutter?: ClipCutter;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -142,6 +146,7 @@ export async function createRealEngine(
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
     shotScanner: createRealShotScanner(await createNodeShotScanner(), options.workDir),
+    cutter: createRealClipCutter(encode.value),
     projectExporter: projectExporter(parts),
   });
 }
