@@ -45,7 +45,10 @@ describe('render soak (real engine)', () => {
       if (index % 300 === 299) rss.push(process.memoryUsage().rss / MB);
     });
     process.stderr.write(`RSS MB at every 300 frames: ${rss.map(Math.round).join(', ')}\n`);
-    const [afterWarmUp = 0] = rss;
+    // Caches, fonts and buffers fill during the first ~600 frames (CI: +120–160 MB between
+    // frame 300 and 600, then flat), so the baseline is the frame-600 reading; a leak still
+    // shows as growth over the remaining 1,200 frames.
+    const afterWarmUp = rss[1] ?? 0;
     expect((rss.at(-1) ?? 0) - afterWarmUp).toBeLessThan(150);
   }, 600_000);
 
