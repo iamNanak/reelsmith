@@ -20,6 +20,7 @@ import {
   createFakeSlotValidator,
   createFakeStyleCatalog,
 } from './adapters/fakes/fake-engine.adapter.js';
+import { createFakeProjectExporter } from './adapters/fakes/fake-project-exporter.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
@@ -37,6 +38,7 @@ import {
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
+import { createExportProjectWorker } from './application/export-project.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
 import { JobQueue, type JobWorker } from './application/job-queue.js';
@@ -202,6 +204,7 @@ async function fakeAdapters(req: {
     brollProbe: createFakeBrollProbe(),
     shareCopier: createFakeShareCopier(),
     subtitleMaker: createFakeSubtitleMaker(),
+    projectExporter: createFakeProjectExporter(),
   };
 }
 
@@ -259,6 +262,7 @@ function assemble(req: {
     clone: createCloneWorker({ learner: a.learner, work: a.work }),
     story: createStoryWorker(a),
     install: createInstallWorker({ installer: a.installer }),
+    export: createExportProjectWorker(a),
   };
   const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };
