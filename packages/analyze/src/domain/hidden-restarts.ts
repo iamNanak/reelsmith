@@ -87,7 +87,7 @@ export interface RestartFindings {
 }
 
 /**
- * A part that opens with the same two words as an earlier part of the same piece is a restart
+ * A part that opens with the same two words as the part just before it is a restart
  * whole-file whisper merged away ("the one who doesn't fe" | "the one who doesn't feel"); the
  * earlier part, up to the restart, is the false start.
  */
@@ -156,9 +156,12 @@ interface PieceRestarts {
 
 function restartsIn({ parts, openings, input }: PieceRestarts) {
   return parts.flatMap((part, k) => {
-    const from = openings.findIndex((o, j) => j < k && o !== undefined && o === openings[k]);
+    // Only the part just before: anything between would be another line, not a false start.
+    const from = k - 1;
     const start = parts[from];
-    if (from < 0 || start === undefined) return [];
+    if (start === undefined || openings[from] === undefined || openings[from] !== openings[k]) {
+      return [];
+    }
     const window = { startMs: start.range.startMs, endMs: part.range.startMs };
     const proposal = restartCut(window, input);
     const heard = parts

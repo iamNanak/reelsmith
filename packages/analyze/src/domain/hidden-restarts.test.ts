@@ -82,6 +82,22 @@ describe('findHiddenRestarts', () => {
     expect(notes[0]?.text).toContain('"the one who" | "the one who doesnt feel it"');
   });
 
+  it('never cuts other lines said between two parts that open alike', () => {
+    const { proposals, notes } = findHiddenRestarts({
+      pieces: [
+        [
+          heard(1150, 1850, 'the one who'),
+          heard(1900, 1980, 'and then'),
+          heard(2000, 3400, 'the one who doesnt feel it'),
+        ],
+      ],
+      words,
+      durationMs: 4000,
+    });
+    expect(proposals).toEqual([]);
+    expect(notes).toEqual([]);
+  });
+
   it('only notes a restart whose edge falls inside a transcript word', () => {
     const { proposals, notes } = findHiddenRestarts({
       pieces: [[heard(1150, 1850, 'the one'), heard(1700, 3400, 'the one who doesnt feel it')]],
