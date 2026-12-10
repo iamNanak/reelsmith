@@ -1,6 +1,6 @@
 import type { EngineError, Result } from '@reelsmith/schema';
 
-/** One picture that could go on a line: the user's own file or a CC0 / public-domain one. */
+/** One picture (or clip) that could go on a line: the user's own file or a CC0 / public-domain one. */
 export interface BrollCandidate {
   /** `folder:<path inside the user's B-roll folder>` or `openverse:<uuid>`. */
   readonly id: string;
@@ -16,6 +16,8 @@ export interface BrollCandidate {
   readonly height?: number;
   /** On disk already: the user's own files, and pictures fetched before. */
   readonly path?: string;
+  /** A video clip (MP4, MOV) from the user's own folder, not a picture. */
+  readonly video?: boolean;
 }
 
 /** A picture on this computer, ready for a `photo` visual's `image`. */

@@ -82,6 +82,8 @@ export interface DisplayImage extends ItemBase {
   readonly height: number;
   /** Crop to fill the box instead of stretching the whole picture into it. */
   readonly cover?: ImageCover;
+  /** `ref` is a video: show its frame at this time, in ms from the clip's start. */
+  readonly frameMs?: number;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;

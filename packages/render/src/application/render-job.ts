@@ -15,6 +15,7 @@ import type { BrollMediaMap } from '../domain/broll-media.js';
 import { captionBoxFor } from '../domain/caption-box.js';
 import type { CaptionDesign } from '../domain/caption-paint.js';
 import type { Size } from '../domain/geometry.js';
+import type { ClipFrames } from '../ports/clip-frames.port.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
@@ -99,6 +100,8 @@ export interface RenderRequest {
   readonly transitions?: TransitionMode;
   /** Emoji pops (viz's pickEmojiPops), drawn above the captions; absent draws none. */
   readonly emojis?: readonly EmojiPopSpec[];
+  /** Video B-roll frames (`video` visuals); the caller opens and closes it. */
+  readonly clips?: ClipFrames;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -165,6 +168,10 @@ function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
   return { files, dest: scene.layout.designDest, shifts: scene.cueShifts, hook: scene.hookPlacer };
 }
 
+function withClips(visuals: NonNullable<RenderScene['visuals']>, clips: ClipFrames | undefined) {
+  return clips === undefined ? visuals : { ...visuals, clips };
+}
+
 /** The passes' inputs that come from the scene: look, camera, transitions, visuals, splits. */
 function sceneInput(
   req: RenderRequest,
@@ -184,7 +191,7 @@ function sceneInput(
     rate: req.source.frameRate,
     look: scene.look,
     camera: scene.camera,
-    ...(scene.visuals === undefined ? {} : { visuals: scene.visuals }),
+    ...(scene.visuals === undefined ? {} : { visuals: withClips(scene.visuals, req.clips) }),
     // The split candidates and the source frame size the bands are cut from.
     splits: { candidates: [...scene.splits, ...brollSplits], source: { width, height } },
   };

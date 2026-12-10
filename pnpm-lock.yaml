@@ -307,6 +307,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@reelsmith/clone':
+        specifier: workspace:*
+        version: link:../clone
       '@xmldom/xmldom':
         specifier: 0.9.12
         version: 0.9.12

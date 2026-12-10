@@ -83,6 +83,7 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
 | `timeline`        | full-screen, behind-speaker              | `title?, items[2–6]{date, label, highlight?}`                                                                                              |
 | `map-highlight`   | full-screen, behind-speaker              | `title?, places[1–5]{name, highlight?, lon?, lat?}, route?`                                                                                |
 | `photo`           | full-screen, split                       | `image` (a .jpg/.png/.webp path), `caption?`, `move?` (push-in, pull-out, pan-left, pan-right): picture B-roll, full-bleed, slow Ken Burns |
+| `video`           | full-screen, split                       | `video` (a .mp4/.mov/.m4v path), `startMs?`, `caption?`: muted video B-roll, full-bleed, played from `startMs` (image item with `frameMs`) |
 
 Each template lives in `src/templates/<id>/` and registers itself; see
 `.claude/skills/add-visual-template/SKILL.md` to add one.

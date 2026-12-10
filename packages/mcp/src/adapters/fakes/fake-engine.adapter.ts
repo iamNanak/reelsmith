@@ -146,9 +146,17 @@ const FAKE_TRACKS = [
     title: 'Warm lofi (fake)',
     moods: ['chill', 'lofi'],
     bpm: 85,
+    firstBeatMs: 240,
     sizeBytes: 2e6,
   },
-  { id: 'trailer-01', title: 'Big trailer (fake)', moods: ['cinematic'], bpm: 100, sizeBytes: 4e6 },
+  {
+    id: 'trailer-01',
+    title: 'Big trailer (fake)',
+    moods: ['cinematic'],
+    bpm: 100,
+    firstBeatMs: 0,
+    sizeBytes: 4e6,
+  },
 ];
 
 /**

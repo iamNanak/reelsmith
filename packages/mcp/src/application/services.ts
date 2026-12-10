@@ -15,6 +15,7 @@ import type { BrollLibrary } from '../ports/broll-library.port.js';
 import type { ClipStore } from '../ports/clip-store.port.js';
 import type { ClipCutter } from '../ports/clip-cutter.port.js';
 import type { ShotScanner } from '../ports/shot-scanner.port.js';
+import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
@@ -44,6 +45,8 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly installer: AssetInstaller;
   /** Pictures for B-roll (find_broll, get_broll). */
   readonly broll: BrollLibrary;
+  /** Video B-roll facts and its liveliest stretch (get_broll); none → clips play from 0. */
+  readonly clipInspector?: ClipInspector;
   /** Subtitle text from a plan; both real and fake mode provide it. */
   readonly subtitleMaker?: SubtitleMaker;
   /** Editor timelines and the graphics overlay; real mode provides it (export_project). */

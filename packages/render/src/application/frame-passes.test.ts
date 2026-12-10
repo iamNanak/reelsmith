@@ -9,6 +9,7 @@ import type { BrollTransition } from '../domain/broll-style-types.js';
 import { captionLookFor } from '../domain/caption-paint.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import { defaultTheme } from '../domain/visual-themes.js';
+import type { ClipFrameRequest } from '../ports/clip-frames.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { VisualFrameRequest } from '../ports/visual-frames.port.js';
 import type { BrollArt } from './broll-art.js';
@@ -203,6 +204,56 @@ describe('createPasses with a camera and visuals', () => {
     const { draw } = passes(false, { visuals });
     draw.draw(await firstFrame(true), 0);
     expect(draw.missingImages).toEqual(['flag:in']);
+  });
+
+  it('loads each frame of a video clip before drawing it, and draws that frame', async () => {
+    const loaded: { refs: string[]; ms: number[] }[] = [];
+    const asked: number[] = [];
+    const clips = {
+      load: (requests: readonly ClipFrameRequest[]) => {
+        loaded.push({ refs: requests.map((r) => r.ref), ms: requests.map((r) => r.frameMs) });
+        return Promise.resolve();
+      },
+      frame: (request: ClipFrameRequest) => {
+        asked.push(request.frameMs);
+        return { width: 2, height: 2, data: new Uint8Array(16) };
+      },
+      close: () => Promise.resolve(),
+    };
+    const clip = { kind: 'image' as const, ref: '/c.mp4', x: 0, y: 0, width: 1080, height: 958.4 };
+    const visuals = {
+      frames: (req: VisualFrameRequest) => ({ items: [{ ...clip, frameMs: 500 + req.atMs }] }),
+      images: { image: () => undefined },
+      clips,
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('v', 'full-screen')],
+    };
+    const { draw } = passes(false, { visuals });
+    const frame = await firstFrame(true);
+    for (const index of [0, 3]) {
+      await draw.beforeDraw?.(index);
+      draw.draw(frame, index);
+    }
+    expect(loaded).toEqual([
+      { refs: ['/c.mp4'], ms: [500] },
+      { refs: ['/c.mp4'], ms: [600] },
+    ]);
+    expect(asked).toEqual([500, 600]);
+    expect(draw.missingImages).toEqual([]);
+  });
+
+  it('reports a clip as missing when there is nothing to decode it', async () => {
+    const clip = { kind: 'image' as const, ref: '/c.mp4', x: 0, y: 0, width: 9, height: 9 };
+    const visuals = {
+      frames: () => ({ items: [{ ...clip, frameMs: 0 }] }),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('v', 'full-screen')],
+    };
+    const { draw } = passes(false, { visuals });
+    await draw.beforeDraw?.(0);
+    draw.draw(await firstFrame(true), 0);
+    expect(draw.missingImages).toEqual(['/c.mp4']);
   });
 });
 

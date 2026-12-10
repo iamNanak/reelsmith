@@ -25,6 +25,7 @@ import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adap
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
 import { createFakeClipCutter } from './adapters/fakes/fake-clip-cutter.adapter.js';
 import { createFakeShotScanner } from './adapters/fakes/fake-shot-scanner.adapter.js';
+import { createFakeClipInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
@@ -220,6 +221,7 @@ async function fakeAdapters(req: {
     projectExporter: createFakeProjectExporter(),
     shotScanner: createFakeShotScanner({ workDir: infra.work.workDir }),
     cutter: createFakeClipCutter(),
+    clipInspector: createFakeClipInspector(),
   };
 }
 

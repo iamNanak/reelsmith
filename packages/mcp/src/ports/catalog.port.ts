@@ -96,6 +96,8 @@ export interface MusicTrackInfo {
   readonly title: string;
   readonly moods: readonly string[];
   readonly bpm: number;
+  /** First beat of the track, under one beat long; with `bpm` it places every beat. */
+  readonly firstBeatMs: number;
   readonly durationMs: number;
   /** Downloaded and processed on this machine; render needs it installed. */
   readonly installed: boolean;

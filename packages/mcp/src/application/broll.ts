@@ -6,21 +6,31 @@ import {
   type EngineError,
   type Result,
   type TranscriptWord,
+  type Visual,
 } from '@reelsmith/schema';
 import { featuredSpans, fitBrollSpans, type BrollRoom } from '../domain/broll-fit.js';
 import { findBrollMoments, type BrollMoment } from '../domain/broll-moments.js';
-import { brollContext, photoVisual, shortTitle, type BrollPick } from '../domain/broll-plan.js';
+import {
+  brollContext,
+  photoVisual,
+  shortTitle,
+  videoVisual,
+  type BrollPick,
+} from '../domain/broll-plan.js';
 import type {
   BrollCandidate,
   BrollFile,
   BrollLibrary,
   BrollThumbnail,
 } from '../ports/broll-library.port.js';
+import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 
 export interface BrollDeps {
   readonly work: WorkStore;
   readonly broll: BrollLibrary;
+  /** Looks inside video B-roll; without it a clip plays from its start. */
+  readonly clipInspector?: ClipInspector;
 }
 
 interface BrollSearch {
@@ -184,52 +194,112 @@ export interface PickedBroll {
   /** The words the agent asked for, when the picture was slid off a cue or another picture. */
   readonly askedWords?: { readonly startWord: number; readonly endWord: number };
   readonly file?: BrollFile;
-  readonly visual?: ReturnType<typeof photoVisual>;
+  readonly visual?: Visual;
   readonly problem?: EngineError;
+  /** Worth telling the agent, e.g. a clip shorter than its line. */
+  readonly note?: string;
 }
 
-/** The picks slid clear of the plan's featured cues and visuals; as asked without a plan. */
+export interface GetBrollRequest {
+  readonly picks: readonly BrollPick[];
+  /** With it, pictures slide off its featured cues and visuals, and clips fit their lines. */
+  readonly planId?: string | undefined;
+  /** With it (or a planId), each clip's liveliest stretch is sized to its line's spoken length. */
+  readonly analysisId?: string | undefined;
+  readonly signal?: AbortSignal | undefined;
+}
+
+/** The picks slid clear of the plan's featured cues and visuals, and the clip's words. */
 async function fittedPicks(
   deps: BrollDeps,
-  req: { readonly picks: readonly BrollPick[]; readonly planId?: string | undefined },
-): Promise<Result<BrollPick[], EngineError>> {
-  if (req.planId === undefined) return ok([...req.picks]);
+  req: GetBrollRequest,
+): Promise<Result<{ picks: BrollPick[]; words?: readonly TranscriptWord[] }, EngineError>> {
+  if (req.planId === undefined) {
+    const stored =
+      req.analysisId === undefined ? undefined : await deps.work.loadAnalysis(req.analysisId);
+    const words = stored?.ok === true ? stored.value.analysis.transcript.words : undefined;
+    return ok({ picks: [...req.picks], ...(words === undefined ? {} : { words }) });
+  }
   const plan = await deps.work.loadPlan(req.planId);
   if (!plan.ok) return plan;
   const stored = await deps.work.loadAnalysis(plan.value.source.analysisId);
   if (!stored.ok) return stored;
-  const room = roomOf(stored.value.analysis.transcript.words, plan.value);
-  return ok(room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks));
+  const words = stored.value.analysis.transcript.words;
+  const room = roomOf(words, plan.value);
+  return ok({ picks: room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks), words });
 }
 
-/** Each picked picture on disk with its `photo` visual, fetched side by side; a failed pick says why. */
+/** A line's time on screen when the words' times are not known. */
+const DEFAULT_SPAN_MS = 4000;
+const MIN_SPAN_MS = 1000;
+
+function spanOf(words: readonly TranscriptWord[] | undefined): (pick: BrollPick) => number {
+  if (words === undefined) return () => DEFAULT_SPAN_MS;
+  return (pick) => {
+    const first = words[pick.startWord]?.range.startMs;
+    const last = words[pick.endWord]?.range.endMs;
+    if (first === undefined || last === undefined) return DEFAULT_SPAN_MS;
+    return Math.max(MIN_SPAN_MS, last - first);
+  };
+}
+
+async function clipPick(
+  deps: BrollDeps,
+  picked: { pick: BrollPick; file: BrollFile; spanMs: number },
+  signal: AbortSignal | undefined,
+): Promise<PickedBroll> {
+  const { pick, file, spanMs } = picked;
+  const looked = await deps.clipInspector?.inspect({ path: file.path, spanMs, signal });
+  if (looked !== undefined && !looked.ok) return { pick, problem: looked.error };
+  const info = looked?.value;
+  const shape = { path: file.path, ...(info === undefined ? {} : info) };
+  const visual = videoVisual(pick, shape, info?.startMs ?? 0);
+  if (info === undefined || info.durationMs >= spanMs) return { pick, file, visual };
+  const seconds = (ms: number): string => (ms / 1000).toFixed(1);
+  const note = `the clip is ${seconds(info.durationMs)} s, the line ${seconds(spanMs)} s: its last frame holds`;
+  return { pick, file, visual, note };
+}
+
+async function pickedOne(
+  deps: BrollDeps,
+  item: { pick: BrollPick; index: number; spanMs: number; signal: AbortSignal | undefined },
+): Promise<PickedBroll> {
+  const { pick, index, spanMs, signal } = item;
+  const file = await deps.broll.fetch(pick.id, { signal });
+  if (!file.ok) return { pick, problem: file.error };
+  if (file.value.candidate.video === true) {
+    return clipPick(deps, { pick, file: file.value, spanMs }, signal);
+  }
+  const { width, height } = file.value.candidate;
+  const shape = {
+    path: file.value.path,
+    ...(width === undefined ? {} : { width }),
+    ...(height === undefined ? {} : { height }),
+  };
+  return { pick, file: file.value, visual: photoVisual(pick, shape, index) };
+}
+
+/**
+ * Each picked picture or clip on disk with its `photo` or `video` visual, fetched side by
+ * side; a failed pick says why.
+ */
 export async function getBroll(
   deps: BrollDeps,
-  req: {
-    readonly picks: readonly BrollPick[];
-    readonly planId?: string | undefined;
-    readonly signal?: AbortSignal | undefined;
-  },
+  req: GetBrollRequest,
 ): Promise<Result<PickedBroll[], EngineError>> {
   const fitted = await fittedPicks(deps, req);
   if (!fitted.ok) return fitted;
+  const span = spanOf(fitted.value.words);
   return ok(
     await Promise.all(
-      fitted.value.map(async (pick, i): Promise<PickedBroll> => {
-        const asked = req.picks[i];
+      fitted.value.picks.map(async (pick, index): Promise<PickedBroll> => {
+        const asked = req.picks[index];
         const moved =
           asked !== undefined && asked.startWord !== pick.startWord
             ? { askedWords: { startWord: asked.startWord, endWord: asked.endWord } }
             : {};
-        const file = await deps.broll.fetch(pick.id, { signal: req.signal });
-        if (!file.ok) return { pick, ...moved, problem: file.error };
-        const { width, height } = file.value.candidate;
-        const shape = {
-          path: file.value.path,
-          ...(width === undefined ? {} : { width }),
-          ...(height === undefined ? {} : { height }),
-        };
-        return { pick, ...moved, file: file.value, visual: photoVisual(pick, shape, i) };
+        const got = await pickedOne(deps, { pick, index, spanMs: span(pick), signal: req.signal });
+        return { ...got, ...moved };
       }),
     ),
   );

@@ -14,6 +14,8 @@ export type {
 export type { FrameCrop } from './application/reframe-source.js';
 export type { FaceTrackReader } from './ports/face-track-reader.port.js';
 export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
+export type { ClipFrameRequest, ClipFrames, ClipImage } from './application/open-clip-frames.js';
+export type { ClipInfo, InspectClipRequest } from './application/inspect-clip.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
 export type { OverlayEncoderRequest } from './application/open-overlay-encoder.js';
 /** The reel's cut as editor timelines (FCPXML 1.10, Premiere xmeml 4): pure text. */
@@ -68,6 +70,14 @@ export {
 /** Music catalogue (CC0, fetched on demand): what is listed, what is installed, where it is. */
 export type { MusicLibrary, MusicTrackStatus } from './ports/music-library.port.js';
 export type { MusicMood, MusicTrack } from './domain/music-catalog.js';
+export {
+  musicBeatTimes,
+  planMusicBeats,
+  snapToBeat,
+  type PlacedMusic,
+  type PlanBeat,
+  type TrackBeat,
+} from './domain/music-beats.js';
 export {
   MUSIC_KIND,
   musicAssetId,

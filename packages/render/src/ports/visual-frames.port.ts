@@ -82,6 +82,8 @@ export interface DisplayImage extends Fades {
   readonly width: number;
   readonly height: number;
   readonly cover?: ImageCover;
+  /** `ref` is a video clip: draw its frame at this time (ms from the clip's start). */
+  readonly frameMs?: number;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;

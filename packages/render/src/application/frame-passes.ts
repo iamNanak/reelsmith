@@ -1,4 +1,11 @@
-import type { CanvasSize, EngineError, FrameRate, Result, TimeRange } from '@reelsmith/schema';
+import {
+  ok,
+  type CanvasSize,
+  type EngineError,
+  type FrameRate,
+  type Result,
+  type TimeRange,
+} from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
 import { captionPaintFor } from '../domain/caption-paint.js';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
@@ -8,6 +15,7 @@ import type { CaptionLook } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Rect, Size } from '../domain/geometry.js';
 import { splitAt, splitBand, type SplitWindow } from '../domain/split-band.js';
+import type { ClipFrames } from '../ports/clip-frames.port.js';
 import type { DisplayListPainter, ImageSource } from '../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
@@ -38,6 +46,8 @@ export type { PassCue } from './passes/overlay-passes.js';
 export interface PassVisuals {
   readonly frames: VisualFrameFn;
   readonly images: ImageSource;
+  /** Video B-roll frames (encode's FFmpeg decoders); absent reports clips as missing. */
+  readonly clips?: ClipFrames;
   readonly size: CanvasSize;
   readonly scheduled: readonly ScheduledVisual[];
 }
@@ -98,8 +108,8 @@ export interface FramePasses {
    */
   draw(frame: RgbaFrame, index: number): void;
   /**
-   * B-roll only: awaited before draw(frame, index), in frame order; its error stops the render.
-   * Absent without B-roll, so such a render runs exactly as before.
+   * B-roll only (the plan's list and video visuals): awaited before draw(frame, index), in frame
+   * order; its error stops the render. Absent without B-roll, so such a render runs as before.
    */
   readonly beforeDraw?: (index: number) => Promise<Result<true, EngineError>>;
   /** Frames where a mask was expected but the source frame had none. */
@@ -132,6 +142,7 @@ function visualPasses(
       painter: input.painter,
       frames: visuals.frames,
       images: visuals.images,
+      ...(visuals.clips === undefined ? {} : { clips: visuals.clips }),
       size: visuals.size,
       visuals: visuals.scheduled.filter(
         (item) => (item.visual.layout === 'behind-speaker') === behind,
@@ -225,10 +236,32 @@ function settled(input: PassInput, captionBox: Rect | undefined) {
   };
 }
 
-function beforeDrawOf(input: PassInput): Pick<FramePasses, 'beforeDraw'> {
+/** Decodes every video B-roll frame both visual passes draw at output frame `index`. */
+async function loadClips(
+  input: PassInput,
+  visuals: ReturnType<typeof visualPasses>,
+  index: number,
+): Promise<void> {
+  const clips = input.visuals?.clips;
+  if (visuals === undefined || clips === undefined) return;
+  const atMs = frameStartMs(input.rate, index);
+  const requests = [...visuals.behind.clipRequests(atMs), ...visuals.front.clipRequests(atMs)];
+  await clips.load(requests, input.rate);
+}
+
+function beforeDrawOf(
+  input: PassInput,
+  visuals: ReturnType<typeof visualPasses>,
+): Pick<FramePasses, 'beforeDraw'> {
   const prepare = input.broll?.prepare;
-  if (prepare === undefined) return {};
-  return { beforeDraw: (index) => prepare(frameStartMs(input.rate, index)) };
+  const clips = input.visuals?.clips !== undefined && visuals !== undefined;
+  if (prepare === undefined && !clips) return {};
+  return {
+    beforeDraw: async (index) => {
+      await loadClips(input, visuals, index);
+      return prepare === undefined ? ok(true) : prepare(frameStartMs(input.rate, index));
+    },
+  };
 }
 
 /** Each pop sits by the caption page on screen when it pops, else by the whole caption band. */
@@ -313,6 +346,6 @@ export function createPasses(passInput: PassInput): FramePasses {
       return visuals?.front.emptySplitFrames ?? 0;
     },
     draw: drawer(input, context, passes),
-    ...beforeDrawOf(input),
+    ...beforeDrawOf(input, visuals),
   };
 }

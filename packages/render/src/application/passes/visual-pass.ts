@@ -1,9 +1,10 @@
 import type { CanvasSize } from '@reelsmith/schema';
 import type { Rect } from '../../domain/geometry.js';
+import type { ClipFrameRequest, ClipFrames } from '../../ports/clip-frames.port.js';
 import type { DisplayListPainter, ImageSource } from '../../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
-import type { VisualFrameFn } from '../../ports/visual-frames.port.js';
+import type { DisplayList, VisualFrameFn } from '../../ports/visual-frames.port.js';
 import { visualRequest } from '../visual-request.js';
 import type { ScheduledVisual } from '../visual-setup.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
@@ -13,6 +14,8 @@ export interface VisualPassInput {
   readonly painter: DisplayListPainter;
   readonly frames: VisualFrameFn;
   readonly images: ImageSource;
+  /** Video B-roll frames; without it a clip is reported as a missing image. */
+  readonly clips?: ClipFrames;
   readonly size: CanvasSize;
   /** The visuals this pass draws (behind the speaker, or over the speaker). */
   readonly visuals: readonly ScheduledVisual[];
@@ -23,6 +26,34 @@ export interface VisualPassInput {
    * InFrontPass, which draws it over the speaker.
    */
   readonly behindSpeaker?: boolean;
+}
+
+/** The clip frames a display list draws (image items with a `frameMs`). */
+export function clipRequests(list: DisplayList): ClipFrameRequest[] {
+  return list.items.flatMap((item) =>
+    item.kind === 'image' && item.frameMs !== undefined
+      ? [
+          {
+            ref: item.ref,
+            frameMs: item.frameMs,
+            width: Math.max(1, Math.round(item.width)),
+            height: Math.max(1, Math.round(item.height)),
+          },
+        ]
+      : [],
+  );
+}
+
+/** Pictures from `images`; a list's clip refs from `clips` at the list's own frame times. */
+function imagesFor(list: DisplayList, images: ImageSource, clips?: ClipFrames): ImageSource {
+  const wanted = new Map(clipRequests(list).map((request) => [request.ref, request]));
+  if (wanted.size === 0) return images;
+  return {
+    image(ref) {
+      const request = wanted.get(ref);
+      return request === undefined ? images.image(ref) : clips?.frame(request);
+    },
+  };
 }
 
 interface Painted {
@@ -40,6 +71,8 @@ export class VisualPass implements LayerPass {
   private readonly last = new Map<string, Painted>();
   private readonly missing = new Set<string>();
   private readonly movedInFront = new Set<string>();
+  /** This frame's display lists, asked for once by `clipRequests` and again by `render`. */
+  private lists = { atMs: Number.NaN, byId: new Map<string, DisplayList>() };
   private emptySplits = 0;
   /** Regions to draw over the speaker this frame. */
   deferred: RgbaRegion[] = [];
@@ -59,6 +92,20 @@ export class VisualPass implements LayerPass {
   /** Ids of behind-speaker visuals drawn in front of the speaker (clear of the face), sorted. */
   get inFront(): string[] {
     return [...this.movedInFront].sort();
+  }
+
+  /** Every clip frame this pass draws at `atMs`, for ClipFrames.load before the frame paints. */
+  clipRequests(atMs: number): ClipFrameRequest[] {
+    return this.input.visuals.flatMap((item) => clipRequests(this.listFor(item, atMs)));
+  }
+
+  private listFor(item: ScheduledVisual, atMs: number): DisplayList {
+    if (this.lists.atMs !== atMs) this.lists = { atMs, byId: new Map() };
+    const cached = this.lists.byId.get(item.visual.id);
+    if (cached !== undefined) return cached;
+    const list = this.input.frames(visualRequest(item, atMs, this.input));
+    this.lists.byId.set(item.visual.id, list);
+    return list;
   }
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
@@ -94,7 +141,7 @@ export class VisualPass implements LayerPass {
   }
 
   private paint(item: ScheduledVisual, atMs: number): Painted | undefined {
-    const list = this.input.frames(visualRequest(item, atMs, this.input));
+    const list = this.listFor(item, atMs);
     if (list.items.length === 0) return undefined;
     const key = JSON.stringify(list.items);
     const previous = this.last.get(item.visual.id);
@@ -102,7 +149,7 @@ export class VisualPass implements LayerPass {
     const painted = this.input.painter.paintDisplayList({
       list,
       theme: item.theme,
-      images: this.input.images,
+      images: imagesFor(list, this.input.images, this.input.clips),
     });
     painted.missingImages.forEach((ref) => this.missing.add(ref));
     const result = { key, region: painted.region, inFront: list.inFront === true };
