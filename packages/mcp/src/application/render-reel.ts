@@ -7,6 +7,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { Job } from '../domain/job.js';
+import { activeLook, checkLook, renderKey, type RenderLook } from '../domain/render-look.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { FileInspector, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
@@ -39,10 +40,16 @@ function requiredFreeBytes(clipBytes: number, canvases: number): number {
  */
 export async function submitRender(
   deps: RenderDeps,
-  req: { planId: string; force?: boolean | undefined },
+  req: { planId: string; force?: boolean | undefined; look?: RenderLook | undefined },
 ): Promise<Result<Job, EngineError>> {
   const force = req.force === true;
-  const existing = force ? undefined : await deps.queue.findReusable(req.planId);
+  const checked = checkLook(req.look ?? {});
+  if (!checked.ok) {
+    return checked;
+  }
+  const look = activeLook(checked.value);
+  const key = renderKey(req.planId, look);
+  const existing = force ? undefined : await deps.queue.findReusable(key);
   if (existing !== undefined) {
     return ok(existing);
   }
@@ -57,8 +64,8 @@ export async function submitRender(
   return ok(
     await deps.queue.submit({
       kind: 'render',
-      key: req.planId,
-      input: { planId: req.planId },
+      key,
+      input: { planId: req.planId, ...(Object.keys(look).length === 0 ? {} : { look }) },
       force,
     }),
   );

@@ -1,3 +1,4 @@
+import type { RenderLook } from './render-look.js';
 import {
   err,
   ok,
@@ -17,6 +18,8 @@ export interface JobInput {
   readonly language?: string;
   /** render: the stored plan to render. */
   readonly planId?: string;
+  /** render: emoji pops, transitions and auto colour on top of the plan; absent adds none. */
+  readonly look?: RenderLook;
   /** clone: the resolved, real reel paths, the profile name and id. */
   readonly files?: readonly string[];
   readonly name?: string;

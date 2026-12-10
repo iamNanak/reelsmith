@@ -8,6 +8,7 @@ import type { EngineError } from '@reelsmith/schema';
 import type { Services } from '../../application/services.js';
 import { isTerminal, type Job } from '../../domain/job.js';
 import { shouldSendProgress } from '../../domain/naming.js';
+import { lookLine } from '../../domain/render-look.js';
 import { resultFields, resultLines } from './job-result-text.js';
 
 export type ToolExtra = RequestHandlerExtra<ServerRequest, ServerNotification>;
@@ -108,6 +109,8 @@ export function describeJob(services: Services, job: Job): CallToolResult {
 
 function jobLines(services: Services, job: Job, ahead: number | undefined): string[] {
   const lines = [`jobId: ${job.id} (${job.kind})`, `state: ${stateText(job, ahead)}`];
+  const look = lookLine(job.input.look);
+  if (look !== undefined) lines.push(look);
   if (job.result !== undefined) {
     lines.push(...resultLines(job.result, job.kind));
   }

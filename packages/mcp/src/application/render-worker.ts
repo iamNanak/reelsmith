@@ -9,6 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { JobResult, ReelOutput } from '../domain/job.js';
+import type { RenderLook } from '../domain/render-look.js';
 import { plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
@@ -46,7 +47,8 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
       if (paths.length !== plan.canvases.length) {
         return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
       }
-      const run = { plan, analysis: stored.analysis, paths, signal, onProgress };
+      const look = job.input.look === undefined ? {} : { look: job.input.look };
+      const run = { plan, analysis: stored.analysis, paths, signal, onProgress, ...look };
       return renderCanvases(deps, run);
     },
     cleanup: async (job) => {
@@ -70,6 +72,7 @@ async function outputPaths(work: WorkStore, plan: EditPlan): Promise<string[]> {
 
 interface CanvasRun {
   readonly plan: EditPlan;
+  readonly look?: RenderLook;
   readonly analysis: Analysis;
   readonly paths: readonly string[];
   readonly signal: AbortSignal;
@@ -126,6 +129,7 @@ async function renderCanvas(
     analysis: run.analysis,
     outPath: run.paths[at.index] ?? '',
     canvas: at.canvas,
+    ...(run.look === undefined ? {} : { look: run.look }),
     onProgress: (p) => {
       progress({ ...p, percent: (p.percent * renderShare) / 100 });
     },
