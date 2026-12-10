@@ -133,7 +133,8 @@ function fit(
   const width = req.parts.scroll.clientWidth;
   if (width === 0) {
     requestAnimationFrame(() => {
-      req.retry(req.state);
+      // The newest state: one set while the pane had no width must not be drawn over.
+      req.retry(view.last ?? req.state);
     });
     return;
   }
