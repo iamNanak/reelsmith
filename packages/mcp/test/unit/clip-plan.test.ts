@@ -50,6 +50,8 @@ const clip: ClipRecord = {
     hook: grade,
     flow: grade,
     value: grade,
+    energy: grade,
+    visual: grade,
     trend: { points: undefined, grade: '—', reason: 'r' },
   },
   rank: 80,

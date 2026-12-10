@@ -93,23 +93,64 @@ describe('value', () => {
   });
 });
 
+describe('flow density', () => {
+  it('sinks a near-silent span, like a whisper loop leftover of 17 words over 47 s', () => {
+    const words = timedWords(
+      'So, what do do for Wikipedia? | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | I am going to show you how to make a video.',
+    );
+    const loop = { words, startMs: 0, endMs: 47_000, endsComplete: true };
+    const { grades } = scoreClip(loop);
+    expect(grades.flow.points ?? 100).toBeLessThan(50);
+    expect(grades.flow.reason).toContain('only 0.4 words/s over the clip (mostly silence)');
+  });
+
+  it('leaves normal speech alone', () => {
+    const { grades } = scoreClip(facts('We test prices every week. Buyers tell us what works.'));
+    expect(grades.flow.reason).not.toContain('words/s');
+  });
+});
+
 describe('scoreClip', () => {
-  it('never scores trend and leaves it out of the total', () => {
+  it('never scores trend, and leaves unknown energy and visual out of the total', () => {
     const result = scoreClip(facts('Why do 9 of 10 stores fail?'));
     expect(result.grades.trend).toEqual({
       points: undefined,
       grade: '—',
       reason: 'not scored: no local trend signal',
     });
+    expect(result.grades.energy.grade).toBe('—');
+    expect(result.grades.visual.grade).toBe('—');
     const { hook, flow, value } = result.grades;
     const mean =
-      ((hook.points ?? 0) * 0.4 + (flow.points ?? 0) * 0.3 + (value.points ?? 0) * 0.3) / 1;
+      ((hook.points ?? 0) * 0.3 + (flow.points ?? 0) * 0.2 + (value.points ?? 0) * 0.2) / 0.7;
     expect(result.score).toBe(Math.round(mean));
+    expect(result.note).toBeUndefined();
   });
 
   it('follows the weights', () => {
     const f = facts('Why do 9 of 10 stores fail?');
-    const hookOnly = scoreClip(f, { hook: 1, flow: 0, value: 0, trend: 5 });
+    const weights = { hook: 1, flow: 0, value: 0, energy: 0, visual: 0, trend: 5 };
+    const hookOnly = scoreClip(f, weights);
     expect(hookOnly.score).toBe(hookOnly.grades.hook.points);
+  });
+
+  it('scores energy and visual when the source has loudness and shots', () => {
+    const f = facts('We test prices every week. Buyers tell us what works.');
+    const loudness = { stepMs: 50, db: Array.from({ length: 200 }, () => -20) };
+    const result = scoreClip({ ...f, loudness, shots: [{ startMs: 0, endMs: 10_000 }] });
+    expect(result.grades.energy.points).toBeDefined();
+    expect(result.grades.visual.reason).toBe('one shot, no cuts; faces unknown (no face track)');
+  });
+
+  it('lets a weak part pull the score down, and says which', () => {
+    const f = facts('It was a nice day and we liked it a lot really.');
+    const result = scoreClip(f);
+    const { hook, flow, value } = result.grades;
+    const mean =
+      ((hook.points ?? 0) * 0.3 + (flow.points ?? 0) * 0.2 + (value.points ?? 0) * 0.2) / 0.7;
+    expect(value.points ?? 100).toBeLessThan(55);
+    const pull = Math.round((55 - (value.points ?? 0)) * 0.5);
+    expect(result.score).toBe(Math.round(mean - pull));
+    expect(result.note).toBe(`weak Value (${value.grade}) pulls the score down ${String(pull)}`);
   });
 });

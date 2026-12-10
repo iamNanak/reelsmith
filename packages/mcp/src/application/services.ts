@@ -12,6 +12,7 @@ import type { Logger } from '../ports/logger.port.js';
 import type { AssetInstaller } from '../ports/asset-installer.port.js';
 import type { ClipStore } from '../ports/clip-store.port.js';
 import type { ClipCutter } from '../ports/clip-cutter.port.js';
+import type { FaceTrackReader, LoudnessScanner } from '../ports/clip-signals.port.js';
 import type { ShotScanner } from '../ports/shot-scanner.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
@@ -45,6 +46,10 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly clips: ClipStore;
   /** Shots and keyframes for find_clips; both real and fake mode provide it. */
   readonly shotScanner?: ShotScanner;
+  /** The source's loudness for find_clips' Energy grade; none → Energy is not scored. */
+  readonly loudness?: LoudnessScanner;
+  /** Face tracks for find_clips' Visual grade; none → faces are unknown. */
+  readonly faceTracks?: FaceTrackReader;
   /** Cuts a long source's clip out for clip_to_plan; both real and fake mode provide it. */
   readonly cutter?: ClipCutter;
 }

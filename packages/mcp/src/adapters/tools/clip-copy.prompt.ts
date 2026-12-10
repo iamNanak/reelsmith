@@ -15,7 +15,7 @@ const RULES = [
 
 function clipBlock(clip: ClipRecord): string {
   return [
-    `## ${clip.id} · ${spanText(clip)} · score ${String(clip.score)}/100 (Hook ${clip.grades.hook.grade}, Flow ${clip.grades.flow.grade}, Value ${clip.grades.value.grade})`,
+    `## ${clip.id} · ${spanText(clip)} · score ${String(clip.score)}/100 (Hook ${clip.grades.hook.grade}, Flow ${clip.grades.flow.grade}, Value ${clip.grades.value.grade}, Energy ${clip.grades.energy.grade}, Visual ${clip.grades.visual.grade})`,
     clip.text,
   ].join('\n');
 }

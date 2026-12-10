@@ -1,5 +1,7 @@
 import type { TranscriptWord } from '@reelsmith/schema';
 import type { TopicMatch } from './clip-topic.js';
+import type { LoudnessTrack } from './loudness.js';
+import type { VisualSignals } from './clip-signals.js';
 import { bareWord, isContentWord, isNumberWord, isProperNoun } from './word-kinds.js';
 
 /** One graded part: points 0–100 (undefined when not scored) and why, in one line. */
@@ -8,14 +10,18 @@ export interface PartResult {
   readonly reason: string;
 }
 
-/** The facts a clip is scored on: its words in order, its source span and how it ends. */
-export interface ClipFacts {
+/**
+ * The facts a clip is scored on: its words in order, its source span and how it ends, plus the
+ * source's loudness, shots and face track when known (absent: that part is UNKNOWN).
+ */
+export interface ClipFacts extends VisualSignals {
   readonly words: readonly TranscriptWord[];
   readonly startMs: number;
   readonly endMs: number;
   readonly endsComplete: boolean;
   /** Only when the request had topic words. */
   readonly topic?: TopicMatch;
+  readonly loudness?: LoudnessTrack | undefined;
 }
 
 const HOOK_MS = 3_000;
@@ -145,7 +151,23 @@ export function repeatCount(words: readonly TranscriptWord[]): number {
   return repeats;
 }
 
-/** Flow: fillers, long pauses, retake-like repeats and whether it ends on a full sentence. */
+/** Below this many spoken words per second over the whole clip, it is mostly silence. */
+export const SPARSE_WORDS_PER_SECOND = 1.6;
+const SPARSE_POINTS_PER_WPS = 50;
+
+/** Points lost for a near-silent span (a whisper loop's leftover: 17 words over 47 s). */
+function sparseness(facts: ClipFacts): { penalty: number; note: string } {
+  const spoken = facts.words.filter((word) => !word.filler).length;
+  const wps = spoken / Math.max(1, (facts.endMs - facts.startMs) / 1000);
+  if (wps >= SPARSE_WORDS_PER_SECOND) return { penalty: 0, note: '' };
+  const penalty = Math.min(60, (SPARSE_WORDS_PER_SECOND - wps) * SPARSE_POINTS_PER_WPS);
+  return { penalty, note: `only ${wps.toFixed(1)} words/s over the clip (mostly silence)` };
+}
+
+/**
+ * Flow: fillers, long pauses, retake-like repeats, whether it ends on a full sentence and
+ * whether the clip is mostly silence (words per second over the whole span).
+ */
 export function flowPart(facts: ClipFacts): PartResult {
   const { words } = facts;
   const fillers = words.filter((word) => word.filler).length;
@@ -157,8 +179,10 @@ export function flowPart(facts: ClipFacts): PartResult {
     ).length;
   const repeats = repeatCount(words);
   const fillerRate = words.length === 0 ? 0 : fillers / words.length;
+  const sparse = sparseness(facts);
   const points =
     100 -
+    sparse.penalty -
     Math.min(40, fillerRate * 400) -
     Math.min(30, 6 * pauses) -
     Math.min(30, 10 * repeats) -
@@ -168,7 +192,8 @@ export function flowPart(facts: ClipFacts): PartResult {
     `${String(pauses)} long pause${pauses === 1 ? '' : 's'}`,
     repeats === 0 ? 'no retakes' : `${String(repeats)} repeat${repeats === 1 ? '' : 's'}`,
     facts.endsComplete ? 'ends on a full sentence' : 'ends without a full stop',
-  ];
+    sparse.note,
+  ].filter((part) => part !== '');
   return { points: clamp(points), reason: parts.join(', ') };
 }
 

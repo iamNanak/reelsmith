@@ -1,11 +1,16 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { findClipCandidates, type SkippedRepeat } from '../domain/clip-candidates.js';
+import {
+  findClipCandidates,
+  type ClipSignals,
+  type SkippedRepeat,
+} from '../domain/clip-candidates.js';
 import type { ClipLength } from '../domain/clip-lengths.js';
 import { mergeClips, recordOf, shotsIn, type ClipRecord } from '../domain/clip-record.js';
 import { topicKeywords } from '../domain/clip-topic.js';
 import type { Job } from '../domain/job.js';
 import type { ViralityWeights } from '../domain/virality.js';
 import type { ClipStore } from '../ports/clip-store.port.js';
+import type { FaceTrackReader, LoudnessScanner } from '../ports/clip-signals.port.js';
 import type { SceneShot, ShotScanner } from '../ports/shot-scanner.port.js';
 import type { FileInspector, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
@@ -18,6 +23,10 @@ export interface FindClipsDeps {
   readonly queue: JobQueue;
   /** Without one, clips are found from the words alone and have no scenes. */
   readonly shotScanner?: ShotScanner;
+  /** Without one, Energy is not scored. */
+  readonly loudness?: LoudnessScanner;
+  /** Without one, faces are unknown to the Visual grade. */
+  readonly faceTracks?: FaceTrackReader;
 }
 
 export interface FindClipsRequest {
@@ -61,7 +70,10 @@ export async function submitShots(deps: FindClipsDeps, stored: StoredAnalysis): 
   });
 }
 
-export function createShotsWorker(deps: Pick<FindClipsDeps, 'work' | 'shotScanner'>): JobWorker {
+/** The shots job also measures loudness (one more ffmpeg pass), so find_clips reads it cached. */
+export function createShotsWorker(
+  deps: Pick<FindClipsDeps, 'work' | 'shotScanner' | 'loudness'>,
+): JobWorker {
   return {
     prepare: () => Promise.resolve(ok([])),
     run: async (job, { signal, onProgress }) => {
@@ -80,16 +92,65 @@ export function createShotsWorker(deps: Pick<FindClipsDeps, 'work' | 'shotScanne
         onProgress,
         signal,
       });
-      return shots.ok ? ok({ analysisId, shotCount: shots.value.length }) : shots;
+      if (!shots.ok) return shots;
+      const { durationMs } = stored.value.analysis.media;
+      await deps.loudness?.scan({ clipPath, analysisId, durationMs, signal });
+      return ok({ analysisId, shotCount: shots.value.length });
     },
     cleanup: () => Promise.resolve(),
+  };
+}
+
+/** What scores Energy and Visual, and one line for each signal that is missing. */
+export async function clipSignals(
+  deps: Pick<FindClipsDeps, 'loudness' | 'faceTracks'>,
+  at: { stored: StoredAnalysis; shots: readonly SceneShot[] },
+): Promise<{ signals: ClipSignals; notes: string[] }> {
+  const { analysis } = at.stored;
+  const { media } = analysis;
+  const scanned = await deps.loudness?.scan({
+    clipPath: media.path,
+    analysisId: analysis.id,
+    durationMs: media.durationMs,
+  });
+  const faces = await deps.faceTracks?.read(analysis);
+  const signals: ClipSignals = {
+    ...(scanned?.ok === true ? { loudness: scanned.value } : {}),
+    ...(at.shots.length === 0 ? {} : { shots: at.shots }),
+    ...(faces === undefined ? {} : { faces }),
+  };
+  return { signals, notes: signalNotes(scanned, faces) };
+}
+
+function signalNotes(scanned: Result<unknown, EngineError> | undefined, faces: unknown): string[] {
+  return [
+    scanned === undefined ? 'energy: not scored here (no loudness scanner).' : '',
+    scanned?.ok === false ? `energy: not scored (${scanned.error.message})` : '',
+    faces === undefined ? 'visual: faces unknown (this analysis has no face track).' : '',
+  ].filter((note) => note !== '');
+}
+
+function candidateRequest(req: FindClipsRequest, keywords: string[], signals: ClipSignals) {
+  return {
+    length: req.length,
+    maxClips: req.maxClips,
+    keywords,
+    signals,
+    ...(req.weights === undefined ? {} : { weights: req.weights }),
+    ...(req.allowOverlap === undefined ? {} : { allowOverlap: req.allowOverlap }),
   };
 }
 
 /** Finds, scores and saves the clips (keeping the agent's notes on clips found before). */
 export async function findClips(
   deps: Pick<FindClipsDeps, 'clips'>,
-  at: { stored: StoredAnalysis; shots: readonly SceneShot[]; req: FindClipsRequest },
+  at: {
+    stored: StoredAnalysis;
+    shots: readonly SceneShot[];
+    req: FindClipsRequest;
+    /** From clipSignals; empty scores Energy and Visual as UNKNOWN. */
+    signals: ClipSignals;
+  },
 ): Promise<FoundClips> {
   const { analysis } = at.stored;
   const { req } = at;
@@ -100,13 +161,7 @@ export async function findClips(
       speech: analysis.speech,
       durationMs: analysis.media.durationMs,
     },
-    {
-      length: req.length,
-      maxClips: req.maxClips,
-      keywords,
-      ...(req.weights === undefined ? {} : { weights: req.weights }),
-      ...(req.allowOverlap === undefined ? {} : { allowOverlap: req.allowOverlap }),
-    },
+    candidateRequest(req, keywords, at.signals),
   );
   const records = found.clips.map((clip) =>
     recordOf(clip, { length: req.length, prompt: req.prompt, shots: shotsIn(at.shots, clip) }),

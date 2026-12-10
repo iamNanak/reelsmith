@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import {
+  clipSignals,
   findClips,
   loadFreshAnalysis,
   submitShots,
@@ -9,14 +10,14 @@ import {
 } from '../../application/find-clips.js';
 import type { Services } from '../../application/services.js';
 import { CLIP_LENGTHS } from '../../domain/clip-lengths.js';
-import { DEFAULT_WEIGHTS } from '../../domain/virality.js';
+import { DEFAULT_WEIGHTS, type ViralityWeights } from '../../domain/virality.js';
 import type { SceneShot } from '../../ports/shot-scanner.port.js';
 import type { StoredAnalysis } from '../../ports/work-store.port.js';
 import { clipLines, foundHeader } from './clip-lines.js';
 import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from './tool-kit.js';
 import { engineError } from '@reelsmith/schema';
 
-const DESCRIPTION = `Find the best short clips in an analysed long video, like OpusClip: spans of whole sentences (never mid-word) in the chosen length band, ranked by a virality score out of 100 with graded parts, each with a one-line reason: Hook (first 3 s), Flow (fillers, pauses, retakes, full-sentence ending), Value (numbers, names, how-to, prompt topic) and Trend (always "—": no honest local signal). Clips do not overlap unless allowOverlap.
+const DESCRIPTION = `Find the best short clips in an analysed long video, like OpusClip: spans of whole sentences (never mid-word) in the chosen length band, ranked by a virality score out of 100 with graded parts, each with a one-line reason: Hook (first 3 s), Flow (fillers, pauses, retakes, full-sentence ending, near-silent spans), Value (numbers, names, how-to, prompt topic), Energy (delivery from the audio: emphasis, a lifted or quiet opening, pace changes, laugh/applause-like bursts), Visual (cuts per minute, face on screen, its size and movement) and Trend (always "—": no honest local signal). A part with no data shows "—" and does not count; a weak part pulls the score down. Clips do not overlap unless allowOverlap.
 prompt (optional): what the user asked for ("clips about pricing"); its topic words boost and filter clips. Also finds the clip's shots (hard cuts) and keyframes, saved with the analysis.
 Call after analyze. Then: clip_frames to see a clip's keyframes and describe the scenes, the clip_copy prompt for titles, update_clips to save titles, scene notes or your own order, and clip_to_plan to turn a clip into an edit plan for render.
 The first call scans the shots: it waits up to about 40 s, otherwise returns a jobId to poll with job_status, then call find_clips again (instant). Calling again with another prompt or length is instant and keeps your notes.`;
@@ -26,8 +27,12 @@ const WeightsSchema = z
     hook: z.number().min(0).max(1),
     flow: z.number().min(0).max(1),
     value: z.number().min(0).max(1),
+    energy: z.number().min(0).max(1).optional(),
+    visual: z.number().min(0).max(1).optional(),
   })
-  .describe('How much each part counts (default hook 0.4, flow 0.3, value 0.3)');
+  .describe(
+    'How much each part counts (default hook 0.3, flow 0.2, value 0.2, energy 0.2, visual 0.1)',
+  );
 
 interface FindArgs {
   analysisId: string;
@@ -69,6 +74,17 @@ export function registerFindClipsTool(server: McpServer, services: Services): vo
   );
 }
 
+function weightsOf(given: z.infer<typeof WeightsSchema>): ViralityWeights {
+  return {
+    hook: given.hook,
+    flow: given.flow,
+    value: given.value,
+    energy: given.energy ?? DEFAULT_WEIGHTS.energy,
+    visual: given.visual ?? DEFAULT_WEIGHTS.visual,
+    trend: DEFAULT_WEIGHTS.trend,
+  };
+}
+
 function requestOf(args: FindArgs): FindClipsRequest {
   return {
     analysisId: args.analysisId,
@@ -76,9 +92,7 @@ function requestOf(args: FindArgs): FindClipsRequest {
     length: args.length,
     maxClips: args.maxClips,
     allowOverlap: args.allowOverlap,
-    ...(args.weights === undefined
-      ? {}
-      : { weights: { ...args.weights, trend: DEFAULT_WEIGHTS.trend } }),
+    ...(args.weights === undefined ? {} : { weights: weightsOf(args.weights) }),
   };
 }
 
@@ -89,24 +103,19 @@ async function findClipsTool(
 ): Promise<CallToolResult> {
   const stored = await loadFreshAnalysis(services, args.analysisId);
   if (!stored.ok) return errorResult(stored.error);
-  if (stored.value.analysis.transcript.words.length === 0) {
-    return errorResult(
-      engineError(
-        'NO_SPEECH',
-        'The clip has no transcribed speech to cut clips from.',
-        'find_clips needs a spoken clip; use story for a script.',
-      ),
-    );
-  }
+  if (stored.value.analysis.transcript.words.length === 0) return noSpeech();
   const shots = await shotsFor(services, stored.value, extra);
   if (!shots.ok) return shots.reply;
   const req = requestOf(args);
-  const found = await findClips(services, { stored: stored.value, shots: shots.shots, req });
+  const at = { stored: stored.value, shots: shots.shots };
+  const { signals, notes } = await clipSignals(services, at);
+  const found = await findClips(services, { ...at, req, signals });
   const lines = [
     `analysisId: ${args.analysisId}`,
     ...foundHeader(found, args),
     ...found.clips.flatMap((clip, i) => clipLines(clip, i + 1)),
     ...shots.notes,
+    ...notes,
     found.clips.length === 0
       ? `next: no span of whole sentences fits ${args.length}; try length "auto" or another band.`
       : "next: call clip_frames { analysisId, clipId } to see and describe each clip's scenes, use the clip_copy prompt for titles, save them with update_clips, then clip_to_plan { analysisId, clipId } → render.",
@@ -120,6 +129,16 @@ async function findClipsTool(
     shotCount: found.shots.length,
     clips: found.clips,
   });
+}
+
+function noSpeech(): CallToolResult {
+  return errorResult(
+    engineError(
+      'NO_SPEECH',
+      'The clip has no transcribed speech to cut clips from.',
+      'find_clips needs a spoken clip; use story for a script.',
+    ),
+  );
 }
 
 type ShotsOutcome =

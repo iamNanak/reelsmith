@@ -21,6 +21,8 @@ export interface ClipRecord extends ClipNotes {
   readonly startMs: number;
   readonly endMs: number;
   readonly score: number;
+  /** Why the score sits below the parts' mean (a weak part pulled it down). */
+  readonly scoreNote?: string;
   readonly grades: Readonly<Record<GradePart, PartGrade>>;
   readonly rank: number;
   readonly text: string;
@@ -61,6 +63,7 @@ export function recordOf(
     startMs: clip.startMs,
     endMs: clip.endMs,
     score: clip.virality.score,
+    ...(clip.virality.note === undefined ? {} : { scoreNote: clip.virality.note }),
     grades: clip.virality.grades,
     rank: clip.rank,
     text: clip.text,

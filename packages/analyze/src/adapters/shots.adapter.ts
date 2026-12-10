@@ -40,7 +40,7 @@ export function createFfmpegShotDetector(deps: {
   };
 }
 
-async function readJson(path: string): Promise<unknown> {
+export async function readJson(path: string): Promise<unknown> {
   try {
     return JSON.parse(await readFile(path, 'utf8')) as unknown;
   } catch {

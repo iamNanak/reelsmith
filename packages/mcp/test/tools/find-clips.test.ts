@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ok } from '@reelsmith/schema';
+import { engineError, err, ok } from '@reelsmith/schema';
 import { createFakeShotScanner } from '../../src/adapters/fakes/fake-shot-scanner.adapter.js';
+import type { LoudnessScanner } from '../../src/ports/clip-signals.port.js';
 import type { ShotScanner } from '../../src/ports/shot-scanner.port.js';
 import { longTalkAnalyzer } from '../clip-analysis.js';
 import { startHarness, untilDone, type Harness, type HarnessOptions } from '../harness.js';
@@ -53,6 +54,9 @@ describe('find_clips', () => {
     expect(found.text).toMatch(/next: call clip_frames/u);
     expect(found.structured['shotCount']).toBeGreaterThan(1);
     expect(clips[0]?.shots.length).toBeGreaterThan(0);
+    expect(found.text).toMatch(/Energy [A-F][+-]?: voice /u);
+    expect(found.text).toMatch(/Visual [A-F][+-]?: .*faces unknown/u);
+    expect(found.text).toContain('visual: faces unknown (this analysis has no face track).');
     const sorted = [...clips].sort((a, b) => a.startMs - b.startMs);
     sorted.slice(1).forEach((clip, i) => {
       expect(clip.startMs).toBeGreaterThanOrEqual(sorted[i]?.endMs ?? 0);
@@ -96,6 +100,16 @@ describe('find_clips', () => {
     expect(done.text).toContain('next: call find_clips again');
     const again = await h.call('find_clips', { analysisId });
     expect(clipsOf(again).length).toBeGreaterThan(0);
+  });
+
+  it('leaves Energy unscored, not assumed good, when loudness cannot be measured', async () => {
+    const failing: LoudnessScanner = {
+      scan: () => Promise.resolve(err(engineError('INPUT_CORRUPT', 'no audio stream'))),
+    };
+    const analysisId = await analysed({ overrides: { loudness: failing } });
+    const found = await h.call('find_clips', { analysisId });
+    expect(found.text).toContain('Energy —: not scored: no audio loudness for this source');
+    expect(found.text).toContain('energy: not scored (no audio stream)');
   });
 
   it('still finds clips from the words when the shot scan fails', async () => {
