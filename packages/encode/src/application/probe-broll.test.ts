@@ -33,6 +33,7 @@ function setup(options: {
   probeOk?: boolean;
   facts?: ProbeFacts;
   sipsFails?: boolean;
+  listing?: { name: string; sizeBytes: number; mtimeMs: number }[] | 'fails' | 'throws';
 }) {
   const sips: Command[] = [];
   const probed: string[] = [];
@@ -65,6 +66,12 @@ function setup(options: {
     remove: (path) => {
       removed.push(path);
       return Promise.resolve();
+    },
+    list: () => {
+      if (options.listing === 'throws') throw new Error('boom');
+      if (options.listing === 'fails')
+        return Promise.resolve(err(engineError('INPUT_UNREADABLE', 'no')));
+      return Promise.resolve(ok(options.listing ?? []));
     },
     makeDir: (path) => {
       made.push(path);
@@ -137,6 +144,39 @@ describe('probeBroll', () => {
     expect(probed[0]).toMatch(/broll-cache\/[0-9a-f]{16}\.png$/);
     expect(result.ok).toBe(true);
   });
+
+  const old = (i: number) => ({ name: `o${String(i)}.png`, sizeBytes: 1, mtimeMs: i });
+  const crowded = Array.from({ length: 201 }, (_, i) => old(i));
+
+  it('prunes the oldest cache file after a conversion, never the new one', async () => {
+    const { deps, removed } = setup({ head: heicHead, os: 'darwin', listing: crowded });
+    const result = await probeBroll(deps, req);
+    expect(result.ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(removed.filter((p) => !p.endsWith('.part'))).toEqual(['/work/broll-cache/o0.png']);
+  });
+
+  it('prunes after a cache hit too', async () => {
+    const { deps, removed } = setup({
+      head: heicHead,
+      os: 'darwin',
+      cached: true,
+      listing: crowded,
+    });
+    await probeBroll(deps, req);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(removed).toEqual(['/work/broll-cache/o0.png']);
+  });
+
+  it.each(['fails', 'throws'] as const)(
+    'a cache listing that %s never fails the probe',
+    async (listing) => {
+      const { deps } = setup({ head: heicHead, os: 'darwin', cached: true, listing });
+      const result = await probeBroll(deps, req);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(result.ok).toBe(true);
+    },
+  );
 
   it('probes a non-HEIF file directly', async () => {
     const { deps, sips, probed } = setup({ head: jpegHead, os: 'win32' });
