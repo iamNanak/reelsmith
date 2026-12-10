@@ -57,28 +57,61 @@ export function movableCaptionIssues(plan: EditPlan, analysis: Analysis): PlanIs
   ];
 }
 
-/**
- * Visual data that points at an image (before-after's `image`). Render draws images only from
- * its image source, which has none yet, so the image would be left out: say so now.
- */
-export function visualImageIssues(plan: EditPlan): PlanIssue[] {
+/** Every image a plan's visuals point at (photo's and before-after's `image`), with its path. */
+export function visualImages(plan: EditPlan): ImageRef[] {
   return (plan.visuals ?? []).flatMap((visual, i) =>
-    imagePaths(visual.data, `visuals[${String(i)}].data`).map((path) => ({
-      severity: 'warning' as const,
-      code: 'VISUAL_IMAGE_NOT_YET',
-      path,
-      message: 'Images inside visuals are not drawn yet; this part of the visual will be empty.',
-      hint: 'Use a value and label instead of an image.',
-    })),
+    imagePaths(visual.data, `visuals[${String(i)}].data`),
   );
 }
 
-function imagePaths(value: unknown, path: string): string[] {
+const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/u;
+
+/**
+ * Render draws an image from its absolute path on this computer, or leaves it out. An image
+ * that is not an absolute path, or that `missing` lists, is an error now rather than an empty
+ * box in the reel.
+ */
+export function visualImageIssues(plan: EditPlan, missing: ReadonlySet<string>): PlanIssue[] {
+  return visualImages(plan).flatMap(({ path, file }): PlanIssue[] => {
+    if (!ABSOLUTE.test(file)) {
+      return [
+        {
+          severity: 'error',
+          code: 'VISUAL_IMAGE_PATH',
+          path,
+          message: `"${file}" is not an absolute path; render reads images by full path.`,
+          hint: 'Use the path get_broll returned.',
+        },
+      ];
+    }
+    if (!missing.has(file)) return [];
+    return [
+      {
+        severity: 'error',
+        code: 'VISUAL_IMAGE_MISSING',
+        path,
+        message: `No image at ${file}.`,
+        hint: 'Call get_broll again for this picture, or pick another one with find_broll.',
+      },
+    ];
+  });
+}
+
+interface ImageRef {
+  /** Where in the plan, e.g. `visuals[2].data.image`. */
+  readonly path: string;
+  /** The image file it names. */
+  readonly file: string;
+}
+
+function imagePaths(value: unknown, path: string): ImageRef[] {
   if (typeof value !== 'object' || value === null) {
     return [];
   }
   return Object.entries(value).flatMap(([key, inner]) => {
     const here = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
-    return key === 'image' && typeof inner === 'string' ? [here] : imagePaths(inner, here);
+    return key === 'image' && typeof inner === 'string'
+      ? [{ path: here, file: inner }]
+      : imagePaths(inner, here);
   });
 }

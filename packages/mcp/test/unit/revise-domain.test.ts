@@ -9,7 +9,7 @@ import {
   REVISION_OPS,
   revisionStep,
 } from '../../src/domain/revise-commands.js';
-import { visualImageIssues, visualIssues } from '../../src/domain/visual-issues.js';
+import { visualImageIssues, visualImages, visualIssues } from '../../src/domain/visual-issues.js';
 import { FAKE_HOOK_PRESET } from '../../src/adapters/fakes/fake-engine.adapter.js';
 import { examplePlan } from '../fixtures.js';
 
@@ -238,12 +238,19 @@ describe('visual checks', () => {
     expect(both).toEqual([{ ...tooLong, path: 'visuals[0].data.label' }]);
   });
 
-  it('finds image references inside visual data', () => {
-    const data = { before: { image: '/x.png' }, after: { value: 2 } };
+  it('finds image references inside visual data, and flags missing or relative ones', () => {
+    const data = { before: { image: '/x.png' }, after: { label: 'b', image: 'y.png' } };
     const plan = examplePlan({ visuals: [{ ...visual, template: 'before-after', data }] });
-    expect(visualImageIssues(plan).map((issue) => issue.path)).toEqual([
-      'visuals[0].data.before.image',
+    expect(visualImages(plan)).toEqual([
+      { path: 'visuals[0].data.before.image', file: '/x.png' },
+      { path: 'visuals[0].data.after.image', file: 'y.png' },
     ]);
+    expect(visualImageIssues(plan, new Set()).map((i) => [i.code, i.path])).toEqual([
+      ['VISUAL_IMAGE_PATH', 'visuals[0].data.after.image'],
+    ]);
+    const missing = visualImageIssues(plan, new Set(['/x.png']));
+    expect(missing[0]).toMatchObject({ code: 'VISUAL_IMAGE_MISSING', severity: 'error' });
+    expect(visualImageIssues(examplePlan({}), new Set())).toEqual([]);
   });
 });
 

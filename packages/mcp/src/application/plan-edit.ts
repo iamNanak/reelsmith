@@ -13,7 +13,12 @@ import { craftIssues } from '../domain/craft-issues.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
-import { movableCaptionIssues, visualImageIssues, visualIssues } from '../domain/visual-issues.js';
+import {
+  movableCaptionIssues,
+  visualImageIssues,
+  visualImages,
+  visualIssues,
+} from '../domain/visual-issues.js';
 import type {
   AssetCatalog,
   FrameBox,
@@ -105,20 +110,31 @@ async function loadFreshAnalysis(
   return { ok: true, analysis: stored.value };
 }
 
+/** Image files the plan's visuals name that cannot be read. */
+async function missingImages(files: FileInspector, plan: EditPlan): Promise<Set<string>> {
+  const named = [...new Set(visualImages(plan).map((image) => image.file))];
+  const checked = await Promise.all(
+    named.map(async (file) => ({ file, there: (await files.inspect(file)).ok })),
+  );
+  return new Set(checked.filter((c) => !c.there).map((c) => c.file));
+}
+
 async function engineIssues(
   deps: PlanEditDeps,
   plan: EditPlan,
   stored: StoredAnalysis,
 ): Promise<PlanIssue[]> {
-  const [styles, tracks, luts, sounds, profileIds, slotIssues, frameOf] = await Promise.all([
-    deps.styles.listStyles(),
-    deps.music.listTracks(),
-    deps.assets.listLuts(),
-    deps.assets.listSounds(),
-    deps.work.listStyleProfileIds(),
-    deps.validator.validate(plan, stored.analysis),
-    visualFrames(deps.visuals, plan),
-  ]);
+  const [styles, tracks, luts, sounds, profileIds, slotIssues, frameOf, missing] =
+    await Promise.all([
+      deps.styles.listStyles(),
+      deps.music.listTracks(),
+      deps.assets.listLuts(),
+      deps.assets.listSounds(),
+      deps.work.listStyleProfileIds(),
+      deps.validator.validate(plan, stored.analysis),
+      visualFrames(deps.visuals, plan),
+      missingImages(deps.files, plan),
+    ]);
   const capability = capabilityIssues({
     plan,
     analysis: stored.analysis,
@@ -131,7 +147,7 @@ async function engineIssues(
   });
   const visuals = [
     ...visualIssues(plan, (visual, canvas) => deps.visuals.validate(visual, frameOf(canvas))),
-    ...visualImageIssues(plan),
+    ...visualImageIssues(plan, missing),
     ...movableCaptionIssues(plan, stored.analysis),
   ];
   // Slot rules only make sense for a style that exists.

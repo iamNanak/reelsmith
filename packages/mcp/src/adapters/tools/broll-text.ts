@@ -1,0 +1,38 @@
+import type { BrollMomentResult, PickedBroll } from '../../application/broll.js';
+import type { BrollCandidate } from '../../ports/broll-library.port.js';
+
+function shape(c: BrollCandidate): string {
+  if (c.width === undefined || c.height === undefined) return '';
+  const kind = c.height > c.width ? 'tall → full-screen' : 'wide → split';
+  return `, ${String(c.width)}x${String(c.height)} ${kind}`;
+}
+
+export function candidateLine(c: BrollCandidate, letter: string): string {
+  const by = c.creator === undefined ? '' : ` by ${c.creator}`;
+  const where = c.path ?? c.sourcePage;
+  return `     ${letter}. ${c.id} "${c.title}"${by}, ${c.licence}${shape(c)}${where === undefined ? '' : `; ${where}`}`;
+}
+
+export function momentLines(m: BrollMomentResult, i: number): string[] {
+  const head = `  ${String(i + 1)}. words ${String(m.startWord)}–${String(m.endWord)} "${m.text}" search "${m.query}" (${m.reason})`;
+  if (m.problem !== undefined) return [head, `     search failed: ${m.problem}`];
+  if (m.candidates.length === 0)
+    return [head, '     no CC0 or own picture found; try other words with searches'];
+  return [head, ...m.candidates.map((c, j) => candidateLine(c, 'abcde'[j] ?? String(j)))];
+}
+
+export function pickedLines(p: PickedBroll): string[] {
+  const at = `words ${String(p.pick.startWord)}–${String(p.pick.endWord)}`;
+  if (p.file === undefined || p.visual === undefined) {
+    return [
+      `  ${p.pick.id} (${at}): ${p.problem?.code ?? 'FAILED'} ${p.problem?.message ?? ''}`.trimEnd(),
+    ];
+  }
+  const c = p.file.candidate;
+  const by = c.creator === undefined ? '' : ` by ${c.creator}`;
+  const from = c.sourcePage === undefined ? '' : `, from ${c.sourcePage}`;
+  return [
+    `  ${p.pick.id} (${at}) → ${p.file.path}`,
+    `     ${c.licence}${by}${from}; ${p.visual.layout}, ${String(p.visual.data['move'])}`,
+  ];
+}

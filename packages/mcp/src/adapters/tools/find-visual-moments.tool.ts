@@ -6,7 +6,7 @@ import type { VisualMomentInfo, VisualTemplateInfo } from '../../ports/catalog.p
 import { errorResult, textResult } from './tool-kit.js';
 
 const DESCRIPTION = `Suggest where data visuals could go in an analysed clip: numbered steps, years, "from X to Y" changes, comparisons, percentages, multiples, big numbers and places, found in the transcript by plain rules (no guessing).
-Each suggestion gives the word span (use it as the visual's anchor), the template that usually fits, the words as spoken and the numbers or places read from them. You decide which to use: add them to the plan's visuals with data filled from the words (never invent numbers), then plan_edit or revise checks them.`;
+Each suggestion gives the word span (use it as the visual's anchor), the template that usually fits, the words as spoken and the numbers or places read from them. You decide which to use: add them to the plan's visuals with data filled from the words (never invent numbers), then plan_edit or revise checks them. For real pictures (photo B-roll) call find_broll instead.`;
 
 export function registerFindVisualMomentsTool(server: McpServer, services: Services): void {
   server.registerTool(
