@@ -2,10 +2,11 @@ import { bareWord } from './word-kinds.js';
 
 /**
  * Word pairs: whisper hears the same speech a little differently each time (measured on a
- * talk heard three times: 50-68 % of pairs shared, under 50 % of three-word runs).
+ * talk heard three times: 50-68 % of pairs shared, under 50 % of three-word runs; unrelated
+ * spans of the same source: at most 6 % of pairs).
  */
 const SHINGLE = 2;
-/** Share of the shorter text's pairs also in the other above which it is a repeat (unrelated: < 7 %). */
+/** Share of the shorter text's pairs found in the other above which it is a repeat. */
 const SAME_SHARE = 0.4;
 
 /** The text's two-word runs, case and punctuation ignored. */
