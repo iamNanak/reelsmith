@@ -41,8 +41,28 @@ export {
   type StoryBackdropFacts,
 } from './domain/story-analysis.js';
 export type { FaceTracker, FaceTrackRequest } from './ports/face.port.js';
+// Shots and keyframes for the clip finder: scdet cuts, best-face keyframes, shots.json.
+export {
+  createShotScanner,
+  type ShotScanDeps,
+  type ShotScanner,
+  type ShotScanRequest,
+} from './application/scan-shots.js';
+export {
+  bestFaceKeyframe,
+  KEYFRAMES_DIR,
+  SHOTS_FILE,
+  type Keyframe,
+  type Shot,
+  type ShotsFile,
+} from './domain/shots.js';
+export type { SceneDescriber, ShotDetector, ShotStore } from './ports/shots.port.js';
 // Real adapters, for the mcp composition root.
-export { createNodeAnalyzeDeps, defaultModelDirs } from './adapters/node-deps.adapter.js';
+export {
+  createNodeAnalyzeDeps,
+  createNodeShotScanner,
+  defaultModelDirs,
+} from './adapters/node-deps.adapter.js';
 // ONNX Runtime adapters (person masks on every OS, face track), for P2-7 to wire.
 export {
   createNodeOnnxAdapters,
@@ -52,6 +72,7 @@ export {
 // Fakes, for the mcp fake container and tests.
 export { createFakeMedia, type FakeClip } from './adapters/fake-media.adapter.js';
 export { createFakeSpeech } from './adapters/fake-speech.adapter.js';
+export { createFakeShotDetector, createMemoryShotStore } from './adapters/shots.adapter.js';
 export {
   createFakeModelStore,
   createFixedClock,
