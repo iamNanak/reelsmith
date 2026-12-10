@@ -156,6 +156,15 @@ const corrupt = (): EngineError =>
 const coverArt = (stream: Json): boolean =>
   isObject(stream.disposition) && num(stream.disposition.attached_pic) === 1;
 
+/** The real video stream (not cover art) when there is one; `onlyCoverArt` when all are cover. */
+function pickVideo(streams: Json[]): { video: Json | undefined; onlyCoverArt: boolean } {
+  const videos = streams.filter((s) => s.codec_type === 'video');
+  return {
+    video: videos.find((s) => !coverArt(s)) ?? videos[0],
+    onlyCoverArt: videos.length > 0 && videos.every(coverArt),
+  };
+}
+
 export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
   let json: unknown;
   try {
@@ -166,9 +175,8 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
   if (!isObject(json) || !isObject(json.format)) return err(corrupt());
   const streams = Array.isArray(json.streams) ? json.streams.filter(isObject) : [];
   const durationMs = seconds(json.format.duration) ?? 0;
-  const video = streams.find((s) => s.codec_type === 'video');
+  const { video, onlyCoverArt } = pickVideo(streams);
   const audio = streams.find((s) => s.codec_type === 'audio');
-  const attached = streams.some((s) => s.codec_type === 'video' && coverArt(s));
   return ok(
     defined<ProbeFacts>({
       formatName: str(json.format.format_name) ?? 'unknown',
@@ -176,7 +184,7 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
       sizeBytes: num(json.format.size),
       video: video === undefined ? undefined : videoFacts(video),
       audio: audio === undefined ? undefined : audioFacts(audio, durationMs),
-      attachedPicture: attached ? true : undefined,
+      attachedPicture: onlyCoverArt ? true : undefined,
     }),
   );
 }

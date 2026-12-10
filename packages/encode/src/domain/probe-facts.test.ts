@@ -211,3 +211,32 @@ describe('attached picture and WebP packet count', () => {
     expect(needsPacketCount({ durationMs: 40 }, 'gif')).toBe(false);
   });
 });
+
+describe('cover art beside a real video stream', () => {
+  const stream = (codec: string, attached: number) => ({
+    codec_type: 'video',
+    codec_name: codec,
+    width: codec === 'h264' ? 1920 : 500,
+    height: codec === 'h264' ? 1080 : 500,
+    disposition: { attached_pic: attached },
+  });
+  const file = (streams: object[]) =>
+    parseProbeJson(
+      JSON.stringify({
+        streams,
+        format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', duration: '5' },
+      }),
+    );
+
+  it('h264 plus attached mjpeg is not audio and describes the h264', () => {
+    const result = file([stream('h264', 0), stream('mjpeg', 1)]);
+    expect(result.ok && 'attachedPicture' in result.value).toBe(false);
+    expect(result.ok && result.value.video?.codec).toBe('h264');
+  });
+
+  it('cover art listed first still leaves the h264 as the video', () => {
+    const result = file([stream('mjpeg', 1), stream('h264', 0)]);
+    expect(result.ok && result.value.video?.codec).toBe('h264');
+    expect(result.ok && 'attachedPicture' in result.value).toBe(false);
+  });
+});
