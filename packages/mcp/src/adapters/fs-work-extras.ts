@@ -13,6 +13,7 @@ import { takenReelNames, withCopyNumber } from '../domain/naming.js';
 import type { LearnedStyleResult } from '../ports/style-learner.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { readJson, writeFileAtomic } from './fs-atomic.js';
+import { createFsAnalysisExtras } from './fs-analysis-extras.js';
 
 /** Profile ids and analysis ids end up in file names, so only safe characters are accepted. */
 const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
@@ -54,12 +55,15 @@ type Extras = Pick<
   | 'listStyleProfileIds'
   | 'loadRevisions'
   | 'saveRevisions'
+  | 'loadCutNotes'
+  | 'loadFaceTrack'
 >;
 
 /**
  * The parts of the work store added in Phase 2:
  *   <home>/.work/styles/<profileId>.json        { profile, warnings, reels } from clone_style
  *   <home>/.work/<analysisId>/revisions.json    the clip's revise / undo / redo history
+ *   cut notes and the face track: see fs-analysis-extras.ts
  */
 export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }): Extras {
   const stylesDir = join(dirs.workDir, 'styles');
@@ -85,6 +89,7 @@ export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }):
         : undefined;
     },
     saveRevisions: (id, log) => writeFileAtomic(revisionsFile(id), JSON.stringify(log, null, 2)),
+    ...createFsAnalysisExtras(dirs.workDir),
   };
 }
 

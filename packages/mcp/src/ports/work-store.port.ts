@@ -1,4 +1,5 @@
-import type { Analysis, EditPlan, EngineError, Result } from '@reelsmith/schema';
+import type { CutNotes } from '@reelsmith/analyze';
+import type { Analysis, EditPlan, EngineError, FaceTrack, Result } from '@reelsmith/schema';
 import type { RevisionLog } from '../domain/revision-log.js';
 import type { LearnedStyleResult } from './style-learner.port.js';
 
@@ -51,6 +52,10 @@ export interface WorkStore {
   writeReelText(path: string, text: string): Promise<Result<void, EngineError>>;
   /** Removes a file if it exists; paths outside REELSMITH_HOME are ignored. */
   removeFile(path: string): Promise<void>;
+  /** Why analyze suggested its cuts (`.work/<analysisId>/cut-notes.json`); undefined when none. */
+  loadCutNotes(analysisId: string): Promise<CutNotes | undefined>;
+  /** The face track analyze wrote (`.work/<analysisId>/face-track.json`); undefined when none. */
+  loadFaceTrack(analysisId: string): Promise<FaceTrack | undefined>;
 }
 
 export interface FileFacts {

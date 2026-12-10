@@ -230,6 +230,7 @@ function renderWorker(a: Adapters): JobWorker {
     renderer: a.renderer,
     files: a.files,
     work: a.work,
+    visuals: a.visuals,
     ...(a.shareCopier === undefined ? {} : { shareCopier: a.shareCopier }),
   });
 }

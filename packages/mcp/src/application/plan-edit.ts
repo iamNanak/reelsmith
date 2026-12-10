@@ -1,4 +1,3 @@
-import { drawsTranslation } from '@reelsmith/render';
 import {
   checkPlanAgainstAnalysis,
   hasErrors,
@@ -26,6 +25,7 @@ import type {
 } from '../ports/catalog.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
+import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
 export interface PlanEditDeps {
   readonly work: WorkStore;
@@ -67,10 +67,17 @@ export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<Plan
   if (hasErrors(matchIssues)) {
     return failed(matchIssues);
   }
-  const issues = [...matchIssues, ...(await engineIssues(deps, plan, stored.analysis))];
-  if (hasErrors(issues)) {
-    return failed(issues);
+  const boxes = await captionBoxes(deps.visuals, { plan, canvases: bandCanvases(plan) });
+  const engine = [
+    ...matchIssues,
+    ...(await engineIssues({ deps, plan, stored: stored.analysis, boxes })),
+  ];
+  if (hasErrors(engine)) {
+    return failed(engine);
   }
+  // Budgets only once the plan is valid, so they never bury an error.
+  const analysis = stored.analysis.analysis;
+  const issues = [...engine, ...(await talkingHeadCheck(deps.work, { plan, analysis, boxes }))];
   const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
   await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
   return { ok: true, planId, warnings: sortIssues(issues) };
@@ -105,19 +112,22 @@ async function loadFreshAnalysis(
   return { ok: true, analysis: stored.value };
 }
 
-async function engineIssues(
-  deps: PlanEditDeps,
-  plan: EditPlan,
-  stored: StoredAnalysis,
-): Promise<PlanIssue[]> {
-  const [styles, tracks, luts, sounds, profileIds, slotIssues, frameOf] = await Promise.all([
+interface EngineCheck {
+  readonly deps: PlanEditDeps;
+  readonly plan: EditPlan;
+  readonly stored: StoredAnalysis;
+  readonly boxes: ReadonlyMap<Canvas, FrameBox>;
+}
+
+async function engineIssues({ deps, plan, stored, boxes }: EngineCheck): Promise<PlanIssue[]> {
+  const frameOf = visualFrames(plan, boxes);
+  const [styles, tracks, luts, sounds, profileIds, slotIssues] = await Promise.all([
     deps.styles.listStyles(),
     deps.music.listTracks(),
     deps.assets.listLuts(),
     deps.assets.listSounds(),
     deps.work.listStyleProfileIds(),
     deps.validator.validate(plan, stored.analysis),
-    visualFrames(deps.visuals, plan),
   ]);
   const capability = capabilityIssues({
     plan,
@@ -163,24 +173,23 @@ function hasFeatured(styles: readonly StyleInfo[], plan: EditPlan): boolean {
 }
 
 /**
- * The frame each canvas checks visuals on, with render's caption band (for the plan's caption
- * preset and tweaks, and its translation block when one is drawn) so visuals keep clear of the
- * captions. No band when the plan has no visuals or no captions.
+ * Canvases whose caption band is needed: every canvas when the plan has visuals (they keep
+ * clear of the captions), and 9:16 for the apps' safe zones.
  */
-async function visualFrames(
-  visuals: VisualCatalog,
+function bandCanvases(plan: EditPlan): Canvas[] {
+  return (plan.visuals ?? []).length > 0
+    ? [...plan.canvases]
+    : plan.canvases.filter((canvas) => canvas === '9:16');
+}
+
+/** The frame each canvas checks visuals on; no band when the plan has no visuals or no captions. */
+function visualFrames(
   plan: EditPlan,
-): Promise<(canvas: Canvas) => VisualFrameCheck> {
-  const boxes = new Map<Canvas, FrameBox>();
-  if ((plan.visuals ?? []).length > 0 && plan.captions.enabled) {
-    for (const canvas of plan.canvases) {
-      const choice = { ...plan.captions, bilingual: drawsTranslation(plan.captions) };
-      const box = await visuals.captionBox(plan.style.id, canvas, choice);
-      if (box !== undefined) boxes.set(canvas, box);
-    }
-  }
+  boxes: ReadonlyMap<Canvas, FrameBox>,
+): (canvas: Canvas) => VisualFrameCheck {
+  const withVisuals = (plan.visuals ?? []).length > 0;
   return (canvas) => {
-    const captionBox = boxes.get(canvas);
+    const captionBox = withVisuals ? boxes.get(canvas) : undefined;
     return captionBox === undefined ? { canvas } : { canvas, captionBox };
   };
 }

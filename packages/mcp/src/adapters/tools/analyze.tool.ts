@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { submitAnalyze } from '../../application/analyze-clip.js';
 import type { Services } from '../../application/services.js';
 import { formatIssues } from '../../domain/format-issues.js';
+import { cutNoteLines } from '../../domain/cut-note-lines.js';
 import { formatTranscript } from '../../domain/format-transcript.js';
 import { hintLines, transcriptHints } from '../../domain/hint-lines.js';
 import { stillContent } from './stills.js';
@@ -95,6 +96,7 @@ async function analysisSummary(
     ...headerLines(analysis),
     ...(req.warnings.length === 0 ? [] : [`warnings: ${formatIssues(req.warnings)}`]),
     ...cutLines(analysis),
+    ...cutNoteLines(req.page === 1 ? await services.work.loadCutNotes(analysis.id) : undefined),
     transcriptHeading(transcript),
     transcript.text,
   ];
