@@ -15,6 +15,9 @@ import type { VisualFrameFn } from '../ports/visual-frames.port.js';
 import type { CameraRig } from './camera-setup.js';
 import { splitWindows, type SplitCandidate } from './split-setup.js';
 import type { TransitionRig } from './transition-setup.js';
+import type { ScheduledEmoji } from './emoji-setup.js';
+import { EmojiPass } from './passes/emoji-pass.js';
+import type { EmojiFrameFn } from '../ports/emoji-frames.port.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
@@ -56,6 +59,14 @@ export interface PassInput {
   readonly splits?: { readonly candidates: readonly SplitCandidate[]; readonly source: Size };
   /** Cut transitions (transition-setup.ts); absent keeps every cut plain. */
   readonly transitions?: TransitionRig;
+  /** Emoji pops (emoji-setup.ts); absent draws none. */
+  readonly emojis?: PassEmojis;
+}
+
+export interface PassEmojis {
+  readonly frames: EmojiFrameFn;
+  readonly images: ImageSource;
+  readonly scheduled: readonly ScheduledEmoji[];
 }
 
 export interface FramePasses {
@@ -79,6 +90,8 @@ export interface FramePasses {
   readonly emptySplitFrames: number;
   /** Output ms the split screens are on (back cues are hidden there; front cues still draw). */
   readonly splitRanges: readonly TimeRange[];
+  /** Words whose emoji pop found no spot clear of the face, so it was not drawn. */
+  readonly emojiNoRoom: readonly number[];
 }
 
 function visualPasses(
@@ -126,8 +139,9 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
 function passList(
   input: PassInput,
   speaker: SpeakerPass,
-  visuals: ReturnType<typeof visualPasses>,
+  extras: { visuals: ReturnType<typeof visualPasses>; emojis: EmojiPass | undefined },
 ): LayerPass[] {
+  const { visuals, emojis } = extras;
   const { pages, layouts, hiddenRanges } = input.captions;
   return [
     new FootagePass(input.surface),
@@ -137,6 +151,7 @@ function passList(
     ...(visuals === undefined ? [] : [new InFrontPass(input.surface, visuals.behind)]),
     ...(visuals === undefined ? [] : [visuals.front]),
     new CuePass(input.surface, input.cues, 'front'),
+    ...(emojis === undefined ? [] : [emojis]),
     new CaptionPass({
       surface: input.surface,
       painter: input.painter,
@@ -163,6 +178,29 @@ function settled(input: PassInput, captionBox: Rect | undefined) {
   };
 }
 
+function emojiPass(input: PassInput, captionBox: Rect | undefined): EmojiPass | undefined {
+  const { emojis } = input;
+  if (emojis === undefined || emojis.scheduled.length === 0) return undefined;
+  return new EmojiPass({
+    surface: input.surface,
+    painter: input.painter,
+    frames: emojis.frames,
+    images: emojis.images,
+    size: { width: input.surface.width, height: input.surface.height },
+    emojis: emojis.scheduled,
+    ...(captionBox === undefined ? {} : { captionBox }),
+  });
+}
+
+function missingImagesOf(
+  visuals: ReturnType<typeof visualPasses>,
+  emojis: EmojiPass | undefined,
+): string[] {
+  const visual =
+    visuals === undefined ? [] : [...visuals.behind.missingImages, ...visuals.front.missingImages];
+  return [...new Set([...visual, ...(emojis?.missingImages ?? [])])].sort();
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = new SpeakerPass(passInput.surface, {
     maskReady: passInput.maskReady,
@@ -174,14 +212,17 @@ export function createPasses(passInput: PassInput): FramePasses {
   const size = { width: input.surface.width, height: input.surface.height };
   const windows = splitWindows(candidates, size, captionBox);
   const context = contextFor(input, windows);
-  const passes = passList(input, speaker, visuals);
+  const emojis = emojiPass(input, captionBox);
+  const passes = passList(input, speaker, { visuals, emojis });
   return {
+    get emojiNoRoom() {
+      return emojis?.noRoom ?? [];
+    },
     get maskMisses() {
       return speaker.maskMisses;
     },
     get missingImages() {
-      if (visuals === undefined) return [];
-      return [...new Set([...visuals.behind.missingImages, ...visuals.front.missingImages])].sort();
+      return missingImagesOf(visuals, emojis);
     },
     get visualsInFront() {
       return visuals?.behind.inFront ?? [];

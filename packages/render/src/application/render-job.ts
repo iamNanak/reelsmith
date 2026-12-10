@@ -39,6 +39,8 @@ import {
 import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
 import { setUpTransitions } from './transition-setup.js';
+import { emojiPassInput } from './emoji-images.js';
+import type { EmojiImages, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 import type { TransitionMode } from '../domain/transition-schedule.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
 
@@ -62,6 +64,8 @@ export interface RenderDeps extends SceneDeps {
   readonly createSurface: (size: Size) => Surface;
   /** Skip the speaker over its own footage; only where the surface blends that exactly. */
   readonly skipSpeakerOverOwnFootage: boolean;
+  /** Emoji pop images (the asset store's emoji pack); absent: pops are skipped with a warning. */
+  readonly emojiImages?: EmojiImages;
   readonly now: () => number;
 }
 
@@ -77,6 +81,8 @@ export interface RenderRequest {
   readonly faceTrackPath?: string;
   /** Cut transitions: absent or `none` keeps every cut plain (transition-schedule.ts). */
   readonly transitions?: TransitionMode;
+  /** Emoji pops (viz's pickEmojiPops), drawn above the captions; absent draws none. */
+  readonly emojis?: readonly EmojiPopSpec[];
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -188,7 +194,8 @@ async function draw(
     const cues = loadCues(painter, prepared, cuePlace(files, scene));
     if (!cues.ok) return cues;
     const captions = layoutCaptions(painter, prepared, scene.look);
-    const issues = [...cues.value.issues, ...captions.issues];
+    const emojis = await emojiPassInput(deps, scene.emojis);
+    const issues = [...cues.value.issues, ...captions.issues, ...emojis.issues];
     const surface = deps.createSurface(scene.layout.size);
     const passes = createPasses({
       surface,
@@ -197,6 +204,7 @@ async function draw(
       captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
       maskReady: prepared.maskReady,
       skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
+      ...(emojis.emojis === undefined ? {} : { emojis: emojis.emojis }),
       ...sceneInput(req, scene, prepared),
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
@@ -229,6 +237,10 @@ function passIssues(passes: FramePasses): PlanIssue[] {
   if (passes.visualsInFront.length > 0) {
     const message = `No room behind the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker, clear of the face.`;
     issues.push(warning('VISUAL_OVER_SPEAKER', message));
+  }
+  if (passes.emojiNoRoom.length > 0) {
+    const message = `No spot above the captions was clear of the face, so the emoji pops on words ${passes.emojiNoRoom.join(', ')} were skipped.`;
+    issues.push(warning('EMOJI_NO_ROOM', message));
   }
   const fallback = fallbackIssue(passes.visualFallbacks);
   return fallback === undefined ? issues : [...issues, fallback];
