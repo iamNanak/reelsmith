@@ -45,7 +45,9 @@ async function runAll(opts: RunOptions): Promise<number> {
   console.log(`run      ${runDir} · ${String(cases.length)} cases · mode ${opts.mode}`);
   const reports: ClipReport[] = [];
   for (const [index, c] of cases.entries()) {
-    const report = await runCase(c, ctx, { determinism: index === 0 });
+    // The first case, and every hook case: the hook draws from frame 0 on every reel.
+    const determinism = index === 0 || c.recipe.hook !== undefined;
+    const report = await runCase(c, ctx, { determinism });
     printCase(report);
     reports.push(report);
   }

@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { buildTimeline, RenderReportSchema, type RenderReport } from '@reelsmith/schema';
 import { checkCaptionDrift } from '../harness/checks/caption-drift.js';
 import { checkCaptionTiming, labelsToOutput } from '../harness/checks/caption-timing.js';
-import { skipped, verdict, type CheckResult } from '../harness/checks/check-result.js';
+import { round, skipped, verdict, type CheckResult } from '../harness/checks/check-result.js';
 import { checkCutPadding, measureCutPadding } from '../harness/checks/cut-padding.js';
+import { checkHook } from '../harness/checks/hook.js';
 import { parseAudacityLabels } from '../harness/checks/labels.js';
 import { checkFrameCounts, checkSsim } from '../harness/checks/ssim.js';
 import type { Reel } from '../../smoke/flow.js';
@@ -77,6 +78,21 @@ function analysisNote(reel: Reel, pinned: boolean): CheckResult {
   );
 }
 
+/** The render's own stage times, for the speed record (never fails the run). */
+function speed(reel: Reel): CheckResult[] {
+  const stageMs = reel.report?.stageMs ?? {};
+  const stages = Object.entries(stageMs);
+  if (stages.length === 0) return [];
+  const detail = stages.map(([stage, ms]) => `${stage} ${String(round(ms / 1000, 1))} s`);
+  return [verdict('speed', { pass: true, detail: detail.join(' · '), metrics: stageMs })];
+}
+
+function hook(reel: Reel): CheckResult[] {
+  if (reel.report === undefined) return [];
+  const rate = reel.report.frameRate;
+  return checkHook({ plan: reel.plan, report: reel.report, frameMs: (1000 * rate.den) / rate.num });
+}
+
 export async function caseChecks(input: CaseCheckInput): Promise<CheckResult[]> {
   const { reel, expectedCase } = input;
   return [
@@ -86,5 +102,7 @@ export async function caseChecks(input: CaseCheckInput): Promise<CheckResult[]> 
     captionDrift(reel, expectedCase),
     captionTiming(reel, input.labelsPath),
     cutPadding(reel),
+    ...hook(reel),
+    ...speed(reel),
   ];
 }

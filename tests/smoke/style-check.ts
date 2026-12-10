@@ -31,7 +31,7 @@ interface Preview {
 
 /** The golden recipe for this style when there is one, else the automatic recipe. */
 function recipeFor(id: string, analysis: Analysis): Recipe {
-  const golden = loadCases().find((c) => c.clipId === PREVIEW_CLIP && c.style === id);
+  const golden = loadCases().find((c) => c.id === `${PREVIEW_CLIP}.${id}`);
   return golden?.recipe ?? autoRecipe(analysis, id);
 }
 

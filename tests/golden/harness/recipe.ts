@@ -17,12 +17,8 @@ import {
   type WordAnchor,
 } from '@reelsmith/schema';
 import { z } from 'zod';
+import { hookSlot, PhraseRefSchema, RecipeHookSchema } from './recipe-hook.js';
 import { findPhrase, type PhraseRef } from './recipe-words.js';
-
-const PhraseRefSchema = z.strictObject({
-  text: z.string().min(1),
-  nth: z.number().int().positive().default(1),
-});
 
 const TranslationSchema = z.strictObject({
   lang: z.string().min(2),
@@ -32,7 +28,7 @@ const TranslationSchema = z.strictObject({
     .min(1),
 });
 
-/** `recipes/<clip>.<style>.recipe.json` */
+/** `recipes/<clip>.<style>.recipe.json`, or `<clip>.<style>.<variant>.recipe.json` */
 export const RecipeSchema = z.strictObject({
   clip: z.string().min(1),
   style: IdSchema,
@@ -49,6 +45,8 @@ export const RecipeSchema = z.strictObject({
   captionPreset: IdSchema.optional(),
   /** Becomes `plan.captions.translation` (second caption line), resolved to word indexes. */
   translation: TranslationSchema.optional(),
+  /** Becomes `plan.style.slots.hook` (decision 0013). */
+  hook: RecipeHookSchema.optional(),
 });
 
 export type Recipe = z.output<typeof RecipeSchema>;
@@ -121,9 +119,19 @@ function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]
   const featured = findAll(analysis, recipe.featured, (anchor, ref) => ({ id: ref.id, anchor }));
   const translation =
     recipe.translation === undefined ? undefined : resolveTranslation(analysis, recipe.translation);
-  const errors = [...emphasis.errors, ...featured.errors, ...(translation?.errors ?? [])];
+  const hook =
+    recipe.hook === undefined ? undefined : hookSlot(recipe.hook, analysis.transcript.words);
+  const errors = [
+    ...emphasis.errors,
+    ...featured.errors,
+    ...(translation?.errors ?? []),
+    ...(hook?.ok === false ? [hook.error] : []),
+  ];
   if (errors.length > 0) return err(errors);
-  const slots = featured.values.length === 0 ? {} : { featured: featured.values };
+  const slots = {
+    ...(featured.values.length === 0 ? {} : { featured: featured.values }),
+    ...(hook?.ok === true ? { hook: hook.value } : {}),
+  };
   return ok({
     version: 1,
     source: { kind: 'clip', path: analysis.media.path, analysisId: analysis.id },

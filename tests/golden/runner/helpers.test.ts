@@ -23,6 +23,33 @@ describe('stillTimes', () => {
     ]);
   });
 
+  it('adds the look times for a hook: 0, 400 ms, mid-hook and 200 ms after it', () => {
+    const times = stillTimes({
+      cueEvents: [
+        { slot: 'hook', id: 'hook', startMs: 0, endMs: 3000 },
+        { slot: 'featured', id: 'f-1', startMs: 4000, endMs: 5000 },
+      ],
+      captionEvents: [],
+      durationMs: 10_000,
+    });
+
+    expect(times).toEqual([
+      { name: 'hook-0', atMs: 0 },
+      { name: 'hook-400', atMs: 400 },
+      { name: 'hook-mid', atMs: 1500 },
+      { name: 'hook-after', atMs: 3200 },
+      { name: 'cue', atMs: 4500 },
+    ]);
+  });
+
+  it('skips the after-hook still when the reel ends first', () => {
+    const cueEvents = [{ slot: 'hook', id: 'hook', startMs: 0, endMs: 3000 }];
+
+    const names = stillTimes({ cueEvents, captionEvents: [], durationMs: 3100 }).map((t) => t.name);
+
+    expect(names).toEqual(['hook-0', 'hook-400', 'hook-mid']);
+  });
+
   it('leaves out the cue when there is none', () => {
     expect(stillTimes({ cueEvents: [], captionEvents: [] })).toEqual([]);
   });
@@ -80,6 +107,16 @@ describe('shortRecipe', () => {
     expect(short.trimToMs).toBeGreaterThan((store?.range.endMs ?? 0) + 1000);
     expect(short.trimToMs).toBeLessThan(analysis.media.durationMs);
     expect(resolveRecipe(short, analysis).ok).toBe(true);
+  });
+
+  it('keeps a second past the hook end when that is later', () => {
+    const hooked = RecipeSchema.parse({
+      ...recipe,
+      featured: [{ id: 'f-1', text: 'Nobody' }],
+      hook: { text: 'Hi', until: { text: 'orders' } },
+    });
+
+    expect(shortRecipe(hooked, analysis).trimToMs).toBeGreaterThan(5000 + 1000);
   });
 });
 

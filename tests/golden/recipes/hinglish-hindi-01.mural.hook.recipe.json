@@ -1,0 +1,13 @@
+{
+  "clip": "hinglish-hindi-01",
+  "style": "mural",
+  "language": "hi",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "featured": [{ "id": "f-1", "text": "विकिपीटिया" }],
+  "hook": {
+    "text": "विकिपीडिया पर पढ़ाई के 3 तरीके",
+    "preset": "box",
+    "until": { "text": "शुगा यादव" }
+  }
+}

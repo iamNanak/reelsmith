@@ -9,6 +9,9 @@ caption-timing checks gate the merge.
   of size; `pnpm golden:fetch` and `pnpm golden:sync` download them.
 - `recipes/<clip>.<style>.recipe.json` is one golden case: which cuts, emphasis and featured words
   to use, written by word text so it survives re-transcription (`harness/recipe.ts`).
+  A second case for the same clip and style is named `<clip>.<style>.<variant>.recipe.json`,
+  e.g. `talking-head-01.mural.hook` with a `hook` card (`until` is the spoken phrase whose last
+  word ends the hold).
 - `pnpm test:golden` runs the pure check tests (also in CI). The real renders below run only on a
   Mac with whisper models and the Vision helper; CI has neither.
 - Which clips to add, and how: [`CLIPS.md`](CLIPS.md). Hand-made word timings: [`LABELS.md`](LABELS.md).
@@ -34,8 +37,11 @@ pnpm golden:run --clip talking-head-01 --style billboard-fixture
   `expected/<case>/reel.mp4` (worst frame ≥ 0.97, mean ≥ 0.985; different frame counts fail),
   caption drift against the approved report (±1 frame), caption timing when
   `clips/<clip>/labels.txt` exists, cut padding 120–200 ms, and how it was analysed (a missing
-  person mask is noted as `masks-unavailable`).
-- **Determinism** (pinned runs, first case): a short plan is rendered twice and the decoded
+  person mask is noted as `masks-unavailable`), the render's stage times (`speed`, never fails) and,
+  for a hook recipe, `hook`: a `hook` cue from 0 ms, no caption under it unless the plan keeps
+  them, captions back after. Hook recipes also get stills at 0 ms, 400 ms, mid-hook and 200 ms
+  after it, and the determinism check (pinned runs).
+- **Determinism** (pinned runs, first case and hook cases): a short plan is rendered twice and the decoded
   frames are compared with `ffmpeg -f framemd5`. The MP4 bytes are not compared: two identical
   renders give different file hashes (container metadata) but the same frame hashes.
 - No approved reference shows as `skip ssim: no reference`, never as a pass.

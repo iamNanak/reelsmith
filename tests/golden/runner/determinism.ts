@@ -5,6 +5,7 @@ import type { Analysis } from '@reelsmith/schema';
 import { checkDeterminism } from '../harness/checks/frame-hashes.js';
 import { verdict, type CheckResult } from '../harness/checks/check-result.js';
 import { findPhrase } from '../harness/recipe-words.js';
+import { hookUntilMs } from '../harness/recipe-hook.js';
 import type { Recipe } from '../harness/recipe.js';
 import { planRecipe, renderPlan } from '../../smoke/flow.js';
 import type { SmokeClient } from '../../smoke/smoke-client.js';
@@ -14,13 +15,15 @@ import { frameHashes } from './measure.js';
 const TAIL_MS = 1000;
 const MIN_TRIM_MS = 3000;
 
-/** The recipe trimmed just past its last featured word, at a gap between two words. */
+/** The recipe trimmed just past its last featured word (or hook), at a gap between two words. */
 export function shortRecipe(recipe: Recipe, analysis: Analysis): Recipe {
   const { words } = analysis.transcript;
   const ends = recipe.featured.flatMap((ref) => {
     const found = findPhrase(words, ref);
     return found.ok ? [words[found.value.endWord]?.range.endMs ?? 0] : [];
   });
+  const hookEnd = hookUntilMs(recipe.hook, words);
+  if (hookEnd !== undefined) ends.push(hookEnd);
   const target = Math.max(MIN_TRIM_MS, ...ends.map((end) => end + TAIL_MS));
   const trimToMs = trimPoint(words, target) ?? analysis.media.durationMs;
   return trimToMs >= analysis.media.durationMs ? recipe : { ...recipe, trimToMs };
