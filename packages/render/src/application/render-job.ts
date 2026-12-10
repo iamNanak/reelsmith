@@ -12,7 +12,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { shownCaptionEvents } from '../domain/caption-hidden.js';
-import type { CaptionDesign, CaptionLook } from '../domain/caption-paint.js';
+import type { CaptionDesign } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
