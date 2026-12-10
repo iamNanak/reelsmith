@@ -3,6 +3,8 @@ import type { ColourWarning, HdrStrategy } from './colour-steps.js';
 import { coverFitFilters } from './cover-fit.js';
 import type { CropPath } from './crop-path.js';
 import { outputArgs, type OutputEncoders } from './encoder-args.js';
+import { fillMaskFilters } from './fill-chain.js';
+import type { Fill } from './fill-frame.js';
 import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import type { LutGrade } from './grade-chain.js';
@@ -29,6 +31,8 @@ export interface SourceFramesSpec {
   readonly holdFrames?: number;
   /** Auto-reframe path: the video AND the mask crop follow it, frame for frame. */
   readonly reframe?: CropPath;
+  /** Barred source: blur-fill; the mask takes the picture's cut and fit, 0 on the backdrop. */
+  readonly fill?: Fill;
 }
 
 export interface MaskInput {
@@ -51,7 +55,9 @@ function maskFilters(spec: SourceFramesSpec, mask: MaskInput): Filter[] {
     ...(pad ? [filter('tpad', { stop_mode: 'add', stop: mask.padFrames, color: 'white' })] : []),
     ...frameGridFilters(spec.plan, spec.rate),
     filter('scale', { w: display.width, h: display.height }),
-    ...coverFitFilters(display, spec.size, spec.reframe),
+    ...(spec.fill === undefined
+      ? coverFitFilters(display, spec.size, spec.reframe)
+      : fillMaskFilters(spec.fill, spec.size)),
     filter('format', ['gray']),
   ];
 }
@@ -78,6 +84,7 @@ export function sourceFramesCommand(spec: SourceFramesSpec): SourceFramesCommand
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
     ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
     ...(spec.reframe === undefined ? {} : { reframe: spec.reframe }),
+    ...(spec.fill === undefined ? {} : { fill: spec.fill }),
   });
   let out = chain.label;
   if (spec.mask !== undefined) {

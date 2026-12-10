@@ -43,13 +43,18 @@ export const REQUIRED_FILTERS = [
   'concat',
   'crop',
   'fps',
+  'gblur',
   'gradients',
   'loudnorm',
+  'lutyuv',
+  'overlay',
+  'pad',
   'scale',
   'select',
   'setpts',
   'setsar',
   'sidechaincompress',
+  'split',
   'vignette',
 ] as const;
 

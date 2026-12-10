@@ -24,13 +24,8 @@ import { EncodeFailure, linkedAbort } from './frame-stream.js';
 import type { FrameReading } from '../ports/process-runner.port.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
-import {
-  frameCrop,
-  frameCrops,
-  resolveReframe,
-  type FrameCrop,
-  type ReframeMode,
-} from './reframe-source.js';
+import { frameCrop, frameCrops, type FrameCrop, type ReframeMode } from './reframe-source.js';
+import { resolveFraming } from './source-framing.js';
 import { resolveMask } from './source-mask.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
@@ -120,7 +115,14 @@ async function framingFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
     throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip has no video stream.'));
   }
   const display = { width: video.displayWidth, height: video.displayHeight };
-  const framing = await resolveReframe({ ...ctx, ...req, reader: deps.faceTracks, display });
+  const framing = await resolveFraming(deps, {
+    ...ctx,
+    ...req,
+    reader: deps.faceTracks,
+    display,
+    sourcePath: req.analysis.media.path,
+    durationMs: probed.value.durationMs,
+  });
   return { video, framing };
 }
 
@@ -138,7 +140,7 @@ async function commandFor(
     ...ctx,
     ...(videoFrames === undefined ? {} : { videoFrames }),
   });
-  const reframe = framing.path;
+  const { path: reframe, fill } = framing;
   const command = sourceFramesCommand({
     sourcePath: req.analysis.media.path,
     video,
@@ -150,13 +152,14 @@ async function commandFor(
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(ctx.grade === undefined ? {} : { grade: ctx.grade }),
     ...(reframe === undefined ? {} : { reframe }),
+    ...(fill === undefined ? {} : { fill }),
   });
   const colour = command.warnings.map((code) => ({ code, message: SOURCE_WARNING_TEXT[code] }));
   const reframeWarnings = framing.warning === undefined ? [] : [framing.warning];
   return {
     args: command.args,
     warnings: [...colour, ...mask.warnings, ...reframeWarnings],
-    reframe,
+    framing,
   };
 }
 
@@ -177,7 +180,7 @@ async function* streamFrames(
   req: SourceFramesRequest,
   ctx: StreamContext & { readonly framed: () => Promise<Framing> },
 ): AsyncGenerator<RgbaFrame> {
-  const { args, warnings, reframe } = await commandFor(deps, req, ctx);
+  const { args, warnings, framing } = await commandFor(deps, req, ctx);
   for (const warning of warnings) req.onWarning?.(warning);
   const stop = linkedAbort(req.signal);
   const frameBytes = rgbaFrameBytes(ctx.size);
@@ -187,7 +190,7 @@ async function* streamFrames(
   );
   let count = 0;
   const frame = (data: Uint8Array): RgbaFrame => {
-    const crop = frameCrop(reframe, count);
+    const crop = frameCrop(framing, count);
     return crop === undefined ? { ...ctx.size, data } : { ...ctx.size, data, crop };
   };
   let last: Uint8Array | undefined;
@@ -240,6 +243,6 @@ export function openSourceFrames(
     frameRate: rate.value,
     frameCount: plan.frameCount,
     frames: () => streamFrames(deps, req, ctx),
-    crops: async () => frameCrops((await ctx.framed()).framing.path, plan.frameCount),
+    crops: async () => frameCrops((await ctx.framed()).framing, plan.frameCount),
   });
 }

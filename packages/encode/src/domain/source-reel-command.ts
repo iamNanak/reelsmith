@@ -2,6 +2,7 @@ import type { CanvasSize, FrameRate } from '@reelsmith/schema';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
 import type { CropPath } from './crop-path.js';
 import { outputArgs, type OutputEncoders } from './encoder-args.js';
+import type { Fill } from './fill-frame.js';
 import { filter, FilterGraphBuilder } from './filter-graph.js';
 import type { LutGrade } from './grade-chain.js';
 import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
@@ -25,6 +26,8 @@ export interface SourceReelCommandSpec {
   readonly holdFrames?: number;
   /** Auto-reframe path: the crop follows it instead of the centre (reframePath). */
   readonly reframe?: CropPath;
+  /** Barred source: blur-fill instead of the cover fit. */
+  readonly fill?: Fill;
 }
 
 export interface SourceReelCommand {
@@ -53,6 +56,7 @@ export function buildSourceReelCommand(spec: SourceReelCommandSpec): SourceReelC
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
     ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
     ...(spec.reframe === undefined ? {} : { reframe: spec.reframe }),
+    ...(spec.fill === undefined ? {} : { fill: spec.fill }),
   });
   const mix = reelAudioGraph(graph, spec.audio);
   const normalise = loudnormPass2(spec.loudness);

@@ -52,6 +52,10 @@ const track = {
 };
 const TRACK_PATH = '/work/a1/face-track.json';
 
+/** Bar detection's sample run: no frames, so no bars (the graph stays exactly as before). */
+const noBars = () =>
+  Promise.resolve(ok({ exitCode: 0, stdout: new Uint8Array(0), stderrTail: '' }));
+
 function fakeDeps() {
   const commands: (readonly string[])[] = [];
   const spawnFrames = (cmd: { args: readonly string[] }): FrameReading => {
@@ -63,7 +67,7 @@ function fakeDeps() {
     return { frames, done };
   };
   const deps: ReelDeps = {
-    runner: { spawnFrames } as unknown as ProcessRunner,
+    runner: { spawnFrames, run: noBars } as unknown as ProcessRunner,
     ffmpegPath: 'ffmpeg',
     ffprobePath: 'ffprobe',
     probe: { probe: () => Promise.resolve(ok(source)) },

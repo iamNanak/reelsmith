@@ -2,6 +2,7 @@ import { FaceTrackSchema, type CanvasSize, type EditPlan, type FrameRate } from 
 import type { Size } from '../domain/cover-fit.js';
 import { cropAt, type CropPath } from '../domain/crop-path.js';
 import type { FaceSample } from '../domain/face-centres.js';
+import { fillCrop, type Fill } from '../domain/fill-frame.js';
 import type { FrameSpanPlan } from '../domain/frame-spans.js';
 import { cropsFrame, reframePath } from '../domain/reframe-path.js';
 import type { SourceWarning } from '../domain/source-warnings.js';
@@ -19,6 +20,8 @@ export interface ReframeRequest {
   readonly rate: FrameRate;
   readonly display: Size;
   readonly size: CanvasSize;
+  /** Blur-fill: face boxes → fractions of the band, which is then `display`. */
+  readonly mapSamples?: (samples: readonly FaceSample[]) => FaceSample[];
 }
 
 /** The crop path to follow (undefined → the centre crop) and why it fell back, if it did. */
@@ -61,7 +64,7 @@ export async function resolveReframe(req: ReframeRequest): Promise<ReframeOutcom
   const samples = await readSamples(reader, req.faceTrackPath);
   if (typeof samples === 'string') return { warning: noFaceTrack(samples) };
   const path = reframePath({
-    samples,
+    samples: req.mapSamples === undefined ? samples : req.mapSamples(samples),
     plan: req.plan,
     rate: req.rate,
     display: req.display,
@@ -73,7 +76,7 @@ export async function resolveReframe(req: ReframeRequest): Promise<ReframeOutcom
 
 /**
  * Where output frame `index` was cut from, for render's camera (0003 frame ports): the display
- * frame scaled to `width`×`height`, cropped at (`x`, `y`). Absent without a reframe path.
+ * frame scaled to `width`×`height`, cropped at (`x`, `y`). Absent without a reframe path or fill.
  */
 export interface FrameCrop {
   readonly x: number;
@@ -82,13 +85,26 @@ export interface FrameCrop {
   readonly height: number;
 }
 
-export function frameCrop(path: CropPath | undefined, index: number): FrameCrop | undefined {
-  if (path === undefined) return undefined;
-  return { ...cropAt(path, index), ...path.scaled };
+/** How the footage is framed: a moving crop (auto-reframe), a blur-fill, or neither. */
+export interface Framing {
+  readonly path?: CropPath | undefined;
+  readonly fill?: Fill | undefined;
 }
 
-/** Every output frame's crop, index for index, as the frames carry them; undefined without a path. */
-export function frameCrops(path: CropPath | undefined, count: number): FrameCrop[] | undefined {
+/** The per-frame crop function, or undefined when the frame is the plain centre crop. */
+function cropOf(framing: Framing): ((index: number) => FrameCrop) | undefined {
+  const { fill, path } = framing;
+  if (fill !== undefined) return (index) => fillCrop(fill, index);
   if (path === undefined) return undefined;
-  return Array.from({ length: count }, (_, index) => ({ ...cropAt(path, index), ...path.scaled }));
+  return (index) => ({ ...cropAt(path, index), ...path.scaled });
+}
+
+export function frameCrop(framing: Framing, index: number): FrameCrop | undefined {
+  return cropOf(framing)?.(index);
+}
+
+/** Every output frame's crop, index for index, as the frames carry them; undefined without one. */
+export function frameCrops(framing: Framing, count: number): FrameCrop[] | undefined {
+  const crop = cropOf(framing);
+  return crop === undefined ? undefined : Array.from({ length: count }, (_, index) => crop(index));
 }

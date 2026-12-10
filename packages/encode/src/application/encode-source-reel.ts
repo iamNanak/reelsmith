@@ -21,7 +21,6 @@ import { SAMPLE_RATE } from '../domain/rational.js';
 import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { buildSourceReelCommand, progressPercent } from '../domain/source-reel-command.js';
-import type { CropPath } from '../domain/crop-path.js';
 import type { SourceWarning } from '../domain/source-warnings.js';
 import type { VerifiedOutput } from '../domain/verify-output.js';
 import { measureLoudness } from './measure-loudness.js';
@@ -33,7 +32,8 @@ import {
   type ProgressFn,
 } from './output-checks.js';
 import { prepareSounds, resolveGrade, type AudioWarning } from './reel-assets.js';
-import { resolveReframe, type ReframeMode } from './reframe-source.js';
+import type { Framing, ReframeMode } from './reframe-source.js';
+import { resolveFraming } from './source-framing.js';
 import { runTool } from './run-tool.js';
 
 export type SourceReelDeps = EncoderDeps;
@@ -82,27 +82,28 @@ interface Prepared {
   readonly audio: ReelAudioSpec;
   readonly size: CanvasSize;
   readonly grade: LutGrade | undefined;
-  readonly reframe: CropPath | undefined;
+  readonly framing: Framing;
 }
 
-/** The face-following crop path for source mode, as openSourceFrames would make it. */
-async function sourceReframe(
+/** The face-following crop path (or blur-fill) for source mode, as openSourceFrames makes it. */
+async function sourceFraming(
   deps: SourceReelDeps,
   req: SourceReelRequest,
   at: { readonly source: ProbeFacts; readonly plan: FrameSpanPlan; readonly size: CanvasSize },
-): Promise<CropPath | undefined> {
+): Promise<Framing> {
   const { video } = at.source;
-  if (video === undefined) return undefined;
-  const framing = await resolveReframe({
+  if (video === undefined) return {};
+  const framing = await resolveFraming(deps, {
     ...req,
     reader: deps.faceTracks,
     plan: at.plan,
     rate: req.frameRate,
     display: { width: video.displayWidth, height: video.displayHeight },
     size: at.size,
+    durationMs: at.source.durationMs,
   });
   if (framing.warning !== undefined) req.onWarning?.(framing.warning);
-  return framing.path;
+  return framing;
 }
 
 async function prepare(
@@ -127,7 +128,7 @@ async function prepare(
   const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: req.frameRate });
   for (const warning of warnings) req.onWarning?.(warning);
   const size = reelSize(req.canvas);
-  const reframe = await sourceReframe(deps, req, { source: probed.value, plan, size });
+  const framing = await sourceFraming(deps, req, { source: probed.value, plan, size });
   const audio: ReelAudioSpec = {
     sourcePath: req.sourcePath,
     sourceHasAudio: probed.value.audio !== undefined,
@@ -135,7 +136,7 @@ async function prepare(
     ...(req.music === undefined ? {} : { music: req.music }),
     ...(sounds.length === 0 ? {} : { sounds }),
   };
-  return ok({ source: probed.value, audio, size, grade: grade.value, reframe });
+  return ok({ source: probed.value, audio, size, grade: grade.value, framing });
 }
 
 async function encodeToPart(
@@ -156,7 +157,8 @@ async function encodeToPart(
     encoders: deps.encoders,
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(prepared.grade === undefined ? {} : { grade: prepared.grade }),
-    ...(prepared.reframe === undefined ? {} : { reframe: prepared.reframe }),
+    ...(prepared.framing.path === undefined ? {} : { reframe: prepared.framing.path }),
+    ...(prepared.framing.fill === undefined ? {} : { fill: prepared.framing.fill }),
   });
   const frames = prepared.audio.plan.frameCount;
   const onStderrLine = (line: string): void => {

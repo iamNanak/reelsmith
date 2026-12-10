@@ -55,6 +55,10 @@ interface SpawnCall {
  * A runner whose child streams `frames` frames through spawnFrames, then exits; like the real
  * one it stops at an abort and then says 'aborted'.
  */
+/** Bar detection's sample run: no frames, so no bars (the graph stays exactly as before). */
+const noBars = () =>
+  Promise.resolve(ok({ exitCode: 0, stdout: new Uint8Array(0), stderrTail: '' }));
+
 function fakeDeps(child: FakeChild | number, facts: ProbeFacts = source) {
   const spec = typeof child === 'number' ? { frames: child, facts } : child;
   const calls: SpawnCall[] = [];
@@ -83,7 +87,7 @@ function fakeDeps(child: FakeChild | number, facts: ProbeFacts = source) {
     return { frames, done: () => Promise.resolve(exited()) };
   };
   const deps: ReelDeps = {
-    runner: { spawnFrames } as unknown as ProcessRunner,
+    runner: { spawnFrames, run: noBars } as unknown as ProcessRunner,
     ffmpegPath: 'ffmpeg',
     ffprobePath: 'ffprobe',
     probe: { probe: () => Promise.resolve(ok(spec.facts ?? source)) },

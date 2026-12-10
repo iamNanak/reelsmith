@@ -7,6 +7,8 @@ import {
 } from './colour-steps.js';
 import { coverFitFilters } from './cover-fit.js';
 import type { CropPath } from './crop-path.js';
+import { buildFillChain } from './fill-chain.js';
+import type { Fill } from './fill-frame.js';
 import { filter, type Filter, type FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import {
@@ -61,13 +63,16 @@ export interface VideoChainSpec {
   readonly holdFrames?: number;
   /** Auto-reframe: the crop follows this path instead of the centre (reframePath). */
   readonly reframe?: CropPath;
+  /** Barred source: blur-fill instead of the cover fit (`reframe` is then unused). */
+  readonly fill?: Fill;
 }
 
 /**
  * Source video → reel frames:
  * 1. `fps` puts every frame on the one shared grid (VFR phones, 1000/1 or 359/12 clips);
  * 2. `select` keeps exactly the span frames by frame number, `setpts` renumbers them;
- * 3. colour to 8-bit BT.709 at source size; 4. cover-fit to the canvas; 5. the grade, if
+ * 3. colour to 8-bit BT.709 at source size; 4. cover-fit to the canvas (blur-fill for a
+ * barred source, as its own sub-graph); 5. the grade, if
  * any (in RGB); 6. pixel format.
  * ffmpeg auto-rotates before the graph, so `video.display*` is the size to fit.
  */
@@ -79,28 +84,47 @@ export function buildVideoChain(
     sourceColourOf(spec.video),
     spec.hdr === undefined ? {} : { hdr: spec.hdr },
   );
-  const display = { width: spec.video.displayWidth, height: spec.video.displayHeight };
-  const shaped = [
+  const head = [
     // The tail hold sits in the shared part, so every canvas and grade path gets it.
     ...frameGridFilters(spec.plan, spec.rate, spec.holdFrames),
     ...colour.filters,
-    ...coverFitFilters(display, spec.size, spec.reframe),
   ];
+  const parts = shapedParts(graph, { spec, head });
   const label = isVisibleGrade(spec.grade)
-    ? gradedChain(graph, { spec, shaped, grade: spec.grade })
-    : plainChain(graph, { spec, shaped });
+    ? gradedChain(graph, { ...parts, grade: spec.grade })
+    : plainChain(graph, parts);
   return { label, warnings: colour.warnings };
 }
 
 interface ChainParts {
   readonly spec: VideoChainSpec;
+  /** Where the shaped footage chain starts: the source pad, or the fill sub-graph's output. */
+  readonly input: string;
   readonly shaped: readonly Filter[];
 }
 
-function plainChain(graph: FilterGraphBuilder, { spec, shaped }: ChainParts): string {
+function shapedParts(
+  graph: FilterGraphBuilder,
+  { spec, head }: { readonly spec: VideoChainSpec; readonly head: readonly Filter[] },
+): ChainParts {
+  if (spec.fill !== undefined) {
+    const input = buildFillChain(graph, {
+      input: spec.input,
+      head,
+      fill: spec.fill,
+      canvas: spec.size,
+    });
+    return { spec, input, shaped: [] };
+  }
+  const display = { width: spec.video.displayWidth, height: spec.video.displayHeight };
+  const shaped = [...head, ...coverFitFilters(display, spec.size, spec.reframe)];
+  return { spec, input: spec.input, shaped };
+}
+
+function plainChain(graph: FilterGraphBuilder, { spec, input, shaped }: ChainParts): string {
   const label = graph.label('video');
   graph.chain({
-    inputs: [spec.input],
+    inputs: [input],
     filters: [...shaped, filter('format', [spec.pixelFormat])],
     outputs: [label],
   });
@@ -110,10 +134,10 @@ function plainChain(graph: FilterGraphBuilder, { spec, shaped }: ChainParts): st
 /** shaped → RGB → grade → output format, as separate chains joined by pad labels. */
 function gradedChain(
   graph: FilterGraphBuilder,
-  { spec, shaped, grade }: ChainParts & { readonly grade: LutGrade },
+  { spec, input, shaped, grade }: ChainParts & { readonly grade: LutGrade },
 ): string {
   const rgb = graph.label('rgb');
-  graph.chain({ inputs: [spec.input], filters: [...shaped, ...yuvToRgbFilters()], outputs: [rgb] });
+  graph.chain({ inputs: [input], filters: [...shaped, ...yuvToRgbFilters()], outputs: [rgb] });
   const graded = buildGrade(graph, rgb, grade);
   const label = graph.label('video');
   graph.chain({
