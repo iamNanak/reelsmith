@@ -52,6 +52,14 @@ describe('withExifOrientation', () => {
 });
 
 describe('BROLL_FIXTURES', () => {
+  it('pins the JPEG encoder flags so a new ffmpeg default cannot change the picture', () => {
+    const jpeg = BROLL_FIXTURES.find((fixture) => fixture.id === 'landscape-exif.jpg');
+    const args = jpeg?.args('/out') ?? [];
+    expect(args).toEqual(
+      expect.arrayContaining(['-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-q:v', '2']),
+    );
+  });
+
   it('lists the four pictures the golden case needs', () => {
     expect(BROLL_FIXTURES.map((fixture) => fixture.id)).toEqual([
       'landscape-exif.jpg',

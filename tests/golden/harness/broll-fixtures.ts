@@ -48,7 +48,14 @@ const GRADIENT = "nullsrc=s=1080x1440,format=rgb24,geq=r='255*Y/H':g='128+100*X/
 export const BROLL_FIXTURES: readonly BrollFixture[] = [
   {
     id: 'landscape-exif.jpg',
-    args: still('landscape-exif.jpg', 'testsrc2=s=1600x900', ['-q:v', '2']),
+    args: still('landscape-exif.jpg', 'testsrc2=s=1600x900', [
+      '-c:v',
+      'mjpeg',
+      '-pix_fmt',
+      'yuvj420p',
+      '-q:v',
+      '2',
+    ]),
   },
   { id: 'alpha.png', args: still('alpha.png', RING, ['-pix_fmt', 'rgba']) },
   { id: 'portrait.png', args: still('portrait.png', GRADIENT) },
