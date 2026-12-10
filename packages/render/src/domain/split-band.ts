@@ -15,6 +15,8 @@ export interface SplitWindow {
   readonly row: number;
   /** The aim, as fractions of the source frame. */
   readonly aim: { readonly x: number; readonly y: number };
+  /** Which half shows the speaker. Absent is 'bottom'; 'top' is used when B-roll takes the bottom. */
+  readonly speakerHalf?: 'top' | 'bottom';
 }
 
 /** Where the face sits inside the speaker band, from its top: high enough that the captions
@@ -55,17 +57,18 @@ export interface BandFrame {
   };
 }
 
-/** The rows to copy for one frame: from the aimed row, into the bottom half, whole pixels. */
+/** The rows to copy for one frame: from the aimed row, into the speaker half, whole pixels. */
 export function splitBand(
   win: SplitWindow,
   at: BandFrame,
 ): { srcY: number; destY: number; height: number } {
-  const height = at.frame.height - win.row;
+  const isTop = win.speakerHalf === 'top';
+  const height = isTop ? win.row : at.frame.height - win.row;
   const face =
     at.crop === undefined
       ? sourceToFrame(win.aim, at.source, at.frame)
       : sourceToCrop(win.aim, at.crop);
   const top = Math.round(face.y - height * FACE_IN_BAND);
   const srcY = Math.min(at.frame.height - height, Math.max(0, top));
-  return { srcY, destY: win.row, height };
+  return { srcY, destY: isTop ? 0 : win.row, height };
 }
