@@ -1,0 +1,113 @@
+// The bottom tool bar (VN-style tabs) and the right-hand inspector each tab opens.
+import { animate } from 'motion';
+import type { StudioState, TabId } from '../store.js';
+import { h } from '../ui/dom.js';
+import { icon, type IconName } from '../ui/icons.js';
+import { SPRING, enterFrom, pressFeedback, prefersReducedMotion } from '../ui/motion.js';
+import { audioTab } from './audio-tab.js';
+import { cameraTab } from './camera-tab.js';
+import { canvasTab } from './canvas-tab.js';
+import type { InspectorCtx } from './context.js';
+import { editTab } from './edit-tab.js';
+import { exportTab } from './export-tab.js';
+import { featuredTab } from './featured-tab.js';
+import { lookTab } from './look-tab.js';
+import { textTab } from './text-tab.js';
+import { visualsTab } from './visuals-tab.js';
+
+interface TabDef {
+  readonly id: TabId;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly panel: (ctx: InspectorCtx) => HTMLElement[];
+}
+
+export const TABS: readonly TabDef[] = [
+  { id: 'edit', label: 'Edit', icon: 'cut', panel: editTab },
+  { id: 'text', label: 'Text', icon: 'captions', panel: textTab },
+  { id: 'featured', label: 'Featured', icon: 'star', panel: featuredTab },
+  { id: 'camera', label: 'Camera', icon: 'camera', panel: cameraTab },
+  { id: 'look', label: 'Look', icon: 'grade', panel: lookTab },
+  { id: 'visuals', label: 'Visuals', icon: 'visuals', panel: visualsTab },
+  { id: 'audio', label: 'Music & SFX', icon: 'music', panel: audioTab },
+  { id: 'canvas', label: 'Canvas', icon: 'canvas', panel: canvasTab },
+  { id: 'export', label: 'Export', icon: 'download', panel: exportTab },
+];
+
+function tabButton(tab: TabDef, req: { index: number; onSelect: (tab: TabId) => void }) {
+  const button = h(
+    'button',
+    {
+      type: 'button',
+      role: 'tab',
+      class: 'tab',
+      id: `tab-${tab.id}`,
+      'aria-controls': 'inspector',
+      'data-tip': `${tab.label} (${String(req.index + 1)})`,
+      'aria-label': tab.label,
+    },
+    [icon(tab.icon, 20), h('span', { text: tab.label })],
+  );
+  button.addEventListener('click', () => {
+    req.onSelect(tab.id);
+  });
+  pressFeedback(button);
+  return button;
+}
+
+/** The indicator is 1 px wide and scaled, so only its transform animates. */
+function moveIndicator(indicator: HTMLElement, button: HTMLElement): void {
+  const target = { x: button.offsetLeft, scaleX: button.offsetWidth };
+  if (prefersReducedMotion()) {
+    indicator.style.transform = `translateX(${String(target.x)}px) scaleX(${String(target.scaleX)})`;
+    return;
+  }
+  animate(indicator, target, SPRING);
+}
+
+export function createToolbar(onSelect: (tab: TabId) => void) {
+  const indicator = h('span', { class: 'tab-indicator', 'aria-hidden': 'true' });
+  const buttons = TABS.map((tab, index) => tabButton(tab, { index, onSelect }));
+  const element = h('nav', { class: 'toolbar', role: 'tablist', 'aria-label': 'Tools' }, [
+    ...buttons,
+    indicator,
+  ]);
+  return {
+    element,
+    select: (active: TabId) => {
+      const button = buttons.find((b) => b.id === `tab-${active}`);
+      for (const b of buttons) b.setAttribute('aria-selected', String(b === button));
+      if (button !== undefined) moveIndicator(indicator, button);
+    },
+  };
+}
+
+export function createInspector() {
+  const title = h('h2', { class: 'insp-title' });
+  const body = h('div', { class: 'insp-body' });
+  const element = h('aside', { class: 'inspector', id: 'inspector', role: 'tabpanel' }, [
+    title,
+    body,
+  ]);
+  let lastTab: TabId | undefined;
+  return {
+    element,
+    render: (state: StudioState, ctx: InspectorCtx) => {
+      const tab = TABS.find((t) => t.id === state.tab) ?? TABS[0];
+      if (tab === undefined) return;
+      title.replaceChildren(icon(tab.icon, 18), h('span', { text: tab.label }));
+      element.setAttribute('aria-labelledby', `tab-${tab.id}`);
+      const scroll = body.scrollTop;
+      body.replaceChildren(...(state.plan === undefined ? [] : tab.panel(ctx)));
+      if (lastTab === tab.id) body.scrollTop = scroll;
+      else {
+        const from =
+          TABS.findIndex((t) => t.id === lastTab) < TABS.findIndex((t) => t.id === tab.id)
+            ? 24
+            : -24;
+        enterFrom(body, lastTab === undefined ? 0 : from);
+      }
+      lastTab = tab.id;
+    },
+  };
+}

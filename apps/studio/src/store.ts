@@ -1,0 +1,95 @@
+// The studio's state: one object, replaced by `set`, with subscribers called after each change.
+import type { Analysis, Canvas, EditPlan, PlanIssue } from '@reelsmith/schema';
+import type { AssetsInfo, JobView, RenderOutput } from './api.js';
+import type { Anchor } from './plan-slots.js';
+
+export type TabId =
+  'edit' | 'text' | 'featured' | 'camera' | 'look' | 'visuals' | 'audio' | 'canvas' | 'export';
+
+export type RenderStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface RenderState {
+  readonly status: RenderStatus;
+  readonly job?: JobView | undefined;
+  readonly jobId?: string | undefined;
+  /** The planId of the shown render; rendering it again needs force. */
+  readonly planId?: string | undefined;
+  readonly outputs: readonly RenderOutput[];
+  /** The plan the shown video was rendered from: maps player time to source time. */
+  readonly plan?: EditPlan | undefined;
+  readonly error?: string | undefined;
+  readonly warnings: readonly PlanIssue[];
+}
+
+export interface StudioState {
+  readonly phase: 'empty' | 'analyzing' | 'ready';
+  readonly analyzeJob?: JobView | undefined;
+  readonly analysis?: Analysis | undefined;
+  readonly planId?: string | undefined;
+  readonly plan?: EditPlan | undefined;
+  /** Warnings from plan_edit / revise, plus errors from a rejected edit. */
+  readonly issues: readonly PlanIssue[];
+  readonly history: {
+    readonly canUndo: boolean;
+    readonly canRedo: boolean;
+    readonly lines: readonly string[];
+  };
+  readonly assets?: AssetsInfo | undefined;
+  readonly tab: TabId;
+  readonly selection?: Anchor | undefined;
+  readonly selectedItem?: string | undefined;
+  readonly render: RenderState;
+  readonly previewCanvas: Canvas;
+  readonly busy?: string | undefined;
+  readonly toast?: { readonly text: string; readonly kind: 'info' | 'error' } | undefined;
+  readonly lastChanges: readonly string[];
+}
+
+export const initialState: StudioState = {
+  phase: 'empty',
+  issues: [],
+  history: { canUndo: false, canRedo: false, lines: [] },
+  tab: 'edit',
+  render: { status: 'idle', outputs: [], warnings: [] },
+  previewCanvas: '9:16',
+  lastChanges: [],
+};
+
+type Listener = (state: StudioState, previous: StudioState) => void;
+
+export interface Store {
+  get(): StudioState;
+  set(patch: Partial<StudioState>): void;
+  subscribe(listener: Listener): () => void;
+}
+
+export function createStore(initial: StudioState = initialState): Store {
+  let state = initial;
+  const listeners = new Set<Listener>();
+  return {
+    get: () => state,
+    set: (patch) => {
+      const previous = state;
+      state = { ...state, ...patch };
+      for (const listener of listeners) listener(state, previous);
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** Subscribes to one slice; runs when it changes (by identity, or each element for arrays). */
+export function watch<T>(store: Store, pickSlice: (s: StudioState) => T, run: (value: T) => void) {
+  run(pickSlice(store.get()));
+  return store.subscribe((state, previous) => {
+    const next = pickSlice(state);
+    if (!sameSlice(next, pickSlice(previous))) run(next);
+  });
+}
+
+function sameSlice(a: unknown, b: unknown): boolean {
+  if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
