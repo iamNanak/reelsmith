@@ -1,5 +1,6 @@
 import type { Analysis, EditPlan, EngineError, Result } from '@reelsmith/schema';
 import type { BrandTerm } from '../domain/brand-terms.js';
+import type { StoredBrollPlan } from '../domain/broll-plan-record.js';
 import type { RevisionLog } from '../domain/revision-log.js';
 import type { LearnedStyleResult } from './style-learner.port.js';
 
@@ -48,6 +49,10 @@ export interface WorkStore {
   /** The user's brand vocabulary (`.work/brand-vocabulary.json`); empty when none. */
   loadBrandTerms(): Promise<BrandTerm[]>;
   saveBrandTerms(terms: readonly BrandTerm[]): Promise<void>;
+  /** Saved as `.work/broll-plans/<id>.json` (plan_broll). */
+  saveBrollPlan(plan: StoredBrollPlan): Promise<void>;
+  /** BROLL_PLAN_NOT_FOUND when unknown or unreadable. */
+  loadBrollPlan(id: string): Promise<Result<StoredBrollPlan, EngineError>>;
   /**
    * Writes a text file (a subtitle file) atomically as UTF-8 without a BOM, replacing any file
    * of that name. PATH_OUTSIDE_HOME (nothing written) when the path is outside REELSMITH_HOME.

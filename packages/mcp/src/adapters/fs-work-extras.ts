@@ -10,6 +10,7 @@ import {
 } from '@reelsmith/schema';
 import { z } from 'zod';
 import type { BrandTerm } from '../domain/brand-terms.js';
+import { BROLL_PLAN_ID, type StoredBrollPlan } from '../domain/broll-plan-record.js';
 import { takenReelNames, withCopyNumber } from '../domain/naming.js';
 import type { LearnedStyleResult } from '../ports/style-learner.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
@@ -64,16 +65,43 @@ type Extras = Pick<
   | 'saveRevisions'
   | 'loadBrandTerms'
   | 'saveBrandTerms'
+  | 'saveBrollPlan'
+  | 'loadBrollPlan'
 >;
+
+/** Enough of a saved B-roll plan to trust its shape; the director wrote the rest. */
+const BrollPlanSchema = z.looseObject({
+  version: z.literal(1),
+  id: z.string().regex(BROLL_PLAN_ID),
+  analysisId: z.string(),
+  beats: z.array(z.looseObject({ id: z.string(), treatment: z.string() })),
+});
+
+async function loadBrollPlan(
+  dir: string,
+  id: string,
+): Promise<Result<StoredBrollPlan, EngineError>> {
+  const raw = BROLL_PLAN_ID.test(id) ? await readJson(join(dir, `${id}.json`)) : undefined;
+  if (BrollPlanSchema.safeParse(raw).success) return ok(raw as StoredBrollPlan);
+  return err(
+    engineError(
+      'BROLL_PLAN_NOT_FOUND',
+      `There is no saved B-roll plan "${id}".`,
+      'Call plan_broll first and use the planBrollId it returns.',
+    ),
+  );
+}
 
 /**
  * The parts of the work store added in Phase 2:
  *   <home>/.work/styles/<profileId>.json        { profile, warnings, reels } from clone_style
  *   <home>/.work/<analysisId>/revisions.json    the clip's revise / undo / redo history
  *   <home>/.work/brand-vocabulary.json          { version, terms } from brand_vocabulary
+ *   <home>/.work/broll-plans/<bp-id>.json       plan_broll's director plan, for source_broll
  */
 export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }): Extras {
   const stylesDir = join(dirs.workDir, 'styles');
+  const brollDir = join(dirs.workDir, 'broll-plans');
   const revisionsFile = (id: string): string => join(dirs.workDir, id, 'revisions.json');
   const brandFile = join(dirs.workDir, 'brand-vocabulary.json');
   return {
@@ -103,6 +131,9 @@ export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }):
     },
     saveBrandTerms: (terms) =>
       writeFileAtomic(brandFile, JSON.stringify({ version: 1, terms }, null, 2)),
+    saveBrollPlan: (plan) =>
+      writeFileAtomic(join(brollDir, `${plan.id}.json`), JSON.stringify(plan, null, 2)),
+    loadBrollPlan: (id) => loadBrollPlan(brollDir, id),
   };
 }
 

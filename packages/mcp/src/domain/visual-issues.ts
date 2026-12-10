@@ -57,7 +57,7 @@ export function movableCaptionIssues(plan: EditPlan, analysis: Analysis): PlanIs
   ];
 }
 
-/** Every file a plan's visuals point at (`image` in photo and before-after, video's `video`). */
+/** Every file a plan's visuals point at (`image`, video's `video`, receipt-card's `logo`). */
 export function visualImages(plan: EditPlan): ImageRef[] {
   return (plan.visuals ?? []).flatMap((visual, i) =>
     imagePaths(visual.data, `visuals[${String(i)}].data`),
@@ -104,13 +104,15 @@ interface ImageRef {
   readonly file: string;
 }
 
+const IMAGE_KEYS = new Set(['image', 'video', 'logo']);
+
 function imagePaths(value: unknown, path: string): ImageRef[] {
   if (typeof value !== 'object' || value === null) {
     return [];
   }
   return Object.entries(value).flatMap(([key, inner]) => {
     const here = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
-    return (key === 'image' || key === 'video') && typeof inner === 'string'
+    return IMAGE_KEYS.has(key) && typeof inner === 'string'
       ? [{ path: here, file: inner }]
       : imagePaths(inner, here);
   });

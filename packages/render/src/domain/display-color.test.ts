@@ -20,10 +20,14 @@ describe('display colours', () => {
   });
 
   it('has every token as #rrggbbaa in every theme', () => {
-    for (const id of ['style-default', 'light']) {
+    for (const id of ['style-default', 'light', 'cover']) {
       const theme = findTheme(id);
       expect(theme).toBeDefined();
       for (const hex of Object.values(theme?.colors ?? {})) expect(hex).toMatch(/^#[0-9A-F]{8}$/);
     }
+  });
+
+  it('paints the cover theme backdrop fully opaque, so a cover hides the speaker', () => {
+    expect(findTheme('cover')?.colors.background).toMatch(/FF$/u);
   });
 });

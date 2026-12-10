@@ -151,6 +151,29 @@ function searchWords(
   return text.replace(/['’]s$/u, '');
 }
 
+/** A name or a concrete thing in the words, at array positions, with its search words. */
+export interface PicturePhrase {
+  readonly start: number;
+  readonly end: number;
+  readonly query: string;
+  readonly kind: 'name' | 'thing';
+}
+
+/** Every name and concrete thing found by the same rules as findBrollMoments, in word order. */
+export function picturePhrases(
+  words: readonly TranscriptWord[],
+  options: Pick<BrollMomentOptions, 'replace'> = {},
+): PicturePhrase[] {
+  return phrases(words)
+    .sort((a, b) => a.start - b.start)
+    .map((p) => ({
+      start: p.start,
+      end: p.end,
+      query: searchWords(words, p, { max: 0, ...options }),
+      kind: p.reason === 'a name' ? ('name' as const) : ('thing' as const),
+    }));
+}
+
 function overlaps(a: { start: number; end: number }, b: { startWord: number; endWord: number }) {
   return a.start <= b.endWord && b.startWord <= a.end;
 }

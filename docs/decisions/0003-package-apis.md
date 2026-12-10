@@ -585,6 +585,16 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   `<assets>/broll` with a provenance record and returns `photo` visuals and `add_visual` commands.
   `plan_edit` now errors on a visual image that is not an absolute path (`VISUAL_IMAGE_PATH`) or
   not on disk (`VISUAL_IMAGE_MISSING`) instead of warning `VISUAL_IMAGE_NOT_YET`.
+- B-roll director: `plan_broll` (analysisId, planId?, cadence?, routes?) → a saved plan
+  `bp-<hash>` (`WorkStore.saveBrollPlan` / `loadBrollPlan`, `BROLL_PLAN_NOT_FOUND`); pure domain
+  in `director-*.ts` and `broll-rhythm.ts`. `source_broll` (planBrollId, approve[{ id, alt?,
+  url?, data?, chat? }]) → validated visuals and `add_visual` commands, receipt cards through
+  the `ReceiptSource` port (`RECEIPT_BAD_URL`, `RECEIPT_NOT_PUBLIC`, `RECEIPT_NEEDS_TOKEN`,
+  `RECEIPT_ROBOTS`, `RECEIPT_UNREACHABLE`, `RECEIPT_NO_TEXT`), picture candidates through
+  `BrollLibrary`; `BROLL_BEAT_UNKNOWN` for a beat not in the plan. `check_broll` (planId,
+  jobId?) → rhythm issues, `COVER_SHOWS_SPEAKER`, `OVERLAY_NEAR_FACE` (render's
+  `VISUAL_LAYOUT_FALLBACK`), and a contact sheet through `FrameGrabber`. A `BrollGenerator`
+  port exists with a fake only (off). Services gain `receipts` and `generator`.
 - `export_subtitles`: jobId of a finished render (+ `formats` `srt`/`vtt`, default `srt`) → the
   subtitle files beside the first output, via the optional `SubtitleMaker` port (render's
   `subtitlesFor`) and `WorkStore.writeReelText` (atomic, `PATH_OUTSIDE_HOME` outside the home).

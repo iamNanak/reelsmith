@@ -43,6 +43,21 @@ export function brollContext(words: readonly TranscriptWord[], plan?: EditPlan):
   return { words: shifted, avoid: [...visuals, ...cutWords], replace };
 }
 
+/** The words the viewer hears, at output times: cut words dropped, later words moved up. */
+export function liveWords(words: readonly TranscriptWord[], plan?: EditPlan): TranscriptWord[] {
+  const shifted = brollContext(words, plan).words;
+  if (plan === undefined) return [...shifted];
+  return shifted.filter((_, k) => {
+    const word = words[k];
+    return word !== undefined && !isCut(plan.cuts, word);
+  });
+}
+
+/** How long the reel runs after the plan's cuts. */
+export function outputMs(durationMs: number, plan?: EditPlan): number {
+  return plan === undefined ? durationMs : durationMs - cutBefore(plan.cuts, durationMs);
+}
+
 export interface BrollPick {
   readonly id: string;
   readonly startWord: number;

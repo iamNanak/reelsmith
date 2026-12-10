@@ -20,6 +20,9 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `brand_vocabulary`    | Lists or changes the user's brand terms; `plan_edit` spells them right in every new plan                                                                                                                                                                                                 |
 | `find_broll`          | analysisId (+ planId) → lines worth B-roll: your own pictures and clips, CC0/public-domain photos, previews                                                                                                                                                                              |
 | `get_broll`           | Picked ids (+ planId) → files on disk (with provenance), `photo` or `video` visuals and the `add_visual` commands                                                                                                                                                                        |
+| `plan_broll`          | analysisId (+ planId, cadence) → a director's B-roll table per line (treatment, route, on screen, timing, why)                                                                                                                                                                           |
+| `source_broll`        | Approved beats → ready `add_visual` commands, receipt cards from real public posts, picture candidates                                                                                                                                                                                   |
+| `check_broll`         | planId (+ render jobId) → covers opaque, overlays off the face, rhythm, and a 1 frame/s contact sheet                                                                                                                                                                                    |
 | `find_clips`          | analysisId (+ `prompt`, `length`, `maxClips`, `allowOverlap`, `weights`) → ranked, graded clip spans                                                                                                                                                                                     |
 | `clip_frames`         | analysisId + clipId → keyframes of the clip's shots, for the agent to describe                                                                                                                                                                                                           |
 | `update_clips`        | Saves the agent's titles, descriptions, hashtags, scene notes and rank on found clips                                                                                                                                                                                                    |
@@ -206,6 +209,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 | `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)               |
 | `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll (JPEG/PNG/WebP, MP4/MOV clips; a `name.txt` next to one adds words) |
 | `REELSMITH_BROLL_WEB`    | on                    | `0` = no web picture search; `find_broll` uses only your folder                     |
+| `REELSMITH_META_TOKEN`   | unset                 | A Meta app token: turns on Instagram receipts (oEmbed); without it they are refused |
 
 ¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows
 (`C:\…`, `C:/…`, `\\server\share\…`, `~\…`) on any OS.
@@ -239,7 +243,29 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <assets>/emoji/noto/emoji_u<code>.png               Noto Emoji pack (Apache-2.0), install_assets emoji:noto
 <assets>/broll/openverse/<uuid>.jpg                 a CC0/public-domain picture from get_broll (15 MB max)
 <assets>/broll/openverse/<uuid>.json                its provenance: licence, creator, source page, URL, date
+<REELSMITH_HOME>/.work/broll-plans/<bp-id>.json     plan_broll's director plan, read by source_broll
+<assets>/receipts/<platform>-<sha12>.json           a receipt's provenance: URL, platform, fetch time, method, fields
 ```
+
+### B-roll director (`plan_broll` → `source_broll` → `check_broll`)
+
+The flow is plan → approve → source → place → check. `plan_broll` splits the transcript into
+lines and gives each a treatment and a source route by meaning: numbers and lists become our own
+graphics from the speaker's words, a named claim or announcement becomes a receipt, a name an
+entity picture, a concrete thing a CC0 photo, personal opinions stay on the speaker. Missing data
+is never guessed: such a beat says what it needs. The cadence (`calm`, `reel`, `dense`, or
+numbers) keeps the speaker first and last, covers 2.5–7 s and never back to back, and no
+speaker-only stretch past 7 s; the rhythm rules are ported from iart.ai's talking-head-b-roll
+(MIT, see `THIRD_PARTY_NOTICES.md`). Full-screen cards use the opaque `cover` theme.
+
+Receipts come only from public data, through the `ReceiptSource` port (one reader per platform):
+X and YouTube oEmbed, Reddit's `.json`, OpenGraph / Twitter card / JSON-LD metadata for news,
+blogs, Threads and LinkedIn (robots.txt first), Instagram oEmbed only with `REELSMITH_META_TOKEN`,
+Discord never (only a chat the user pastes, other names hidden). No logins or cookies, a generic
+user agent, calls to one host 1 s apart, one retry. The text is quoted, cut only with an
+ellipsis; a failed fetch means the text is unknown. AI-generated B-roll is off
+(`docs/proposals/broll-generation.md`); page screenshots are a proposal
+(`docs/proposals/broll-page-capture.md`).
 
 Web pictures come only from Openverse (`api.openverse.org`, anonymous, at most one call every
 0.7 s, `license=cc0,pdm`), and the licence is checked again before each download. Nothing about

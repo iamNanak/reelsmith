@@ -146,4 +146,87 @@ export const PROOF_CASES: readonly ProofCase[] = [
     visual: spec('video', { video: '/clips/street.mp4', caption: 'Mumbai, 2024' }),
     words: spokenWords('the streets were packed every night', 3),
   },
+  {
+    name: 'key-word-lower-plate',
+    visual: spec(
+      'key-word',
+      { word: 'Retention', sub: 'the only number that matters' },
+      'lower-plate',
+    ),
+    words: spokenWords('the one thing that matters is retention', 6),
+  },
+  {
+    name: 'key-word',
+    visual: spec('key-word', { word: 'Consistency' }),
+    words: spokenWords('what wins in the end is consistency', 6),
+  },
+  {
+    name: 'short-list-lower-plate',
+    visual: spec(
+      'short-list',
+      { title: 'What works', items: ['Hook fast', 'Cut pauses', 'Ask a question'] },
+      'lower-plate',
+    ),
+    words: spokenWords('hook fast cut pauses ask a question', 6),
+  },
+  {
+    name: 'process-flow',
+    visual: spec('process-flow', {
+      title: 'The workflow',
+      nodes: [
+        { label: 'Record' },
+        { label: 'Write the plan' },
+        { label: 'Render', highlight: true },
+        { label: 'Post' },
+      ],
+    }),
+    words: spokenWords('record write the plan render and post', 4),
+  },
+  {
+    name: 'versus',
+    visual: spec('versus', {
+      title: 'Agency or app',
+      left: { label: 'Agency', points: ['$2,000 a month', 'Two weeks'] },
+      right: { label: 'Reelsmith', points: ['Free', 'Two minutes'] },
+    }),
+    words: spokenWords('an agency or reelsmith in two minutes', 3),
+  },
+  {
+    name: 'receipt-card-post',
+    visual: spec('receipt-card', {
+      kind: 'post',
+      source: 'X',
+      author: '@naval',
+      text: 'Learn to sell. Learn to build. If you can do both, you will be unstoppable.',
+      date: '2019',
+      url: 'x.com/naval',
+    }),
+    words: spokenWords('as naval put it learn to sell', 5),
+  },
+  {
+    name: 'receipt-card-headline',
+    visual: spec('receipt-card', {
+      kind: 'headline',
+      source: 'Reuters',
+      author: 'Jane Doe',
+      text: 'Short video overtakes TV for viewers under 25',
+      date: '3 Dec 2026',
+      url: 'reuters.com/tech',
+    }),
+    words: spokenWords('short video just overtook TV for young viewers', 3),
+  },
+  {
+    name: 'receipt-card-chat',
+    visual: spec('receipt-card', {
+      kind: 'chat',
+      source: 'Discord',
+      messages: [
+        { text: 'Is the beta out?' },
+        { author: 'Priya', text: 'Shipping today' },
+        { text: 'Finally!' },
+      ],
+      url: 'discord.gg/reels',
+    }),
+    words: spokenWords('people kept asking when the beta ships', 6),
+  },
 ];

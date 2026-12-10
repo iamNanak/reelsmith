@@ -191,13 +191,18 @@ describe('get_broll', () => {
 });
 
 describe('B-roll by default', () => {
-  it('the server instructions and edit_reel ask for pictures on reels over 20 s, clear of the hook', async () => {
+  it('the server instructions and edit_reel ask for planned B-roll on reels over 20 s, clear of the hook', async () => {
     h = await startHarness();
-    expect(h.client.getInstructions()).toContain('on a reel over 20 s call find_broll');
+    expect(h.client.getInstructions()).toContain(
+      'B-roll: on a reel over 20 s, plan → approve → source → place → check.',
+    );
+    expect(h.client.getInstructions()).toContain('find_broll and get_broll still work alone');
     const prompt = await h.client.getPrompt({ name: 'edit_reel', arguments: {} });
     const message = prompt.messages[0];
     const text = message?.content.type === 'text' ? message.content.text : '';
-    expect(text).toContain('On a reel over 20 s add picture B-roll by default: find_broll');
-    expect(text).toContain('Never cover the first 2 s');
+    expect(text).toContain('On a reel over 20 s add B-roll, plan first: plan_broll');
+    expect(text).toContain('wait for their approval');
+    expect(text).toContain('7. check_broll (planId, jobId)');
+    expect(text).toContain('never cover the first 2 s');
   });
 });

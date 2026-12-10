@@ -1,0 +1,146 @@
+import type { TranscriptWord } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { directBroll, type DirectorInput } from './broll-director.js';
+import { resolveCadence } from './director-cadence.js';
+import { directorLines } from './director-lines.js';
+import { BROLL_ROUTES } from './director-types.js';
+
+/** One word every 400 ms, with a 600 ms pause after each sentence. */
+function spoken(text: string): TranscriptWord[] {
+  let at = 0;
+  return text.split(' ').map((word, i) => {
+    const range = { startMs: at, endMs: at + 350 };
+    at += /[.!?]$/u.test(word) ? 1_000 : 400;
+    return { i, text: word, range, confidence: 0.9, filler: false };
+  });
+}
+
+const SCRIPT = spoken(
+  [
+    'This changes how films get made.',
+    'It is called Sanxingdui, a feature from Bona Film Group.',
+    'And Vidu claims it is the first film with an AI cast to earn a permit.',
+    'No digital replicas of real performers either.',
+    'But here is the thing, the company grades its own homework.',
+    'A permit proves it is allowed in cinemas.',
+    'Every continuity slip, every light that shifts, every lens that changes, all of it shows.',
+    'Even the new preview leans on up to 15 image references.',
+    'Consistency is still the fight here.',
+    'Send this to a friend who thinks it is solved.',
+  ].join(' '),
+);
+
+function direct(overrides: Partial<DirectorInput> = {}) {
+  const last = SCRIPT.at(-1)?.range.endMs ?? 0;
+  return directBroll({
+    words: SCRIPT,
+    durationMs: last + 500,
+    moments: [],
+    emphasis: new Set(),
+    replace: [],
+    cadence: resolveCadence('reel'),
+    routes: new Set(BROLL_ROUTES.filter((r) => r !== 'generate')),
+    ...overrides,
+  });
+}
+
+const beat = (r: ReturnType<typeof direct>, start: string) => {
+  const found = r.beats.find((b) => b.text.startsWith(start));
+  if (found === undefined) throw new Error(`no beat "${start}"`);
+  return found;
+};
+
+describe('directorLines', () => {
+  it('cuts at sentence ends and keeps transcript indexes and output times', () => {
+    const lines = directorLines(SCRIPT);
+    expect(lines).toHaveLength(10);
+    expect(lines[1]).toMatchObject({ id: 'b2', startWord: 6 });
+    expect(lines[1]?.text).toMatch(/^It is called/u);
+    expect(lines[1]?.startMs).toBe(SCRIPT[6]?.range.startMs);
+  });
+});
+
+describe('directBroll', () => {
+  it('shows the later of two things in a line, its new information', () => {
+    const line = beat(direct(), 'A permit proves');
+    const stock = [line.idea, ...(line.alternatives ?? [])].find((i) => i?.route === 'stock');
+    expect(stock?.query).toBe('cinemas');
+  });
+
+  it('opens and closes on the speaker', () => {
+    const r = direct();
+    expect(r.beats[0]?.treatment).toBe('speaker');
+    expect(r.beats.at(-1)?.treatment).toBe('speaker');
+    expect(r.beats.at(-1)?.why).toMatch(/close/u);
+  });
+
+  it('routes a claim with a name to a receipt card that needs a real URL', () => {
+    const b = beat(direct(), 'And Vidu claims');
+    expect(b.idea).toMatchObject({
+      route: 'receipt',
+      treatment: 'cover',
+      template: 'receipt-card',
+    });
+    expect(b.idea?.data).toBeUndefined();
+    expect(b.idea?.needs).toMatch(/public URL/u);
+  });
+
+  it("builds a list only from the speaker's own words", () => {
+    const b = beat(direct(), 'Every continuity');
+    expect(b.idea?.template).toBe('short-list');
+    expect(b.idea?.data).toEqual({
+      items: ['continuity slip', 'light that shifts', 'lens that changes'],
+    });
+    expect(b.idea?.timing.kind).toBe('lead');
+  });
+
+  it('counts a spoken number up on its word, labelled with the words after it', () => {
+    const b = beat(direct(), 'Even the new');
+    expect(b.idea).toMatchObject({
+      template: 'stat-counter',
+      treatment: 'overlay',
+      data: { value: 15, label: 'image references' },
+    });
+    expect(b.idea?.timing).toMatchObject({
+      kind: 'sync',
+      word: SCRIPT.find((w) => w.text === '15')?.i,
+    });
+  });
+
+  it('keeps a denial as its words and an opinion on the speaker', () => {
+    const r = direct();
+    const denial = beat(r, 'No digital');
+    expect(denial.idea?.data).toEqual({ word: 'No digital replicas' });
+    const opinion = beat(r, 'But here is');
+    expect(opinion.idea?.route ?? 'speaker').not.toBe('stock');
+  });
+
+  it('never picks generate, and drops routes that are not allowed', () => {
+    const r = direct({ routes: new Set(['own-graphic']) });
+    const routes = r.beats.flatMap((b) => (b.idea === undefined ? [] : [b.idea.route]));
+    expect(new Set(routes)).toEqual(new Set(['own-graphic']));
+    expect(direct().beats.some((b) => b.idea?.route === 'generate')).toBe(false);
+  });
+
+  it('never puts two covers back to back and never leaves a sliver of speaker', () => {
+    const r = direct({ cadence: resolveCadence('dense') });
+    const codes = r.issues.map((i) => i.code);
+    expect(codes).not.toContain('COVERS_BACK_TO_BACK');
+    expect(codes).not.toContain('SPEAKER_FLICKER');
+    expect(codes).not.toContain('ANCHOR_INSIDE_WORD');
+  });
+
+  it('covers less with the calm cadence than with the dense one', () => {
+    const calm = direct({ cadence: resolveCadence('calm') }).shares;
+    const dense = direct({ cadence: resolveCadence('dense') }).shares;
+    expect(calm.speakerMs).toBeGreaterThan(dense.speakerMs);
+  });
+
+  it('shows captions.replace spellings', () => {
+    const words = spoken(
+      'Hello there my good friends of the show. The tool VDU claims a big first today. Bye now friends. See you.',
+    );
+    const r = direct({ words, durationMs: 12_000, replace: [{ from: 'VDU', to: 'Vidu' }] });
+    expect(beat(r, 'The tool').idea?.query).toMatch(/^Vidu/u);
+  });
+});

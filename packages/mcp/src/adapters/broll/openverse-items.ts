@@ -23,6 +23,7 @@ const ItemSchema = z.object({
   width: z.number().nullish(),
   height: z.number().nullish(),
   filetype: z.string().nullish(),
+  tags: z.array(z.looseObject({ name: z.string() })).nullish(),
 });
 
 export type OpenverseItem = z.infer<typeof ItemSchema>;
@@ -53,8 +54,15 @@ export function toCandidate(item: OpenverseItem): BrollCandidate {
     ...(item.creator ? { creator: item.creator } : {}),
     ...(item.license_url ? { licenceUrl: item.license_url } : {}),
     ...(item.foreign_landing_url ? { sourcePage: item.foreign_landing_url } : {}),
+    ...sizeAndTags(item),
+  };
+}
+
+function sizeAndTags(item: OpenverseItem): Pick<BrollCandidate, 'width' | 'height' | 'tags'> {
+  return {
     ...(item.width ? { width: item.width } : {}),
     ...(item.height ? { height: item.height } : {}),
+    ...(item.tags?.length ? { tags: item.tags.slice(0, 20).map((t) => t.name) } : {}),
   };
 }
 
