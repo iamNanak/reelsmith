@@ -166,7 +166,7 @@ describe('auto motion', () => {
     const calmer = run(once, 'subtle');
     expect(bases(calmer).length).toBeLessThan(bases(once).length);
     expect(calmer.audio.sfx?.some((s) => s.id === 'sfx-mine')).toBe(true);
-    expect(moves(calmer).every((m) => m.scale <= 1.06)).toBe(true);
+    expect(moves(calmer).every((m) => m.scale <= 1.08)).toBe(true);
   });
 
   it('moves harder as intensity goes up', () => {

@@ -30,7 +30,7 @@ export const MOTION_PROFILES: Readonly<Record<MotionIntensity, MotionProfile>> =
   subtle: {
     baseEvery: 2,
     baseKinds: ['zoom'],
-    baseScale: { 'punch-in': 1.06, zoom: 1.06 },
+    baseScale: { 'punch-in': 1.08, zoom: 1.08 },
     accents: 1,
     punchScale: 1.03,
     hitScale: 1.04,
@@ -42,7 +42,7 @@ export const MOTION_PROFILES: Readonly<Record<MotionIntensity, MotionProfile>> =
   normal: {
     baseEvery: 1,
     baseKinds: ['punch-in', 'zoom'],
-    baseScale: { 'punch-in': 1.08, zoom: 1.1 },
+    baseScale: { 'punch-in': 1.12, zoom: 1.15 },
     accents: 3,
     punchScale: 1.04,
     hitScale: 1.06,
@@ -54,7 +54,7 @@ export const MOTION_PROFILES: Readonly<Record<MotionIntensity, MotionProfile>> =
   punchy: {
     baseEvery: 1,
     baseKinds: ['punch-in', 'zoom'],
-    baseScale: { 'punch-in': 1.12, zoom: 1.15 },
+    baseScale: { 'punch-in': 1.18, zoom: 1.22 },
     accents: 3,
     punchScale: 1.06,
     hitScale: 1.1,
