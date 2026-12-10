@@ -28,6 +28,7 @@ export type {
 } from './ports/reel-media.port.js';
 export type { SceneScore } from './domain/cut-detect.js';
 export type { Pcm } from './domain/tempo.js';
+export { measureBeatGrid, type BeatGrid, type BeatGridOptions } from './domain/beat-grid.js';
 export type { GrayFrame } from './domain/text-bands.js';
 // Real adapters, for the mcp composition root.
 export { createNodeCloneDeps, type NodeCloneOptions } from './adapters/node-deps.adapter.js';

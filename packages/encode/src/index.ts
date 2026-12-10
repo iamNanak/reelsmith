@@ -56,6 +56,14 @@ export {
 export type { MusicLibrary, MusicTrackStatus } from './ports/music-library.port.js';
 export type { MusicMood, MusicTrack } from './domain/music-catalog.js';
 export {
+  musicBeatTimes,
+  planMusicBeats,
+  snapToBeat,
+  type PlacedMusic,
+  type PlanBeat,
+  type TrackBeat,
+} from './domain/music-beats.js';
+export {
   MUSIC_KIND,
   musicAssetId,
   musicAssetManifest,

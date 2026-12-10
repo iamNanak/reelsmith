@@ -18,6 +18,7 @@ function track(over: Record<string, unknown> = {}): Record<string, unknown> {
     bpm: 120,
     bpmAlternatives: [60],
     tempoConfidence: 0.33,
+    firstBeatMs: 120,
     energy: 'high',
     vocals: false,
     durationMs: 60_000,

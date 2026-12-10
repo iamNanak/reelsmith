@@ -281,6 +281,10 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@reelsmith/clone':
+        specifier: workspace:*
+        version: link:../clone
 
   packages/mcp:
     dependencies:

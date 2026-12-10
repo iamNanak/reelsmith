@@ -105,7 +105,7 @@ function musicLines(tracks: readonly MusicTrackInfo[], music: MusicLibrary): str
     ...tracks.map((t) => {
       const mb = (t.sizeBytes / 1e6).toFixed(1);
       const state = t.installed ? 'installed' : `not installed, ${mb} MB download`;
-      const facts = `${t.moods.join('/')}; ${String(Math.round(t.bpm))} bpm; ${String(Math.round(t.durationMs / 1000))} s`;
+      const facts = `${t.moods.join('/')}; ${String(Math.round(t.bpm))} bpm, first beat ${String(t.firstBeatMs)} ms; ${String(Math.round(t.durationMs / 1000))} s`;
       return `  ${t.id} (${t.title}; ${facts}; ${state})`;
     }),
     ...(missing.length === 0

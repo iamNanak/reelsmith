@@ -22,11 +22,15 @@
     "test": "vitest run --passWithNoTests",
     "lint": "eslint .",
     "assets:generate": "node scripts/generate-assets.ts",
-    "music:fetch": "turbo run build --filter=@reelsmith/encode^... --output-logs=errors-only && tsc -p scripts/tsconfig.json && node scripts/dist/scripts/fetch-music.js"
+    "music:fetch": "turbo run build --filter=@reelsmith/encode^... --output-logs=errors-only && tsc -p scripts/tsconfig.json && node scripts/dist/scripts/fetch-music.js",
+    "music:beats": "turbo run build --filter=@reelsmith/encode^... --output-logs=errors-only && tsc -p scripts/tsconfig.json && node scripts/dist/scripts/measure-beats.js"
   },
   "dependencies": {
     "@reelsmith/platform": "workspace:*",
     "@reelsmith/schema": "workspace:*",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@reelsmith/clone": "workspace:*"
   }
 }

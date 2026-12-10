@@ -42,6 +42,7 @@ function trackFor(source: { url: string; mirror: string; sha: string; bytes: num
     bpm: 120,
     bpmAlternatives: [],
     tempoConfidence: 0.9,
+    firstBeatMs: 0,
     energy: 'low',
     vocals: false,
     durationMs: 10_000,

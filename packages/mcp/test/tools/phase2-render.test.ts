@@ -195,11 +195,11 @@ describe('list_assets and find_visual_moments', () => {
     expect(templates.map((t) => t.id)).toContain('stat-counter');
     expect(result.text).toContain('sound effects (audio.sfx[].trackId): whoosh');
     expect(result.structured['musicTracks']).toMatchObject([
-      { id: 'lofi-warm-01', installed: true, sizeBytes: 2e6 },
+      { id: 'lofi-warm-01', installed: true, sizeBytes: 2e6, firstBeatMs: 240 },
       { id: 'trailer-01', installed: false, sizeBytes: 4e6 },
     ]);
     expect(result.text).toContain(
-      'trailer-01 (Big trailer (fake); cinematic; 100 bpm; 60 s; not installed, 4.0 MB download)',
+      'trailer-01 (Big trailer (fake); cinematic; 100 bpm, first beat 0 ms; 60 s; not installed, 4.0 MB download)',
     );
     expect(result.text).toContain('install_assets {"ids":["music:<id>"]}');
   });

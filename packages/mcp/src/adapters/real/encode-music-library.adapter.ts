@@ -17,6 +17,7 @@ export function createEncodeMusicLibrary(library: EncodeMusicLibrary): MusicLibr
           title: track.title,
           moods: track.moods,
           bpm: track.bpm,
+          firstBeatMs: track.firstBeatMs,
           durationMs: track.durationMs,
           installed,
           sizeBytes: track.source.bytes,
