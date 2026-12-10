@@ -4,6 +4,7 @@ import {
   type ShareCopyResult,
 } from './application/encode-share-copy.js';
 import { ok, type EngineError, type Result } from '@reelsmith/schema';
+import { cutSpan, type CutSpanRequest, type CutSpanResult } from './application/cut-span.js';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
 import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
@@ -61,6 +62,8 @@ export interface Encode {
   makeBackdrop(req: BackdropRequest): Promise<Result<BackdropResult, EngineError>>;
   /** A copy under 28 MB of a finished reel, only when the reel is bigger (warnings, never errors). */
   makeShareCopy(req: ShareCopyRequest): Promise<Result<ShareCopyResult, EngineError>>;
+  /** One span of a long source as its own MP4: stream copy from a near keyframe, else re-encode. */
+  cutSpan(req: CutSpanRequest): Promise<Result<CutSpanResult, EngineError>>;
 }
 
 type ToolchainCheck = (signal?: AbortSignal) => Promise<Result<ToolchainInfo, EngineError>>;
@@ -120,6 +123,10 @@ export function createEncode(deps: EncodeDeps): Encode {
     makeShareCopy: async (req) => {
       const encoders = await encodersFrom(toolchain);
       return encoders.ok ? makeShareCopy({ ...reelDeps, encoders: encoders.value }, req) : encoders;
+    },
+    cutSpan: async (req) => {
+      const encoders = await encodersFrom(toolchain);
+      return encoders.ok ? cutSpan({ ...reelDeps, encoders: encoders.value }, req) : encoders;
     },
   };
 }
