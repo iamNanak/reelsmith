@@ -15,7 +15,7 @@ import { reelEncoderCommand } from '../domain/frame-mode.js';
 import { frameSpans } from '../domain/frame-spans.js';
 import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
-import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
+import type { ReelAudioSpec, ReelMusic, VoiceSpec } from '../domain/reel-audio.js';
 import { linkedAbort } from './frame-stream.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
@@ -37,6 +37,8 @@ export interface ReelEncoderRequest {
   readonly canvas?: Canvas;
   /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
   readonly sfx?: readonly Sfx[];
+  /** Voice clean-up and censored words, applied to the cut speech before the mix. */
+  readonly voice?: VoiceSpec;
   readonly onProgress?: ProgressFn;
   /** Called before the sink is returned for each sound effect left out. */
   readonly onWarning?: (warning: AudioWarning) => void;
@@ -60,6 +62,7 @@ function audioSpec(req: ReelEncoderRequest, plan: ReelAudioSpec['plan']): ReelAu
     sourceHasAudio: media.hasAudio,
     plan,
     ...(music === undefined ? {} : { music }),
+    ...(req.voice === undefined ? {} : { voice: req.voice }),
   };
 }
 

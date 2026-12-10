@@ -1,4 +1,6 @@
-import type { FilterGraphBuilder } from './filter-graph.js';
+import type { TimeRange } from '@reelsmith/schema';
+import { censorFilter, censorOutputSpans, type CensorMode } from './censor-chain.js';
+import type { Filter, FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import {
   buildMix,
@@ -10,6 +12,18 @@ import {
 import { SAMPLE_RATE } from './rational.js';
 import { buildSoundChain, type PlacedSound } from './sfx-chain.js';
 import { buildSilence, buildSpeechChain } from './speech-chain.js';
+import { enhanceFilters, type EnhanceStrength } from './voice-chain.js';
+
+/** What to do to the speech itself before it meets music and sounds. */
+export interface VoiceSpec {
+  /** Voice clean-up; absent means off. */
+  readonly enhance?: EnhanceStrength;
+  /** Words to hide, as SOURCE time ranges (from the transcript). */
+  readonly censor?: { readonly mode: CensorMode; readonly ranges: readonly TimeRange[] };
+}
+
+/** Taken off each side of a hidden word too, so its soft onset and tail go with it. */
+const CENSOR_PAD_MS = 30;
 
 export interface ReelMusic {
   /** Absolute path to the track (resolved from the plan's trackId by the caller). */
@@ -34,6 +48,7 @@ export interface ReelAudioSpec {
   readonly sourceInput?: number;
   /** Sound effects already placed on the output; each is one more input after the music. */
   readonly sounds?: readonly PlacedSound[];
+  readonly voice?: VoiceSpec;
 }
 
 /** Inputs in order: the source clip, the music when present (looped if asked), then each sound. */
@@ -54,6 +69,31 @@ function speechOrSilence(graph: FilterGraphBuilder, spec: ReelAudioSpec): string
         sampleRate: SAMPLE_RATE,
       })
     : buildSilence(graph, { sampleCount: plan.sampleCount, sampleRate: SAMPLE_RATE });
+}
+
+function voiceFilters(spec: ReelAudioSpec): Filter[] {
+  const { voice } = spec;
+  if (voice === undefined || !spec.sourceHasAudio) return [];
+  const enhance = voice.enhance === undefined ? [] : enhanceFilters(voice.enhance);
+  const spans =
+    voice.censor === undefined
+      ? []
+      : censorOutputSpans(spec.plan, voice.censor.ranges, { padMs: CENSOR_PAD_MS });
+  const censor =
+    voice.censor === undefined || spans.length === 0
+      ? []
+      : [censorFilter({ mode: voice.censor.mode, spans })];
+  return [...enhance, ...censor];
+}
+
+/** The cut speech, cleaned and censored when asked. */
+function voiceTrack(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
+  const speech = speechOrSilence(graph, spec);
+  const filters = voiceFilters(spec);
+  if (filters.length === 0) return speech;
+  const out = graph.label('voice');
+  graph.chain({ inputs: [speech], filters, outputs: [out] });
+  return out;
 }
 
 function musicBed(graph: FilterGraphBuilder, spec: ReelAudioSpec, music: ReelMusic) {
@@ -86,7 +126,7 @@ function soundTracks(graph: FilterGraphBuilder, spec: ReelAudioSpec): string[] {
  * pre-loudness mix label.
  */
 export function reelAudioGraph(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
-  const speech = speechOrSilence(graph, spec);
+  const speech = voiceTrack(graph, spec);
   const bed = spec.music === undefined ? {} : musicBed(graph, spec, spec.music);
   const sounds = soundTracks(graph, spec);
   return buildMix(graph, { speech, ...bed, ...(sounds.length === 0 ? {} : { sounds }) });

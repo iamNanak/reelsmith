@@ -28,8 +28,11 @@ const INSTALL_HINT: Readonly<Record<HostOs, string>> = {
 
 /** Every filter the encode graphs use. */
 export const REQUIRED_FILTERS = [
+  'acompressor',
   'adelay',
+  'aeval',
   'afade',
+  'afftdn',
   'aformat',
   'alphamerge',
   'amix',
@@ -42,9 +45,12 @@ export const REQUIRED_FILTERS = [
   'colorspace',
   'concat',
   'crop',
+  'deesser',
+  'equalizer',
   'fps',
   'gblur',
   'gradients',
+  'highpass',
   'loudnorm',
   'lutyuv',
   'overlay',
