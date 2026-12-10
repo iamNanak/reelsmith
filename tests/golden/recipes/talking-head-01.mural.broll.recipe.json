@@ -1,0 +1,66 @@
+{
+  "clip": "talking-head-01",
+  "style": "mural",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "emphasis": [{ "text": "inspiring" }],
+  "featured": [{ "id": "f-1", "text": "collaboration" }],
+  "hook": {
+    "text": "3 mistakes I made as a new runner",
+    "preset": "pills",
+    "palette": "lime",
+    "until": { "text": "Ayesha S9" }
+  },
+  "broll": [
+    {
+      "id": "b-overlay",
+      "from": { "text": "Hello" },
+      "to": { "text": "Ayesha" },
+      "asset": "portrait.png",
+      "layout": "overlay",
+      "position": "auto",
+      "transition": "appear"
+    },
+    {
+      "id": "b-full",
+      "from": { "text": "interested" },
+      "to": { "text": "learning" },
+      "asset": "landscape-exif.jpg",
+      "layout": "full",
+      "focus": { "x": 0.5, "y": 0.4 },
+      "transition": "fade"
+    },
+    {
+      "id": "b-fit",
+      "from": { "text": "was inspiring" },
+      "to": { "text": "enjoyable" },
+      "asset": "portrait.png",
+      "layout": "fit",
+      "transition": "slide"
+    },
+    {
+      "id": "b-card",
+      "from": { "text": "sense" },
+      "to": { "text": "collaboration" },
+      "asset": "alpha.png",
+      "layout": "card",
+      "transition": "zoom-out"
+    },
+    {
+      "id": "b-split",
+      "from": { "text": "continues" },
+      "to": { "text": "grow" },
+      "asset": "landscape-exif.jpg",
+      "layout": "split-top",
+      "focus": { "x": 0.5, "y": 0.5 },
+      "transition": "none"
+    },
+    {
+      "id": "b-cutout",
+      "from": { "text": "promote" },
+      "to": { "text": "learning", "nth": 2 },
+      "asset": "portrait.png",
+      "layout": "cutout"
+    }
+  ]
+}

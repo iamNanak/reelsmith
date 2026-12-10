@@ -7,6 +7,8 @@ import { resolveRecipe } from '../harness/recipe.js';
 import { shortRecipe } from './determinism.js';
 import { loadCases, parseRecipeFile, selectCases, SMOKE_SET } from './recipes.js';
 
+const BROLL_DIR = '/runs/golden/broll-fixtures';
+
 const recipe = (clip: string, style: string) =>
   JSON.stringify({ clip, style, canvases: ['9:16'], cuts: 'suggested' });
 
@@ -136,11 +138,42 @@ describe('the checked-in recipes', () => {
     ({ c, file }) => {
       const analysis = AnalysisSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
 
-      const resolved = resolveRecipe(c.recipe, analysis);
+      const resolved = resolveRecipe(c.recipe, analysis, { brollDir: BROLL_DIR });
 
       expect(resolved.ok ? [] : resolved.error).toEqual([]);
-      const short = resolveRecipe(shortRecipe(c.recipe, analysis), analysis);
+      const short = resolveRecipe(shortRecipe(c.recipe, analysis), analysis, {
+        brollDir: BROLL_DIR,
+      });
       expect(short.ok ? [] : short.error).toEqual([]);
+    },
+  );
+
+  // Analysis does not depend on the style, so the pinned Billboard analysis of the same clip stands in.
+  const pinnedTalking = join(
+    goldenDir,
+    'expected',
+    'talking-head-01.billboard-fixture',
+    'analysis.json',
+  );
+  it.skipIf(!existsSync(pinnedTalking))(
+    'the Mural B-roll case has six layouts and resolves, whole and short, with no plan errors',
+    () => {
+      const analysis = AnalysisSchema.parse(JSON.parse(readFileSync(pinnedTalking, 'utf8')));
+      const broll = cases.find((c) => c.id === 'talking-head-01.mural.broll');
+      if (broll === undefined) throw new Error('broll recipe missing');
+
+      const resolved = resolveRecipe(broll.recipe, analysis, { brollDir: BROLL_DIR });
+      const short = resolveRecipe(shortRecipe(broll.recipe, analysis), analysis, {
+        brollDir: BROLL_DIR,
+      });
+
+      expect(resolved.ok ? [] : resolved.error).toEqual([]);
+      expect(short.ok ? [] : short.error).toEqual([]);
+      const layouts = resolved.ok ? (resolved.value.broll ?? []).map((item) => item.layout) : [];
+      expect([...new Set(layouts)].sort()).toEqual(
+        ['card', 'cutout', 'fit', 'full', 'overlay', 'split-top'].sort(),
+      );
+      expect(short.ok ? (short.value.broll ?? []).length : 0).toBeGreaterThan(0);
     },
   );
 });

@@ -12,6 +12,12 @@ caption-timing checks gate the merge.
   A second case for the same clip and style is named `<clip>.<style>.<variant>.recipe.json`,
   e.g. `talking-head-01.mural.hook` with a `hook` card (`until` is the spoken phrase whose last
   word ends the hold).
+- A recipe may have `broll` (decision 0014): pictures over chosen words, each naming a generated
+  fixture (`landscape-exif.jpg` with EXIF orientation 6, `alpha.png`, `portrait.png`, `tiny.png`)
+  by `asset`, with `from`/`to` phrases and a layout. The run makes the fixtures from FFmpeg
+  sources into `output/<run>/broll-fixtures/` (`harness/broll-fixtures.ts`); no picture is committed
+  and no third-party image is used. `talking-head-01.mural.broll` shows six layouts. Its still
+  times are `broll-<id>`, one at the middle of each window. Part A has pictures only (video is Part B).
 - `pnpm test:golden` runs the pure check tests (also in CI). The real renders below run only on a
   Mac with whisper models and the Vision helper; CI has neither.
 - Which clips to add, and how: [`CLIPS.md`](CLIPS.md). Hand-made word timings: [`LABELS.md`](LABELS.md).

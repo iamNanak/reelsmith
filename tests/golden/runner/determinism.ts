@@ -6,6 +6,7 @@ import { checkDeterminism } from '../harness/checks/frame-hashes.js';
 import { verdict, type CheckResult } from '../harness/checks/check-result.js';
 import { findPhrase } from '../harness/recipe-words.js';
 import { hookUntilMs } from '../harness/recipe-hook.js';
+import { brollBefore } from '../harness/recipe-broll.js';
 import type { Recipe } from '../harness/recipe.js';
 import { planRecipe, renderPlan } from '../../smoke/flow.js';
 import type { SmokeClient } from '../../smoke/smoke-client.js';
@@ -26,7 +27,9 @@ export function shortRecipe(recipe: Recipe, analysis: Analysis): Recipe {
   if (hookEnd !== undefined) ends.push(hookEnd);
   const target = Math.max(MIN_TRIM_MS, ...ends.map((end) => end + TAIL_MS));
   const trimToMs = trimPoint(words, target) ?? analysis.media.durationMs;
-  return trimToMs >= analysis.media.durationMs ? recipe : { ...recipe, trimToMs };
+  if (trimToMs >= analysis.media.durationMs) return recipe;
+  const broll = brollBefore(recipe.broll, { words, trimToMs });
+  return { ...recipe, trimToMs, ...(broll === undefined ? {} : { broll }) };
 }
 
 /**
@@ -52,10 +55,14 @@ async function hashesOf(file: string): Promise<string[]> {
 
 export async function renderTwice(
   client: SmokeClient,
-  req: { analysis: Analysis; recipe: Recipe },
+  req: { analysis: Analysis; recipe: Recipe; brollDir?: string },
 ): Promise<CheckResult> {
   try {
-    const planned = await planRecipe(client, req.analysis, shortRecipe(req.recipe, req.analysis));
+    const planned = await planRecipe(client, {
+      analysis: req.analysis,
+      recipe: shortRecipe(req.recipe, req.analysis),
+      ...(req.brollDir === undefined ? {} : { brollDir: req.brollDir }),
+    });
     const first = await renderPlan(client, planned.planId);
     const second = await renderPlan(client, planned.planId, true);
     return checkDeterminism(await hashesOf(first.outputPath), await hashesOf(second.outputPath));

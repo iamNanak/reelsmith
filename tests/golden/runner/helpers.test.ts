@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { RecipeSchema, resolveRecipe } from '../harness/recipe.js';
 import { shortRecipe, trimPoint } from './determinism.js';
 import { explainFailure, withTimeout } from './failure.js';
-import { stillTimes } from './still-times.js';
+import { brollStillTimes, stillTimes } from './still-times.js';
 
 const caption = (startMs: number) => ({ word: 0, text: 'w', startMs, endMs: startMs + 100 });
 
@@ -137,5 +137,53 @@ describe('trimPoint', () => {
 
   it('gives undefined past the last word', () => {
     expect(trimPoint(words, 2500)).toBeUndefined();
+  });
+});
+
+describe('brollStillTimes', () => {
+  const example = AnalysisSchema.parse(
+    JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../docs/examples/billboard-analysis.json'),
+        'utf8',
+      ),
+    ),
+  );
+  const withBroll = RecipeSchema.parse({
+    clip: 'billboard-example',
+    style: 'billboard',
+    canvases: ['9:16'],
+    cuts: 'none',
+    broll: [
+      {
+        id: 'b-1',
+        from: { text: 'first' },
+        to: { text: 'hundred' },
+        asset: 'portrait.png',
+        layout: 'fit',
+      },
+      {
+        id: 'b-2',
+        from: { text: 'come' },
+        to: { text: 'people' },
+        asset: 'alpha.png',
+        layout: 'card',
+      },
+    ],
+  });
+
+  it('gives one still per B-roll at its window middle', () => {
+    const plan = resolveRecipe(withBroll, example, { brollDir: '/runs/one/broll-fixtures' });
+
+    expect(plan.ok ? brollStillTimes(plan.value, example) : plan.error).toEqual([
+      { name: 'broll-b-1', atMs: 4175 }, // words 3850..4500
+      { name: 'broll-b-2', atMs: 7200 }, // words 6800..7600
+    ]);
+  });
+
+  it('gives nothing for a plan without B-roll', () => {
+    const plan = resolveRecipe(RecipeSchema.parse({ ...withBroll, broll: undefined }), example);
+
+    expect(plan.ok ? brollStillTimes(plan.value, example) : plan.error).toEqual([]);
   });
 });

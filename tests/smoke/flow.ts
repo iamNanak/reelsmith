@@ -78,8 +78,20 @@ export async function loadAnalysis(home: string, analysisId: string): Promise<An
   return AnalysisSchema.parse(raw.analysis);
 }
 
-export async function planRecipe(client: SmokeClient, analysis: Analysis, recipe: Recipe) {
-  const resolved = resolveRecipe(recipe, analysis);
+export interface PlanRequest {
+  readonly analysis: Analysis;
+  readonly recipe: Recipe;
+  /** Where the run's generated B-roll pictures are; needed only for a recipe with `broll`. */
+  readonly brollDir?: string;
+}
+
+export async function planRecipe(client: SmokeClient, req: PlanRequest) {
+  const { analysis, recipe } = req;
+  const resolved = resolveRecipe(
+    recipe,
+    analysis,
+    req.brollDir === undefined ? {} : { brollDir: req.brollDir },
+  );
   if (!resolved.ok) throw new Error(`recipe: ${resolved.error.join('; ')}`);
   const outcome = await client.call('plan_edit', { plan: resolved.value });
   const planId = outcome.structured['planId'];
@@ -133,6 +145,8 @@ export interface FlowOptions extends ClipRequest {
   readonly recipeFor: (analysis: Analysis) => Recipe;
   /** Already in the home's cache (a pinned golden run): analyze is not called. */
   readonly analysisId?: string;
+  /** Where the run's generated B-roll pictures are (a recipe with `broll` needs it). */
+  readonly brollDir?: string;
   readonly timings: Timings;
 }
 
@@ -152,7 +166,13 @@ export async function makeReel(client: SmokeClient, opts: FlowOptions): Promise<
     opts.analysisId ?? (await timed(timings, 'analyze', () => analyzeClip(client, opts)));
   const analysis = await loadAnalysis(opts.home, analysisId);
   const recipe = opts.recipeFor(analysis);
-  const planned = await timed(timings, 'plan', () => planRecipe(client, analysis, recipe));
+  const planned = await timed(timings, 'plan', () =>
+    planRecipe(client, {
+      analysis,
+      recipe,
+      ...(opts.brollDir === undefined ? {} : { brollDir: opts.brollDir }),
+    }),
+  );
   const rendered = await timed(timings, 'render', () => renderPlan(client, planned.planId));
   const frames = await timed(timings, 'look', () => lookAt(client, rendered.jobId, opts.still));
   const report = await loadReport(opts.home, rendered.jobId);

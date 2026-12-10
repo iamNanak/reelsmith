@@ -1,8 +1,9 @@
 // One golden case end to end: find the clip, pin or analyze, make the reel through the MCP flow,
 // keep its files, run every check. A crash or timeout fails only this case.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { skipped, verdict, type CheckResult } from '../harness/checks/check-result.js';
+import { generateBrollFixtures } from '../harness/broll-fixtures.js';
 import type { ClipReport } from '../harness/report.js';
 import { clipPath, clipsRequired, goldenDir, readManifest, type GoldenClip } from '../manifest.js';
 import { makeReel, serverEnv, type Reel } from '../../smoke/flow.js';
@@ -78,12 +79,23 @@ async function finish(c: GoldenCase, reel: Reel, req: { ctx: RunContext; prep: P
   return { checks: [...prep.notes, ...checks, ...problems], stills };
 }
 
+/** The run's generated B-roll pictures, made only for a recipe that uses them. */
+async function brollFixtures(c: GoldenCase, ctx: RunContext): Promise<string | undefined> {
+  if (c.recipe.broll === undefined) return undefined;
+  const dir = join(ctx.runDir, 'broll-fixtures');
+  mkdirSync(dir, { recursive: true });
+  const made = await generateBrollFixtures(dir);
+  if (!made.ok) throw new Error(`broll fixtures: ${made.error}`);
+  return dir;
+}
+
 async function makeCase(
   client: SmokeClient,
   c: GoldenCase,
   req: { ctx: RunContext; prep: Prepared; determinism: boolean },
 ) {
   const { ctx, prep } = req;
+  const brollDir = await brollFixtures(c, ctx);
   const reel = await makeReel(client, {
     clip: prep.clip,
     language: c.recipe.language,
@@ -91,11 +103,16 @@ async function makeCase(
     still: undefined,
     recipeFor: () => c.recipe,
     timings: [],
+    ...(brollDir === undefined ? {} : { brollDir }),
     ...(prep.analysisId === undefined ? {} : { analysisId: prep.analysisId }),
   });
   const done = await finish(c, reel, req);
   if (!req.determinism || prep.analysisId === undefined) return done;
-  const twice = await renderTwice(client, { analysis: reel.analysis, recipe: c.recipe });
+  const twice = await renderTwice(client, {
+    analysis: reel.analysis,
+    recipe: c.recipe,
+    ...(brollDir === undefined ? {} : { brollDir }),
+  });
   return { ...done, checks: [...done.checks, twice] };
 }
 

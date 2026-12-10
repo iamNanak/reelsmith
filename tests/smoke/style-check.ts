@@ -80,7 +80,7 @@ async function renderPreview(
   if (!plan.ok) return [verdict('recipe', { pass: false, detail: plan.error.join('; ') })];
   const slots = await checkStyleSlots(p.stylesDir, { plan: plan.value, analysis });
   if (slots.status === 'fail') return [slots];
-  const planned = await flow.planRecipe(client, analysis, recipe);
+  const planned = await flow.planRecipe(client, { analysis, recipe });
   const rendered = await flow.renderPlan(client, planned.planId);
   const render = verdict('render', { pass: true, detail: rendered.outputPath });
   return [slots, render, await stills(rendered, p)];

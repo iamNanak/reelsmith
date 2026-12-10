@@ -17,6 +17,7 @@ import {
   type WordAnchor,
 } from '@reelsmith/schema';
 import { z } from 'zod';
+import { RecipeBrollSchema, resolveBroll } from './recipe-broll.js';
 import { hookSlot, PhraseRefSchema, RecipeHookSchema } from './recipe-hook.js';
 import { findPhrase, type PhraseRef } from './recipe-words.js';
 
@@ -47,9 +48,16 @@ export const RecipeSchema = z.strictObject({
   translation: TranslationSchema.optional(),
   /** Becomes `plan.style.slots.hook` (decision 0013). */
   hook: RecipeHookSchema.optional(),
+  /** Becomes `plan.broll` (decision 0014): golden fixture pictures over chosen words. */
+  broll: z.array(RecipeBrollSchema).min(1).optional(),
 });
 
 export type Recipe = z.output<typeof RecipeSchema>;
+
+export interface ResolveOptions {
+  /** Where the run's generated B-roll pictures are; needed only when the recipe has `broll`. */
+  readonly brollDir?: string;
+}
 
 export const TRIM_CUT_ID = 'trim-end';
 
@@ -115,20 +123,32 @@ function resolveTranslation(analysis: Analysis, translation: Translation) {
 }
 
 /** The recipe's word references resolved against the transcript, with every lookup error. */
-function resolveParts(recipe: Recipe, analysis: Analysis) {
+function resolveParts(recipe: Recipe, analysis: Analysis, options: ResolveOptions) {
   const emphasis = findAll(analysis, recipe.emphasis, wordIndexes);
   const featured = findAll(analysis, recipe.featured, (anchor, ref) => ({ id: ref.id, anchor }));
   const translation =
     recipe.translation === undefined ? undefined : resolveTranslation(analysis, recipe.translation);
   const hook =
     recipe.hook === undefined ? undefined : hookSlot(recipe.hook, analysis.transcript.words);
+  const broll = resolveBroll(recipe.broll, {
+    words: analysis.transcript.words,
+    brollDir: options.brollDir,
+  });
   const errors = [
     ...emphasis.errors,
+    ...(broll.ok ? [] : broll.error),
     ...featured.errors,
     ...(translation?.errors ?? []),
     ...(hook?.ok === false ? [hook.error] : []),
   ];
-  return { emphasis, featured, translation, hook, errors };
+  return {
+    emphasis,
+    featured,
+    translation,
+    hook,
+    broll: broll.ok ? broll.value : undefined,
+    errors,
+  };
 }
 
 type Parts = ReturnType<typeof resolveParts>;
@@ -150,8 +170,12 @@ function planSlots(parts: Parts) {
   };
 }
 
-function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]> {
-  const parts = resolveParts(recipe, analysis);
+function buildPlan(
+  recipe: Recipe,
+  analysis: Analysis,
+  options: ResolveOptions,
+): Result<unknown, string[]> {
+  const parts = resolveParts(recipe, analysis, options);
   if (parts.errors.length > 0) return err(parts.errors);
   return ok({
     version: 1,
@@ -161,6 +185,7 @@ function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]
     captions: planCaptions(recipe, parts),
     style: { id: recipe.style, slots: planSlots(parts) },
     audio: recipe.music === undefined ? {} : { music: recipe.music },
+    ...(parts.broll === undefined ? {} : { broll: parts.broll }),
   });
 }
 
@@ -179,8 +204,12 @@ function cutFeatured(recipe: Recipe, plan: EditPlan, analysis: Analysis): string
  * Turns a recipe into a plan for this analysis. Fails with readable messages when a word is
  * missing or the plan has errors (warnings are allowed).
  */
-export function resolveRecipe(recipe: Recipe, analysis: Analysis): Result<EditPlan, string[]> {
-  const draft = buildPlan(recipe, analysis);
+export function resolveRecipe(
+  recipe: Recipe,
+  analysis: Analysis,
+  options: ResolveOptions = {},
+): Result<EditPlan, string[]> {
+  const draft = buildPlan(recipe, analysis, options);
   if (!draft.ok) return draft;
   const parsed = parseEditPlan(draft.value);
   if (!parsed.ok) return err(parsed.error.map(formatIssue));

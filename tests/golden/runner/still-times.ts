@@ -1,6 +1,12 @@
 // Where to take before/after stills: the first style cue, and two captions spread over the reel.
 // With a hook card, also the `look` guidance times: 0 ms, 400 ms, mid-hook and 200 ms after it.
-import type { RenderReport } from '@reelsmith/schema';
+import {
+  buildTimeline,
+  resolveAnchor,
+  type Analysis,
+  type EditPlan,
+  type RenderReport,
+} from '@reelsmith/schema';
 
 export interface StillTime {
   readonly name: string;
@@ -44,4 +50,13 @@ export function stillTimes(
     ...(cue === undefined ? [] : [{ name: 'cue', atMs: middle(cue) }]),
     ...picks,
   ];
+}
+
+/** One still per B-roll at the middle of its window in the finished reel, named `broll-<id>`. */
+export function brollStillTimes(plan: EditPlan, analysis: Analysis): StillTime[] {
+  const timeline = buildTimeline(plan, analysis);
+  return (plan.broll ?? []).flatMap((item): StillTime[] => {
+    const window = resolveAnchor(timeline, item.anchor);
+    return window === undefined ? [] : [{ name: `broll-${item.id}`, atMs: middle(window) }];
+  });
 }

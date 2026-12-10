@@ -7,7 +7,7 @@ import { verdict, type CheckResult } from '../harness/checks/check-result.js';
 import type { Reel } from '../../smoke/flow.js';
 import { compareStill, grabStill } from './measure.js';
 import { PINNED_FILES } from './pin.js';
-import { stillTimes } from './still-times.js';
+import { brollStillTimes, stillTimes } from './still-times.js';
 
 /** The files approve copies; stills/ is copied as a folder. */
 export const APPROVED_FILES = ['reel.mp4', 'report.json', 'analysis.json', ...PINNED_FILES];
@@ -44,7 +44,11 @@ export async function makeStills(
   if (compare) await mkdir(join(caseDir, 'compare'), { recursive: true });
   const stills: string[] = [];
   const errors: string[] = [];
-  for (const { name, atMs } of reel.report === undefined ? [] : stillTimes(reel.report)) {
+  const times = [
+    ...(reel.report === undefined ? [] : stillTimes(reel.report)),
+    ...brollStillTimes(reel.plan, reel.analysis),
+  ];
+  for (const { name, atMs } of times) {
     const file = `${name}.jpg`;
     const grabbed = await grabStill({
       reel: reel.outputPath,
