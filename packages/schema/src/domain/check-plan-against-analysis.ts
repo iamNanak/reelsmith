@@ -1,5 +1,6 @@
 import type { Analysis } from './analysis.js';
 import { checkCaptionWords } from './analysis-check-captions.js';
+import { brollIssues } from './analysis-check-broll.js';
 import { gradeRangeIssues } from './analysis-check-grade.js';
 import { splitIssues } from './analysis-check-split.js';
 import { checkPlanExtras } from './analysis-check-extras.js';
@@ -40,6 +41,7 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
     ...checkPlanExtras({ plan, durationMs: media.durationMs, spans, words }),
     ...gradeRangeIssues({ grade: plan.grade, timeline, wordCount: words.length }),
     ...splitIssues({ plan, timeline }),
+    ...brollIssues({ plan, timeline, masks: analysis.masks, wordCount: words.length }),
   ];
 }
 

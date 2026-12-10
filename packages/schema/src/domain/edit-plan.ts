@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AudioPlanSchema } from './audio.js';
+import { BROLL_MAX_ITEMS, BrollItemSchema } from './broll.js';
 import { CameraSchema } from './camera.js';
 import { CanvasSchema } from './canvas.js';
 import { CaptionsSchema } from './caption.js';
@@ -33,6 +34,8 @@ export const EditPlanSchema = z.strictObject({
   audio: AudioPlanSchema.default({}),
   /** Phase 2, optional: data visuals, camera moves and a colour look. See decision 0007. */
   visuals: z.array(VisualSchema).optional(),
+  /** The user's own pictures over spoken words, optional within v1. See decision 0014. */
+  broll: z.array(BrollItemSchema).max(BROLL_MAX_ITEMS).optional(),
   camera: CameraSchema.optional(),
   grade: GradeSchema.optional(),
   /**

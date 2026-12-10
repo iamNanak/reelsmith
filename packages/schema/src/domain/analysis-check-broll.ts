@@ -1,0 +1,150 @@
+import type { Analysis } from './analysis.js';
+import { BROLL_MIN_MS } from './broll.js';
+import { resolveAnchor } from './build-timeline.js';
+import type { EditPlan } from './edit-plan.js';
+import { formatPath, type PlanIssue } from './issues.js';
+import type { TimeRange } from './time.js';
+import type { Timeline } from './timeline.js';
+
+export interface BrollCheckInput {
+  readonly plan: Pick<EditPlan, 'broll' | 'visuals'>;
+  readonly timeline: Timeline;
+  readonly masks: Analysis['masks'];
+  readonly wordCount: number;
+}
+
+interface Placed {
+  readonly i: number;
+  readonly id: string;
+  readonly window: TimeRange;
+}
+
+const overlaps = (a: TimeRange, b: TimeRange): boolean =>
+  a.startMs < b.endMs && b.startMs < a.endMs;
+
+function error(code: string, path: string, text: { message: string; hint: string }): PlanIssue {
+  return { severity: 'error', code, path, ...text };
+}
+
+function brollPath(i: number, ...rest: string[]): string {
+  return formatPath(['broll', i, ...rest]);
+}
+
+function placedBroll(input: BrollCheckInput): Placed[] {
+  return (input.plan.broll ?? []).flatMap((item, i): Placed[] => {
+    const window = resolveAnchor(input.timeline, item.anchor);
+    return window === undefined ? [] : [{ i, id: item.id, window }];
+  });
+}
+
+function wordIssues({ plan, wordCount }: BrollCheckInput): PlanIssue[] {
+  return (plan.broll ?? []).flatMap((item, i): PlanIssue[] => {
+    if (item.anchor.endWord < wordCount) return [];
+    return [
+      error('WORD_OUT_OF_RANGE', brollPath(i, 'anchor', 'endWord'), {
+        message: `B-roll "${item.id}" ends at word ${String(item.anchor.endWord)}, but the transcript has ${String(wordCount)} words.`,
+        hint: `Anchor it to words 0 to ${String(Math.max(wordCount - 1, 0))}.`,
+      }),
+    ];
+  });
+}
+
+function cutIssues(input: BrollCheckInput, placed: readonly Placed[]): PlanIssue[] {
+  const found = new Set(placed.map((p) => p.i));
+  return (input.plan.broll ?? []).flatMap((item, i): PlanIssue[] => {
+    if (found.has(i) || item.anchor.endWord >= input.wordCount) return [];
+    return [
+      error('BROLL_WORD_CUT', brollPath(i, 'anchor'), {
+        message: `Every word of B-roll "${item.id}" is cut, so it would never show.`,
+        hint: 'Anchor it to words the cuts keep, or remove the B-roll.',
+      }),
+    ];
+  });
+}
+
+function shortIssues(placed: readonly Placed[]): PlanIssue[] {
+  return placed.flatMap((p): PlanIssue[] => {
+    const ms = p.window.endMs - p.window.startMs;
+    if (ms >= BROLL_MIN_MS) return [];
+    return [
+      error('BROLL_TOO_SHORT', brollPath(p.i, 'anchor'), {
+        message: `B-roll "${p.id}" is on screen for ${String(Math.round(ms))} ms, too short to read.`,
+        hint: `Anchor it to words that last at least ${String(BROLL_MIN_MS)} ms.`,
+      }),
+    ];
+  });
+}
+
+function overlapIssues(placed: readonly Placed[]): PlanIssue[] {
+  return placed.flatMap((later): PlanIssue[] => {
+    const other = placed.find(
+      (p) =>
+        p.i !== later.i &&
+        overlaps(p.window, later.window) &&
+        (p.window.startMs < later.window.startMs ||
+          (p.window.startMs === later.window.startMs && p.i < later.i)),
+    );
+    if (other === undefined) return [];
+    return [
+      error('BROLL_OVERLAP', brollPath(later.i, 'anchor'), {
+        message: `B-roll "${later.id}" overlaps B-roll "${other.id}" in the finished reel.`,
+        hint: 'Anchor the B-roll items to separate words.',
+      }),
+    ];
+  });
+}
+
+function visualIssues(input: BrollCheckInput, placed: readonly Placed[]): PlanIssue[] {
+  const visuals = (input.plan.visuals ?? []).flatMap((visual) => {
+    const window = resolveAnchor(input.timeline, visual.anchor);
+    return window === undefined ? [] : [{ id: visual.id, window }];
+  });
+  return placed.flatMap((p): PlanIssue[] => {
+    const hit = visuals.find((visual) => overlaps(visual.window, p.window));
+    if (hit === undefined) return [];
+    return [
+      error('BROLL_OVERLAPS_VISUAL', brollPath(p.i, 'anchor'), {
+        message: `B-roll "${p.id}" overlaps visual "${hit.id}" in the finished reel.`,
+        hint: 'Anchor the B-roll to words where no data visual is shown.',
+      }),
+    ];
+  });
+}
+
+function fieldIssues({ plan, masks }: BrollCheckInput): PlanIssue[] {
+  return (plan.broll ?? []).flatMap((item, i): PlanIssue[] => {
+    const issues: PlanIssue[] = [];
+    if (item.layout === 'cutout' && masks.person !== 'ready') {
+      issues.push(
+        error('BROLL_CUTOUT_NO_PERSON', brollPath(i, 'layout'), {
+          message: `B-roll "${item.id}" uses cutout, which needs person masks, but they are "${masks.person}" for this analysis.`,
+          hint: 'Use a layout other than cutout, or analyze with person masks.',
+        }),
+      );
+    }
+    if (item.position !== undefined && item.layout !== 'overlay') {
+      issues.push({
+        severity: 'warning',
+        code: 'BROLL_IGNORED_FIELD',
+        path: brollPath(i, 'position'),
+        message: `B-roll "${item.id}" sets position, which only the overlay layout uses.`,
+        hint: 'Remove position, or change the layout to overlay.',
+      });
+    }
+    return issues;
+  });
+}
+
+/** Analysis-dependent B-roll checks (decision 0014): anchors, cuts, length, overlaps, masks. */
+export function brollIssues(input: BrollCheckInput): PlanIssue[] {
+  if ((input.plan.broll ?? []).length === 0) return [];
+  const placed = placedBroll(input);
+  return [
+    ...wordIssues(input),
+    ...cutIssues(input, placed),
+    ...shortIssues(placed),
+    ...overlapIssues(placed),
+    ...visualIssues(input, placed),
+    ...fieldIssues(input),
+  ];
+}

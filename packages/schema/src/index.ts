@@ -39,6 +39,17 @@ export {
 export { StyleSchema, type Style } from './domain/style.js';
 export { VizLayoutSchema, VizSpecSchema, type VizSpec } from './domain/viz-spec.js';
 export { VisualSchema, type Visual } from './domain/visual.js';
+export {
+  BROLL_COVERING_LAYOUTS,
+  BROLL_LAYOUTS,
+  BROLL_MAX_ITEMS,
+  BROLL_MIN_MS,
+  BrollItemSchema,
+  BrollLayoutSchema,
+  type BrollItem,
+  type BrollLayout,
+} from './domain/broll.js';
+export { brollIssues, type BrollCheckInput } from './domain/analysis-check-broll.js';
 export { SPLIT_SEAM_PX, splitActiveRange, splitRow } from './domain/split-layout.js';
 export {
   ACCENT_KINDS,

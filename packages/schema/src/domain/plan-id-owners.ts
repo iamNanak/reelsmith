@@ -19,6 +19,7 @@ export function idOwners(plan: EditPlan): IdOwner[] {
   owners.push(
     ...listOwners('audio.sfx', plan.audio.sfx),
     ...listOwners('visuals', plan.visuals),
+    ...listOwners('broll', plan.broll),
     ...listOwners('camera.moves', plan.camera?.moves),
   );
   return owners;

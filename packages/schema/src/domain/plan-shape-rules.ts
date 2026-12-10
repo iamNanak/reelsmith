@@ -65,7 +65,7 @@ function checkIds(plan: EditPlan): PlanIssue[] {
     const owner = owners[i] ?? { id: '', path: '' };
     return error('DUPLICATE_ID', owner.path, {
       message: `Id "${owner.id}" is already used elsewhere in the plan`,
-      hint: 'Give every cut, sound, visual and camera move a unique id, for example "cut-3".',
+      hint: 'Give every cut, sound, visual, B-roll and camera move a unique id, for example "cut-3".',
     });
   });
 }
