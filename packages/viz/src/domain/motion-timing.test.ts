@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ease, type Easing } from './easing.js';
+import { entryRisePx } from './safe-area.js';
 import {
+  MAX_TRAVEL_SHARE,
   MOTION_INTENSITIES,
   MOTION_TIMING,
   STAGGER_CAP_MS,
@@ -90,6 +92,13 @@ describe('the shared motion table', () => {
     expect(drawnBy('cue-card')).toBe('lottie');
     expect(drawnBy('hook-card')).toBe('lottie');
     expect(drawnBy('emoji-pop')).toBe('engine');
+  });
+});
+
+describe('the 1/3 rule', () => {
+  it('a visual rises into place well under a third of the frame', () => {
+    const size = { width: 1080, height: 1920 };
+    expect(entryRisePx(size) / size.height).toBeLessThan(MAX_TRAVEL_SHARE);
   });
 });
 
