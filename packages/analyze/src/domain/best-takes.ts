@@ -51,6 +51,9 @@ interface Sentence {
 /** A pause this long ends a sentence even without punctuation. */
 const SENTENCE_GAP_MS = 1000;
 const SENTENCE_END = /[.!?…。।]["')\]]*$/u;
+const CLAUSE_END = /[,;:]["')\]]*$/u;
+/** Whisper often runs a retry into the line before as ", and <retry>": split there too. */
+const CLAUSE_JOINERS = new Set(['and', 'so', 'but', 'okay', 'ok']);
 /** Two sentences are takes of one line when this many words line up from the first word… */
 const MIN_MATCHED = 3;
 /** …and they cover this share of the shorter one. */
@@ -79,7 +82,7 @@ export function sentencesOf(words: readonly TranscriptWord[]): Sentence[] {
     current.push(word);
     const next = words[k + 1];
     const gap = next === undefined ? Infinity : next.range.startMs - word.range.endMs;
-    if (SENTENCE_END.test(word.text) || gap >= SENTENCE_GAP_MS) {
+    if (SENTENCE_END.test(word.text) || gap >= SENTENCE_GAP_MS || joinsClause(word, next)) {
       sentences.push(current);
       current = [];
     }
@@ -88,13 +91,20 @@ export function sentencesOf(words: readonly TranscriptWord[]): Sentence[] {
 }
 
 /** Spoken words without fillers and without the earlier take of an immediate repeat. */
+function joinsClause(word: TranscriptWord, next: TranscriptWord | undefined): boolean {
+  return (
+    next !== undefined && CLAUSE_END.test(word.text) && CLAUSE_JOINERS.has(retakeKey(next.text))
+  );
+}
+
 function tokensOf(words: readonly TranscriptWord[]): string[] {
   const spoken = words.filter((word) => !word.filler);
   const repeated = findRetakes(spoken);
-  return spoken
+  const keys = spoken
     .filter((word) => !repeated.some((r) => word.i >= r.fromIndex && word.i <= r.toIndex))
     .map((word) => retakeKey(word.text))
     .filter((key) => key !== '');
+  return CLAUSE_JOINERS.has(keys[0] ?? '') ? keys.slice(1) : keys;
 }
 
 /** Matched words, when the two line up from their first (or second) words; 0 otherwise. */

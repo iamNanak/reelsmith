@@ -99,6 +99,29 @@ describe('findBestTakes', () => {
     expect(findBestTakes(words)).toEqual([]);
   });
 
+  it('finds a retry whisper ran into the sentence before it, after a comma and "and"', () => {
+    const words = transcript([
+      { text: 'A film just opened across China.', atMs: 0 },
+      { text: 'It is called Dune, made by a big studio, and a film just opened', atMs: 3000 },
+      { text: 'across China, with no actors on set.', atMs: 7900 },
+    ]);
+    const [group, ...rest] = findBestTakes(words);
+    expect(rest).toEqual([]);
+    expect(group?.attempts.map((a) => [a.fromIndex, a.toIndex])).toEqual([
+      [0, 5],
+      [15, 26],
+    ]);
+    expect(group?.keep).toBe(1);
+  });
+
+  it('keeps a clause after a comma without "and" inside its sentence', () => {
+    const words = transcript([
+      { text: 'A film just opened across China.', atMs: 0 },
+      { text: 'Last week, a film just opened across China with no actors.', atMs: 3000 },
+    ]);
+    expect(findBestTakes(words)).toEqual([]);
+  });
+
   it('ignores two-word sentences', () => {
     const words = transcript([
       { text: 'Thank you.', atMs: 0 },
