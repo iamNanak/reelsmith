@@ -18,15 +18,8 @@ import { isObject, type JsonObject } from './lottie-json.js';
  * values are BROLL_STYLE_INVALID with the field path. Transitions are numbers the engine
  * interpolates; no animation code lives here.
  */
-export type {
-  BrollCardLook,
-  BrollFitLook,
-  BrollMotionValues,
-  BrollOverlayLook,
-  BrollStyle,
-  BrollTransition,
-} from './broll-style-types.js';
-export { BROLL_CANVASES, BROLL_STYLE_DEFAULTS } from './broll-style-types.js';
+export type { BrollFitLook, BrollStyle } from './broll-style-types.js';
+export { BROLL_STYLE_DEFAULTS } from './broll-style-types.js';
 
 const TOP_KEYS = ['defaultTransition', 'transitions', 'card', 'overlay', 'fit', 'guide', 'note'];
 const OVERLAY_KEYS = ['widthPx', 'heightPx', 'marginPx', 'radiusPx', 'align'];

@@ -13,7 +13,7 @@ export const BROLL_FIXTURE_IDS = [
   'tiny.png',
 ] as const;
 
-export type BrollFixtureId = (typeof BROLL_FIXTURE_IDS)[number];
+type BrollFixtureId = (typeof BROLL_FIXTURE_IDS)[number];
 
 export interface BrollFixture {
   readonly id: BrollFixtureId;

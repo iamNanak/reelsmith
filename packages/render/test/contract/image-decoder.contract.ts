@@ -9,7 +9,7 @@ import type { RgbaImage } from '../../src/ports/surface.port.js';
 const u16 = (n: number): Buffer => Buffer.from([(n >> 8) & 0xff, n & 0xff]);
 
 /** A JPEG with an EXIF segment holding only the Orientation tag (big-endian, one entry). */
-export function withExifOrientation(jpeg: Buffer, orientation: number): Buffer {
+function withExifOrientation(jpeg: Buffer, orientation: number): Buffer {
   const tiff = Buffer.from([
     0x4d,
     0x4d,

@@ -2,7 +2,7 @@ import type { Sfx, Timeline } from '@reelsmith/schema';
 import type { ScheduledBroll } from './broll-schedule.js';
 
 /** The style's "no sound" word, also valid as a plan item's `sound`. */
-export const NO_SOUND = 'none';
+const NO_SOUND = 'none';
 
 /** Two sounds closer than this on the source clock are heard as one muddy hit. */
 export const SOUND_STACK_MS = 300;

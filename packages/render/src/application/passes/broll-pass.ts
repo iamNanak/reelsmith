@@ -36,7 +36,7 @@ interface Held {
 const layerOf = (p: PlacedBroll): Layer => (p.layout === 'cutout' ? 'behind' : 'front');
 
 /** Every hold: a B-roll with no exit whose successor starts within BACK_TO_BACK_MS. */
-export function brollHolds(placed: readonly PlacedBroll[]): Held[] {
+function brollHolds(placed: readonly PlacedBroll[]): Held[] {
   return placed.flatMap((first) => {
     if (first.exitMs !== 0) return [];
     const next = placed.find((p) => {

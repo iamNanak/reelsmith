@@ -62,7 +62,7 @@ function expandSourcePath(plan: unknown, homeDir: string): Result<unknown, PlanI
 }
 
 /** `broll[i].path` like source.path (decision 0014); issues at `broll[i].path`. */
-export function expandBrollPaths(plan: unknown, homeDir: string): Result<unknown, PlanIssue[]> {
+function expandBrollPaths(plan: unknown, homeDir: string): Result<unknown, PlanIssue[]> {
   if (!isRecord(plan) || !Array.isArray(plan['broll'])) {
     return ok(plan);
   }
