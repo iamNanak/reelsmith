@@ -22,8 +22,6 @@ import type { StyleFiles } from '../ports/style-source.port.js';
 import { hookEndOf, hookVisualIssues } from './hook-overlaps.js';
 import { prepareBoundCues, styleBindInput, type PreparedCue } from './prepare-cues.js';
 
-export type { PreparedCue } from './prepare-cues.js';
-
 /** Everything the render needs that does not depend on pixels or fonts. */
 export interface PreparedRender {
   readonly timeline: Timeline;

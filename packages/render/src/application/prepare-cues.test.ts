@@ -9,7 +9,8 @@ import { readCueMarkers } from '../domain/lottie-markers.js';
 import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { styleBindInput } from './prepare-cues.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
-import { prepareRender, type PreparedCue } from './prepare-render.js';
+import type { PreparedCue } from './prepare-cues.js';
+import { prepareRender } from './prepare-render.js';
 
 const DIR = new URL('../../test/fixtures/static-style/presets-fixture/', import.meta.url);
 const readJson = (name: string): unknown => JSON.parse(readFileSync(new URL(name, DIR), 'utf8'));

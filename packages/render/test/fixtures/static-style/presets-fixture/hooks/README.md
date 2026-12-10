@@ -9,7 +9,7 @@ What it has, matching the hook preset contract:
 - Canvas 1080 × 1920, 30 fps, font `Anton-Regular` (the fixture's `fonts/Anton-Regular.ttf`).
 - Text layers `slot:line-1`, `slot:line-2`, `slot:line-3`: point text, centre-justified, x 540,
   96 px, line centres at y 828 / 960 / 1092 (line step 132 px, as in `hooks.json`).
-- Shape layers `box:line-1..3`: one 720 × 124 rectangle (radius 24) behind each line, with a
+- Shape layers `box:line-1..3`: one 300 × 124 rectangle (radius 24; about 40–50 px padding a side around the placeholder) behind each line, with a
   `color:plate` fill.
 - A `color:text` Fill effect on each text layer.
 - Markers `hook.in` (0, 12 frames), `hook.hold` (12, 0 frames = still), `hook.out` (60, 9 frames);

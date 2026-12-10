@@ -426,6 +426,8 @@ styles/<id>/
   - Draw each plate around the **placeholder text** of its line layer at the designed size.
     Padding = designed rectangle width − placeholder width; the new width is the real line's
     width plus that padding (`box:block`: the widest line and the widest placeholder).
+  - Lines are fitted to 820 px **less the widest padding**, so a plate that hugs its line stays
+    inside x 130–950 too. Keep the padding modest (about 40 px a side).
   - Keep plate layers and their groups **unscaled (100%)**, so rectangle units are design
     pixels.
   - A keyframed size (a plate that grows in) is scaled proportionally: every keyframe's width
@@ -492,7 +494,8 @@ All sizes are design pixels on 1080 × 1920.
 
 `positions` are the y of the text block's **visual centre**. Point text draws its baseline at the
 layer's position, so the engine reads the designed block centre from your template as the
-midpoint of the `slot:line-1` and `slot:line-<maxLines>` baselines, minus half the letters'
+midpoint of the `slot:line-1` and `slot:line-<maxLines>` baselines on the settled card (the
+`hook.hold` frame, so lines that slide in count where they stop), minus half the letters'
 ascent (the font's `ascent` in the Lottie font list, as a share of the designed size; the whole
 size when it is missing):
 

@@ -21,9 +21,9 @@ describe('hook card on the real engine (T4 smoke)', () => {
     });
     // One line, placed at "auto" → "upper" (520; no face track): line 1's plate (designed at
     // y 828) moves by 520 − 959 + 132 = −307 and is the lime palette colour.
-    expect(isColour(pixel(frame, 540 - 150, 521), [198, 255, 0], 3)).toBe(true);
+    expect(isColour(pixel(frame, 540 - 115, 521), [198, 255, 0], 3)).toBe(true);
     // Lines 2 and 3 are unused: their plates (now at y 653 and 785) are hidden.
-    expect(isColour(pixel(frame, 540 - 150, 653), [198, 255, 0], 3)).toBe(false);
-    expect(isColour(pixel(frame, 540 - 150, 785), [198, 255, 0], 3)).toBe(false);
+    expect(isColour(pixel(frame, 540 - 115, 653), [198, 255, 0], 3)).toBe(false);
+    expect(isColour(pixel(frame, 540 - 115, 785), [198, 255, 0], 3)).toBe(false);
   });
 });

@@ -9,8 +9,20 @@ import type { MeasureCueText } from '../src/domain/text-fit.js';
 const PILLS = new URL('./fixtures/static-style/presets-fixture/hooks/pills.json', import.meta.url);
 const template: unknown = JSON.parse(readFileSync(PILLS, 'utf8'));
 
-/** Fake shaping: every grapheme (space included) is 0.5 × size wide. */
-const measure: MeasureCueText = ({ text, sizePx }) => graphemeCount(text) * sizePx * 0.5;
+/** Fake shaping: every grapheme (space included) is 0.45 × size wide. */
+const measure: MeasureCueText = ({ text, sizePx }) => graphemeCount(text) * sizePx * 0.45;
+
+/** 43.2 px a grapheme at 96 px; placeholder "LINE 1" = 259.2 px; plate 300 → padding 40.8. */
+const GRAPHEME = 43.2;
+const PADDING = 300 - 6 * GRAPHEME;
+
+/** The plate rectangle's [w, h], widths rounded to 0.001 px (fake widths are decimals). */
+function plate(lottie: unknown, name: string): unknown {
+  const size = plateSize(lottie, name) as number[];
+  return [Math.round((size[0] ?? 0) * 1000) / 1000, size[1]];
+}
+
+const px = (graphemes: number) => Math.round((graphemes * GRAPHEME + PADDING) * 1000) / 1000;
 
 const HOOK: HookCue = {
   preset: 'pills',
@@ -61,7 +73,7 @@ function opacity(lottie: unknown, name: string): unknown {
 }
 
 describe('fillHook on the stand-in pills preset', () => {
-  // Designed 96 px → 48 px a grapheme; placeholder "LINE 1" = 288 px; plate 720 → padding 432.
+  // Lines fit 820 − 40.8 = 779.2 px (the plate padding is kept inside the safe box).
   it('fills two balanced lines, empties the third and keeps the designed size', () => {
     const { lottie, lines, issues } = fill();
     expect(lines.lines).toEqual(['3 mistakes I made', 'as a new runner']);
@@ -74,10 +86,26 @@ describe('fillHook on the stand-in pills preset', () => {
 
   it('sizes each used plate to its line plus the designed padding, hides unused plates', () => {
     const { lottie } = fill();
-    expect(plateSize(lottie, 'box:line-1')).toEqual([17 * 48 + 432, 124]);
-    expect(plateSize(lottie, 'box:line-2')).toEqual([15 * 48 + 432, 124]);
+    expect(plate(lottie, 'box:line-1')).toEqual([px(17), 124]);
+    expect(plate(lottie, 'box:line-2')).toEqual([px(15), 124]);
     expect(opacity(lottie, 'box:line-3')).toBe(0);
     expect(opacity(lottie, 'box:line-1')).not.toBe(0);
+  });
+
+  it('fits lines to the safe box less the plate padding, so plates stay inside it', () => {
+    // Plates 600 wide → padding 340.8 → lines fit 479.2 px: 18 graphemes (777.6) break in two.
+    const wide = structuredClone(template);
+    for (const name of ['box:line-1', 'box:line-2', 'box:line-3']) {
+      const shapes = layer(wide, name).shapes as { it: { ty: string; s?: { k: number[] } }[] }[];
+      const rect = shapes[0]?.it.find((item) => item.ty === 'rc');
+      if (rect?.s !== undefined) rect.s.k = [600, 124];
+    }
+    const hook = { ...HOOK, text: 'one two three four' };
+    const { lottie, lines } = fill({ template: wide, lottie: wide, hook });
+    expect(lines.lines).toEqual(['one two', 'three four']);
+    const widest = Math.max(...lines.widthsPx) + 600 - 6 * GRAPHEME;
+    expect(widest).toBeLessThanOrEqual(820);
+    expect((plateSize(lottie, 'box:line-2') as number[])[0]).toBeCloseTo(widest, 6);
   });
 
   /** box:line-2 turned into one plate behind all 3 lines (centre y 960, 2 × 132 + 124 tall). */
@@ -87,7 +115,7 @@ describe('fillHook on the stand-in pills preset', () => {
     plate.nm = 'box:block';
     const shapes = plate.shapes as { it: { ty: string; s?: { k: number[] } }[] }[];
     const rect = shapes[0]?.it.find((item) => item.ty === 'rc');
-    if (rect?.s !== undefined) rect.s.k = [720, 2 * 132 + 124];
+    if (rect?.s !== undefined) rect.s.k = [300, 2 * 132 + 124];
     return block;
   }
 
@@ -100,7 +128,7 @@ describe('fillHook on the stand-in pills preset', () => {
     const block = blockTemplate();
     const { lottie } = fill({ template: block, lottie: block });
     // 2 of 3 lines used: one line step (132) shorter, centre 66 higher (on the 2 used lines).
-    expect(plateSize(lottie, 'box:block')).toEqual([17 * 48 + 432, 132 + 124]);
+    expect(plate(lottie, 'box:block')).toEqual([px(17), 132 + 124]);
     expect(plateCentre(lottie, 'box:block')).toEqual([0, -66]);
   });
 
@@ -108,7 +136,7 @@ describe('fillHook on the stand-in pills preset', () => {
     const block = blockTemplate();
     const text = 'Why nobody\ntells you this\nabout sleep';
     const { lottie } = fill({ template: block, lottie: block, hook: { ...HOOK, text } });
-    expect(plateSize(lottie, 'box:block')).toEqual([14 * 48 + 432, 2 * 132 + 124]);
+    expect(plate(lottie, 'box:block')).toEqual([px(14), 2 * 132 + 124]);
     expect(plateCentre(lottie, 'box:block')).toEqual([0, 0]);
   });
 

@@ -8,7 +8,7 @@ import {
 } from '@reelsmith/schema';
 import type { HookCue } from './hook-cue.js';
 import { breakHookLines, type HookLines } from './hook-lines.js';
-import type { BoxFit } from './lottie-box.js';
+import { designedBoxWidth, type BoxFit } from './lottie-box.js';
 import { injectSlots } from './lottie-inject.js';
 import { isObject, numberField, objectsIn, stringField, type JsonObject } from './lottie-json.js';
 import { collectSlotSites, findTemplateSlots } from './lottie-layers.js';
@@ -25,6 +25,10 @@ import { fitFloor, type MeasureCueText } from './text-fit.js';
  * measured at its designed size, is the plate's designed text width; the real line's width at
  * the shared size is its new text width. `box:block` uses the widest of each, and loses one
  * line step of height (from its bottom edge) for each unused line.
+ *
+ * Fit width: a point-text line fits the safe box's width (820 px, x 130–950) less the widest
+ * designed plate padding (plate width − its placeholder width), so a plate that hugs its line
+ * stays inside x 130–950 too. Box text (`sz`) keeps the designer's own box width.
  */
 export interface HookFillInput {
   readonly hook: HookCue;
@@ -44,8 +48,8 @@ export interface HookFill {
   readonly issues: readonly PlanIssue[];
 }
 
-/** The fit width of a point-text line layer: the safe box's width (x 130–950). */
-export const HOOK_FIT_WIDTH_PX = 820;
+/** The safe box's width on the design canvas (x 130–950): text and plates stay inside it. */
+const HOOK_FIT_WIDTH_PX = 820;
 
 const BLOCK_BOX = 'block';
 
@@ -99,6 +103,19 @@ function drawnWidth(
   return shaped + style.trackingEm * sizePx * graphemeCount(drawn);
 }
 
+/** The widest plate padding in the template (plate width − its placeholder's); 0 without plates. */
+function platePaddingPx(input: HookFillInput, designed: readonly number[]): number {
+  const sites = collectSlotSites(input.template);
+  const names = designed.map((_, index) => lineName(index));
+  const paddings = (sites.ok ? sites.value : []).flatMap((site) => {
+    if (site.kind !== 'box') return [];
+    const block = site.name === BLOCK_BOX;
+    const text = block ? Math.max(0, ...designed) : designed[names.indexOf(site.name)];
+    return text === undefined ? [] : [designedBoxWidth(site) - text];
+  });
+  return Math.max(0, ...paddings);
+}
+
 /** Each line layer's placeholder width at its designed size, in the template's own font. */
 function placeholderWidths(input: HookFillInput): number[] {
   const docs = lineDocuments(input.template);
@@ -111,10 +128,13 @@ function placeholderWidths(input: HookFillInput): number[] {
   });
 }
 
-function plateFits(input: HookFillInput, lines: HookLines): Record<string, BoxFit> {
+function plateFits(
+  input: HookFillInput,
+  lines: HookLines,
+  designed: readonly number[],
+): Record<string, BoxFit> {
   const slots = findTemplateSlots(input.template);
   const boxes = new Set(slots.ok ? slots.value.boxes : []);
-  const designed = placeholderWidths(input);
   const fits: Record<string, BoxFit> = {};
   designed.forEach((designedTextWidthPx, index) => {
     const name = lineName(index);
@@ -148,7 +168,10 @@ function applySize(lottie: unknown, maxLines: number, sizePx: number): void {
   }
 }
 
-function breakLines(input: HookFillInput): Result<HookLines, EngineError> {
+function breakLines(
+  input: HookFillInput,
+  designed: readonly number[],
+): Result<HookLines, EngineError> {
   const style = lineStyle(lineDocuments(input.lottie).get(lineName(0))?.[0]);
   if (style === undefined) {
     const message = "The hook preset's slot:line-1 has no font or text size.";
@@ -157,7 +180,7 @@ function breakLines(input: HookFillInput): Result<HookLines, EngineError> {
   const lines = breakHookLines({
     text: input.hook.text,
     maxLines: input.hook.maxLines,
-    fitWidthPx: style.boxPx ?? HOOK_FIT_WIDTH_PX,
+    fitWidthPx: style.boxPx ?? HOOK_FIT_WIDTH_PX - platePaddingPx(input, designed),
     designedPx: style.designedPx,
     floorPx: fitFloor(style.designedPx, { minTextPx: input.minTextPx }),
     uppercase: style.uppercase,
@@ -170,13 +193,14 @@ function breakLines(input: HookFillInput): Result<HookLines, EngineError> {
 }
 
 export function fillHook(input: HookFillInput): Result<HookFill, EngineError> {
-  const lines = breakLines(input);
+  const designed = placeholderWidths(input);
+  const lines = breakLines(input, designed);
   if (!lines.ok) return lines;
   const texts: Record<string, string> = {};
   for (let index = 0; index < input.hook.maxLines; index += 1) {
     texts[lineName(index)] = lines.value.lines[index] ?? '';
   }
-  const boxes = plateFits(input, lines.value);
+  const boxes = plateFits(input, lines.value, designed);
   const filled = injectSlots(input.lottie, { texts, colors: {}, boxes });
   if (!filled.ok) return filled;
   applySize(filled.value, input.hook.maxLines, lines.value.sizePx);

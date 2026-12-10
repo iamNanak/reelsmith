@@ -25,11 +25,12 @@ import { setUpCamera, type CameraRig } from './camera-setup.js';
 import { anchorCues } from './cue-anchors.js';
 import { readFaceSamples } from './face-track.js';
 import type { PassVisuals } from './frame-passes.js';
+import { hookEndOf } from './hook-overlaps.js';
 import { setUpHookScene, type HookPlacer } from './hook-scene.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
-import { setUpVisuals } from './visual-setup.js';
+import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
 
 /**
  * Everything about one render that depends on its canvas: the frame layout and caption look,
@@ -125,7 +126,10 @@ async function sceneVisuals(
   context: { prepared: PreparedRender; size: Size; toFrame: SourceToFrameAt },
 ): Promise<SceneVisuals> {
   const { size, toFrame } = context;
-  const scheduled = setUpVisuals(req.plan, context.prepared.timeline, deps.visualFrames);
+  const { timeline, cues } = context.prepared;
+  // The hook wins the opening: a split in its time starts after it (decision 0013).
+  const all = setUpVisuals(req.plan, timeline, deps.visualFrames);
+  const scheduled = holdSplitsForHook(all, hookEndOf(cues));
   const track = {
     faceTracks: deps.faceTracks,
     ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),

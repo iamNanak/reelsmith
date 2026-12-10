@@ -263,23 +263,20 @@ describe('hook card wiring on the real engine', { timeout: 120_000 }, () => {
       const frame = frames.get(0) as Uint8Array;
       still(frame, `hook-${canvas.replace(':', 'x')}.png`, size);
       const box = safeBox(size);
-      // The block (white plates, which the placement moves) stays inside vertically...
-      const plates = boundsOf(frame, size, { rgb: [255, 255, 255] });
-      expect(plates, canvas).toBeDefined();
-      expect(plates?.y ?? -1, canvas).toBeGreaterThanOrEqual(box.y);
-      expect((plates?.y ?? 0) + (plates?.height ?? Infinity), canvas).toBeLessThanOrEqual(
-        box.y + box.height,
-      );
-      // ...and the text (#111111) inside it on both axes. The stand-in plates' designed padding
-      // (720 px around a 288 px placeholder) is wider than a real preset's, so a long line's
-      // plate may reach past the sides; their sizing is lottie-box.ts's rule, not placement.
-      const text = boundsOf(frame, size, { rgb: [17, 17, 17] });
-      expect(text, canvas).toBeDefined();
-      if (text === undefined) continue;
-      expect(text.x, canvas).toBeGreaterThanOrEqual(box.x);
-      expect(text.x + text.width, canvas).toBeLessThanOrEqual(box.x + box.width);
-      expect(text.y, canvas).toBeGreaterThanOrEqual(box.y);
-      expect(text.y + text.height, canvas).toBeLessThanOrEqual(box.y + box.height);
+      // The white plates (placed vertically, fitted with their padding inside x 130–950) and
+      // the text (#111111) stay inside the safe box on both axes.
+      for (const rgb of [
+        [255, 255, 255],
+        [17, 17, 17],
+      ]) {
+        const drawn = boundsOf(frame, size, { rgb });
+        expect(drawn, canvas).toBeDefined();
+        if (drawn === undefined) continue;
+        expect(drawn.x, canvas).toBeGreaterThanOrEqual(box.x);
+        expect(drawn.x + drawn.width, canvas).toBeLessThanOrEqual(box.x + box.width);
+        expect(drawn.y, canvas).toBeGreaterThanOrEqual(box.y);
+        expect(drawn.y + drawn.height, canvas).toBeLessThanOrEqual(box.y + box.height);
+      }
     }
   });
 

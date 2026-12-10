@@ -14,6 +14,13 @@ describe('hookDesignedCentreY', () => {
     expect(hookDesignedCentreY(template, 2)).toBe((863 + 995) / 2 - 36);
   });
 
+  it('reads slide-in lines where they settle (Mural pills: baselines 870 and 1134)', () => {
+    const mural = new URL('../../../styles/mural/hooks/pills.json', import.meta.url);
+    const lottie: unknown = JSON.parse(readFileSync(mural, 'utf8'));
+    // Keyframes 894 → 870 by the hold; the plates settle at 828–1092 (centre 960).
+    expect(hookDesignedCentreY(lottie, 3)).toBe((870 + 1134) / 2 - 36);
+  });
+
   it('is undefined when a line layer is missing', () => {
     expect(hookDesignedCentreY(template, 4)).toBeUndefined();
     expect(hookDesignedCentreY({ layers: [] }, 3)).toBeUndefined();

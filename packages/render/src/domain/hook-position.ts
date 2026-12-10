@@ -1,5 +1,6 @@
 import type { PlanIssue } from '@reelsmith/schema';
 import type { Rect } from './geometry.js';
+import { AUTO_POSITION } from './hook-choices.js';
 import type { HookPosition } from './hook-preset-parts.js';
 
 /**
@@ -145,7 +146,7 @@ function issueFor(code: IssueCode, position: string, path: string): PlanIssue {
 }
 
 function choose(input: HookPlaceInput, candidates: readonly Candidate[]): Choice {
-  if (input.requested !== 'auto') {
+  if (input.requested !== AUTO_POSITION) {
     const named = candidates.find((item) => item.name === input.requested);
     if (named !== undefined) return { candidate: named, codes: namedWarnings(named) };
   }

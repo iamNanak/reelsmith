@@ -246,8 +246,7 @@ interface ReportContext {
 function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
   const { prepared, drawn } = context;
   const rate = req.source.frameRate;
-  const schedule = prepared.cues.map((cue) => cue.schedule);
-  const cues = reportCues(schedule, drawn.passes.splitRanges);
+  const cues = reportCues(prepared.cues, drawn.passes.splitRanges);
   return {
     version: 1,
     outputPath: context.outputPath,

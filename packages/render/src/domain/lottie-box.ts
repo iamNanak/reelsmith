@@ -106,6 +106,11 @@ function trimBottom(site: BoxSite, trimHeightPx: number): void {
   }
 }
 
+/** The plate's designed width: its widest size keyframe (the settled plate), design px. */
+export function designedBoxWidth(site: BoxSite): number {
+  return Math.max(0, ...numberPairs(site.size).map((pair) => pair[0] ?? 0));
+}
+
 /** Resizes (or hides) one plate in place, following the sizing rule above. */
 export function fitBox(site: BoxSite, fit: BoxFit): void {
   if (fit === 'hidden') {
@@ -113,7 +118,7 @@ export function fitBox(site: BoxSite, fit: BoxFit): void {
     return;
   }
   const pairs = numberPairs(site.size);
-  const designed = Math.max(0, ...pairs.map((pair) => pair[0] ?? 0));
+  const designed = designedBoxWidth(site);
   const width = Math.max(0, fit.textWidthPx + designed - fit.designedTextWidthPx);
   for (const pair of pairs) {
     const designedWidth = pair[0] ?? 0;

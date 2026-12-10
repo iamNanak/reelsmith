@@ -21,7 +21,7 @@ export interface HookConfig extends BinderConfig {
 }
 
 /** The hook cue's id, reported in RenderReport.cueEvents. */
-export const HOOK_CUE_ID = 'hook';
+const HOOK_CUE_ID = 'hook';
 
 const LINE_BREAKS = /[\r\n]/gu;
 

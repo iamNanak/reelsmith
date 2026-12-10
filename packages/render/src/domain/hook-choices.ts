@@ -8,7 +8,7 @@ import type { HookSlot } from './hook-slot.js';
  * palette with its accent, else plate, colour replaced by the caption highlight) and the
  * position ("auto" when absent). Unknown names are errors with a did-you-mean and the list.
  */
-export const CAPTIONS_PALETTE = 'captions';
+const CAPTIONS_PALETTE = 'captions';
 export const AUTO_POSITION = 'auto';
 
 /** Palette keys "captions" may recolour, in order: the first one the default palette has. */
