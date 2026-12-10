@@ -161,4 +161,19 @@ describe('reelAudioGraph', () => {
     });
     expect(graph.build()).not.toMatch(/afftdn|aeval/);
   });
+
+  it('gives the cleaned voice its makeup gain before any censor gate', () => {
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, {
+      sourcePath: '/c',
+      sourceHasAudio: true,
+      plan,
+      voice: {
+        enhance: 'standard',
+        makeupDb: 3.4,
+        censor: { mode: 'mute', ranges: [{ startMs: 100, endMs: 200 }] },
+      },
+    });
+    expect(graph.build()).toMatch(/acompressor=[^,]+,volume=volume=3\.4dB,aeval=/);
+  });
 });

@@ -42,6 +42,17 @@ describe('brandReplaceRules', () => {
     expect(rules).toEqual([{ from: 'Wicked Club', to: 'Wiki Club' }]);
   });
 
+  it("keeps a possessive: VDU's becomes Vidu's", () => {
+    const rules = brandReplaceRules({
+      words: words("Even VDU's new model and reelsmith’s editor"),
+      terms: [{ term: 'Vidu', soundsLike: ['VDU'] }, reelsmith],
+    });
+    expect(rules).toEqual([
+      { from: "VDU's", to: "Vidu's" },
+      { from: 'reelsmith’s', to: 'Reelsmith’s' },
+    ]);
+  });
+
   it('leaves words that are already right, and gives each phrase one rule', () => {
     const rules = brandReplaceRules({
       words: words('Reelsmith, reelsmith and reelsmith.'),
@@ -66,5 +77,13 @@ describe('mergeBrandTerms', () => {
       remove: ['ZETA'],
     });
     expect(merged).toEqual([{ term: 'Alpha' }, { term: 'reelsmith', soundsLike: ['real smith'] }]);
+  });
+
+  it('removes before it adds, so one call can replace a term', () => {
+    const merged = mergeBrandTerms([{ term: 'Vidu', soundsLike: ['VDU', "VDU's"] }], {
+      remove: ['vidu'],
+      add: [{ term: 'Vidu', soundsLike: ['VDU'] }],
+    });
+    expect(merged).toEqual([{ term: 'Vidu', soundsLike: ['VDU'] }]);
   });
 });

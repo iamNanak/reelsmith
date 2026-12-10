@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 import type { FrameSpanPlan } from '../../src/domain/frame-spans.js';
 import { reelAudioGraph, reelInputArgs, type VoiceSpec } from '../../src/domain/reel-audio.js';
-import { ffmpegBytes, ffmpegPresent, ffmpegSync, makeTempDir } from './ffmpeg-env.js';
+import { levelVoice } from '../../src/application/level-voice.js';
+import { measureVoice } from '../../src/application/measure-loudness.js';
+import { ffmpegBytes, ffmpegPresent, ffmpegSync, makeTempDir, toolDeps } from './ffmpeg-env.js';
 
 /*
  * A 3 s "voice": a rising tone (a chirp, so it never repeats and lag is unambiguous) at 0.3 in
@@ -95,5 +97,16 @@ describe.skipIf(!ffmpegPresent)('voice clean-up and censor on real ffmpeg', () =
     expect(rmsDb(muted, 1.68, 1.92)).toBeLessThan(-90);
     expect(rmsDb(muted, 2.0, 2.4)).toBeGreaterThan(-20);
     expect(rmsDb(bleeped, 1.68, 1.92)).toBeCloseTo(-23, 0);
+  });
+
+  it('levels the cleaned voice back to its own loudness', async () => {
+    const spec = { sourcePath: clip, sourceHasAudio: true, plan };
+    const leveled = await levelVoice(toolDeps(), { ...spec, voice: { enhance: 'strong' } });
+    if (!leveled.ok) throw new Error(leveled.error.message);
+    expect(Math.abs(leveled.value.voice?.makeupDb ?? 0)).toBeGreaterThan(0.5);
+    const dry = await measureVoice(toolDeps(), spec);
+    const wet = await measureVoice(toolDeps(), leveled.value);
+    if (!dry.ok || !wet.ok) throw new Error('loudness not measured');
+    expect(wet.value.inputI).toBeCloseTo(dry.value.inputI, 0);
   });
 });

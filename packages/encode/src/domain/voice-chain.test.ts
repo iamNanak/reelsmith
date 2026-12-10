@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filter } from './filter-graph.js';
-import { AFFTDN_LATENCY_SAMPLES, enhanceFilters } from './voice-chain.js';
+import { AFFTDN_LATENCY_SAMPLES, enhanceFilters, makeupGainDb } from './voice-chain.js';
 
 describe('enhanceFilters', () => {
   it('builds the standard voice chain: rumble cut, denoise, presence, de-ess, gentle compression', () => {
@@ -41,5 +41,18 @@ describe('enhanceFilters', () => {
 
   it('tracks the noise floor instead of assuming one', () => {
     expect(enhanceFilters('standard')).toContainEqual(filter('afftdn', { nr: 12, nf: -50, tn: 1 }));
+  });
+});
+
+describe('makeupGainDb', () => {
+  it('gives back what the clean-up took, to 0.1 dB', () => {
+    expect(makeupGainDb({ dry: -14.8, wet: -19.53 })).toBe(4.7);
+    expect(makeupGainDb({ dry: -20, wet: -19 })).toBe(-1);
+  });
+
+  it('never boosts silence and stays within 12 dB', () => {
+    expect(makeupGainDb({ dry: -Infinity, wet: -Infinity })).toBe(0);
+    expect(makeupGainDb({ dry: -75, wet: -80 })).toBe(0);
+    expect(makeupGainDb({ dry: -10, wet: -40 })).toBe(12);
   });
 });

@@ -82,3 +82,18 @@ export function enhanceFilters(strength: EnhanceStrength): Filter[] {
     }),
   ];
 }
+
+/** Below this the voice is silence; leveling it would only lift noise. */
+const SILENT_LUFS = -70;
+const MAX_MAKEUP_DB = 12;
+
+/**
+ * The gain that brings the cleaned voice back to the loudness it had before (integrated
+ * LUFS of each, measured alone), rounded to 0.1 dB and kept within ±12 dB.
+ */
+export function makeupGainDb(loudness: { readonly dry: number; readonly wet: number }): number {
+  const { dry, wet } = loudness;
+  if (!Number.isFinite(dry) || !Number.isFinite(wet) || Math.min(dry, wet) < SILENT_LUFS) return 0;
+  const gain = Math.min(MAX_MAKEUP_DB, Math.max(-MAX_MAKEUP_DB, dry - wet));
+  return Math.round(gain * 10) / 10;
+}

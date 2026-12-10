@@ -17,6 +17,7 @@ import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import type { ReelAudioSpec, ReelMusic, VoiceSpec } from '../domain/reel-audio.js';
 import { linkedAbort } from './frame-stream.js';
+import { levelVoice } from './level-voice.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
 import { checkSpace, nothingKept, type EncoderDeps, type ProgressFn } from './output-checks.js';
@@ -116,8 +117,14 @@ export async function openReelEncoder(
   if (space !== undefined) return err(space);
   const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: rate.value });
   for (const warning of warnings) req.onWarning?.(warning);
-  const audio = { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) };
   req.onProgress?.({ stage: 'loudness', percent: 0 });
+  const leveled = await levelVoice(
+    deps,
+    { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) },
+    req.signal,
+  );
+  if (!leveled.ok) return leveled;
+  const audio = leveled.value;
   const loudness = await measureLoudness(deps, audio, req.signal);
   if (!loudness.ok) return loudness;
   const size = reelSize(req.canvas);

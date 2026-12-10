@@ -291,6 +291,24 @@ describe('real ReelRenderer adapter', () => {
     expect(seen[0]).not.toHaveProperty('music');
   });
 
+  it('gives encode the voice clean-up and censor ranges, and none when not asked', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const s = stub({
+      openReelEncoder: (req) => {
+        seen.push({ ...req });
+        return Promise.resolve(ok(s.sink));
+      },
+    });
+    const voice = {
+      enhance: 'standard' as const,
+      censor: { mode: 'bleep' as const, ranges: [{ startMs: 100, endMs: 300 }] },
+    };
+    await createRealReelRenderer(s.engines).render({ ...request, voice });
+    await createRealReelRenderer(s.engines).render(request);
+    expect(seen[0]?.['voice']).toEqual(voice);
+    expect(seen[1]).not.toHaveProperty('voice');
+  });
+
   it('does not open the encoder when the source cannot be opened', async () => {
     const s = stub({ openSourceFrames: () => err(engineError('NOTHING_KEPT', 'all cut')) });
     const result = await createRealReelRenderer(s.engines).render(request);

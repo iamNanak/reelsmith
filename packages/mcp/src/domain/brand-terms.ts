@@ -57,12 +57,34 @@ function nearMiss(span: readonly BrandWord[], target: string): boolean {
   return editDistance(spoken, target) <= allowance(target);
 }
 
+const bare = (w: BrandWord): string => w.text.replace(/^\p{P}+|\p{P}+$/gu, '');
+
+const POSSESSIVE = /['’]s$/u;
+
+/** The span without a possessive on its last word ("VDU's" → "VDU"), and that ending. */
+function withoutPossessive(span: readonly BrandWord[]): { span: BrandWord[]; ending: string } {
+  const last = span.at(-1);
+  const bareLast = last === undefined ? '' : bare(last);
+  const ending = POSSESSIVE.exec(bareLast)?.[0] ?? '';
+  if (last === undefined || ending === '') return { span: [...span], ending: '' };
+  const trimmed = { ...last, text: bareLast.slice(0, -ending.length) };
+  return { span: [...span.slice(0, -1), trimmed], ending };
+}
+
 function matches(span: readonly BrandWord[], term: BrandTerm): boolean {
   const target = letters(term.term);
   const keys = span.map((w) => replaceWordKey(w.text)).join(' ');
   if (letters(span.map((w) => w.text).join('')) === target) return true;
   if ((term.soundsLike ?? []).some((alias) => replaceRuleKey(alias) === keys)) return true;
   return nearMiss(span, target);
+}
+
+/** A term heard here, as written ("Vidu") or possessive ("VDU's" → "Vidu's"). */
+function termAt(span: readonly BrandWord[], terms: readonly BrandTerm[]): string | undefined {
+  const owned = withoutPossessive(span);
+  const term = terms.find((t) => matches(owned.span, t));
+  if (term !== undefined) return `${term.term}${owned.ending}`;
+  return owned.ending === '' ? undefined : terms.find((t) => matches(span, t))?.term;
 }
 
 function consecutive(words: readonly BrandWord[], start: number, length: number): BrandWord[] {
@@ -72,14 +94,12 @@ function consecutive(words: readonly BrandWord[], start: number, length: number)
   return span.every((w, k) => w.i === first.i + k) ? span : [];
 }
 
-const bare = (w: BrandWord): string => w.text.replace(/^\p{P}+|\p{P}+$/gu, '');
-
 /** The first term (and span length) that matches at `start`, shortest span first. */
 function matchAt(words: readonly BrandWord[], start: number, terms: readonly BrandTerm[]) {
   for (let length = 1; length <= MAX_SPAN; length++) {
     const span = consecutive(words, start, length);
-    const term = span.length === 0 ? undefined : terms.find((t) => matches(span, t));
-    if (term !== undefined) return { span, term };
+    const to = span.length === 0 ? undefined : termAt(span, terms);
+    if (to !== undefined) return { span, to };
   }
   return undefined;
 }
@@ -103,7 +123,7 @@ export function brandReplaceRules(req: {
     }
     const from = found.span.map(bare).join(' ');
     const key = replaceRuleKey(from);
-    if (from !== found.term.term && !rules.has(key)) rules.set(key, { from, to: found.term.term });
+    if (from !== found.to && !rules.has(key)) rules.set(key, { from, to: found.to });
     start += found.span.length;
   }
   return [...rules.values()];
@@ -111,13 +131,13 @@ export function brandReplaceRules(req: {
 
 const termKey = (term: string): string => term.trim().normalize('NFC').toLowerCase();
 
-/** The saved list after adding (a term again replaces it, any case) and removing, sorted. */
+/** The saved list after removing, then adding (a term again replaces it, any case), sorted. */
 export function mergeBrandTerms(
   saved: readonly BrandTerm[],
   change: { readonly add?: readonly BrandTerm[]; readonly remove?: readonly string[] },
 ): BrandTerm[] {
   const byKey = new Map(saved.map((t) => [termKey(t.term), t]));
-  for (const term of change.add ?? []) byKey.set(termKey(term.term), term);
   for (const term of change.remove ?? []) byKey.delete(termKey(term));
+  for (const term of change.add ?? []) byKey.set(termKey(term.term), term);
   return [...byKey.values()].sort((a, b) => termKey(a.term).localeCompare(termKey(b.term)));
 }

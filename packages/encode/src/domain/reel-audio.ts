@@ -1,6 +1,6 @@
 import type { TimeRange } from '@reelsmith/schema';
 import { censorFilter, censorOutputSpans, type CensorMode } from './censor-chain.js';
-import type { Filter, FilterGraphBuilder } from './filter-graph.js';
+import { filter, type Filter, type FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
 import {
   buildMix,
@@ -18,6 +18,11 @@ import { enhanceFilters, type EnhanceStrength } from './voice-chain.js';
 export interface VoiceSpec {
   /** Voice clean-up; absent means off. */
   readonly enhance?: EnhanceStrength;
+  /**
+   * Gain after the clean-up that gives the voice back its own loudness (measured by
+   * `levelVoice`), so the speech-to-music balance and the ducking stay as without it.
+   */
+  readonly makeupDb?: number;
   /** Words to hide, as SOURCE time ranges (from the transcript). */
   readonly censor?: { readonly mode: CensorMode; readonly ranges: readonly TimeRange[] };
 }
@@ -75,6 +80,10 @@ function voiceFilters(spec: ReelAudioSpec): Filter[] {
   const { voice } = spec;
   if (voice === undefined || !spec.sourceHasAudio) return [];
   const enhance = voice.enhance === undefined ? [] : enhanceFilters(voice.enhance);
+  const makeup =
+    voice.enhance === undefined || voice.makeupDb === undefined || voice.makeupDb === 0
+      ? []
+      : [filter('volume', { volume: `${String(voice.makeupDb)}dB` })];
   const spans =
     voice.censor === undefined
       ? []
@@ -83,11 +92,11 @@ function voiceFilters(spec: ReelAudioSpec): Filter[] {
     voice.censor === undefined || spans.length === 0
       ? []
       : [censorFilter({ mode: voice.censor.mode, spans })];
-  return [...enhance, ...censor];
+  return [...enhance, ...makeup, ...censor];
 }
 
-/** The cut speech, cleaned and censored when asked. */
-function voiceTrack(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
+/** The cut speech, cleaned and censored when asked: the voice the mix and the ducking hear. */
+export function voiceTrack(graph: FilterGraphBuilder, spec: ReelAudioSpec): string {
   const speech = speechOrSilence(graph, spec);
   const filters = voiceFilters(spec);
   if (filters.length === 0) return speech;
