@@ -88,13 +88,19 @@ export interface CutSpanCommand {
 export function cutSpanArgs(cmd: CutSpanCommand): string[] {
   const { choice } = cmd;
   const seek = choice.mode === 'copy' ? choice.fromMs + 0.5 : choice.fromMs;
+  const length = seconds(cmd.endMs - seek);
+  // The output length too: a constant grid otherwise held one frame for 56 s past an 87 ms gap.
   const codecs =
     choice.mode === 'copy'
       ? ['-c', 'copy', '-avoid_negative_ts', 'make_zero']
-      : [...videoEncoderArgs(cmd.encoders.video, cmd.rate), ...aacArgs(cmd.encoders.audio)];
+      : [
+          ...['-t', length],
+          ...videoEncoderArgs(cmd.encoders.video, cmd.rate),
+          ...aacArgs(cmd.encoders.audio),
+        ];
   return [
     ...['-hide_banner', '-nostdin', '-nostats', '-progress', 'pipe:2', '-y'],
-    ...['-ss', seconds(seek), '-t', seconds(cmd.endMs - seek), '-i', cmd.inPath],
+    ...['-ss', seconds(seek), '-t', length, '-i', cmd.inPath],
     ...['-map', '0:v:0', '-map', '0:a:0?', ...codecs],
     ...mp4Args(),
     cmd.partPath,

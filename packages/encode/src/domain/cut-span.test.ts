@@ -63,6 +63,15 @@ describe('cutSpanArgs', () => {
     expect(args.join(' ')).not.toMatch(/x264|-c copy/u);
     expect(args.slice(args.indexOf('-ss'), args.indexOf('-ss') + 2)).toEqual(['-ss', '599.2000']);
   });
+
+  it('caps the re-encoded output at the span length as well as the input', () => {
+    const args = cutSpanArgs({ ...base, choice: { mode: 'encode', fromMs: 599_200 } });
+    const afterInput = args.slice(args.indexOf('-i'));
+    expect(afterInput.slice(afterInput.indexOf('-t'), afterInput.indexOf('-t') + 2)).toEqual([
+      '-t',
+      '60.8000',
+    ]);
+  });
 });
 
 describe('keptEvenFrames', () => {
