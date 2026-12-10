@@ -18,6 +18,15 @@ describe('revision commands', () => {
     expect(REVISION_OPS).toHaveLength(33);
   });
 
+  it('parses auto_motion with normal as its intensity, and leaves its step to revise', () => {
+    const commands = parseRevisionCommands([{ op: 'auto_motion' }]);
+    if (!commands.ok) throw new Error(JSON.stringify(commands.error));
+    expect(commands.value).toEqual([{ op: 'auto_motion', intensity: 'normal' }]);
+    const step = commands.value.map(revisionStep)[0];
+    const prepared = step?.(examplePlan());
+    expect(prepared?.ok === false && prepared.error[0]?.code).toBe('INVALID_COMMAND');
+  });
+
   it('turns every command into an edit step that applies to the plan', () => {
     const plan = examplePlan();
     const commands = parseRevisionCommands([
