@@ -1,4 +1,5 @@
-import type { DisplayItem } from '../../domain/display-list.js';
+import { bleedBox } from '../../domain/bleed.js';
+import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { reportTooDense } from '../../layout/reveal.js';
 import { pieceGap, placeStack, stackHeight, type Column, type Piece } from './card-stack.js';
@@ -85,14 +86,41 @@ function frame(data: ReceiptCardData, ctx: FrameContext): DisplayItem[] {
   if (height > box.height) reportTooDense(ctx, 'data', `This ${data.kind}`);
   const centred = Math.min((box.height - height) / 2, room - height);
   const top = Math.round(box.y + Math.max(0, centred));
+  const items = placeStack(pieces, top + card.padding, pieceGap(ctx));
+  const behind = backdropPicture(data, ctx, items);
   const background: DisplayItem = {
     kind: 'rect',
     ...{ x: card.x, y: top, width: card.width, height },
-    fill: 'neutral',
+    ...(behind.length === 0
+      ? { fill: 'neutral', opacity: 0.22 }
+      : { fill: 'background', opacity: 0.9 }),
     radius: Math.round(ctx.minTextPx * 0.5),
-    opacity: 0.22,
   };
-  return [background, ...placeStack(pieces, top + card.padding, pieceGap(ctx))];
+  return [...behind, background, ...items];
+}
+
+/** Dimmed over the cover's dark backdrop, so the card on top stays the thing to read. */
+const BEHIND_OPACITY = 0.5;
+
+/**
+ * The lead picture behind the card, filling the frame and dimmed, when the card had no room
+ * for it on top (a long headline above the captions).
+ */
+function backdropPicture(
+  data: ReceiptCardData,
+  ctx: FrameContext,
+  items: readonly DisplayItem[],
+): DisplayItem[] {
+  const ref = data.image;
+  if (ref === undefined || ctx.layout !== 'full-screen') return [];
+  if (items.some((item) => item.kind === 'image' && item.ref === ref)) return [];
+  const picture: DisplayItem = {
+    kind: 'image',
+    ref,
+    ...bleedBox(ctx.layout, ctx.size),
+    cover: { zoom: 1, x: 0.5, y: 0.5 },
+  };
+  return [fadeItem(picture, BEHIND_OPACITY * ctx.motion.entry)];
 }
 
 export const receiptCardTemplate = defineTemplate({

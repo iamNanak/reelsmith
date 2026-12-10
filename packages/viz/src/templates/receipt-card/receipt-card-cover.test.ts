@@ -1,6 +1,7 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { validateVisual } from '../../application/validate-visual.js';
+import { visualFrame } from '../../application/visual-frame.js';
 import { itemBox } from '../../domain/item-box.js';
 import { bodyTextPx, contentBox, minTextPx } from '../../domain/safe-area.js';
 import { frameAt, ofKind, SETTLE_AT_MS, visualOf } from '../../../test/support/frames.js';
@@ -129,5 +130,32 @@ describe('receipt-card on a 9:16 cover', () => {
       text: 'China’s first AI-produced theatrical film sets October 23 release',
     };
     expect(validateVisual(card(long), { size, captionBox })).toEqual([]);
+  });
+
+  it('puts the lead picture behind the card, dimmed, when there is no room for it on top', () => {
+    const captionBox = { x: 106, y: 1228, width: 868, height: 276 };
+    const long = {
+      ...headline,
+      text: 'China’s first AI-produced theatrical film sets October 23 release',
+      image: LEAD,
+    };
+    const items = visualFrame({
+      visual: card(long),
+      theme: { id: 'test' },
+      size,
+      atMs: SETTLE_AT_MS,
+      window: { startMs: 0, endMs: 2_000 },
+      captionBox,
+    }).items;
+    const picture = items.find((i) => i.kind === 'image' && i.ref === LEAD);
+    expect(picture).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
+    expect(picture?.opacity ?? 1).toBeLessThan(0.6);
+    const plateAt = items.findIndex(
+      (i) => i.kind === 'rect' && i.fill === 'background' && i.opacity === 0.9,
+    );
+    expect(plateAt).toBeGreaterThan(items.indexOf(picture as (typeof items)[number]));
+    expect(validateVisual(card(long), { size, captionBox })).toEqual([]);
+    const short = ofKind(settled({ ...headline, image: LEAD }), 'image')[0];
+    expect(short?.width).toBeLessThan(size.width);
   });
 });
