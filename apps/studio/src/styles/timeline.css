@@ -1,0 +1,311 @@
+/* Timeline: ruler, ten tracks, playhead. Positions are transforms; colours from track tokens. */
+.timeline {
+  flex: none;
+  height: 312px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tl-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+.tl-hint {
+  margin-left: var(--s3);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tl-labels {
+  flex: none;
+  width: 104px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tl-label-ruler {
+  height: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tl-track-name {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--s2);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tl-track-name .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.tl-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+
+.tl-canvas {
+  position: relative;
+  min-height: 100%;
+  padding-right: 40px;
+}
+
+.tl-ruler {
+  position: relative;
+  height: 24px;
+  border-bottom: 1px solid var(--border);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tick {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  width: 1px;
+  background: var(--border-strong);
+  pointer-events: none;
+}
+
+.tick.major {
+  height: 10px;
+}
+
+.tick-label {
+  position: absolute;
+  bottom: 10px;
+  left: 4px;
+  font: 10px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tl-row {
+  position: relative;
+  height: 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.tl-item {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 18px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  will-change: transform;
+}
+
+.tl-row[data-track='words'] .tl-item {
+  background: var(--raised-2);
+  border-color: transparent;
+}
+
+.tl-row[data-track='words'] .tl-item:hover {
+  background: #33343f;
+}
+
+.tl-item.is-cut {
+  opacity: 0.45;
+  text-decoration: line-through;
+  text-decoration-color: var(--t-cuts);
+}
+
+.tl-item.is-selected {
+  outline: 2px solid var(--selection);
+  outline-offset: -1px;
+  background: var(--selection-soft);
+}
+
+.tl-row[data-track='words'] .tl-item.is-selected {
+  background: var(--selection-soft);
+}
+
+.tl-range,
+.tl-anchor,
+.tl-point {
+  cursor: grab;
+}
+
+.tl-item.is-dragging {
+  cursor: grabbing;
+  z-index: 3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.tl-item.is-dragging::after {
+  content: attr(data-time);
+  position: absolute;
+  right: 4px;
+  top: 0;
+  font: 10px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-label {
+  display: block;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.tl-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+  background: color-mix(in srgb, var(--c) 85%, white 15%);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.tl-item:hover .tl-handle,
+.tl-item.is-dragging .tl-handle {
+  opacity: 1;
+}
+
+.tl-handle.start {
+  left: 0;
+}
+
+.tl-handle.end {
+  right: 0;
+}
+
+.tl-item.has-warning {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning);
+}
+
+.tl-item.has-error {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.tl-badge {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--warning);
+  color: #111;
+  font: 700 9px/13px var(--font);
+  text-align: center;
+}
+
+.has-error .tl-badge {
+  background: var(--danger);
+  color: white;
+}
+
+.tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--primary);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tl-playhead-cap {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 10px;
+  border-radius: 2px 2px 6px 6px;
+  background: var(--primary);
+}
+
+.popover {
+  position: fixed;
+  z-index: 30;
+  min-width: 180px;
+  padding: var(--s1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: var(--shadow);
+}
+
+.menu-title {
+  margin: 0;
+  padding: 6px var(--s2);
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 6px var(--s2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--selection);
+  outline: none;
+}
+
+kbd {
+  font: 11px var(--mono);
+  color: var(--muted);
+}

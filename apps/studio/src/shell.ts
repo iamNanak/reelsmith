@@ -1,0 +1,124 @@
+// The top bar (clip, undo/redo, busy state, Render) and the empty state (open a clip or make a
+// story from a script).
+import type { StudioState } from './store.js';
+import { field, h, input } from './ui/dom.js';
+import { icon, iconButton, textButton } from './ui/icons.js';
+
+export interface ShellHooks {
+  readonly undo: () => void;
+  readonly redo: () => void;
+  readonly render: () => void;
+  readonly open: (path: string) => void;
+  readonly story: (req: { script: string; title: string }) => void;
+}
+
+export function createTopbar(hooks: ShellHooks) {
+  const clip = h('span', { class: 'clip-name' });
+  const busy = h('span', { class: 'busy', role: 'status', 'aria-live': 'polite' });
+  const undo = iconButton({ icon: 'undo', label: 'Undo', shortcut: '⌘Z', onClick: hooks.undo });
+  const redo = iconButton({ icon: 'redo', label: 'Redo', shortcut: '⇧⌘Z', onClick: hooks.redo });
+  const render = iconButton({
+    icon: 'render',
+    label: 'Render',
+    shortcut: '⌘R',
+    onClick: hooks.render,
+    className: 'render-btn',
+    text: 'Render',
+  });
+  const element = h('header', { class: 'topbar' }, [
+    h('div', { class: 'brand' }, [
+      h('span', { class: 'brand-mark', 'aria-hidden': 'true' }),
+      h('span', { text: 'Reelsmith Studio' }),
+    ]),
+    clip,
+    h('div', { class: 'top-actions' }, [busy, undo, redo, render]),
+  ]);
+  return {
+    element,
+    render: (state: StudioState) => {
+      const path = state.analysis?.media.path ?? '';
+      clip.textContent = path.split('/').pop() ?? '';
+      clip.title = path;
+      undo.disabled = !state.history.canUndo;
+      redo.disabled = !state.history.canRedo;
+      render.disabled = state.plan === undefined || state.render.status === 'running';
+      busy.textContent = state.busy ?? '';
+      busy.classList.toggle('on', state.busy !== undefined);
+    },
+  };
+}
+
+const INTRO =
+  'Reelsmith analyses it on this computer (transcript, fillers, face), proposes cuts, and you edit from there. Nothing is uploaded.';
+
+function openForm(hooks: ShellHooks): HTMLFormElement {
+  const path = input({
+    placeholder: '/Users/you/Movies/take1.mov',
+    'aria-label': 'Clip path',
+    autocomplete: 'off',
+    spellcheck: false,
+  });
+  const submit = textButton('Open and analyse', () => undefined, 'primary');
+  submit.type = 'submit';
+  const form = h('form', { class: 'open-form' }, [field('Clip on this computer', path), submit]);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (path.value.trim() !== '') hooks.open(path.value.trim());
+  });
+  return form;
+}
+
+function analyzeProgress() {
+  const fill = h('span', { class: 'fill' });
+  const stage = h('p', { class: 'stage' });
+  const element = h('div', { class: 'analyze-progress', hidden: true }, [
+    h('div', { class: 'bar' }, [fill]),
+    stage,
+  ]);
+  const render = (state: StudioState): void => {
+    element.hidden = state.phase !== 'analyzing';
+    const job = state.analyzeJob;
+    fill.style.transform = `scaleX(${String((job?.percent ?? 0) / 100)})`;
+    stage.textContent =
+      job === undefined ? 'Starting…' : `${job.stage} · ${String(Math.round(job.percent))}%`;
+  };
+  return { element, render };
+}
+
+export function createEmptyState(hooks: ShellHooks) {
+  const progress = analyzeProgress();
+  const element = h('section', { class: 'empty', 'aria-label': 'Open a clip' }, [
+    h('div', { class: 'empty-card' }, [
+      h('div', { class: 'empty-icon' }, [icon('open', 28)]),
+      h('h1', { text: 'Open a clip to start' }),
+      h('p', { class: 'muted', text: INTRO }),
+      openForm(hooks),
+      progress.element,
+      storyForm(hooks),
+    ]),
+  ]);
+  const render = (state: StudioState): void => {
+    element.hidden = state.phase === 'ready';
+    progress.render(state);
+  };
+  return { element, render };
+}
+
+function storyForm(hooks: ShellHooks): HTMLElement {
+  const script = h('textarea', {
+    class: 'input',
+    rows: 3,
+    placeholder: 'Words to show, as they should read',
+    'aria-label': 'Story script',
+  });
+  const title = input({ placeholder: 'Title (names the file)', 'aria-label': 'Story title' });
+  return h('details', { class: 'story' }, [
+    h('summary', { text: 'Or make a story video from a script' }),
+    field('Script', script),
+    field('Title', title),
+    textButton('Make story', () => {
+      if (script.value.trim() !== '')
+        hooks.story({ script: script.value.trim(), title: title.value.trim() });
+    }),
+  ]);
+}

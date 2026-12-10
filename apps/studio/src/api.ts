@@ -1,0 +1,192 @@
+// Typed calls to the studio bridge (/api on the same origin).
+import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
+import type { Command } from './commands.js';
+
+export interface JobView {
+  readonly jobId: string;
+  readonly state: string;
+  readonly stage: string;
+  readonly percent: number;
+}
+
+export interface RenderOutput {
+  readonly canvas: string;
+  readonly outputPath: string;
+  readonly shareOutputPath?: string;
+  readonly previousPath?: string;
+}
+
+export interface ToolAnswer extends Record<string, unknown> {
+  readonly ok: boolean;
+  readonly text?: string;
+  readonly error?: unknown;
+  readonly issues?: readonly PlanIssue[];
+  readonly warnings?: readonly PlanIssue[];
+}
+
+export interface PlanAnswer extends ToolAnswer {
+  readonly planId?: string;
+  readonly plan?: EditPlan;
+  readonly changes?: readonly string[];
+  readonly history?: readonly string[];
+}
+
+export interface StyleInfo {
+  readonly id: string;
+  readonly title: string;
+  readonly captionPresets: readonly {
+    id: string;
+    label: string;
+    isDefault?: boolean;
+    description?: string;
+  }[];
+  readonly hookPresets: readonly {
+    id: string;
+    label: string;
+    palettes: readonly string[];
+    positions: readonly string[];
+  }[];
+}
+
+export interface AssetsInfo {
+  readonly styles: readonly StyleInfo[];
+  readonly templates: readonly {
+    id: string;
+    summary: string;
+    layouts: readonly string[];
+    example: unknown;
+  }[];
+  readonly luts: readonly { id: string; title: string }[];
+  readonly sounds: readonly { id: string; title: string }[];
+  readonly musicTracks: readonly {
+    id: string;
+    title: string;
+    installed: boolean;
+    moods: readonly string[];
+  }[];
+  readonly profiles: readonly string[];
+  readonly canvases: readonly string[];
+  readonly downloads: readonly {
+    id: string;
+    kind: string;
+    title: string;
+    state: string;
+    licence: string;
+  }[];
+}
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const init: RequestInit =
+    body === undefined
+      ? {}
+      : {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        };
+  const res = await fetch(path, init);
+  const json = (await res.json()) as T & { error?: unknown };
+  if (!res.ok && typeof json.error === 'string') throw new Error(json.error);
+  return json;
+}
+
+export const api = {
+  open: (path: string) => request<ToolAnswer>('/api/open', { path }),
+  story: (body: { script: string; title?: string; styleId?: string }) =>
+    request<ToolAnswer>('/api/story', body),
+  analysis: (id: string) =>
+    request<{ analysis: Analysis }>(`/api/analysis/${encodeURIComponent(id)}`),
+  history: (analysisId: string) =>
+    request<{ entries: { planId: string; description: string }[]; cursor: number }>(
+      `/api/history/${encodeURIComponent(analysisId)}`,
+    ),
+  plan: (analysisId: string, planId: string) =>
+    request<PlanAnswer>(
+      `/api/plan/${encodeURIComponent(analysisId)}/${encodeURIComponent(planId)}`,
+    ),
+  planEdit: (analysisId: string, plan: unknown) =>
+    request<PlanAnswer>('/api/plan', { analysisId, plan }),
+  revise: (req: {
+    analysisId: string;
+    planId: string;
+    commands: readonly Command[];
+    description?: string;
+  }) => request<PlanAnswer>('/api/revise', req),
+  undo: (analysisId: string, planId: string) =>
+    request<PlanAnswer>('/api/undo', { analysisId, planId }),
+  redo: (analysisId: string, planId: string) =>
+    request<PlanAnswer>('/api/redo', { analysisId, planId }),
+  render: (planId: string, force: boolean) => request<ToolAnswer>('/api/render', { planId, force }),
+  cancel: (jobId: string) =>
+    request<ToolAnswer>(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
+  look: (body: {
+    jobId?: string;
+    outputPath?: string;
+    atMs?: number[];
+    size?: string;
+    canvas?: string;
+  }) => request<ToolAnswer & { images: string[] }>('/api/look', body),
+  assets: () => request<ToolAnswer & AssetsInfo>('/api/assets'),
+  install: (body: { ids?: string[]; kind?: string; all?: boolean }) =>
+    request<ToolAnswer>('/api/assets/install', body),
+  subtitles: (body: { jobId: string; formats: string[]; translation: boolean }) =>
+    request<ToolAnswer>('/api/subtitles', body),
+  moments: (analysisId: string) => request<ToolAnswer>('/api/moments', { analysisId }),
+  cloneStyle: (body: { files: string[]; name: string }) =>
+    request<ToolAnswer>('/api/clone-style', body),
+};
+
+export function mediaUrl(path: string): string {
+  return `/api/media?path=${encodeURIComponent(path)}`;
+}
+
+function text(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+export function jobView(answer: Record<string, unknown>): JobView {
+  const percent = answer['percent'];
+  return {
+    jobId: text(answer['jobId'], ''),
+    state: text(answer['state'], 'queued'),
+    stage: text(answer['stage'], ''),
+    percent: typeof percent === 'number' ? percent : 0,
+  };
+}
+
+/** Follows a job over SSE; resolves with the final status. Abort to stop following. */
+export function followJob(
+  jobId: string,
+  onProgress: (job: JobView) => void,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    const source = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`);
+    const close = () => {
+      source.close();
+    };
+    signal?.addEventListener('abort', close);
+    source.addEventListener('progress', (event) => {
+      onProgress(
+        jobView(JSON.parse((event as MessageEvent<string>).data) as Record<string, unknown>),
+      );
+    });
+    source.addEventListener('done', (event) => {
+      close();
+      resolve(JSON.parse((event as MessageEvent<string>).data) as Record<string, unknown>);
+    });
+    source.addEventListener('error', () => {
+      close();
+      reject(new Error('Lost the job progress stream'));
+    });
+  });
+}
+
+export function errorText(answer: ToolAnswer): string {
+  if (typeof answer.error === 'string') return answer.error;
+  if (answer.error !== undefined && typeof answer.error === 'object') {
+    const e = answer.error as { message?: string; hint?: string };
+    return [e.message, e.hint].filter(Boolean).join(' — ');
+  }
+  return answer.text ?? 'Something went wrong';
+}

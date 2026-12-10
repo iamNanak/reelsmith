@@ -1,0 +1,101 @@
+// Export: render, the rendered files, subtitles (srt/vtt, with the translated line), and stills
+// from `look`.
+import { api, type RenderOutput } from '../api.js';
+import { toast } from '../actions.js';
+import { h, section } from '../ui/dom.js';
+import { textButton } from '../ui/icons.js';
+import { checkbox, emptyNote, listRow, type InspectorCtx } from './context.js';
+
+const stills: { jobId?: string; images: string[] } = { images: [] };
+
+export function exportTab(ctx: InspectorCtx): HTMLElement[] {
+  const { render } = ctx.state;
+  return [
+    section('Render', [
+      h('p', {
+        class: 'hint',
+        text: 'Edits are instant; a render makes the MP4s. A new render is written beside the last one.',
+      }),
+      textButton(
+        render.status === 'running' ? 'Rendering…' : 'Render now',
+        () => {
+          ctx.startRender();
+        },
+        'primary',
+      ),
+      render.outputs.length === 0
+        ? emptyNote('Nothing rendered yet.')
+        : h('ul', { class: 'list' }, render.outputs.map(outputRow)),
+    ]),
+    subtitlesSection(ctx),
+    stillsSection(ctx),
+  ];
+}
+
+function outputRow(out: RenderOutput): HTMLElement {
+  return listRow(
+    [
+      h('strong', { text: out.canvas }),
+      h('span', { class: 'mono path', text: out.outputPath }),
+      out.shareOutputPath === undefined || out.shareOutputPath === out.outputPath
+        ? null
+        : h('span', { class: 'muted path', text: `share copy: ${out.shareOutputPath}` }),
+    ].filter((n): n is HTMLElement => n !== null),
+    [],
+  );
+}
+
+function subtitlesSection(ctx: InspectorCtx): HTMLElement {
+  const formats = new Set<string>(['srt']);
+  let translation = false;
+  const jobId = ctx.state.render.jobId;
+  const run = async () => {
+    if (jobId === undefined || ctx.state.render.status !== 'done') return;
+    const answer = await api.subtitles({ jobId, formats: [...formats], translation });
+    const files = (answer['subtitles'] as string[] | undefined) ?? [];
+    toast(
+      ctx.store,
+      answer.ok ? `Wrote ${files.join(', ')}` : (answer.text ?? 'export_subtitles failed'),
+      answer.ok ? 'info' : 'error',
+    );
+  };
+  return section('Subtitles', [
+    h('div', { class: 'check-grid' }, [
+      checkbox('SRT', true, (on) => {
+        if (on) formats.add('srt');
+        else formats.delete('srt');
+      }),
+      checkbox('WebVTT', false, (on) => {
+        if (on) formats.add('vtt');
+        else formats.delete('vtt');
+      }),
+      checkbox('Translated line too', false, (on) => {
+        translation = on;
+      }),
+    ]),
+    textButton('Export subtitles', () => void run()),
+    jobId === undefined ? emptyNote('Render first: subtitles follow the rendered timing.') : null,
+  ]);
+}
+
+function stillsSection(ctx: InspectorCtx): HTMLElement {
+  const jobId = ctx.state.render.jobId;
+  const shown = stills.jobId === jobId ? stills.images : [];
+  const run = async () => {
+    if (jobId === undefined || ctx.state.render.status !== 'done') return;
+    const answer = await api.look({ jobId, size: 'small' });
+    stills.jobId = jobId;
+    stills.images = answer.images;
+    ctx.store.set({ lastChanges: [`${String(answer.images.length)} still(s) from look`] });
+  };
+  return section('Look at the render', [
+    textButton('Grab stills', () => void run()),
+    shown.length === 0
+      ? null
+      : h(
+          'div',
+          { class: 'stills' },
+          shown.map((src, i) => h('img', { src, alt: `Still ${String(i + 1)} of the render` })),
+        ),
+  ]);
+}
