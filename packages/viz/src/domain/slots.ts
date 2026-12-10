@@ -9,6 +9,18 @@ export function slotText(maxLength: number) {
   return visibleTextSchema(maxLength);
 }
 
+const IMAGE_FILE = /\.(?:jpe?g|png|webp)$/iu;
+
+/** Absolute path of a JPEG, PNG or WebP on this computer; `error` says where to get one. */
+export function imagePathSlot(error: string) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(1024)
+    .refine((path) => IMAGE_FILE.test(path), { error });
+}
+
 /** An optional heading above the visual. */
 export const titleSlot = slotText(40).optional();
 

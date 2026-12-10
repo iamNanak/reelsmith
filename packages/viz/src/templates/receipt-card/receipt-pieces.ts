@@ -1,20 +1,16 @@
+import type { DisplayItem } from '../../domain/display-list.js';
 import type { FrameContext } from '../../domain/template.js';
 import { fitText, lineHeight } from '../../domain/text-fit.js';
-import { bodyFont, displayFont, type ThemeFont } from '../../domain/theme.js';
+import { bodyFont, type ThemeFont } from '../../domain/theme.js';
 import { largestFit } from '../../layout/fit-size.js';
 import { textBlock } from '../../layout/text-items.js';
-import {
-  avatarItems,
-  avatarSize,
-  pieceGap,
-  stackHeight,
-  textPiece,
-  type Column,
-  type Piece,
-} from './card-stack.js';
+import { pieceGap, stackHeight, textPiece, type Column, type Piece } from './card-stack.js';
 import type { ReceiptCardData } from './slots.schema.js';
 
-interface LineOptions {
+/** A picture filling its box from the middle, uncropped beyond the box's shape. */
+export const CENTRED = { zoom: 1, x: 0.5, y: 0.5 } as const;
+
+export interface LineOptions {
   readonly text: string;
   readonly path: string;
   readonly maxLines: number;
@@ -38,6 +34,39 @@ export function linePiece(ctx: FrameContext, column: Column, o: LineOptions): Pi
   );
 }
 
+/** A line naming the source, with the site's logo (when given) left of it. */
+export function sourcePiece(
+  ctx: FrameContext,
+  column: Column,
+  o: LineOptions & { readonly logo: string | undefined },
+): Piece {
+  if (o.logo === undefined) return linePiece(ctx, column, o);
+  const logo = o.logo;
+  const size = o.preferredPx ?? ctx.minTextPx;
+  const gap = Math.round(size * 0.3);
+  const text = linePiece(
+    ctx,
+    { ...column, x: column.x + size + gap, width: column.width - size - gap },
+    o,
+  );
+  const logoTop = (Math.min(text.height, lineHeight(size)) - size) / 2;
+  return {
+    height: Math.max(size, text.height),
+    place: (top): DisplayItem[] => [
+      {
+        kind: 'image',
+        ref: logo,
+        x: column.x,
+        y: top + logoTop,
+        width: size,
+        height: size,
+        cover: CENTRED,
+      },
+      ...text.place(top),
+    ],
+  };
+}
+
 /** "source · date", or the source alone. */
 export function sourceLine(data: ReceiptCardData): string {
   return data.date === undefined ? data.source : `${data.source} · ${data.date}`;
@@ -47,24 +76,27 @@ export function urlPiece(ctx: FrameContext, column: Column, data: ReceiptCardDat
   return linePiece(ctx, column, { text: data.url, path: 'data.url', maxLines: 1 });
 }
 
-interface BodyOptions {
+export interface BodyOptions {
   readonly text: string;
   readonly font: ThemeFont;
   readonly preferredPx: number;
   /** Lines it may never exceed, however much room is left. */
   readonly maxLines: number;
-  /** Pieces that take room beside it on the card. */
-  readonly fixed: readonly Piece[];
+}
+
+interface BodyFit {
+  readonly px: number;
+  readonly lines: number;
+  readonly fits: boolean;
 }
 
 /**
- * The main text at the largest size, from `preferredPx` down, at which it fits in the lines the
- * room left by `fixed` allows (at least one).
+ * The main text's size: the largest, from `preferredPx` down, at which it fits in the lines that
+ * `room` allows (at least one).
  */
-function bodyPiece(ctx: FrameContext, column: Column, o: BodyOptions): Piece {
-  const left = column.room - stackHeight(o.fixed, pieceGap(ctx)) - pieceGap(ctx);
+function bodyFit(ctx: FrameContext, column: Column, o: BodyOptions & { room: number }): BodyFit {
   const linesAt = (px: number): number =>
-    Math.min(o.maxLines, Math.max(1, Math.floor(left / lineHeight(px))));
+    Math.min(o.maxLines, Math.max(1, Math.floor(o.room / lineHeight(px))));
   const fitsAt = (px: number): boolean =>
     fitText({
       text: o.text,
@@ -79,76 +111,34 @@ function bodyPiece(ctx: FrameContext, column: Column, o: BodyOptions): Piece {
     build: (p) => p,
     fits: fitsAt,
   });
-  return linePiece(ctx, column, {
-    ...{ text: o.text, font: o.font, preferredPx: px },
-    ...{ path: 'data.text', maxLines: linesAt(px), color: 'text' },
-  });
+  return { px, lines: linesAt(px), fits: fitsAt(px) && lineHeight(px) <= o.room };
 }
 
-function headerPiece(ctx: FrameContext, column: Column, author: string | undefined): Piece {
-  const size = avatarSize(ctx);
-  const gap = Math.round(ctx.minTextPx * 0.3);
-  const name =
-    author === undefined
-      ? undefined
-      : textBlock(ctx, {
-          text: author,
-          path: 'data.author',
-          ...{ x: column.x + size + gap, y: 0, maxWidth: column.width - size - gap },
-          preferredPx: ctx.bodyPx,
-          font: bodyFont(ctx.theme),
-        });
-  const nameTop = (size - (name?.height ?? 0)) / 2;
-  return {
-    height: size,
-    place: (top) => [
-      ...avatarItems(ctx, { x: column.x, y: top, name: author, fill: 'accent' }),
-      ...(name?.items ?? []).map((item) => ({ ...item, y: item.y + top + nameTop })),
-    ],
-  };
+/** A card: pieces above the main text, the main text, pieces below it. */
+export interface CardParts {
+  readonly before: readonly Piece[];
+  readonly body: BodyOptions;
+  readonly after: readonly Piece[];
 }
 
-/** A post: avatar and author, the text, then "source · date" and the url. */
-export function postPieces(ctx: FrameContext, column: Column, data: ReceiptCardData): Piece[] {
-  const header = headerPiece(ctx, column, data.author);
-  const footer = linePiece(ctx, column, {
-    text: sourceLine(data),
-    path: 'data.source',
-    maxLines: 2,
-  });
-  const url = urlPiece(ctx, column, data);
-  const body = bodyPiece(ctx, column, {
-    fixed: [header, footer, url],
-    text: data.text ?? '',
-    font: bodyFont(ctx.theme),
-    preferredPx: Math.round(ctx.bodyPx * 1.3),
-    maxLines: 7,
-  });
-  return [header, body, footer, url];
+/** Room the main text has once the other parts take theirs. */
+function bodyRoom(ctx: FrameContext, column: Column, parts: CardParts): number {
+  const gap = pieceGap(ctx);
+  return column.room - stackHeight([...parts.before, ...parts.after], gap) - gap;
 }
 
-function bylineText(data: ReceiptCardData): string | undefined {
-  const parts = [data.author, data.date].filter((p): p is string => p !== undefined);
-  return parts.length === 0 ? undefined : parts.join(' · ');
+/** True when the main text fits the room the column leaves it, at the minimum size or more. */
+export function bodyFits(ctx: FrameContext, column: Column, parts: CardParts): boolean {
+  return bodyFit(ctx, column, { ...parts.body, room: bodyRoom(ctx, column, parts) }).fits;
 }
 
-/** A headline: the source in the accent colour, the headline big, then byline and url. */
-export function headlinePieces(ctx: FrameContext, column: Column, data: ReceiptCardData): Piece[] {
-  const source = linePiece(ctx, column, {
-    ...{ text: data.source, path: 'data.source', maxLines: 2, color: 'accent' },
-    preferredPx: ctx.bodyPx,
+/** The card's pieces, the main text as large as fits the column's room. */
+export function cardPieces(ctx: FrameContext, column: Column, parts: CardParts): Piece[] {
+  const { body } = parts;
+  const fit = bodyFit(ctx, column, { ...body, room: bodyRoom(ctx, column, parts) });
+  const main = linePiece(ctx, column, {
+    ...{ text: body.text, font: body.font, preferredPx: fit.px },
+    ...{ path: 'data.text', maxLines: fit.lines, color: 'text' },
   });
-  const byline = bylineText(data);
-  const path = data.author === undefined ? 'data.date' : 'data.author';
-  const meta =
-    byline === undefined ? [] : [linePiece(ctx, column, { text: byline, path, maxLines: 2 })];
-  const url = urlPiece(ctx, column, data);
-  const headline = bodyPiece(ctx, column, {
-    fixed: [source, ...meta, url],
-    text: data.text ?? '',
-    font: displayFont(ctx.theme),
-    preferredPx: Math.round(ctx.bodyPx * 1.6),
-    maxLines: 5,
-  });
-  return [source, headline, ...meta, url];
+  return [...parts.before, main, ...parts.after];
 }

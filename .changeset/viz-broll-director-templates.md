@@ -9,3 +9,8 @@ Five B-roll graphics for the B-roll director: `key-word` (one spoken word, big i
 plain card for a real public post, headline or chat, with its source, date and url). Items in a
 sequence appear across the spoken span and are all on screen by the stressed word; text that
 cannot fit is reported as `TEXT_TOO_LONG` or `TOO_DENSE`.
+On a 9:16 cover `receipt-card` fills the frame: the card is 85% of the frame wide (kept in the
+box), centred above the captions, with the headline about twice its old size and the post text
+and chat scaled up, all fitted; optional `image` (the lead picture, og:image, an image path drawn
+edge to edge at the top, shrunk or dropped before the text shrinks) and `logo` (the site icon, an
+image path drawn left of the source).

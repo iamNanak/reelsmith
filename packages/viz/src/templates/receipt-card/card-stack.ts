@@ -16,6 +16,8 @@ export interface Column {
   readonly width: number;
   /** Height the pieces may take in all. */
   readonly room: number;
+  /** The card's padding around the column. */
+  readonly padding: number;
 }
 
 export function pieceGap(ctx: FrameContext): number {
@@ -67,19 +69,22 @@ export interface AvatarOptions {
   /** The name whose initial it shows; none draws a plain circle. */
   readonly name: string | undefined;
   readonly fill: DisplayColor;
+  /** Diameter; avatarSize by default. */
+  readonly size?: number;
 }
 
 /** A circle with the name's initial, or a plain circle without a name. */
 export function avatarItems(ctx: FrameContext, o: AvatarOptions): DisplayItem[] {
-  const size = avatarSize(ctx);
+  const size = o.size ?? avatarSize(ctx);
   const circle = dot({ cx: o.x + size / 2, cy: o.y + size / 2, r: size / 2, fill: o.fill });
   const letter = o.name === undefined ? undefined : initialOf(o.name);
   if (letter === undefined) return [circle];
+  const letterPx = Math.max(ctx.minTextPx, Math.round(size * 0.5));
   const block = textBlock(ctx, {
     text: letter,
     path: 'data.author',
-    ...{ x: o.x + size / 2, y: o.y + (size - ctx.minTextPx) / 2, maxWidth: size },
-    preferredPx: ctx.minTextPx,
+    ...{ x: o.x + size / 2, y: o.y + (size - letterPx) / 2, maxWidth: size },
+    preferredPx: letterPx,
     font: displayFont(ctx.theme),
     align: 'center',
     color: o.fill === 'accent' ? 'background' : 'text',

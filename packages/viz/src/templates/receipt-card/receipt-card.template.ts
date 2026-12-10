@@ -3,7 +3,7 @@ import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { reportTooDense } from '../../layout/reveal.js';
 import { pieceGap, placeStack, stackHeight, type Column, type Piece } from './card-stack.js';
 import { chatPieces } from './chat-pieces.js';
-import { headlinePieces, postPieces } from './receipt-pieces.js';
+import { headlinePieces, postPieces } from './published-pieces.js';
 import { ReceiptCardSlots, type ReceiptCardData } from './slots.schema.js';
 
 interface Card {
@@ -12,12 +12,19 @@ interface Card {
   readonly padding: number;
 }
 
-/** The card: the box's width on tall frames, about as wide as it is tall on wide ones. */
+/** The card: 85% of a tall frame's width, about as wide as it is tall on wide ones; in the box. */
 function cardFrame(ctx: FrameContext): Card {
-  const { box } = ctx;
-  const width = Math.round(Math.min(box.width, Math.max(box.height * 1.15, ctx.minTextPx * 16)));
+  const { box, size } = ctx;
+  const tall = size.height > size.width;
+  const wanted = tall ? size.width * 0.85 : Math.max(box.height * 1.15, ctx.minTextPx * 16);
+  const width = Math.round(Math.min(box.width, wanted));
   const x = Math.round(box.x + (box.width - width) / 2);
-  return { x, width, padding: Math.round(ctx.minTextPx * 0.35) };
+  return { x, width, padding: Math.round(ctx.minTextPx * (tall ? 0.5 : 0.35)) };
+}
+
+/** Room kept under a full-screen card, so it never sits on the box's bottom edge. */
+function bottomGap(ctx: FrameContext): number {
+  return ctx.layout === 'full-screen' ? ctx.minTextPx : 0;
 }
 
 function piecesFor(data: ReceiptCardData, ctx: FrameContext, column: Column): Piece[] {
@@ -34,16 +41,18 @@ function piecesFor(data: ReceiptCardData, ctx: FrameContext, column: Column): Pi
 function frame(data: ReceiptCardData, ctx: FrameContext): DisplayItem[] {
   const { box } = ctx;
   const card = cardFrame(ctx);
+  const room = box.height - bottomGap(ctx);
   const column = {
     x: card.x + card.padding,
     width: card.width - 2 * card.padding,
-    room: box.height - 2 * card.padding,
+    room: room - 2 * card.padding,
+    padding: card.padding,
   };
   const pieces = piecesFor(data, ctx, column);
-  const gap = pieceGap(ctx);
-  const height = stackHeight(pieces, gap) + 2 * card.padding;
-  if (height > box.height) reportTooDense(ctx, 'data', `This ${data.kind}`);
-  const top = Math.round(box.y + Math.max(0, (box.height - height) / 2));
+  const height = stackHeight(pieces, pieceGap(ctx)) + 2 * card.padding;
+  if (height > room) reportTooDense(ctx, 'data', `This ${data.kind}`);
+  const centred = Math.min((box.height - height) / 2, room - height);
+  const top = Math.round(box.y + Math.max(0, centred));
   const background: DisplayItem = {
     kind: 'rect',
     ...{ x: card.x, y: top, width: card.width, height },
@@ -51,13 +60,13 @@ function frame(data: ReceiptCardData, ctx: FrameContext): DisplayItem[] {
     radius: Math.round(ctx.minTextPx * 0.5),
     opacity: 0.22,
   };
-  return [background, ...placeStack(pieces, top + card.padding, gap)];
+  return [background, ...placeStack(pieces, top + card.padding, pieceGap(ctx))];
 }
 
 export const receiptCardTemplate = defineTemplate({
   id: 'receipt-card',
   summary:
-    'A receipt: our own plain card showing a real public post, news headline or chat the agent fetched, with its source and url (no logos, no pictures; chat senders stay anonymous unless named). Data: kind ("post" | "headline" | "chat"), source (site or platform), author?, text (post, headline; ≤ 200), messages[1–4]{author?, text} (chat), date?, url (short enough for one line)',
+    'A receipt: our own card showing a real public post, news headline or chat the agent fetched, with its source and url; it fills a 9:16 cover. Chat senders stay anonymous unless named. Data: kind ("post" | "headline" | "chat"), source (site or platform), author?, text (post, headline; ≤ 200), messages[1–4]{author?, text} (chat), date?, url (short enough for one line), image? (post, headline: the lead picture, og:image, as an image path on disk; drawn big at the top), logo? (the site icon as an image path on disk; drawn left of the source)',
   layouts: ['full-screen', 'split'],
   slots: ReceiptCardSlots,
   example: {

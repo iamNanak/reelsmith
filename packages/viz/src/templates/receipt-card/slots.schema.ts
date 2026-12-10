@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { slotText } from '../../domain/slots.js';
+import { imagePathSlot, slotText } from '../../domain/slots.js';
 
 const RECEIPT_KINDS = ['post', 'headline', 'chat'] as const;
 
@@ -29,6 +29,10 @@ const ReceiptFields = z.strictObject({
   date: slotText(24).optional(),
   /** Where the agent found it, shortened, e.g. "x.com/naval/status/1234". */
   url: slotText(80),
+  /** The article's or post's lead picture (og:image): an image path on this computer. */
+  image: imagePathSlot('image must be a .jpg, .jpeg, .png or .webp file path').optional(),
+  /** The site's icon, drawn left of the source name: an image path on this computer. */
+  logo: imagePathSlot('logo must be a .jpg, .jpeg, .png or .webp file path').optional(),
 });
 
 type Fields = z.output<typeof ReceiptFields>;
@@ -55,6 +59,7 @@ function chatIssues(data: Fields): Issue[] {
   if (data.author !== undefined) {
     issues.push(['author', "a chat has no author; put each sender's name on their message"]);
   }
+  if (data.image !== undefined) issues.push(['image', 'a chat has no lead picture; drop image']);
   return issues;
 }
 

@@ -36,7 +36,7 @@ describe('receipt-card', () => {
   it('shows a post with its author initial, text, source, date and url', () => {
     const list = frameAt(card(post), SETTLE_AT_MS);
     expect(texts(list).join(' | ')).toBe(
-      'N | @naval | Learn to sell. | Learn to build. | X · 2019 | x.com/naval',
+      'N | @naval | Learn to | sell. | Learn to | build. | X · 2019 | x.com/naval',
     );
     expect(accents(list)).toHaveLength(1);
     expect(accents(list)[0]?.kind).toBe('path');
@@ -44,7 +44,7 @@ describe('receipt-card', () => {
 
   it('draws a plain avatar for a post without an author', () => {
     const list = frameAt(card(without('author', post)), SETTLE_AT_MS);
-    expect(texts(list)[0]).toBe('Learn to sell.');
+    expect(texts(list)[0]).toBe('Learn to');
     expect(ofKind(list, 'path')).toHaveLength(1);
   });
 
@@ -69,13 +69,15 @@ describe('receipt-card', () => {
 
   it('builds a chat in message by message, naming only senders who are named', () => {
     const early = texts(frameAt(card(chat), 1000));
-    expect(early).toEqual(['Is the beta out?', 'Discord', 'discord.gg/reels']);
+    expect(early).toEqual(['Is the', 'beta out?', 'Discord', 'discord.gg/reels']);
     const settled = frameAt(card(chat), SETTLE_AT_MS);
     expect(texts(settled)).toEqual([
-      'Is the beta out?',
+      'Is the',
+      'beta out?',
       'P',
       'Priya',
-      'Shipping today',
+      'Shipping',
+      'today',
       'Finally',
       'Discord',
       'discord.gg/reels',
