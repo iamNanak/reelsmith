@@ -32,6 +32,8 @@ export const CutNotesSchema = z.strictObject({
   voiceThresholdDb: z.number().optional(),
   /** Cut edges the voice moved. */
   edgesMoved: z.number().int().nonnegative(),
+  /** Parts of kept speech the hidden-restart check transcribed on their own. */
+  restartPartsHeard: z.number().int().nonnegative().optional(),
   /** Why the hidden-restart check did not run, when it did not. */
   restartCheckSkipped: z.string().optional(),
 });
@@ -44,6 +46,7 @@ export interface CutNotesInput {
   readonly tighten?: readonly Cut[];
   readonly voiceThresholdDb?: number;
   readonly edgesMoved?: number;
+  readonly restartPartsHeard?: number;
   readonly restartCheckSkipped?: string;
 }
 
@@ -63,6 +66,9 @@ export function cutNotes(input: CutNotesInput): CutNotes {
     tighten: [...(input.tighten ?? [])],
     ...(input.voiceThresholdDb === undefined ? {} : { voiceThresholdDb: input.voiceThresholdDb }),
     edgesMoved: input.edgesMoved ?? 0,
+    ...(input.restartPartsHeard === undefined
+      ? {}
+      : { restartPartsHeard: input.restartPartsHeard }),
     ...(input.restartCheckSkipped === undefined
       ? {}
       : { restartCheckSkipped: input.restartCheckSkipped }),

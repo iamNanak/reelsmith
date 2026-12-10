@@ -147,6 +147,7 @@ function finish({ input, voice, merged, takes, restarts }: FinishInput): CutStag
     voiceThresholdDb: thresholdDb,
     edgesMoved,
     ...(restarts.skipped === undefined ? {} : { restartCheckSkipped: restarts.skipped }),
+    ...(restarts.partsHeard === undefined ? {} : { restartPartsHeard: restarts.partsHeard }),
   });
   return { cuts, notes };
 }

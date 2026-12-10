@@ -116,4 +116,10 @@ describe('longWordNotes', () => {
     expect(notes.map((n) => n.atMs)).toEqual([0]);
     expect(notes[0]?.text).toContain('0.9 s');
   });
+
+  it('leaves a word whisper stretched over a silent pause', () => {
+    const stretched = [word(0, 'set.', [0, 900])];
+    expect(longWordNotes(stretched, () => 80)).toEqual([]);
+    expect(longWordNotes(stretched, () => 800)).toHaveLength(1);
+  });
 });

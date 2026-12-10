@@ -206,13 +206,21 @@ function restartCut(window: TimeRange, input: RestartInput): CutProposal | undef
     : { range, reason: 'retake' };
 }
 
-/** Kept words longer than 0.7 s: whisper stretched a word over a stumble or a swallowed word. */
-export function longWordNotes(words: readonly TranscriptWord[]): RestartNote[] {
+/**
+ * Kept words with over 0.7 s of voice in them: whisper stretched a word over a stumble or a
+ * swallowed word. `voiced` measures the voice in a range; without it the word's length counts,
+ * which also flags words whisper stretched over a silent pause.
+ */
+export function longWordNotes(
+  words: readonly TranscriptWord[],
+  voiced: (range: TimeRange) => number = (r) => r.endMs - r.startMs,
+): RestartNote[] {
   return words
     .filter((word) => word.range.endMs - word.range.startMs > LONG_WORD_MS)
+    .filter((word) => voiced(word.range) > LONG_WORD_MS)
     .map((word) => ({
       kind: 'long-word',
       atMs: word.range.startMs,
-      text: `"${word.text}" lasts ${((word.range.endMs - word.range.startMs) / 1000).toFixed(1)} s: listen for a stumble or a swallowed word.`,
+      text: `"${word.text}" holds ${(voiced(word.range) / 1000).toFixed(1)} s of voice: listen for a stumble or a swallowed word.`,
     }));
 }

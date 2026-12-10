@@ -47,11 +47,12 @@ function restartLines(notes: CutNotes): string[] {
     (note) =>
       `  ${seconds(note.atMs)} ${note.text}${note.cut === undefined ? '' : ` [cut ${span(note.cut)}]`}`,
   );
-  const skipped =
-    notes.restartCheckSkipped === undefined
-      ? []
-      : [`hidden-restart check skipped: ${notes.restartCheckSkipped}`];
-  return lines.length === 0 ? skipped : ['hidden-restart check:', ...lines, ...skipped];
+  if (notes.restartCheckSkipped !== undefined) {
+    return [`hidden-restart check skipped: ${notes.restartCheckSkipped}`, ...lines];
+  }
+  if (notes.restartPartsHeard === undefined) return lines;
+  const heard = `hidden-restart check (${String(notes.restartPartsHeard)} parts transcribed on their own)`;
+  return [lines.length === 0 ? `${heard}: no restarts found` : `${heard}:`, ...lines];
 }
 
 function tightenLines(notes: CutNotes): string[] {

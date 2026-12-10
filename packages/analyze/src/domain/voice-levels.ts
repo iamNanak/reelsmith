@@ -124,3 +124,13 @@ export function silentRuns(search: LevelSearch, minMs: number): TimeRange[] {
   }
   return runs.filter((run) => run.endMs - run.startMs >= minMs);
 }
+
+/** How much of the range is above the threshold, in ms. */
+export function voicedMs(search: LevelSearch): number {
+  const { levels, within } = search;
+  let frames = 0;
+  for (let f = frameOf(levels, within.startMs); f < frameOf(levels, within.endMs); f++) {
+    if ((levels.db[f] ?? SILENCE_DB) > search.thresholdDb) frames += 1;
+  }
+  return frames * levels.frameMs;
+}

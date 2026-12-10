@@ -17,7 +17,7 @@ import { findModel } from '../domain/model-catalog.js';
 import { slicePcm, type Pcm } from '../domain/pcm.js';
 import type { CutProposal } from '../domain/suggest-cuts.js';
 import { tokensToWords } from '../domain/tokens-to-words.js';
-import type { VoiceLevels } from '../domain/voice-levels.js';
+import { voicedMs, type VoiceLevels } from '../domain/voice-levels.js';
 import type { PcmFiles } from '../ports/media.port.js';
 import type { Transcriber } from '../ports/speech.port.js';
 import type { LocatedModel } from './speech-stage.js';
@@ -49,6 +49,8 @@ export interface RestartCheckInput {
 export interface RestartCheckResult {
   readonly proposals: readonly CutProposal[];
   readonly notes: readonly RestartNote[];
+  /** Parts transcribed on their own. */
+  readonly partsHeard?: number;
   readonly skipped?: string;
 }
 
@@ -62,7 +64,7 @@ export async function restartCheck(
   const keptWords = input.words.filter((word) =>
     input.kept.some((r) => word.range.startMs >= r.startMs && word.range.endMs <= r.endMs),
   );
-  const longWords = longWordNotes(keptWords);
+  const longWords = longWordNotes(keptWords, (within) => voicedMs({ ...input, within }));
   const pieces = restartPieces(input);
   const count = pieces.reduce((sum, piece) => sum + piece.parts.length, 0);
   if (count > MAX_RESTART_PARTS) {
@@ -80,7 +82,11 @@ export async function restartCheck(
     words: input.words,
     durationMs: input.durationMs,
   });
-  return ok({ proposals: found.proposals, notes: [...found.notes, ...longWords] });
+  return ok({
+    proposals: found.proposals,
+    notes: [...found.notes, ...longWords],
+    partsHeard: count,
+  });
 }
 
 async function hearAll(

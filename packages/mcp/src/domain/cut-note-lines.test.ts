@@ -32,14 +32,14 @@ describe('cutNoteLines', () => {
       tighten: [{ id: 'tighten-1', range: { startMs: 1230, endMs: 1560 }, reason: 'dead-air' }],
       voiceThresholdDb: -37,
       edgesMoved: 3,
-      restartCheckSkipped: undefined,
+      restartPartsHeard: 12,
     } as never);
     expect(lines).toEqual([
       'best takes (1 sentence said more than once; the other takes are retake cuts above):',
       '  1. Kept the last of 2 takes (at 8.0 s): fluent.',
       '     drop 0.00s–2.50s "Today I um want" (1 filler)',
       '     keep 8.00s–10.00s "Today I want"',
-      'hidden-restart check:',
+      'hidden-restart check (12 parts transcribed on their own):',
       '  4.00s "but" lasts 0.9 s',
       expect.stringMatching(/^optional pace cuts \(1; pauses over 0\.26 s/),
       '  tighten-1 1.23s–1.56s (startMs 1230, endMs 1560)',
