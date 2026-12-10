@@ -9,7 +9,7 @@ export interface StillTime {
 
 type CueEvent = RenderReport['cueEvents'][number];
 
-export const HOOK_SLOT = 'hook';
+const HOOK_SLOT = 'hook';
 /** How long after the hook ends the "captions are back" still is taken. */
 const AFTER_HOOK_MS = 200;
 
