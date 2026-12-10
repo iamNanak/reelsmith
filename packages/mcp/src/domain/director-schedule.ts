@@ -18,7 +18,7 @@ export interface ScheduleInput {
   readonly wordAt: (i: number) => { readonly startMs: number; readonly endMs: number } | undefined;
   readonly durationMs: number;
   readonly cadence: Cadence;
-  /** Featured cue words: no scene shares the screen with one (get_broll keeps off them too). */
+  /** Featured cue words, which a split or an overlay (it may become a split) would hide. */
   readonly cues?: readonly { readonly startWord: number; readonly endWord: number }[];
 }
 
@@ -99,10 +99,12 @@ function fits(scene: Scene, taken: readonly Scene[], input: ScheduleInput): bool
 }
 
 /**
- * True when the scene would be on screen with a featured cue. A split or cover hides it
- * (CUE_IN_SPLIT), and render turns an overlay with no room beside the face into a split.
+ * True when a split would hide a featured cue (CUE_IN_SPLIT): a split, or an overlay, which
+ * render turns into a split when there is no room beside the face. A cover is the moment
+ * itself and may run over a cue (render reports no CUE_IN_SPLIT for it).
  */
 function hidesCue(input: ScheduleInput, scene: Scene): boolean {
+  if (scene.idea.treatment === 'cover') return false;
   return (input.cues ?? []).some((cue) => {
     const from = input.wordAt(cue.startWord)?.startMs;
     const to = input.wordAt(cue.endWord)?.endMs;
