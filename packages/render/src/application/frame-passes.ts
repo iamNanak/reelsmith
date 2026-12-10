@@ -56,11 +56,11 @@ export interface PassInput {
 
 export interface FramePasses {
   /**
-   * Draws output frame `index` from its source frame: footage → cue → visuals behind the
+   * Draws output frame `index` from its source frame: footage → back cues → visuals behind the
    * speaker → speaker → behind-speaker visuals with no room clear of the speaker → other
-   * visuals → captions. Visuals are laid out clear of the captions;
-   * captions go last so a full-screen card never covers them. The camera moves only footage
-   * and speaker.
+   * visuals → front cues (the hook card, decision 0013) → captions. Visuals are laid out clear
+   * of the captions; captions go last so neither a full-screen card nor the hook covers them.
+   * The camera moves only footage and speaker.
    */
   draw(frame: RgbaFrame, index: number): void;
   /** Frames where a mask was expected but the source frame had none. */
@@ -71,7 +71,7 @@ export interface FramePasses {
   readonly visualsInFront: readonly string[];
   /** Split frames whose top half no visual drew (it stayed black). */
   readonly emptySplitFrames: number;
-  /** Output ms the split screens are on (cues are hidden there). */
+  /** Output ms the split screens are on (back cues are hidden there; front cues still draw). */
   readonly splitRanges: readonly TimeRange[];
 }
 
@@ -113,7 +113,10 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
   };
 }
 
-/** The passes in paint order: footage, cues, visuals around the speaker, captions on top. */
+/**
+ * The passes in paint order: footage, back cues, visuals around the speaker, front cues (the
+ * hook card, in front of the speaker and every visual), captions on top.
+ */
 function passList(
   input: PassInput,
   speaker: SpeakerPass,
@@ -122,11 +125,12 @@ function passList(
   const { pages, layouts, hiddenRanges } = input.captions;
   return [
     new FootagePass(input.surface),
-    new CuePass(input.surface, input.cues),
+    new CuePass(input.surface, input.cues, 'back'),
     ...(visuals === undefined ? [] : [visuals.behind]),
     speaker,
     ...(visuals === undefined ? [] : [new InFrontPass(input.surface, visuals.behind)]),
     ...(visuals === undefined ? [] : [visuals.front]),
+    new CuePass(input.surface, input.cues, 'front'),
     new CaptionPass({
       surface: input.surface,
       painter: input.painter,

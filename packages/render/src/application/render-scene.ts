@@ -25,6 +25,7 @@ import { setUpCamera, type CameraRig } from './camera-setup.js';
 import { anchorCues } from './cue-anchors.js';
 import { readFaceSamples } from './face-track.js';
 import type { PassVisuals } from './frame-passes.js';
+import { setUpHookScene, type HookPlacer } from './hook-scene.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
@@ -49,6 +50,8 @@ export interface RenderScene {
    * while the hook card is on). Empty draws captions as before.
    */
   readonly captionHiddenRanges: CaptionHiddenRanges;
+  /** Moves the hook card once its line count is known (hook-scene.ts); absent: no hook. */
+  readonly hookPlacer?: HookPlacer | undefined;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -169,6 +172,31 @@ function placeCues(
   });
 }
 
+/** The hook card's caption hiding and placement (hook-scene.ts). */
+function hookScene(
+  deps: SceneDeps,
+  req: SceneRequest,
+  context: {
+    prepared: PreparedRender;
+    layout: FrameLayout;
+    look: CaptionLook;
+    toFrame: SourceToFrameAt;
+  },
+) {
+  const { cues, timeline, designSize, captionUnits } = context.prepared;
+  return setUpHookScene({
+    cues,
+    timeline,
+    designSize,
+    layout: context.layout,
+    look: context.look,
+    captions: captionUnits.length > 0,
+    toFrame: context.toFrame,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -189,6 +217,7 @@ export async function setUpScene(
   const face = await captionFace(deps, req, toFrame);
   const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
   const anchors = await placeCues(deps, req, { prepared, layout, look, toFrame });
+  const hook = await hookScene(deps, req, { prepared, layout, look, toFrame });
   return {
     canvas: req.canvas,
     layout,
@@ -197,8 +226,8 @@ export async function setUpScene(
     visuals: visuals.visuals,
     splits: visuals.splits,
     cueShifts: anchors.shifts,
-    // Seam for the hook card: its visible range goes here when the plan hides captions.
-    captionHiddenRanges: [],
+    captionHiddenRanges: hook.captionHiddenRanges,
+    hookPlacer: hook.placer,
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues],
   };
 }

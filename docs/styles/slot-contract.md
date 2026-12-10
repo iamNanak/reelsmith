@@ -43,8 +43,10 @@ animations (their licence is not open source).
 - The engine keeps the source frame rate in the output, so motion should not rely on an exact
   frame count. **(proposal)**
 - Your Lottie draws the graphics. The engine draws the speaker footage, the person cut-out (for
-  "text behind the speaker") and the word-by-word captions in separate passes:
-  `background → big text (your slots) → speaker cut-out → captions → graphics`.
+  "text behind the speaker"), data visuals and the word-by-word captions in separate passes:
+  `footage → your slot cues (big text) → visuals behind the speaker → speaker cut-out → other
+visuals → hook card → captions`. Every slot cue is behind the speaker except the hook card,
+  which is in front (see "Hook card"); captions are always on top.
 
 ## Naming replaceable layers (proposal)
 
@@ -485,6 +487,24 @@ All sizes are design pixels on 1080 × 1920.
 | `captionsDuringHook`          | `"hide"` (the default for v1) or `"show"`. The plan may override it per reel.                                                       |
 | `positions`                   | Named y values of the **block's centre**, in order of preference. `auto` tries them in this order.                                  |
 | `defaultPalette`, `palettes`  | Each palette maps every `color:<name>` in the preset to an opaque `#RRGGBB`. 2–4 palettes; text vs plate contrast at least 4.5 : 1. |
+
+### Placement convention
+
+`positions` are the y of the text block's **visual centre**. Point text draws its baseline at the
+layer's position, so the engine reads the designed block centre from your template as the
+midpoint of the `slot:line-1` and `slot:line-<maxLines>` baselines, minus half the letters'
+ascent (the font's `ascent` in the Lottie font list, as a share of the designed size; the whole
+size when it is missing):
+
+    designedCentre = (baseline of line 1 + baseline of the last line) / 2 − ascent / 2
+
+Example (the stand-in pills): baselines 863 and 1127, Anton ascent 75 % of 96 px = 72 px, so the
+designed centre is 995 − 36 = 959, the centre of the middle plate. The engine moves the whole
+card so this centre lands on the chosen position, plus `(maxLines − lines) × lineStepPx / 2`
+for a 1- or 2-line card (unused lines are the last ones), then keeps the block inside the safe
+box. So design plates and glows centred on their text, and the block centre is where you would
+measure it by eye. The move is the same on every canvas: positions are design pixels, scaled
+with the design into each canvas's safe box.
 
 A mistake in `hooks.json` is `HOOKS_INVALID`; a preset file missing its line layers or markers is
 `TEMPLATE_SLOT_MISSING` or `TEMPLATE_INVALID`; a missing font is `FONT_MISSING`.

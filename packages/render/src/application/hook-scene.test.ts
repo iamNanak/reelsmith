@@ -1,0 +1,108 @@
+import { readFileSync } from 'node:fs';
+import { canvasSize, engineError, err, ok, type Timeline } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { billboardExample } from '../../test/fixtures/billboard-example.js';
+import { captionLookFor, DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
+import { captionBlockTop } from '../domain/caption-placement.js';
+import { frameLayout } from '../domain/frame-layout.js';
+import type { HookCue } from '../domain/hook-cue.js';
+import type { FaceTrackSource } from '../ports/face-track-source.port.js';
+import { setUpHookScene, type HookSceneInput } from './hook-scene.js';
+import type { PreparedCue } from './prepare-cues.js';
+
+const PILLS = new URL(
+  '../../test/fixtures/static-style/presets-fixture/hooks/pills.json',
+  import.meta.url,
+);
+const template: unknown = JSON.parse(readFileSync(PILLS, 'utf8'));
+const DESIGN = { width: 1080, height: 1920 };
+const timeline: Timeline = billboardExample().timeline;
+
+const HOOK: HookCue = {
+  preset: 'pills',
+  text: 'WAIT',
+  palette: 'white',
+  colors: {},
+  position: 'auto',
+  positions: [
+    { name: 'low', y: 1400 },
+    { name: 'upper', y: 520 },
+  ],
+  captions: 'hide',
+  maxLines: 3,
+  lineStepPx: 132,
+};
+
+function hookCue(hook: HookCue): PreparedCue {
+  const schedule = { visibleFromMs: 0, visibleToMs: 3300 } as PreparedCue['schedule'];
+  return { key: 'hook/hook', schedule, lottie: template, template, layer: 'front', hook };
+}
+
+const NO_FACE: FaceTrackSource = {
+  read: () => Promise.resolve(err(engineError('FACE_TRACK_UNREADABLE', 'no file'))),
+};
+
+function input(cues: readonly PreparedCue[], canvas: '9:16' | '16:9' = '9:16'): HookSceneInput {
+  const layout = frameLayout(canvasSize(canvas), DESIGN);
+  return {
+    cues,
+    timeline,
+    designSize: DESIGN,
+    layout,
+    look: captionLookFor(layout, DEFAULT_CAPTION_DESIGN),
+    captions: true,
+    toFrame: () => undefined,
+    faceTracks: NO_FACE,
+  };
+}
+
+describe('setUpHookScene', () => {
+  it('hides nothing and places nothing without a hook', async () => {
+    const { key, schedule } = hookCue(HOOK);
+    const featured: PreparedCue = { key, schedule, lottie: {}, template: {}, layer: 'back' };
+    expect(await setUpHookScene(input([featured]))).toEqual({ captionHiddenRanges: [] });
+  });
+
+  it("hides captions over the hook's visible range only when it asks to", async () => {
+    const hidden = await setUpHookScene(input([hookCue(HOOK)]));
+    expect(hidden.captionHiddenRanges).toEqual([{ startMs: 0, endMs: 3300 }]);
+    const shown = await setUpHookScene(input([hookCue({ ...HOOK, captions: 'show' })]));
+    expect(shown.captionHiddenRanges).toEqual([]);
+  });
+
+  it('places by line count, in frame pixels on each canvas', async () => {
+    const tall = (await setUpHookScene(input([hookCue(HOOK)]))).placer;
+    expect(tall?.key).toBe('hook/hook');
+    // No face: "low" (first) is used, as the hidden captions do not count; 1 line → + 132.
+    expect(tall?.place(1).shiftPx).toBe(1400 - 959 + 132);
+    // 2 lines (block 1268–1532, inside the safe box's 1536) → + 66.
+    expect(tall?.place(2).shiftPx).toBe(1400 - 959 + 66);
+    expect(tall?.place(1).issues.map((issue) => issue.code)).toEqual(['CUE_PLACEMENT_NO_FACE']);
+    const wide = await setUpHookScene(input([hookCue(HOOK)], '16:9'));
+    const scale = frameLayout(canvasSize('16:9'), DESIGN).designScale;
+    expect(wide.placer?.place(2).shiftPx).toBe(Math.round((1400 - 959 + 66) * scale));
+  });
+
+  it('keeps the hook above the caption block when captions show', async () => {
+    const scene = input([hookCue({ ...HOOK, captions: 'show' })]);
+    expect(captionBlockTop(scene.look)).toBeLessThan(1400 + 66);
+    const placer = (await setUpHookScene(scene)).placer;
+    expect(placer?.place(1).shiftPx).toBe(520 - 959 + 132);
+  });
+
+  it('uses the face track while the hook shows', async () => {
+    // A head at rows ≈ 1280–1498 on 9:16 covers "low" (1334–1466): auto moves on to "upper".
+    const samples = [{ atMs: 0, box: { x: 0.4, y: 0.7, w: 0.2, h: 0.08 } }];
+    const faceTracks: FaceTrackSource = {
+      read: () => Promise.resolve(ok({ version: 1, samples })),
+    };
+    const toFrame = (point: { x: number; y: number }) => ({
+      x: point.x * 1080,
+      y: point.y * 1920,
+    });
+    const scene = { ...input([hookCue(HOOK)]), faceTracks, toFrame, faceTrackPath: '/f.json' };
+    const placed = (await setUpHookScene(scene)).placer?.place(1);
+    expect(placed?.shiftPx).toBe(520 - 959 + 132);
+    expect(placed?.issues).toEqual([]);
+  });
+});

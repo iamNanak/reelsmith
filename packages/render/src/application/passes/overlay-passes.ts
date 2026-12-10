@@ -7,6 +7,7 @@ import { captionPaintAt, pageMarks, type CaptionLook } from '../../domain/captio
 import { popScaleFor } from '../../domain/caption-pop.js';
 import type { CaptionUnit } from '../../domain/caption-units.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
+import type { CueLayer } from '../../domain/hook-cue.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
@@ -17,25 +18,34 @@ export interface PassCue {
   readonly key: string;
   readonly schedule: ScheduledCue;
   readonly animation: CueAnimation;
+  /** 'back' draws behind the speaker cut-out (style cues); 'front' after it (the hook card). */
+  readonly layer: CueLayer;
 }
 
-/** Style cues (the Billboard word): at most one per slot group, fixed on the canvas. */
+/**
+ * Style cues of one layer: at most one per slot group, fixed on the canvas. The back layer (the
+ * Billboard word) draws before the speaker and nothing while a split screen is on (the visual
+ * half covers it). The front layer (the hook card, decision 0013) draws after the visuals and
+ * keeps drawing during a split: the hook wins the opening seconds.
+ */
 export class CuePass implements LayerPass {
   private readonly groups = new Map<string, PassCue[]>();
 
   constructor(
     private readonly surface: Surface,
     cues: readonly PassCue[],
+    private readonly layer: CueLayer = 'back',
   ) {
-    for (const cue of cues) {
+    for (const cue of cues.filter((item) => item.layer === layer)) {
       const slot = cue.schedule.slot;
       this.groups.set(slot, [...(this.groups.get(slot) ?? []), cue]);
     }
   }
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
-    // The split's visual half covers where cues draw; they are also left out of cueEvents.
-    if (ctx.split !== undefined) return;
+    const back = this.layer === 'back';
+    // The split's visual half covers where back cues draw; they are also left out of cueEvents.
+    if (back && ctx.split !== undefined) return;
     for (const group of this.groups.values()) {
       const active = cueAt(
         group.map((cue) => cue.schedule),
@@ -45,7 +55,7 @@ export class CuePass implements LayerPass {
       const region = active === undefined ? undefined : cue?.animation.paint(active.frame);
       if (region === undefined) continue;
       this.surface.drawLayer(region);
-      ctx.marks.drawnUnderSpeaker = true;
+      if (back) ctx.marks.drawnUnderSpeaker = true;
     }
   }
 }

@@ -19,7 +19,7 @@ const FRAME: RgbaFrame = { ...SIZE, data: new Uint8Array(SIZE.width * SIZE.heigh
 const span = { startFrame: 0, durationFrames: 30 };
 
 /** A cue on screen from 0 to 1000 ms that paints `region` while on. */
-function cue(region: RgbaRegion | undefined) {
+function cue(region: RgbaRegion | undefined, layer: 'back' | 'front' = 'back') {
   const schedule: ScheduledCue = {
     markers: { fps: 30, in: span, hold: span, out: span },
     startMs: 0,
@@ -31,7 +31,8 @@ function cue(region: RgbaRegion | undefined) {
     visibleFromMs: 0,
     visibleToMs: 1000,
   };
-  return { key: 'c', schedule, animation: { paint: () => region, dispose: () => undefined } };
+  const animation = { paint: () => region, dispose: () => undefined };
+  return { key: 'c', schedule, animation, layer };
 }
 
 const box = { x: 0, y: 0, width: 2, height: 2 };
@@ -54,6 +55,22 @@ describe('CuePass', () => {
     const empty = ctx(500);
     new CuePass(createFakeSurface(SIZE), [cue(undefined)]).render(FRAME, empty);
     expect([off.marks.drawnUnderSpeaker, empty.marks.drawnUnderSpeaker]).toEqual([false, false]);
+  });
+
+  it('draws only the cues of its own layer', () => {
+    const surface = createFakeSurface(SIZE);
+    new CuePass(surface, [cue(red, 'front')]).render(FRAME, ctx(500));
+    new CuePass(surface, [cue(red, 'back')], 'front').render(FRAME, ctx(500));
+    expect(surface.calls).toEqual([]);
+  });
+
+  it('keeps drawing front cues during a split, without marking the frame', () => {
+    const split = { ...ctx(500), split: { srcY: 0, destY: 0, height: 2 } };
+    const surface = createFakeSurface(SIZE);
+    new CuePass(surface, [cue(red, 'front')], 'front').render(FRAME, split);
+    new CuePass(surface, [cue(red, 'back')]).render(FRAME, split);
+    expect(surface.calls).toEqual(['layer']);
+    expect(split.marks.drawnUnderSpeaker).toBe(false);
   });
 });
 

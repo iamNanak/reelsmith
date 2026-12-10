@@ -152,9 +152,9 @@ async function namedFonts(
   return ok(caption.value === undefined ? { faces } : { faces, captionFont: caption.value });
 }
 
-/** Cues draw into the design frame on this canvas, each moved by its head placement. */
+/** Cues draw into the design frame on this canvas, moved by head or hook placement. */
 function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
-  return { files, dest: scene.layout.designDest, shifts: scene.cueShifts };
+  return { files, dest: scene.layout.designDest, shifts: scene.cueShifts, hook: scene.hookPlacer };
 }
 
 /** The passes' inputs that come straight from the scene: look, camera, visuals and splits. */

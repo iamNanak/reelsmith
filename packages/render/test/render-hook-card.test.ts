@@ -3,8 +3,7 @@ import { isColour, lastFrame, pixel, presetPlan } from './caption-render-helpers
 
 /**
  * T4 smoke on the real engine: a hook card's preset Lottie is filled (lines, plates, palette)
- * and loads in Skottie. Painting it in front of the speaker (T6) and placing it (T8) come later;
- * until then it is drawn where the template puts line 1, like any other cue.
+ * and loads in Skottie. Front layer, placement and caption hiding: render-hook.test.ts.
  */
 function hookPlan(hook: Record<string, unknown>) {
   const plan = presetPlan('two-lines');
@@ -20,9 +19,11 @@ describe('hook card on the real engine (T4 smoke)', () => {
       id: 'hook',
       startMs: 0,
     });
-    // Line 1's plate (designed at y 828, x 540 ± its width) is the lime palette colour.
-    expect(isColour(pixel(frame, 540 - 150, 828), [198, 255, 0], 3)).toBe(true);
-    // Line 3 is unused: its plate (y 1092) is hidden.
-    expect(isColour(pixel(frame, 540 - 150, 1092), [198, 255, 0], 3)).toBe(false);
+    // One line, placed at "auto" → "upper" (520; no face track): line 1's plate (designed at
+    // y 828) moves by 520 − 959 + 132 = −307 and is the lime palette colour.
+    expect(isColour(pixel(frame, 540 - 150, 521), [198, 255, 0], 3)).toBe(true);
+    // Lines 2 and 3 are unused: their plates (now at y 653 and 785) are hidden.
+    expect(isColour(pixel(frame, 540 - 150, 653), [198, 255, 0], 3)).toBe(false);
+    expect(isColour(pixel(frame, 540 - 150, 785), [198, 255, 0], 3)).toBe(false);
   });
 });

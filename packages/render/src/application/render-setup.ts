@@ -14,6 +14,7 @@ import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import { cueMeasurer, planFontsFor, type FontFiles } from './cue-fonts.js';
 import type { PassCue } from './frame-passes.js';
+import type { HookPlacer } from './hook-scene.js';
 import { loadHookLottie } from './hook-setup.js';
 import type { PreparedCue } from './prepare-cues.js';
 import type { PreparedRender } from './prepare-render.js';
@@ -31,7 +32,7 @@ export interface CueJob {
 
 export interface CueSetup {
   readonly cues: PassCue[];
-  /** CUE_TEXT_OVERFLOW and HOOK_TEXT_OVERFLOW warnings. */
+  /** CUE_TEXT_OVERFLOW, HOOK_TEXT_OVERFLOW and the hook placement's warnings. */
   readonly issues: PlanIssue[];
 }
 
@@ -62,6 +63,8 @@ function fitCue(
 interface FilledCue {
   readonly lottie: unknown;
   readonly fonts: Record<string, Uint8Array>;
+  /** The hook card's chosen line count; absent on other cues. */
+  readonly lines?: number;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -85,19 +88,30 @@ function fillCue(
   const { fonts } = planned.value;
   const fitted = fitCue(painter, planned.value.lottie, { job, fonts });
   const overflows = fitted.overflows.map((overflow) => overflowIssue(cue, overflow));
-  return ok({ lottie: fitted.lottie, fonts, issues: [...planned.value.issues, ...overflows] });
+  const issues = [...planned.value.issues, ...overflows];
+  const lines = 'lines' in planned.value ? { lines: planned.value.lines.lines.length } : {};
+  return ok({ lottie: fitted.lottie, fonts, ...lines, issues });
 }
 
-/** Where cues are drawn: the design frame on this canvas, moved per cue by `shifts` (y px). */
+/**
+ * Where cues are drawn: the design frame on this canvas, moved per cue by `shifts` (y px), and
+ * the hook card moved by `hook` once its line count is known.
+ */
 export interface CuePlace {
   readonly files: FontFiles;
   readonly dest: Rect;
   readonly shifts?: ReadonlyMap<string, number>;
+  readonly hook?: HookPlacer | undefined;
 }
 
-function cueDest(place: CuePlace, key: string): Rect {
-  const shift = place.shifts?.get(key);
-  return shift === undefined ? place.dest : { ...place.dest, y: place.dest.y + shift };
+/** The cue's frame rect, and the hook placement's warnings when it is the hook card. */
+function cueDest(place: CuePlace, cue: PreparedCue, filled: FilledCue) {
+  const shift = place.shifts?.get(cue.key) ?? 0;
+  const { hook } = place;
+  const placed =
+    hook?.key === cue.key && filled.lines !== undefined ? hook.place(filled.lines) : undefined;
+  const y = place.dest.y + shift + (placed?.shiftPx ?? 0);
+  return { dest: { ...place.dest, y }, issues: placed?.issues ?? [] };
 }
 
 export function loadCues(
@@ -112,11 +126,12 @@ export function loadCues(
     const filled = fillCue(painter, cue, { job, files });
     if (!filled.ok) return filled;
     const { lottie, fonts } = filled.value;
-    issues.push(...filled.value.issues);
-    const dest = cueDest(place, cue.key);
+    const { dest, issues: placed } = cueDest(place, cue, filled.value);
+    issues.push(...filled.value.issues, ...placed);
     const animation = painter.loadCue({ lottie, fonts, dest });
     if (!animation.ok) return err(animation.error);
-    cues.push({ key: cue.key, schedule: cue.schedule, animation: animation.value });
+    const { key, schedule, layer } = cue;
+    cues.push({ key, schedule, layer, animation: animation.value });
   }
   return ok({ cues, issues });
 }
