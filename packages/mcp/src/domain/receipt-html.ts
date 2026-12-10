@@ -17,7 +17,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
 };
 
 /** `&amp;`, `&#39;` and `&#x2019;` decoded; unknown names kept as written. */
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/giu, (whole, code: string) => {
     if (code.startsWith('#x') || code.startsWith('#X'))
       return String.fromCodePoint(parseInt(code.slice(2), 16));

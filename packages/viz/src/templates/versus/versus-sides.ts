@@ -14,7 +14,7 @@ export interface SideLayout {
   readonly height: number;
 }
 
-export function sidePadding(ctx: FrameContext): number {
+function sidePadding(ctx: FrameContext): number {
   return Math.round(ctx.minTextPx * 0.25);
 }
 

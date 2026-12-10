@@ -19,7 +19,7 @@ export function excerpt(text: string, max: number): string {
 }
 
 /** The link as shown on the card: the site only ("reuters.com"); the full URL stays in the record. */
-export function shownLink(url: string): string {
+function shownLink(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./u, '').slice(0, 30);
   } catch {
@@ -42,7 +42,7 @@ export function receiptCardData(receipt: Receipt, textChars: number): Record<str
   const base = {
     kind: receipt.kind,
     source: excerpt(receipt.source === '' ? shownLink(receipt.url) : receipt.source, SOURCE_CHARS),
-    url: shownLink(receipt.url),
+    url: receipt.method === 'pasted' ? 'pasted by the user' : shownLink(receipt.url),
     ...date,
   };
   if (receipt.kind === 'chat') return { ...base, messages: messages(receipt.messages ?? []) };

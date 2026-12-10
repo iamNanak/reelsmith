@@ -30,7 +30,7 @@ function lineEnds(words: readonly TranscriptWord[], start: number, i: number): b
 }
 
 /** Spoken text of words start..end, as written in the transcript. */
-export function spokenText(words: readonly TranscriptWord[], start: number, end: number): string {
+function spokenText(words: readonly TranscriptWord[], start: number, end: number): string {
   return words
     .slice(start, end + 1)
     .map((word) => word.text.trim())

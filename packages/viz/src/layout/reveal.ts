@@ -2,10 +2,10 @@ import { easedProgress } from '../domain/motion.js';
 import type { FrameContext } from '../domain/template.js';
 
 /** How long one item of a sequence takes to appear. */
-export const REVEAL_MS = 300;
+const REVEAL_MS = 300;
 
 /** When item `index` of `count` starts appearing: spread so the last is fully in at settle time. */
-export function revealStart(ctx: FrameContext, index: number, count: number): number {
+function revealStart(ctx: FrameContext, index: number, count: number): number {
   if (count <= 1) return 0;
   const lastStart = Math.max(0, ctx.motion.settleMs - REVEAL_MS);
   return (lastStart * index) / (count - 1);

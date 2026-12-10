@@ -19,6 +19,8 @@ export interface DirectorInput {
   readonly replace: readonly { readonly from: string; readonly to: string }[];
   readonly cadence: Cadence;
   readonly routes: ReadonlySet<BrollRoute>;
+  /** Word ranges the plan already shows something on: no B-roll there. */
+  readonly avoid?: readonly { readonly startWord: number; readonly endWord: number }[];
 }
 
 export interface DirectorResult {
@@ -59,11 +61,13 @@ function ideasFor(input: DirectorInput, line: DirectorLine): BeatIdea[] {
     moments,
     pictures: picturesIn(input, line),
   };
-  return lineIdeas(ideaInput, input.routes);
+  const free = (idea: BeatIdea) =>
+    !(input.avoid ?? []).some((a) => idea.startWord <= a.endWord && a.startWord <= idea.endWord);
+  return lineIdeas(ideaInput, input.routes).filter(free);
 }
 
 /** The beats under B-roll as rhythm scenes, in output ms. */
-export function beatScenes(schedule: ScheduleInput, beats: readonly DirectorBeat[]): RhythmScene[] {
+function beatScenes(schedule: ScheduleInput, beats: readonly DirectorBeat[]): RhythmScene[] {
   const scenes = beats.flatMap((beat): RhythmScene[] => {
     const idea = beat.idea;
     if (idea === undefined || beat.treatment === 'speaker') return [];

@@ -19,7 +19,7 @@ export interface Cadence {
   readonly coverage: number;
 }
 
-export type CadencePreset = 'calm' | 'reel' | 'dense';
+type CadencePreset = 'calm' | 'reel' | 'dense';
 
 const REEL: Cadence = {
   hookMs: 2_000,
@@ -32,7 +32,7 @@ const REEL: Cadence = {
   coverage: 0.4,
 };
 
-export const CADENCE_PRESETS: Readonly<Record<CadencePreset, Cadence>> = {
+const CADENCE_PRESETS: Readonly<Record<CadencePreset, Cadence>> = {
   calm: { ...REEL, maxSpeakerMs: 9_000, coverage: 0.25 },
   reel: REEL,
   dense: { ...REEL, maxSpeakerMs: 5_000, coverage: 0.55 },

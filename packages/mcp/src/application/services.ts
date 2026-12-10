@@ -10,7 +10,9 @@ import type { Clock } from '../ports/clock.port.js';
 import type { FrameGrabber } from '../ports/frame-grabber.port.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { AssetInstaller } from '../ports/asset-installer.port.js';
+import type { BrollGenerator } from '../ports/broll-generator.port.js';
 import type { BrollLibrary } from '../ports/broll-library.port.js';
+import type { ReceiptSource } from '../ports/receipt-source.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
@@ -40,6 +42,10 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly installer: AssetInstaller;
   /** Pictures for B-roll (find_broll, get_broll). */
   readonly broll: BrollLibrary;
+  /** Real public posts and headlines for receipt beats (source_broll). */
+  readonly receipts: ReceiptSource;
+  /** AI B-roll: off, a fake until approved. */
+  readonly generator: BrollGenerator;
   /** Subtitle text from a plan; both real and fake mode provide it. */
   readonly subtitleMaker?: SubtitleMaker;
 }

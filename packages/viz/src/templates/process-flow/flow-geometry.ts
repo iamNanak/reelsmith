@@ -15,7 +15,7 @@ export interface FlowGeometry {
   readonly padding: number;
 }
 
-export function arrowLength(ctx: FrameContext, horizontal: boolean): number {
+function arrowLength(ctx: FrameContext, horizontal: boolean): number {
   return Math.round(ctx.minTextPx * (horizontal ? 1.5 : 0.75));
 }
 
@@ -34,7 +34,7 @@ function labelBlocks(data: ProcessFlowData, ctx: FrameContext, width: number): T
 }
 
 /** A row on wide frames, a column on tall and square-ish ones. */
-export function isHorizontal(ctx: FrameContext): boolean {
+function isHorizontal(ctx: FrameContext): boolean {
   return ctx.size.width > ctx.size.height;
 }
 

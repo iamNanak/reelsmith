@@ -15,16 +15,16 @@ export const BROLL_ROUTES: readonly BrollRoute[] = [
  * What the viewer sees during a line: the speaker alone, a small graphic beside them, the top
  * half (split, speaker below) or a full-frame cover that hides them while the voice goes on.
  */
-export type Treatment = 'speaker' | 'overlay' | 'split' | 'cover';
+type Treatment = 'speaker' | 'overlay' | 'split' | 'cover';
 
 /**
  * When a graphic's information lands: structure leads its words (the visual enters 200 ms,
  * six frames at 30 fps, before them), a key fact settles on its spoken word, a punchline
  * waits for the word that reveals it.
  */
-export type TimingKind = 'lead' | 'sync' | 'reveal';
+type TimingKind = 'lead' | 'sync' | 'reveal';
 
-export interface BeatTiming {
+interface BeatTiming {
   readonly kind: TimingKind;
   /** Transcript index of the word it syncs to or waits for. */
   readonly word?: number;

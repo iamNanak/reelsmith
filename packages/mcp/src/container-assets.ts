@@ -28,6 +28,11 @@ import { createBrollLibrary } from './adapters/broll/broll-library.adapter.js';
 import { createFakeBrollLibrary } from './adapters/fakes/fake-broll-library.adapter.js';
 import type { ServerConfig } from './domain/config.js';
 import { createFolderSource } from './adapters/broll/folder-broll.adapter.js';
+import { createFakeBrollGenerator } from './adapters/fakes/fake-broll-generator.adapter.js';
+import { createFakeReceiptSource } from './adapters/fakes/fake-receipt-source.adapter.js';
+import { createRealReceiptDesk } from './adapters/receipts/receipt-desk.adapter.js';
+import type { BrollGenerator } from './ports/broll-generator.port.js';
+import type { ReceiptSource } from './ports/receipt-source.port.js';
 import { createOpenverseSource } from './adapters/broll/openverse-broll.adapter.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { BrollLibrary } from './ports/broll-library.port.js';
@@ -112,4 +117,25 @@ export function createBrollFor(options: BrollOptions): BrollLibrary {
   const http = createNodeHttpClient({ env: options.env });
   const cacheDir = join(assetDirsFor(options.env, options.homeDir).root, 'broll');
   return createBrollLibrary({ folder, web: createOpenverseSource({ http, cacheDir }) });
+}
+
+/**
+ * The B-roll director's sources: pictures (above), public receipts saved with their
+ * provenance in `<assets>/receipts` (REELSMITH_META_TOKEN turns Instagram on), and AI
+ * generation, which is off: a fake in both modes until it is approved.
+ */
+export function createBrollKit(options: BrollOptions): {
+  broll: BrollLibrary;
+  receipts: ReceiptSource;
+  generator: BrollGenerator;
+} {
+  const broll = createBrollFor(options);
+  const generator = createFakeBrollGenerator();
+  if (!options.real) return { broll, receipts: createFakeReceiptSource(), generator };
+  const receipts = createRealReceiptDesk({
+    http: createNodeHttpClient({ env: options.env }),
+    recordDir: join(assetDirsFor(options.env, options.homeDir).root, 'receipts'),
+    metaToken: options.env['REELSMITH_META_TOKEN'],
+  });
+  return { broll, receipts, generator };
 }

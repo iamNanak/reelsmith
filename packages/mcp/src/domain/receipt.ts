@@ -14,7 +14,7 @@ export type ReceiptPlatform =
   | 'web';
 
 /** How the text was read: an official embed API, Reddit's public JSON, page metadata, or pasted by the user. */
-export type ReceiptMethod = 'oembed' | 'reddit-json' | 'page-metadata' | 'pasted';
+type ReceiptMethod = 'oembed' | 'reddit-json' | 'page-metadata' | 'pasted';
 
 export interface ReceiptMessage {
   /** Absent: the name is not shown (other people in a chat stay anonymous by default). */
