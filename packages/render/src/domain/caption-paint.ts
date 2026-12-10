@@ -153,10 +153,14 @@ function scaledTreatment(layout: FrameLayout, treatment: Treatment): Treatment {
   };
 }
 
-/** A build's rise scales with the canvas; every other highlight is copied. */
+/** A build's rise and blur scale with the canvas; every other highlight is copied. */
 function scaledHighlight(layout: FrameLayout, highlight: Highlight): Highlight {
   if (highlight.kind !== 'build') return highlight;
-  return { ...highlight, risePx: scaled(layout, highlight.risePx) };
+  const risePx = scaled(layout, highlight.risePx);
+  const { blurPx } = highlight;
+  return blurPx === undefined
+    ? { ...highlight, risePx }
+    : { ...highlight, risePx, blurPx: scaled(layout, blurPx) };
 }
 
 /** The caption look on one canvas: sizes scale with it, text never below its minimum. */

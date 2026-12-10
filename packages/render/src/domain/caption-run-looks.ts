@@ -30,6 +30,7 @@ interface InkLook {
   readonly fontPx: number;
   readonly lineHeight: number;
   readonly treatment: Treatment;
+  readonly highlight?: Highlight;
   readonly wobble?: Wobble;
   readonly stroke?: { readonly widthPx: number };
 }
@@ -40,12 +41,13 @@ function tiltReach(look: InkLook, wobble: Wobble): number {
   return Math.ceil(reach + fontPx * OVERHANG) + (look.stroke?.widthPx ?? 0);
 }
 
-/** Side margin for ink past advance widths: a tilted end word's reach, a glow's core. */
+/** Side margin for ink past advance widths: a tilted end word's reach, a glow's core, a blur-in's haze. */
 export function inkMargin(look: InkLook): number {
   const tilt = look.wobble === undefined ? 0 : tiltReach(look, look.wobble);
-  const { treatment } = look;
+  const { treatment, highlight } = look;
   const glow = treatment.kind === 'glow' ? Math.ceil(treatment.blurPx / 3) : 0;
-  return tilt + glow;
+  const haze = highlight?.kind === 'build' ? Math.ceil(highlight.blurPx ?? 0) : 0;
+  return tilt + glow + haze;
 }
 
 /** The wobble's fixed pattern, as shares of its `deg` and `px`, by a word's place on its page. */

@@ -113,6 +113,17 @@ describe('build highlight', () => {
     expect(paint.runs[1]?.y).toBe(captionPaintAt(layout, COLOUR, at(tells, 600)).runs[1]?.y);
   });
 
+  it('a blur-in word starts blurred and sharpens as it fades in, on the shared curve', () => {
+    const blurIn = look({ highlight: { kind: 'build', ms: 220, risePx: 16, blurPx: 12 } });
+    const enterAt = (ms: number) => captionPaintAt(layout, blurIn, at(tells, ms)).runs[1]?.enter;
+    const first = enterAt(500);
+    const later = enterAt(560);
+    expect(first).toEqual({ alpha: 0, dy: 16, blurPx: 12 });
+    expect(later?.alpha).toBeCloseTo(1 - (1 - 60 / 220) ** 3, 3);
+    expect(later?.blurPx).toBeCloseTo(12 * (1 - (later?.alpha ?? 0)), 1);
+    expect(enterAt(720)).toBeUndefined();
+  });
+
   it('keys the repaint on every shown word’s entrance', () => {
     const marks = pageMarks(layout, build, at(tells, 600));
     expect(motionKey(build.highlight, marks, { atMs: 600 })).toMatch(/^1,0\.\d+$/);

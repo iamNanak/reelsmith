@@ -132,7 +132,8 @@ function treatmentPad(treatment: Treatment): number {
 
 /** Room a rising word starts below its place, and a tilted half of the widest word reaches. */
 function extraPad(axes: Axes, looks: WordLooks, designSize: Size): number {
-  const rise = axes.highlight.kind === 'build' ? axes.highlight.risePx : 0;
+  const { highlight } = axes;
+  const rise = highlight.kind === 'build' ? highlight.risePx + (highlight.blurPx ?? 0) : 0;
   const { wobble } = looks;
   const halfWidth = safeBox(designSize).width / 2;
   const tilt =

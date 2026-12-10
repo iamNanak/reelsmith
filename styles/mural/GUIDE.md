@@ -205,6 +205,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   - **Story-telling and calm talk:**
     - `reveal`: outlined words that appear as they are said. Suspense, slower talk.
     - `soft-build`: sentence case; words fade and rise in as they are said. Calm explainers.
+    - `blur-in`: sentence case; each word fades in and sharpens out of a soft blur as it is
+      said. Calm, premium or reflective talk; quieter than `soft-build`.
     - `handwritten`: handwriting, each word at its own slight tilt. Personal stories, diaries,
       "a note to my younger self". Not for numbers-heavy talk.
     - `minimal`: small sentence case, no outline; the spoken word bright, the rest dimmed. Dark or

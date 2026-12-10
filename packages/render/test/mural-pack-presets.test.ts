@@ -24,6 +24,13 @@ describe("Mural's style-pack presets", () => {
     expect((await designOf('neon')).treatment).toMatchObject({ kind: 'glow' });
     expect((await designOf('word-boxes')).treatment).toMatchObject({ kind: 'box', shape: 'word' });
     expect((await designOf('gradient')).emphasisGradient).toBeDefined();
+    // Blur-in leaves out `ms`: it enters on the shared motion table's caption-word length.
+    expect((await designOf('blur-in')).highlight).toEqual({
+      kind: 'build',
+      ms: 220,
+      risePx: 16,
+      blurPx: 12,
+    });
   });
 
   it('use their own OFL fonts, sentence case where the look is quiet', async () => {

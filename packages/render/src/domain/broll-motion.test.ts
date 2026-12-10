@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BROLL_STYLE_DEFAULTS } from './broll-style.js';
-import { brollMotionAt, cubicBezier, inHold, motionAt } from './broll-motion.js';
+import { cubicBezier } from '@reelsmith/viz';
+import { brollMotionAt, inHold, motionAt } from './broll-motion.js';
 
 const fade = BROLL_STYLE_DEFAULTS.transitions.fade;
 const none = BROLL_STYLE_DEFAULTS.transitions.none;

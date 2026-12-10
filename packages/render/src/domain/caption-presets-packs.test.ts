@@ -75,6 +75,14 @@ describe('style-pack caption kinds', () => {
     expectInvalid({ highlight: { ...build, risePx: 90 } }, 'highlight.risePx');
   });
 
+  it('reads a blur-in build, taking its length from the shared motion table when absent', () => {
+    const blurIn = design({ highlight: { kind: 'build', risePx: 16, blurPx: 12 } });
+    expect(blurIn.highlight).toEqual({ kind: 'build', ms: 220, risePx: 16, blurPx: 12 });
+    expect(blurIn.padPx).toBe(base.padPx + 16 + 12);
+    expectInvalid({ highlight: { kind: 'build', risePx: 16, blurPx: 40 } }, 'highlight.blurPx');
+    expectInvalid({ highlight: { kind: 'build', risePx: 16, ms: 20 } }, 'highlight.ms');
+  });
+
   it('reads the per-word extras and pads for a wobble', () => {
     const extras = design({
       wobble: { deg: 2, px: 4 },

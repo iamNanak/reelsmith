@@ -29,6 +29,7 @@ const PRESETS = [
   'neon',
   'word-boxes',
   'gradient',
+  'blur-in',
 ];
 /** Frame 40 at 30 fps: 1333 ms. */
 const FRAMES = 41;

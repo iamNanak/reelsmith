@@ -1,19 +1,22 @@
 import type { CanvasSize } from '@reelsmith/schema';
-import { easeBackOut, easeCubicIn, easeCubicOut } from 'd3-ease';
 import type { DisplayList } from '../domain/display-list.js';
+import { ease } from '../domain/easing.js';
 import type { EmojiPop } from '../domain/emoji-moments.js';
+import {
+  motionTiming,
+  type EmojiPopTiming,
+  type MotionIntensity,
+} from '../domain/motion-timing.js';
 import { boxesOverlap, captionGapPx, safeBox, type Box } from '../domain/safe-area.js';
 import { growBox } from '../domain/speaker-room.js';
 
-/** How long one pop is on screen, its pop-in (with overshoot) and its fade-out. */
-export const EMOJI_POP_MS = 1400;
-export const EMOJI_IN_MS = 220;
-export const EMOJI_OUT_MS = 260;
+const NORMAL = motionTiming('emoji-pop');
+/** At normal intensity: how long one pop is on screen, its pop-in (with overshoot) and fade-out. */
+export const EMOJI_POP_MS = NORMAL.lifeMs;
+export const EMOJI_IN_MS = NORMAL.inMs;
+export const EMOJI_OUT_MS = NORMAL.outMs;
 /** Emoji side as a share of the frame's shorter side. */
 const SIZE_SHARE = 0.15;
-/** How far past full size the pop-in overshoots (d3's back easing). */
-const OVERSHOOT = 2.2;
-const START_SCALE = 0.3;
 
 /** What render passes to draw one emoji pop at one output time. */
 export interface EmojiFrameRequest {
@@ -28,27 +31,32 @@ export interface EmojiFrameRequest {
   readonly faceCore?: Box;
   /** Output ms it must be gone by (the next pop); it fades out before. */
   readonly exitByMs?: number;
+  /** The shared motion table's intensity; normal when absent. */
+  readonly intensity?: MotionIntensity;
 }
 
 /** Output ms the pop draws anything, given when it must be gone. */
 export function emojiPopRange(
   pop: EmojiPop,
   exitByMs?: number,
+  timing: EmojiPopTiming = NORMAL,
 ): { startMs: number; endMs: number } {
-  const endMs = Math.min(pop.atMs + EMOJI_POP_MS, exitByMs ?? Number.POSITIVE_INFINITY);
+  const endMs = Math.min(pop.atMs + timing.lifeMs, exitByMs ?? Number.POSITIVE_INFINITY);
   return { startMs: pop.atMs, endMs: Math.max(pop.atMs, endMs) };
 }
 
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
-
 /** Scale (with a quick overshoot, then 1) and opacity for `localMs` into a pop that lasts `durationMs`. */
-export function popMotion(localMs: number, durationMs: number): { scale: number; opacity: number } {
-  const entry = clamp01(localMs / EMOJI_IN_MS);
-  const grow = START_SCALE + (1 - START_SCALE) * easeBackOut.overshoot(OVERSHOOT)(entry);
-  const exitStart = Math.max(EMOJI_IN_MS, durationMs - EMOJI_OUT_MS);
-  const exit = easeCubicIn(clamp01((localMs - exitStart) / EMOJI_OUT_MS));
-  const opacity = Math.min(easeCubicOut(clamp01(localMs / (EMOJI_IN_MS * 0.5))), 1 - exit);
-  return { scale: grow * (1 - 0.15 * exit), opacity };
+export function popMotion(
+  localMs: number,
+  durationMs: number,
+  timing: EmojiPopTiming = NORMAL,
+): { scale: number; opacity: number } {
+  const { inMs, outMs, startScale } = timing;
+  const grow = startScale + (1 - startScale) * ease(timing.grow, localMs / inMs);
+  const exitStart = Math.max(inMs, durationMs - outMs);
+  const exit = ease(timing.exit, (localMs - exitStart) / outMs);
+  const opacity = Math.min(ease(timing.enter, localMs / (inMs * 0.5)), 1 - exit);
+  return { scale: grow * (1 - timing.exitShrink * exit), opacity };
 }
 
 /** Square spots for the emoji at full size, best first: above the captions centre, right, left, safe edges. */
@@ -138,11 +146,13 @@ export function emojiSpot(req: EmojiFrameRequest): Box | undefined {
  * no face-clear spot it is empty and marked `noRoom`.
  */
 export function emojiPopFrame(req: EmojiFrameRequest): DisplayList {
-  const range = emojiPopRange(req.pop, req.exitByMs);
+  const timing = motionTiming('emoji-pop', req.intensity);
+  const range = emojiPopRange(req.pop, req.exitByMs, timing);
   if (req.atMs < range.startMs || req.atMs >= range.endMs) return { items: [] };
   const spot = emojiSpot(req);
   if (spot === undefined) return { items: [], noRoom: true };
-  const { scale, opacity } = popMotion(req.atMs - range.startMs, range.endMs - range.startMs);
+  const life = range.endMs - range.startMs;
+  const { scale, opacity } = popMotion(req.atMs - range.startMs, life, timing);
   const side = spot.width * scale;
   const x = spot.x + (spot.width - side) / 2;
   const y = spot.y + (spot.height - side) / 2;

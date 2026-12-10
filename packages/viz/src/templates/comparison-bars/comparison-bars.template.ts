@@ -1,6 +1,7 @@
 import { scaleBand, scaleLinear } from 'd3-scale';
 import type { DisplayItem } from '../../domain/display-list.js';
 import { easedProgress } from '../../domain/motion.js';
+import { staggerOffset } from '../../domain/motion-timing.js';
 import { formatForSpeech, formatLike } from '../../domain/number-format.js';
 import type { Box } from '../../domain/safe-area.js';
 import { checkOneHighlight, highlightIndex } from '../../domain/slots.js';
@@ -10,9 +11,6 @@ import { bodyFont, displayFont } from '../../domain/theme.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import { ComparisonBarsSlots, type ComparisonBarsData } from './slots.schema.js';
-
-/** Each bar starts this much after the one above it; all land on the stressed word. */
-const STAGGER_MS = 90;
 
 interface RowsLayout {
   readonly band: (index: number) => number;
@@ -71,7 +69,9 @@ function rowItems(options: RowOptions): DisplayItem[] {
     preferredPx: rows.textPx,
     font: bodyFont(ctx.theme),
   });
-  const progress = easedProgress(ctx.motion.localMs, index * STAGGER_MS, ctx.motion.settleMs);
+  // Each bar starts a shared stagger after the one above it; all land on the stressed word.
+  const delay = staggerOffset(ctx.motion.timing, index, data.items.length);
+  const progress = easedProgress(ctx.motion.localMs, delay, ctx.motion.settleMs);
   const barY = rows.band(index) + lineHeight(rows.textPx);
   const width = rows.barX(item.value * progress);
   const fill = index === accent ? 'accent' : 'neutral';

@@ -21,6 +21,25 @@ export {
   visualActiveRange,
   type MotionTiming,
 } from './domain/motion.js';
+export { cubicBezier, ease, type Bezier, type Easing } from './domain/easing.js';
+export {
+  DEFAULT_MOTION_INTENSITY,
+  EASINGS,
+  MAX_TRAVEL_SHARE,
+  MOTION_INTENSITIES,
+  MOTION_TIMING,
+  STAGGER_CAP_MS,
+  motionTiming,
+  staggerOffset,
+  type BrollEntranceTiming,
+  type CaptionWordTiming,
+  type ElementTiming,
+  type EmojiPopTiming,
+  type MotionElement,
+  type MotionIntensity,
+  type MotionTable,
+  type OverlayTiming,
+} from './domain/motion-timing.js';
 export { safeBox, type Box } from './domain/safe-area.js';
 export { formatForSpeech } from './domain/number-format.js';
 export type { VisualTemplate, VizIssue } from './domain/template.js';
