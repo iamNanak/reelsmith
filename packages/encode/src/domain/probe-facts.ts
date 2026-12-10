@@ -48,6 +48,8 @@ export interface ProbeFacts {
   /** First video stream only (`-map 0:v:0`); cover art and data streams are ignored. */
   readonly video?: VideoFacts;
   readonly audio?: AudioFacts;
+  /** A video stream is cover art (`disposition.attached_pic`): an audio file, not a clip. */
+  readonly attachedPicture?: true;
 }
 
 type Json = Record<string, unknown>;
@@ -151,6 +153,9 @@ const corrupt = (): EngineError =>
     'Re-export or re-download the clip, then try again.',
   );
 
+const coverArt = (stream: Json): boolean =>
+  isObject(stream.disposition) && num(stream.disposition.attached_pic) === 1;
+
 export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
   let json: unknown;
   try {
@@ -163,6 +168,7 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
   const durationMs = seconds(json.format.duration) ?? 0;
   const video = streams.find((s) => s.codec_type === 'video');
   const audio = streams.find((s) => s.codec_type === 'audio');
+  const attached = streams.some((s) => s.codec_type === 'video' && coverArt(s));
   return ok(
     defined<ProbeFacts>({
       formatName: str(json.format.format_name) ?? 'unknown',
@@ -170,12 +176,21 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
       sizeBytes: num(json.format.size),
       video: video === undefined ? undefined : videoFacts(video),
       audio: audio === undefined ? undefined : audioFacts(audio, durationMs),
+      attachedPicture: attached ? true : undefined,
     }),
   );
 }
 
-/** WebM/MKV streams often have neither; only then is the (demux-only) packet count worth it. */
-export function needsPacketCount(video: Pick<VideoFacts, 'durationMs' | 'frameCount'>): boolean {
+/**
+ * WebM/MKV streams often have neither duration nor nb_frames; only then is the (demux-only)
+ * packet count worth it. WebP never reports nb_frames, so it is counted to tell a still from
+ * an animation.
+ */
+export function needsPacketCount(
+  video: Pick<VideoFacts, 'durationMs' | 'frameCount'>,
+  formatName = '',
+): boolean {
+  if (video.frameCount === undefined && formatName.startsWith('webp')) return true;
   return video.durationMs === undefined && video.frameCount === undefined;
 }
 

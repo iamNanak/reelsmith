@@ -56,7 +56,14 @@ describe('classifyBrollMedia', () => {
     };
     expect(classifyBrollMedia(facts, { path: '/a.gif' })).toEqual({
       ok: true,
-      value: { kind: 'video', path: '/a.gif', width: 640, height: 360, durationMs: 1200 },
+      value: {
+        kind: 'video',
+        path: '/a.gif',
+        width: 640,
+        height: 360,
+        durationMs: 1200,
+        animated: true,
+      },
     });
   });
 
@@ -88,5 +95,88 @@ describe('classifyBrollMedia', () => {
     };
     const result = classifyBrollMedia(facts, { path: '/a.jpg' });
     expect(!result.ok && result.error.code).toBe('BROLL_UNSUPPORTED');
+  });
+});
+
+describe('classifyBrollMedia facts for clips', () => {
+  it('mp3 with cover art is unsupported', () => {
+    const facts: ProbeFacts = {
+      formatName: 'mp3',
+      attachedPicture: true,
+      video: video({ codec: 'mjpeg', frameCount: 1 }),
+      durationMs: 180000,
+    };
+    const result = classifyBrollMedia(facts, { path: '/a.mp3' });
+    expect(!result.ok && result.error.code).toBe('BROLL_UNSUPPORTED');
+    expect(!result.ok && result.error.message).toContain('is an audio file');
+  });
+
+  it('animated webp without nb_frames is animated video', () => {
+    const facts: ProbeFacts = {
+      formatName: 'webp_pipe',
+      durationMs: 40,
+      video: video({ codec: 'webp', packetCount: 24 }),
+    };
+    const result = classifyBrollMedia(facts, { path: '/a.webp' });
+    expect(result.ok && result.value).toMatchObject({ kind: 'video', animated: true });
+  });
+
+  it('gif with 12 frames is animated video; with 1 frame it is an image', () => {
+    const gif = (frameCount: number): ProbeFacts => ({
+      formatName: 'gif',
+      durationMs: frameCount * 100,
+      video: video({ codec: 'gif', frameCount }),
+    });
+    const many = classifyBrollMedia(gif(12), { path: '/a.gif' });
+    const one = classifyBrollMedia(gif(1), { path: '/a.gif' });
+    expect(many.ok && many.value).toMatchObject({ kind: 'video', animated: true });
+    expect(one.ok && one.value.kind).toBe('image');
+  });
+
+  it('mp4 carries fps and hdr; SDR has no hdr key', () => {
+    const mp4 = (colorTransfer: string): ProbeFacts => ({
+      formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
+      durationMs: 2000,
+      video: video({
+        codec: 'hevc',
+        colorTransfer,
+        avgFrameRate: { num: 60000, den: 1001 },
+        rFrameRate: { num: 60, den: 1 },
+      }),
+    });
+    const hdr = classifyBrollMedia(mp4('arib-std-b67'), { path: '/a.mp4' });
+    const sdr = classifyBrollMedia(mp4('bt709'), { path: '/a.mp4' });
+    expect(hdr.ok && hdr.value).toMatchObject({ fps: { num: 60000, den: 1001 }, hdr: true });
+    expect(sdr.ok && 'hdr' in sdr.value).toBe(false);
+  });
+
+  it('falls back to rFrameRate, and omits fps when neither is usable', () => {
+    const base = { formatName: 'mov,mp4,m4a,3gp,3g2,mj2', durationMs: 2000 };
+    const r = classifyBrollMedia(
+      { ...base, video: video({ rFrameRate: { num: 30, den: 1 } }) },
+      { path: '/a.mp4' },
+    );
+    const none = classifyBrollMedia({ ...base, video: video() }, { path: '/a.mp4' });
+    expect(r.ok && r.value.fps).toEqual({ num: 30, den: 1 });
+    expect(none.ok && 'fps' in none.value).toBe(false);
+  });
+
+  it('image facts carry no fps/animated/hdr keys', () => {
+    const facts: ProbeFacts = {
+      formatName: 'image2',
+      durationMs: 40,
+      video: video({
+        frameCount: 1,
+        avgFrameRate: { num: 25, den: 1 },
+        colorTransfer: 'smpte2084',
+      }),
+    };
+    const result = classifyBrollMedia(facts, { path: '/a.jpg' });
+    expect(result.ok && Object.keys(result.value).sort()).toEqual([
+      'height',
+      'kind',
+      'path',
+      'width',
+    ]);
   });
 });

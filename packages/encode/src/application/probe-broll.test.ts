@@ -1,6 +1,6 @@
 import { engineError, err, ok } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import type { ProbeFacts } from '../domain/probe-facts.js';
+import { parseProbeJson, type ProbeFacts } from '../domain/probe-facts.js';
 import type { HostOs } from '../domain/toolchain.js';
 import type { FileHead } from '../ports/file-head.port.js';
 import type { Command, ProcessRunner } from '../ports/process-runner.port.js';
@@ -31,6 +31,7 @@ function setup(options: {
   os: HostOs;
   cached?: boolean;
   probeOk?: boolean;
+  facts?: ProbeFacts;
   sipsFails?: boolean;
 }) {
   const sips: Command[] = [];
@@ -80,7 +81,7 @@ function setup(options: {
         return Promise.resolve(
           options.probeOk === false
             ? err(engineError('INPUT_CORRUPT', 'ffprobe could not describe the file.'))
-            : ok(imageFacts),
+            : ok(options.facts ?? imageFacts),
         );
       },
     },
@@ -167,4 +168,43 @@ describe('probeBroll', () => {
     expect(removed).toHaveLength(2);
     expect(removed[0]).toMatch(/\.png\.\d+-[0-9a-f]{8}\.part$/);
   });
+});
+
+/** A real-shaped ffprobe still whose orientation tag is a rotation side-data entry. */
+function rotatedStill(formatName: string): ProbeFacts {
+  const json = JSON.stringify({
+    streams: [
+      {
+        codec_type: 'video',
+        codec_name: 'webp',
+        width: 640,
+        height: 360,
+        pix_fmt: 'yuv420p',
+        nb_frames: '1',
+        side_data_list: [{ side_data_type: 'Display Matrix', rotation: -90 }],
+      },
+    ],
+    format: { format_name: formatName, duration: '0.04' },
+  });
+  const parsed = parseProbeJson(json);
+  if (!parsed.ok) throw new Error('bad fixture');
+  return parsed.value;
+}
+
+describe('probeBroll stills with a rotation tag', () => {
+  it.each(['webp_pipe', 'mov,mp4,m4a,3gp,3g2,mj2'])(
+    'turns a %s still by its rotation, once',
+    async (formatName) => {
+      const { deps } = setup({
+        head: jpegHead.slice(0, 2),
+        os: 'linux',
+        facts: rotatedStill(formatName),
+      });
+      const result = await probeBroll(deps, { ...req, path: '/in/p.webp' });
+      expect(result).toEqual({
+        ok: true,
+        value: { kind: 'image', path: '/in/p.webp', width: 360, height: 640 },
+      });
+    },
+  );
 });

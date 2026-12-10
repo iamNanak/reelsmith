@@ -9,6 +9,12 @@ export interface BrollMedia {
   readonly height: number;
   /** Video only. */
   readonly durationMs?: number;
+  /** Video only: frames per second. */
+  readonly fps?: { readonly num: number; readonly den: number };
+  /** A GIF, WebP or APNG with more than one frame. */
+  readonly animated?: true;
+  /** HLG or PQ transfer. */
+  readonly hdr?: true;
 }
 
 /** B-roll facts by B-roll id (render's `BrollMediaMap`). */
