@@ -78,7 +78,8 @@ describe('validateStyleSlots with a hook card (presets-fixture)', () => {
   it('accepts a plan with or without a hook', async () => {
     expect(await validate(withHook(), analysis)).toEqual([]);
     const hook = { text: '3 mistakes I made', palette: 'captions', untilWord: 7 };
-    expect(await validate(withHook(hook), analysis)).toEqual([]);
+    // Featured words 0 and 7 are spoken under the hook, so they give way to it (a warning).
+    expect(await codes(withHook(hook))).toEqual(['HOOK_OVERLAPS_CUE']);
   });
 
   it('reports the hook binder errors at the hook path', async () => {

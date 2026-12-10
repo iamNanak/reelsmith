@@ -1,24 +1,34 @@
 import {
   buildTimeline,
   closestKey,
+  hasErrors,
+  ok,
+  type Result,
   type Analysis,
   type EditPlan,
   type EngineError,
   type PlanIssue,
 } from '@reelsmith/schema';
 import { DEFAULT_CAPTION_DESIGN, type CaptionDesign } from '../domain/caption-paint.js';
+import type { BinderConfig } from '../domain/binder.js';
 import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
 import { checkTemplateForBinders } from '../domain/template-check.js';
 import type { SlotSchemaValidator } from '../ports/slot-schema-validator.port.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 import { styleBindInput } from './prepare-cues.js';
 import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
+import { hookCheckIssues, hookSlotIssue, type HookTextMeasure } from './validate-hook.js';
 
 export interface ValidateStyleSlotsDeps {
   readonly styles: StyleSource;
   readonly validator: SlotSchemaValidator;
   /** The design for a style without captions.json, as render uses; the default when absent. */
   readonly captionDesign?: CaptionDesign;
+  /**
+   * Measures the hook card's text in its real font, so HOOK_TEXT_OVERFLOW shows in plan_edit
+   * (a warning in v1, like render's). Without it, overflow is reported by render only.
+   */
+  readonly hookText?: HookTextMeasure;
 }
 
 export type ValidateStyleSlots = (plan: EditPlan, analysis: Analysis) => Promise<PlanIssue[]>;
@@ -67,23 +77,40 @@ function captionIssues(plan: EditPlan, style: StyleFiles, fallback: CaptionDesig
   return [...resolved.issues, ...(keyword ? [keywordWithoutEmphasis()] : [])];
 }
 
-/** The slot checks: shape, then the template and anchors once the shape is right. */
-function slotIssues(
+/** Shape problems (slots.schema.json), with a hook on a style without one as SLOT_INVALID. */
+function shapeIssues(
+  deps: ValidateStyleSlotsDeps,
+  input: { plan: EditPlan; style: StyleFiles; configs: readonly BinderConfig[] | undefined },
+): Result<PlanIssue[], EngineError> {
+  const { plan, style, configs } = input;
+  const shape = deps.validator.validate(style.slotSchema, plan.style.slots);
+  if (!shape.ok) return shape;
+  const noHook =
+    configs === undefined ? undefined : hookSlotIssue(plan.style.slots, configs, style.id);
+  if (noHook === undefined) return shape;
+  return ok([noHook, ...shape.value.filter((issue) => issue.path !== noHook.path)]);
+}
+
+/** The slot checks: shape, then the template, anchors and the hook card once it is right. */
+async function slotIssues(
   deps: ValidateStyleSlotsDeps,
   input: { plan: EditPlan; analysis: Analysis; style: StyleFiles },
-): PlanIssue[] {
+): Promise<PlanIssue[]> {
   const { plan, analysis, style } = input;
-  const shape = deps.validator.validate(style.slotSchema, plan.style.slots);
+  const configs = readBinderConfigs(style.slotSchema);
+  const shape = shapeIssues(deps, { plan, style, configs: configs.ok ? configs.value : undefined });
   if (!shape.ok) return [styleIssue(shape.error)];
   if (shape.value.length > 0) return shape.value;
-  const configs = readBinderConfigs(style.slotSchema);
   if (!configs.ok) return [styleIssue(configs.error)];
-  const templateIssues = checkTemplateForBinders(style.template, configs.value);
+  const templateIssues = checkTemplateForBinders(style.template, configs.value).map(styleIssue);
   const timeline = buildTimeline(plan, analysis);
   const captionFallback = deps.captionDesign ?? DEFAULT_CAPTION_DESIGN;
   const bindInput = styleBindInput({ plan, analysis, style, timeline, captionFallback });
   const bound = bindSlots(bindInput, configs.value);
-  return [...templateIssues.map(styleIssue), ...bound.issues];
+  const issues = [...templateIssues, ...bound.issues];
+  if (hasErrors(issues)) return issues;
+  const check = { plan, timeline, style, configs: configs.value, cues: bound.cues };
+  return [...issues, ...(await hookCheckIssues(check, deps.hookText))];
 }
 
 /**
@@ -100,6 +127,6 @@ export function createValidateStyleSlots(deps: ValidateStyleSlotsDeps): Validate
     if (!style.ok) return [styleIssue(style.error)];
     const fallback = deps.captionDesign ?? DEFAULT_CAPTION_DESIGN;
     const captions = captionIssues(plan, style.value, fallback);
-    return [...slotIssues(deps, { plan, analysis, style: style.value }), ...captions];
+    return [...(await slotIssues(deps, { plan, analysis, style: style.value })), ...captions];
   };
 }

@@ -5,15 +5,17 @@ import {
   type Analysis,
   type EditPlan,
   type EngineError,
+  type PlanIssue,
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
 import type { BindInput, BinderConfig, BoundCue } from '../domain/binder.js';
 import { DEFAULT_CAPTION_DESIGN, type CaptionDesign } from '../domain/caption-paint.js';
 import { scheduleCues, type ScheduledCue } from '../domain/cue-schedule.js';
+import { delayCuesAfterHook, hookEndMs, hookOverlapsCue } from '../domain/hook-wins.js';
 import { HOOK_MARKER_GROUP, type CueLayer, type HookCue } from '../domain/hook-cue.js';
 import { injectSlots } from '../domain/lottie-inject.js';
-import { readCueMarkers } from '../domain/lottie-markers.js';
+import { readCueMarkers, type CueMarkers } from '../domain/lottie-markers.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
 import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 
@@ -103,15 +105,47 @@ function prepareOne(
   });
 }
 
-/** Schedules cues that share one Lottie: one at a time, from that Lottie's markers. */
-function scheduleGroup(
-  requests: readonly BoundCue[],
-  source: CueSource,
-  durationMs: number,
-): Result<PreparedCue[], EngineError> {
-  const markers = readCueMarkers(source.template, source.group);
-  if (!markers.ok) return markers;
-  const schedule = scheduleCues(requests, { markers: markers.value, durationMs });
+interface CueGroup {
+  readonly slot: string;
+  readonly requests: readonly BoundCue[];
+  readonly source: CueSource;
+  readonly markers: CueMarkers;
+  /** The hook card's group: scheduled first, the others wait for it to end. */
+  readonly opening: boolean;
+}
+
+/** Every cue group with its Lottie and markers, in schema order. */
+function cueGroups(
+  configs: readonly BinderConfig[],
+  bound: readonly BoundCue[],
+  style: StyleFiles,
+): Result<CueGroup[], EngineError> {
+  const groups: CueGroup[] = [];
+  for (const config of configs) {
+    const requests = bound.filter((cue) => cue.slot === config.slot);
+    const sets = config.ownTemplate === true ? requests.map((cue) => [cue]) : [requests];
+    for (const set of sets) {
+      const source = sourceFor(config, set[0], style);
+      if (!source.ok) return source;
+      const markers = readCueMarkers(source.value.template, source.value.group);
+      if (!markers.ok) return markers;
+      const opening = set.some((cue) => cue.opening === true);
+      groups.push({
+        slot: config.slot,
+        requests: set,
+        source: source.value,
+        markers: markers.value,
+        opening,
+      });
+    }
+  }
+  return ok(groups);
+}
+
+/** Schedules one group's cues (one at a time, from its Lottie's markers) and fills them. */
+function scheduleGroup(group: CueGroup, durationMs: number): Result<PreparedCue[], EngineError> {
+  const { requests, source, markers } = group;
+  const schedule = scheduleCues(requests, { markers, durationMs });
   const cues: PreparedCue[] = [];
   for (const item of schedule) {
     const request = requests.find((cue) => cue.id === item.id);
@@ -123,27 +157,47 @@ function scheduleGroup(
   return ok(cues);
 }
 
+/** A group with its cues moved after the hook (hook-wins.ts), and the warning that says so. */
+function afterHook(group: CueGroup, endMs: number | undefined) {
+  if (endMs === undefined || group.opening) return { group, issue: undefined };
+  const delayed = delayCuesAfterHook(group.requests, { markers: group.markers, endMs });
+  const issue = hookOverlapsCue(group.slot, { ...delayed, endMs });
+  return { group: { ...group, requests: delayed.requests }, issue };
+}
+
+/** The prepared cues plus HOOK_OVERLAPS_CUE warnings for cues moved after the hook card. */
+export interface PreparedCues {
+  readonly cues: readonly PreparedCue[];
+  readonly issues: readonly PlanIssue[];
+}
+
 /**
  * Every bound cue scheduled and filled, slot by slot in schema order. A template.json slot is
  * one cue group (one cue on screen at a time); a binder with its own templates (`ownTemplate`,
- * the hook card) schedules each cue alone from its own file's markers.
+ * the hook card) schedules each cue alone from its own file's markers. The hook card is
+ * scheduled first: it wins the opening, so other cues that would show while it is on start
+ * after it ends (decision 0013). Without a hook every cue is scheduled exactly as before.
  */
 export function prepareBoundCues(
   configs: readonly BinderConfig[],
   bound: readonly BoundCue[],
   context: { style: StyleFiles; durationMs: number },
-): Result<PreparedCue[], EngineError> {
+): Result<PreparedCues, EngineError> {
+  const groups = cueGroups(configs, bound, context.style);
+  if (!groups.ok) return groups;
+  const { durationMs } = context;
+  const hooks = groups.value.filter((group) => group.opening);
+  const endMs = hookEndMs(
+    hooks.flatMap((group) => scheduleCues(group.requests, { markers: group.markers, durationMs })),
+  );
   const cues: PreparedCue[] = [];
-  for (const config of configs) {
-    const requests = bound.filter((cue) => cue.slot === config.slot);
-    const groups = config.ownTemplate === true ? requests.map((cue) => [cue]) : [requests];
-    for (const group of groups) {
-      const source = sourceFor(config, group[0], context.style);
-      if (!source.ok) return source;
-      const prepared = scheduleGroup(group, source.value, context.durationMs);
-      if (!prepared.ok) return prepared;
-      cues.push(...prepared.value);
-    }
+  const issues: PlanIssue[] = [];
+  for (const group of groups.value) {
+    const moved = afterHook(group, endMs);
+    if (moved.issue !== undefined) issues.push(moved.issue);
+    const prepared = scheduleGroup(moved.group, durationMs);
+    if (!prepared.ok) return prepared;
+    cues.push(...prepared.value);
   }
-  return ok(cues);
+  return ok({ cues, issues });
 }

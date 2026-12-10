@@ -1,7 +1,7 @@
 import type { EditPlan, Visual } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { billboardExample } from '../../test/fixtures/billboard-example.js';
-import { setUpVisuals } from './visual-setup.js';
+import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
 
 const { plan, timeline } = billboardExample();
 const frames = () => ({ items: [] });
@@ -58,5 +58,44 @@ describe('setUpVisuals', () => {
     const setup = setUpVisuals(withVisuals([visual('gone', 8)]), timeline, frames);
     expect(setup.visuals).toEqual([]);
     expect(setup.issues.map((issue) => issue.code)).toEqual(['VISUAL_WORDS_CUT']);
+  });
+});
+
+describe('holdSplitsForHook (the hook wins the opening)', () => {
+  // Word 1 is 800–1050 ms, word 3 starts later, word 5 is 1850–2200 ms.
+  const setup = setUpVisuals(
+    withVisuals([
+      visual('split', 1, { layout: 'split' }),
+      visual('plate', 3),
+      visual('late-split', 5, { layout: 'split' }),
+    ]),
+    timeline,
+    frames,
+  );
+  const rows = (visuals: typeof setup.visuals) =>
+    visuals.map((item) => [item.visual.id, item.window.startMs, item.exitByMs]);
+
+  it('changes nothing without a hook, or with no split in the hook time', () => {
+    expect(holdSplitsForHook(setup, undefined)).toBe(setup);
+    expect(holdSplitsForHook(setup, 800)).toBe(setup);
+  });
+
+  it('starts a split in the hook time when the hook ends, leaving other visuals', () => {
+    const plate = setup.visuals.find((item) => item.visual.id === 'plate');
+    const held = holdSplitsForHook(setup, 900);
+    expect(rows(held.visuals)).toEqual([
+      ['split', 900, plate?.window.startMs],
+      ['plate', plate?.window.startMs, 1850],
+      ['late-split', 1850, undefined],
+    ]);
+    expect(held.issues).toBe(setup.issues);
+  });
+
+  it('leaves out a split whose words end before the hook, and works out exits again', () => {
+    const held = holdSplitsForHook(setup, 1900);
+    expect(rows(held.visuals)).toEqual([
+      ['plate', setup.visuals[1]?.window.startMs, 1900],
+      ['late-split', 1900, undefined],
+    ]);
   });
 });

@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
-import type { EditPlan } from '@reelsmith/schema';
+import { buildTimeline, type EditPlan, type Visual } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { billboardExample } from '../../test/fixtures/billboard-example.js';
+import { scheduleCues } from '../domain/cue-schedule.js';
 import { parseHookPresets } from '../domain/hook-presets.js';
 import { injectSlots } from '../domain/lottie-inject.js';
+import { readCueMarkers } from '../domain/lottie-markers.js';
+import { bindSlots, readBinderConfigs } from '../domain/slot-binders.js';
+import { styleBindInput } from './prepare-cues.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
-import { prepareRender } from './prepare-render.js';
+import { prepareRender, type PreparedCue } from './prepare-render.js';
 
 const DIR = new URL('../../test/fixtures/static-style/presets-fixture/', import.meta.url);
 const readJson = (name: string): unknown => JSON.parse(readFileSync(new URL(name, DIR), 'utf8'));
@@ -50,9 +54,12 @@ describe('prepareRender with a hook card (T4)', () => {
   });
 
   it('fills featured cues with text only (no colours), byte for byte as before', () => {
-    const [first] = prepare({ hook: { text: 'WAIT' } }).cues;
+    const [first] = prepare({}).cues;
     const expected = injectSlots(style.template, { texts: { hero: 'Nobody' }, colors: {} });
     expect(JSON.stringify(first?.lottie)).toBe(JSON.stringify(expected.ok && expected.value));
+    const store = (cues: readonly PreparedCue[]) =>
+      JSON.stringify(cues.find((cue) => cue.key === 'featured/f-orders')?.lottie);
+    expect(store(prepare({ hook: { text: 'WAIT' } }).cues)).toBe(store(prepare({}).cues));
   });
 
   it('adds one front hook cue that plays its preset file, settled from 0 ms', () => {
@@ -84,5 +91,67 @@ describe('prepareRender with a hook card (T4)', () => {
     const plan = planWith({ hook: { text: 'WAIT' } });
     const result = prepareRender(plan, example.analysis, { ...style, hookTemplates: {} });
     expect(result.ok ? undefined : result.error.code).toBe('TEMPLATE_INVALID');
+  });
+});
+
+describe('prepareRender: the hook card wins the opening (T9)', () => {
+  it('schedules featured cues exactly as scheduleCues does when there is no hook', () => {
+    const plan = planWith({});
+    const timeline = buildTimeline(plan, example.analysis);
+    const configs = readBinderConfigs(style.slotSchema);
+    const markers = readCueMarkers(style.template, 'featured');
+    if (!configs.ok || !markers.ok) throw new Error('fixture style is broken');
+    const input = styleBindInput({ plan, analysis: example.analysis, style, timeline });
+    const bound = bindSlots(input, configs.value).cues;
+    const direct = scheduleCues(bound, { markers: markers.value, durationMs: timeline.durationMs });
+    const { cues, issues } = prepare({});
+    expect(cues.map((cue) => cue.schedule)).toEqual(direct);
+    expect(issues).toEqual([]);
+  });
+
+  it('starts featured cues after the hook ends, dropping one with no time left', () => {
+    const featured = [
+      { id: 'f-gone', anchor: { startWord: 0, endWord: 0 } },
+      { id: 'f-long', anchor: { startWord: 2, endWord: 13 }, text: 'Long' },
+    ];
+    const { cues, issues } = prepare({ featured, hook: { text: 'WAIT', untilWord: 7 } });
+    const hook = cues.find((cue) => cue.key === 'hook/hook')?.schedule;
+    const long = cues.find((cue) => cue.key === 'featured/f-long')?.schedule;
+    expect(cues.map((cue) => cue.key)).toEqual(['featured/f-long', 'hook/hook']);
+    expect(long?.visibleFromMs).toBe(Math.ceil(hook?.visibleToMs ?? NaN));
+    expect(long?.startMs).toBe(long?.visibleFromMs); // the entrance plays in full
+    expect(issues.filter((issue) => issue.code.startsWith('HOOK_'))).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'HOOK_OVERLAPS_CUE',
+        path: 'style.slots.featured',
+        message:
+          'The hook card is on until 3050 ms, so cue f-long starts after it; cue f-gone is not shown (its words end first).',
+      }),
+    ]);
+  });
+
+  it('warns about a split screen and a visual in the hook time, not a later one', () => {
+    const base = { template: 'counter', data: { value: 1 }, theme: 'style-default' } as const;
+    const visual = (id: string, word: number, layout: Visual['layout']): Visual => ({
+      ...base,
+      id,
+      anchor: { startWord: word, endWord: word + 1 },
+      layout,
+    });
+    const visuals = [
+      visual('v-split', 1, 'split'),
+      visual('v-plate', 2, 'lower-plate'),
+      visual('v-late', 14, 'lower-plate'),
+    ];
+    const plan = { ...planWith({ hook: { text: 'WAIT' } }), visuals };
+    const result = prepareRender(plan, example.analysis, style);
+    const issues = result.ok ? result.value.issues : [];
+    const overlaps = issues.filter((issue) => issue.code.startsWith('HOOK_OVERLAPS_'));
+    expect(overlaps.map((issue) => [issue.code, issue.path])).toEqual([
+      ['HOOK_OVERLAPS_CUE', 'style.slots.featured'],
+      ['HOOK_OVERLAPS_SPLIT', 'visuals[0]'],
+      ['HOOK_OVERLAPS_VISUAL', 'visuals[1]'],
+    ]);
   });
 });

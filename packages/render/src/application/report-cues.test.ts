@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduledCue } from '../domain/cue-schedule.js';
+import { windowAfterHook } from '../domain/hook-wins.js';
 import { reportCues } from './report-cues.js';
 
 function cue(id: string, visibleFromMs: number, visibleToMs: number): ScheduledCue {
@@ -39,5 +40,13 @@ describe('reportCues', () => {
     ]);
     expect(issues.map((i) => i.code)).toEqual(['CUE_IN_SPLIT']);
     expect(issues[0]?.message).toContain('trim, around, gone');
+  });
+
+  it('keeps the hook card whole once a split in its time starts after it (edge case 26)', () => {
+    const hook = { ...cue('hook', 0, 3300), slot: 'hook' };
+    const split = windowAfterHook({ startMs: 1000, endMs: 5000 }, 3300);
+    const { events, issues } = reportCues([hook], split === undefined ? [] : [split]);
+    expect(events).toEqual([{ slot: 'hook', id: 'hook', startMs: 0, endMs: 3300 }]);
+    expect(issues).toEqual([]);
   });
 });
