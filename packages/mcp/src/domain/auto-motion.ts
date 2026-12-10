@@ -6,8 +6,10 @@ import {
   type EditPlan,
   type Sfx,
 } from '@reelsmith/schema';
+import { beatGrid, type BeatSnap, type BeatTrack } from './auto-motion-beats.js';
 import { accentMoves, baseMoves } from './auto-motion-camera.js';
 import { autoSfx } from './auto-motion-sfx.js';
+import type { SoundOption } from './auto-motion-sound-pick.js';
 import {
   MOTION_PROFILES,
   type MotionContext,
@@ -25,8 +27,10 @@ export interface AutoMotionInput {
   readonly plan: EditPlan;
   readonly analysis: Analysis;
   readonly intensity: MotionIntensity;
-  /** Sound effect ids the plan can name (list_assets); a whoosh is used when there is one. */
-  readonly sounds: readonly string[];
+  /** Sound effects the plan can name (list_assets), with their categories. */
+  readonly sounds: readonly SoundOption[];
+  /** Catalogue music, so accents can land on the plan's music beats. */
+  readonly tracks?: readonly BeatTrack[];
 }
 
 /** The plan's whole camera and sound-effect lists after the pass, plus what it added. */
@@ -34,6 +38,8 @@ export interface AutoMotion {
   readonly moves: CameraMove[];
   readonly sfx: Sfx[];
   readonly added: { readonly moves: number; readonly sfx: number };
+  /** Whether accents were put on the music's beats, and if not, why. */
+  readonly beatSnap: BeatSnap;
 }
 
 export const isAutoId = (id: string): boolean => id.startsWith(AUTO_ID_PREFIX);
@@ -47,19 +53,23 @@ function withoutAutoMotion(plan: EditPlan): EditPlan {
 
 export function autoMotion(input: AutoMotionInput): AutoMotion {
   const plan = withoutAutoMotion(input.plan);
+  const timeline = buildTimeline(plan, input.analysis);
   const ctx: MotionContext = {
     plan,
     analysis: input.analysis,
-    timeline: buildTimeline(plan, input.analysis),
+    timeline,
     profile: MOTION_PROFILES[input.intensity],
+    grid: beatGrid(plan, timeline, input.tracks ?? []),
   };
   const bases = baseMoves(ctx);
   const added = numbered('cam', bySource([...bases, ...accentMoves(ctx, bases)], startOf));
-  const sounds = numbered('sfx', autoSfx(ctx, input.sounds));
+  const moves = bySource([...(plan.camera?.moves ?? []), ...added], startOf);
+  const sounds = numbered('sfx', autoSfx(ctx, input.sounds, moves));
   return {
-    moves: bySource([...(plan.camera?.moves ?? []), ...added], startOf),
+    moves,
     sfx: bySource([...(plan.audio.sfx ?? []), ...sounds], (s) => s.atMs),
     added: { moves: added.length, sfx: sounds.length },
+    beatSnap: ctx.grid.snap,
   };
 }
 

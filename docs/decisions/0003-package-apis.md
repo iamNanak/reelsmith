@@ -519,8 +519,16 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
 - `auto_motion { intensity? }` (revise op, `subtle` | `normal` | `punchy`, default `normal`): a pure
   pass (`src/domain/auto-motion*.ts`) that fills the gaps between the plan's own camera moves with
   punch-ins and zooms in turn (one per 4–6 s beat), adds punch/hit accents on featured, emphasised
-  and number words up to the plan's limit of three, and a whoosh on the hook card, hard cuts and
-  featured cards. Added items have `auto-` ids; a re-run replaces only those. No beat snapping yet.
+  and number words up to the plan's limit of three, and sound effects the Ghost Editor way: a
+  whoosh on the hook card and featured cards, an impact on hit accents, a pop on punches, swooshes
+  on punch-ins, B-roll and (from `normal`) zooms; cuts stay dry (nothing starts or peaks within
+  150 ms of one), only emphasis hits may start on a word's onset (others move up to 250 ms earlier
+  or are dropped), 6/9/12 hits a minute at most for subtle/normal/punchy, kit variants in turn with
+  no file twice in a row, each starting its `peakAtMs` before its moment, `gainDb` −9/−6/−4 (encode
+  sets the level under the voice). With catalogue music whose grid is clear (`hasClearBeat`) the
+  camera starts, accents and these hits move onto the nearest beat within ±120 ms; with no music or
+  an unclear grid (lofi-again, unsolved-investigation) nothing moves, and revise's description says
+  which. Added items have `auto-` ids; a re-run replaces only those.
 - Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to
   `~/Videos/Reelsmith` off macOS.
 

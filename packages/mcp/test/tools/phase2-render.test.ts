@@ -193,7 +193,9 @@ describe('list_assets and find_visual_moments', () => {
     });
     const templates = result.structured['templates'] as { id: string }[];
     expect(templates.map((t) => t.id)).toContain('stat-counter');
-    expect(result.text).toContain('sound effects (audio.sfx[].trackId): whoosh');
+    expect(result.text).toContain('sound effects (audio.sfx[].trackId), real CC0');
+    expect(result.text).toContain('  whoosh: whoosh-1, whoosh-2');
+    expect(result.text).toContain('older ids: whoosh = whoosh-1');
     expect(result.structured['musicTracks']).toMatchObject([
       { id: 'lofi-warm-01', installed: true, sizeBytes: 2e6, firstBeatMs: 240 },
       { id: 'trailer-01', installed: false, sizeBytes: 4e6 },

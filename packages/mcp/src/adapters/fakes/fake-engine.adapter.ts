@@ -158,6 +158,33 @@ export function createFakeMusicLibrary(installer?: AssetInstaller): MusicLibrary
   };
 }
 
+const FAKE_KIT: readonly (readonly [string, string, number, number])[] = [
+  ['whoosh-1', 'whoosh', 424, 85],
+  ['whoosh-2', 'whoosh', 397, 95],
+  ['swoosh-1', 'swoosh', 301, 185],
+  ['impact-1', 'impact', 271, 55],
+  ['impact-2', 'impact', 548, 35],
+  ['pop-1', 'pop', 113, 5],
+  ['pop-2', 'pop', 92, 5],
+  ['click-1', 'ui-click', 90, 5],
+  ['ding-1', 'ding', 285, 5],
+];
+const FAKE_SOUNDS = [
+  ...FAKE_KIT.map(([id, category, durationMs, peakAtMs]) => ({
+    id,
+    title: `${id} (fake)`,
+    category,
+    durationMs,
+    peakAtMs,
+  })),
+  ...['whoosh', 'click', 'pop', 'ding'].map((id) => ({
+    id,
+    title: `${id} (fake, old id)`,
+    category: id === 'click' ? 'ui-click' : id,
+    aliasOf: `${id}-1`,
+  })),
+];
+
 /** The same ids as encode's bundled assets, so plans in tool tests carry over to real mode. */
 export function createFakeAssetCatalog(): AssetCatalog {
   return {
@@ -166,9 +193,6 @@ export function createFakeAssetCatalog(): AssetCatalog {
         { id: 'neutral', title: 'Neutral (identity)' },
         { id: 'warm', title: 'Mild warm' },
       ]),
-    listSounds: () =>
-      Promise.resolve(
-        ['whoosh', 'click', 'pop', 'ding'].map((id) => ({ id, title: `${id} (fake)` })),
-      ),
+    listSounds: () => Promise.resolve(FAKE_SOUNDS),
   };
 }

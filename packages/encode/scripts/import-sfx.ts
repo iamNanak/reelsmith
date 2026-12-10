@@ -21,6 +21,8 @@ const dir = join(findRepoRoot(), 'packages', 'encode', 'assets', 'sfx');
 
 interface Measured {
   readonly durationMs: number;
+  /** Where the sound is loudest (10 ms RMS): a whoosh's swell, an impact's hit. */
+  readonly peakAtMs: number;
   readonly peakDb: number;
   readonly mixPeakDb: number;
   readonly loudnessLufs: number;
@@ -53,8 +55,21 @@ function momentaryMax(text: string): number {
 const round = (x: number, places = 2): number => Number(x.toFixed(places));
 
 /** Duration from the sample count, peaks as plain file and as one channel of the stereo mix. */
+/** Centre of the loudest 10 ms window of a 16-bit mono WAV written by transcode(). */
+function loudestMs(wav: Buffer): number {
+  const size = SAMPLE_RATE / 100;
+  let best = { at: 0, energy: -1 };
+  for (let start = 44; start + size * 2 <= wav.length; start += size * 2) {
+    let energy = 0;
+    for (let k = 0; k < size; k += 1) energy += wav.readInt16LE(start + k * 2) ** 2;
+    if (energy > best.energy) best = { at: (start - 44) / 2, energy };
+  }
+  return Math.round(((best.at + size / 2) * 1000) / SAMPLE_RATE);
+}
+
 function measure(bin: string, path: string): Measured {
-  const samples = (readFileSync(path).length - 44) / 2;
+  const wav = readFileSync(path);
+  const samples = (wav.length - 44) / 2;
   const peakDb = peakOf(stats(bin, path, 'astats=measure_perchannel=none'));
   // The reel mix upmixes a mono sound to stereo (−3 dB a channel); levels are set on that.
   const mix = 'aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,astats';
@@ -62,6 +77,7 @@ function measure(bin: string, path: string): Measured {
   const loud = stats(bin, path, 'apad=pad_dur=0.5,ebur128=framelog=info');
   return {
     durationMs: Math.round((samples * 1000) / SAMPLE_RATE),
+    peakAtMs: loudestMs(wav),
     peakDb: round(peakDb),
     mixPeakDb: round(mixPeakDb),
     loudnessLufs: round(momentaryMax(loud), 1),
