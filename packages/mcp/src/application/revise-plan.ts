@@ -8,6 +8,7 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { autoMotionStep } from '../domain/auto-motion-step.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { swapStyleStep } from '../domain/hook-fallback.js';
 import { expandRevisionPaths } from '../domain/revise-paths.js';
@@ -61,7 +62,7 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
   const loaded = await loadWithAnalysis(deps, req.planId);
   if (!loaded.ok) return loaded;
   const { plan, analysis } = loaded.value;
-  const { steps, warnings } = await revisionSteps(deps, expanded.value);
+  const { steps, warnings } = await revisionSteps(deps, { commands: expanded.value, analysis });
   const edit = req.description === undefined ? { steps } : { steps, description: req.description };
   const command = buildComposite(plan, edit);
   if (!command.ok) return command;
@@ -92,12 +93,17 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
  */
 async function revisionSteps(
   deps: PlanEditDeps,
-  commands: readonly RevisionCommand[],
+  req: { readonly commands: readonly RevisionCommand[]; readonly analysis: Analysis },
 ): Promise<{ steps: EditStep[]; warnings: PlanIssue[] }> {
+  const { commands, analysis } = req;
   const warnings: PlanIssue[] = [];
-  const swaps = commands.some((command) => command.op === 'swap_style');
-  const styles = swaps ? await deps.styles.listStyles() : [];
+  const uses = (op: RevisionCommand['op']) => commands.some((command) => command.op === op);
+  const styles = uses('swap_style') ? await deps.styles.listStyles() : [];
+  const sounds = uses('auto_motion') ? (await deps.assets.listSounds()).map((s) => s.id) : [];
   const steps = commands.map((command) => {
+    if (command.op === 'auto_motion') {
+      return autoMotionStep(command.intensity, { analysis, sounds });
+    }
     if (command.op !== 'swap_style') return revisionStep(command);
     const presets = styles.find((style) => style.id === command.id)?.hookPresets ?? [];
     return swapStyleStep(command, presets, warnings);

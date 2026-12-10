@@ -10,7 +10,7 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template            |
 | `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                       |
 | `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                         |
-| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step            |
+| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `auto_motion`, …) → new planId, as one undo step           |
 | `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                     |
 | `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                           |
 | `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                    |

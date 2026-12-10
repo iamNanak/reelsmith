@@ -532,7 +532,7 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   `clear_style_slot`, `add_visual`, `remove_visual`, `update_visual`, `add_camera_move`,
   `remove_camera_move`, `set_music`, `clear_music`, `add_sfx`, `remove_sfx`, `add_broll`,
   `remove_broll`, `update_broll` (cannot clear an optional field: remove and add again),
-  `set_grade`, `clear_grade`, `set_canvases`. `undo` / `redo` take a planId; the history is kept on disk in
+  `set_grade`, `clear_grade`, `set_canvases`, `auto_motion`. `undo` / `redo` take a planId; the history is kept on disk in
   `<home>/.work/<analysisId>/revisions.json`.
 - B-roll (decision 0014): `plan_edit` expands `broll[].path` like `source.path`, inspects and
   probes each file once through the `BrollProbe` port (encode's `probeBroll`; HEIC → PNG on
@@ -542,6 +542,11 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   `broll`; a file deleted since `plan_edit` fails the job with its code. `list_assets` lists each
   style's `brollTransitions` (the built-in `fade` for a style without broll.json); `plan_edit`
   and `revise` give the look times of each B-roll.
+- `auto_motion { intensity? }` (revise op, `subtle` | `normal` | `punchy`, default `normal`): a pure
+  pass (`src/domain/auto-motion*.ts`) that fills the gaps between the plan's own camera moves with
+  punch-ins and zooms in turn (one per 4–6 s beat), adds punch/hit accents on featured, emphasised
+  and number words up to the plan's limit of three, and a whoosh on the hook card, hard cuts and
+  featured cards. Added items have `auto-` ids; a re-run replaces only those. No beat snapping yet.
 - Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to
   `~/Videos/Reelsmith` off macOS.
 
