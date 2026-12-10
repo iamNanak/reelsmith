@@ -1,5 +1,4 @@
 import { MAX_CLIP_MS } from '@reelsmith/analyze';
-import { drawsTranslation } from '@reelsmith/render';
 import {
   checkPlanAgainstAnalysis,
   hasErrors,
@@ -41,6 +40,7 @@ import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { brollMediaFor } from './broll-media.js';
 import { checkClipFresh } from './clip-freshness.js';
+import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
 export interface PlanEditDeps {
   readonly work: WorkStore;
@@ -93,10 +93,16 @@ export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<Plan
   }
   const terms = await deps.work.loadBrandTerms();
   const { plan, added } = withBrandTerms({ plan: sourced, analysis, terms });
-  const issues = [...matchIssues, ...(await engineIssues(deps, plan, stored.analysis))];
-  if (hasErrors(issues)) {
-    return failed(issues);
+  const boxes = await captionBoxes(deps.visuals, { plan, canvases: bandCanvases(plan) });
+  const engine = [
+    ...matchIssues,
+    ...(await engineIssues({ deps, plan, stored: stored.analysis, boxes })),
+  ];
+  if (hasErrors(engine)) {
+    return failed(engine);
   }
+  // Budgets only once the plan is valid, so they never bury an error.
+  const issues = [...engine, ...(await talkingHeadCheck(deps.work, { plan, analysis, boxes }))];
   const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
   await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
   return { ok: true, planId, warnings: sortIssues(issues), brandRules: added };
@@ -156,22 +162,24 @@ function sourceTooLong(durationMs: number): PlanIssue {
   };
 }
 
-async function engineIssues(
-  deps: PlanEditDeps,
-  plan: EditPlan,
-  stored: StoredAnalysis,
-): Promise<PlanIssue[]> {
-  const [styles, tracks, luts, sounds, profileIds, slotIssues, frameOf, missing] =
-    await Promise.all([
-      deps.styles.listStyles(),
-      deps.music.listTracks(),
-      deps.assets.listLuts(),
-      deps.assets.listSounds(),
-      deps.work.listStyleProfileIds(),
-      deps.validator.validate(plan, stored.analysis),
-      visualFrames(deps.visuals, plan),
-      missingImages(deps.files, plan),
-    ]);
+interface EngineCheck {
+  readonly deps: PlanEditDeps;
+  readonly plan: EditPlan;
+  readonly stored: StoredAnalysis;
+  readonly boxes: ReadonlyMap<Canvas, FrameBox>;
+}
+
+async function engineIssues({ deps, plan, stored, boxes }: EngineCheck): Promise<PlanIssue[]> {
+  const frameOf = framesFrom(plan, boxes);
+  const [styles, tracks, luts, sounds, profileIds, slotIssues, missing] = await Promise.all([
+    deps.styles.listStyles(),
+    deps.music.listTracks(),
+    deps.assets.listLuts(),
+    deps.assets.listSounds(),
+    deps.work.listStyleProfileIds(),
+    deps.validator.validate(plan, stored.analysis),
+    missingImages(deps.files, plan),
+  ]);
   const sfxIds = sounds.map((sound) => sound.id);
   const broll = await brollPlanIssues(deps, { plan, analysis: stored.analysis, sfxIds });
   const capability = capabilityIssues({
@@ -239,25 +247,38 @@ async function brollPlanIssues(
 }
 
 /**
- * The frame each canvas checks visuals on, with render's caption band (for the plan's caption
- * preset and tweaks, and its translation block when one is drawn) so visuals keep clear of the
- * captions. No band when the plan has no visuals or no captions.
+ * Canvases whose caption band is needed: every canvas when the plan has visuals (they keep
+ * clear of the captions), and 9:16 for the apps' safe zones.
  */
-/** Each canvas's frame check, with render's caption band when the plan shows captions. */
+function bandCanvases(plan: EditPlan): Canvas[] {
+  return (plan.visuals ?? []).length > 0
+    ? [...plan.canvases]
+    : plan.canvases.filter((canvas) => canvas === '9:16');
+}
+
+/**
+ * Each canvas's frame check for visuals about to be added (source_broll), with render's caption
+ * band whenever the plan shows captions, as plan_edit will check them once they are in.
+ */
 export async function visualFrames(
   visuals: VisualCatalog,
   plan: EditPlan,
 ): Promise<(canvas: Canvas) => VisualFrameCheck> {
-  const boxes = new Map<Canvas, FrameBox>();
-  if ((plan.visuals ?? []).length > 0 && plan.captions.enabled) {
-    for (const canvas of plan.canvases) {
-      const choice = { ...plan.captions, bilingual: drawsTranslation(plan.captions) };
-      const box = await visuals.captionBox(plan.style.id, canvas, choice);
-      if (box !== undefined) boxes.set(canvas, box);
-    }
-  }
+  const boxes = await captionBoxes(visuals, { plan, canvases: plan.canvases });
   return (canvas) => {
     const captionBox = boxes.get(canvas);
+    return captionBox === undefined ? { canvas } : { canvas, captionBox };
+  };
+}
+
+/** The frame each canvas checks visuals on; no band when the plan has no visuals or no captions. */
+function framesFrom(
+  plan: EditPlan,
+  boxes: ReadonlyMap<Canvas, FrameBox>,
+): (canvas: Canvas) => VisualFrameCheck {
+  const withVisuals = (plan.visuals ?? []).length > 0;
+  return (canvas) => {
+    const captionBox = withVisuals ? boxes.get(canvas) : undefined;
     return captionBox === undefined ? { canvas } : { canvas, captionBox };
   };
 }

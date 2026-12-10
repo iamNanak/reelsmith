@@ -190,7 +190,7 @@ function longReelIssues(plan: EditPlan, keptMs: number): PlanIssue[] {
       warn(
         { code: 'CAMERA_MISSING', path: 'camera.moves' },
         `No camera moves on a ${seconds} s reel; a static frame this long loses attention.`,
-        'Add a punch-in (target face, scale 1.1) on the hook and one on the twist, plus up to three punch/hit accents on stressed words.',
+        'Add a punch-in (target face, scale 1.1) on the hook and one on the twist, plus at most one punch/hit accent on the biggest stressed word (three in all; more reads as a zoom on every cut).',
       ),
     );
   }

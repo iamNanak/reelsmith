@@ -1,4 +1,5 @@
 import type { Cut, TimeRange, TranscriptWord } from '@reelsmith/schema';
+import { findBestTakes, type TakeGroup } from './best-takes.js';
 import { findRetakes } from './retakes.js';
 
 /** Preferred room left between a cut edge and a kept word. */
@@ -21,41 +22,53 @@ export interface SuggestCutsInput {
   readonly extraFillers?: readonly TimeRange[];
 }
 
-type Reason = 'dead-air' | 'filler' | 'retake';
+type Reason = Cut['reason'];
 
 /** When proposals merge, the higher reason names the cut. */
-const REASON_RANK: Record<Reason, number> = { 'dead-air': 0, filler: 1, retake: 2 };
+const REASON_RANK: Record<Reason, number> = { 'dead-air': 0, filler: 1, retake: 2, manual: 3 };
 
-interface Proposal {
+export interface CutProposal {
   readonly range: TimeRange;
   readonly reason: Reason;
 }
+type Proposal = CutProposal;
 
 /**
  * Proposes padded, sorted, non-overlapping cuts for dead air, fillers and retakes (the earlier
- * take of a phrase said twice in a row, fillers between the takes ignored). Every edge is at
- * least 120 ms (ideally 150 ms) from a kept word and no cut removes part of a word, so a plan
- * made of these cuts passes checkPlanAgainstAnalysis without CUT_SPLITS_WORD or CUT_TOO_TIGHT.
+ * take of a phrase said twice in a row, fillers between the takes ignored, and every take but the
+ * best of a sentence said again anywhere in the clip). Every edge is at least 120 ms (ideally
+ * 150 ms) from a kept word and no cut removes part of a word, so a plan made of these cuts passes
+ * checkPlanAgainstAnalysis without CUT_SPLITS_WORD or CUT_TOO_TIGHT.
  */
 export function suggestCuts(input: SuggestCutsInput): Cut[] {
+  return finishCuts(cutProposals(input), input.durationMs);
+}
+
+/** The proposals behind suggestCuts, before merging, so later stages can add their own. */
+export function cutProposals(input: SuggestCutsInput): CutProposal[] {
   const kept = input.words.filter((word) => !word.filler);
   if (input.durationMs < MIN_CUTTABLE_MS || kept.length === 0) {
     return [];
   }
   const fillerSpans = [...fillerRuns(input.words), ...(input.extraFillers ?? [])];
-  const proposals = [
+  return [
     ...input.deadAir.map((gap) => deadAirCut(gap, input.durationMs)),
     ...fillerSpans.map((span) =>
       paddedCut({ span, kept, durationMs: input.durationMs, reason: 'filler' }),
     ),
     ...retakeCuts(input.words, input.durationMs),
   ].filter((proposal): proposal is Proposal => proposal !== undefined);
+}
+
+/** Merged, numbered cuts; none when they would leave less than a second. */
+export function finishCuts(proposals: readonly CutProposal[], durationMs: number): Cut[] {
+  if (durationMs < MIN_CUTTABLE_MS) return [];
   const merged = mergeProposals(proposals);
   const removed = merged.reduce((sum, { range }) => sum + range.endMs - range.startMs, 0);
-  if (input.durationMs - removed < MIN_KEPT_MS) {
+  if (durationMs - removed < MIN_KEPT_MS) {
     return [];
   }
-  return merged.map((proposal, k) => ({ id: `cut-${String(k + 1)}`, ...proposal }));
+  return merged.map(({ range, reason }, k) => ({ id: `cut-${String(k + 1)}`, range, reason }));
 }
 
 function deadAirCut(gap: TimeRange, durationMs: number): Proposal | undefined {
@@ -83,28 +96,73 @@ function fillerRuns(words: readonly TranscriptWord[]): TimeRange[] {
   return runs;
 }
 
-/**
- * Each earlier take, with any fillers trailing it, as a padded cut. Padding is kept to every
- * word outside the take, fillers included, so no edge lands inside a word.
- */
+/** The earlier take of each immediate repeat, and every take but the kept one of a sentence. */
 function retakeCuts(
   words: readonly TranscriptWord[],
   durationMs: number,
 ): (Proposal | undefined)[] {
   const kept = words.filter((word) => !word.filler);
-  return findRetakes(kept).map(({ fromIndex, toIndex }) => {
-    const lastIndex = (kept.find((word) => word.i > toIndex)?.i ?? Infinity) - 1;
-    const take = words.filter((word) => word.i >= fromIndex && word.i <= lastIndex);
-    const span = {
-      startMs: take[0]?.range.startMs ?? 0,
-      endMs: Math.max(...take.map((word) => word.range.endMs)),
-    };
-    const others = words.filter((word) => word.i < fromIndex || word.i > lastIndex);
-    return paddedCut({ span, kept: others, durationMs, reason: 'retake' });
-  });
+  const dropped = findBestTakes(words).flatMap((group) =>
+    group.attempts.filter((_, k) => k !== group.keep),
+  );
+  return [...findRetakes(kept), ...dropped].map((take) => takeCut({ take, words, durationMs }));
 }
 
-interface PaddedCutInput {
+interface TakeCutInput {
+  readonly take: { readonly fromIndex: number; readonly toIndex: number };
+  readonly words: readonly TranscriptWord[];
+  readonly durationMs: number;
+}
+
+/**
+ * A take, with any fillers trailing it, as a padded cut. Padding is kept to every word outside
+ * the take, fillers included, so no edge lands inside a word.
+ */
+function takeCut({ take, words, durationMs }: TakeCutInput): Proposal | undefined {
+  const { fromIndex, toIndex } = take;
+  const next = words.find((word) => word.i > toIndex && !word.filler);
+  const lastIndex = (next?.i ?? Infinity) - 1;
+  const inside = words.filter((word) => word.i >= fromIndex && word.i <= lastIndex);
+  const span = {
+    startMs: inside[0]?.range.startMs ?? 0,
+    endMs: Math.max(...inside.map((word) => word.range.endMs)),
+  };
+  const others = words.filter((word) => word.i < fromIndex || word.i > lastIndex);
+  return paddedCut({ span, kept: others, durationMs, reason: 'retake' });
+}
+
+/**
+ * Dropped best takes too tight to pad: whisper butts them against the next word. Only for a
+ * caller that sets the edges from the voice afterwards; cut midway, never into a word.
+ */
+export function tightTakeCuts(
+  words: readonly TranscriptWord[],
+  groups: readonly TakeGroup[],
+): CutProposal[] {
+  return groups
+    .flatMap((group) => group.attempts.filter((_, k) => k !== group.keep))
+    .filter((take) => takeCut({ take, words, durationMs: Infinity }) === undefined)
+    .map((take) => {
+      const span = { startMs: take.range.startMs, endMs: take.range.endMs };
+      const others = words.filter((word) => word.i < take.fromIndex || word.i > take.toIndex);
+      return tightCut(span, others);
+    })
+    .filter((proposal): proposal is Proposal => proposal !== undefined);
+}
+
+function tightCut(span: TimeRange, kept: readonly TranscriptWord[]): Proposal | undefined {
+  if (overlapsKept(span, kept)) return undefined;
+  const before = kept.findLast((word) => word.range.endMs <= span.startMs);
+  const after = kept.find((word) => word.range.startMs >= span.endMs);
+  const startMs = before === undefined ? 0 : Math.round((before.range.endMs + span.startMs) / 2);
+  const endMs =
+    after === undefined ? span.endMs : Math.round((span.endMs + after.range.startMs) / 2);
+  return endMs - startMs >= MIN_CUT_MS
+    ? { range: { startMs, endMs }, reason: 'retake' }
+    : undefined;
+}
+
+export interface PaddedCutInput {
   readonly span: TimeRange;
   readonly kept: readonly TranscriptWord[];
   readonly durationMs: number;
@@ -112,7 +170,12 @@ interface PaddedCutInput {
 }
 
 /** Removes the span and the silence around it, keeping padding to the kept neighbours. */
-function paddedCut({ span, kept, durationMs, reason }: PaddedCutInput): Proposal | undefined {
+export function paddedCut({
+  span,
+  kept,
+  durationMs,
+  reason,
+}: PaddedCutInput): Proposal | undefined {
   const before = kept.findLast((word) => word.range.endMs <= span.startMs);
   const after = kept.find((word) => word.range.startMs >= span.endMs);
   const startMs =
@@ -157,4 +220,16 @@ function mergeProposals(proposals: readonly Proposal[]): Proposal[] {
     };
   }
   return merged;
+}
+
+/** What the cuts keep of the clip, in order. */
+export function keptRanges(cuts: readonly Cut[], durationMs: number): TimeRange[] {
+  const kept: TimeRange[] = [];
+  let at = 0;
+  for (const { range } of [...cuts].sort((a, b) => a.range.startMs - b.range.startMs)) {
+    if (range.startMs > at) kept.push({ startMs: at, endMs: range.startMs });
+    at = Math.max(at, range.endMs);
+  }
+  if (at < durationMs) kept.push({ startMs: at, endMs: durationMs });
+  return kept;
 }

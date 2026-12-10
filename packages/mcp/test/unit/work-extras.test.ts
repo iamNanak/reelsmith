@@ -133,3 +133,17 @@ describe('brand vocabulary file', () => {
     expect(await work.loadBrandTerms()).toEqual([]);
   });
 });
+
+describe('files analyze writes beside an analysis', () => {
+  it('reads the face track and treats a missing or broken file as none', async () => {
+    const dir = join(home, '.work', 'an-1');
+    await mkdir(dir, { recursive: true });
+    const track = { version: 1, samples: [{ atMs: 0, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } }] };
+    await writeFile(join(dir, 'face-track.json'), JSON.stringify(track));
+    await writeFile(join(dir, 'cut-notes.json'), '{"version": 2}');
+    expect(await work.loadFaceTrack('an-1')).toEqual(track);
+    expect(await work.loadCutNotes('an-1')).toBeUndefined();
+    expect(await work.loadFaceTrack('an-2')).toBeUndefined();
+    expect(await work.loadFaceTrack('../etc')).toBeUndefined();
+  });
+});

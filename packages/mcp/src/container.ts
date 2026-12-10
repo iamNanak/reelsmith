@@ -259,6 +259,7 @@ function renderWorker(a: Adapters): JobWorker {
     files: a.files,
     work: a.work,
     covers: { clips: a.clips, grabber: a.grabber },
+    visuals: a.visuals,
     ...(a.shareCopier === undefined ? {} : { shareCopier: a.shareCopier }),
   });
 }
