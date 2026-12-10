@@ -12,10 +12,11 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                        |
 | `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step           |
 | `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                    |
-| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                          |
+| `render`              | planId (+ `enhanceAudio`, `censor`) → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait    |
 | `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                   |
 | `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word            |
 | `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words      |
+| `brand_vocabulary`    | Lists or changes the user's brand terms; `plan_edit` spells them right in every new plan                  |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
@@ -167,6 +168,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/<analysisId>/revisions.json   revise/undo/redo history (plan ids)
 <REELSMITH_HOME>/.work/<analysisId>/face-track.json  written by analyze; render aims moves with it
 <REELSMITH_HOME>/.work/styles/<profileId>.json       style profiles from clone_style
+<REELSMITH_HOME>/.work/brand-vocabulary.json        brand terms from brand_vocabulary
 <REELSMITH_HOME>/.work/jobs/<jobId>.json            job records, shared by every server process
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)

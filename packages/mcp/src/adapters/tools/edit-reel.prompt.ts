@@ -9,11 +9,12 @@ import { guideLines } from './style-guides.js';
 const WORKFLOW = [
   'How to work:',
   '1. analyze the clip. Read its hints: featured-word candidates per beat, caption emphasis candidates and possibly misheard names.',
-  '2. Find the beats (hook, stakes, body, twist, CTA) in the transcript. Plan one featured cue per beat (about one every 4–6 s) on numbers, names and stressed words, never on glue words. Emphasise the hook word, numbers, names and the CTA keyword. Fix every misheard name with captions.replace after checking its real spelling.',
+  "2. Find the beats (hook, stakes, body, twist, CTA) in the transcript. Plan one featured cue per beat (about one every 4–6 s) on numbers, names and stressed words, never on glue words. Emphasise the hook word, numbers, names and the CTA keyword. Fix every misheard name with captions.replace after checking its real spelling; when it is the user's own product or brand, also save it with brand_vocabulary so every later reel spells it right.",
   '3. On a reel over 30 s add ducked CC0 music, a punch-in on the hook and on the twist, up to three accents, and at most one sound effect; list_assets has the ids.',
   '4. plan_edit. Fix every warning it returns (EMPHASIS_GLUE_WORD, FEATURED_SPARSE, FEATURED_GLUE_WORD, MUSIC_MISSING, CAMERA_MISSING, LIKELY_MISHEARD and the rest), or tell the user why you kept it.',
-  "5. render, then review: look at the first frame and the middle of every featured cue (render's reply gives the times) and at caption changes next to cues; check each frame against the guide's section 5 list; fix with revise; render again. Stop after 2 review rounds.",
-  '6. Hand over: the file, what you checked, what you could not check, and the three changes you would make next.',
+  '5. render. Pass enhanceAudio "standard" when the voice has hiss, low rumble or harsh "s" sounds (a phone or laptop mic; "strong" for a noisy room), and censor when the user wants curse words bleeped (it also masks them in the captions; add their own words to censor.words). Say which you used.',
+  "6. Review: look at the first frame and the middle of every featured cue (render's reply gives the times) and at caption changes next to cues; check each frame against the guide's section 5 list; fix with revise; render again. Stop after 2 review rounds.",
+  '7. Hand over: the file, what you checked, what you could not check, and the three changes you would make next.',
 ];
 
 /** The named style, else the first one with a guide, else the first one installed. */
