@@ -157,6 +157,26 @@ You can't change what was said, but you can cut it so the beats land.
   the user which output times to listen to, because you cannot hear them.
 - **Cut any summary after the CTA.** The last line should land, then the reel ends.
 - **Keep the sceptical beat.** It reads as honest and keeps news reels credible.
+- **Give hard endings room.** Whisper tends to end a word early when it finishes on a stop
+  sound (t, d, k, p, b, g): "date" can come out as "day" if the cut sits on the transcript's
+  word end. After such a word, keep 150 ms or more before the cut edge, and list those cuts
+  for the user to listen to.
+- **Start on speech and end on the last line.** `plan_edit` warns `LATE_FIRST_WORD` when the
+  first word comes after 0.6 s and `TRAILING_SILENCE` when the reel runs 1.5 s past the last
+  word; each hint gives the exact `add_cut` range.
+
+### Pacing the checks look for
+
+`plan_edit` counts a "change" as anything the viewer sees move: a jump cut, a featured cue, a
+visual coming or going, a camera move or accent, a look change or the hook card leaving.
+
+- **Move by 2 s** (`HOOK_STILL`). The first change lands by 2 s of the finished reel, unless a
+  hook card holds the opening. A punch accent or the hook cue on the first strong word is
+  enough.
+- **Never still for more than 6 s** (`STATIC_STRETCH`). Aim for a change every 2–3 s; the hint
+  names words inside the still stretch to land a cue or accent on.
+- **No flashes** (`FLASH_PIECE`). A kept piece shorter than 300 ms between two cuts reads as a
+  glitch, not a shot. Join the cuts or keep more.
 
 ## 4. Supporting the beats with the rest of the plan
 
@@ -206,6 +226,16 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
+- **Open on a person, not a chart.** A full-screen visual in the first seconds reads like an
+  ad and viewers scroll. If the hook needs the number on screen, use the split layout so the
+  speaker stays in the bottom half.
+- **Visuals that read:** one idea per visual, a number or a short label in large type, and one
+  highlight. Hold a comparison about 1.5 s and each list item at least 1 s; a visual under
+  0.6 s is gone before it is read (`VISUAL_TOO_SHORT`). Never the same visual twice
+  (`VISUAL_DUPLICATE`), and not the same template twice in a row (`VISUAL_REPEAT`).
+- **Sharp footage:** keep the footage at 1.3× or less of its own size (`FOOTAGE_UPSCALED`). A
+  punch-in of 1.1–1.15 with the default accents stays under it on a full-HD clip; landscape
+  footage on 9:16 is already about 1.8× before any move.
 - **Split screen:** at most one visual with `layout: "split"`, for the hook number, anchored to
   2–5 s of words. With a hook card, anchor it after the card ends (it is moved there anyway,
   with `HOOK_OVERLAPS_SPLIT`). The visual fills the top half and the speaker the bottom half, with hard cuts
@@ -336,3 +366,10 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `MUSIC_MISSING` or `CAMERA_MISSING` (reel over 30 s) | Add ducked CC0 music; a punch-in on the hook and the twist, up to three accents (section 4)                 |
 | `LIKELY_MISHEARD`                                    | Look up the real spelling, then `captions.replace`; leave it if the words are right                         |
 | `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |
+| `HOOK_STILL`                                         | Put a featured cue or a punch accent on a word inside the first 2 s, or add a hook card                     |
+| `STATIC_STRETCH`                                     | Land a cue, an accent or a jump cut on one of the words the hint names                                      |
+| `FLASH_PIECE`                                        | Join the two cuts around the piece, or keep 300 ms or more between them                                     |
+| `LATE_FIRST_WORD` or `TRAILING_SILENCE`              | Add the `add_cut` the hint gives (reason `dead-air`)                                                        |
+| `VISUAL_TOO_SHORT`                                   | Anchor the visual to more words; 0.6 s at least, 1.5 s for a comparison                                     |
+| `VISUAL_DUPLICATE` or `VISUAL_REPEAT`                | Drop the repeat, or show it with another template or another number                                         |
+| `FOOTAGE_UPSCALED`                                   | Lower the camera scales the message names; for a small or landscape clip, add 16:9 or use a sharper file    |

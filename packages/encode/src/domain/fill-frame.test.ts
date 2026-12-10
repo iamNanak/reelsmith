@@ -1,7 +1,15 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { cropAt } from './crop-path.js';
-import { bandSamples, centreFillPath, fillCrop, fillLayout, type Fill } from './fill-frame.js';
+import {
+  bandSamples,
+  centreFillPath,
+  fillCrop,
+  fillLayout,
+  houseBand,
+  houseLayout,
+  type Fill,
+} from './fill-frame.js';
 
 const CANVAS = canvasSize('9:16');
 /** The real-world case: a 1080×608 picture at y 656 inside a 1080×1920 white frame. */
@@ -23,6 +31,44 @@ describe('fillLayout', () => {
     const layout = fillLayout(DISPLAY, tall, CANVAS);
     expect(layout.picture).toEqual({ width: 1080, height: 1920 });
     expect(layout.at).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('houseLayout (white backdrop)', () => {
+  it('keeps a 16:9 band horizontal as a 4:3 crop the full canvas width', () => {
+    expect(houseLayout(DISPLAY, BAND, CANVAS)).toEqual({
+      display: DISPLAY,
+      band: BAND,
+      picture: { width: 1080, height: 810 },
+      at: { x: 0, y: 554 },
+    });
+  });
+
+  it('never scales past covering the canvas', () => {
+    const tall = { x: 120, y: 0, width: 840, height: 1920 };
+    expect(houseLayout(DISPLAY, tall, CANVAS).picture).toEqual({ width: 1080, height: 1920 });
+  });
+});
+
+describe('houseBand', () => {
+  const LANDSCAPE = { width: 1920, height: 1080 };
+
+  it('uses the detected bars when there are some', () => {
+    expect(houseBand(BAND, DISPLAY, CANVAS)).toEqual(BAND);
+  });
+
+  it('takes a whole landscape frame as the picture on a portrait canvas', () => {
+    expect(houseBand(undefined, LANDSCAPE, CANVAS)).toEqual({
+      x: 0,
+      y: 0,
+      width: 1920,
+      height: 1080,
+    });
+  });
+
+  it('leaves a clip that already fits the canvas shape to the normal framing', () => {
+    expect(houseBand(undefined, DISPLAY, CANVAS)).toBeUndefined();
+    expect(houseBand(undefined, LANDSCAPE, canvasSize('16:9'))).toBeUndefined();
   });
 });
 

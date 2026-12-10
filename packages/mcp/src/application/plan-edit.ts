@@ -11,10 +11,13 @@ import {
 import { brollSoundIssues } from '../domain/broll-issues.js';
 import { capabilityIssues } from '../domain/capabilities.js';
 import { craftIssues } from '../domain/craft-issues.js';
+import { footageIssues } from '../domain/footage-issues.js';
+import { pacingIssues } from '../domain/pacing-issues.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
 import { movableCaptionIssues, visualImageIssues, visualIssues } from '../domain/visual-issues.js';
+import { visualPacingIssues } from '../domain/visual-pacing-issues.js';
 import type {
   AssetCatalog,
   FrameBox,
@@ -139,14 +142,15 @@ async function engineIssues(
     ...visualIssues(plan, (visual, canvas) => deps.visuals.validate(visual, frameOf(canvas))),
     ...visualImageIssues(plan),
     ...movableCaptionIssues(plan, stored.analysis),
+    ...visualPacingIssues(plan, stored.analysis),
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
-  const craft = craftIssues({
-    plan,
-    analysis: stored.analysis,
-    featuredSlot: hasFeatured(styles, plan),
-  });
+  const craft = [
+    ...craftIssues({ plan, analysis: stored.analysis, featuredSlot: hasFeatured(styles, plan) }),
+    ...pacingIssues({ plan, analysis: stored.analysis }),
+    ...footageIssues(plan, stored.analysis),
+  ];
   return [...capability, ...visuals, ...broll, ...(styleMissing ? [] : slotIssues), ...craft];
 }
 

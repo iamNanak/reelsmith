@@ -87,7 +87,8 @@ describe('plan_edit', () => {
       style: { id: 'bilboard', slots: {} },
     });
     const result = await h.call('plan_edit', { plan });
-    expect(codes(result.structured)).toEqual(['STYLE_NOT_FOUND']);
+    // Errors only: pacing warnings on the short fixture clip (HOOK_STILL…) may ride along.
+    expect(errorCodes(result.structured)).toEqual(['STYLE_NOT_FOUND']);
     expect(result.text).toContain('Did you mean "billboard"?');
   });
 

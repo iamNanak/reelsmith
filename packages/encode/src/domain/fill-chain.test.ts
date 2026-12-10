@@ -2,7 +2,7 @@ import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { barSampleArgs, barSampleSize, grayFrames } from './bar-sample.js';
 import { buildFillChain, fillMaskFilters } from './fill-chain.js';
-import { centreFillPath, fillLayout, type Fill } from './fill-frame.js';
+import { centreFillPath, fillLayout, houseLayout, type Fill } from './fill-frame.js';
 import { filter, FilterGraphBuilder } from './filter-graph.js';
 
 const CANVAS = canvasSize('9:16');
@@ -26,6 +26,23 @@ describe('buildFillChain', () => {
       '[fill_back1]scale=w=426:h=240,crop=w=136:h=240:x=145:y=0,gblur=sigma=4,lutyuv=y=val*0.7,scale=w=1080:h=1920:flags=bicubic,setsar=1[fill_backdrop3]',
       '[fill_backdrop3][fill_picture2]overlay=x=0:y=504[fill4]',
     ]);
+  });
+});
+
+describe('buildFillChain on white', () => {
+  it('pads the sharp picture with white: no blurred copy, no split', () => {
+    const house = houseLayout(DISPLAY, { x: 0, y: 656, width: 1080, height: 608 }, CANVAS);
+    const graph = new FilterGraphBuilder();
+    const out = buildFillChain(graph, {
+      input: '0:v:0',
+      head: [],
+      fill: { layout: house, path: centreFillPath(house), backdrop: 'white' },
+      canvas: CANVAS,
+    });
+    expect(out).toBe('fill0');
+    expect(graph.build()).toBe(
+      '[0:v:0]scale=w=1080:h=1920,crop=w=1080:h=608:x=0:y=656,scale=w=1440:h=810:flags=lanczos,crop=w=1080:h=810:x=180:y=0,setsar=1,pad=w=1080:h=1920:x=0:y=554:color=white[fill0]',
+    );
   });
 });
 
