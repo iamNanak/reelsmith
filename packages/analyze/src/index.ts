@@ -19,6 +19,8 @@ export {
 } from './domain/model-catalog.js';
 export { MODEL_KIND, modelAssetId, modelAssetManifest } from './domain/model-assets.js';
 export { FACE_TRACK_FILE } from './domain/face-track.js';
+// Why the suggested cuts are what they are (best takes, hidden restarts, optional pace cuts).
+export { CUT_NOTES_FILE, CutNotesSchema, type CutNotes } from './domain/cut-notes.js';
 // Story mode (P2-10): a script read at a fixed pace becomes an ordinary analysis. Pure.
 export {
   COMMA_PAUSE_MS,

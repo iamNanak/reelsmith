@@ -1,4 +1,5 @@
 import type { Analysis, EngineError, Result } from '@reelsmith/schema';
+import type { CutNotes } from '../domain/cut-notes.js';
 
 type PersonMaskStatus = 'none' | 'ready' | 'unavailable';
 
@@ -24,6 +25,8 @@ export interface AnalysisStore {
   /** Returns the path the analysis was written to. */
   save(req: { analysis: Analysis; dir: string }): Promise<Result<string, EngineError>>;
   load(req: { id: string; dir: string }): Promise<Result<Analysis, EngineError>>;
+  /** Saves why the cuts are what they are as `<dir>/cut-notes.json`. */
+  saveNotes(req: { notes: CutNotes; dir: string }): Promise<Result<void, EngineError>>;
 }
 
 export interface Clock {

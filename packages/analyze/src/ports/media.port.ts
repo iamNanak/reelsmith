@@ -1,4 +1,5 @@
 import type { EngineError, Result } from '@reelsmith/schema';
+import type { Pcm } from '../domain/pcm.js';
 import type { ProbeFacts } from '../domain/probe.js';
 
 /** Reads container and stream facts (ffprobe). */
@@ -48,4 +49,12 @@ interface ExtractStillsRequest {
 /** Grabs one upright JPEG per time. */
 export interface StillExtractor {
   extract(req: ExtractStillsRequest): Promise<Result<Still[], EngineError>>;
+}
+
+/** Reads and writes the 16-bit mono WAV files analyze works on. */
+export interface PcmFiles {
+  /** TRANSCRIBE_FAILED when the file is missing or not 16-bit mono PCM. */
+  read(req: { path: string }): Promise<Result<Pcm, EngineError>>;
+  write(req: { path: string; pcm: Pcm }): Promise<Result<void, EngineError>>;
+  remove(req: { path: string }): Promise<void>;
 }

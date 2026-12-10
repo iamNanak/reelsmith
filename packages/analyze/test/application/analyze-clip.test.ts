@@ -122,7 +122,7 @@ describe('analyzeClip against fakes', () => {
     if (!result.ok) return;
     const analysis = result.value;
     expect(AnalysisSchema.safeParse(analysis).success).toBe(true);
-    expect(analysis.id).toBe('an-0123456789ab-whisper-small-v2');
+    expect(analysis.id).toBe('an-0123456789ab-whisper-small-v3');
     expect(analysis.media.frameRate).toEqual({ num: 30000, den: 1001 });
     expect(analysis.transcript).toMatchObject({ language: 'en', model: 'whisper-small' });
     expect(analysis.transcript.words.filter((w) => w.filler).map((w) => w.text)).toEqual(['um']);
@@ -146,7 +146,7 @@ describe('analyzeClip against fakes', () => {
     const result = await analyzer.analyzeClip(request({ onProgress: (p) => stages.push(p.stage) }));
     const id = result.ok ? result.value.id : '';
     expect((await store.load({ id, dir: `/home/.work/${id}` })).ok).toBe(true);
-    expect(stages).toEqual(['probe', 'audio', 'transcribe', 'stills', 'masks', 'done']);
+    expect(stages).toEqual(['probe', 'audio', 'transcribe', 'cuts', 'stills', 'masks', 'done']);
   });
 
   it('uses base.en for English, forces language en, and sends no DTW or prompt by default', async () => {

@@ -144,6 +144,26 @@ describe('suggestCuts', () => {
     expect(cutsFor(stutter, 2400)).toEqual([]);
   });
 
+  it('cuts the weaker take of a sentence said again later, not only right away', () => {
+    const takes = words([
+      ['Three', 0, 300],
+      ['um', 400, 600, true],
+      ['tricks', 700, 1000],
+      ['for', 1050, 1200],
+      ['sleep.', 1250, 1600],
+      ['Here', 1900, 2000],
+      ['we', 2050, 2100],
+      ['go.', 2150, 2400],
+      ['Three', 2500, 2800],
+      ['tricks', 2850, 3100],
+      ['for', 3150, 3300],
+      ['sleep.', 3350, 3700],
+    ]);
+    expect(cutsFor(takes, 3700)).toEqual([
+      { id: 'cut-1', range: { startMs: 0, endMs: 1750 }, reason: 'retake' },
+    ]);
+  });
+
   it('drops dead-air cuts that would be shorter than 200 ms after padding', () => {
     const short = words([
       ['a', 0, 1000],

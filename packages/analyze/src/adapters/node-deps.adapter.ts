@@ -17,6 +17,7 @@ import {
 import { createAppleVisionMasker } from './apple-vision-masker.adapter.js';
 import { createNoopMasker, createSystemClock } from './support.adapter.js';
 import { findVisionHelper } from './vision-helper.js';
+import { createWavPcmFiles } from './wav-pcm.adapter.js';
 import { createWhisperTranscriber, createWhisperVad } from './whisper.adapter.js';
 
 /**
@@ -67,6 +68,7 @@ export async function createNodeAnalyzeDeps(options: NodeDepsOptions = {}): Prom
             helper: await findVisionHelper(),
             fs: createNodeWorkFs(),
           }),
+    pcm: createWavPcmFiles(),
     models: createFsModelStore({ dirs: options.modelDirs ?? defaultModelDirs() }),
     store: createJsonAnalysisStore(),
     clock: createSystemClock(),

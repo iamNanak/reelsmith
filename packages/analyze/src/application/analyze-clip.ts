@@ -3,13 +3,15 @@ import {
   ANALYSIS_VERSION,
   ok,
   type Analysis,
+  type Cut,
   type EngineError,
   type Result,
+  type TimeRange,
 } from '@reelsmith/schema';
 import { findDeadAir } from '../domain/gaps.js';
 import { analysisIdOf, buildMediaInfo } from '../domain/media-info.js';
-import { suggestCuts } from '../domain/suggest-cuts.js';
 import { DEFAULT_SETTINGS, type AnalyzeDeps, type AnalyzeSettings } from './analyze-deps.js';
+import { cutStage } from './cut-stage.js';
 import { checkCachedMask } from './mask-stage.js';
 import {
   locateFirst,
@@ -137,6 +139,10 @@ async function analyseFresh(input: FreshInput): Promise<Result<Analysis, EngineE
     return speech;
   }
   const { req } = ctx;
+  const cuts = await runCuts(input, speech.value);
+  if (!cuts.ok) {
+    return cuts;
+  }
   const visuals = await visualStage({
     deps: ctx.deps,
     path: req.path,
@@ -149,10 +155,44 @@ async function analyseFresh(input: FreshInput): Promise<Result<Analysis, EngineE
   if (!visuals.ok) {
     return visuals;
   }
-  const analysis = assemble({ input, speech: speech.value, visuals: visuals.value });
+  const analysis = assemble({
+    input,
+    speech: speech.value,
+    cuts: cuts.value.cuts,
+    visuals: visuals.value,
+  });
   const saved = await ctx.deps.store.save({ analysis, dir });
+  const notes = saved.ok ? await ctx.deps.store.saveNotes({ notes: cuts.value.notes, dir }) : saved;
   req.onProgress?.({ stage: 'done', percent: 100 });
-  return saved.ok ? ok(analysis) : saved;
+  return notes.ok ? ok(analysis) : notes;
+}
+
+/** Voice ranges clipped to the clip; whisper's VAD can run a little past the end. */
+function voiceOf(speech: SpeechResult, durationMs: number): TimeRange[] {
+  return speech.speech
+    .map((range) => ({ startMs: range.startMs, endMs: Math.min(range.endMs, durationMs) }))
+    .filter((range) => range.endMs > range.startMs);
+}
+
+function runCuts(input: FreshInput, speech: SpeechResult): ReturnType<typeof cutStage> {
+  const { ctx, media, models, dir } = input;
+  const { words } = speech.transcript;
+  const durationMs = media.durationMs;
+  ctx.req.onProgress?.({ stage: 'cuts', percent: 40 });
+  return cutStage({
+    deps: ctx.deps,
+    settings: ctx.settings,
+    words,
+    deadAir: findDeadAir({ words, speech: voiceOf(speech, durationMs), durationMs }),
+    durationMs,
+    language: speech.transcript.language,
+    ...(models === undefined
+      ? {}
+      : { audio: { wavPath: `${dir}/audio.wav`, whisper: models.whisper } }),
+    dir,
+    ...(ctx.req.onWarning ? { onWarning: ctx.req.onWarning } : {}),
+    ...withSignal(ctx.req.signal),
+  });
 }
 
 async function runSpeech({
@@ -191,26 +231,21 @@ async function runSpeech({
 interface AssembleInput {
   readonly input: FreshInput;
   readonly speech: SpeechResult;
+  readonly cuts: readonly Cut[];
   readonly visuals: Visuals;
 }
 
 /** A schema failure here is a bug in analyze, so it throws instead of returning an error. */
-function assemble({ input, speech, visuals }: AssembleInput): Analysis {
+function assemble({ input, speech, cuts, visuals }: AssembleInput): Analysis {
   const { media } = input;
-  const { words } = speech.transcript;
-  const durationMs = media.durationMs;
-  const voice = speech.speech
-    .map((range) => ({ startMs: range.startMs, endMs: Math.min(range.endMs, durationMs) }))
-    .filter((range) => range.endMs > range.startMs);
-  const deadAir = findDeadAir({ words, speech: voice, durationMs });
   return AnalysisSchema.parse({
     version: ANALYSIS_VERSION,
     id: input.id,
     createdAt: input.ctx.deps.clock.now().toISOString(),
     media,
     transcript: speech.transcript,
-    speech: voice,
-    suggestedCuts: suggestCuts({ words, deadAir, durationMs }),
+    speech: voiceOf(speech, media.durationMs),
+    suggestedCuts: cuts,
     stills: visuals.stills,
     masks: { person: visuals.person },
     ...(visuals.faces === undefined ? {} : { faces: visuals.faces }),
