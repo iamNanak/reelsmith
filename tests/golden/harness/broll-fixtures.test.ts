@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BROLL_FIXTURES, generateBrollFixtures, withExifOrientation } from './broll-fixtures.js';
 import { hasTool, runTool } from './run-tool.js';
@@ -70,7 +70,7 @@ describe('BROLL_FIXTURES', () => {
   });
 
   it('fixture args keep output paths as separate args', () => {
-    const outDir = '/tmp/my run/broll fixtures';
+    const outDir = resolve('/tmp/my run/broll fixtures');
     for (const fixture of BROLL_FIXTURES) {
       const args = fixture.args(outDir);
 

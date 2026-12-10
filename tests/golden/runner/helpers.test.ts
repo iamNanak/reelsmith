@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { AnalysisSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { RecipeSchema, resolveRecipe } from '../harness/recipe.js';
@@ -173,7 +173,9 @@ describe('brollStillTimes', () => {
   });
 
   it('gives one still per B-roll at its window middle', () => {
-    const plan = resolveRecipe(withBroll, example, { brollDir: '/runs/one/broll-fixtures' });
+    const plan = resolveRecipe(withBroll, example, {
+      brollDir: resolve('/runs/one/broll-fixtures'),
+    });
 
     expect(plan.ok ? brollStillTimes(plan.value, example) : plan.error).toEqual([
       { name: 'broll-b-1', atMs: 4175 }, // words 3850..4500

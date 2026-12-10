@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { AnalysisSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { RecipeSchema, resolveRecipe } from './recipe.js';
@@ -9,7 +9,8 @@ const examples = join(import.meta.dirname, '../../../docs/examples');
 const analysis = AnalysisSchema.parse(
   JSON.parse(readFileSync(join(examples, 'billboard-analysis.json'), 'utf8')),
 );
-const BROLL_DIR = '/runs/one/broll-fixtures';
+// resolve() makes it absolute on every OS (a drive letter on Windows).
+const BROLL_DIR = resolve('/runs/one/broll-fixtures');
 
 const base = { clip: 'billboard-example', style: 'billboard', canvases: ['9:16'] };
 const recipe = (overrides: Record<string, unknown> = {}) =>
