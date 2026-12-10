@@ -45,16 +45,20 @@ function mix(from: number, to: number, p: number): number {
   return from + (to - from) * p;
 }
 
+/** The smallest scale drawn: an undershooting easing would otherwise reach 0 or below. */
+const MIN_SCALE = 0.01;
+
 /** The eased lerp of a transition at progress 0..1 (0 = `from`, 1 = `to`). */
 export function motionAt(transition: BrollTransition, progress: number): BrollMotionValues {
   const p = cubicBezier(transition.easing, progress);
   const { from, to } = transition;
   return {
-    // An overshooting easing may push position and scale past the end, never opacity.
+    // An overshooting easing may push position and scale past the end, never opacity; scale
+    // stays at least MIN_SCALE (the style parser's floor), as a picture needs a size.
     opacity: Math.min(1, Math.max(0, mix(from.opacity, to.opacity, p))),
     xPct: mix(from.xPct, to.xPct, p),
     yPct: mix(from.yPct, to.yPct, p),
-    scale: mix(from.scale, to.scale, p),
+    scale: Math.max(MIN_SCALE, mix(from.scale, to.scale, p)),
   };
 }
 

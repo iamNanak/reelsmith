@@ -579,17 +579,17 @@ layout, a time window and a transition name; you design the motion and looks in
 Decision record: [`0014-broll.md`](../decisions/0014-broll.md). A style without `broll.json` uses
 a neutral built-in look (`none` and a 200 ms `fade`).
 
-| Field               | Meaning                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defaultTransition` | Which key of `transitions` is used when the plan names none.                                                                                      |
-| `transitions.<id>`  | `label`, `durationMs`, `minMs`, `easing` `[x1,y1,x2,y2]` (x1, x2 from 0 to 1), `from`/`to` motion, `sound`, `leadMs`, `gainDb`.                   |
-| `from` / `to`       | `opacity` (0–1), `xPct`, `yPct` (percent of the frame), `scale`. Missing keys mean "no change" (opacity 1, offsets 0, scale 1).                   |
-| `sound`             | An id from the encode SFX index, or `none`. `leadMs` plays it that much before the motion starts (default 0); `gainDb` is its level (default -8). |
-| `card`              | `boxes` per canvas in design px (`9:16` is required), `radiusPx`, `frame` `{ color, widthPx }`, `dimOpacity` (how much the speaker is dimmed).    |
-| `overlay`           | `widthPx`, `heightPx`, `marginPx`, `radiusPx`, `align` (`left` or `right`).                                                                       |
-| `fit`               | `blurPx` and `darken` for the blurred backdrop behind a `fit` picture.                                                                            |
-| `guide`             | One line for agents.                                                                                                                              |
-| `note`              | Free text for humans; ignored.                                                                                                                    |
+| Field               | Meaning                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultTransition` | Which key of `transitions` is used when the plan names none.                                                                                                                                                                                                        |
+| `transitions.<id>`  | `label`, `durationMs`, `minMs`, `easing` `[x1,y1,x2,y2]` (x1, x2 from 0 to 1), `from`/`to` motion, `sound`, `leadMs`, `gainDb`.                                                                                                                                     |
+| `from` / `to`       | `opacity` (0–1), `xPct`, `yPct` (percent of the frame), `scale` (at least 0.01). Missing keys mean "no change" (opacity 1, offsets 0, scale 1). An easing y outside 0..1 overshoots position and scale; the engine keeps opacity in 0..1 and scale at 0.01 or more. |
+| `sound`             | An id from the encode SFX index, or `none`. `leadMs` plays it that much before the motion starts (default 0); `gainDb` is its level (default -8).                                                                                                                   |
+| `card`              | `boxes` per canvas in design px (`9:16` is required), `radiusPx`, `frame` `{ color, widthPx }`, `dimOpacity` (how much the speaker is dimmed).                                                                                                                      |
+| `overlay`           | `widthPx`, `heightPx`, `marginPx`, `radiusPx`, `align` (`left` or `right`).                                                                                                                                                                                         |
+| `fit`               | `blurPx` and `darken` for the blurred backdrop behind a `fit` picture.                                                                                                                                                                                              |
+| `guide`             | One line for agents.                                                                                                                                                                                                                                                |
+| `note`              | Free text for humans; ignored.                                                                                                                                                                                                                                      |
 
 What the engine does:
 

@@ -37,6 +37,20 @@ describe('motionAt', () => {
       expect(opacity).toBeLessThanOrEqual(1);
     }
   });
+
+  it('never lets an undershooting easing take scale under 0.01 (a picture with no size)', () => {
+    const dip = {
+      ...fade,
+      easing: [0.3, -3, 0.7, 1] as const,
+      from: { ...fade.from, scale: 0.3 },
+      to: { ...fade.to, scale: 1 },
+    };
+    const raw = (x: number) => 0.3 + 0.7 * cubicBezier(dip.easing, x);
+    const xs = Array.from({ length: 101 }, (_, i) => i / 100);
+    expect(Math.min(...xs.map(raw))).toBeLessThan(0);
+    for (const x of xs) expect(motionAt(dip, x).scale).toBeGreaterThanOrEqual(0.01);
+    expect(motionAt(dip, 1).scale).toBe(1);
+  });
 });
 
 describe('brollMotionAt', () => {
