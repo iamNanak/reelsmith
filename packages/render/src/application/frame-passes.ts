@@ -1,4 +1,4 @@
-import type { CanvasSize, FrameRate, TimeRange } from '@reelsmith/schema';
+import type { CanvasSize, EngineError, FrameRate, Result, TimeRange } from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
@@ -12,11 +12,15 @@ import type { RgbaFrame } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
-import type { BrollArt } from './broll-art.js';
 import type { PlacedBroll } from './broll-place.js';
 import type { CameraRig } from './camera-setup.js';
 import { splitWindows, type SplitCandidate } from './split-setup.js';
-import { BrollPass, brollContextFor, brollCoverRanges } from './passes/broll-pass.js';
+import {
+  BrollPass,
+  brollContextFor,
+  brollCoverRanges,
+  type BrollArtLookup,
+} from './passes/broll-pass.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass, PassContext } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
@@ -62,7 +66,9 @@ export interface PassInput {
    */
   readonly broll?: {
     readonly placed: readonly PlacedBroll[];
-    readonly art: ReadonlyMap<string, BrollArt>;
+    readonly art: BrollArtLookup;
+    /** Decodes and lets go of pictures before each frame (BrollArtStore.prepare). */
+    readonly prepare?: (atMs: number) => Promise<Result<true, EngineError>>;
   };
 }
 
@@ -76,6 +82,11 @@ export interface FramePasses {
    * The camera moves only footage and speaker.
    */
   draw(frame: RgbaFrame, index: number): void;
+  /**
+   * B-roll only: awaited before draw(frame, index), in frame order; its error stops the render.
+   * Absent without B-roll, so such a render runs exactly as before.
+   */
+  readonly beforeDraw?: (index: number) => Promise<Result<true, EngineError>>;
   /** Frames where a mask was expected but the source frame had none. */
   readonly maskMisses: number;
   /** Display-list image refs that could not be found. */
@@ -195,6 +206,12 @@ function settled(input: PassInput, captionBox: Rect | undefined) {
   };
 }
 
+function beforeDrawOf(input: PassInput): Pick<FramePasses, 'beforeDraw'> {
+  const prepare = input.broll?.prepare;
+  if (prepare === undefined) return {};
+  return { beforeDraw: (index) => prepare(frameStartMs(input.rate, index)) };
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = new SpeakerPass(passInput.surface, {
     maskReady: passInput.maskReady,
@@ -228,5 +245,6 @@ export function createPasses(passInput: PassInput): FramePasses {
       const ctx = context(frame, index);
       for (const pass of passes) pass.render(frame, ctx);
     },
+    ...beforeDrawOf(input),
   };
 }

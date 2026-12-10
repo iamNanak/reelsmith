@@ -16,9 +16,11 @@ import { scaled, type FrameLayout } from '../domain/frame-layout.js';
 import type { Rect } from '../domain/geometry.js';
 import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
-import { loadBrollArt, type WantedArt } from './broll-art.js';
+import type { WantedArt } from './broll-art.js';
+import { createBrollArtStore } from './broll-art-store.js';
 import { placeBroll, type PlacedBroll } from './broll-place.js';
 import type { FramePasses, PassInput } from './frame-passes.js';
+import { brollDrawRanges } from './passes/broll-pass.js';
 import { issuesToError, type PreparedRender } from './prepare-render.js';
 import type { RenderScene } from './render-scene.js';
 import type { SplitCandidate } from './split-setup.js';
@@ -57,9 +59,13 @@ export async function checkBroll(
 }
 
 /** The picture size to decode for one placed B-roll, and the fit backdrop over the frame. */
-function wantedArt(placed: PlacedBroll, fit: BrollFitLook, layout: FrameLayout): WantedArt {
+function wantedArt(
+  placed: PlacedBroll,
+  look: { readonly fit: BrollFitLook; readonly layout: FrameLayout; readonly range: TimeRange },
+): WantedArt {
+  const { fit, layout, range } = look;
   const box = { width: placed.box.width, height: placed.box.height };
-  const base = { id: placed.item.id, box, mode: placed.mode };
+  const base = { id: placed.item.id, box, mode: placed.mode, range };
   if (placed.backdrop !== 'blur') return base;
   const blurPx = scaled(layout, fit.blurPx);
   return { ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } };
@@ -74,8 +80,9 @@ function noDecoder(): EngineError {
 }
 
 /**
- * Lays out the scheduled B-roll once the captions are known and decodes every picture before
- * the first frame. ok(NONE) when nothing is scheduled (no B-roll, or all of it lost to the hook).
+ * Lays out the scheduled B-roll once the captions are known. Pictures are decoded shortly
+ * before their window and let go after it (BrollArtStore); the first one is decoded here,
+ * before the first frame. ok(NONE) when nothing is scheduled (no B-roll, or all of it lost to the hook).
  */
 export async function prepareBrollPasses(
   deps: { readonly decoder: ImageDecoder | undefined },
@@ -92,11 +99,19 @@ export async function prepareBrollPasses(
   const style = prepared.brollStyle;
   const where = { layout: scene.layout, canvas: scene.canvas, style, scene: scene.broll };
   const laid = placeBroll(captionBox === undefined ? where : { ...where, captionBox });
-  const wanted = laid.placed.map((placed) => wantedArt(placed, style.fit, scene.layout));
-  const art = await loadBrollArt({ decoder: deps.decoder }, { wanted, media: req.media });
-  if (!art.ok) return art;
+  const ranges = brollDrawRanges(laid.placed);
+  const wanted = laid.placed.map((placed) => {
+    const range = ranges.get(placed.item.id) ?? { startMs: placed.startMs, endMs: placed.endMs };
+    return wantedArt(placed, { fit: style.fit, layout: scene.layout, range });
+  });
+  const store = createBrollArtStore({ decoder: deps.decoder }, { wanted, media: req.media });
+  if (!store.ok) return store;
+  // The first picture is decoded now, so a corrupt one fails before frame 0 is written.
+  const first = await store.value.prepare(Math.min(...wanted.map((w) => w.range.startMs)));
+  if (!first.ok) return first;
+  const art = store.value;
   return ok({
-    pass: { placed: laid.placed, art: art.value },
+    pass: { placed: laid.placed, art, prepare: (atMs) => art.prepare(atMs) },
     splits: laid.splits,
     issues: [...scene.broll.issues, ...laid.issues],
   });

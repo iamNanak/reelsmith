@@ -1,6 +1,10 @@
+import { engineError, err } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { createFakeImageDecoder } from '../../test/fakes/fake-image-decoder.js';
-import { decodeTarget, loadBrollArt } from './broll-art.js';
+import type { BrollMediaMap } from '../domain/broll-media.js';
+import type { RgbaImage } from '../ports/surface.port.js';
+import { decodeTarget, type WantedArt } from './broll-art.js';
+import { createBrollArtStore, PREFETCH_MS } from './broll-art-store.js';
 
 const media = {
   a: { kind: 'image', path: '/p/a.jpg', width: 4000, height: 3000 },
@@ -10,7 +14,30 @@ const media = {
 const FULL = { width: 1080, height: 1920 };
 const CARD = { width: 864, height: 1080 };
 
-describe('loadBrollArt', () => {
+const ALWAYS = { startMs: 0, endMs: 10_000 };
+
+type Wanted = Omit<WantedArt, 'range'> & { range?: WantedArt['range'] };
+
+/** Every wanted picture on screen at 0 ms: the art the passes would get on the first frame. */
+async function loadBrollArt(
+  deps: { decoder: ReturnType<typeof createFakeImageDecoder> },
+  req: { wanted: Wanted[]; media: BrollMediaMap },
+) {
+  const wanted = req.wanted.map((w) => ({ ...w, range: w.range ?? ALWAYS }));
+  const store = createBrollArtStore(deps, { wanted, media: req.media });
+  if (!store.ok) return store;
+  const ready = await store.value.prepare(0);
+  if (!ready.ok) return ready;
+  const art = new Map(
+    wanted.flatMap((w) => {
+      const one = store.value.get(w.id);
+      return one === undefined ? [] : [[w.id, one] as const];
+    }),
+  );
+  return { ok: true as const, value: art };
+}
+
+describe('BrollArtStore: what it decodes', () => {
   it('two ids, same file, same box -> one decode call', async () => {
     const decoder = createFakeImageDecoder();
     const art = await loadBrollArt(
@@ -95,5 +122,95 @@ describe('loadBrollArt', () => {
     // Nothing is shrunk: the decoder (fit, never up) hands back the whole panorama.
     const scale = Math.min(1, target.width / 20000, target.height / 1000);
     expect(scale).toBe(1);
+  });
+});
+
+describe('BrollArtStore: when it decodes and lets go', () => {
+  const files: BrollMediaMap = {
+    a: { kind: 'image', path: '/p/a.jpg', width: 400, height: 300 },
+    b: { kind: 'image', path: '/p/b.jpg', width: 400, height: 300 },
+    a2: { kind: 'image', path: '/p/a.jpg', width: 400, height: 300 },
+  };
+  const want = (
+    id: string,
+    [startMs, endMs]: [number, number],
+    extra: Partial<WantedArt> = {},
+  ) => ({
+    id,
+    box: CARD,
+    mode: 'cover' as const,
+    range: { startMs, endMs },
+    ...extra,
+  });
+
+  function storeOf(wanted: WantedArt[], decoder = createFakeImageDecoder()) {
+    const released: RgbaImage[] = [];
+    const store = createBrollArtStore(
+      { decoder, release: (image) => released.push(image) },
+      { wanted, media: files },
+    );
+    if (!store.ok) throw new Error(store.error.message);
+    return { store: store.value, decoder, released };
+  }
+
+  it('starts a decode PREFETCH_MS before the window, draws inside it, lets go at its end', async () => {
+    const { store, decoder, released } = storeOf([
+      want('a', [5000, 6000]),
+      want('b', [9000, 10_000]),
+    ]);
+    await store.prepare(0);
+    expect(decoder.decodes).toHaveLength(0);
+    await store.prepare(5000 - PREFETCH_MS);
+    expect(decoder.decodes.map((d) => d.path)).toEqual(['/p/a.jpg']);
+    expect(store.get('a')).toBeUndefined();
+    await store.prepare(5000);
+    const art = store.get('a');
+    expect(art).toBeDefined();
+    await store.prepare(5999);
+    expect(released).toEqual([]);
+    await store.prepare(6000);
+    expect(store.get('a')).toBeUndefined();
+    expect(released).toEqual([art?.picture.image]);
+    expect(decoder.decodes).toHaveLength(1);
+  });
+
+  it('two items on one file keep one decode until the later one ends', async () => {
+    const { store, decoder, released } = storeOf([
+      want('a', [1000, 2000]),
+      want('a2', [5000, 6000]),
+    ]);
+    for (const atMs of [1000, 2000, 4000, 5000]) await store.prepare(atMs);
+    expect(store.get('a')).toBeUndefined();
+    expect(store.get('a2')).toBeDefined();
+    expect(released).toEqual([]);
+    await store.prepare(6000);
+    expect(released).toHaveLength(1);
+    expect(decoder.decodes).toHaveLength(1);
+  });
+
+  it('a fit lets go of its backdrop and its picture', async () => {
+    const backdrop = { size: FULL, blurPx: 40, darken: 0.4 };
+    const { store, released } = storeOf([want('a', [0, 1000], { backdrop, mode: 'contain' })]);
+    await store.prepare(0);
+    const art = store.get('a');
+    expect(art?.backdrop).toBeDefined();
+    await store.prepare(1000);
+    expect(released).toEqual([art?.picture.image, art?.backdrop]);
+  });
+
+  it('a picture that fails to decode fails the frame that first shows it', async () => {
+    const decoder = createFakeImageDecoder();
+    const failing = {
+      ...decoder,
+      decode: (req: { path: string; maxSize: { width: number; height: number } }) =>
+        req.path === '/p/b.jpg'
+          ? Promise.resolve(err(engineError('BROLL_UNSUPPORTED', 'b is corrupt')))
+          : decoder.decode(req),
+    };
+    const { store } = storeOf([want('a', [0, 1000]), want('b', [2000, 3000])], failing);
+    expect((await store.prepare(0)).ok).toBe(true);
+    expect((await store.prepare(1999)).ok).toBe(true);
+    const failed = await store.prepare(2000);
+    expect(!failed.ok && failed.error.code).toBe('BROLL_UNSUPPORTED');
   });
 });

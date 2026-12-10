@@ -12,10 +12,15 @@ import type { LayerPass, PassContext } from './layer-pass.js';
 export interface BrollPassInput {
   readonly surface: Surface;
   readonly placed: readonly PlacedBroll[];
-  /** Decoded pictures by B-roll id. */
-  readonly art: ReadonlyMap<string, BrollArt>;
+  /** Decoded pictures by B-roll id: those on screen at the frame being drawn. */
+  readonly art: BrollArtLookup;
   /** 'behind' draws only cutouts, under the speaker; 'front' draws every other layout. */
   readonly layer: 'behind' | 'front';
+}
+
+/** The decoded art of the B-roll on screen now (BrollArtStore, or a plain Map in tests). */
+export interface BrollArtLookup {
+  get(id: string): BrollArt | undefined;
 }
 
 type Layer = BrollPassInput['layer'];
@@ -48,6 +53,20 @@ function brollHolds(placed: readonly PlacedBroll[]): Held[] {
     const range = { startMs: first.endMs, endMs: next.startMs + next.entryMs };
     return [{ placed: first, range, layer: behind ? 'behind' : 'front' }];
   });
+}
+
+/**
+ * Output ms each B-roll is drawn, by id: its window, plus its back-to-back hold. The art store
+ * keeps a picture exactly this long, so it is never let go under a hold.
+ */
+export function brollDrawRanges(placed: readonly PlacedBroll[]): Map<string, TimeRange> {
+  const holds = brollHolds(placed);
+  return new Map(
+    placed.map((p) => {
+      const held = holds.find((h) => h.placed === p)?.range.endMs ?? p.endMs;
+      return [p.item.id, { startMs: p.startMs, endMs: Math.max(p.endMs, held) }];
+    }),
+  );
 }
 
 const within = (range: TimeRange, atMs: number) => atMs >= range.startMs && atMs < range.endMs;
@@ -85,7 +104,7 @@ export class BrollPass implements LayerPass {
   private draw(placed: PlacedBroll, motion: BrollMotionValues): true {
     const { surface } = this.input;
     const art = this.input.art.get(placed.item.id);
-    // The art is loaded for every placed B-roll before the passes exist; a gap is a bug.
+    // The store decodes every B-roll before its draw range (brollDrawRanges); a gap is a bug.
     if (art === undefined) throw new Error(`no picture loaded for B-roll "${placed.item.id}"`);
     const frame = { width: surface.width, height: surface.height };
     const draws = brollDraws({ placed, art, motion, frame, fills: this.fills });

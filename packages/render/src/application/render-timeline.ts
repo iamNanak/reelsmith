@@ -1,6 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { Size } from '../domain/geometry.js';
-import type { FrameSink, FrameSource } from '../ports/frame.port.js';
+import type { FrameSink, FrameSource, RgbaFrame } from '../ports/frame.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import type { FramePasses } from './frame-passes.js';
 
@@ -92,6 +92,22 @@ async function finish(run: TimelineRun, written: number, last: Uint8Array | unde
   return repeated.ok ? ok(written + 1) : repeated;
 }
 
+/** Checks the frame's size, gets its B-roll ready (if any), draws it and reads it back. */
+async function drawOne(
+  run: TimelineRun,
+  frame: RgbaFrame,
+  index: number,
+): Promise<Result<Uint8Array, EngineError>> {
+  if (frame.width !== run.surface.width || frame.height !== run.surface.height) {
+    return err(sizeMismatch(frame, run.surface));
+  }
+  const ready = await run.passes.beforeDraw?.(index);
+  if (ready !== undefined && !ready.ok) return ready;
+  run.passes.draw(frame, index);
+  // A new buffer each frame (Surface.read): the sink may still hold the previous one.
+  return ok(run.surface.read());
+}
+
 /**
  * Pulls each source frame, draws it and hands it to the sink, waiting for the sink every
  * frame. Returns how many frames were written. It never closes or aborts the sink.
@@ -103,12 +119,9 @@ export async function renderTimeline(run: TimelineRun): Promise<Result<number, E
   for await (const frame of run.source.frames()) {
     if (written >= run.frameCount) break;
     if (run.signal?.aborted === true) return err(ABORTED);
-    if (frame.width !== run.surface.width || frame.height !== run.surface.height) {
-      return err(sizeMismatch(frame, run.surface));
-    }
-    run.passes.draw(frame, written);
-    // A new buffer each frame (Surface.read): the sink may still hold the previous one.
-    last = run.surface.read();
+    const drawn = await drawOne(run, frame, written);
+    if (!drawn.ok) return drawn;
+    last = drawn.value;
     const sent = await write(run.sink, last);
     if (!sent.ok) return sent;
     written += 1;

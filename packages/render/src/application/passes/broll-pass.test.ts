@@ -7,7 +7,7 @@ import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { ImageDraw, RgbaImage } from '../../ports/surface.port.js';
 import type { BrollArt } from '../broll-art.js';
 import type { PlacedBroll } from '../broll-place.js';
-import { BrollPass, brollContextAt } from './broll-pass.js';
+import { BrollPass, brollContextAt, brollDrawRanges } from './broll-pass.js';
 import type { PassContext } from './layer-pass.js';
 
 const SIZE = { width: 100, height: 200 };
@@ -279,5 +279,16 @@ describe('BrollPass back to back', () => {
       arts.get('b')?.picture.image,
       arts.get('b')?.picture.image,
     ]);
+  });
+
+  it('brollDrawRanges: the held first is kept until the next one has entered', () => {
+    expect(brollDrawRanges([a, b])).toEqual(
+      new Map([
+        ['full', { startMs: 1000, endMs: 2000 + b.entryMs }],
+        ['b', { startMs: 2000, endMs: 3000 }],
+      ]),
+    );
+    const exits = { ...a, exitMs: 200 };
+    expect(brollDrawRanges([exits, b]).get('full')).toEqual({ startMs: 1000, endMs: 2000 });
   });
 });

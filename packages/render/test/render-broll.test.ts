@@ -5,7 +5,14 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { BrollItem, Canvas, EditPlan, RenderReport } from '@reelsmith/schema';
+import {
+  engineError,
+  err,
+  type BrollItem,
+  type Canvas,
+  type EditPlan,
+  type RenderReport,
+} from '@reelsmith/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BrollMediaMap } from '../src/domain/broll-media.js';
 import { createFakeImageDecoder, type FakeImageDecoder } from './fakes/fake-image-decoder.js';
@@ -255,5 +262,37 @@ describe('render job: B-roll pictures', { timeout: 300_000 }, () => {
     expect(result.ok ? 'ok' : result.error.code).toBe('BROLL_MEDIA_MISSING');
     expect(sink.state).toEqual({ closed: false, aborted: true });
     expect(sink.hashes).toEqual([]);
+  });
+
+  it('a picture that fails to decode mid-render stops the render there: error code, sink aborted', async () => {
+    const BAD = '/pictures/bad.png';
+    const fake = createFakeImageDecoder({ [PATH]: { width: 1000, height: 1000 } });
+    const decoder = {
+      ...fake,
+      decode: (req: { path: string; maxSize: { width: number; height: number } }) =>
+        req.path === BAD
+          ? Promise.resolve(err(engineError('BROLL_UNSUPPORTED', 'bad.png is corrupt')))
+          : fake.decode(req),
+    };
+    const items: BrollItem[] = [
+      { id: 'shop', path: PATH, anchor: { startWord: 1, endWord: 3 }, layout: 'card' },
+      { id: 'bad', path: BAD, anchor: { startWord: 5, endWord: 7 }, layout: 'card' },
+    ];
+    const broll: BrollMediaMap = {
+      ...MEDIA,
+      bad: { kind: 'image', path: BAD, width: 1000, height: 1000 },
+    };
+    const sink = recordingSink();
+    const result = await job(fakeHarness({ imageDecoder: decoder }, stylesDir))({
+      plan: { ...fixturePlan, broll: items },
+      analysis: fixtureAnalysis,
+      source: syntheticSource({ frameCount: 90 }),
+      sink,
+      broll,
+    });
+    expect(result.ok ? 'ok' : result.error.code).toBe('BROLL_UNSUPPORTED');
+    expect(sink.state).toEqual({ closed: false, aborted: true });
+    // "bad" starts at 1850 ms (frame 55): the frames before it were written, none after.
+    expect(sink.hashes.length).toBe(56);
   });
 });

@@ -178,9 +178,13 @@ Taken while drafting the Part A plan (2026-12-10). Later tasks quote this list.
 - **Card placement.** The card is centred in the safe area above the captions, with a per-canvas
   design box. A 9:16 box is required in every style's `broll.json`.
 - **Low resolution** means the picture needs more than 2x enlargement to fill its box.
-- **Memory.** All pictures are decoded before the frame loop. The plan estimated about 330 MB for
-  40 pictures; the measured growth with 40 distinct 12 MP photos is about 1.2 GB (see Part A
-  results below), because each landscape picture in a 9:16 box is decoded at about 20 MB.
+- **Memory.** Each picture is decoded 1.5 s before its window (`BrollArtStore`, called before
+  every frame) and let go after its last draw, back-to-back hold included; two items on one file
+  and box share one decode until the later one ends. The first picture is decoded before frame 0,
+  so a broken first file still fails before anything is written; a later broken file stops the
+  render at its window (sink aborted). Decoding all 40 pictures up front grew RSS by about 1.2 GB
+  (final review I2). Crop-at-decode for cover layouts would save more but changes pixels, so it is
+  left for later.
 - **`BROLL_STYLE_DEFAULTS` is a warning.** `PlanIssue` has no info severity, and this change adds
   none.
 - **Two new codes:** `BROLL_MEDIA_MISSING` (a wiring bug: a plan item has no probed media) and
@@ -236,8 +240,10 @@ Branch `feat/broll-a` against `main` (`fdf601b`, code identical to `origin/main`
   8.2 to 10.6; branch without B-roll 7.7 to 10.5 (same `planId`, same frames); branch with 5
   pictures 11.2 to 11.6. All far under the 3 minute target.
 - **Memory**, 73 s clip: peak server RSS 640 to 660 MB without B-roll, 1.86 to 1.87 GB with 40
-  distinct 12 MP photos (render 39 to 48 s against 28 to 29 s). Open: the 330 MB estimate is wrong by about
-  3.5x; decode-on-demand or a cap on decoded pictures would fix it.
+  distinct 12 MP photos (render 39 to 48 s against 28 to 29 s) when every picture was decoded up
+  front. After the decode-on-demand fix (final review I2): 846 MB server peak (887 MB for the
+  whole run by `/usr/bin/time -l`), render 40.6 s against 40.5 s before, same frames
+  (framemd5); 700 MB without B-roll on the same machine and load.
 
 | Edge case                       | Where it is tested                                                                                              |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |

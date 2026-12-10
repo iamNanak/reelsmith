@@ -1,8 +1,15 @@
-import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import {
+  engineError,
+  err,
+  ok,
+  type EngineError,
+  type Result,
+  type TimeRange,
+} from '@reelsmith/schema';
 import { enlargement } from '../domain/broll-layout.js';
 import type { BrollMediaMap } from '../domain/broll-media.js';
 import type { Size } from '../domain/geometry.js';
-import type { DecodedPicture, ImageDecoder } from '../ports/image-decoder.port.js';
+import type { DecodedPicture } from '../ports/image-decoder.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
 
 export interface BrollArt {
@@ -16,9 +23,9 @@ export interface WantedArt {
   readonly mode: 'cover' | 'contain';
   /** Fit layouts: the blurred copy that fills the frame behind the picture. */
   readonly backdrop?: { readonly size: Size; readonly blurPx: number; readonly darken: number };
+  /** Output ms the picture is drawn: its window plus any back-to-back hold after it. */
+  readonly range: TimeRange;
 }
-
-type Loaded = Result<ReadonlyMap<string, BrollArt>, EngineError>;
 
 /** The most the decoder is asked for: twice the box's long side. */
 const CAP_FACTOR = 2;
@@ -47,76 +54,73 @@ export function decodeTarget(image: Size, box: Size, mode: 'cover' | 'contain'):
   return { width: Math.max(size.width, box.width), height: Math.max(size.height, box.height) };
 }
 
-function problem(code: string, message: string, hint: string): Loaded {
-  return err(engineError(code, message, hint));
-}
-
 const size = (s: Size): string => `${String(s.width)}x${String(s.height)}`;
 
-/** Memoises decoder calls by what they were asked, so equal asks run once. */
-function memo<T>(): (key: string, run: () => Promise<T>) => Promise<T> {
-  const seen = new Map<string, T>();
-  return async (key, run) => {
-    const hit = seen.get(key);
-    if (hit !== undefined) return hit;
-    const value = await run();
-    seen.set(key, value);
-    return value;
-  };
+/** One decoder call: the picture or backdrop for one decode key, shared by the items using it. */
+export interface ArtCall {
+  readonly key: string;
+  /** Output ms of the first draw of any item using it, and the end of the last. */
+  readonly fromMs: number;
+  readonly untilMs: number;
 }
 
-interface Memos {
-  readonly decoder: ImageDecoder;
-  readonly pictures: ReturnType<typeof memo<Result<DecodedPicture, EngineError>>>;
-  readonly backdrops: ReturnType<typeof memo<Result<RgbaImage, EngineError>>>;
+/** What one wanted picture decodes: the picture key, and the backdrop key for a fit. */
+export interface ArtPlan {
+  readonly want: WantedArt;
+  readonly path: string;
+  readonly target: Size;
+  readonly pictureKey: string;
+  readonly backdropKey?: string;
 }
 
-async function loadOne(
-  memos: Memos,
-  want: WantedArt,
-  media: BrollMediaMap[string] & object,
-): Promise<Result<BrollArt, EngineError>> {
-  const { decoder, pictures, backdrops } = memos;
-  const target = decodeTarget(media, want.box, want.mode);
-  const key = `${media.path}|${size(target)}`;
-  const picture = await pictures(key, () => decoder.decode({ path: media.path, maxSize: target }));
-  if (!picture.ok) return err(picture.error);
-  if (want.backdrop === undefined) return ok({ picture: picture.value });
-  const { size: to, blurPx, darken } = want.backdrop;
-  const bKey = `${key}|${size(to)}|${String(blurPx)}|${String(darken)}`;
-  const backdrop = await backdrops(bKey, () =>
-    decoder.blurredBackdrop({ image: picture.value.image, size: to, blurPx, darken }),
-  );
-  if (!backdrop.ok) return err(backdrop.error);
-  return ok({ picture: picture.value, backdrop: backdrop.value });
+function problem(code: string, message: string, hint: string): EngineError {
+  return engineError(code, message, hint);
 }
 
-/** Decodes each wanted picture once per file and box size, plus its backdrop when asked. */
-export async function loadBrollArt(
-  deps: { readonly decoder: ImageDecoder },
-  req: { readonly wanted: readonly WantedArt[]; readonly media: BrollMediaMap },
-): Promise<Loaded> {
-  const memos: Memos = { decoder: deps.decoder, pictures: memo(), backdrops: memo() };
-  const out = new Map<string, BrollArt>();
-  for (const want of req.wanted) {
-    const media = req.media[want.id];
-    if (media === undefined) {
-      return problem(
-        'BROLL_MEDIA_MISSING',
-        `B-roll "${want.id}" has no media facts.`,
-        'This is a wiring bug.',
-      );
+/**
+ * The decode plan of every wanted picture, checked before anything is decoded:
+ * BROLL_MEDIA_MISSING (a wiring bug) and BROLL_VIDEO_NOT_YET fail here, before frame 0.
+ */
+export function planBrollArt(
+  wanted: readonly WantedArt[],
+  media: BrollMediaMap,
+): Result<ArtPlan[], EngineError> {
+  const plans: ArtPlan[] = [];
+  for (const want of wanted) {
+    const found = media[want.id];
+    if (found === undefined) {
+      const why = `B-roll "${want.id}" has no media facts.`;
+      return err(problem('BROLL_MEDIA_MISSING', why, 'This is a wiring bug.'));
     }
-    if (media.kind === 'video') {
-      return problem(
-        'BROLL_VIDEO_NOT_YET',
-        `B-roll "${want.id}" is a video.`,
-        'Use a picture for now.',
-      );
+    if (found.kind === 'video') {
+      const why = `B-roll "${want.id}" is a video.`;
+      return err(problem('BROLL_VIDEO_NOT_YET', why, 'Use a picture for now.'));
     }
-    const art = await loadOne(memos, want, media);
-    if (!art.ok) return err(art.error);
-    out.set(want.id, art.value);
+    const target = decodeTarget(found, want.box, want.mode);
+    const pictureKey = `${found.path}|${size(target)}`;
+    const { backdrop } = want;
+    const backdropKey =
+      backdrop === undefined
+        ? undefined
+        : `${pictureKey}|${size(backdrop.size)}|${String(backdrop.blurPx)}|${String(backdrop.darken)}`;
+    const base = { want, path: found.path, target, pictureKey };
+    plans.push(backdropKey === undefined ? base : { ...base, backdropKey });
   }
-  return ok(out);
+  return ok(plans);
+}
+
+/** Each decode key once, with the span from its first item's start to its last item's end. */
+export function artCalls(plans: readonly ArtPlan[]): Map<string, ArtCall> {
+  const calls = new Map<string, ArtCall>();
+  const add = (key: string, range: TimeRange) => {
+    const had = calls.get(key);
+    const fromMs = Math.min(had?.fromMs ?? Infinity, range.startMs);
+    const untilMs = Math.max(had?.untilMs ?? -Infinity, range.endMs);
+    calls.set(key, { key, fromMs, untilMs });
+  };
+  for (const plan of plans) {
+    add(plan.pictureKey, plan.want.range);
+    if (plan.backdropKey !== undefined) add(plan.backdropKey, plan.want.range);
+  }
+  return calls;
 }
