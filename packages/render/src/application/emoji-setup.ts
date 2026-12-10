@@ -12,6 +12,8 @@ export interface ScheduledEmoji {
   readonly pop: EmojiPopSpec;
   readonly exitByMs?: number;
   readonly faceBox?: Rect;
+  /** The caption page on screen when it pops; absent: the whole caption band. */
+  readonly captionBox?: Rect;
 }
 
 export interface EmojiSetupInput {

@@ -1,5 +1,6 @@
 import type { CanvasSize, FrameRate, TimeRange } from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
+import { captionPaintFor } from '../domain/caption-paint.js';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
@@ -178,6 +179,17 @@ function settled(input: PassInput, captionBox: Rect | undefined) {
   };
 }
 
+/** Each pop sits by the caption page on screen when it pops, else by the whole caption band. */
+function besidePages(input: PassInput, scheduled: readonly ScheduledEmoji[]): ScheduledEmoji[] {
+  const { pages, layouts } = input.captions;
+  return scheduled.map((item) => {
+    const at = pages.findIndex((p) => p.startMs <= item.pop.atMs && item.pop.atMs < p.endMs);
+    const layout = layouts[at];
+    if (layout === undefined) return item;
+    return { ...item, captionBox: captionPaintFor(layout, undefined, input.look).box };
+  });
+}
+
 function emojiPass(input: PassInput, captionBox: Rect | undefined): EmojiPass | undefined {
   const { emojis } = input;
   if (emojis === undefined || emojis.scheduled.length === 0) return undefined;
@@ -187,7 +199,7 @@ function emojiPass(input: PassInput, captionBox: Rect | undefined): EmojiPass | 
     frames: emojis.frames,
     images: emojis.images,
     size: { width: input.surface.width, height: input.surface.height },
-    emojis: emojis.scheduled,
+    emojis: besidePages(input, emojis.scheduled),
     ...(captionBox === undefined ? {} : { captionBox }),
   });
 }

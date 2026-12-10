@@ -52,7 +52,8 @@ export class EmojiPass implements LayerPass {
   }
 
   private paint(emoji: ScheduledEmoji, atMs: number): RgbaRegion | undefined {
-    const { captionBox, size } = this.input;
+    const { size } = this.input;
+    const captionBox = emoji.captionBox ?? this.input.captionBox;
     const list = this.input.frames({
       pop: emoji.pop,
       atMs,

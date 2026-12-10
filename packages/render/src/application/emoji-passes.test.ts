@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { syntheticSource } from '../../test/fakes/fake-frames.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
-import { captionLookFor } from '../domain/caption-paint.js';
+import { captionLookFor, captionPaintFor } from '../domain/caption-paint.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import type { EmojiFrameRequest } from '../ports/emoji-frames.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
@@ -61,6 +61,36 @@ describe('createPasses with emoji pops', () => {
     draw.draw(frame, 10);
     expect(surface.calls.slice(1)).toEqual(['frame', 'layer']);
     expect(asked).toEqual([1000]);
+  });
+
+  it('places each pop by the caption page on screen when it pops', async () => {
+    const asked: EmojiFrameRequest[] = [];
+    const unit = {
+      words: [3],
+      text: 'Hi',
+      emphasis: false,
+      startMs: 900,
+      endMs: 1100,
+      highlightEndMs: 1100,
+    };
+    const metrics = { ascent: 88, capHeight: 62, descent: 18 };
+    const one = { fontPx: 88, metrics, issues: [], lines: [{ width: 90, pieces: [] }] };
+    const two = { ...one, lines: [...one.lines, { width: 300, pieces: [] }] };
+    const captions = {
+      pages: [
+        { lines: [[unit]], startMs: 0, endMs: 900 },
+        { lines: [[unit]], startMs: 900, endMs: 2000 },
+      ],
+      layouts: [two, one],
+    };
+    const look = captionLookFor(frameLayout(canvasSize('9:16'), canvasSize('9:16')));
+    const { draw } = passes({
+      look,
+      captions,
+      emojis: emojis((req) => (asked.push(req), drawn())),
+    });
+    draw.draw(await firstFrame(), 10);
+    expect(asked[0]?.captionBox).toEqual(captionPaintFor(one, undefined, look).box);
   });
 
   it('reports pops viz found no room for', async () => {

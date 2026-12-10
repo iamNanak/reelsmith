@@ -10,7 +10,7 @@ export const EMOJI_POP_MS = 1400;
 export const EMOJI_IN_MS = 220;
 export const EMOJI_OUT_MS = 260;
 /** Emoji side as a share of the frame's shorter side. */
-const SIZE_SHARE = 0.13;
+const SIZE_SHARE = 0.15;
 /** How far past full size the pop-in overshoots (d3's back easing). */
 const OVERSHOOT = 2.2;
 const START_SCALE = 0.3;
@@ -20,7 +20,7 @@ export interface EmojiFrameRequest {
   readonly pop: EmojiPop;
   readonly atMs: number;
   readonly size: CanvasSize;
-  /** Where captions sit; the emoji goes just above them. Absent: the lower third. */
+  /** Where the captions on screen sit; the emoji goes just above them. Absent: the lower third. */
   readonly captionBox?: Box;
   /** The speaker's head while it shows: never covered. */
   readonly faceBox?: Box;
@@ -66,13 +66,16 @@ function spots(req: EmojiFrameRequest, side: number): Box[] {
   return xs.map((x) => ({ x, y: above, width: side, height: side })).filter((box) => box.y >= 0);
 }
 
+/** Room kept between the emoji and the head box (which already has hair and chin room). */
+const FACE_MARGIN_SHARE = 0.015;
+
 /** Where the pop sits: the first spot clear of the face, or undefined when none is. */
 export function emojiSpot(req: EmojiFrameRequest): Box | undefined {
-  const side = Math.round(Math.min(req.size.width, req.size.height) * SIZE_SHARE);
-  const face = req.faceBox === undefined ? undefined : growBox(req.faceBox, captionGapPx(req.size));
-  // Room for the overshoot, so even the biggest frame of the pop stays off the face.
-  const reach = (box: Box) => growBox(box, Math.round(side * 0.15));
-  return spots(req, side).find((box) => face === undefined || !boxesOverlap(reach(box), face));
+  const short = Math.min(req.size.width, req.size.height);
+  const side = Math.round(short * SIZE_SHARE);
+  const margin = Math.round(short * FACE_MARGIN_SHARE);
+  const face = req.faceBox === undefined ? undefined : growBox(req.faceBox, margin);
+  return spots(req, side).find((box) => face === undefined || !boxesOverlap(box, face));
 }
 
 /**
