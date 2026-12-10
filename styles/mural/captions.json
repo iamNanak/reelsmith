@@ -4,7 +4,10 @@
   "lineHeight": 1.15,
   "color": "#FFFFFF",
   "highlightColor": "#FFE14D",
-  "stroke": { "color": "#111111", "widthPx": 5 },
+  "stroke": {
+    "color": "#111111",
+    "widthPx": 5
+  },
   "bottomY": 1480,
   "uppercase": true,
   "translation": {
@@ -24,7 +27,10 @@
     "karaoke-box": {
       "label": "Karaoke box",
       "description": "One line on a yellow plate; words turn dark as they are said, the spoken word red",
-      "lines": { "max": 1, "chars": 18 },
+      "lines": {
+        "max": 1,
+        "chars": 18
+      },
       "color": "#111111",
       "highlightColor": "#B3122E",
       "treatment": {
@@ -35,7 +41,10 @@
         "padX": 24,
         "padY": 6
       },
-      "highlight": { "kind": "karaoke", "upcomingColor": "#6B5A10" },
+      "highlight": {
+        "kind": "karaoke",
+        "upcomingColor": "#6B5A10"
+      },
       "translation": {
         "sizePx": 62,
         "lineHeight": 1.2,
@@ -50,21 +59,230 @@
       "description": "One big word at a time with a heavy shadow; the spoken word pops",
       "lines": "word",
       "sizePx": 120,
-      "treatment": { "kind": "strong" },
-      "highlight": { "kind": "pop", "scale": 1.15, "ms": 180 }
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "pop",
+        "scale": 1.15,
+        "ms": 180
+      }
     },
     "reveal": {
       "label": "Reveal",
       "description": "Two outlined lines; words appear as they are said",
-      "treatment": { "kind": "outline" },
-      "highlight": { "kind": "reveal" }
+      "treatment": {
+        "kind": "outline"
+      },
+      "highlight": {
+        "kind": "reveal"
+      }
     },
     "keyword": {
       "label": "Keyword",
       "description": "One line, no word tracking; the plan's emphasis words sit on a yellow pill",
-      "lines": { "max": 1, "chars": 22 },
+      "lines": {
+        "max": 1,
+        "chars": 22
+      },
       "highlightColor": "#111111",
-      "highlight": { "kind": "keyword", "style": "pill", "color": "#FFE14D" }
+      "highlight": {
+        "kind": "keyword",
+        "style": "pill",
+        "color": "#FFE14D"
+      }
+    },
+    "word-cut": {
+      "label": "Word cut",
+      "description": "One big word at a time, each landing with a hard cut and settling; fast, punchy talk",
+      "lines": "word",
+      "sizePx": 128,
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "pop",
+        "scale": 1.2,
+        "ms": 160,
+        "curve": "slam"
+      }
+    },
+    "marker-sweep": {
+      "label": "Marker sweep",
+      "description": "Two lines; a yellow highlighter bar sweeps behind each word as it is said; tutorials and lists",
+      "highlightColor": "#111111",
+      "emphasisColor": "#FFE14D",
+      "highlight": {
+        "kind": "marker",
+        "color": "#FFE14D",
+        "ms": 220
+      }
+    },
+    "karaoke-fill": {
+      "label": "Karaoke fill",
+      "description": "Two lines in Montserrat; cyan fills across each word while it is said; music, rhythm and energetic talk",
+      "font": "fonts/Montserrat-Black.ttf",
+      "sizePx": 84,
+      "lineHeight": 1.2,
+      "lines": {
+        "max": 2,
+        "chars": 16
+      },
+      "highlightColor": "#3DF2FF",
+      "emphasisColor": "#FFE14D",
+      "highlight": {
+        "kind": "fill"
+      }
+    },
+    "soft-build": {
+      "label": "Soft build",
+      "description": "Sentence case in Poppins; words fade and rise in one by one as they are said; calm explainers",
+      "font": "fonts/Poppins-Bold.ttf",
+      "sizePx": 80,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 24
+      },
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 3
+      },
+      "highlightColor": "#FFFFFF",
+      "emphasisColor": "#FFE14D",
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "build",
+        "ms": 320,
+        "risePx": 22
+      }
+    },
+    "handwritten": {
+      "label": "Handwritten",
+      "description": "Caveat handwriting, sentence case, each word at its own slight tilt; personal and story-time talk",
+      "font": "fonts/Caveat-Bold.ttf",
+      "sizePx": 108,
+      "lineHeight": 1.1,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 22
+      },
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 3
+      },
+      "treatment": {
+        "kind": "strong"
+      },
+      "wobble": {
+        "deg": 2,
+        "px": 4
+      }
+    },
+    "minimal": {
+      "label": "Minimal",
+      "description": "Small sentence-case Inter, no outline; the spoken word brightest, the rest dimmed; interviews and calm talk",
+      "font": "fonts/Inter-SemiBold.ttf",
+      "sizePx": 78,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 26
+      },
+      "color": "#FFFFFFB3",
+      "highlightColor": "#FFFFFF",
+      "emphasisColor": "#FFFFFF",
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 0
+      }
+    },
+    "bold-stack": {
+      "label": "Bold stack",
+      "description": "Two huge stacked lines of a word or two each in Montserrat Black; emphasis words jump bigger. Needs captions.emphasis",
+      "font": "fonts/Montserrat-Black.ttf",
+      "sizePx": 128,
+      "lineHeight": 1.05,
+      "lines": {
+        "max": 2,
+        "chars": 9
+      },
+      "treatment": {
+        "kind": "strong"
+      },
+      "emphasisScale": 1.25
+    },
+    "neon": {
+      "label": "Neon",
+      "description": "Pink-glowing sentence case in Poppins, the spoken word in cyan; night, music and lifestyle on dark footage",
+      "font": "fonts/Poppins-Bold.ttf",
+      "sizePx": 86,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 22
+      },
+      "color": "#FFF0F8",
+      "highlightColor": "#8CF6FF",
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 0
+      },
+      "treatment": {
+        "kind": "glow",
+        "color": "#FF2E97",
+        "blurPx": 22
+      }
+    },
+    "word-boxes": {
+      "label": "Word boxes",
+      "description": "Each word on its own dark box, the spoken word's box turns yellow; busy or bright footage",
+      "font": "fonts/Montserrat-Black.ttf",
+      "sizePx": 80,
+      "lineHeight": 1.35,
+      "lines": {
+        "max": 2,
+        "chars": 18
+      },
+      "highlightColor": "#111111",
+      "emphasisColor": "#FFE14D",
+      "treatment": {
+        "kind": "box",
+        "shape": "word",
+        "color": "#111111",
+        "radiusPx": 12,
+        "padX": 7,
+        "padY": 8
+      },
+      "highlight": {
+        "kind": "box",
+        "color": "#FFE14D"
+      },
+      "translation": {
+        "sizePx": 62,
+        "lineHeight": 1.2,
+        "gapPx": 18,
+        "maxLines": 2,
+        "color": "#FFFFFF",
+        "uppercase": false
+      }
+    },
+    "gradient": {
+      "label": "Gradient",
+      "description": "Classic two lines with a heavy shadow; emphasis words filled pink to orange. Needs captions.emphasis",
+      "treatment": {
+        "kind": "strong"
+      },
+      "emphasisGradient": {
+        "from": "#FF4FB3",
+        "to": "#FFB13B"
+      }
     }
   }
 }

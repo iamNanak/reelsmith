@@ -20,15 +20,20 @@ const PAINT: CaptionPaint = {
   plates: [],
 };
 
+const at = (data: Uint8Array, i: number) => data[i] ?? 0;
+
 function pixels(region: RgbaRegion | undefined) {
   const data = region?.data ?? new Uint8Array();
-  let alpha = 0;
-  let blue = 0;
+  const width = region?.box.width ?? 1;
+  const sums = { alpha: 0, blue: 0, green: { left: 0, right: 0 } };
   for (let i = 0; i < data.length; i += 4) {
-    alpha += data[i + 3] ?? 0;
-    blue += data[i + 2] ?? 0;
+    sums.alpha += at(data, i + 3);
+    sums.blue += at(data, i + 2);
+    const column = (i / 4) % width;
+    if (column < 200) sums.green.left += at(data, i + 1);
+    if (column > 400) sums.green.right += at(data, i + 1);
   }
-  return { alpha, blue };
+  return sums;
 }
 
 describe('canvaskit caption run looks', { timeout: 30_000 }, () => {
@@ -46,6 +51,8 @@ describe('canvaskit caption run looks', { timeout: 30_000 }, () => {
     const graded = pixels(text.paintCaption({ ...PAINT, runs: [{ ...RUN, gradient }] }));
     expect(Math.abs(graded.alpha / plain.alpha - 1)).toBeLessThan(0.05);
     expect(graded.blue).toBeLessThan(plain.blue / 10);
+    // Red at the word's left end, yellow at its right: green rises across it.
+    expect(graded.green.left * 3).toBeLessThan(graded.green.right);
   });
 
   it('a wipe recolours only the share it has reached', async () => {

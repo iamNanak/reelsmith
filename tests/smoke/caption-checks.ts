@@ -53,13 +53,23 @@ export function contrastRatio(text: string, back: string): number {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 }
 
+/**
+ * The highlight colour as it reaches a plate: never when the spoken word has its own pill (box,
+ * marker) and emphasis words have their own colour; else as the spoken or emphasis colour.
+ */
+function plateHighlight(design: Design): string | undefined {
+  const { highlight } = design;
+  const pilled = highlight.kind === 'box' || highlight.kind === 'marker';
+  return pilled && design.emphasisColor !== undefined ? undefined : design.highlightColor;
+}
+
 /** Every text colour a box treatment draws on its plate. */
 function platePairs(design: Design): Pair[] {
   const { treatment, highlight } = design;
   if (treatment.kind !== 'box') return [];
   const texts: [string, string | undefined][] = [
     ['color', design.textColor],
-    ['highlightColor', design.highlightColor],
+    ['highlightColor', plateHighlight(design)],
     ['emphasisColor', design.emphasisColor],
     ['translation.color', design.translation?.color],
     ['highlight.upcomingColor', highlight.kind === 'karaoke' ? highlight.upcomingColor : undefined],

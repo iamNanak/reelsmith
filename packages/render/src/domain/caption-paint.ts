@@ -20,7 +20,7 @@ import { markPad, platesFor, type LineBox, type Plate } from './caption-plates.j
 import type { CaptionLayout } from './caption-layout.js';
 import { paintBox } from './caption-paint-box.js';
 import { lookPeak, popMargin, popStrokePx, type PopLimits } from './caption-pop.js';
-import { decorateRuns } from './caption-run-looks.js';
+import { decorateRuns, inkMargin } from './caption-run-looks.js';
 import { drawOrder, lineBoxes, placeRuns, type TextRun } from './caption-runs.js';
 import {
   translationLookFor,
@@ -209,13 +209,13 @@ function shadowOf(treatment: Treatment): CaptionShadow {
 
 /**
  * Where caption lines are laid out, across: the safe box, narrowed by a plate's or pill's side
- * padding so plates and pills stay inside it, and for pop by the popped word's growth. Layout's
- * `maxWidth` and the paint's run origin both use it.
+ * padding so plates and pills stay inside it, for pop by the popped word's growth, and by a
+ * wobble's or glow's ink past the words. Layout's `maxWidth` and the paint's run origin use it.
  */
 export function captionTextArea(look: CaptionLook): { x: number; width: number } {
   const inset = markPad(look)?.padX ?? 0;
   const width = look.safeBox.width - 2 * inset;
-  const margin = popMargin(lookPeak(look), width);
+  const margin = popMargin(lookPeak(look), width) + inkMargin(look);
   return { x: look.safeBox.x + inset + margin, width: width - 2 * margin };
 }
 

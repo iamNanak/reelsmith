@@ -27,6 +27,35 @@ export interface RunLooksContext {
   readonly wipe: number | undefined;
 }
 
+/** Script glyphs reach this share of the size past their advance width. */
+const OVERHANG = 0.03;
+
+interface InkLook {
+  readonly fontPx: number;
+  readonly lineHeight: number;
+  readonly treatment: Treatment;
+  readonly wobble?: Wobble;
+  readonly stroke?: { readonly widthPx: number };
+}
+
+function tiltReach(look: InkLook, wobble: Wobble): number {
+  const { fontPx } = look;
+  const reach = ((fontPx * look.lineHeight) / 2) * Math.sin((wobble.deg * Math.PI) / 180);
+  return Math.ceil(reach + fontPx * OVERHANG) + (look.stroke?.widthPx ?? 0);
+}
+
+/**
+ * How far in from each side a look lays its lines out for ink past the words' advance widths:
+ * a tilted line-end word's reach, outline and script overhang, and a glow's bright core (a
+ * third of its blur). 0 for every other look.
+ */
+export function inkMargin(look: InkLook): number {
+  const tilt = look.wobble === undefined ? 0 : tiltReach(look, look.wobble);
+  const { treatment } = look;
+  const glow = treatment.kind === 'glow' ? Math.ceil(treatment.blurPx / 3) : 0;
+  return tilt + glow;
+}
+
 /** The wobble's fixed pattern, as shares of its `deg` and `px`, by a word's place on its page. */
 const TILTS = [-1, 0.6, -0.35, 0.85, -0.7, 0.45];
 const NUDGES = [0.4, -0.7, 0.9, -0.3, 0.1, -0.8];

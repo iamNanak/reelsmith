@@ -20,13 +20,20 @@ export interface RunStyle {
   readonly shadow: CaptionShadow;
   /** Fill with this left-to-right gradient instead of `color` (fills only). */
   readonly gradient?: TextRun['gradient'];
+  /** Where the paragraph is drawn across: a gradient runs from here (shaders use frame space). */
+  readonly x?: number;
 }
 
 function addGradient(stage: CkStage, builder: ReturnType<typeof makeBuilder>, run: RunStyle) {
   const { ck } = stage;
   const { from, to, width } = run.gradient ?? { from: run.color, to: run.color, width: 1 };
   const colors = [hexColor(stage, from), hexColor(stage, to)];
-  const shader = ck.Shader.MakeLinearGradient([0, 0], [width, 0], colors, null, ck.TileMode.Clamp);
+  const left = run.x ?? 0;
+  const [start, end] = [
+    [left, 0],
+    [left + width, 0],
+  ];
+  const shader = ck.Shader.MakeLinearGradient(start, end, colors, null, ck.TileMode.Clamp);
   const fg = new ck.Paint();
   fg.setAntiAlias(true);
   fg.setShader(shader);
