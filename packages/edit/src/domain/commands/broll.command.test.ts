@@ -60,4 +60,17 @@ describe('broll commands', () => {
     );
     expect(cleared.broll?.[0] && 'position' in cleared.broll[0]).toBe(false);
   });
+
+  it('updateBroll sets trimStartMs and keeps it when other fields change', () => {
+    const trimmed = applied(
+      brollPlan(),
+      updateBroll(brollPlan(), { id: 'pic-1', changes: { trimStartMs: 1500 } }),
+    );
+    expect(trimmed.broll?.[0]?.trimStartMs).toBe(1500);
+    const moved = applied(
+      trimmed,
+      updateBroll(trimmed, { id: 'pic-1', changes: { layout: 'fit' } }),
+    );
+    expect(moved.broll?.[0]).toMatchObject({ layout: 'fit', trimStartMs: 1500 });
+  });
 });

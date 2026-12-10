@@ -27,6 +27,7 @@ import { builtInBrollTransitions, createRenderer, type Renderer } from '@reelsmi
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { visualFrame } from '@reelsmith/viz';
 import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
+import { createEncodeBrollClips } from './adapters/real/encode-broll-clips.adapter.js';
 import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
@@ -111,10 +112,7 @@ export async function createRealEngine(
   }
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
-  // viz's frame function is pure; render paints the display lists it returns (0007).
-  // Font families downloaded with install_assets are read from the asset store's folder.
-  const installedFontsDir = assetDirsFor(options.env, options.homeDir).fonts;
-  const renderer = createRenderer({ stylesDir, visualFrames: visualFrame, installedFontsDir });
+  const renderer = createRealRenderer(options, encode.value, stylesDir);
   // CC0 music is installed on demand (install_assets) into the asset store's music folder.
   const music = createFolderMusicLibrary({
     musicDir: assetDirsFor(options.env, options.homeDir).music,
@@ -135,6 +133,20 @@ export async function createRealEngine(
     brollProbe,
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
+  });
+}
+
+/**
+ * viz's frame function is pure; render paints the display lists it returns (0007). Font
+ * families downloaded with install_assets are read from the asset store's folder; B-roll
+ * video clips are read by encode.
+ */
+function createRealRenderer(options: RealEngineOptions, encode: Encode, stylesDir: string) {
+  return createRenderer({
+    stylesDir,
+    visualFrames: visualFrame,
+    installedFontsDir: assetDirsFor(options.env, options.homeDir).fonts,
+    brollClips: createEncodeBrollClips(encode),
   });
 }
 

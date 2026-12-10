@@ -17,7 +17,7 @@ const WORKFLOW = [
 ];
 
 const BROLL_PROMPT_LINE =
-  'If I give you my own photos, add them as broll in the plan (plan_edit lists the fields; list_assets names the transitions); video clips are not supported yet.';
+  'If I give you my own photos or video clips, add them as broll in the plan (plan_edit lists the fields; list_assets names the transitions); clip sound is muted.';
 
 /** The named style, else the first one with a guide, else the first one installed. */
 function chooseStyle(styles: readonly StyleInfo[], styleId?: string): StyleInfo | undefined {
