@@ -21,8 +21,10 @@ import { SAMPLE_RATE } from '../domain/rational.js';
 import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { buildSourceReelCommand, progressPercent } from '../domain/source-reel-command.js';
+import type { OutputWarning } from '../domain/output-qa.js';
 import type { SourceWarning } from '../domain/source-warnings.js';
 import type { VerifiedOutput } from '../domain/verify-output.js';
+import { checkOutput } from './check-output.js';
 import { measureLoudness } from './measure-loudness.js';
 import {
   checkSpace,
@@ -64,12 +66,13 @@ export interface SourceReelRequest {
   readonly onProgress?: ProgressFn;
   /**
    * Called before encoding for each sound effect left out (SFX_UNKNOWN, SFX_MISSING, SFX_CUT)
-   * and for a face reframe that fell back to the centre crop (REFRAME_NO_FACE_TRACK).
+   * and for a face reframe that fell back to the centre crop (REFRAME_NO_FACE_TRACK); after the
+   * rename, for each output QA finding (OUTPUT_*, CUT_IN_SOUND).
    */
   readonly onWarning?: (warning: SourceReelWarning) => void;
 }
 
-export type SourceReelWarning = AudioWarning | SourceWarning;
+export type SourceReelWarning = AudioWarning | SourceWarning | OutputWarning;
 
 export interface SourceReelResult extends VerifiedOutput {
   readonly outputPath: string;
@@ -170,6 +173,23 @@ async function encodeToPart(
   return run.ok ? ok(command.warnings) : run;
 }
 
+async function reportQa(deps: SourceReelDeps, req: SourceReelRequest, prepared: Prepared) {
+  const { onWarning } = req;
+  if (onWarning === undefined) return;
+  const { audio, size } = prepared;
+  const warnings = await checkOutput(deps, {
+    reelPath: req.outPath,
+    size,
+    rate: req.frameRate,
+    plan: audio.plan,
+    sourcePath: audio.sourcePath,
+    sourceHasAudio: audio.sourceHasAudio,
+    hasMusic: audio.music !== undefined,
+    ...(req.signal === undefined ? {} : { signal: req.signal }),
+  });
+  for (const warning of warnings) onWarning(warning);
+}
+
 /**
  * Source mode: turns a clip plus the plan's cuts straight into a finished reel (no render
  * pass): two-pass loudness, VideoToolbox encode to `<outPath>.part`, ffprobe verification,
@@ -199,6 +219,7 @@ export async function encodeSourceReel(
     return encoded.ok ? (verified as Result<never, EngineError>) : encoded;
   }
   await deps.fs.rename(partPath, req.outPath);
+  await reportQa(deps, req, prepared.value);
   req.onProgress?.({ stage: 'done', percent: 100 });
   return ok({
     ...verified.value,

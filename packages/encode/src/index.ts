@@ -75,3 +75,4 @@ export {
 export type { BrollProbeRequest } from './application/probe-broll.js';
 export type { BrollMediaFacts } from './domain/broll-media.js';
 export type { FileHead } from './ports/file-head.port.js';
+export type { OutputWarning, OutputWarningCode } from './domain/output-qa.js';

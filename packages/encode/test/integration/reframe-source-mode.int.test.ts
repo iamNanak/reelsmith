@@ -83,7 +83,10 @@ describe.skipIf(!ffmpegPresent)('reframe in source mode (real ffmpeg)', () => {
         timeline,
         outPath,
         ...req,
-        onWarning: (w) => codes.push(w.code),
+        // The synthetic clip is a square on flat black: output QA rightly sees bars.
+        onWarning: (w) => {
+          if (w.code !== 'OUTPUT_LETTERBOX') codes.push(w.code);
+        },
       },
     );
     if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);

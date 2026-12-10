@@ -7,7 +7,6 @@ import { encodeSourceReel } from '../../src/application/encode-source-reel.js';
 import { openReelEncoder } from '../../src/application/open-reel-encoder.js';
 import { openSourceFrames } from '../../src/application/open-source-frames.js';
 import type { SourceReelWarning } from '../../src/application/encode-source-reel.js';
-import type { AudioWarning } from '../../src/application/reel-assets.js';
 import { filter, FilterGraphBuilder } from '../../src/domain/filter-graph.js';
 import {
   ffmpegBytes,
@@ -110,7 +109,8 @@ describe.skipIf(!ffmpegPresent)('sound effects in the mix (real ffmpeg + VideoTo
       onWarning: (warning) => warnings.push(warning),
     });
     if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
-    expect(warnings.map((w) => w.code)).toEqual(['SFX_UNKNOWN', 'SFX_CUT']);
+    // Output QA findings on the synthetic tone clip come after the reel is written.
+    expect(warnings.map((w) => w.code).slice(0, 2)).toEqual(['SFX_UNKNOWN', 'SFX_CUT']);
     expect(warnings[0]?.message).toContain('Did you mean "whoosh"?');
     const loudness = measureEbur128(outPath);
     console.info(
@@ -156,7 +156,7 @@ describe.skipIf(!ffmpegPresent)('sound effects in the mix (real ffmpeg + VideoTo
       hasAudio: true,
       rate,
     });
-    const warnings: AudioWarning[] = [];
+    const warnings: { readonly code: string }[] = [];
     const outPath = join(temp.dir, 'frames-missing-sfx.mp4');
     const sink = await openReelEncoder(deps, {
       analysis,
