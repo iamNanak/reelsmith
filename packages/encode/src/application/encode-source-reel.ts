@@ -23,6 +23,8 @@ import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { buildSourceReelCommand, progressPercent } from '../domain/source-reel-command.js';
 import type { SourceWarning } from '../domain/source-warnings.js';
 import type { VerifiedOutput } from '../domain/verify-output.js';
+import type { SfxLevels } from '../domain/sfx-levels.js';
+import { levelSounds } from './level-sounds.js';
 import { measureLoudness } from './measure-loudness.js';
 import {
   checkSpace,
@@ -52,6 +54,8 @@ export interface SourceReelRequest {
   readonly grade?: Grade;
   /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
   readonly sfx?: readonly Sfx[];
+  /** Sound effects' steps under the voice by role (default ui −14, whoosh −12, impact −8 dB). */
+  readonly sfxLevels?: Partial<SfxLevels>;
   /**
    * analyze's face-track.json: with `reframe` absent or `face`, the crop follows the main face
    * exactly as in frame mode (same path, same FFmpeg expression). Without a usable track the
@@ -182,12 +186,14 @@ export async function encodeSourceReel(
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
   req.onProgress?.({ stage: 'loudness', percent: 0 });
-  const loudness = await measureLoudness(deps, prepared.value.audio, req.signal);
+  const audio = await levelSounds(deps, { ...req, audio: prepared.value.audio });
+  const loudness = await measureLoudness(deps, audio, req.signal);
   if (!loudness.ok) return loudness;
   const partPath = `${req.outPath}.part`;
   const frameCount = prepared.value.audio.plan.frameCount;
   const encoded = await encodeToPart(deps, req, {
     ...prepared.value,
+    audio,
     loudness: loudness.value,
     partPath,
   });

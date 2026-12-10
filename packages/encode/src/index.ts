@@ -58,6 +58,8 @@ export {
 export type { MusicLibrary, MusicTrackStatus } from './ports/music-library.port.js';
 export type { MusicMood, MusicTrack } from './domain/music-catalog.js';
 export {
+  CLEAR_BEAT_STRENGTH,
+  hasClearBeat,
   musicBeatTimes,
   planMusicBeats,
   snapToBeat,
@@ -82,3 +84,11 @@ export {
   type MusicFinisherOptions,
   type MusicTools,
 } from './adapters/music-finisher.adapter.js';
+export {
+  DEFAULT_SFX_LEVELS,
+  roleOf,
+  voiceMatchedGainDb,
+  type SfxLevels,
+  type SfxRole,
+} from './domain/sfx-levels.js';
+export { measureVoicePeak } from './application/level-sounds.js';

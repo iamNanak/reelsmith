@@ -74,7 +74,7 @@ LUT grades and sound effects from encode's bundled assets), plus @reelsmith/clon
 | A whisper model and a Silero VAD model                                     | `analyze` answers `MODEL_MISSING` with the download command              |
 | The Vision helper (`native/vision/scripts/build-release.sh`), macOS        | The ONNX person masker is used instead                                   |
 | ONNX models (`pnpm --filter @reelsmith/analyze models:fetch`, about 1 MB)  | `analyze` warns with that command; no face track (or no person mask)     |
-| encode's assets (`pnpm --filter @reelsmith/encode assets:generate`)        | `render` answers `LUT_MISSING` / `SFX_MISSING` with that command         |
+| encode's assets (`assets:generate`, `sfx:import` in `@reelsmith/encode`)   | `render` answers `LUT_MISSING` / `SFX_MISSING` with that command         |
 | A style folder (see `REELSMITH_STYLES_DIR`)                                | `plan_edit` lists no styles and reports `STYLE_NOT_FOUND`                |
 
 Billboard v0 is not designed yet, so for now point `REELSMITH_STYLES_DIR` at render's test style

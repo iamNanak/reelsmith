@@ -1,8 +1,9 @@
 // Measures where each installed catalogue track's beats fall, for developers: decodes the
 // processed file (<assets>/music/<id>.flac) to mono PCM with ffmpeg, refines the tempo near the
 // catalogue's bpm and finds the first beat with @reelsmith/clone's measureBeatGrid (onset
-// envelope plus a comb; no model, no Python), then writes `firstBeatMs` (and the confirmed
-// bpm) into packages/encode/assets/music/index.json. Install the tracks first (music:fetch).
+// envelope plus a comb; no model, no Python), then writes `firstBeatMs`, `beatStrength` (and
+// the confirmed bpm) into packages/encode/assets/music/index.json. Install the tracks first
+// (music:fetch).
 //
 //   pnpm --filter @reelsmith/encode music:beats [<id>…]     every installed track, or these
 //
@@ -22,7 +23,7 @@ const HOP = 128;
 const SAME_BPM = 0.05;
 /** How far from the catalogue's bpm to look (±6 %: one track was 3 % off). */
 const SEARCH = 0.06;
-/** Below this the track has no clear grid: keep its bpm and place beats on it as best we can. */
+/** Below this the track has no clear grid: keep its bpm (src/domain/music-beats.ts has it too). */
 const CLEAR_GRID = 1.3;
 
 type Track = Record<string, unknown> & { id: string; bpm: number };
@@ -38,14 +39,17 @@ function decode(path: string): Float32Array {
   return new Float32Array(new Uint8Array(bytes).buffer, 0, Math.floor(bytes.length / 4));
 }
 
-/** The track with `firstBeatMs` right after `tempoConfidence`, so the index stays in order. */
+/** The track with `firstBeatMs` and `beatStrength` after `tempoConfidence`, in index order. */
 function withGrid(track: Track, grid: BeatGrid): Track {
   const bpm = Math.abs(grid.bpm - track.bpm) < SAME_BPM ? track.bpm : grid.bpm;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(track)) {
-    if (key === 'firstBeatMs') continue;
+    if (key === 'firstBeatMs' || key === 'beatStrength') continue;
     out[key] = key === 'bpm' ? bpm : value;
-    if (key === 'tempoConfidence') out['firstBeatMs'] = grid.firstBeatMs;
+    if (key === 'tempoConfidence') {
+      out['firstBeatMs'] = grid.firstBeatMs;
+      out['beatStrength'] = grid.strength;
+    }
   }
   return out as Track;
 }

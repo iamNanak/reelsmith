@@ -17,6 +17,8 @@ import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { linkedAbort } from './frame-stream.js';
+import type { SfxLevels } from '../domain/sfx-levels.js';
+import { levelSounds } from './level-sounds.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
 import { checkSpace, nothingKept, type EncoderDeps, type ProgressFn } from './output-checks.js';
@@ -37,6 +39,8 @@ export interface ReelEncoderRequest {
   readonly canvas?: Canvas;
   /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
   readonly sfx?: readonly Sfx[];
+  /** Sound effects' steps under the voice by role (default ui −14, whoosh −12, impact −8 dB). */
+  readonly sfxLevels?: Partial<SfxLevels>;
   readonly onProgress?: ProgressFn;
   /** Called before the sink is returned for each sound effect left out. */
   readonly onWarning?: (warning: AudioWarning) => void;
@@ -113,8 +117,9 @@ export async function openReelEncoder(
   if (space !== undefined) return err(space);
   const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: rate.value });
   for (const warning of warnings) req.onWarning?.(warning);
-  const audio = { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) };
+  const spec = { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) };
   req.onProgress?.({ stage: 'loudness', percent: 0 });
+  const audio = await levelSounds(deps, { ...req, audio: spec });
   const loudness = await measureLoudness(deps, audio, req.signal);
   if (!loudness.ok) return loudness;
   const size = reelSize(req.canvas);

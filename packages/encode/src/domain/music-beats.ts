@@ -47,6 +47,14 @@ export function musicBeatTimes(music: PlacedMusic): number[] {
   return beats;
 }
 
+/** Under this comb strength a track has no clear grid (`scripts/measure-beats.ts`). */
+export const CLEAR_BEAT_STRENGTH = 1.3;
+
+/** Whether accents may snap to the track's beats: its grid was measured and is clear. */
+export function hasClearBeat(track: { readonly beatStrength?: number | undefined }): boolean {
+  return track.beatStrength !== undefined && track.beatStrength >= CLEAR_BEAT_STRENGTH;
+}
+
 /** A beat in output time and the source time it shows (what plan accents are written in). */
 export interface PlanBeat {
   readonly outputMs: number;

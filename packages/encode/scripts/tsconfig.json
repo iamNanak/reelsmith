@@ -7,5 +7,5 @@
     "outDir": "dist",
     "rootDir": ".."
   },
-  "include": ["fetch-music.ts", "measure-beats.ts", "repo-root.ts"]
+  "include": ["fetch-music.ts", "measure-beats.ts", "repo-root.ts", "import-sfx.ts", "sfx-kit.ts"]
 }

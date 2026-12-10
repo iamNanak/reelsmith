@@ -19,6 +19,10 @@ export interface AssetEntry {
   readonly id: string;
   /** A plain file name inside the kind's folder (never a path). */
   readonly file: string;
+  /** Sounds: what the sound does (whoosh, impact, pop…); sets its level under the voice. */
+  readonly category?: string;
+  /** Sounds: peak of one channel once the reel mix has upmixed it to stereo, dBFS. */
+  readonly mixPeakDb?: number;
 }
 
 export type AssetIndex = ReadonlyMap<string, AssetEntry>;
@@ -30,7 +34,8 @@ const KINDS = {
   sfx: { unknown: 'SFX_UNKNOWN', missing: 'SFX_MISSING', noun: 'sound effect' },
 } as const;
 
-const REINSTALL = 'Reinstall Reelsmith, or regenerate the assets with scripts/generate-assets.ts.';
+const REINSTALL =
+  'Reinstall Reelsmith, or rebuild the assets (scripts/generate-assets.ts, pnpm sfx:import).';
 
 export function assetsUnreadable(kind: AssetKind, detail: string): AssetError {
   return {
@@ -42,9 +47,15 @@ export function assetsUnreadable(kind: AssetKind, detail: string): AssetError {
 
 function entryOf(value: unknown): AssetEntry | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { id, file } = value as Record<string, unknown>;
+  const { id, file, category, mixPeakDb } = value as Record<string, unknown>;
   if (typeof id !== 'string' || id === '' || typeof file !== 'string') return undefined;
-  return FILE_NAME.test(file) ? { id, file } : undefined;
+  if (!FILE_NAME.test(file)) return undefined;
+  return {
+    id,
+    file,
+    ...(typeof category === 'string' ? { category } : {}),
+    ...(typeof mixPeakDb === 'number' && Number.isFinite(mixPeakDb) ? { mixPeakDb } : {}),
+  };
 }
 
 /** Reads an `index.json` (`{ version: 1, assets: [{ id, file, … }] }`). */

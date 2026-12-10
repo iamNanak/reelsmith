@@ -9,8 +9,8 @@ const assets: AssetLibrary = {
     id === 'warm'
       ? ok('/a/luts/warm.cube')
       : err({ code: 'LUT_UNKNOWN', message: `There is no colour look (LUT) "${id}".` }),
-  soundPath: (id) => {
-    if (id === 'whoosh') return ok('/a/sfx/whoosh.wav');
+  sound: (id) => {
+    if (id === 'whoosh') return ok({ path: '/a/sfx/whoosh.wav' });
     if (id === 'gone') return err({ code: 'SFX_MISSING', message: 'file is missing.' });
     return err({ code: 'SFX_UNKNOWN', message: `There is no sound effect "${id}".` });
   },

@@ -1,13 +1,12 @@
 /*
- * Regenerates encode's bundled assets: owned .cube LUTs (pure maths) and a small SFX set made
- * procedurally with ffmpeg (noise and sine expressions). Nothing is downloaded; every file is
- * ours and dedicated to the public domain (CC0-1.0). Run from packages/encode:
+ * Regenerates encode's owned .cube LUTs (pure maths). Nothing is downloaded; every file is ours
+ * and dedicated to the public domain (CC0-1.0). The sound effects are real CC0 recordings,
+ * built by scripts/import-sfx.ts (`pnpm sfx:import`). Run from packages/encode:
  *
- *   node scripts/generate-assets.ts [path/to/ffmpeg]
+ *   node scripts/generate-assets.ts
  *
  * Self-contained on purpose (Node strips the types; no imports from src).
  */
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -80,34 +79,6 @@ function cubeText(title: string, map: (rgb: Rgb) => Rgb): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** Each sound as one lavfi graph, 48 kHz mono. */
-const SOUNDS: readonly { id: string; title: string; graph: string }[] = [
-  {
-    id: 'whoosh',
-    title: 'Whoosh (band-passed pink noise swell)',
-    graph:
-      'anoisesrc=c=pink:r=48000:a=0.9:d=0.7:seed=11,' +
-      "volume='pow(sin(PI*t/0.7)\\,3)':eval=frame,highpass=f=350,lowpass=f=3000,volume=2.2",
-  },
-  {
-    id: 'click',
-    title: 'Click (short decaying 2.2 kHz tick)',
-    graph: "aevalsrc='0.7*sin(2*PI*2200*t)*exp(-150*t)':s=48000:d=0.04",
-  },
-  {
-    id: 'pop',
-    title: 'Pop (falling-pitch blip)',
-    graph: "aevalsrc='0.8*sin(2*PI*(300*t+20*(1-exp(-30*t))))*exp(-20*t)':s=48000:d=0.18",
-  },
-  {
-    id: 'ding',
-    title: 'Ding (two-partial bell)',
-    graph:
-      "aevalsrc='(0.45*sin(2*PI*1318.5*t)*exp(-4*t)+0.18*sin(2*PI*2637*t)*exp(-7*t))" +
-      "*min(1\\,t/0.005)':s=48000:d=1.2",
-  },
-];
-
 function writeIndex(dir: string, entries: readonly AssetEntry[]): void {
   writeFileSync(
     join(dir, 'index.json'),
@@ -125,18 +96,4 @@ function generateLuts(): void {
   writeIndex(dir, entries);
 }
 
-function generateSounds(ffmpeg: string): void {
-  const dir = join(ASSETS, 'sfx');
-  mkdirSync(dir, { recursive: true });
-  const entries = SOUNDS.map(({ id, title, graph }): AssetEntry => {
-    const file = `${id}.wav`;
-    const args = ['-hide_banner', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', graph];
-    const out = ['-ac', '1', '-c:a', 'pcm_s16le', '-map_metadata', '-1', '-bitexact'];
-    execFileSync(ffmpeg, [...args, ...out, join(dir, file)]);
-    return { id, file, title, license: 'CC0-1.0', source: SOURCE };
-  });
-  writeIndex(dir, entries);
-}
-
 generateLuts();
-generateSounds(process.argv[2] ?? 'ffmpeg');

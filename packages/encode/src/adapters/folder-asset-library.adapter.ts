@@ -12,7 +12,7 @@ import {
   type AssetIndex,
   type AssetKind,
 } from '../domain/asset-index.js';
-import type { AssetLibrary } from '../ports/asset-library.port.js';
+import type { AssetLibrary, SoundAsset } from '../ports/asset-library.port.js';
 
 /** `packages/encode/assets`: the same two levels up from `src/adapters` and `dist/adapters`. */
 export const BUNDLED_ASSETS_DIR = fileURLToPath(new URL('../../assets', import.meta.url));
@@ -33,17 +33,25 @@ function readIndex(dir: string, kind: AssetKind): Result<AssetIndex, AssetError>
  */
 export function createFolderAssetLibrary(dir: string = BUNDLED_ASSETS_DIR): AssetLibrary {
   const indexes = new Map<AssetKind, Result<AssetIndex, AssetError>>();
-  const resolve = (kind: AssetKind, id: string): Result<string, AssetError> => {
+  const resolve = (kind: AssetKind, id: string): Result<SoundAsset, AssetError> => {
     const index = indexes.get(kind) ?? readIndex(dir, kind);
     indexes.set(kind, index);
     if (!index.ok) return index;
     const entry = findAsset(index.value, { kind, id });
     if (!entry.ok) return entry;
-    const path = join(dir, ASSET_FOLDERS[kind], entry.value.file);
-    return existsSync(path) ? ok(path) : err(assetMissing({ kind, id }));
+    const { file, category, mixPeakDb } = entry.value;
+    const path = join(dir, ASSET_FOLDERS[kind], file);
+    const facts = {
+      ...(category === undefined ? {} : { category }),
+      ...(mixPeakDb === undefined ? {} : { mixPeakDb }),
+    };
+    return existsSync(path) ? ok({ path, ...facts }) : err(assetMissing({ kind, id }));
   };
   return {
-    lutPath: (lutId) => resolve('lut', lutId),
-    soundPath: (trackId) => resolve('sfx', trackId),
+    lutPath: (lutId) => {
+      const found = resolve('lut', lutId);
+      return found.ok ? ok(found.value.path) : found;
+    },
+    sound: (trackId) => resolve('sfx', trackId),
   };
 }
