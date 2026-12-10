@@ -10,6 +10,7 @@ styles/<name>/
   captions.json       # optional caption look, and optional named caption presets
   hooks.json          # optional hook card presets (decision 0013)
   hooks/<preset>.json # one Lottie per hook preset
+  broll.json          # optional B-roll transitions and looks (decision 0014)
   viz/                # per-style frames, colours, icons for data-visual templates
   preview.mp4
   README.md

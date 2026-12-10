@@ -124,6 +124,27 @@ warning (`HOOK_OVERLAPS_CUE`, `HOOK_OVERLAPS_SPLIT`), so plan them after it.
 Change or remove it later with `revise`: `set_style_slot` (slot `hook`, the whole object) or
 `clear_style_slot` (slot `hook`).
 
+### B-roll (your own pictures)
+
+B-roll is a picture or clip the user gave you, shown over the speaker for a few seconds
+(`broll` in the plan). Pick the layout by what the picture is for:
+
+- `full` and `fit`: show the thing itself. `fit` keeps the whole picture and blurs the sides.
+- `card`: name the thing. A framed card over a dimmed speaker.
+- `overlay`: point at the thing while you keep the face on screen.
+- `split-*`: compare two things, or show a demo next to the speaker.
+- `cutout`: put the speaker "in" the place the picture shows.
+
+Rules of thumb:
+
+- **At most one B-roll every 3–4 seconds.** More than that feels busy.
+- **Leave the first sentence to the speaker.** Start B-roll after they have said hello.
+- **Never over the hook card.** Full, fit, split and cutout wait for the hook to end; card and
+  overlay stay but the hook draws on top.
+- **Check every B-roll's middle frame with `look`** before you call the reel done.
+
+Pick a `transition` by name from the list in `list_assets`; leave it out for the default (fade).
+
 ## 3. Shaping the clip around the beats
 
 You can't change what was said, but you can cut it so the beats land.

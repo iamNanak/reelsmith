@@ -1,6 +1,7 @@
 import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canvasSize, engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { parseBrollStyle, type BrollStyle } from '../domain/broll-style.js';
 import { parseCaptionPresets, type CaptionPresetSet } from '../domain/caption-presets.js';
 import { designSizeOf } from '../domain/frame-layout.js';
 import { parseHookPresets, type HookPresetSet } from '../domain/hook-presets.js';
@@ -90,6 +91,19 @@ async function readHooks(
   return ok({ hooks: hooks.value, hookTemplates: hookTemplates.value });
 }
 
+/** broll.json when the style has one: undefined when absent, an error when wrong. */
+async function readBroll(
+  dir: string,
+  id: string,
+): Promise<Result<BrollStyle | undefined, EngineError>> {
+  const path = join(dir, 'broll.json');
+  if (!(await exists(path))) return ok(undefined);
+  const json = await readJson(path, (detail) =>
+    engineError('BROLL_STYLE_INVALID', `Style "${id}": broll.json unreadable: ${detail}`),
+  );
+  return json.ok ? parseBrollStyle(json.value, { styleId: id }) : json;
+}
+
 /** GUIDE.md, the style's planning guide for agents, when the style has one. */
 async function readGuide(dir: string): Promise<string | undefined> {
   const text = await readFile(join(dir, 'GUIDE.md'), 'utf8').catch(() => undefined);
@@ -109,6 +123,8 @@ async function readFiles(dir: string, id: string): Promise<Result<StyleFiles, En
   if (!captions.ok) return captions;
   const hooks = await readHooks(dir, { id, template: template.value });
   if (!hooks.ok) return hooks;
+  const broll = await readBroll(dir, id);
+  if (!broll.ok) return broll;
   const guide = await readGuide(dir);
   return ok({
     id,
@@ -116,6 +132,7 @@ async function readFiles(dir: string, id: string): Promise<Result<StyleFiles, En
     slotSchema: slotSchema.value,
     ...(captions.value === undefined ? {} : { captions: captions.value }),
     ...hooks.value,
+    ...(broll.value === undefined ? {} : { broll: broll.value }),
     ...(guide === undefined ? {} : { guide }),
   });
 }
@@ -123,7 +140,7 @@ async function readFiles(dir: string, id: string): Promise<Result<StyleFiles, En
 /**
  * Reads styles from `<stylesDir>/<id>/template.json`, `slots.schema.json` and, when present,
  * `captions.json` (checked against the files in `<id>/fonts/`), `hooks.json` (with each preset's
- * `hooks/<name>.json` Lottie) and `GUIDE.md`.
+ * `hooks/<name>.json` Lottie), `broll.json` and `GUIDE.md`.
  */
 export function createFsStyleSource(deps: { stylesDir: string }): StyleSource {
   return {

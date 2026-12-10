@@ -571,6 +571,35 @@ A mistake in `hooks.json` is `HOOKS_INVALID`; a preset file missing its line lay
 - **Previews:** a still of each preset at hold with 1, 2 and 3 lines, on a bright and a dark
   frame, at 9:16 and 16:9, plus a short MP4.
 
+## B-roll (broll.json)
+
+B-roll is the user's own pictures and clips shown over the speaker. The agent only picks a
+layout, a time window and a transition name; you design the motion and looks in
+`styles/<id>/broll.json`. The engine interpolates your numbers; you never write animation code.
+Decision record: [`0014-broll.md`](../decisions/0014-broll.md). A style without `broll.json` uses
+a neutral built-in look (`none` and a 200 ms `fade`).
+
+| Field               | Meaning                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultTransition` | Which key of `transitions` is used when the plan names none.                                                                                      |
+| `transitions.<id>`  | `label`, `durationMs`, `minMs`, `easing` `[x1,y1,x2,y2]` (x1, x2 from 0 to 1), `from`/`to` motion, `sound`, `leadMs`, `gainDb`.                   |
+| `from` / `to`       | `opacity` (0–1), `xPct`, `yPct` (percent of the frame), `scale`. Missing keys mean "no change" (opacity 1, offsets 0, scale 1).                   |
+| `sound`             | An id from the encode SFX index, or `none`. `leadMs` plays it that much before the motion starts (default 0); `gainDb` is its level (default -8). |
+| `card`              | `boxes` per canvas in design px (`9:16` is required), `radiusPx`, `frame` `{ color, widthPx }`, `dimOpacity` (how much the speaker is dimmed).    |
+| `overlay`           | `widthPx`, `heightPx`, `marginPx`, `radiusPx`, `align` (`left` or `right`).                                                                       |
+| `fit`               | `blurPx` and `darken` for the blurred backdrop behind a `fit` picture.                                                                            |
+| `guide`             | One line for agents.                                                                                                                              |
+| `note`              | Free text for humans; ignored.                                                                                                                    |
+
+What the engine does:
+
+- The **entry** plays `from` to `to` over `durationMs`. The **exit is a mirror of the entry**:
+  the same motion played backwards, so you design one transition, not two.
+- When a B-roll is shorter than entry plus exit, both shrink in proportion, but never below `minMs`.
+- Unknown keys and bad values fail with `BROLL_STYLE_INVALID` and the field path.
+
+Mural's `broll.json` is an engineering stand-in until the motion designer replaces it.
+
 ## Example: Layercut
 
 Full-screen kinetic type cards and heavy motion-blur zoom transitions. Two slots: `cards` and

@@ -8,6 +8,7 @@ import {
 } from '@reelsmith/schema';
 import { DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.js';
 import { implicitPresetSet, type CaptionPresetSet } from '../domain/caption-presets.js';
+import type { BrollStyle } from '../domain/broll-style.js';
 import type { HookPresetSet } from '../domain/hook-presets.js';
 import { translationSummary, type TranslationSummary } from '../domain/caption-translation-hint.js';
 import { designSizeOf } from '../domain/frame-layout.js';
@@ -40,6 +41,14 @@ export interface HookPresetSummary {
   readonly isDefault: boolean;
 }
 
+/** One B-roll transition a style offers (`broll[].transition`), as listed to agents. */
+export interface BrollTransitionSummary {
+  readonly id: string;
+  readonly label: string;
+  /** SFX id, or 'none'. */
+  readonly sound: string;
+}
+
 /**
  * Every style the engine can render. Styles register themselves by existing: each source
  * (a styles folder on disk in production) lists its style folders, and the registry merges
@@ -57,6 +66,8 @@ export interface StyleSummary {
   readonly captionPresets: readonly CaptionPresetSummary[];
   /** The hook card presets the agent may pick; empty when the style has no hooks.json. */
   readonly hookPresets: readonly HookPresetSummary[];
+  /** The B-roll transitions the agent may pick; empty when the style has no broll.json. */
+  readonly brollTransitions: readonly BrollTransitionSummary[];
   /** Why the style cannot render (TEMPLATE_INVALID, CAPTIONS_INVALID, FONT_MISSING, ...). */
   readonly problem?: EngineError;
 }
@@ -121,6 +132,15 @@ function hookSummaries(set: HookPresetSet | undefined): HookPresetSummary[] {
   }));
 }
 
+function brollSummaries(broll: BrollStyle | undefined): BrollTransitionSummary[] {
+  if (broll === undefined) return [];
+  return Object.entries(broll.transitions).map(([id, t]) => ({
+    id,
+    label: t.label,
+    sound: t.sound,
+  }));
+}
+
 function summary(style: StyleFiles): StyleSummary {
   const schema = style.slotSchema;
   const title = isObject(schema) ? stringField(schema, 'title') : undefined;
@@ -135,8 +155,16 @@ function summary(style: StyleFiles): StyleSummary {
     slots: schema,
     captionPresets,
     hookPresets,
+    brollTransitions: brollSummaries(style.broll),
   };
   return style.guide === undefined ? base : { ...base, guide: style.guide };
+}
+
+function catalogEntry(id: string, style: Result<StyleFiles, EngineError>): StyleSummary {
+  if (style.ok) return summary(style.value);
+  const problem = style.error;
+  const empty = { captionPresets: [], hookPresets: [], brollTransitions: [] };
+  return { id, title: id, slots: null, ...empty, problem };
 }
 
 export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegistry {
@@ -160,21 +188,7 @@ export function createStyleRegistry(sources: readonly StyleSource[]): StyleRegis
     },
     async catalog() {
       const result: StyleSummary[] = [];
-      for (const id of await listStyleIds()) {
-        const style = await readStyle(id);
-        result.push(
-          style.ok
-            ? summary(style.value)
-            : {
-                id,
-                title: id,
-                slots: null,
-                captionPresets: [],
-                hookPresets: [],
-                problem: style.error,
-              },
-        );
-      }
+      for (const id of await listStyleIds()) result.push(catalogEntry(id, await readStyle(id)));
       return result;
     },
   };

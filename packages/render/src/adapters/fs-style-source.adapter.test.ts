@@ -206,3 +206,41 @@ describe('fs style source: hooks.json', () => {
     expect(style.ok ? undefined : style.error.code).toBe('TEMPLATE_SLOT_MISSING');
   });
 });
+
+describe('fs style source: broll.json', () => {
+  it('loads a style folder without broll.json exactly as before (no broll key)', async () => {
+    const style = await read(await stylesWith(PLAIN));
+    expect(style.ok && 'broll' in style.value).toBe(false);
+  });
+
+  it('reads a valid broll.json', async () => {
+    const dir = await stylesWith(PLAIN);
+    const json = {
+      defaultTransition: 'none',
+      transitions: {
+        none: { label: 'None', durationMs: 0, minMs: 0, easing: [0, 0, 1, 1], sound: 'none' },
+      },
+      card: {
+        boxes: { '9:16': { widthPx: 900, heightPx: 1100 } },
+        radiusPx: 36,
+        frame: { color: '#FFFFFF', widthPx: 8 },
+        dimOpacity: 0.5,
+      },
+      overlay: { widthPx: 420, heightPx: 420, marginPx: 48, radiusPx: 28, align: 'right' },
+      fit: { blurPx: 48, darken: 0.35 },
+    };
+    await writeFile(join(dir, 'neon', 'broll.json'), JSON.stringify(json));
+    const style = await read(dir);
+    expect(style.ok && style.value.broll?.defaultTransition).toBe('none');
+  });
+
+  it('fails readStyle with BROLL_STYLE_INVALID for a broken broll.json', async () => {
+    const dir = await stylesWith(PLAIN);
+    await writeFile(join(dir, 'neon', 'broll.json'), '{ "transitions": ');
+    const style = await read(dir);
+    expect(!style.ok && style.error.code).toBe('BROLL_STYLE_INVALID');
+    await writeFile(join(dir, 'neon', 'broll.json'), '{}');
+    const bad = await read(dir);
+    expect(!bad.ok && bad.error.code).toBe('BROLL_STYLE_INVALID');
+  });
+});
