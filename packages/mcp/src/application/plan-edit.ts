@@ -8,6 +8,7 @@ import {
   type EngineError,
   type PlanIssue,
 } from '@reelsmith/schema';
+import { brollSoundIssues } from '../domain/broll-issues.js';
 import { capabilityIssues } from '../domain/capabilities.js';
 import { craftIssues } from '../domain/craft-issues.js';
 import { sortIssues } from '../domain/format-issues.js';
@@ -24,7 +25,9 @@ import type {
   VisualCatalog,
   VisualFrameCheck,
 } from '../ports/catalog.port.js';
+import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
+import { brollMediaFor } from './broll-media.js';
 import { checkClipFresh } from './clip-freshness.js';
 
 export interface PlanEditDeps {
@@ -36,6 +39,7 @@ export interface PlanEditDeps {
   readonly music: MusicLibrary;
   readonly assets: AssetCatalog;
   readonly visuals: VisualCatalog;
+  readonly brollProbe: BrollProbe;
   readonly homeDir: string;
 }
 
@@ -46,8 +50,8 @@ export type PlanEditOutcome =
 /**
  * Validates a plan in a fixed order and stores it under a content-hash id. Each step stops
  * on errors, because later checks would only produce noise from the same root cause:
- * JSON → schema → analysis exists → clip unchanged → plan vs analysis → capabilities and
- * style slots → save `.work/<analysisId>/plan-<hash>.json`.
+ * JSON → schema → analysis exists → clip unchanged → plan vs analysis → capabilities, style
+ * slots and B-roll files → save `.work/<analysisId>/plan-<hash>.json`.
  */
 export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<PlanEditOutcome> {
   const normalized = normalizePlanInput(input, deps.homeDir);
@@ -119,6 +123,8 @@ async function engineIssues(
     deps.validator.validate(plan, stored.analysis),
     visualFrames(deps.visuals, plan),
   ]);
+  const sfxIds = sounds.map((sound) => sound.id);
+  const broll = await brollPlanIssues(deps, { plan, analysis: stored.analysis, sfxIds });
   const capability = capabilityIssues({
     plan,
     analysis: stored.analysis,
@@ -126,7 +132,7 @@ async function engineIssues(
     trackIds: tracks.map((track) => track.id),
     trackInstall: trackInstalls(deps.music, tracks),
     lutIds: luts.map((lut) => lut.id),
-    sfxIds: sounds.map((sound) => sound.id),
+    sfxIds,
     profileIds,
   });
   const visuals = [
@@ -141,7 +147,7 @@ async function engineIssues(
     analysis: stored.analysis,
     featuredSlot: hasFeatured(styles, plan),
   });
-  return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues), ...craft];
+  return [...capability, ...visuals, ...broll, ...(styleMissing ? [] : slotIssues), ...craft];
 }
 
 function trackInstalls(
@@ -160,6 +166,21 @@ function hasFeatured(styles: readonly StyleInfo[], plan: EditPlan): boolean {
   const style = styles.find((s) => s.id === plan.style.id);
   const schema = style?.slots as { properties?: Record<string, unknown> } | undefined;
   return schema?.properties?.['featured'] !== undefined;
+}
+
+/**
+ * B-roll (decision 0014): each file inspected and probed, sound names, then render's checks
+ * on the probed facts. A plan without B-roll touches no file.
+ */
+async function brollPlanIssues(
+  deps: PlanEditDeps,
+  req: { plan: EditPlan; analysis: StoredAnalysis['analysis']; sfxIds: readonly string[] },
+): Promise<PlanIssue[]> {
+  const { plan, analysis, sfxIds } = req;
+  if ((plan.broll ?? []).length === 0) return [];
+  const found = await brollMediaFor({ files: deps.files, probe: deps.brollProbe }, plan);
+  const checks = await deps.validator.validateBroll(plan, analysis, found.media);
+  return [...found.issues, ...brollSoundIssues(plan, sfxIds), ...checks];
 }
 
 /**

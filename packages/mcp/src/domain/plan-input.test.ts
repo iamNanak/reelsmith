@@ -52,6 +52,50 @@ describe('normalizePlanInput', () => {
   });
 });
 
+describe('normalizePlanInput broll paths', () => {
+  const item = (path: string) => ({ id: 'pic', path, layout: 'full' });
+
+  it('expands ~, file:// and quotes in broll[1].path the same way as source.path', () => {
+    const plan = {
+      broll: [
+        item('/abs/a.jpg'),
+        item('"~/Pictures/a b ü.jpg"'),
+        item('file:///Users/me/x%20y.png'),
+      ],
+    };
+    const result = normalizePlanInput(plan, HOME);
+    expect(result.ok && (result.value as typeof plan).broll.map((b) => b.path)).toEqual([
+      '/abs/a.jpg',
+      '/Users/me/Pictures/a b ü.jpg',
+      '/Users/me/x y.png',
+    ]);
+  });
+
+  it('keeps a Windows picture path as an absolute path', () => {
+    const result = normalizePlanInput({ broll: [item('C:\\Users\\me\\x.png')] }, HOME);
+    expect(result.ok && (result.value as { broll: { path: string }[] }).broll[0]?.path).toBe(
+      'C:\\Users\\me\\x.png',
+    );
+  });
+
+  it('a bad path is an issue at broll[1].path; every bad path is reported', () => {
+    const result = normalizePlanInput(
+      { source: { path: 'take1.mov' }, broll: [item('/a.jpg'), item('pic.jpg'), item(' ')] },
+      HOME,
+    );
+    expect(result.ok ? [] : result.error.map((i) => [i.code, i.path])).toEqual([
+      ['PATH_RELATIVE', 'source.path'],
+      ['PATH_RELATIVE', 'broll[1].path'],
+      ['PATH_EMPTY', 'broll[2].path'],
+    ]);
+  });
+
+  it('leaves a plan without broll, and non-string paths, untouched', () => {
+    const plan = { version: 1, broll: [{ id: 'x', path: 3 }] };
+    expect(normalizePlanInput(plan, HOME)).toEqual({ ok: true, value: plan });
+  });
+});
+
 describe('lineAndColumn', () => {
   it('is 1-based', () => {
     expect(lineAndColumn('ab\ncd', 4)).toEqual({ line: 2, column: 2 });

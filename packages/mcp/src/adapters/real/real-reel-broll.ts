@@ -6,11 +6,30 @@ import {
   type Result,
   type Sfx,
 } from '@reelsmith/schema';
+import type { BrollMediaMap } from '../../ports/broll-probe.port.js';
 
-/** The one engine call B-roll needs before the encoder opens. */
+/** The engine calls B-roll needs before the encoder opens. */
 export interface BrollSoundEngine {
   /** Entry sounds of the plan's B-roll as SFX in source time; [] when there is none. */
   brollSounds(plan: EditPlan, analysis: Analysis): Promise<Result<readonly Sfx[], EngineError>>;
+  /**
+   * Every B-roll file probed again (decision 0014): a file deleted or unreadable since
+   * plan_edit is that error (BROLL_FILE_NOT_FOUND, ...); a changed one is probed as it is now.
+   */
+  probeBroll(plan: EditPlan): Promise<Result<BrollMediaMap, EngineError>>;
+}
+
+/**
+ * The `broll` render draws from, as fields to spread into its request: none for a plan without
+ * B-roll (probeBroll is not called and the request is as before B-roll existed).
+ */
+export async function brollRenderMedia(
+  engines: Pick<BrollSoundEngine, 'probeBroll'>,
+  plan: EditPlan,
+): Promise<Result<{ broll?: BrollMediaMap }, EngineError>> {
+  if ((plan.broll ?? []).length === 0) return ok({});
+  const media = await engines.probeBroll(plan);
+  return media.ok ? ok({ broll: media.value }) : media;
 }
 
 /**

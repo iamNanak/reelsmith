@@ -15,7 +15,8 @@ import {
 } from '@reelsmith/schema';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
-import type { BrollSoundEngine } from './real-reel-broll.js';
+import type { BrollMediaMap } from '../../ports/broll-probe.port.js';
+import { brollRenderMedia, type BrollSoundEngine } from './real-reel-broll.js';
 import {
   openEncoder,
   type EncoderRequest,
@@ -57,6 +58,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> extends BrollSo
     sink: Sink;
     canvas?: Canvas;
     faceTrackPath?: string;
+    /** Probed B-roll files by id; absent for a plan without B-roll. */
+    broll?: BrollMediaMap;
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<RenderReport, EngineError>>;
@@ -102,6 +105,8 @@ async function renderReel<Source, Sink extends AbortableSink>(
   if (!checked.ok) {
     return checked;
   }
+  const broll = await brollRenderMedia(engines, req.plan);
+  if (!broll.ok) return broll;
   const music = resolveMusic(engines, req.plan.audio.music);
   if (!music.ok) {
     return music;
@@ -126,7 +131,7 @@ async function renderReel<Source, Sink extends AbortableSink>(
   if (!sink.ok) {
     return sink;
   }
-  const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value };
+  const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value, ...broll.value };
   const drawn = await drawInto(engines, run);
   return drawn.ok ? ok(withWarnings(drawn.value, warnings)) : drawn;
 }
@@ -222,7 +227,7 @@ function issueError(issue: PlanIssue): EngineError {
 /** render aborts the sink itself on failure; this also covers a thrown bug. */
 async function drawInto<Source, Sink extends AbortableSink>(
   engines: ReelEngines<Source, Sink>,
-  run: { req: RenderRequest; source: Source; sink: Sink },
+  run: { req: RenderRequest; source: Source; sink: Sink; broll?: BrollMediaMap },
 ): Promise<Result<RenderReport, EngineError>> {
   const { req, source, sink } = run;
   try {
@@ -231,6 +236,7 @@ async function drawInto<Source, Sink extends AbortableSink>(
       analysis: req.analysis,
       source,
       sink,
+      ...(run.broll === undefined ? {} : { broll: run.broll }),
       ...withOptional({ canvas: req.canvas, faceTrackPath: engines.faceTrackPath(req.analysis) }),
       ...optional(req),
     });

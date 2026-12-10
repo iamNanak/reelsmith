@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { revisePlan, stepRevision, type RevisionResult } from '../../application/revise-plan.js';
 import type { Services } from '../../application/services.js';
 import { formatIssues } from '../../domain/format-issues.js';
-import { hookPlanLines } from './hook-plan-look.js';
+import { brollPlanLines, hookPlanLines } from './hook-plan-look.js';
 import { textResult } from './tool-kit.js';
 
 const REVISE_DESCRIPTION = `Change a saved plan with edit commands, as one undoable step. Translate the user's words into commands ("drop the part about my cat" → add_cut; "make it warmer" → set_grade) and pass the planId to change.
@@ -84,6 +84,7 @@ async function outcomeResult(
     'history:',
     ...o.history,
     ...(await hookPlanLines(services, o.planId)),
+    ...(await brollPlanLines(services, o.planId)),
     'next: call render with this planId.',
   ];
   return textResult(lines.join('\n'), { ...o });

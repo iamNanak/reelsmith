@@ -66,6 +66,7 @@ function stub(over: Partial<ReelEngines<string, Sink>> = {}): Stub {
     },
     validateStyleSlots: () => Promise.resolve([]),
     brollSounds: () => Promise.resolve(ok([])),
+    probeBroll: () => Promise.resolve(ok({})),
     musicPath: (trackId) => ok(`/assets/music/${trackId}.flac`),
     maskPath: () => '/work/an-1/person-mask.mkv',
     faceTrackPath: () => undefined,

@@ -51,6 +51,7 @@ export function createFakeFrameGrabber(): FrameGrabber {
 /**
  * The fake style's slots get render's anchor rules (words exist, ids unique, no overlaps, not
  * all cut), without a slot schema; any other style is STYLE_UNKNOWN, as render says.
+ * B-roll: a probed video is BROLL_VIDEO_NOT_YET, as render says; nothing else is checked.
  */
 export function createFakeSlotValidator(): SlotValidator {
   return {
@@ -59,6 +60,22 @@ export function createFakeSlotValidator(): SlotValidator {
         plan.style.id === FAKE_STYLE_ID
           ? checkPlanSlotAnchors(plan, analysis)
           : [unknownStyle(plan.style.id)],
+      ),
+    validateBroll: (plan, _analysis, media) =>
+      Promise.resolve(
+        (plan.broll ?? []).flatMap((item, i): PlanIssue[] =>
+          media[item.id]?.kind === 'video'
+            ? [
+                {
+                  severity: 'error',
+                  code: 'BROLL_VIDEO_NOT_YET',
+                  path: `broll[${String(i)}].path`,
+                  message: `B-roll "${item.id}" is a video clip; this version draws pictures only.`,
+                  hint: 'Use a picture for now; video B-roll is coming.',
+                },
+              ]
+            : [],
+        ),
       ),
   };
 }
@@ -114,6 +131,10 @@ export function createFakeStyleCatalog(): StyleCatalog {
             },
           ],
           hookPresets: [FAKE_HOOK_PRESET],
+          brollTransitions: [
+            { id: 'fade', label: 'Fade', sound: 'none' },
+            { id: 'slide', label: 'Slide', sound: 'whoosh' },
+          ],
         },
       ]),
   };

@@ -180,7 +180,7 @@ line is JSON-RPC.
 - `src/domain/` pure rules: path resolution, config, issue and transcript formatting, job state
   machine, capability checks, look limits.
 - `src/ports/` interfaces for the engine (`ClipAnalyzer`, `ReelRenderer`, `SlotValidator`,
-  `StyleCatalog`, `FrameGrabber`, `AssetCatalog`, `VisualCatalog`, `StyleLearner`) and infrastructure (`JobStore`, `EngineLock`, `WorkStore`,
+  `StyleCatalog`, `FrameGrabber`, `AssetCatalog`, `VisualCatalog`, `StyleLearner`, `BrollProbe`) and infrastructure (`JobStore`, `EngineLock`, `WorkStore`,
   `FileInspector`, `Clock`, `Logger`).
 - `src/application/` use cases: `planEdit`, `revisePlan`/`stepRevision`, `submitAnalyze`,
   `submitRender`, `submitClone`, the job queue.

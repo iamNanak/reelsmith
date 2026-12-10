@@ -3,15 +3,20 @@ import { resolveUserPath } from './resolve-user-path.js';
 
 /**
  * First step of plan_edit. Agents send the plan either as an object or as a JSON string;
- * a string is parsed exactly once. Then `source.path` gets the same treatment as any user
- * path (quotes, file://, ~), so `~/Desktop/take1.mov` in a plan works.
+ * a string is parsed exactly once. Then `source.path` and every `broll[].path` get the same
+ * treatment as any user path (quotes, file://, ~), so `~/Desktop/take1.mov` in a plan works.
+ * Every bad path is reported at once.
  */
 export function normalizePlanInput(input: unknown, homeDir: string): Result<unknown, PlanIssue[]> {
   const parsed = typeof input === 'string' ? parseJson(input) : ok(input);
   if (!parsed.ok) {
     return parsed;
   }
-  return expandSourcePath(parsed.value, homeDir);
+  const source = expandSourcePath(parsed.value, homeDir);
+  const broll = expandBrollPaths(source.ok ? source.value : parsed.value, homeDir);
+  const issues = [...(source.ok ? [] : source.error), ...(broll.ok ? [] : broll.error)];
+  if (issues.length > 0) return err(issues);
+  return broll;
 }
 
 function parseJson(text: string): Result<unknown, PlanIssue[]> {
@@ -48,16 +53,41 @@ export function lineAndColumn(text: string, position: number): { line: number; c
 }
 
 function expandSourcePath(plan: unknown, homeDir: string): Result<unknown, PlanIssue[]> {
-  if (!isRecord(plan) || !isRecord(plan['source']) || typeof plan['source']['path'] !== 'string') {
+  if (!isRecord(plan) || !isRecord(plan['source'])) {
     return ok(plan);
   }
-  const resolved = resolveUserPath(plan['source']['path'], homeDir);
-  if (!resolved.ok) {
-    const { code, message, hint } = resolved.error;
-    const issue: PlanIssue = { severity: 'error', code, path: 'source.path', message };
-    return err([hint === undefined ? issue : { ...issue, hint }]);
+  const path = expandPath(plan['source']['path'], { homeDir, at: 'source.path' });
+  if (!path.ok) return err([path.error]);
+  return ok({ ...plan, source: { ...plan['source'], path: path.value } });
+}
+
+/** `broll[i].path` like source.path (decision 0014); issues at `broll[i].path`. */
+export function expandBrollPaths(plan: unknown, homeDir: string): Result<unknown, PlanIssue[]> {
+  if (!isRecord(plan) || !Array.isArray(plan['broll'])) {
+    return ok(plan);
   }
-  return ok({ ...plan, source: { ...plan['source'], path: resolved.value } });
+  const issues: PlanIssue[] = [];
+  const broll = plan['broll'].map((item: unknown, i) => {
+    if (!isRecord(item)) return item;
+    const path = expandPath(item['path'], { homeDir, at: `broll[${String(i)}].path` });
+    if (path.ok) return { ...item, path: path.value };
+    issues.push(path.error);
+    return item;
+  });
+  return issues.length > 0 ? err(issues) : ok({ ...plan, broll });
+}
+
+/** A path that is not a string is left for the schema to report. */
+function expandPath(
+  raw: unknown,
+  where: { homeDir: string; at: string },
+): Result<unknown, PlanIssue> {
+  if (typeof raw !== 'string') return ok(raw);
+  const resolved = resolveUserPath(raw, where.homeDir);
+  if (resolved.ok) return resolved;
+  const { code, message, hint } = resolved.error;
+  const issue: PlanIssue = { severity: 'error', code, path: where.at, message };
+  return err(hint === undefined ? issue : { ...issue, hint });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeBackdropMaker } from '../../src/adapters/fakes/fake-backdrop-maker.adapter.js';
+import { createFakeBrollProbe } from '../../src/adapters/fakes/fake-broll-probe.js';
 import { createJsonLogger } from '../../src/adapters/json-logger.adapter.js';
 import { createContainer } from '../../src/container.js';
 import { createUnavailableServer, TOOL_NAMES } from '../../src/server.js';
@@ -74,6 +75,7 @@ describe('createContainer', () => {
     const { analyzer, renderer, grabber, validator, styles, music, assets, visuals, learner } =
       fake.value.services;
     const backdrops = createFakeBackdropMaker();
+    const brollProbe = createFakeBrollProbe();
     const result = await createContainer({
       mode: 'real',
       env: { REELSMITH_HOME: home },
@@ -91,6 +93,7 @@ describe('createContainer', () => {
         visuals,
         learner,
         backdrops,
+        brollProbe,
       },
     });
     expect(result.ok).toBe(true);

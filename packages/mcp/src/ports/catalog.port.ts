@@ -7,10 +7,17 @@ import type {
   TranscriptWord,
   Visual,
 } from '@reelsmith/schema';
+import type { BrollMediaMap } from './broll-probe.port.js';
 
-/** Shaped after `validateStyleSlots` in @reelsmith/render (0003). */
+/** Shaped after `validateStyleSlots` and `validateBroll` in @reelsmith/render (0003, 0014). */
 export interface SlotValidator {
   validate(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
+  /**
+   * The B-roll checks that need the style or the probed files (BROLL_VIDEO_NOT_YET,
+   * BROLL_LOW_RES, BROLL_TRANSITION_UNKNOWN, ...): the same ones render runs before drawing.
+   * Items without an entry in `media` skip the file checks.
+   */
+  validateBroll(plan: EditPlan, analysis: Analysis, media: BrollMediaMap): Promise<PlanIssue[]>;
 }
 
 /**
@@ -51,6 +58,14 @@ export interface HookPresetInfo {
   readonly isDefault: boolean;
 }
 
+/** One B-roll transition (`broll[].transition`); shaped after render's `BrollTransitionSummary`. */
+export interface BrollTransitionInfo {
+  readonly id: string;
+  readonly label: string;
+  /** Its entry sound: an SFX id, or "none". */
+  readonly sound: string;
+}
+
 /** Shaped after `listStyles` in @reelsmith/render (0003). */
 export interface StyleInfo {
   readonly id: string;
@@ -63,6 +78,12 @@ export interface StyleInfo {
   readonly captionPresets: readonly CaptionPresetInfo[];
   /** The hook card presets `style.slots.hook.preset` can name; empty when the style has none. */
   readonly hookPresets: readonly HookPresetInfo[];
+  /**
+   * The transitions `broll[].transition` can name. A style without its own B-roll look
+   * (broll.json) gets render's built-in one and `brollBuiltIn`; a broken style gets none.
+   */
+  readonly brollTransitions: readonly BrollTransitionInfo[];
+  readonly brollBuiltIn?: boolean;
 }
 
 export interface StyleCatalog {

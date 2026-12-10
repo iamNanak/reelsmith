@@ -498,6 +498,14 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   `remove_camera_move`, `set_music`, `clear_music`, `add_sfx`, `remove_sfx`, `set_grade`,
   `clear_grade`, `set_canvases`. `undo` / `redo` take a planId; the history is kept on disk in
   `<home>/.work/<analysisId>/revisions.json`.
+- B-roll (decision 0014): `plan_edit` expands `broll[].path` like `source.path`, inspects and
+  probes each file once through the `BrollProbe` port (encode's `probeBroll`; HEIC → PNG on
+  macOS), and runs render's `validateBroll` on the facts (`SlotValidator.validateBroll`). Missing
+  file → `BROLL_FILE_NOT_FOUND`, folder or privacy block → `BROLL_NOT_READABLE`, unknown sound →
+  `SFX_UNKNOWN` warning. `render` probes again (`ReelEngines.probeBroll`) and passes the facts as
+  `broll`; a file deleted since `plan_edit` fails the job with its code. `list_assets` lists each
+  style's `brollTransitions` (the built-in `fade` for a style without broll.json); `plan_edit`
+  and `revise` give the look times of each B-roll.
 - Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to
   `~/Videos/Reelsmith` off macOS.
 

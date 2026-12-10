@@ -15,7 +15,7 @@ import { textResult } from './tool-kit.js';
 
 const CANVASES = ['9:16', '16:9', '1:1', '4:5', '4:3'] as const;
 
-const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style), canvases, and each style's caption presets (captions.preset) with their second line for bilingual captions (captions.translation). Call it before writing a plan that uses any of them.
+const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style), canvases, each style's caption presets (captions.preset) with their second line for bilingual captions (captions.translation), and each style's B-roll transitions (broll[].transition; the sound each plays is in brackets, and broll[].sound can name any sound effect or "none"). Call it before writing a plan that uses any of them.
 Also lists the optional downloads (font families, models): bundled, installed or available, with size and licence. Install what a plan needs with install_assets after telling the user the size.`;
 
 export function registerListAssetsTool(server: McpServer, services: Services): void {
@@ -56,6 +56,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
     ...downloadLines(downloads),
     ...styles.flatMap(presetLines),
     ...styles.flatMap(hookPresetLines),
+    ...styles.flatMap(brollTransitionLines),
     ...styles.flatMap(translationLines),
     ...styles.flatMap((style) => guideLines(style)),
   ];
@@ -73,7 +74,13 @@ async function listAssets(services: Services): Promise<CallToolResult> {
 
 /** A style in the structured reply: its id, title and the presets a plan can name. */
 function styleFields(s: StyleInfo): Record<string, unknown> {
-  return { id: s.id, title: s.title, captionPresets: s.captionPresets, hookPresets: s.hookPresets };
+  return {
+    id: s.id,
+    title: s.title,
+    captionPresets: s.captionPresets,
+    hookPresets: s.hookPresets,
+    brollTransitions: s.brollTransitions,
+  };
 }
 
 /**
@@ -144,6 +151,20 @@ function hookPresetLine(p: HookPresetInfo): string {
   const palettes = p.palettes.map((name, i) => (i === 0 ? `${name} (default)` : name));
   const limits = `up to ${String(p.maxChars)} characters and ${String(p.maxLines)} lines, ${String(p.defaultMs / 1000)} s unless untilWord`;
   return `  ${p.id}${p.isDefault ? ' (default)' : ''} — ${p.description ?? p.label}; palettes: ${palettes.join(', ')}; positions: auto (default), ${p.positions.join(', ')}; ${limits}`;
+}
+
+/**
+ * One line per style: the B-roll transitions `broll[].transition` can name, each with its sound
+ * when it has one. A style without its own B-roll look says so; a broken style gets no line.
+ */
+function brollTransitionLines(style: StyleInfo): string[] {
+  if (style.brollTransitions.length === 0) return [];
+  const names = style.brollTransitions.map((t) =>
+    t.sound === 'none' ? t.id : `${t.id} (${t.sound})`,
+  );
+  const builtIn =
+    style.brollBuiltIn === true ? ' (built-in look; the style has no B-roll look of its own)' : '';
+  return [`${style.id} B-roll transitions: ${names.join(', ')}${builtIn}`];
 }
 
 /**

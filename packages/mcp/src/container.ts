@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { findBinary } from '@reelsmith/platform';
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFakeBackdropMaker } from './adapters/fakes/fake-backdrop-maker.adapter.js';
+import { createFakeBrollProbe } from './adapters/fakes/fake-broll-probe.js';
 import { createMemoryAssetInstaller } from './adapters/fakes/fake-asset-installer.adapter.js';
 import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
 import {
@@ -135,6 +136,7 @@ const ENGINE_PORTS = [
   'visuals',
   'learner',
   'backdrops',
+  'brollProbe',
 ] as const;
 
 /** The optional-download store: real on this computer, in memory in fake mode. */
@@ -197,6 +199,7 @@ async function fakeAdapters(req: {
     visuals: createVizVisualCatalog(),
     learner: createFakeStyleLearner(),
     backdrops: createFakeBackdropMaker(),
+    brollProbe: createFakeBrollProbe(),
     shareCopier: createFakeShareCopier(),
     subtitleMaker: createFakeSubtitleMaker(),
   };

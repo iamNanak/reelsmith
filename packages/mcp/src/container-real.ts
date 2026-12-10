@@ -26,6 +26,8 @@ import {
 import { createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { visualFrame } from '@reelsmith/viz';
+import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
+import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
@@ -37,9 +39,11 @@ import { createRealSlotValidator } from './adapters/real/real-slot-validator.ada
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
 import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
+import { brollMediaForRender } from './application/broll-media.js';
 import { assetDirsFor } from './container-assets.js';
 import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
+import type { BrollProbe } from './ports/broll-probe.port.js';
 import type {
   AssetCatalog,
   MusicLibrary,
@@ -68,6 +72,8 @@ export interface EngineAdapters {
   readonly learner: StyleLearner;
   /** Story mode's no-footage clip (encode's makeBackdrop). */
   readonly backdrops: BackdropMaker;
+  /** B-roll pictures and clips (encode's probeBroll; HEIC → PNG on macOS). */
+  readonly brollProbe: BrollProbe;
   /** The under-28 MB copy of a big reel (encode's makeShareCopy); none → no share copies. */
   readonly shareCopier?: ShareCopier;
   /** SRT/VTT text from a plan (render's subtitlesFor); none → no subtitle export. */
@@ -113,7 +119,8 @@ export async function createRealEngine(
   const music = createFolderMusicLibrary({
     musicDir: assetDirsFor(options.env, options.homeDir).music,
   });
-  const parts = { encode: encode.value, renderer, music, fs, workDir: options.workDir };
+  const brollProbe = createEncodeBrollProbe(encode.value, options.workDir);
+  const parts = { encode: encode.value, renderer, music, fs, workDir: options.workDir, brollProbe };
   return ok({
     analyzer: await createRealAnalyzer(options),
     renderer: reelRenderer(parts),
@@ -125,6 +132,7 @@ export async function createRealEngine(
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
     backdrops: createRealBackdropMaker(encode.value, fs),
+    brollProbe,
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
   });
@@ -158,8 +166,12 @@ function reelRenderer(parts: {
   music: EncodeMusicLibrary;
   fs: WorkFs;
   workDir: string;
+  brollProbe: BrollProbe;
 }): ReelRenderer {
   const { encode, renderer, music, fs, workDir } = parts;
+  // B-roll files are inspected and probed again at render: one deleted or changed since
+  // plan_edit fails the render with its code, or is drawn as it is now.
+  const broll = { files: createNodeFileInspector(), probe: parts.brollProbe };
   const sounds = createFolderAssetCatalog(BUNDLED_ASSETS_DIR);
   return createRealReelRenderer({
     openSourceFrames: (req) => encode.openSourceFrames(req),
@@ -171,6 +183,7 @@ function reelRenderer(parts: {
       const ids = (await sounds.listSounds()).map((sound) => sound.id);
       return renderer.brollSounds(plan, analysis, ids);
     },
+    probeBroll: (plan) => brollMediaForRender(broll, plan),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     exists: (path) => fs.exists(path),

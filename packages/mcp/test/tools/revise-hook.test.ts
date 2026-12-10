@@ -26,7 +26,10 @@ async function start(): Promise<void> {
   h = await startHarness({
     overrides: {
       styles: await twoStyles(),
-      validator: { validate: () => Promise.resolve([]) },
+      validator: {
+        validate: () => Promise.resolve([]),
+        validateBroll: () => Promise.resolve([]),
+      },
     },
   });
 }

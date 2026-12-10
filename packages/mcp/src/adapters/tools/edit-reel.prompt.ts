@@ -16,6 +16,9 @@ const WORKFLOW = [
   '6. Hand over: the file, what you checked, what you could not check, and the three changes you would make next.',
 ];
 
+const BROLL_PROMPT_LINE =
+  'If I give you my own photos, add them as broll in the plan (plan_edit lists the fields; list_assets names the transitions); video clips are not supported yet.';
+
 /** The named style, else the first one with a guide, else the first one installed. */
 function chooseStyle(styles: readonly StyleInfo[], styleId?: string): StyleInfo | undefined {
   if (styleId !== undefined) {
@@ -37,6 +40,7 @@ function askText(style: StyleInfo | undefined, args: { clipPath?: string; styleI
   return [
     `${what} Use the ${style.id} style (${style.title}).`,
     bilingualPromptLine(style),
+    BROLL_PROMPT_LINE,
     'Follow the planning guide below for every step, including its check of the render with look.',
     ...WORKFLOW,
     ...guideLines(style),

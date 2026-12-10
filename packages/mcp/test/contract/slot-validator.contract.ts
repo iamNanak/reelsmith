@@ -26,6 +26,11 @@ export function slotValidatorContract(
       expect(issues.filter((issue) => issue.severity === 'error')).toEqual([]);
     });
 
+    it('validateBroll finds nothing in the valid plan, which has no B-roll', async () => {
+      expect(s.plan.broll).toBeUndefined();
+      expect(await s.validator.validateBroll(s.plan, s.analysis, {})).toEqual([]);
+    });
+
     it('reports an unknown style as one STYLE_UNKNOWN error at style.id, with a hint', async () => {
       const plan = { ...s.plan, style: { id: 'no-such-style', slots: {} } };
       const issues = await s.validator.validate(plan, s.analysis);
