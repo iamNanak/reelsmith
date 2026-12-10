@@ -4,6 +4,7 @@ import { directBroll, type DirectorInput } from './broll-director.js';
 import { resolveCadence } from './director-cadence.js';
 import { directorLines } from './director-lines.js';
 import { BROLL_ROUTES } from './director-types.js';
+import { TALKING_HEAD_LIMITS } from './limit-kit.js';
 
 /** One word every 400 ms, with a 600 ms pause after each sentence. */
 function spoken(text: string): TranscriptWord[] {
@@ -108,10 +109,9 @@ describe('directBroll', () => {
   });
 
   it('keeps a denial as its words and an opinion on the speaker', () => {
-    const r = direct();
-    const denial = beat(r, 'No digital');
+    const denial = beat(direct({ cadence: resolveCadence('dense') }), 'No digital');
     expect(denial.idea?.data).toEqual({ word: 'No digital replicas' });
-    const opinion = beat(r, 'But here is');
+    const opinion = beat(direct(), 'But here is');
     expect(opinion.idea?.route ?? 'speaker').not.toBe('stock');
   });
 
@@ -130,6 +130,23 @@ describe('directBroll', () => {
     expect(codes).not.toContain('ANCHOR_INSIDE_WORD');
   });
 
+  it('keeps the default cadence within the talking-head limits; dense may go past them', () => {
+    const durationMs = (SCRIPT.at(-1)?.range.endMs ?? 0) + 500;
+    const scenes = (r: ReturnType<typeof direct>) => r.beats.filter((b) => b.idea !== undefined);
+    for (const name of ['reel', 'calm'] as const) {
+      const r = direct({ cadence: resolveCadence(name) });
+      expect(scenes(r).length, name).toBeLessThanOrEqual(TALKING_HEAD_LIMITS.maxInserts);
+      expect(r.shares.coverMs / durationMs, name).toBeLessThanOrEqual(
+        TALKING_HEAD_LIMITS.maxFullScreenShare,
+      );
+      expect(
+        r.issues.map((i) => i.code),
+        name,
+      ).not.toContain('SPEAKER_TOO_LONG');
+    }
+    expect(scenes(direct({ cadence: resolveCadence('dense') })).length).toBeGreaterThan(3);
+  });
+
   it('covers less with the calm cadence than with the dense one', () => {
     const calm = direct({ cadence: resolveCadence('calm') }).shares;
     const dense = direct({ cadence: resolveCadence('dense') }).shares;
@@ -140,7 +157,12 @@ describe('directBroll', () => {
     const words = spoken(
       'Hello there my good friends of the show. The tool VDU claims a big first today. Bye now friends. See you.',
     );
-    const r = direct({ words, durationMs: 12_000, replace: [{ from: 'VDU', to: 'Vidu' }] });
+    const r = direct({
+      words,
+      durationMs: 12_000,
+      replace: [{ from: 'VDU', to: 'Vidu' }],
+      cadence: resolveCadence('dense'),
+    });
     expect(beat(r, 'The tool').idea?.query).toMatch(/^Vidu/u);
   });
 });

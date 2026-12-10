@@ -7,7 +7,7 @@ import { BROLL_ROUTES } from '../../domain/director-types.js';
 import { planLines } from './broll-director-text.js';
 import { errorResult, textResult } from './tool-kit.js';
 
-const DESCRIPTION = `Plan B-roll for a clip like a director, before anything is fetched: the transcript in lines, and for each a treatment (speaker; overlay, a small graphic beside the speaker; split; cover, a full-frame graphic or picture that hides the speaker) and a source route (own-graphic: a counter, key word, list, chart or diagram from the speaker's own words and numbers; receipt: the real post or headline behind a named claim; entity: the named person, product or place; stock: a CC0 photo; user-folder: the user's own files). Missing data is never guessed: such beats say what they need. The rhythm follows a reel cadence: speaker first and last, covers 2.5–7 s and never back to back, no speaker-only stretch past 7 s. Returns a table (time, words, treatment, route, what is on screen, timing, why) and a planBrollId.
+const DESCRIPTION = `Plan B-roll for a clip like a director, before anything is fetched: the transcript in lines, and for each a treatment (speaker; overlay, a small graphic beside the speaker; split; cover, a full-frame graphic or picture that hides the speaker) and a source route (own-graphic: a counter, key word, list, chart or diagram from the speaker's own words and numbers; receipt: the real post or headline behind a named claim; entity: the named person, product or place; stock: a CC0 photo; user-folder: the user's own files). Missing data is never guessed: such beats say what they need. The rhythm follows a reel cadence: speaker first and last, covers 2.5–7 s and never back to back, no speaker-only stretch past 7 s, and within the talking-head limits (at most 3 scenes, covers at most 25 % of the reel); only dense, when the user asks for it, goes past those limits. Returns a table (time, words, treatment, route, what is on screen, timing, why) and a planBrollId.
 Call it after analyze (with planId once there is a plan: it plans after the cuts, clear of the plan's visuals). Show the table to the user and wait for their approval, then call source_broll with the approved beat ids. AI-generated B-roll is off.`;
 
 const CadenceSchema = z.union([
@@ -23,6 +23,8 @@ const CadenceSchema = z.union([
     coverMinMs: z.number().int().min(1_500).max(6_000).optional(),
     coverMaxMs: z.number().int().min(3_000).max(12_000).optional(),
     coverage: z.number().min(0.05).max(0.8).optional().describe('Share of the reel under B-roll'),
+    maxScenes: z.number().int().min(1).max(20).optional().describe('Most scenes in the reel'),
+    maxCoverShare: z.number().min(0).max(1).optional().describe('Most of the reel under covers'),
   }),
 ]);
 
@@ -36,7 +38,7 @@ export function registerPlanBrollTool(server: McpServer, services: Services): vo
         analysisId: z.string().min(1).describe('analysisId returned by analyze'),
         planId: z.string().min(1).optional().describe('planId from plan_edit or revise (optional)'),
         cadence: CadenceSchema.optional().describe(
-          'calm (~25% B-roll), reel (default, ~40%), dense (~55%), or numbers to change',
+          'calm (~25% B-roll), reel (default: up to 40%, at most 3 scenes, covers ≤ 25%), dense (~55%, past the talking-head limits; only when the user asks), or numbers to change',
         ),
         routes: z
           .array(z.enum(BROLL_ROUTES as [string, ...string[]]))

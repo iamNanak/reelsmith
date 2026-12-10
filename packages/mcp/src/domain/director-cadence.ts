@@ -1,7 +1,10 @@
+import { TALKING_HEAD_LIMITS } from './limit-kit.js';
+
 /**
  * How often B-roll cuts in. The numbers come from two published b-roll practices (a measured
  * taste profile of fast-cut explainers, ~20–50% coverage and ~2–4 s beats, and a talking-head
  * rhythm check: covers 3–8 s, no speaker-only stretch past ~8 s), tightened for 9:16 reels.
+ * Calm and reel stay within the talking-head limits (limit-kit.ts); only dense goes past them.
  */
 export interface Cadence {
   /** Speaker only for this long at the start: the viewer meets the person first. */
@@ -17,6 +20,10 @@ export interface Cadence {
   readonly minSpeakerMs: number;
   /** Share of the reel under B-roll the director aims for (0–1). */
   readonly coverage: number;
+  /** Most scenes in the reel (a talking head carries at most three inserts). */
+  readonly maxScenes: number;
+  /** Most of the reel under covers, which hide the speaker (0–1). */
+  readonly maxCoverShare: number;
 }
 
 type CadencePreset = 'calm' | 'reel' | 'dense';
@@ -30,12 +37,21 @@ const REEL: Cadence = {
   overlayMaxMs: 4_500,
   minSpeakerMs: 1_000,
   coverage: 0.4,
+  maxScenes: TALKING_HEAD_LIMITS.maxInserts,
+  maxCoverShare: TALKING_HEAD_LIMITS.maxFullScreenShare,
 };
 
 const CADENCE_PRESETS: Readonly<Record<CadencePreset, Cadence>> = {
   calm: { ...REEL, maxSpeakerMs: 9_000, coverage: 0.25 },
   reel: REEL,
-  dense: { ...REEL, maxSpeakerMs: 5_000, coverage: 0.55 },
+  // Dense is asked for: it goes past the talking-head limits, which then warn.
+  dense: {
+    ...REEL,
+    maxSpeakerMs: 5_000,
+    coverage: 0.55,
+    maxScenes: Number.POSITIVE_INFINITY,
+    maxCoverShare: 1,
+  },
 };
 
 export type CadenceInput = CadencePreset | Partial<Cadence> | undefined;

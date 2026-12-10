@@ -17,13 +17,13 @@ afterEach(async () => {
   await h.close();
 });
 
-/** Four accents: one more than a talking head carries. */
+/** Four punch-ins: one more than a talking head carries. */
 const BUSY = {
   camera: {
-    moves: [400, 1550, 3000, 4200].map((startMs, k) => ({
-      id: `accent-${String(k + 1)}`,
-      kind: 'punch',
-      range: { startMs, endMs: startMs + 400 },
+    moves: [0, 1300, 2600, 3900].map((startMs, k) => ({
+      id: `punch-in-${String(k + 1)}`,
+      kind: 'punch-in',
+      range: { startMs, endMs: startMs + 1200 },
     })),
   },
 };
@@ -42,7 +42,7 @@ describe('talking-head limits', () => {
     const planned = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId, BUSY) });
     const started = await h.call('render', { planId: planned.structured['planId'] });
     const done = await untilDone(h, started.structured['jobId']);
-    expect(done.text).toContain('Output QA: 4 punch-ins and accents');
+    expect(done.text).toContain('Output QA: 4 punch-ins;');
   });
 
   it('analyze explains the cuts from cut-notes.json', async () => {

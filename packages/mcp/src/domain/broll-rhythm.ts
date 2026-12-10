@@ -100,9 +100,11 @@ interface StretchAt {
   readonly next: Stretch | undefined;
   /** Neither the first nor the last stretch. */
   readonly inner: boolean;
+  /** The reel already has the cadence's most scenes: a long speaker stretch must stand. */
+  readonly atSceneCap: boolean;
 }
 
-function speakerWarnings({ st, inner }: StretchAt, cadence: Cadence): RhythmIssue[] {
+function speakerWarnings({ st, inner, atSceneCap }: StretchAt, cadence: Cadence): RhythmIssue[] {
   const len = st.toMs - st.fromMs;
   const out: RhythmIssue[] = [];
   if (inner && len < cadence.minSpeakerMs)
@@ -112,7 +114,7 @@ function speakerWarnings({ st, inner }: StretchAt, cadence: Cadence): RhythmIssu
         `only ${s(len)} of the speaker between scenes (${span(st)}): let the scenes meet, or give the speaker a real beat`,
       ),
     );
-  if (len > cadence.maxSpeakerMs)
+  if (len > cadence.maxSpeakerMs && !atSceneCap)
     out.push(
       warning(
         'SPEAKER_TOO_LONG',
@@ -172,9 +174,10 @@ export function rhythmIssues(req: {
     );
   if (stretches.at(-1)?.kind !== 'speaker' && scenes.length > 0)
     out.push(warning('NOT_CLOSING_ON_SPEAKER', 'the reel does not close on the speaker'));
+  const atSceneCap = scenes.length >= req.cadence.maxScenes;
   stretches.forEach((st, i) => {
     const inner = i > 0 && i < stretches.length - 1;
-    out.push(...stretchWarnings({ st, next: stretches[i + 1], inner }, req.cadence));
+    out.push(...stretchWarnings({ st, next: stretches[i + 1], inner, atSceneCap }, req.cadence));
   });
   return out;
 }

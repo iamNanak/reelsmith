@@ -18,6 +18,7 @@ import {
   WORDS,
 } from '../../test/auto-motion-fixture.js';
 import { isAutoId } from './auto-motion.js';
+import { TALKING_HEAD_LIMITS, talkingHeadIssues } from './talking-head-limits.js';
 import { isNumberWord } from './word-kinds.js';
 import { MOTION_INTENSITIES, type MotionIntensity } from './auto-motion-profile.js';
 
@@ -38,6 +39,26 @@ describe('auto motion', () => {
     for (const intensity of MOTION_INTENSITIES) {
       expect(codes(run(p, intensity)), intensity).toEqual(codes(p));
     }
+  });
+
+  it('keeps within the talking-head punch-in limit at every intensity', () => {
+    for (const intensity of MOTION_INTENSITIES) {
+      const out = run(plan(), intensity);
+      const punchIns = bases(out).filter((m) => m.kind === 'punch-in');
+      expect(punchIns.length, intensity).toBeLessThanOrEqual(TALKING_HEAD_LIMITS.maxPunchIns);
+      const found = talkingHeadIssues({ plan: out, analysis: ANALYSIS }).map((i) => i.code);
+      expect(found, intensity).not.toContain('PUNCH_INS_TOO_MANY');
+    }
+  });
+
+  it("counts the user's own punch-ins toward that limit", () => {
+    const own = [0, 1].map((k) => ({
+      id: `mine-${String(k)}`,
+      kind: 'punch-in',
+      range: { startMs: 30_000 + k * 3000, endMs: 32_500 + k * 3000 },
+    }));
+    const out = run(plan({ camera: { moves: own } }));
+    expect(moves(out).filter((m) => m.kind === 'punch-in')).toHaveLength(3);
   });
 
   it('puts at most three accents in the plan, a second apart, on featured and stressed words', () => {

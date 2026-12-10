@@ -80,7 +80,10 @@ function gapBetween(a: { fromMs: number; toMs: number }, b: { fromMs: number; to
  * True when the scene's words are its own and covers keep apart; two scenes closer than a real
  * beat of speaker are joined later (iart.ai: let scenes meet, a sliver of face reads as a flicker).
  */
-function fits(scene: Scene, taken: readonly Scene[], cadence: Cadence): boolean {
+function fits(scene: Scene, taken: readonly Scene[], input: ScheduleInput): boolean {
+  const { cadence } = input;
+  if (taken.length >= cadence.maxScenes) return false;
+  if (scene.idea.treatment === 'cover' && !coverFits(input, taken, scene)) return false;
   return taken.every((other) => {
     const words =
       scene.idea.startWord <= other.idea.endWord && other.idea.startWord <= scene.idea.endWord;
@@ -88,6 +91,15 @@ function fits(scene: Scene, taken: readonly Scene[], cadence: Cadence): boolean 
     const covers = scene.idea.treatment === 'cover' && other.idea.treatment === 'cover';
     return !covers || gapBetween(scene, other) >= cadence.minSpeakerMs * 2;
   });
+}
+
+const coverMs = (scenes: readonly Scene[]) =>
+  covered(scenes.filter((x) => x.idea.treatment === 'cover'));
+
+/** The covers, `extra` included, stay within the cadence's share of the reel. */
+function coverFits(input: ScheduleInput, taken: readonly Scene[], extra: Scene): boolean {
+  const others = taken.filter((x) => x.lineId !== extra.lineId);
+  return coverMs([...others, extra]) <= input.cadence.maxCoverShare * input.durationMs;
 }
 
 /** The last word before `i` that is still in the reel. */
@@ -99,14 +111,17 @@ function wordBefore(input: ScheduleInput, i: number): number | undefined {
 /** Scenes closer than a real beat of speaker meet: the earlier runs on to the later one. */
 function joinClose(input: ScheduleInput, scenes: Scene[]): Scene[] {
   const sorted = [...scenes].sort((a, b) => a.fromMs - b.fromMs);
-  return sorted.map((scene, k) => {
+  const out = [...sorted];
+  sorted.forEach((scene, k) => {
     const next = sorted[k + 1];
-    if (next === undefined || gapBetween(scene, next) >= input.cadence.minSpeakerMs) return scene;
+    if (next === undefined || gapBetween(scene, next) >= input.cadence.minSpeakerMs) return;
     const end = wordBefore(input, next.idea.startWord);
-    if (end === undefined || end <= scene.idea.endWord) return scene;
+    if (end === undefined || end <= scene.idea.endWord) return;
     const idea = { ...scene.idea, endWord: end };
-    return { ...scene, idea, ...ideaWindow(input, idea) };
+    const joined = { ...scene, idea, ...ideaWindow(input, idea) };
+    if (idea.treatment !== 'cover' || coverFits(input, out, joined)) out[k] = joined;
   });
+  return out;
 }
 
 function sceneFor(input: ScheduleInput, lineId: string, idea: BeatIdea): Scene {
@@ -125,7 +140,7 @@ function tryLine(
     const options = [idea, asOverlay(idea)].filter((x): x is BeatIdea => x !== undefined);
     for (const option of options) {
       const scene = sceneFor(input, line.id, option);
-      if (fits(scene, ctx.taken, input.cadence)) return scene;
+      if (fits(scene, ctx.taken, input)) return scene;
     }
   }
   return undefined;
@@ -177,7 +192,7 @@ function longestGap(input: ScheduleInput, taken: readonly Scene[]) {
 
 /** Long speaker-only stretches, longest first, get the strongest overlay or cover inside them. */
 function fillPass(input: ScheduleInput, lines: readonly DirectorLine[], taken: Scene[]) {
-  for (let round = 0; round < 12; round++) {
+  for (let round = 0; round < 12 && taken.length < input.cadence.maxScenes; round++) {
     const gap = longestGap(input, taken);
     if (gap.toMs - gap.fromMs <= input.cadence.maxSpeakerMs) return;
     const inside = lines

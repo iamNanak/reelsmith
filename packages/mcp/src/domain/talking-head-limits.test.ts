@@ -87,14 +87,30 @@ describe('talkingHeadIssues', () => {
     const busy = plan({
       visuals: [4, 10, 16, 22].map((w, k) => visual(`v${String(k)}`, [w, w], 'lower-plate')),
       camera: {
-        moves: [3, 9, 15, 21].map((w, k) => ({
+        moves: [0, 8, 16, 24].map((w, k) => ({
           id: `m${String(k)}`,
-          kind: 'punch',
-          range: { startMs: w * 500, endMs: w * 500 + 400 },
+          kind: 'punch-in',
+          range: { startMs: w * 500, endMs: w * 500 + 3000 },
         })),
       },
     });
     expect(codes(busy)).toEqual(['INSERTS_TOO_MANY', 'PUNCH_INS_TOO_MANY']);
+  });
+
+  it('counts only comic punch-ins, not slow zooms or short accents', () => {
+    const kinds = ['punch-in', 'zoom', 'punch-in', 'zoom', 'punch-in', 'zoom'];
+    const moves = kinds.map((kind, k) => ({
+      id: `b${String(k)}`,
+      kind,
+      range: { startMs: k * 3000, endMs: k * 3000 + 3000 },
+    }));
+    const accents = [2500, 8500, 14_500].map((startMs, k) => ({
+      id: `a${String(k)}`,
+      kind: k === 0 ? 'hit' : 'punch',
+      range: { startMs, endMs: startMs + 400 },
+    }));
+    const sorted = [...moves, ...accents].sort((a, b) => a.range.startMs - b.range.startMs);
+    expect(codes(plan({ camera: { moves: sorted } }))).toEqual([]);
   });
 
   it('keeps the hook clear and the face on screen between cutaways', () => {

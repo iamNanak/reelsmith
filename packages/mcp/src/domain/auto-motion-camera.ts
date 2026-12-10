@@ -9,6 +9,8 @@ import {
 import { onBeat } from './auto-motion-beats.js';
 import type { MotionContext } from './auto-motion-profile.js';
 import { beatHints, type BeatHint } from './plan-hints.js';
+import { TALKING_HEAD_LIMITS } from './limit-kit.js';
+import { comicPunchIns } from './talking-head-limits.js';
 import { isContentWord, isNumberWord } from './word-kinds.js';
 
 /** A base move shorter than this reads as a glitch, not a camera move. */
@@ -131,13 +133,18 @@ function unsnappedBases(ctx: MotionContext, busy: readonly TimeRange[]): CameraM
   const { profile } = ctx;
   const words = keptTranscript(ctx);
   const beats = beatHints(words);
+  let punchIns = comicPunchIns(ctx.plan).length;
   return beats.flatMap((_, k): CameraMove[] => {
     if (k % profile.baseEvery !== 0) return [];
     const turn = Math.floor(k / profile.baseEvery) % profile.baseKinds.length;
-    const kind = profile.baseKinds[turn] ?? 'zoom';
+    const wanted = profile.baseKinds[turn] ?? 'zoom';
+    // Past the talking-head cap a punch-in becomes a slow zoom.
+    const kind =
+      wanted === 'punch-in' && punchIns >= TALKING_HEAD_LIMITS.maxPunchIns ? 'zoom' : wanted;
     const span = baseSpan({ beats, k, words }, kind, ctx.analysis.media.durationMs);
     const free = span === undefined ? undefined : longestFree(span, busy);
     if (free === undefined || free.endMs - free.startMs < MIN_BASE_MS) return [];
+    if (kind === 'punch-in') punchIns += 1;
     return [{ id: 'auto', kind, range: free, target: 'face', scale: profile.baseScale[kind] }];
   });
 }

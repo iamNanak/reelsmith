@@ -21,7 +21,7 @@
  * Modified by Reelsmith: rewritten in TypeScript as plan warnings on our edit plan; inserts and
  * punch-ins are counted per reel; look-aways come from our face track (no eye landmarks).
  */
-import type { PlanIssue } from '@reelsmith/schema';
+import type { CameraMove, EditPlan, PlanIssue } from '@reelsmith/schema';
 import {
   seconds,
   TALKING_HEAD_LIMITS,
@@ -41,7 +41,6 @@ import {
 
 export { TALKING_HEAD_LIMITS, type TalkingHeadFacts, type TalkingHeadLimits } from './limit-kit.js';
 
-const PUNCH_KINDS: ReadonlySet<string> = new Set(['punch-in', 'punch', 'hit']);
 const STEP_MS = 50;
 
 /** Talking-head budgets as warnings; they never block a render and never change the plan. */
@@ -116,6 +115,14 @@ function shareIssues(context: LimitContext): PlanIssue[] {
   return issues;
 }
 
+/**
+ * The comic punch-ins (a sudden jump closer) the cap counts; slow zooms and short punch/hit
+ * accents (the plan caps those at three itself) do not count.
+ */
+export function comicPunchIns(plan: EditPlan): CameraMove[] {
+  return (plan.camera?.moves ?? []).filter((move) => move.kind === 'punch-in');
+}
+
 function countIssues({ plan, windows, limits }: LimitContext): PlanIssue[] {
   const issues: PlanIssue[] = [];
   if (windows.length > limits.maxInserts) {
@@ -127,12 +134,12 @@ function countIssues({ plan, windows, limits }: LimitContext): PlanIssue[] {
       ),
     );
   }
-  const punches = (plan.camera?.moves ?? []).filter((move) => PUNCH_KINDS.has(move.kind));
+  const punches = comicPunchIns(plan);
   if (punches.length > limits.maxPunchIns) {
     issues.push(
       warn(
         { code: 'PUNCH_INS_TOO_MANY', path: 'camera.moves' },
-        `${String(punches.length)} punch-ins and accents; more than ${String(limits.maxPunchIns)} per reel reads as a zoom on every cut.`,
+        `${String(punches.length)} punch-ins; more than ${String(limits.maxPunchIns)} per reel reads as a zoom on every cut.`,
         `Keep ${String(limits.maxPunchIns)} (the hook, the twist, the biggest beat): ${punches.map((m) => m.id).join(', ')}.`,
       ),
     );
