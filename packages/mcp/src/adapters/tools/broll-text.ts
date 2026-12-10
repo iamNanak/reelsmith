@@ -1,4 +1,5 @@
 import type { BrollMomentResult, PickedBroll } from '../../application/broll.js';
+import { shortTitle } from '../../domain/broll-plan.js';
 import type { BrollCandidate } from '../../ports/broll-library.port.js';
 
 function shape(c: BrollCandidate): string {
@@ -10,7 +11,7 @@ function shape(c: BrollCandidate): string {
 function candidateLine(c: BrollCandidate, letter: string): string {
   const by = c.creator === undefined ? '' : ` by ${c.creator}`;
   const where = c.path ?? c.sourcePage;
-  return `     ${letter}. ${c.id} "${c.title}"${by}, ${c.licence}${shape(c)}${where === undefined ? '' : `; ${where}`}`;
+  return `     ${letter}. ${c.id} "${shortTitle(c.title)}"${by}, ${c.licence}${shape(c)}${where === undefined ? '' : `; ${where}`}`;
 }
 
 export function momentLines(m: BrollMomentResult, i: number): string[] {

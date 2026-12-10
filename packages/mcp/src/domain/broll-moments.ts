@@ -69,10 +69,16 @@ function verbLike(first: TranscriptWord, second: TranscriptWord): boolean {
 /** Hyphenated describing words ("AI-generated") are capitalised but are not names. */
 const DESCRIBING = /-\p{Ll}/u;
 
+/** "AI-generated" describes; a two-letter "AI" or "TV" is rarely a thing a photo can show. */
+function nameStart(words: readonly TranscriptWord[], i: number): boolean {
+  if (!isProperNoun(words, i) || isProperNoun(words, i - 1)) return false;
+  const text = words[i]?.text ?? '';
+  return !DESCRIBING.test(text) && bareWord(text).replace(/'s$/u, '').length > 2;
+}
+
 /** A run of capitalised words that do not start sentences: "San Xing Dwe", "Bona Film Group". */
 function nameAt(words: readonly TranscriptWord[], i: number): Phrase | undefined {
-  if (!isProperNoun(words, i) || isProperNoun(words, i - 1)) return undefined;
-  if (DESCRIBING.test(words[i]?.text ?? '')) return undefined;
+  if (!nameStart(words, i)) return undefined;
   let end = i;
   while (isProperNoun(words, end + 1) && !endsSentence(words[end]?.text ?? '.')) end += 1;
   return { start: i, end, score: 4 + (end - i), reason: 'a name' };
@@ -135,6 +141,16 @@ function wordsText(words: readonly TranscriptWord[], start: number, end: number)
     .join(' ');
 }
 
+/** The search words: misheard names fixed, no possessive ("Vidu's" → "Vidu"). */
+function searchWords(
+  words: readonly TranscriptWord[],
+  phrase: Phrase,
+  options: BrollMomentOptions,
+) {
+  const text = applyReplace(wordsText(words, phrase.start, phrase.end), options.replace);
+  return text.replace(/['’]s$/u, '');
+}
+
 function overlaps(a: { start: number; end: number }, b: { startWord: number; endWord: number }) {
   return a.start <= b.endWord && b.startWord <= a.end;
 }
@@ -155,7 +171,7 @@ export function findBrollMoments(
     const at = words[phrase.start]?.range.startMs ?? 0;
     const range = span(words, phrase);
     if (at < HOOK_CLEAR_MS || (options.avoid ?? []).some((a) => overlaps(range, a))) continue;
-    const query = applyReplace(wordsText(words, phrase.start, phrase.end), options.replace);
+    const query = searchWords(words, phrase, options);
     const near = (m: BrollMoment) =>
       Math.abs((words[m.startWord]?.range.startMs ?? 0) - at) < MIN_GAP_MS;
     if (chosen.some((m) => near(m) || m.query.toLowerCase() === query.toLowerCase())) continue;

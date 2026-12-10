@@ -7,7 +7,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { findBrollMoments, type BrollMoment } from '../domain/broll-moments.js';
-import { brollContext, photoVisual, type BrollPick } from '../domain/broll-plan.js';
+import { brollContext, photoVisual, shortTitle, type BrollPick } from '../domain/broll-plan.js';
 import type {
   BrollCandidate,
   BrollFile,
@@ -88,38 +88,39 @@ function ownMoments(
   );
 }
 
+/** Every moment's search at once; the library spaces its web calls out. */
 async function searchAll(deps: BrollDeps, moments: readonly BrollMoment[], req: FindBrollRequest) {
-  const results: BrollMomentResult[] = [];
-  for (const moment of moments) {
-    const found = await deps.broll.search(moment.query, {
-      limit: req.perMoment,
-      signal: req.signal,
-    });
-    results.push(
-      found.ok
-        ? { ...moment, candidates: found.value }
-        : { ...moment, candidates: [], problem: found.error.message },
-    );
-  }
-  return results;
+  return Promise.all(
+    moments.map(async (moment): Promise<BrollMomentResult> => {
+      const found = await deps.broll.search(moment.query, {
+        limit: req.perMoment,
+        signal: req.signal,
+      });
+      if (found.ok) return { ...moment, candidates: found.value };
+      return { ...moment, candidates: [], problem: found.error.message };
+    }),
+  );
 }
 
 async function previews(
   deps: BrollDeps,
   moments: readonly BrollMomentResult[],
   req: FindBrollRequest,
-) {
-  const wanted = moments.flatMap((m, i) =>
-    m.candidates.slice(0, 2).map((c, j) => ({ c, label: `${String(i + 1)}${'ab'[j] ?? ''}` })),
+): Promise<FoundBroll['thumbnails']> {
+  const wanted = moments
+    .flatMap((m, i) =>
+      m.candidates.slice(0, 2).map((c, j) => ({ c, label: `${String(i + 1)}${'ab'[j] ?? ''}` })),
+    )
+    .slice(0, req.thumbnails);
+  const got = await Promise.all(
+    wanted.map(async ({ c, label }) => ({
+      label: `${label}. ${shortTitle(c.title)} (${c.id})`,
+      thumbnail: await deps.broll.thumbnail(c.id, { signal: req.signal }),
+    })),
   );
-  const thumbnails: FoundBroll['thumbnails'][number][] = [];
-  for (const { c, label } of wanted.slice(0, req.thumbnails)) {
-    if (req.signal?.aborted === true) break;
-    const thumbnail = await deps.broll.thumbnail(c.id, { signal: req.signal });
-    if (thumbnail !== undefined)
-      thumbnails.push({ label: `${label}. ${c.title} (${c.id})`, thumbnail });
-  }
-  return thumbnails;
+  return got.flatMap((g) =>
+    g.thumbnail === undefined ? [] : [{ label: g.label, thumbnail: g.thumbnail }],
+  );
 }
 
 /**
@@ -162,25 +163,22 @@ export interface PickedBroll {
   readonly problem?: EngineError;
 }
 
-/** Each picked picture on disk with its `photo` visual; a pick that fails says why. */
+/** Each picked picture on disk with its `photo` visual, fetched side by side; a failed pick says why. */
 export async function getBroll(
   deps: BrollDeps,
   req: { readonly picks: readonly BrollPick[]; readonly signal?: AbortSignal | undefined },
 ): Promise<PickedBroll[]> {
-  const out: PickedBroll[] = [];
-  for (const [i, pick] of req.picks.entries()) {
-    const file = await deps.broll.fetch(pick.id, { signal: req.signal });
-    if (!file.ok) {
-      out.push({ pick, problem: file.error });
-      continue;
-    }
-    const { width, height } = file.value.candidate;
-    const shape = {
-      path: file.value.path,
-      ...(width === undefined ? {} : { width }),
-      ...(height === undefined ? {} : { height }),
-    };
-    out.push({ pick, file: file.value, visual: photoVisual(pick, shape, i) });
-  }
-  return out;
+  return Promise.all(
+    req.picks.map(async (pick, i): Promise<PickedBroll> => {
+      const file = await deps.broll.fetch(pick.id, { signal: req.signal });
+      if (!file.ok) return { pick, problem: file.error };
+      const { width, height } = file.value.candidate;
+      const shape = {
+        path: file.value.path,
+        ...(width === undefined ? {} : { width }),
+        ...(height === undefined ? {} : { height }),
+      };
+      return { pick, file: file.value, visual: photoVisual(pick, shape, i) };
+    }),
+  );
 }

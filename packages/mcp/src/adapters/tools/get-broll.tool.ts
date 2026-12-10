@@ -6,6 +6,7 @@ import { getBroll } from '../../application/broll.js';
 import type { Services } from '../../application/services.js';
 import type { BrollPick } from '../../domain/broll-plan.js';
 import { pickedLines } from './broll-text.js';
+import { withDeadline } from '../broll/deadline.js';
 import { errorResult, textResult, type ToolExtra } from './tool-kit.js';
 
 const DESCRIPTION = `Get the B-roll pictures you picked from find_broll onto this computer and turn each into a ready "photo" visual (full-bleed picture with a slow Ken Burns move). Web pictures are checked again for a CC0 or public-domain licence, downloaded (15 MB at most each) into the Reelsmith assets folder with a provenance record (licence, creator, source page, date), and reused after; the user's own pictures stay where they are.
@@ -47,8 +48,9 @@ async function run(
   picks: BrollPick[],
   extra: ToolExtra,
 ): Promise<CallToolResult> {
-  const signal = AbortSignal.any([extra.signal, AbortSignal.timeout(DEADLINE_MS)]);
-  const got = await getBroll(services, { picks, signal });
+  const got = await withDeadline(extra.signal, DEADLINE_MS, (signal) =>
+    getBroll(services, { picks, signal }),
+  );
   const visuals = got.flatMap((g) => (g.visual === undefined ? [] : [g.visual]));
   if (visuals.length === 0) {
     const first = got[0]?.problem ?? engineError('BROLL_UNKNOWN', 'No picture could be fetched.');

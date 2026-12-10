@@ -64,6 +64,14 @@ describe('findBrollMoments', () => {
     expect(findBrollMoments(SCRIPT, { max: 6 }).map((m) => m.query)).not.toContain('permit proves');
   });
 
+  it('searches a name without its possessive, once, and skips two-letter acronyms', () => {
+    const words = spoken(
+      "Okay so listen to this. Acme shipped it. Then AI took over. Months later Acme's team grew.",
+    );
+    const queries = findBrollMoments(words, { max: 6 }).map((m) => m.query);
+    expect(queries).toEqual(['Acme']);
+  });
+
   it('finds nothing in a clip with nothing to show', () => {
     expect(findBrollMoments(spoken('So yeah, it is what it is, you know.'), { max: 5 })).toEqual(
       [],

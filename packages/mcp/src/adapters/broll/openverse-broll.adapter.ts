@@ -20,6 +20,8 @@ const MAX_PICTURE_BYTES = 15_000_000;
 /** Anonymous Openverse allows 100 calls a minute; stay well under it. */
 const MIN_INTERVAL_MS = 700;
 const RETRY_AFTER_MS = 1_500;
+/** Openverse can take 15 s on a query it has not seen; searches run side by side. */
+const API_TIMEOUT_MS = 25_000;
 const UUID = /^[0-9a-f-]{36}$/u;
 
 export interface OpenverseOptions {
@@ -44,28 +46,26 @@ export interface OpenverseSource {
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Openverse calls one at a time, spaced out, with one retry on a 5xx or a rate limit. */
+/**
+ * Openverse calls started at least `gap` apart (several may be in flight: one slow search does
+ * not hold up the rest), with one retry on a 5xx or a rate limit.
+ */
 function apiCaller(options: OpenverseOptions) {
   const sleep = options.sleep ?? realSleep;
   const gap = options.minIntervalMs ?? MIN_INTERVAL_MS;
-  let last = Number.NEGATIVE_INFINITY;
-  let chain: Promise<unknown> = Promise.resolve();
+  let nextSlot = Number.NEGATIVE_INFINITY;
   const once = async (url: string, maxBytes: number, signal?: AbortSignal) => {
-    const wait = last + gap - Date.now();
-    if (wait > 0) await sleep(wait);
-    last = Date.now();
-    return getCapped({ http: options.http, url, maxBytes, signal });
+    const now = Date.now();
+    const slot = Math.max(now, nextSlot);
+    nextSlot = slot + gap;
+    if (slot > now) await sleep(slot - now);
+    return getCapped({ http: options.http, url, maxBytes, signal, timeoutMs: API_TIMEOUT_MS });
   };
-  return (url: string, maxBytes: number, signal?: AbortSignal) => {
-    const run = async (): Promise<Result<Buffer, EngineError>> => {
-      const first = await once(url, maxBytes, signal);
-      if (first.ok || !/HTTP (?:5\d\d|429)/u.test(first.error.message)) return first;
-      await sleep(RETRY_AFTER_MS);
-      return once(url, maxBytes, signal);
-    };
-    const next = chain.then(run, run);
-    chain = next;
-    return next;
+  return async (url: string, maxBytes: number, signal?: AbortSignal) => {
+    const first = await once(url, maxBytes, signal);
+    if (first.ok || !/HTTP (?:5\d\d|429)/u.test(first.error.message)) return first;
+    await sleep(RETRY_AFTER_MS);
+    return once(url, maxBytes, signal);
   };
 }
 
@@ -149,6 +149,7 @@ async function download(
     url: item.url,
     maxBytes: MAX_PICTURE_BYTES,
     signal,
+    timeoutMs: 30_000,
   });
   if (!got.ok) return got;
   const saved = await save(ctx, item, got.value);

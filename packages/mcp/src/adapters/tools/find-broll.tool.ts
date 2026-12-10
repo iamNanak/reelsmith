@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { findBroll, type FindBrollRequest } from '../../application/broll.js';
 import type { Services } from '../../application/services.js';
 import { momentLines } from './broll-text.js';
+import { withDeadline } from '../broll/deadline.js';
 import { errorResult, textResult, type ToolExtra } from './tool-kit.js';
 
 const DESCRIPTION = `Find picture B-roll for a clip: lines that a matching photo would lift (names, places, concrete things; never the hook's first 2 s), and for each up to 5 pictures, the user's own first (their B-roll folder, REELSMITH_BROLL_DIR, default ~/Movies/Reelsmith/B-roll), then CC0 or public-domain photos from Openverse. Every picture's licence, creator and source page are listed; nothing else is ever offered. Small previews of the first two per line come back as images.
@@ -61,10 +62,12 @@ interface Args {
 }
 
 async function run(services: Services, args: Args, extra: ToolExtra): Promise<CallToolResult> {
-  const signal = AbortSignal.any([extra.signal, AbortSignal.timeout(DEADLINE_MS)]);
-  const found = await findBroll(services, { ...args, thumbnails: args.previews ? 10 : 0, signal });
+  const thumbnails = args.previews ? 10 : 0;
+  const found = await withDeadline(extra.signal, DEADLINE_MS, (signal) =>
+    findBroll(services, { ...args, thumbnails, signal }),
+  );
   if (!found.ok) return errorResult(found.error);
-  const { moments, thumbnails } = found.value;
+  const { moments } = found.value;
   const lines = [
     `analysisId: ${args.analysisId}`,
     ...(args.planId === undefined ? [] : [`planId: ${args.planId}`]),
@@ -74,7 +77,7 @@ async function run(services: Services, args: Args, extra: ToolExtra): Promise<Ca
       ? 'next: no line names a thing to show; pass searches with your own words, or skip B-roll.'
       : 'next: call get_broll with picks [{ id, startWord, endWord }] for the 3–5 pictures that really show what is said (skip weak matches), then add the visuals it returns.',
   ];
-  const images = thumbnails.flatMap(({ label, thumbnail }) => [
+  const images = found.value.thumbnails.flatMap(({ label, thumbnail }) => [
     { type: 'text' as const, text: label },
     {
       type: 'image' as const,

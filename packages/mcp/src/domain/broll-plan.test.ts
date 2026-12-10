@@ -1,6 +1,6 @@
 import type { EditPlan, TranscriptWord } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { brollContext, photoVisual } from './broll-plan.js';
+import { brollContext, photoVisual, shortTitle } from './broll-plan.js';
 
 const words: TranscriptWord[] = [0, 1, 2, 3, 4].map((i) => ({
   i,
@@ -65,5 +65,14 @@ describe('photoVisual', () => {
       0,
     );
     expect(asked).toMatchObject({ layout: 'full-screen', data: { move: 'pull-out' } });
+  });
+});
+
+describe('shortTitle', () => {
+  it('keeps short titles and cuts long ones at 70 characters', () => {
+    expect(shortTitle('Sanxingdui Bronze Mask')).toBe('Sanxingdui Bronze Mask');
+    const long = shortTitle('x'.repeat(200));
+    expect(long).toHaveLength(68);
+    expect(long.endsWith('…')).toBe(true);
   });
 });

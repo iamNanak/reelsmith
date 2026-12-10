@@ -1,11 +1,14 @@
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { HttpClient } from '@reelsmith/platform';
+import { err } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import {
   createOpenverseSource,
   OPENVERSE_API,
 } from '../../src/adapters/broll/openverse-broll.adapter.js';
+import { getCapped } from '../../src/adapters/broll/http-body.js';
 import { fakeHttp, JPEG, openverseItem, uuid, type Canned } from '../support/fake-http.js';
 
 const json = (value: unknown): Canned => ({ body: JSON.stringify(value) });
@@ -121,5 +124,40 @@ describe('Openverse B-roll source', () => {
     await Promise.all([web.search('a', 1), web.search('b', 1)]);
     expect(waits).toHaveLength(1);
     expect(waits[0]).toBeGreaterThan(59_000);
+  });
+});
+
+describe('getCapped', () => {
+  const hanging: HttpClient = {
+    get: (_url, options) =>
+      new Promise((resolve) => {
+        options.signal?.addEventListener('abort', () => {
+          resolve(err({ kind: 'aborted', reason: 'aborted' }));
+        });
+      }),
+  };
+
+  it('gives up on a server that does not answer, so one slow search never holds up the rest', async () => {
+    const got = await getCapped({
+      http: hanging,
+      url: 'https://slow.example/x',
+      maxBytes: 10,
+      timeoutMs: 30,
+    });
+    expect(!got.ok && got.error.code).toBe('BROLL_SEARCH_FAILED');
+    expect(!got.ok && got.error.message).toContain('slow.example: no answer in 0.03 s');
+  });
+
+  it('says ABORTED when the caller stopped it', async () => {
+    const stop = new AbortController();
+    const pending = getCapped({
+      http: hanging,
+      url: 'https://slow.example/x',
+      maxBytes: 10,
+      signal: stop.signal,
+    });
+    stop.abort();
+    const got = await pending;
+    expect(!got.ok && got.error.code).toBe('ABORTED');
   });
 });

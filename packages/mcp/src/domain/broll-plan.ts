@@ -73,3 +73,8 @@ export function photoVisual(
     theme: 'style-default',
   };
 }
+
+/** Some picture titles run to a paragraph; a line in the reply needs only the start. */
+export function shortTitle(title: string): string {
+  return title.length <= 70 ? title : `${title.slice(0, 67).trimEnd()}…`;
+}
