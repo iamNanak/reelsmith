@@ -11,7 +11,7 @@ import {
 } from '@reelsmith/schema';
 import { brollSoundIssues } from '../domain/broll-issues.js';
 import { withBrandTerms } from '../domain/brand-plan.js';
-import type { BrandRule } from '../domain/brand-terms.js';
+import type { BrandRule, BrandTerm } from '../domain/brand-terms.js';
 import { capabilityIssues } from '../domain/capabilities.js';
 import { craftIssues } from '../domain/craft-issues.js';
 import { footageIssues } from '../domain/footage-issues.js';
@@ -96,7 +96,7 @@ export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<Plan
   const boxes = await captionBoxes(deps.visuals, { plan, canvases: bandCanvases(plan) });
   const engine = [
     ...matchIssues,
-    ...(await engineIssues({ deps, plan, stored: stored.analysis, boxes })),
+    ...(await engineIssues({ deps, plan, stored: stored.analysis, boxes, terms })),
   ];
   if (hasErrors(engine)) {
     return failed(engine);
@@ -167,9 +167,11 @@ interface EngineCheck {
   readonly plan: EditPlan;
   readonly stored: StoredAnalysis;
   readonly boxes: ReadonlyMap<Canvas, FrameBox>;
+  readonly terms: readonly BrandTerm[];
 }
 
-async function engineIssues({ deps, plan, stored, boxes }: EngineCheck): Promise<PlanIssue[]> {
+async function engineIssues(check: EngineCheck): Promise<PlanIssue[]> {
+  const { deps, plan, stored, boxes } = check;
   const frameOf = framesFrom(plan, boxes);
   const [styles, tracks, luts, sounds, profileIds, slotIssues, missing] = await Promise.all([
     deps.styles.listStyles(),
@@ -200,14 +202,21 @@ async function engineIssues({ deps, plan, stored, boxes }: EngineCheck): Promise
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
-  const craft = allCraftIssues(plan, stored.analysis, hasFeatured(styles, plan));
+  const craft = allCraftIssues(plan, stored.analysis, {
+    featuredSlot: hasFeatured(styles, plan),
+    brandTerms: check.terms.map((t) => t.term),
+  });
   return [...capability, ...visuals, ...broll, ...(styleMissing ? [] : slotIssues), ...craft];
 }
 
 /** Craft, pacing and footage hints: warnings only, never errors. */
-function allCraftIssues(plan: EditPlan, analysis: Analysis, featuredSlot: boolean): PlanIssue[] {
+function allCraftIssues(
+  plan: EditPlan,
+  analysis: Analysis,
+  craft: { featuredSlot: boolean; brandTerms: readonly string[] },
+): PlanIssue[] {
   return [
-    ...craftIssues({ plan, analysis, featuredSlot }),
+    ...craftIssues({ plan, analysis, ...craft }),
     ...pacingIssues({ plan, analysis }),
     ...footageIssues(plan, analysis),
   ];

@@ -132,6 +132,16 @@ describe('craftIssues', () => {
     expect(codes(short)).not.toContain('CAMERA_MISSING');
   });
 
+  it("takes a name in the user's brand vocabulary as spelled right", () => {
+    const lazy = plan({ captions: { enabled: true, emphasis: [1] } });
+    const found = (brandTerms: readonly string[]) =>
+      craftIssues({ plan: lazy, analysis: ANALYSIS, featuredSlot: false, brandTerms }).map(
+        (issue) => issue.code,
+      );
+    expect(found([])).toContain('LIKELY_MISHEARD');
+    expect(found(['San Xing Dwe'])).not.toContain('LIKELY_MISHEARD');
+  });
+
   it('accepts a per-word override as a fix for a misheard name', () => {
     const fixed = plan({
       ...GOOD,

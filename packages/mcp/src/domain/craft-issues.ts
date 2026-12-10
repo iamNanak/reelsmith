@@ -13,6 +13,8 @@ export interface CraftFacts {
   readonly analysis: Analysis;
   /** The style has a `featured` slot (big words), so its density is worth checking. */
   readonly featuredSlot: boolean;
+  /** The user's brand vocabulary: its words are spelled as the user wants, never misheard. */
+  readonly brandTerms?: readonly string[];
 }
 
 const LONG_REEL_MS = 30_000;
@@ -43,7 +45,7 @@ export function craftIssues(facts: CraftFacts): PlanIssue[] {
       ? featuredIssues({ plan, words: analysis.transcript.words, beats, keptMs })
       : []),
     ...longReelIssues(plan, keptMs),
-    ...misheardIssues(plan, words),
+    ...misheardIssues(plan, words, facts.brandTerms ?? []),
   ];
 }
 
@@ -197,10 +199,13 @@ function longReelIssues(plan: EditPlan, keptMs: number): PlanIssue[] {
   return issues;
 }
 
-function misheardIssues(plan: EditPlan, words: readonly TranscriptWord[]): PlanIssue[] {
-  const fixed = new Set(
-    plan.captions.replace.flatMap((rule) => rule.from.split(/\s+/u).map(bareWord)),
-  );
+function misheardIssues(
+  plan: EditPlan,
+  words: readonly TranscriptWord[],
+  brandTerms: readonly string[],
+): PlanIssue[] {
+  const spelled = [...plan.captions.replace.map((rule) => rule.from), ...brandTerms];
+  const fixed = new Set(spelled.flatMap((text) => text.split(/\s+/u).map(bareWord)));
   const overridden = new Set(plan.captions.overrides.map((o) => o.word));
   const open = misheardHints(words).filter(
     (hint) =>
