@@ -35,17 +35,36 @@ const toFrame = sourceToFrameAt({ source: { width, height }, frame });
 const box = { x: 0.4, y: 0.2, w: 0.2, h: 0.1 };
 
 describe('placeSpeakers', () => {
-  it('gives behind-speaker visuals the speaker seen around their words only', async () => {
+  it('gives behind-speaker and lower-plate visuals the speaker seen around their words only', async () => {
     const faceTracks = track([
       { atMs: 2100, box },
       { atMs: 9000, box: { ...box, x: 0 } },
     ]);
-    const visuals = [scheduled('behind-speaker'), scheduled('lower-plate')];
-    const input = { visuals, toFrame, frame, faceTracks, faceTrackPath: 'f' };
+    const visuals = ['behind-speaker', 'lower-plate', 'full-screen'] as const;
+    const input = {
+      visuals: visuals.map(scheduled),
+      toFrame,
+      frame,
+      faceTracks,
+      faceTrackPath: 'f',
+    };
     const placed = await placeSpeakers(input);
     expect(placed.issues).toEqual([]);
-    expect(placed.visuals[0]?.speakerBoxes).toHaveLength(2);
-    expect(placed.visuals[1]?.speakerBoxes).toBeUndefined();
+    for (const item of placed.visuals.slice(0, 2)) {
+      expect(item.speakerBoxes).toHaveLength(2);
+      expect(item.faceBox).toEqual(item.speakerBoxes?.[0]);
+      expect(item.splitAim?.x).toBeCloseTo(0.5, 2);
+    }
+    expect(placed.visuals[2]?.speakerBoxes).toBeUndefined();
+  });
+
+  it('warns about no face track only when a behind-speaker visual needs one', async () => {
+    const faceTracks: FaceTrackSource = {
+      read: () => Promise.resolve(err(engineError('FACE_TRACK_UNREADABLE', 'gone'))),
+    };
+    const visuals = [scheduled('lower-plate')];
+    const placed = await placeSpeakers({ visuals, toFrame, frame, faceTracks });
+    expect(placed).toEqual({ visuals, issues: [] });
   });
 
   it('warns and keeps the usual place without a usable face track', async () => {

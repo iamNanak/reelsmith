@@ -3,7 +3,8 @@ import type { Rect } from '../../domain/geometry.js';
 import type { DisplayListPainter, ImageSource } from '../../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
-import type { VisualFrameFn, VisualFrameRequest } from '../../ports/visual-frames.port.js';
+import type { VisualFrameFn } from '../../ports/visual-frames.port.js';
+import { visualRequest } from '../visual-request.js';
 import type { ScheduledVisual } from '../visual-setup.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
@@ -55,7 +56,7 @@ export class VisualPass implements LayerPass {
     return this.emptySplits;
   }
 
-  /** Ids of behind-speaker visuals drawn in front of the speaker, sorted. */
+  /** Ids of behind-speaker visuals drawn in front of the speaker (clear of the face), sorted. */
   get inFront(): string[] {
     return [...this.movedInFront].sort();
   }
@@ -90,21 +91,8 @@ export class VisualPass implements LayerPass {
     return true;
   }
 
-  private request(item: ScheduledVisual, atMs: number): VisualFrameRequest {
-    const { visual, theme, window, words, exitByMs } = item;
-    const { size, captionBox } = this.input;
-    const { speakerBoxes } = item;
-    const base = { visual, theme, size, atMs, window, words };
-    return {
-      ...base,
-      ...(exitByMs === undefined ? {} : { exitByMs }),
-      ...(captionBox === undefined ? {} : { captionBox }),
-      ...(speakerBoxes === undefined ? {} : { speakerBoxes }),
-    };
-  }
-
   private paint(item: ScheduledVisual, atMs: number): Painted | undefined {
-    const list = this.input.frames(this.request(item, atMs));
+    const list = this.input.frames(visualRequest(item, atMs, this.input));
     if (list.items.length === 0) return undefined;
     const key = JSON.stringify(list.items);
     const previous = this.last.get(item.visual.id);
@@ -121,7 +109,7 @@ export class VisualPass implements LayerPass {
   }
 }
 
-/** Draws, over the speaker, the behind-speaker visuals viz could not place clear of them. */
+/** Draws, over the speaker, the behind-speaker visuals viz placed clear of the face only. */
 export class InFrontPass implements LayerPass {
   constructor(
     private readonly surface: Surface,

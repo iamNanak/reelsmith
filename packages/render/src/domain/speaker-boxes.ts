@@ -57,27 +57,35 @@ export interface SpeakerInput {
   readonly frame: Size;
 }
 
-export function speakerBoxes(input: SpeakerInput): Rect[] {
+/** The speaker's head and body boxes; either is absent when it falls outside the frame. */
+export interface SpeakerFigure {
+  readonly head?: Rect;
+  readonly body?: Rect;
+}
+
+export function speakerFigure(input: SpeakerInput): SpeakerFigure {
   const face = facesIn(input);
-  if (face === undefined) return [];
-  const a = { x: face.x0, y: face.y0 };
-  const b = { x: face.x1, y: face.y1 };
-  const w = b.x - a.x;
-  const h = b.y - a.y;
-  const head = {
-    x0: a.x - HEAD.side * w,
-    y0: a.y - HEAD.top * h,
-    x1: b.x + HEAD.side * w,
-    y1: b.y + HEAD.bottom * h,
-  };
-  const top = b.y + BODY.top * h;
-  const body = {
-    x0: a.x - BODY.side * w,
-    y0: top,
-    x1: b.x + BODY.side * w,
-    y1: input.frame.height,
-  };
-  return [clamped(head, input.frame), clamped(body, input.frame)].filter(
-    (box): box is Rect => box !== undefined,
+  if (face === undefined) return {};
+  const w = face.x1 - face.x0;
+  const h = face.y1 - face.y0;
+  const head = clamped(
+    {
+      x0: face.x0 - HEAD.side * w,
+      y0: face.y0 - HEAD.top * h,
+      x1: face.x1 + HEAD.side * w,
+      y1: face.y1 + HEAD.bottom * h,
+    },
+    input.frame,
   );
+  const top = face.y1 + BODY.top * h;
+  const body = clamped(
+    { x0: face.x0 - BODY.side * w, y0: top, x1: face.x1 + BODY.side * w, y1: input.frame.height },
+    input.frame,
+  );
+  return { ...(head === undefined ? {} : { head }), ...(body === undefined ? {} : { body }) };
+}
+
+export function speakerBoxes(input: SpeakerInput): Rect[] {
+  const { head, body } = speakerFigure(input);
+  return [head, body].filter((box): box is Rect => box !== undefined);
 }

@@ -40,3 +40,30 @@ export function roomBeside(area: Box, speakers: readonly Box[], gap: number): Bo
     .filter((strip): strip is Box => strip !== undefined && strip.height > 0)
     .sort((a, b) => b.width * b.height - a.width * a.height);
 }
+
+/** The strips of `area` above, below, left and right of `box`. */
+function stripsAll(area: Box, box: Box): Box[] {
+  const bottom = area.y + area.height;
+  const right = area.x + area.width;
+  const boxBottom = Math.max(area.y, box.y + box.height);
+  const boxRight = Math.max(area.x, box.x + box.width);
+  return [
+    { ...area, height: Math.min(area.height, box.y - area.y) },
+    { ...area, y: boxBottom, height: bottom - boxBottom },
+    { ...area, width: Math.min(area.width, box.x - area.x) },
+    { ...area, x: boxRight, width: right - boxRight },
+  ];
+}
+
+/**
+ * Room clear of the faces (a visual may sit over the body, never the face): the strips of
+ * `area` above, below and beside each face, `gap` px clear of every face. Largest first.
+ */
+export function roomAroundFaces(area: Box, faces: readonly Box[], gap: number): Box[] {
+  const keepOut = faces.map((box) => growBox(box, gap));
+  return keepOut
+    .flatMap((box) => stripsAll(area, box))
+    .filter((strip) => strip.width > 0 && strip.height > 0)
+    .filter((strip) => !keepOut.some((box) => boxesOverlap(strip, box)))
+    .sort((a, b) => b.width * b.height - a.width * a.height);
+}

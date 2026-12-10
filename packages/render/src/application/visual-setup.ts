@@ -22,8 +22,12 @@ export interface ScheduledVisual {
   readonly window: TimeRange;
   readonly words: Timeline['words'];
   readonly exitByMs?: number;
-  /** Where the speaker is while it shows (behind-speaker visuals with a face track only). */
+  /** Where the speaker is while it shows (lower-plate and behind-speaker, with a face track). */
   readonly speakerBoxes?: readonly Rect[];
+  /** The speaker's head while it shows; viz never covers it. */
+  readonly faceBox?: Rect;
+  /** Where a split's speaker half aims if this visual falls back to a split (split-band.ts). */
+  readonly splitAim?: { readonly x: number; readonly y: number };
 }
 
 export interface VisualSetup {
@@ -69,8 +73,16 @@ function withExits(visuals: readonly ScheduledVisual[]): ScheduledVisual[] {
 
 /** The visual without its exit, which withExits works out again. */
 function withoutExit(item: ScheduledVisual): ScheduledVisual {
-  const { visual, theme, window, words, speakerBoxes } = item;
-  return { visual, theme, window, words, ...(speakerBoxes === undefined ? {} : { speakerBoxes }) };
+  const { visual, theme, window, words, speakerBoxes, faceBox, splitAim } = item;
+  return {
+    visual,
+    theme,
+    window,
+    words,
+    ...(speakerBoxes === undefined ? {} : { speakerBoxes }),
+    ...(faceBox === undefined ? {} : { faceBox }),
+    ...(splitAim === undefined ? {} : { splitAim }),
+  };
 }
 
 /**

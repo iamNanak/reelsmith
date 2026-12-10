@@ -1,16 +1,17 @@
 import { SPLIT_SEAM_PX, splitRow, type VizSpec } from '@reelsmith/schema';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
-import { motionAt } from '../domain/motion.js';
+import { motionAt, type Motion } from '../domain/motion.js';
 import { boxesOverlap, layoutOn, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate } from '../domain/template.js';
 import { frameContext, type VisualFrameRequest } from './frame-context.js';
-import { speakerPlacement } from './speaker-placement.js';
+import { speakerPlacement, type SpeakerPlacement } from './speaker-placement.js';
 import { findTemplate } from './templates.js';
 
 export type { VisualFrameRequest } from './frame-context.js';
 
 const EMPTY: DisplayList = { items: [] };
+const NO_ROOM: DisplayList = { items: [], noRoom: true };
 
 /** The opaque top half of a split, and the seam line where it meets the speaker. */
 function splitBackdrop(request: VisualFrameRequest): DisplayItem[] {
@@ -23,7 +24,7 @@ function splitBackdrop(request: VisualFrameRequest): DisplayItem[] {
   ];
 }
 
-function backdrop(request: VisualFrameRequest): DisplayItem[] {
+function backdrop(request: VisualFrameRequest, movedPlate?: Box): DisplayItem[] {
   const { size, captionBox } = request;
   const { layout } = request.visual;
   if (layout === 'split') return splitBackdrop(request);
@@ -32,7 +33,7 @@ function backdrop(request: VisualFrameRequest): DisplayItem[] {
       { kind: 'rect', x: 0, y: 0, width: size.width, height: size.height, fill: 'background' },
     ];
   }
-  const plate = plateBox(layout, size, captionBox);
+  const plate = movedPlate ?? plateBox(layout, size, captionBox);
   if (plate === undefined) return [];
   const radius = Math.round(minTextPx(size) * 0.5);
   return [{ kind: 'rect', ...plate, fill: 'background', radius, opacity: 0.88 }];
@@ -65,7 +66,9 @@ function reachesCaptions(items: readonly DisplayItem[], captionBox: Box | undefi
  * The display list for one visual at one output time. Pure, and never throws: an unknown
  * template, an unsupported layout, data that fails the slot schema, a time outside the
  * visual's active range, or content too big to fit beside the captions all give an empty list.
- * Use validateVisual to see why. A behind-speaker visual is placed clear of `speakerBoxes`.
+ * Use validateVisual to see why. A behind-speaker visual is placed clear of `speakerBoxes`,
+ * and a lower-plate or behind-speaker one never covers `faceBox`: with no face-clear room it
+ * gives an empty list marked `noRoom`, and render shows it as a split instead.
  * A split visual fills the top half with hard cuts on its words; on a canvas that cannot
  * split it is drawn as full-screen.
  */
@@ -76,12 +79,28 @@ export function visualFrame(asked: VisualFrameRequest): DisplayList {
   const motion = motionAt({ ...request, hardCut: split }, request.atMs);
   if (template === undefined || motion === undefined) return EMPTY;
   const placement = speakerPlacement(template, request);
+  if (placement !== undefined && 'noRoom' in placement) return NO_ROOM;
+  return placed({ request, template, motion, placement });
+}
+
+interface Placed {
+  readonly request: VisualFrameRequest;
+  readonly template: VisualTemplate;
+  readonly motion: Motion;
+  readonly placement: Exclude<SpeakerPlacement, { noRoom: true }> | undefined;
+}
+
+/** The visual drawn in its box (its usual one, or where speakerPlacement moved it). */
+function placed({ request, template, motion, placement }: Placed): DisplayList {
   const box = placement === undefined ? {} : { box: placement.box };
   const ctx = frameContext({ request, motion, report: () => undefined, ...box });
   const content = template.frame(request.visual.data, ctx);
   if (content.length === 0) return EMPTY;
   // A split's content sits in the top half; the captions sit on the speaker below it.
+  const split = request.visual.layout === 'split';
   if (!split && reachesCaptions(content, request.captionBox)) return EMPTY;
-  const items = [...backdrop(request), ...content].map((item) => fadeItem(item, motion.opacity));
+  const items = [...backdrop(request, placement?.plate), ...content].map((item) =>
+    fadeItem(item, motion.opacity),
+  );
   return placement?.inFront === true ? { items, inFront: true } : { items };
 }

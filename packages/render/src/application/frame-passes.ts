@@ -18,6 +18,7 @@ import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
 import { InFrontPass, VisualPass } from './passes/visual-pass.js';
+import { settleFallbacks, type VisualFallback } from './visual-fallbacks.js';
 import type { ScheduledVisual } from './visual-setup.js';
 
 export type { PassCue } from './passes/overlay-passes.js';
@@ -67,8 +68,10 @@ export interface FramePasses {
   readonly maskMisses: number;
   /** Display-list image refs that could not be found. */
   readonly missingImages: readonly string[];
-  /** Behind-speaker visuals drawn in front: no room clear of the speaker kept them readable. */
+  /** Behind-speaker visuals drawn in front, clear of the face: no room behind kept them readable. */
   readonly visualsInFront: readonly string[];
+  /** Visuals with no face-clear room, shown as a split (or full-screen) instead. */
+  readonly visualFallbacks: readonly VisualFallback[];
   /** Split frames whose top half no visual drew (it stayed black). */
   readonly emptySplitFrames: number;
   /** Output ms the split screens are on (back cues are hidden there; front cues still draw). */
@@ -143,15 +146,30 @@ function passList(
   ];
 }
 
-export function createPasses(input: PassInput): FramePasses {
-  const speaker = new SpeakerPass(input.surface, {
-    maskReady: input.maskReady,
-    skipOverOwnFootage: input.skipSpeakerOverOwnFootage,
+/** Visuals with no face-clear room become splits (visual-fallbacks.ts), with their windows. */
+function settled(input: PassInput, captionBox: Rect | undefined) {
+  const { visuals } = input;
+  const candidates = input.splits?.candidates ?? [];
+  if (visuals === undefined) return { input, candidates, fallbacks: [] };
+  const place = { size: visuals.size, ...(captionBox === undefined ? {} : { captionBox }) };
+  const moved = settleFallbacks(visuals.scheduled, visuals.frames, place);
+  return {
+    input: { ...input, visuals: { ...visuals, scheduled: moved.scheduled } },
+    candidates: [...candidates, ...moved.splits],
+    fallbacks: moved.fallbacks,
+  };
+}
+
+export function createPasses(passInput: PassInput): FramePasses {
+  const speaker = new SpeakerPass(passInput.surface, {
+    maskReady: passInput.maskReady,
+    skipOverOwnFootage: passInput.skipSpeakerOverOwnFootage,
   });
-  const captionBox = captionBoxFor(input.captions.layouts, input.look);
+  const captionBox = captionBoxFor(passInput.captions.layouts, passInput.look);
+  const { input, candidates, fallbacks } = settled(passInput, captionBox);
   const visuals = visualPasses(input, captionBox);
   const size = { width: input.surface.width, height: input.surface.height };
-  const windows = splitWindows(input.splits?.candidates ?? [], size, captionBox);
+  const windows = splitWindows(candidates, size, captionBox);
   const context = contextFor(input, windows);
   const passes = passList(input, speaker, visuals);
   return {
@@ -165,6 +183,7 @@ export function createPasses(input: PassInput): FramePasses {
     get visualsInFront() {
       return visuals?.behind.inFront ?? [];
     },
+    visualFallbacks: fallbacks,
     splitRanges: windows.map((w) => w.range),
     get emptySplitFrames() {
       return visuals?.front.emptySplitFrames ?? 0;

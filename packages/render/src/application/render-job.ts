@@ -26,6 +26,7 @@ import type { Surface } from '../ports/surface.port.js';
 import { captionFonts } from './caption-fonts.js';
 import { loadFontFaces, requireInstalled } from './font-faces.js';
 import { reportCues } from './report-cues.js';
+import { fallbackIssue } from './visual-fallbacks.js';
 import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import {
@@ -216,10 +217,11 @@ function passIssues(passes: FramePasses): PlanIssue[] {
     issues.push(warning('SPLIT_PANEL_EMPTY', message));
   }
   if (passes.visualsInFront.length > 0) {
-    const message = `No room clear of the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker.`;
+    const message = `No room behind the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker, clear of the face.`;
     issues.push(warning('VISUAL_OVER_SPEAKER', message));
   }
-  return issues;
+  const fallback = fallbackIssue(passes.visualFallbacks);
+  return fallback === undefined ? issues : [...issues, fallback];
 }
 
 interface ReportContext {

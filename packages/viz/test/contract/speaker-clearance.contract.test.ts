@@ -7,9 +7,10 @@ import { SETTLE_AT_MS, visualOf, WINDOW, WORDS } from '../support/frames.js';
 import { itemBounds } from '../support/item-bounds.js';
 
 /**
- * A behind-speaker visual stays readable: with the speaker where render says (a head box and a
- * body box, as fractions of the frame), nothing it draws sits behind the speaker, or it is
- * marked to be drawn in front. Captions sit where render puts them.
+ * A behind-speaker visual stays readable and never covers the face: with the speaker where
+ * render says (a head box and a body box, as fractions of the frame), nothing it draws sits
+ * behind the speaker, or it is marked to be drawn in front and is clear of the head, or it
+ * draws nothing and asks render for a split (`noRoom`). Captions sit where render puts them.
  */
 type Fractions = readonly [x0: number, y0: number, x1: number, y1: number];
 
@@ -51,17 +52,28 @@ const cases = listTemplates()
 describe.each(cases)('$id behind a speaker $speaker at $canvas', (c) => {
   const size = canvasSize(c.canvas);
   const speakerBoxes = (SPEAKERS[c.speaker] ?? []).map((f) => toBox(size, f));
+  const faceBox = speakerBoxes[0];
   const visual = visualOf(c.id, c.template.example, 'behind-speaker');
   const request = { visual, theme: { id: 't' }, size, window: WINDOW, words: WORDS };
   const captionBox = captionsOn(size);
-  const settled = visualFrame({ ...request, atMs: SETTLE_AT_MS + 100, captionBox, speakerBoxes });
+  const settled = visualFrame({
+    ...request,
+    atMs: SETTLE_AT_MS + 100,
+    captionBox,
+    speakerBoxes,
+    ...(faceBox === undefined ? {} : { faceBox }),
+  });
 
-  it('is clear of the speaker, or drawn in front', () => {
+  it('is clear of the speaker, or in front but clear of the face, or asks for a split', () => {
+    if (settled.noRoom === true) {
+      expect(settled.items).toEqual([]);
+      return;
+    }
     expect(settled.items.length).toBeGreaterThan(0);
-    if (settled.inFront === true) return;
+    const keepOut = settled.inFront === true ? speakerBoxes.slice(0, 1) : speakerBoxes;
     for (const item of settled.items) {
       const box = itemBounds(item);
-      const hidden = box !== undefined && speakerBoxes.some((s) => boxesOverlap(box, s));
+      const hidden = box !== undefined && keepOut.some((s) => boxesOverlap(box, s));
       expect(hidden, JSON.stringify(item).slice(0, 100)).toBe(false);
     }
   });
@@ -111,7 +123,9 @@ describe('speaker placement on the real-footage shapes', () => {
     expect(frame('16:9', SPEAKERS['to the right'] ?? []).inFront).toBeUndefined();
   });
 
-  it('draws in front of a close-up that leaves no room', () => {
-    expect(frame('9:16', SPEAKERS['close-up'] ?? []).inFront).toBe(true);
+  it('asks for a split on a close-up that leaves no room clear of the face', () => {
+    const list = frame('9:16', SPEAKERS['close-up'] ?? []);
+    expect(list.noRoom).toBe(true);
+    expect(list.items).toEqual([]);
   });
 });

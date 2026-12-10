@@ -76,10 +76,15 @@ export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage
 export interface DisplayList {
   readonly items: readonly DisplayItem[];
   /**
-   * Set on a behind-speaker visual that has no room clear of the speaker: render draws it in
-   * front of the speaker instead (and warns), so it stays readable.
+   * Set on a behind-speaker visual placed clear of the face but not of the body: render draws
+   * it in front of the speaker (and warns), so it stays readable.
    */
   readonly inFront?: boolean;
+  /**
+   * No room clear of the face kept the visual readable, so nothing is drawn: render shows it
+   * as a split (full-screen where the canvas cannot split) instead, and warns.
+   */
+  readonly noRoom?: boolean;
 }
 
 const THEME_TOKENS: readonly string[] = ['accent', 'neutral', 'text', 'background'];

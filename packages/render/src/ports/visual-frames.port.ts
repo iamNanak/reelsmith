@@ -79,8 +79,10 @@ export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage
 /** One frame of one visual, painted in order. No items: nothing shows this frame. */
 export interface DisplayList {
   readonly items: readonly DisplayItem[];
-  /** A behind-speaker visual with no room clear of the speaker: draw it in front instead. */
+  /** A behind-speaker visual placed clear of the face but not the body: draw it in front. */
   readonly inFront?: boolean;
+  /** No room clear of the face kept the visual readable: nothing drawn; show it as a split. */
+  readonly noRoom?: boolean;
 }
 
 export interface ThemeFont {
@@ -116,6 +118,8 @@ export interface VisualFrameRequest {
   readonly captionBox?: Rect;
   /** Where the speaker is while this visual shows; viz places behind-speaker visuals clear of it. */
   readonly speakerBoxes?: readonly Rect[];
+  /** The speaker's head; viz never covers it. */
+  readonly faceBox?: Rect;
 }
 
 /** viz's pure frame function. */

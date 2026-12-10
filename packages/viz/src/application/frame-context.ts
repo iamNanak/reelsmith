@@ -23,6 +23,8 @@ export interface VisualFrameRequest extends MotionTiming {
    * track). A behind-speaker visual is placed clear of them, or drawn in front when it cannot.
    */
   readonly speakerBoxes?: readonly Box[];
+  /** The speaker's head (face with hair room), in canvas pixels: no visual ever covers it. */
+  readonly faceBox?: Box;
 }
 
 /** The last frame before the fade-out: values settled and every part on screen. */
