@@ -147,9 +147,9 @@ describe('directBroll', () => {
     expect(scenes(direct({ cadence: resolveCadence('dense') })).length).toBeGreaterThan(3);
   });
 
-  it("keeps splits and covers off the plan's featured cue words", () => {
+  it("keeps every scene off the plan's featured cue words", () => {
     const at = (word: string) => SCRIPT.findIndex((w) => w.text.replace(/\W/gu, '') === word);
-    // Without cues the receipt card covers "permit".
+    // Without cues the receipt card covers "permit" and a key-word overlay sits on "replicas".
     const cues = [at('permit'), at('replicas'), at('15')].map((i) => ({
       startWord: i,
       endWord: i,
@@ -157,9 +157,8 @@ describe('directBroll', () => {
     const range = (i: number) => SCRIPT[i]?.range ?? { startMs: 0, endMs: 0 };
     for (const name of ['reel', 'dense'] as const) {
       const r = direct({ cadence: resolveCadence(name), cues });
-      const hiding = r.beats.flatMap((b) =>
-        b.idea === undefined || b.idea.treatment === 'overlay' ? [] : [b.idea],
-      );
+      // An overlay with no room beside the face becomes a split, which hides the cue.
+      const hiding = r.beats.flatMap((b) => (b.idea === undefined ? [] : [b.idea]));
       expect(hiding.length, name).toBeGreaterThan(0);
       for (const idea of hiding) {
         const from = range(idea.startWord).startMs - 200;
