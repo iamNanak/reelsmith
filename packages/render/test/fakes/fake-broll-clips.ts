@@ -15,6 +15,10 @@ export interface FakeClipReader {
 
 export interface FakeBrollClips extends BrollClipSource {
   readonly readers: FakeClipReader[];
+  /** With `holdOpen`: lets every open() waiting so far resolve. */
+  finishOpens(): void;
+  /** How many times each reader's close() was called, by open order. */
+  readonly closeCalls: number[];
 }
 
 export interface FakeClipOptions {
@@ -22,6 +26,8 @@ export interface FakeClipOptions {
   readonly imagesPerPath?: Readonly<Record<string, number>>;
   /** Alpha of every image; 255 by default. */
   readonly alpha?: number;
+  /** open() resolves only when finishOpens() is called. */
+  readonly holdOpen?: true;
 }
 
 /** A solid image of the request's box whose red channel is the frame index (mod 256). */
@@ -32,7 +38,12 @@ function frameImage(req: BrollClipRequest, index: number, alpha: number): RgbaIm
   return { width, height, data };
 }
 
-function readerFor(reader: FakeClipReader, count: number, alpha: number): BrollClipFrames {
+function readerFor(
+  reader: FakeClipReader,
+  count: number,
+  extra: { alpha: number; closeCalls: number[]; slot: number },
+): BrollClipFrames {
+  const { alpha, closeCalls, slot } = extra;
   let started = false;
   async function* images(): AsyncGenerator<RgbaImage> {
     for (let index = 0; index < count && !reader.closed; index += 1) {
@@ -48,6 +59,7 @@ function readerFor(reader: FakeClipReader, count: number, alpha: number): BrollC
       return images();
     },
     close: () => {
+      closeCalls[slot] = (closeCalls[slot] ?? 0) + 1;
       reader.closed = true;
       return Promise.resolve();
     },
@@ -60,17 +72,26 @@ function readerFor(reader: FakeClipReader, count: number, alpha: number): BrollC
  */
 export function createFakeBrollClips(options: FakeClipOptions = {}): FakeBrollClips {
   const readers: FakeClipReader[] = [];
+  const closeCalls: number[] = [];
+  const waiting: (() => void)[] = [];
   const alpha = options.alpha ?? 255;
+  const opened = (req: BrollClipRequest) => {
+    const reader: FakeClipReader = { req, yielded: 0, closed: false };
+    const slot = readers.push(reader) - 1;
+    closeCalls[slot] = 0;
+    const count = options.imagesPerPath?.[req.path] ?? req.frames;
+    return ok(readerFor(reader, count, { alpha, closeCalls, slot }));
+  };
   return {
     readers,
-    open: (req) => {
-      if (req.path === '/missing') {
-        return Promise.resolve(err(engineError('BROLL_FILE_NOT_FOUND', 'gone')));
-      }
-      const reader: FakeClipReader = { req, yielded: 0, closed: false };
-      readers.push(reader);
-      const count = options.imagesPerPath?.[req.path] ?? req.frames;
-      return Promise.resolve(ok(readerFor(reader, count, alpha)));
+    closeCalls,
+    finishOpens: () => {
+      for (const go of waiting.splice(0)) go();
+    },
+    open: async (req) => {
+      if (req.path === '/missing') return err(engineError('BROLL_FILE_NOT_FOUND', 'gone'));
+      if (options.holdOpen === true) await new Promise<void>((go) => waiting.push(go));
+      return opened(req);
     },
   };
 }

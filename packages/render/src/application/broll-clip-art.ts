@@ -71,7 +71,8 @@ export class ClipArt {
   /** The art for clip image `k` (0 = the frame at the range start's grid index). */
   async at(k: number): Promise<Result<BrollArt, EngineError>> {
     this.start();
-    const opened = await (this.opening as Promise<Opened>);
+    if (this.closed || this.opening === undefined) return err(ABORTED);
+    const opened = await this.opening;
     if (!opened.ok) return opened;
     const image = await this.advance(opened.value.images, k);
     if (!image.ok) return image;
@@ -99,7 +100,8 @@ export class ClipArt {
       return;
     }
     // Still opening: stop it once it has opened.
-    const opened = await this.opening;
+    // An adapter that throws instead of returning a Result must not reject an abort listener.
+    const opened = await this.opening?.catch(() => undefined);
     if (opened?.ok === true) await opened.value.reader.close();
   }
 
@@ -121,7 +123,11 @@ export class ClipArt {
     const reader = await this.deps.clips.open(req);
     if (!reader.ok) return reader;
     // Closed while opening (an abort): close() stops the reader; never start reading it.
-    if (this.closed) return err(ABORTED);
+    if (this.closed) {
+      // Opened after close(): close() saw no reader, so it is stopped here, once.
+      await reader.value.close();
+      return err(ABORTED);
+    }
     this.reader = reader.value;
     const images = reader.value.frames()[Symbol.asyncIterator]();
     return ok({ reader: reader.value, images });

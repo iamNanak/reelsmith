@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFakeBrollClips, type FakeBrollClips } from '../../test/fakes/fake-broll-clips.js';
 import { createFakeImageDecoder } from '../../test/fakes/fake-image-decoder.js';
 import type { BrollMediaMap } from '../domain/broll-media.js';
@@ -176,5 +176,43 @@ describe('BrollArtStore: clip frames', () => {
     const { store } = storeOf([want('v', [0, 1000])], { noClips: true });
     expect(!store.ok && store.error.code).toBe('BROLL_CLIPS_MISSING');
     expect(!store.ok && store.error.hint).toMatch(/wiring bug/);
+  });
+
+  it('a reader that finishes opening after abort is closed exactly once', async () => {
+    const abort = new AbortController();
+    const clips = createFakeBrollClips({ holdOpen: true });
+    const { store } = opened([want('v', [5000, 6000])], { clips, signal: abort.signal });
+    await store.prepare(5000 - PREFETCH_MS);
+    abort.abort();
+    clips.finishOpens();
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    expect(clips.closeCalls).toEqual([1]);
+    expect(clips.readers[0]?.yielded).toBe(0);
+  });
+
+  it('an open that throws does not leak an unhandled rejection from abort', async () => {
+    const abort = new AbortController();
+    const clips = createFakeBrollClips();
+    const throwing = { ...clips, open: () => Promise.reject(new Error('adapter bug')) };
+    const { store } = opened([want('v', [5000, 6000])], { clips: throwing, signal: abort.signal });
+    await store.prepare(5000 - PREFETCH_MS);
+    abort.abort();
+    await expect(store.close()).resolves.toBeUndefined();
+  });
+
+  it('prepare after close on a clip never started fails with ABORTED, not a crash', async () => {
+    const { store } = opened([want('v', [5000, 6000])]);
+    await store.close();
+    const after = await store.prepare(5000);
+    expect(!after.ok && after.error.code).toBe('ABORTED');
+  });
+
+  it('close() removes the abort listener', async () => {
+    const { signal } = new AbortController();
+    const added = vi.spyOn(signal, 'addEventListener');
+    const removed = vi.spyOn(signal, 'removeEventListener');
+    const { store } = opened([want('v', [0, 1000])], { signal });
+    await store.close();
+    expect(removed).toHaveBeenCalledWith('abort', added.mock.calls[0]?.[1]);
   });
 });

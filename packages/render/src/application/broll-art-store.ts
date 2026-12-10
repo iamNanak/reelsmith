@@ -86,8 +86,12 @@ class ArtStore implements BrollArtStore {
       const clipDeps = { clips, decoder: deps.decoder, rate, ...(signal ? { signal } : {}) };
       this.clips.set(plan.want.id, new ClipArt(clipDeps, plan));
     }
-    signal?.addEventListener('abort', () => void this.close(), { once: true });
+    signal?.addEventListener('abort', this.onAbort, { once: true });
   }
+
+  private readonly onAbort = (): void => {
+    void this.close();
+  };
 
   get(id: string): BrollArt | undefined {
     return this.ready.get(id);
@@ -123,6 +127,7 @@ class ArtStore implements BrollArtStore {
   }
 
   async close(): Promise<void> {
+    this.req.signal?.removeEventListener('abort', this.onAbort);
     await Promise.all([...this.clips.values()].map((clip) => clip.close(this.release)));
   }
 
