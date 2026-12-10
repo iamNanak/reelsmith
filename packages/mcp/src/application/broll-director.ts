@@ -1,5 +1,6 @@
 import { ok, type EditPlan, type EngineError, type Result } from '@reelsmith/schema';
 import { directBroll } from '../domain/broll-director.js';
+import { featuredSpans } from '../domain/broll-fit.js';
 import { liveWords, outputMs } from '../domain/broll-plan.js';
 import { brollPlanIdFromHash, type StoredBrollPlan } from '../domain/broll-plan-record.js';
 import { resolveCadence, type CadenceInput } from '../domain/director-cadence.js';
@@ -33,6 +34,16 @@ function allowedRoutes(routes: PlanBrollRequest['routes']): Set<BrollRoute> {
   return new Set((routes ?? BROLL_ROUTES).filter((route) => route !== 'generate'));
 }
 
+/** What the director takes from the plan: emphasis, spellings, visuals and featured cues. */
+function fromPlan(plan: EditPlan | undefined) {
+  return {
+    emphasis: new Set(plan?.captions.emphasis ?? []),
+    replace: plan?.captions.replace ?? [],
+    avoid: (plan?.visuals ?? []).map((v) => v.anchor),
+    cues: plan === undefined ? [] : featuredSpans(plan),
+  };
+}
+
 /**
  * The director's plan for a clip (after the plan's cuts, clear of its visuals), saved for
  * approval. Pure rules over the transcript: nothing is fetched here.
@@ -54,11 +65,9 @@ export async function planBroll(
     words: liveWords(all, plan.value),
     durationMs,
     moments: deps.visuals.findMoments(all),
-    emphasis: new Set(plan.value?.captions.emphasis ?? []),
-    replace: plan.value?.captions.replace ?? [],
+    ...fromPlan(plan.value),
     cadence,
     routes,
-    avoid: (plan.value?.visuals ?? []).map((v) => v.anchor),
   });
   const body = { analysisId: req.analysisId, planId: req.planId, cadence, routes: [...routes] };
   const id = brollPlanIdFromHash(

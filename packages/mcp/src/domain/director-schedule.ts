@@ -2,6 +2,8 @@ import type { Cadence } from './director-cadence.js';
 import type { DirectorLine } from './director-lines.js';
 import type { BeatIdea, DirectorBeat } from './director-types.js';
 
+/** A cue's entrance (about 370 ms) and exit, kept clear of a split or cover (as broll-fit.ts). */
+const CUE_CLEAR_MS = 600;
 /** viz motion: a visual enters 200 ms before its first word and holds 800 ms after its last. */
 const LEAD_MS = 200;
 const HOLD_MS = 800;
@@ -16,6 +18,8 @@ export interface ScheduleInput {
   readonly wordAt: (i: number) => { readonly startMs: number; readonly endMs: number } | undefined;
   readonly durationMs: number;
   readonly cadence: Cadence;
+  /** Featured cue words, which a split or cover would hide. */
+  readonly cues?: readonly { readonly startWord: number; readonly endWord: number }[];
 }
 
 interface Scene {
@@ -84,12 +88,24 @@ function fits(scene: Scene, taken: readonly Scene[], input: ScheduleInput): bool
   const { cadence } = input;
   if (taken.length >= cadence.maxScenes) return false;
   if (scene.idea.treatment === 'cover' && !coverFits(input, taken, scene)) return false;
+  if (hidesCue(input, scene)) return false;
   return taken.every((other) => {
     const words =
       scene.idea.startWord <= other.idea.endWord && other.idea.startWord <= scene.idea.endWord;
     if (words) return false;
     const covers = scene.idea.treatment === 'cover' && other.idea.treatment === 'cover';
     return !covers || gapBetween(scene, other) >= cadence.minSpeakerMs * 2;
+  });
+}
+
+/** True when a split or cover would be on screen with a featured cue (CUE_IN_SPLIT). */
+function hidesCue(input: ScheduleInput, scene: Scene): boolean {
+  if (scene.idea.treatment === 'overlay') return false;
+  return (input.cues ?? []).some((cue) => {
+    const from = input.wordAt(cue.startWord)?.startMs;
+    const to = input.wordAt(cue.endWord)?.endMs;
+    if (from === undefined || to === undefined) return false;
+    return scene.fromMs < to + CUE_CLEAR_MS && from - CUE_CLEAR_MS < scene.toMs;
   });
 }
 
@@ -119,7 +135,8 @@ function joinClose(input: ScheduleInput, scenes: Scene[]): Scene[] {
     if (end === undefined || end <= scene.idea.endWord) return;
     const idea = { ...scene.idea, endWord: end };
     const joined = { ...scene, idea, ...ideaWindow(input, idea) };
-    if (idea.treatment !== 'cover' || coverFits(input, out, joined)) out[k] = joined;
+    const roomy = idea.treatment !== 'cover' || coverFits(input, out, joined);
+    if (roomy && !hidesCue(input, joined)) out[k] = joined;
   });
   return out;
 }

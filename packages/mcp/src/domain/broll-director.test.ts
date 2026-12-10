@@ -147,6 +147,32 @@ describe('directBroll', () => {
     expect(scenes(direct({ cadence: resolveCadence('dense') })).length).toBeGreaterThan(3);
   });
 
+  it("keeps splits and covers off the plan's featured cue words", () => {
+    const at = (word: string) => SCRIPT.findIndex((w) => w.text.replace(/\W/gu, '') === word);
+    // Without cues the receipt card covers "permit".
+    const cues = [at('permit'), at('replicas'), at('15')].map((i) => ({
+      startWord: i,
+      endWord: i,
+    }));
+    const range = (i: number) => SCRIPT[i]?.range ?? { startMs: 0, endMs: 0 };
+    for (const name of ['reel', 'dense'] as const) {
+      const r = direct({ cadence: resolveCadence(name), cues });
+      const hiding = r.beats.flatMap((b) =>
+        b.idea === undefined || b.idea.treatment === 'overlay' ? [] : [b.idea],
+      );
+      expect(hiding.length, name).toBeGreaterThan(0);
+      for (const idea of hiding) {
+        const from = range(idea.startWord).startMs - 200;
+        const to = range(idea.endWord).endMs + 800;
+        for (const cue of cues) {
+          const c = range(cue.startWord);
+          const clear = to + 600 <= c.startMs || c.endMs + 600 <= from;
+          expect(clear, `${name} ${idea.template} ${String(idea.startWord)}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it('covers less with the calm cadence than with the dense one', () => {
     const calm = direct({ cadence: resolveCadence('calm') }).shares;
     const dense = direct({ cadence: resolveCadence('dense') }).shares;

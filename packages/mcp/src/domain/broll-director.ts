@@ -21,6 +21,8 @@ export interface DirectorInput {
   readonly routes: ReadonlySet<BrollRoute>;
   /** Word ranges the plan already shows something on: no B-roll there. */
   readonly avoid?: readonly { readonly startWord: number; readonly endWord: number }[];
+  /** The plan's featured cues: a split or cover over one hides it (CUE_IN_SPLIT). */
+  readonly cues?: readonly { readonly startWord: number; readonly endWord: number }[];
 }
 
 export interface DirectorResult {
@@ -106,6 +108,7 @@ export function directBroll(input: DirectorInput): DirectorResult {
     },
     durationMs: input.durationMs,
     cadence: input.cadence,
+    cues: input.cues ?? [],
   };
   const beats = scheduleBeats(schedule);
   const scenes = beatScenes(schedule, beats);
