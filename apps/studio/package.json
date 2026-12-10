@@ -12,6 +12,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.19.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@reelsmith/render": "workspace:*",
     "@reelsmith/schema": "workspace:*",

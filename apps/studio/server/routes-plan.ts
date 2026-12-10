@@ -11,7 +11,7 @@ export interface BridgeDeps {
 }
 
 /** A tool answer plus, when it produced a plan, the saved plan itself. */
-async function withPlan(
+export async function withPlan(
   deps: BridgeDeps,
   req: { outcome: ToolOutcome; analysisId: string },
 ): Promise<Record<string, unknown>> {

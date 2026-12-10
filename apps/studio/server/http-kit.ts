@@ -20,6 +20,8 @@ export interface Route {
   /** e.g. `/api/jobs/:id/events` */
   readonly path: string;
   readonly handler: Handler;
+  /** The handler reads the request body itself (uploads stream past the JSON size cap). */
+  readonly raw?: boolean;
 }
 
 export function matchPath(pattern: string, path: string): Record<string, string> | undefined {

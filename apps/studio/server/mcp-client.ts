@@ -7,6 +7,8 @@ import type { ToolCaller, ToolOutcome } from './tool-port.js';
 const CALL_TIMEOUT_MS = 58_000;
 
 export interface McpToolClient extends ToolCaller {
+  /** A tool's description as the server lists it ('' when there is no such tool). */
+  toolDescription(name: string): Promise<string>;
   stderrTail(lines?: number): string;
   close(): Promise<void>;
 }
@@ -37,6 +39,8 @@ export async function startMcpClient(req: {
   await client.connect(transport);
   return {
     call: (name, args) => callTool(client, name, args),
+    toolDescription: async (name) =>
+      (await client.listTools()).tools.find((t) => t.name === name)?.description ?? '',
     stderrTail: (lines = 20) => stderr.join('').split('\n').slice(-lines).join('\n'),
     close: () => client.close(),
   };
