@@ -495,8 +495,9 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   `clear_caption_translation`, `clear_caption_translations`, `set_caption_translation_show`,
   `swap_style`, `set_style_slot`,
   `clear_style_slot`, `add_visual`, `remove_visual`, `update_visual`, `add_camera_move`,
-  `remove_camera_move`, `set_music`, `clear_music`, `add_sfx`, `remove_sfx`, `set_grade`,
-  `clear_grade`, `set_canvases`. `undo` / `redo` take a planId; the history is kept on disk in
+  `remove_camera_move`, `set_music`, `clear_music`, `add_sfx`, `remove_sfx`, `add_broll`,
+  `remove_broll`, `update_broll` (cannot clear an optional field: remove and add again),
+  `set_grade`, `clear_grade`, `set_canvases`. `undo` / `redo` take a planId; the history is kept on disk in
   `<home>/.work/<analysisId>/revisions.json`.
 - B-roll (decision 0014): `plan_edit` expands `broll[].path` like `source.path`, inspects and
   probes each file once through the `BrollProbe` port (encode's `probeBroll`; HEIC → PNG on
