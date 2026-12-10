@@ -45,6 +45,15 @@ describe('a recipe broll', () => {
     ]);
   });
 
+  it('passes trimStartMs into the plan item and rejects a negative one', () => {
+    const resolved = resolveRecipe(recipe({ broll: [{ ...item, trimStartMs: 2000 }] }), analysis, {
+      brollDir: BROLL_DIR,
+    });
+
+    expect(resolved.ok && resolved.value.broll?.[0]?.trimStartMs).toBe(2000);
+    expect(() => recipe({ broll: [{ ...item, trimStartMs: -1 }] })).toThrow();
+  });
+
   it('keeps focus and position, and leaves absent options out of the plan', () => {
     const resolved = resolveRecipe(
       recipe({

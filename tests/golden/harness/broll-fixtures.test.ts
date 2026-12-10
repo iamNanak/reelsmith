@@ -60,13 +60,40 @@ describe('BROLL_FIXTURES', () => {
     );
   });
 
-  it('lists the four pictures the golden case needs', () => {
+  it('lists the pictures and clips the golden cases need', () => {
     expect(BROLL_FIXTURES.map((fixture) => fixture.id)).toEqual([
       'landscape-exif.jpg',
       'alpha.png',
       'portrait.png',
       'tiny.png',
+      'clip-24fps-2s.mp4',
+      'clip-60fps-10s.mp4',
+      'clip-rotated.mp4',
+      'clip-hdr-tagged.mkv',
+      'anim-gif-1s.gif',
     ]);
+  });
+
+  it('makes clips from testsrc2 with no audio and never libx264', () => {
+    const clips = BROLL_FIXTURES.filter((f) => /^(clip|anim)-/.test(f.id));
+    expect(clips).toHaveLength(5);
+    for (const fixture of clips) {
+      const args = fixture.args('/out');
+      expect(args).toContain('-an');
+      expect(args).not.toContain('libx264');
+      expect(args.join(' ')).toContain('testsrc2=');
+    }
+    const args = (id: string) => BROLL_FIXTURES.find((f) => f.id === id)?.args('/out') ?? [];
+    expect(args('clip-24fps-2s.mp4')).toEqual(
+      expect.arrayContaining(['testsrc2=s=640x360:r=24:d=2', '-c:v', 'mpeg4', '-q:v', '3']),
+    );
+    expect(args('clip-hdr-tagged.mkv')).toEqual(
+      expect.arrayContaining(['ffv1', 'arib-std-b67', 'bt2020', 'bt2020nc']),
+    );
+    expect(args('clip-hdr-tagged.mkv').join(' ')).toContain('yuv420p10le');
+    expect(args('anim-gif-1s.gif')).toEqual(
+      expect.arrayContaining(['testsrc2=s=320x320:r=10:d=1', '-f', 'gif']),
+    );
   });
 
   it('fixture args keep output paths as separate args', () => {
@@ -89,6 +116,15 @@ async function size(file: string): Promise<string> {
   return probed.ok ? probed.value.stdout.trim() : probed.error;
 }
 
+async function probe(
+  file: string,
+  entries = 'stream=codec_name,width,height,r_frame_rate,color_transfer',
+) {
+  const args = ['-v', 'error', '-show_entries', entries, '-of', 'csv=p=0', join(outDir, file)];
+  const probed = await runTool({ bin: 'ffprobe', args });
+  return probed.ok ? probed.value.stdout.trim() : probed.error;
+}
+
 describe.skipIf(!haveFfmpeg)('generateBrollFixtures', () => {
   it('writes every picture at its size, with EXIF orientation 6 on the JPEG', async () => {
     mkdirSync(outDir, { recursive: true });
@@ -101,5 +137,17 @@ describe.skipIf(!haveFfmpeg)('generateBrollFixtures', () => {
     expect(await size(join(outDir, 'portrait.png'))).toBe('1080,1440');
     expect(await size(join(outDir, 'tiny.png'))).toBe('320,240');
     expect(readOrientation(readFileSync(join(outDir, 'landscape-exif.jpg')))).toBe(6);
+  });
+
+  it('writes the clips with the codec, rate, rotation and colour tags the cases rely on', async () => {
+    mkdirSync(outDir, { recursive: true });
+    const made = await generateBrollFixtures(outDir);
+    expect(made.ok ? '' : made.error).toBe('');
+
+    expect(await probe('clip-24fps-2s.mp4')).toContain('mpeg4,640,360,unknown,24/1');
+    expect(await probe('clip-60fps-10s.mp4')).toContain('mpeg4,1280,720,unknown,60/1');
+    expect(await probe('clip-hdr-tagged.mkv')).toContain('arib-std-b67');
+    expect(await probe('anim-gif-1s.gif')).toContain('gif,320,320,unknown,10/1');
+    expect(await probe('clip-rotated.mp4', 'stream_side_data=rotation')).toContain('90');
   });
 });
