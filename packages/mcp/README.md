@@ -2,22 +2,25 @@
 
 The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 
-| Tool                  | What it does                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills             |
-| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan      |
-| `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases    |
-| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template              |
-| `find_broll`          | analysisId (+ planId) → lines worth a picture, each with own-folder or CC0/public-domain photos and previews |
-| `get_broll`           | Picked picture ids → files on disk (with provenance), `photo` visuals and the `add_visual` commands          |
-| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                         |
-| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                           |
-| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step              |
-| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                       |
-| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                             |
-| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                      |
-| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word               |
-| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words         |
+| Tool                  | What it does                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills               |
+| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan        |
+| `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases      |
+| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template                |
+| `find_broll`          | analysisId (+ planId) → lines worth a picture, each with own-folder or CC0/public-domain photos and previews   |
+| `get_broll`           | Picked picture ids → files on disk (with provenance), `photo` visuals and the `add_visual` commands            |
+| `plan_broll`          | analysisId (+ planId, cadence) → a director's B-roll table per line (treatment, route, on screen, timing, why) |
+| `source_broll`        | Approved beats → ready `add_visual` commands, receipt cards from real public posts, picture candidates         |
+| `check_broll`         | planId (+ render jobId) → covers opaque, overlays off the face, rhythm, and a 1 frame/s contact sheet          |
+| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                           |
+| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                             |
+| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step                |
+| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                         |
+| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                               |
+| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                        |
+| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word                 |
+| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words           |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
@@ -154,6 +157,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 | `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)               |
 | `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll pictures (JPEG/PNG/WebP; a `name.txt` beside one adds search words) |
 | `REELSMITH_BROLL_WEB`    | on                    | `0` = no web picture search; `find_broll` uses only your folder                     |
+| `REELSMITH_META_TOKEN`   | unset                 | A Meta app token: turns on Instagram receipts (oEmbed); without it they are refused |
 
 ¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows
 (`C:\…`, `C:/…`, `\\server\share\…`, `~\…`) on any OS.
@@ -176,7 +180,29 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)
 <assets>/broll/openverse/<uuid>.jpg                 a CC0/public-domain picture from get_broll (15 MB max)
 <assets>/broll/openverse/<uuid>.json                its provenance: licence, creator, source page, URL, date
+<REELSMITH_HOME>/.work/broll-plans/<bp-id>.json     plan_broll's director plan, read by source_broll
+<assets>/receipts/<platform>-<sha12>.json           a receipt's provenance: URL, platform, fetch time, method, fields
 ```
+
+### B-roll director (`plan_broll` → `source_broll` → `check_broll`)
+
+The flow is plan → approve → source → place → check. `plan_broll` splits the transcript into
+lines and gives each a treatment and a source route by meaning: numbers and lists become our own
+graphics from the speaker's words, a named claim or announcement becomes a receipt, a name an
+entity picture, a concrete thing a CC0 photo, personal opinions stay on the speaker. Missing data
+is never guessed: such a beat says what it needs. The cadence (`calm`, `reel`, `dense`, or
+numbers) keeps the speaker first and last, covers 2.5–7 s and never back to back, and no
+speaker-only stretch past 7 s; the rhythm rules are ported from iart.ai's talking-head-b-roll
+(MIT, see `THIRD_PARTY_NOTICES.md`). Full-screen cards use the opaque `cover` theme.
+
+Receipts come only from public data, through the `ReceiptSource` port (one reader per platform):
+X and YouTube oEmbed, Reddit's `.json`, OpenGraph / Twitter card / JSON-LD metadata for news,
+blogs, Threads and LinkedIn (robots.txt first), Instagram oEmbed only with `REELSMITH_META_TOKEN`,
+Discord never (only a chat the user pastes, other names hidden). No logins or cookies, a generic
+user agent, calls to one host 1 s apart, one retry. The text is quoted, cut only with an
+ellipsis; a failed fetch means the text is unknown. AI-generated B-roll is off
+(`docs/proposals/broll-generation.md`); page screenshots are a proposal
+(`docs/proposals/broll-page-capture.md`).
 
 Web pictures come only from Openverse (`api.openverse.org`, anonymous, at most one call every
 0.7 s, `license=cc0,pdm`), and the licence is checked again before each download. Nothing about

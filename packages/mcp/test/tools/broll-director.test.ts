@@ -168,6 +168,12 @@ describe('check_broll', () => {
     const checked = await h.call('check_broll', { planId });
     expect(checked.text).toContain('COVER_SHOWS_SPEAKER');
     expect(checked.text).toContain('cover v1 key-word');
+    const opaque = await h.call('plan_edit', {
+      plan: h.plan(clipPath, analysisId, { visuals: [{ ...visual, theme: 'cover' }] }),
+    });
+    expect(opaque.isError).toBe(false);
+    const fixed = await h.call('check_broll', { planId: String(opaque.structured['planId']) });
+    expect(fixed.text).not.toContain('COVER_SHOWS_SPEAKER');
     const render = await h.call('render', { planId });
     await untilDone(h, render.structured['jobId']);
     const sheet = await h.call('check_broll', {
