@@ -143,4 +143,16 @@ describe('validateBroll', () => {
     expect(near[0]?.severity).toBe('warning');
     expect(await validate(withSfx(start - 120 + 400), fixtureAnalysis, {})).toEqual([]);
   });
+
+  it('BROLL_SOUND_STACKED points at the right item when ids clash', async () => {
+    const prefix = 'y'.repeat(40);
+    const slide = (id: string, startWord: number) =>
+      item(id, { transition: 'slide', anchor: { startWord, endWord: startWord + 1 } });
+    const p = plan([slide(`${prefix}a`, 2), slide(`${prefix}b`, 5)]);
+    const timeline = buildTimeline(p, fixtureAnalysis);
+    const start = timeline.words.find((w) => w.i === 5)?.source.startMs ?? 0;
+    const sfx: Sfx = { id: 'broll-a', trackId: 'pop', atMs: start - 120, gainDb: -6 };
+    const issues = await validate({ ...p, audio: { ...p.audio, sfx: [sfx] } }, fixtureAnalysis, {});
+    expect(codes(issues)).toEqual([['BROLL_SOUND_STACKED', 'broll[1].sound']]);
+  });
 });

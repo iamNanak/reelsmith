@@ -11,29 +11,18 @@ import {
   type PlanIssue,
   type RenderReport,
   type Result,
-  type Sfx,
   type Timeline,
 } from '@reelsmith/schema';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
-import { brollEncoderSfx, type BrollSoundEngine } from './real-reel-broll.js';
-
-/** What encode's source frames and audio mix warn about; copied into the report's issues. */
-interface SourceWarning {
-  readonly code: string;
-  readonly message: string;
-}
-
-type Music = NonNullable<EditPlan['audio']['music']>;
-
-/** The plan's music resolved to a processed file, in encode's ReelMusic shape. */
-interface ResolvedMusic {
-  readonly path: string;
-  readonly fit: Music['fit'];
-  readonly gainDb: number;
-  readonly fadeOutMs: number;
-  readonly duckDb: number;
-}
+import type { BrollSoundEngine } from './real-reel-broll.js';
+import {
+  openEncoder,
+  type EncoderRequest,
+  type Music,
+  type ResolvedMusic,
+  type SourceWarning,
+} from './real-reel-encoder.js';
 
 /** The minimum mcp needs from a frame sink: abort it on any failure. */
 interface AbortableSink {
@@ -58,17 +47,7 @@ export interface ReelEngines<Source, Sink extends AbortableSink> extends BrollSo
     onWarning?: (warning: SourceWarning) => void;
     signal?: AbortSignal;
   }): Result<Source, EngineError>;
-  openReelEncoder(req: {
-    analysis: Analysis;
-    timeline: Timeline;
-    outPath: string;
-    canvas?: Canvas;
-    music?: ResolvedMusic;
-    sfx?: readonly Sfx[];
-    onWarning?: (warning: SourceWarning) => void;
-    onProgress?: ProgressFn;
-    signal?: AbortSignal;
-  }): Promise<Result<Sink, EngineError>>;
+  openReelEncoder(req: EncoderRequest): Promise<Result<Sink, EngineError>>;
   /** The installed music file: MUSIC_TRACK_NOT_FOUND or ASSET_NOT_INSTALLED (with the fetch command). */
   musicPath(trackId: string): Result<string, EngineError>;
   render(req: {
@@ -150,33 +129,6 @@ async function renderReel<Source, Sink extends AbortableSink>(
   const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value };
   const drawn = await drawInto(engines, run);
   return drawn.ok ? ok(withWarnings(drawn.value, warnings)) : drawn;
-}
-
-/** The encoder with the plan's SFX plus the B-roll entry sounds (decision 0014). */
-async function openEncoder<Source, Sink extends AbortableSink>(
-  engines: ReelEngines<Source, Sink>,
-  open: {
-    req: RenderRequest;
-    timeline: Timeline;
-    shape: { canvas?: Canvas };
-    music: ResolvedMusic | undefined;
-    onWarning: (warning: SourceWarning) => void;
-  },
-): Promise<Result<Sink, EngineError>> {
-  const { req, timeline, shape, music, onWarning } = open;
-  const sfx = await brollEncoderSfx(engines, req);
-  if (!sfx.ok) {
-    return sfx;
-  }
-  return engines.openReelEncoder({
-    analysis: req.analysis,
-    timeline,
-    outPath: req.outPath,
-    ...shape,
-    ...withOptional({ sfx: sfx.value, music }),
-    onWarning,
-    ...encoderOptions(req),
-  });
 }
 
 /** The plan's track as a file; a track that is not installed stops the render before ffmpeg. */
@@ -290,25 +242,6 @@ async function drawInto<Source, Sink extends AbortableSink>(
     await sink.abort();
     throw error;
   }
-}
-
-/**
- * render reports 'render' progress for every frame it draws; the encoder's own per-frame
- * 'encode' progress would make the percentage jump back and forth, so only its other stages
- * (the loudness pass, done) are passed on.
- */
-function encoderOptions(req: RenderRequest): { onProgress?: ProgressFn; signal?: AbortSignal } {
-  const { onProgress } = req;
-  return {
-    ...(onProgress === undefined
-      ? {}
-      : {
-          onProgress: (p: Parameters<ProgressFn>[0]) => {
-            if (p.stage !== 'encode') onProgress(p);
-          },
-        }),
-    ...(req.signal === undefined ? {} : { signal: req.signal }),
-  };
 }
 
 function optional(req: RenderRequest): { onProgress?: ProgressFn; signal?: AbortSignal } {

@@ -1,7 +1,7 @@
 import type { Analysis, EditPlan, EngineError, Result, Sfx } from '@reelsmith/schema';
 import { ok } from '@reelsmith/schema';
 import { scheduleBroll } from '../domain/broll-schedule.js';
-import { brollEntrySounds } from '../domain/broll-sounds.js';
+import { brollEntrySoundsIndexed, type IndexedSound } from '../domain/broll-sounds.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import { hookEndOf } from './hook-overlaps.js';
 import { prepareRender } from './prepare-render.js';
@@ -12,11 +12,18 @@ export type BrollSounds = (
   soundIds?: readonly string[],
 ) => Promise<Result<Sfx[], EngineError>>;
 
+export type IndexedBrollSounds = (
+  plan: EditPlan,
+  analysis: Analysis,
+  soundIds?: readonly string[],
+) => Promise<Result<IndexedSound[], EngineError>>;
+
 /**
- * The entry sounds of a plan's B-roll, in the plan's SFX shape. Shares the render's schedule
- * (hook delay included) so the sound lands with the picture. A plan without B-roll gets [].
+ * The entry sounds of a plan's B-roll with the item each belongs to. Shares the render's
+ * schedule (hook delay included) so the sound lands with the picture. A plan without B-roll
+ * gets []. Sound ids never clash with the plan's own SFX ids.
  */
-export function createBrollSounds(deps: { styles: StyleSource }): BrollSounds {
+export function createIndexedBrollSounds(deps: { styles: StyleSource }): IndexedBrollSounds {
   return async (plan, analysis, soundIds) => {
     const items = plan.broll ?? [];
     if (items.length === 0) return ok([]);
@@ -31,11 +38,22 @@ export function createBrollSounds(deps: { styles: StyleSource }): BrollSounds {
       hookEndMs: hookEndOf(cues),
       style: brollStyle,
     });
-    const sounds = brollEntrySounds({
-      scheduled,
-      timeline,
-      ...(soundIds === undefined ? {} : { soundIds }),
-    });
-    return ok(sounds);
+    return ok(
+      brollEntrySoundsIndexed({
+        scheduled,
+        timeline,
+        takenIds: (plan.audio.sfx ?? []).map((sfx) => sfx.id),
+        ...(soundIds === undefined ? {} : { soundIds }),
+      }),
+    );
+  };
+}
+
+/** Just the SFX, for the encoder. */
+export function createBrollSounds(deps: { styles: StyleSource }): BrollSounds {
+  const indexed = createIndexedBrollSounds(deps);
+  return async (plan, analysis, soundIds) => {
+    const found = await indexed(plan, analysis, soundIds);
+    return found.ok ? ok(found.value.map((sound) => sound.sfx)) : found;
   };
 }

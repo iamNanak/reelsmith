@@ -84,4 +84,32 @@ describe('brollEntrySounds', () => {
     const [sfx] = run({ ...long, item });
     expect(sfx?.id).toHaveLength(40);
   });
+
+  it('a B-roll sound id that clashes with a plan sfx id gets -2', () => {
+    const [sfx] = brollEntrySounds({
+      scheduled: [scheduled()],
+      timeline,
+      soundIds: ids,
+      takenIds: ['broll-pic'],
+    });
+    expect(sfx?.id).toBe('broll-pic-2');
+  });
+
+  it('two ids that trim to the same 40 characters stay unique and within 40', () => {
+    const one = scheduled();
+    const long = (tail: string): ScheduledBroll => ({
+      ...one,
+      item: { ...one.item, id: `${'x'.repeat(50)}${tail}` },
+    });
+    const sounds = brollEntrySounds({
+      scheduled: [long('a'), long('b'), long('c')],
+      timeline,
+      soundIds: ids,
+    });
+    const named = sounds.map((sfx) => sfx.id);
+    expect(new Set(named).size).toBe(3);
+    expect(named.every((id) => id.length <= 40)).toBe(true);
+    expect(named[1]?.endsWith('-2')).toBe(true);
+    expect(named[2]?.endsWith('-3')).toBe(true);
+  });
 });
