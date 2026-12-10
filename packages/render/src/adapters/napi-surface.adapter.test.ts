@@ -4,7 +4,7 @@ import type { RgbaFrame } from '../ports/frame.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import { surfaceContract } from '../../test/contract/surface.contract.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
-import { napiSelfBlendIsExact } from './napi-blend-probe.js';
+import { napiCompositing, napiSelfBlendIsExact } from './napi-blend-probe.js';
 import { createFullPath, createLayerCache } from './napi-full-path.js';
 import { createNapiSurface, type CompositeKind } from './napi-surface.adapter.js';
 
@@ -101,6 +101,8 @@ describe('napi surface: deferred drawing', () => {
   });
 });
 
+const probed = napiCompositing();
+
 describe('napi surface: images', () => {
   const photo = noise(11, { width: 30, height: 20 });
 
@@ -137,7 +139,11 @@ describe('napi surface: images', () => {
     ];
     for (const draw of draws) {
       const kinds: CompositeKind[] = [];
-      const bands = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });
+      // As the composition root configures this build: bands only where the probe allows them.
+      const bands = createNapiSurface(SIZE, {
+        bands: probed.bands,
+        onComposite: (kind) => kinds.push(kind),
+      });
       const whole = createNapiSurface(SIZE, { bands: false });
       for (const surface of [bands, whole]) {
         surface.drawFrame(noise(5));
@@ -145,7 +151,7 @@ describe('napi surface: images', () => {
         surface.drawLayer(layer);
       }
       expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
-      expect(kinds).toEqual(['band']);
+      expect(kinds).toEqual([probed.bands ? 'band' : 'full']);
     }
   });
 });
