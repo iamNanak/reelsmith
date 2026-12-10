@@ -1,0 +1,171 @@
+import {
+  canvasSize,
+  closestKey,
+  splitRow,
+  type Analysis,
+  type BrollItem,
+  type Canvas,
+  type EditPlan,
+  type PlanIssue,
+} from '@reelsmith/schema';
+import { enlargement } from '../domain/broll-layout.js';
+import type { BrollMedia, BrollMediaMap } from '../domain/broll-media.js';
+import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
+import { designSizeOf, frameLayout } from '../domain/frame-layout.js';
+import type { StyleSource } from '../ports/style-source.port.js';
+import {
+  cardPlacement,
+  overlayPlacement,
+  splitPlacement,
+  wholeFramePlacement,
+  type BrollPlacement,
+  type PlacementInput,
+} from './broll-place.js';
+
+/**
+ * The B-roll checks that need the style or the probed files (decision 0014), shared by
+ * plan_edit and render so both report the same warnings. Schema checks the plan against the
+ * analysis; the hook rule is in hook-overlaps.ts. Ids without media facts skip the file checks.
+ */
+export type ValidateBroll = (
+  plan: EditPlan,
+  analysis: Analysis,
+  media: BrollMediaMap,
+) => Promise<PlanIssue[]>;
+
+/** A picture blown up more than this many times looks soft. */
+const LOW_RES_FACTOR = 2;
+
+const SPLITS: readonly string[] = ['split-top', 'split-bottom'];
+
+function styleDefaults(styleId: string): PlanIssue {
+  return {
+    severity: 'warning',
+    code: 'BROLL_STYLE_DEFAULTS',
+    path: 'broll',
+    message: `Style "${styleId}" has no B-roll look (broll.json), so B-roll uses the plain built-in one.`,
+    hint: 'Nothing to fix; pick a style that lists B-roll transitions in list_assets for its own look.',
+  };
+}
+
+function unknownTransition(item: BrollItem, at: number, style: BrollStyle): PlanIssue[] {
+  const named = item.transition;
+  if (named === undefined || Object.hasOwn(style.transitions, named)) return [];
+  const known = Object.keys(style.transitions);
+  const guess = closestKey(named, known);
+  return [
+    {
+      severity: 'warning',
+      code: 'BROLL_TRANSITION_UNKNOWN',
+      path: `broll[${String(at)}].transition`,
+      message: `The style has no B-roll transition "${named}", so "${style.defaultTransition}" is used. Its transitions: ${known.join(', ')}.`,
+      hint: guess === undefined ? `Use one of: ${known.join(', ')}.` : `Did you mean "${guess}"?`,
+    },
+  ];
+}
+
+function splitFallbacks(plan: EditPlan): PlanIssue[] {
+  if (!(plan.broll ?? []).some((item) => SPLITS.includes(item.layout))) return [];
+  return plan.canvases
+    .filter((canvas) => splitRow(canvasSize(canvas)) === undefined)
+    .map((canvas) => ({
+      severity: 'warning',
+      code: 'BROLL_SPLIT_FALLBACK',
+      path: 'broll',
+      message: `The ${canvas} canvas cannot split the screen, so split B-roll is drawn as a card there.`,
+      hint: 'Split works on 9:16 and 1:1.',
+    }));
+}
+
+/** Where the item's picture rests on `canvas`, as render places it before the captions. */
+function placementOn(item: BrollItem, input: PlacementInput): BrollPlacement {
+  const { layout } = item;
+  if (layout === 'card') return cardPlacement(input);
+  if (layout === 'overlay') {
+    return overlayPlacement(input, { position: item.position ?? 'auto', speakers: [] });
+  }
+  if (layout === 'split-top' || layout === 'split-bottom') {
+    const row = splitRow(canvasSize(input.canvas));
+    return row === undefined ? cardPlacement(input) : splitPlacement(input, { row, layout });
+  }
+  return wholeFramePlacement(input, layout);
+}
+
+interface MediaCheck {
+  readonly item: BrollItem;
+  readonly at: number;
+  readonly media: BrollMedia;
+  readonly places: readonly PlacementInput[];
+}
+
+function lowRes(check: MediaCheck): PlanIssue[] {
+  const { item, media } = check;
+  const soft = check.places.filter((input) => {
+    const { box, mode } = placementOn(item, input);
+    return enlargement(media, box, mode) > LOW_RES_FACTOR;
+  });
+  if (soft.length === 0) return [];
+  const size = `${String(media.width)}×${String(media.height)}`;
+  return [
+    {
+      severity: 'warning',
+      code: 'BROLL_LOW_RES',
+      path: `broll[${String(check.at)}].path`,
+      message: `B-roll "${item.id}" is ${size}, under half its box on ${soft.map((p) => p.canvas).join(', ')}, so it will look soft.`,
+      hint: 'Use a larger picture, or a smaller layout such as card or overlay.',
+    },
+  ];
+}
+
+function mediaIssues(check: MediaCheck): PlanIssue[] {
+  const { item, at, media } = check;
+  const path = `broll[${String(at)}]`;
+  if (media.kind === 'video') {
+    return [
+      {
+        severity: 'error',
+        code: 'BROLL_VIDEO_NOT_YET',
+        path: `${path}.path`,
+        message: `B-roll "${item.id}" is a video clip; this version draws pictures only.`,
+        hint: 'Use a picture for now; video B-roll is coming.',
+      },
+    ];
+  }
+  const ignored: PlanIssue[] =
+    item.trimStartMs === undefined
+      ? []
+      : [
+          {
+            severity: 'warning',
+            code: 'BROLL_IGNORED_FIELD',
+            path: `${path}.trimStartMs`,
+            message: `B-roll "${item.id}" is a picture, so trimStartMs is ignored.`,
+            hint: 'Remove trimStartMs; it is for video clips.',
+          },
+        ];
+  return [...ignored, ...lowRes(check)];
+}
+
+export function createValidateBroll(deps: { styles: StyleSource }): ValidateBroll {
+  return async (plan, _analysis, media) => {
+    const items = plan.broll ?? [];
+    if (items.length === 0) return [];
+    const files = await deps.styles.readStyle(plan.style.id);
+    // A style that cannot be read is reported by the style checks.
+    if (!files.ok) return [];
+    const style = files.value.broll ?? BROLL_STYLE_DEFAULTS;
+    const design = designSizeOf(files.value.template, canvasSize('9:16'));
+    const places = plan.canvases.map((canvas: Canvas) => ({
+      layout: frameLayout(canvasSize(canvas), design),
+      canvas,
+      style,
+    }));
+    const perItem = items.flatMap((item, at) => {
+      const found = Object.hasOwn(media, item.id) ? media[item.id] : undefined;
+      const fileIssues = found === undefined ? [] : mediaIssues({ item, at, media: found, places });
+      return [...unknownTransition(item, at, style), ...fileIssues];
+    });
+    const defaults = files.value.broll === undefined ? [styleDefaults(plan.style.id)] : [];
+    return [...defaults, ...perItem, ...splitFallbacks(plan)];
+  };
+}

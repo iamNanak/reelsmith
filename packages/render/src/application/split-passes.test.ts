@@ -102,6 +102,58 @@ describe('split-screen passes', () => {
     expect(draw.emptySplitFrames).toBe(1);
   });
 
+  it('does not count a B-roll split as an empty top half', async () => {
+    const visuals = {
+      frames: () => ({ items: [] }),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [visual('plate', 'lower-plate')],
+    };
+    const { draw } = passes({ visuals, broll: { placed: [], art: new Map() } });
+    draw.draw(await frame(), 40);
+    expect(draw.emptySplitFrames).toBe(1);
+    const half = { x: 0, y: 0, width: 1080, height: 960 };
+    const item = {
+      id: 'b',
+      path: '/b.png',
+      anchor: { startWord: 0, endWord: 0 },
+      layout: 'split-top' as const,
+    };
+    const fade = {
+      label: 'None',
+      durationMs: 0,
+      minMs: 0,
+      easing: [0, 0, 1, 1] as const,
+      sound: 'none',
+      leadMs: 0,
+      gainDb: -8,
+    };
+    const still = { opacity: 1, xPct: 0, yPct: 0, scale: 1 };
+    const placed = {
+      ...{ item, index: 0, transitionId: 'none', delayedByHook: false },
+      ...{
+        startMs: 1000,
+        endMs: 2000,
+        entryMs: 0,
+        exitMs: 0,
+        entry: { ...fade, from: still, to: still },
+      },
+      ...{
+        layout: item.layout,
+        box: half,
+        clip: half,
+        mode: 'cover' as const,
+        backdrop: 'none' as const,
+      },
+    };
+    const image = { width: 2, height: 2, data: new Uint8Array(16).fill(255) };
+    const art = new Map([['b', { picture: { image, hasAlpha: false } }]]);
+    const withBroll = passes({ visuals, broll: { placed: [placed], art } });
+    withBroll.draw.draw(await frame(), 40);
+    expect(withBroll.surface.calls).toEqual(['clear', 'band', 'image']);
+    expect(withBroll.draw.emptySplitFrames).toBe(0);
+  });
+
   it('draws the split visual over the band', async () => {
     const visuals = {
       frames: () => ({ items: [rect] }),

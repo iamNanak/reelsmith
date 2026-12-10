@@ -72,6 +72,18 @@ describe('CuePass', () => {
     expect(surface.calls).toEqual(['layer']);
     expect(split.marks.drawnUnderSpeaker).toBe(false);
   });
+
+  it('hides back cues while a covering B-roll is on; front cues still draw', () => {
+    const covered = { ...ctx(500), broll: { hidesBackCues: true, coversFrame: false } };
+    const surface = createFakeSurface(SIZE);
+    new CuePass(surface, [cue(red, 'back')]).render(FRAME, covered);
+    new CuePass(surface, [cue(red, 'front')], 'front').render(FRAME, covered);
+    expect(surface.calls).toEqual(['layer']);
+    expect(covered.marks.drawnUnderSpeaker).toBe(false);
+    const card = { ...ctx(500), broll: { hidesBackCues: false, coversFrame: false } };
+    new CuePass(surface, [cue(red, 'back')]).render(FRAME, card);
+    expect(card.marks.drawnUnderSpeaker).toBe(true);
+  });
 });
 
 const NINE_SIXTEEN = canvasSize('9:16');

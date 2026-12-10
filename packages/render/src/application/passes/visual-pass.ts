@@ -70,7 +70,9 @@ export class VisualPass implements LayerPass {
       const drawn = this.draw(item, ctx);
       if (drawn && item.visual.layout === 'split') splitDrawn = true;
     }
-    if (ctx.split !== undefined && !splitDrawn) this.emptySplits += 1;
+    // A B-roll split (decision 0014) fills its own picture half; only a visual split counts.
+    const brollSplit = ctx.broll?.hidesBackCues === true;
+    if (ctx.split !== undefined && !splitDrawn && !brollSplit) this.emptySplits += 1;
   }
 
   /**

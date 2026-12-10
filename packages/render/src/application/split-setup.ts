@@ -6,7 +6,10 @@ import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import { readFaceSamples } from './face-track.js';
 import type { ScheduledVisual } from './visual-setup.js';
 
-/** A split before the caption box is known: its time and aim. */
+/**
+ * A split before the caption box is known: its time, its aim and (B-roll, decision 0014) which
+ * half keeps the speaker; `speakerHalf` absent is the bottom, as for split visuals.
+ */
 export type SplitCandidate = Omit<SplitWindow, 'row'>;
 
 /**

@@ -12,10 +12,13 @@ import type { RgbaFrame } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { Surface } from '../ports/surface.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
+import type { BrollArt } from './broll-art.js';
+import type { PlacedBroll } from './broll-place.js';
 import type { CameraRig } from './camera-setup.js';
 import { splitWindows, type SplitCandidate } from './split-setup.js';
+import { BrollPass, brollContextAt, brollCoverRanges } from './passes/broll-pass.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
-import type { LayerPass } from './passes/layer-pass.js';
+import type { LayerPass, PassContext } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
 import { InFrontPass, VisualPass } from './passes/visual-pass.js';
 import { settleFallbacks, type VisualFallback } from './visual-fallbacks.js';
@@ -53,13 +56,22 @@ export interface PassInput {
   readonly visuals?: PassVisuals;
   /** Split-screen windows (split-setup.ts), with the source size their aim is given in. */
   readonly splits?: { readonly candidates: readonly SplitCandidate[]; readonly source: Size };
+  /**
+   * B-roll pictures laid out on this canvas and their decoded art (decision 0014); absent draws
+   * none and leaves every frame exactly as before.
+   */
+  readonly broll?: {
+    readonly placed: readonly PlacedBroll[];
+    readonly art: ReadonlyMap<string, BrollArt>;
+  };
 }
 
 export interface FramePasses {
   /**
    * Draws output frame `index` from its source frame: footage → back cues → visuals behind the
-   * speaker → speaker → behind-speaker visuals with no room clear of the speaker → other
-   * visuals → front cues (the hook card, decision 0013) → captions. Visuals are laid out clear
+   * speaker → cutout B-roll → speaker → behind-speaker visuals with no room clear of the
+   * speaker → other visuals → other B-roll (0014) → front cues (the hook card, decision 0013)
+   * → captions. Visuals are laid out clear
    * of the captions; captions go last so neither a full-screen card nor the hook covers them.
    * The camera moves only footage and speaker.
    */
@@ -76,6 +88,8 @@ export interface FramePasses {
   readonly emptySplitFrames: number;
   /** Output ms the split screens are on (back cues are hidden there; front cues still draw). */
   readonly splitRanges: readonly TimeRange[];
+  /** Output ms covering B-roll (full, fit, split, cutout) is on; back cues are hidden there. */
+  readonly brollCoverRanges: readonly TimeRange[];
 }
 
 function visualPasses(
@@ -100,10 +114,11 @@ function visualPasses(
   return { behind: make(true), front: make(false) };
 }
 
-/** The pass context for one frame: the split band, else the camera view. */
+/** The pass context for one frame: the split band, else the camera view; B-roll when set. */
 function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
   const size = { width: input.surface.width, height: input.surface.height };
-  return (frame: RgbaFrame, index: number) => {
+  const { broll } = input;
+  const base = (frame: RgbaFrame, index: number): PassContext => {
     const atMs = frameStartMs(input.rate, index);
     const split = splitAt(windows, atMs);
     const marks = { drawnUnderSpeaker: false };
@@ -114,11 +129,27 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
     const band = splitBand(split, frame.crop === undefined ? at : { ...at, crop: frame.crop });
     return { index, atMs, view: undefined, split: band, marks };
   };
+  // Without B-roll the context is exactly as before (no `broll` key at all).
+  if (broll === undefined) return base;
+  return (frame: RgbaFrame, index: number): PassContext => {
+    const ctx = base(frame, index);
+    return { ...ctx, broll: brollContextAt(broll.placed, ctx.atMs) };
+  };
+}
+
+/** The two B-roll passes, only when the render has B-roll. */
+function brollPasses(input: PassInput): { behind: LayerPass[]; front: LayerPass[] } {
+  const { broll } = input;
+  if (broll === undefined) return { behind: [], front: [] };
+  const make = (layer: 'behind' | 'front') =>
+    new BrollPass({ surface: input.surface, placed: broll.placed, art: broll.art, layer });
+  return { behind: [make('behind')], front: [make('front')] };
 }
 
 /**
- * The passes in paint order: footage, back cues, visuals around the speaker, front cues (the
- * hook card, in front of the speaker and every visual), captions on top.
+ * The passes in paint order: footage, back cues, visuals behind the speaker, cutout B-roll,
+ * the speaker, visuals over it, other B-roll, front cues (the hook card, in front of the
+ * speaker, every visual and B-roll), captions on top.
  */
 function passList(
   input: PassInput,
@@ -126,13 +157,16 @@ function passList(
   visuals: ReturnType<typeof visualPasses>,
 ): LayerPass[] {
   const { pages, layouts, hiddenRanges } = input.captions;
+  const broll = brollPasses(input);
   return [
     new FootagePass(input.surface),
     new CuePass(input.surface, input.cues, 'back'),
     ...(visuals === undefined ? [] : [visuals.behind]),
+    ...broll.behind,
     speaker,
     ...(visuals === undefined ? [] : [new InFrontPass(input.surface, visuals.behind)]),
     ...(visuals === undefined ? [] : [visuals.front]),
+    ...broll.front,
     new CuePass(input.surface, input.cues, 'front'),
     new CaptionPass({
       surface: input.surface,
@@ -185,6 +219,7 @@ export function createPasses(passInput: PassInput): FramePasses {
     },
     visualFallbacks: fallbacks,
     splitRanges: windows.map((w) => w.range),
+    brollCoverRanges: brollCoverRanges(input.broll?.placed ?? []),
     get emptySplitFrames() {
       return visuals?.front.emptySplitFrames ?? 0;
     },

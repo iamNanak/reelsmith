@@ -7,7 +7,7 @@ import type { FontProvider } from '../ports/font-provider.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleFiles } from '../ports/style-source.port.js';
 import { loadHookLottie } from './hook-setup.js';
-import { hookEndOf, hookVisualIssues } from './hook-overlaps.js';
+import { hookBrollIssues, hookEndOf, hookVisualIssues } from './hook-overlaps.js';
 import { prepareBoundCues, type PreparedCue } from './prepare-cues.js';
 
 /**
@@ -85,7 +85,12 @@ export async function hookCheckIssues(
   const prepared = prepareBoundCues(input.configs, input.cues, context);
   if (!prepared.ok) return [];
   const { cues } = prepared.value;
-  const issues = [...prepared.value.issues, ...hookVisualIssues(plan, timeline, hookEndOf(cues))];
+  const endMs = hookEndOf(cues);
+  const issues = [
+    ...prepared.value.issues,
+    ...hookVisualIssues(plan, timeline, endMs),
+    ...hookBrollIssues(plan, timeline, endMs),
+  ];
   const hookCue = cues.find((cue) => cue.hook !== undefined);
   return [...issues, ...(await overflowIssues(hookCue, style, measure))];
 }

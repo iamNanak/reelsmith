@@ -44,8 +44,9 @@ export class CuePass implements LayerPass {
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
     const back = this.layer === 'back';
-    // The split's visual half covers where back cues draw; they are also left out of cueEvents.
-    if (back && ctx.split !== undefined) return;
+    // The split's visual half, or a covering B-roll, covers where back cues draw; they are also
+    // left out of cueEvents.
+    if (back && (ctx.split !== undefined || ctx.broll?.hidesBackCues === true)) return;
     for (const group of this.groups.values()) {
       const active = cueAt(
         group.map((cue) => cue.schedule),

@@ -24,6 +24,12 @@ export interface PassContext {
    * holds still, and the cue and the speaker cut-out are not drawn (the visual half covers them).
    */
   readonly split?: FrameBand;
+  /**
+   * Set only when the render has B-roll (decision 0014). `hidesBackCues` while a covering layout
+   * (full, fit, split, cutout) is on screen; `coversFrame` while an opaque full or fit picture
+   * is at rest over the whole frame, so the footage and the speaker are not drawn.
+   */
+  readonly broll?: { readonly hidesBackCues: boolean; readonly coversFrame: boolean };
   /** Fresh for each frame. */
   readonly marks: FrameMarks;
 }

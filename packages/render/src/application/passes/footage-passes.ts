@@ -11,6 +11,11 @@ export class FootagePass implements LayerPass {
   constructor(private readonly surface: Surface) {}
 
   render(frame: RgbaFrame, ctx: PassContext): void {
+    // A B-roll picture covers every pixel this frame: no footage cost, and nothing shows through.
+    if (ctx.broll?.coversFrame === true) {
+      this.surface.clear();
+      return;
+    }
     if (ctx.split === undefined) {
       this.surface.drawFrame(frame, ctx.view);
       return;
@@ -52,6 +57,7 @@ export class SpeakerPass implements LayerPass {
 
   render(frame: RgbaFrame, ctx: PassContext): void {
     if (!this.options.maskReady || ctx.split !== undefined) return;
+    if (ctx.broll?.coversFrame === true) return;
     if (!hasTransparency(frame.data)) {
       this.misses += 1;
       return;
