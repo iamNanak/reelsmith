@@ -38,6 +38,17 @@ scene notes come from the agent (the `clip_copy` prompt gives the rules); the en
 LLM. `clip_to_plan` cuts everything outside the clip, so render, Studio, revise and auto-motion
 work unchanged; with `cover` the render also writes `<reel> cover.jpg` (the best-face keyframe
 with the title drawn as the hook card). Clip reels are named after the clip: `talk c12-87.mp4`.
+A span whose words nearly repeat a picked clip (three-word runs, more than 60 % of the shorter one
+shared) is skipped and counted under "repeats skipped", so a talk given twice yields one clip.
+
+**Long videos** (over 3 minutes, up to 3 hours; `docs/decisions/0014-long-sources.md`). `analyze`
+runs whisper, VAD and the shot scan in 10-minute windows that overlap by 10 s, one window at a time
+(flat memory), saving each window so a stopped job resumes; `job_status` shows `transcribe 4/12`
+and `shots 4/12`. Pass `language` when known: English uses `whisper-base.en`. No person mask or
+face track is made for the whole video. `plan_edit` refuses it (`SOURCE_TOO_LONG`); `clip_to_plan`
+first runs a `cut` job: the clip plus 1 s each side is cut into its own MP4 (stream copy from a
+keyframe within 3 s, else re-encoded with the OS encoder), analysed like any clip (masks, face
+track), and the plan is made on that file. A clip over 3 minutes cannot become a reel.
 
 ### Story mode (`story`)
 
@@ -188,6 +199,9 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/<analysisId>/face-track.json  written by analyze; render aims moves with it
 <REELSMITH_HOME>/.work/<analysisId>/shots.json       scene cuts and keyframes (keyframes/*.jpg)
 <REELSMITH_HOME>/.work/<analysisId>/clips.json       find_clips results plus the agent's notes
+<REELSMITH_HOME>/.work/<analysisId>/chunks/          a long video's per-window words (resume)
+<REELSMITH_HOME>/.work/<analysisId>/shot-chunks/     a long video's per-window scene cuts (resume)
+<REELSMITH_HOME>/.work/<analysisId>/cuts/<clipId>/   a long video's clip, cut out for clip_to_plan
 <REELSMITH_HOME>/.work/<analysisId>/clip-plans.json  planId → clip and cover, for clip_to_plan plans
 <REELSMITH_HOME>/talk c12-87.mp4, talk c12-87 cover.jpg   a clip's reel and its cover
 <REELSMITH_HOME>/.work/styles/<profileId>.json       style profiles from clone_style

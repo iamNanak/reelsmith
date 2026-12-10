@@ -24,8 +24,8 @@ const clip: FakeClip = {
 };
 const input = '/videos/podcast.mp4';
 const dir = '/work/long';
-/** Hard cuts in the source; 599 500 sits inside the first seam's overlap. */
-const CUTS = [120_000, 599_500, 900_000, 1_197_400, 1_400_000];
+/** Hard cuts in the source; 599 500 and 1 186 000 sit inside the seams' overlaps. */
+const CUTS = [120_000, 599_500, 900_000, 1_186_000, 1_400_000];
 
 /** scdet over a range: it sees cuts inside the window, but never on the window's first frame. */
 function windowedDetector(calls: TimeRange[]): ShotDetector {
@@ -66,8 +66,8 @@ describe('createShotScanner on a long source', () => {
     if (!result.ok) return;
     expect(calls).toEqual([
       { startMs: 0, endMs: 600_000 },
-      { startMs: 598_000, endMs: 1_198_000 },
-      { startMs: 1_196_000, endMs: 1_500_000 },
+      { startMs: 590_000, endMs: 1_190_000 },
+      { startMs: 1_180_000, endMs: 1_500_000 },
     ]);
     expect(result.value.shots.slice(1).map((s) => s.startMs)).toEqual(CUTS);
     expect(stages).toEqual(['shots 1/3', 'shots 2/3', 'shots 3/3']);
@@ -89,6 +89,6 @@ describe('createShotScanner on a long source', () => {
     const before = calls.length;
     const resumed = await scanner.scan({ input, dir, durationMs: DURATION_MS });
     expect(resumed.ok).toBe(true);
-    expect(calls.slice(before)).toEqual([{ startMs: 1_196_000, endMs: 1_500_000 }]);
+    expect(calls.slice(before)).toEqual([{ startMs: 1_180_000, endMs: 1_500_000 }]);
   });
 });

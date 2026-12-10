@@ -132,8 +132,8 @@ describe('analyzeClip on a 25-minute source', () => {
     expect(analysis.transcript.words.map((w) => w.i)).toEqual(truth.map((_, i) => i));
     expect([...world.ranges.values()]).toEqual([
       { startMs: 0, endMs: 600_000 },
-      { startMs: 598_000, endMs: 1_198_000 },
-      { startMs: 1_196_000, endMs: 1_500_000 },
+      { startMs: 590_000, endMs: 1_190_000 },
+      { startMs: 1_180_000, endMs: 1_500_000 },
     ]);
     expect(stages).toEqual(
       expect.arrayContaining(['transcribe 1/3', 'transcribe 2/3', 'transcribe 3/3', 'done']),
@@ -168,6 +168,7 @@ describe('analyzeClip on a 25-minute source', () => {
     const result = await analyzer.analyzeClip(request({ language: 'auto' }));
     expect(result.ok).toBe(true);
     expect(world.requests.map((r) => r.language)).toEqual(['auto', 'hi', 'hi']);
+    expect(world.requests.map((r) => r.maxContext)).toEqual([0, 0, 0]);
     expect(result.ok && result.value.transcript.model).toBe('whisper-small');
   });
 

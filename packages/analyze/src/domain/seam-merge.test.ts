@@ -76,6 +76,20 @@ describe('mergeChunkWords at a seam', () => {
   });
 });
 
+describe('mergeChunkWords with lost chunk edges', () => {
+  /** Measured on a real source: whisper and VAD drop up to 5 s at a chunk's end. */
+  it('takes the words one chunk lost near its end from the other (10 s overlap)', () => {
+    const truth = Array.from({ length: 60 }, (_, i) => w(` v${String(i)}`, 575_000 + i * 500));
+    const left: ChunkWindow = { index: 0, startMs: 0, endMs: 600_000 };
+    const right: ChunkWindow = { index: 1, startMs: 590_000, endMs: 1_190_000 };
+    const merged = mergeChunkWords([
+      { window: left, words: truth.filter((x) => x.endMs <= 594_000) },
+      { window: right, words: truth.filter((x) => x.startMs >= 590_000).map((x) => ({ ...x })) },
+    ]);
+    expect(texts(merged)).toEqual(texts(truth));
+  });
+});
+
 describe('mergeChunkWords over a long transcript', () => {
   /** One word every 310 ms for 25 minutes, re-heard by each 10-minute chunk with jitter. */
   it('rebuilds every word exactly once across every seam', () => {

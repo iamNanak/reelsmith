@@ -6,12 +6,12 @@ describe('planChunks', () => {
     expect(planChunks(600_000)).toEqual([{ index: 0, startMs: 0, endMs: 600_000 }]);
   });
 
-  it('overlaps neighbours by 2 s and ends exactly at the source end', () => {
+  it('overlaps neighbours by 10 s and ends exactly at the source end', () => {
     const windows = planChunks(1_500_000);
     expect(windows).toEqual([
       { index: 0, startMs: 0, endMs: 600_000 },
-      { index: 1, startMs: 598_000, endMs: 1_198_000 },
-      { index: 2, startMs: 1_196_000, endMs: 1_500_000 },
+      { index: 1, startMs: 590_000, endMs: 1_190_000 },
+      { index: 2, startMs: 1_180_000, endMs: 1_500_000 },
     ]);
   });
 
@@ -19,7 +19,7 @@ describe('planChunks', () => {
     const windows = planChunks(1_250_000);
     expect(windows.map((w) => [w.startMs, w.endMs])).toEqual([
       [0, 600_000],
-      [598_000, 1_250_000],
+      [590_000, 1_250_000],
     ]);
   });
 
@@ -35,11 +35,11 @@ describe('ownedRange', () => {
   it('tiles the source seam to seam, with no gap and no overlap', () => {
     const windows = planChunks(1_500_000);
     const owned = windows.map((_, k) => ownedRange(windows, k));
-    expect(owned[0]).toEqual({ startMs: 0, endMs: 599_000 });
-    expect(owned[1]).toEqual({ startMs: 599_000, endMs: 1_197_000 });
-    expect(owned[2]).toEqual({ startMs: 1_197_000, endMs: 1_500_000 });
+    expect(owned[0]).toEqual({ startMs: 0, endMs: 595_000 });
+    expect(owned[1]).toEqual({ startMs: 595_000, endMs: 1_185_000 });
+    expect(owned[2]).toEqual({ startMs: 1_185_000, endMs: 1_500_000 });
     const [a, b] = windows;
-    if (a !== undefined && b !== undefined) expect(seamBetween(a, b)).toBe(599_000);
+    if (a !== undefined && b !== undefined) expect(seamBetween(a, b)).toBe(595_000);
   });
 
   it('cuts ranges to the owned part', () => {
@@ -47,8 +47,8 @@ describe('ownedRange', () => {
       { startMs: 590_000, endMs: 600_000 },
       { startMs: 0, endMs: 10 },
     ];
-    expect(clipToOwned(ranges, { startMs: 599_000, endMs: 700_000 })).toEqual([
-      { startMs: 599_000, endMs: 600_000 },
+    expect(clipToOwned(ranges, { startMs: 595_000, endMs: 700_000 })).toEqual([
+      { startMs: 595_000, endMs: 600_000 },
     ]);
   });
 });

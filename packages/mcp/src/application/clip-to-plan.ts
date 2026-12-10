@@ -111,6 +111,7 @@ async function targetOf(
   const clip = clipInCut(source.clip, {
     offsetMs: cut.offsetMs,
     words: analysis.transcript.words,
+    speech: analysis.speech,
     durationMs: analysis.media.durationMs,
   });
   return ok({ stored: stored.value, clip });

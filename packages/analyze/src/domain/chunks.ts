@@ -2,8 +2,12 @@ import type { TimeRange } from '@reelsmith/schema';
 
 /** Ten minutes of audio per whisper run: about 40 MB of samples, whatever the source length. */
 export const CHUNK_MS = 600_000;
-/** Each chunk hears this much of its neighbour, so a word at the seam is heard whole twice. */
-export const CHUNK_OVERLAP_MS = 2_000;
+/**
+ * Each chunk hears this much of its neighbour. Whisper and VAD lose up to about 5 s at a chunk's
+ * end (measured on a 30 min source), and the seam sits mid-overlap, so each side keeps only words
+ * at least 5 s from its own edge.
+ */
+export const CHUNK_OVERLAP_MS = 10_000;
 
 export interface ChunkWindow {
   readonly index: number;

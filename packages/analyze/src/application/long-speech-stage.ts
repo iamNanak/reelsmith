@@ -84,13 +84,17 @@ async function chunkStage(
   return heard;
 }
 
-/** Whisper and VAD on one chunk's WAV, shifted to source time. */
+/**
+ * Whisper and VAD on one chunk's WAV, shifted to source time. No text context between windows:
+ * on a 10-minute chunk one hallucination otherwise repeats to the chunk's end (measured: 340 s
+ * of "[NON-ENGLISH SPEECH]" after a Hindi stretch with whisper-base.en).
+ */
 async function hearChunk(
   input: SpeechInput,
   window: ChunkWindow,
 ): Promise<Result<ChunkRecord, EngineError>> {
   const [transcribed, detected] = await Promise.all([
-    input.deps.transcriber.transcribe(transcribeRequest(input)),
+    input.deps.transcriber.transcribe({ ...transcribeRequest(input), maxContext: 0 }),
     input.deps.vad.detect({
       wavPath: input.wavPath,
       modelPath: input.vadModel.path,

@@ -18,7 +18,7 @@ const clip: ClipRecord = {
     trend: { points: undefined, grade: '—', reason: 'r' },
   },
   rank: 80,
-  text: 'x',
+  text: 'Why do prices matter so much?',
   length: 'auto',
   shots: [41, 42],
   title: 'Why prices matter',
@@ -50,7 +50,7 @@ describe('cutFilePath', () => {
 describe('clipInCut', () => {
   // The cut starts at 3 600 000: "Ok." then the clip's words from 1 s in, then "Bye." after.
   const words = timedWords('Ok. | Why do prices matter so much? | Bye.', { startMs: 100 });
-  const cut = { offsetMs: 3_600_000, words, durationMs: 31_000 };
+  const cut = { offsetMs: 3_600_000, words, speech: [], durationMs: 31_000 };
 
   it('shifts the clip to cut time and fits it to the cut transcript', () => {
     const fitted = clipInCut({ ...clip, endMs: 3_604_500 }, cut);
@@ -61,6 +61,20 @@ describe('clipInCut', () => {
     expect(fitted.endMs).toBeGreaterThanOrEqual(words[6]?.range.endMs ?? 0);
     expect(fitted.endMs).toBeLessThanOrEqual(words[7]?.range.startMs ?? 0);
     expect(fitted).toMatchObject({ id: 'c900-960', title: 'Why prices matter', shots: [] });
+  });
+
+  it('finds the clip by its own words when the cut hears them later or earlier', () => {
+    // Shifted 700 ms late: by time alone "Why" would fall outside and "Bye." inside.
+    const late = { ...clip, startMs: 3_600_000 + 2_400, endMs: 3_600_000 + 5_400 };
+    const fitted = clipInCut(late, cut);
+    expect([fitted.startWord, fitted.endWord]).toEqual([1, 6]);
+    expect(fitted.endMs).toBeLessThanOrEqual(words[7]?.range.startMs ?? 0);
+  });
+
+  it('falls back to time when the cut heard other words', () => {
+    const other = { ...clip, text: 'Something else entirely.', endMs: 3_604_500 };
+    const fitted = clipInCut(other, cut);
+    expect([fitted.startWord, fitted.endWord]).toEqual([1, 6]);
   });
 
   it('never splits a word that straddles the shifted start', () => {
