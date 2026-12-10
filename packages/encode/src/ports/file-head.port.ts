@@ -1,6 +1,5 @@
 import type { EngineError, Result } from '@reelsmith/schema';
 
-/** The few file reads probing a B-roll file needs. */
 /** One file in a folder listing. */
 export interface ListedFile {
   readonly name: string;
@@ -8,7 +7,10 @@ export interface ListedFile {
   readonly mtimeMs: number;
 }
 
+/** The few file reads probing a B-roll file needs. */
 export interface FileHead {
+  /** Sets the file's modified time to now; errors are ignored. */
+  touch(path: string): Promise<void>;
   /** Up to `bytes` bytes from the start of the file. */
   readHead(path: string, bytes: number): Promise<Result<Uint8Array, EngineError>>;
   exists(path: string): Promise<boolean>;

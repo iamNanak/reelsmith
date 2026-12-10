@@ -1,4 +1,4 @@
-import { access, mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises';
+import { access, mkdir, open, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { FileHead, ListedFile } from '../ports/file-head.port.js';
 
@@ -57,6 +57,7 @@ export function createNodeFileHead(): FileHead {
         return err(failed(to, cause));
       }
     },
+    touch: (path) => utimes(path, new Date(), new Date()).catch(() => undefined),
     remove: (path) => rm(path, { force: true }),
     list: listFiles,
     async makeDir(path) {

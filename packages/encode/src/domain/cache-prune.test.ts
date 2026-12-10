@@ -7,6 +7,21 @@ const file = (name: string, mtimeMs: number, sizeBytes = 1) => ({ name, sizeByte
 const many = (n: number) =>
   Array.from({ length: n }, (_, i) => file(`f${String(i)}.png`, 1000 + i));
 
+describe('filesToPrune recent files', () => {
+  const crowd = (mtimeMs: number) =>
+    Array.from({ length: HEIC_CACHE_MAX_FILES + 1 }, (_, i) =>
+      file(`r${String(i)}.png`, mtimeMs + i),
+    );
+
+  it('keeps a 2-hour-old file even over the limit', () => {
+    expect(filesToPrune(crowd(NOW - 2 * HOUR), 'r9.png', NOW)).toEqual([]);
+  });
+
+  it('prunes a 25-hour-old file over the limit', () => {
+    expect(filesToPrune(crowd(NOW - 25 * HOUR), 'r9.png', NOW)).toEqual(['r0.png']);
+  });
+});
+
 describe('filesToPrune', () => {
   it('under both limits prunes nothing', () => {
     expect(filesToPrune(many(HEIC_CACHE_MAX_FILES), 'f5.png', NOW)).toEqual([]);

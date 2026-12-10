@@ -40,6 +40,7 @@ function setup(options: {
   const made: string[] = [];
   const renamed: string[][] = [];
   const removed: string[] = [];
+  const touched: string[] = [];
   const runner: ProcessRunner = {
     run: (cmd) => {
       sips.push(cmd);
@@ -62,6 +63,10 @@ function setup(options: {
     rename: (from, to) => {
       renamed.push([from, to]);
       return Promise.resolve(ok(true as const));
+    },
+    touch: (path) => {
+      touched.push(path);
+      return Promise.resolve();
     },
     remove: (path) => {
       removed.push(path);
@@ -93,7 +98,7 @@ function setup(options: {
       },
     },
   };
-  return { deps, sips, probed, made, renamed, removed };
+  return { deps, sips, probed, made, renamed, removed, touched };
 }
 
 const req = { path: '/in/p.heic', sizeBytes: 5, mtimeMs: 7, workDir: '/work' };
@@ -154,6 +159,13 @@ describe('probeBroll', () => {
     expect(result.ok).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
     expect(removed.filter((p) => !p.endsWith('.part'))).toEqual(['/work/broll-cache/o0.png']);
+  });
+
+  it('a cache hit touches the cached file', async () => {
+    const { deps, touched } = setup({ head: heicHead, os: 'darwin', cached: true });
+    await probeBroll(deps, req);
+    expect(touched).toHaveLength(1);
+    expect(touched[0]).toMatch(/^\/work\/broll-cache\/.+\.png$/);
   });
 
   it('prunes after a cache hit too', async () => {

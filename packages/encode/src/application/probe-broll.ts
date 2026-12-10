@@ -90,6 +90,7 @@ async function convertHeic(
   const dir = `${req.workDir}/broll-cache`;
   const output = `${dir}/${heicCacheName(req.path, req.sizeBytes, req.mtimeMs)}`;
   if (await deps.fileHead.exists(output)) {
+    await deps.fileHead.touch(output);
     pruneCache(deps, dir, basename(output));
     return ok(output);
   }
