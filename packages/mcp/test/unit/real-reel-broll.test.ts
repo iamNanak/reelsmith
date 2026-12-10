@@ -1,6 +1,6 @@
 import { engineError, err, ok, type EditPlan, type Sfx } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { brollEncoderSfx } from '../../src/adapters/real/real-reel-broll.js';
+import { brollEncoderSfx, brollRenderMedia } from '../../src/adapters/real/real-reel-broll.js';
 import {
   createRealReelRenderer,
   type ReelEngines,
@@ -39,6 +39,22 @@ function engine() {
     probeBroll: () => Promise.resolve(ok({})),
   };
 }
+
+describe('brollRenderMedia', () => {
+  it('hands the render request signal to probeBroll; no B-roll probes nothing', async () => {
+    const seen: (AbortSignal | undefined)[] = [];
+    const engines = {
+      probeBroll: (_plan: EditPlan, signal?: AbortSignal) => {
+        seen.push(signal);
+        return Promise.resolve(ok({}));
+      },
+    };
+    const signal = new AbortController().signal;
+    await brollRenderMedia(engines, { plan: withPlan(true), signal });
+    await brollRenderMedia(engines, { plan: withPlan(false), signal });
+    expect(seen).toEqual([signal]);
+  });
+});
 
 describe('brollEncoderSfx', () => {
   it('opens the encoder with plan sfx followed by broll sounds', async () => {

@@ -16,7 +16,7 @@ export interface BrollSoundEngine {
    * Every B-roll file probed again (decision 0014): a file deleted or unreadable since
    * plan_edit is that error (BROLL_FILE_NOT_FOUND, ...); a changed one is probed as it is now.
    */
-  probeBroll(plan: EditPlan): Promise<Result<BrollMediaMap, EngineError>>;
+  probeBroll(plan: EditPlan, signal?: AbortSignal): Promise<Result<BrollMediaMap, EngineError>>;
 }
 
 /**
@@ -25,10 +25,11 @@ export interface BrollSoundEngine {
  */
 export async function brollRenderMedia(
   engines: Pick<BrollSoundEngine, 'probeBroll'>,
-  plan: EditPlan,
+  req: { readonly plan: EditPlan; readonly signal?: AbortSignal | undefined },
 ): Promise<Result<{ broll?: BrollMediaMap }, EngineError>> {
+  const { plan, signal } = req;
   if ((plan.broll ?? []).length === 0) return ok({});
-  const media = await engines.probeBroll(plan);
+  const media = await engines.probeBroll(plan, signal);
   return media.ok ? ok({ broll: media.value }) : media;
 }
 

@@ -105,7 +105,7 @@ async function renderReel<Source, Sink extends AbortableSink>(
   if (!checked.ok) {
     return checked;
   }
-  const broll = await brollRenderMedia(engines, req.plan);
+  const broll = await brollRenderMedia(engines, req);
   if (!broll.ok) return broll;
   const music = resolveMusic(engines, req.plan.audio.music);
   if (!music.ok) {

@@ -60,12 +60,33 @@ function asBrollError(path: string, error: EngineError): EngineError {
 /** Inspects, then probes, one file: its facts or the error every item on it gets. */
 async function probeOne(
   deps: BrollMediaDeps,
-  path: string,
+  file: { readonly path: string; readonly signal: AbortSignal | undefined },
 ): Promise<Result<BrollMedia, EngineError>> {
+  const { path, signal } = file;
   const facts = await deps.files.inspect(path);
   if (!facts.ok) return err(asBrollError(path, facts.error));
   const { realPath, sizeBytes, mtimeMs } = facts.value;
-  return deps.probe.probe({ path: realPath, sizeBytes, mtimeMs });
+  const req = { path: realPath, sizeBytes, mtimeMs };
+  return deps.probe.probe(signal === undefined ? req : { ...req, signal });
+}
+
+/** Files inspected and probed at once: each is an ffprobe, or a sips conversion for a HEIC. */
+const PROBE_CONCURRENCY = 4;
+
+/** `run` over every item, at most PROBE_CONCURRENCY at a time; results in item order. */
+async function mapLimited<T, R>(items: readonly T[], run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      out[at] = await run(items[at] as T);
+    }
+  };
+  const count = Math.min(PROBE_CONCURRENCY, items.length);
+  await Promise.all(Array.from({ length: count }, worker));
+  return out;
 }
 
 function issueAt(error: EngineError, at: number): PlanIssue {
@@ -87,10 +108,11 @@ function issueAt(error: EngineError, at: number): PlanIssue {
 export async function brollMediaFor(
   deps: BrollMediaDeps,
   plan: EditPlan,
+  signal?: AbortSignal,
 ): Promise<BrollMediaFound> {
   const items = plan.broll ?? [];
   const paths = [...new Set(items.map((item) => item.path))];
-  const probed = await Promise.all(paths.map((path) => probeOne(deps, path)));
+  const probed = await mapLimited(paths, (path) => probeOne(deps, { path, signal }));
   const byPath = new Map(paths.map((path, i) => [path, probed[i]]));
   const media: Record<string, BrollMedia> = {};
   const issues: PlanIssue[] = [];
@@ -105,13 +127,15 @@ export async function brollMediaFor(
 
 /**
  * The media render draws, probed again at render time. The first error (a file deleted or
- * unreadable since plan_edit) fails the render with its code, naming the item's path.
+ * unreadable since plan_edit) fails the render with its code, naming the item's path. The
+ * render's cancel signal reaches each probe, so a long HEIC conversion stops with it.
  */
 export async function brollMediaForRender(
   deps: BrollMediaDeps,
   plan: EditPlan,
+  signal?: AbortSignal,
 ): Promise<Result<BrollMediaMap, EngineError>> {
-  const { media, issues } = await brollMediaFor(deps, plan);
+  const { media, issues } = await brollMediaFor(deps, plan, signal);
   const first = issues.find((issue) => issue.severity === 'error');
   if (first === undefined) return ok(media);
   return err(engineError(first.code, `${first.message} (at ${first.path})`, first.hint));

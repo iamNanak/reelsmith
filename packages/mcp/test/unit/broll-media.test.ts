@@ -173,6 +173,26 @@ describe('brollMediaFor', () => {
     ]);
   });
 
+  it('probes at most 4 files at a time, and still probes them all', async () => {
+    const paths = Array.from({ length: 10 }, (_, i) => `/p/${String(i)}.jpg`);
+    const { files } = inspector(Object.fromEntries(paths.map((path) => [path, facts(path)])));
+    const fake = createFakeBrollProbe();
+    let running = 0;
+    let most = 0;
+    const probe: BrollProbe = {
+      probe: async (req) => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running -= 1;
+        return fake.probe(req);
+      },
+    };
+    const result = await brollMediaFor({ files, probe }, planWith(paths));
+    expect(Object.keys(result.media)).toHaveLength(10);
+    expect(most).toBe(4);
+  });
+
   it('a plan without broll inspects and probes nothing', async () => {
     const { files, calls } = inspector({});
     const probe = counting(createFakeBrollProbe());
@@ -191,5 +211,20 @@ describe('brollMediaForRender', () => {
     const bad = await brollMediaForRender(deps, planWith(['/p/a.jpg', '/gone.jpg']));
     expect(bad.ok ? undefined : bad.error).toMatchObject({ code: 'BROLL_FILE_NOT_FOUND' });
     expect(bad.ok ? '' : bad.error.message).toContain('broll[1].path');
+  });
+
+  it("passes the render's cancel signal to every probe", async () => {
+    const { files } = inspector({ '/p/a.jpg': facts('/p/a.jpg'), '/p/b.jpg': facts('/p/b.jpg') });
+    const fake = createFakeBrollProbe();
+    const seen: (AbortSignal | undefined)[] = [];
+    const probe: BrollProbe = {
+      probe: (req) => {
+        seen.push(req.signal);
+        return fake.probe(req);
+      },
+    };
+    const signal = new AbortController().signal;
+    await brollMediaForRender({ files, probe }, planWith(['/p/a.jpg', '/p/b.jpg']), signal);
+    expect(seen).toEqual([signal, signal]);
   });
 });

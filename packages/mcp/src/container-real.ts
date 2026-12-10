@@ -183,7 +183,7 @@ function reelRenderer(parts: {
       const ids = (await sounds.listSounds()).map((sound) => sound.id);
       return renderer.brollSounds(plan, analysis, ids);
     },
-    probeBroll: (plan) => brollMediaForRender(broll, plan),
+    probeBroll: (plan, signal) => brollMediaForRender(broll, plan, signal),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     exists: (path) => fs.exists(path),

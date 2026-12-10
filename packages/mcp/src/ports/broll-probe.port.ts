@@ -19,6 +19,8 @@ export interface BrollProbeRequest {
   readonly path: string;
   readonly sizeBytes: number;
   readonly mtimeMs: number;
+  /** The render's cancel signal: a probe or HEIC conversion stops with ABORTED. */
+  readonly signal?: AbortSignal;
 }
 
 /**
