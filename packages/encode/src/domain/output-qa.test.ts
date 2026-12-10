@@ -47,6 +47,16 @@ describe('outputWarnings: picture', () => {
     expect(two?.message).toContain('at 1.0 s and 3.0 s.');
   });
 
+  it('a held card or picture the plan shows full-screen is not a freeze', () => {
+    const frameDiffs = diffs(4000, 7000);
+    const held = [{ startMs: 3800, endMs: 6800 }];
+    expect(codes({ frameDiffs }, { held })).toEqual([]);
+    // A freeze running well past the card is still reported.
+    expect(codes({ frameDiffs }, { held: [{ startMs: 3800, endMs: 5000 }] })).toEqual([
+      'OUTPUT_FROZEN',
+    ]);
+  });
+
   it('a freeze counts only with a second of sound under it, and never over black', () => {
     const frameDiffs = diffs(4000, 6000);
     expect(codes({ frameDiffs })).toEqual(['OUTPUT_FROZEN']);

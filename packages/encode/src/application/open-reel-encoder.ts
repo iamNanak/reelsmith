@@ -8,6 +8,7 @@ import {
   type FrameRate,
   type Result,
   type Sfx,
+  type TimeRange,
   type Timeline,
 } from '@reelsmith/schema';
 import { reelSize } from '../domain/canvas.js';
@@ -51,6 +52,8 @@ export interface ReelEncoderRequest {
    * finding (black, frozen, silent, barred, cut in sound).
    */
   readonly onWarning?: (warning: AudioWarning | OutputWarning) => void;
+  /** Output ranges where the plan holds a full-screen card or picture: not a frozen picture. */
+  readonly heldRanges?: readonly TimeRange[];
   readonly signal?: AbortSignal;
 }
 
@@ -119,6 +122,7 @@ function qaSetup(req: ReelEncoderRequest, start: EncoderStart): Pick<SinkSetup, 
     sourcePath: start.audio.sourcePath,
     sourceHasAudio: start.audio.sourceHasAudio,
     hasMusic: start.audio.music !== undefined,
+    ...(req.heldRanges === undefined ? {} : { held: req.heldRanges }),
   };
   return { qa: { check, onWarning, ...(req.signal === undefined ? {} : { signal: req.signal }) } };
 }

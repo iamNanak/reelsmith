@@ -18,6 +18,8 @@ export interface OutputCheckRequest {
   readonly sourceHasAudio: boolean;
   /** Music in the mix: the reel should sound even when the clip is silent. */
   readonly hasMusic: boolean;
+  /** Output ranges where the plan holds a full-screen card or picture (no freeze warning). */
+  readonly held?: readonly { readonly startMs: number; readonly endMs: number }[];
   readonly signal?: AbortSignal;
 }
 
@@ -59,5 +61,6 @@ export async function checkOutput(
     edges: spec.source?.edges ?? [],
     size: req.size,
     ...(band === undefined ? {} : { band }),
+    ...(req.held === undefined ? {} : { held: req.held }),
   });
 }

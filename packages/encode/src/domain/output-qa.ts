@@ -45,6 +45,8 @@ export interface QaContext {
   readonly size: CanvasSize;
   /** The bars found in the reel's own frames (bar-detect), if any. */
   readonly band?: Band;
+  /** Output ranges where the plan holds a full-screen card or picture: a still there is meant. */
+  readonly held?: readonly Stretch[];
 }
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
@@ -84,11 +86,15 @@ function blackWarnings(black: readonly Stretch[], durationMs: number): OutputWar
   return out;
 }
 
-/** Frozen stretches with at least FROZEN_MIN_MS of sound and picture (not black) in them. */
-function frozenWarning(log: QaLog): OutputWarning[] {
+/**
+ * Frozen stretches with at least FROZEN_MIN_MS of sound and moving-meant picture (not black,
+ * not a held card) in them.
+ */
+function frozenWarning(log: QaLog, held: readonly Stretch[]): OutputWarning[] {
   const frozen = frozenStretches(log.frameDiffs).filter((f) => {
     const covered = (by: readonly Stretch[]) => by.reduce((sum, b) => sum + overlap(f, b), 0);
-    return length(f) - covered(log.black) - covered(log.silent) >= FROZEN_MIN_MS;
+    const left = length(f) - covered(log.black) - covered(log.silent) - covered(held);
+    return left >= FROZEN_MIN_MS;
   });
   if (frozen.length === 0) return [];
   const where = timeList(frozen.map((s) => s.startMs));
@@ -148,7 +154,7 @@ function cutWarning(log: QaLog, edges: readonly CutEdge[]): OutputWarning[] {
 export function outputWarnings(log: QaLog, ctx: QaContext): OutputWarning[] {
   return [
     ...blackWarnings(log.black, ctx.durationMs),
-    ...frozenWarning(log),
+    ...frozenWarning(log, ctx.held ?? []),
     ...silenceWarning(log, ctx),
     ...letterboxWarning(ctx),
     ...cutWarning(log, ctx.edges),
