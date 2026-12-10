@@ -1,0 +1,58 @@
+import { createCanvas, ImageData } from '@napi-rs/canvas';
+import type { Size } from '../domain/geometry.js';
+import type { RgbaFrame } from '../ports/frame.port.js';
+import type { Surface } from '../ports/surface.port.js';
+import { clamped, createLayerCache, drawThrough } from './napi-full-path.js';
+
+function checkSize(frame: RgbaFrame, size: Size): void {
+  const bytes = size.width * size.height * 4;
+  if (frame.width !== size.width || frame.height !== size.height || frame.data.length !== bytes) {
+    throw new Error(
+      `frame is ${String(frame.width)}×${String(frame.height)}, expected ${String(size.width)}×${String(size.height)}`,
+    );
+  }
+}
+
+/**
+ * The graphics-only compositor for the project export's overlay: the same passes draw onto a
+ * transparent canvas. Footage clears to transparent instead of drawing, and the speaker cut-out
+ * erases what lies under the person (destination-out by the mask), so behind-speaker graphics
+ * still sit behind the person in the editor. `read()` gives unpremultiplied RGBA with alpha.
+ */
+export function createNapiGraphicsSurface(size: Size): Surface {
+  const canvas = createCanvas(size.width, size.height);
+  const ctx = canvas.getContext('2d');
+  const speaker = createCanvas(size.width, size.height);
+  const layerCanvas = createLayerCache();
+  const clearAll = () => {
+    ctx.clearRect(0, 0, size.width, size.height);
+  };
+  return {
+    width: size.width,
+    height: size.height,
+    clear: clearAll,
+    drawFrame(frame) {
+      checkSize(frame, size);
+      clearAll();
+    },
+    drawMasked(frame, view) {
+      checkSize(frame, size);
+      speaker.getContext('2d').putImageData(new ImageData(clamped(frame.data), frame.width), 0, 0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      drawThrough(ctx, speaker, view);
+      ctx.restore();
+    },
+    drawFrameBand(frame, band) {
+      checkSize(frame, size);
+      ctx.clearRect(0, band.destY, size.width, band.height);
+    },
+    drawLayer(layer) {
+      ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);
+    },
+    read() {
+      const { data } = ctx.getImageData(0, 0, size.width, size.height);
+      return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import { resolveStyleCaptionDesign } from './resolve-caption-design.js';
 import {
+  engineError,
   err,
   hasErrors,
   ok,
@@ -58,6 +59,8 @@ export interface RenderDeps extends SceneDeps {
   readonly fonts: FontProvider;
   readonly createPainter: (options: PainterOptions) => Promise<LayerPainter & DisplayListPainter>;
   readonly createSurface: (size: Size) => Surface;
+  /** Transparent compositor for `graphicsOnly` renders; absent → those renders fail. */
+  readonly createGraphicsSurface?: (size: Size) => Surface;
   /** Skip the speaker over its own footage; only where the surface blends that exactly. */
   readonly skipSpeakerOverOwnFootage: boolean;
   readonly now: () => number;
@@ -73,6 +76,11 @@ export interface RenderRequest {
   readonly canvas?: Canvas;
   /** analyze's face-track.json, for camera moves aimed at the face. */
   readonly faceTrackPath?: string;
+  /**
+   * Draw only the graphics (captions, cues, hook card, visuals) over transparency, for the
+   * project export's overlay: no footage, and the person mask still hides what sits behind.
+   */
+  readonly graphicsOnly?: boolean;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -158,6 +166,12 @@ function sceneInput(req: RenderRequest, scene: RenderScene) {
   };
 }
 
+/** The transparent compositor for a graphics-only render (run() checks it exists first). */
+function surfaceFor(deps: RenderDeps, req: RenderRequest, size: Size): Surface {
+  const graphics = req.graphicsOnly === true ? deps.createGraphicsSurface : undefined;
+  return graphics === undefined ? deps.createSurface(size) : graphics(size);
+}
+
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
@@ -179,7 +193,7 @@ async function draw(
     if (!cues.ok) return cues;
     const captions = layoutCaptions(painter, prepared, scene.look);
     const issues = [...cues.value.issues, ...captions.issues];
-    const surface = deps.createSurface(scene.layout.size);
+    const surface = surfaceFor(deps, req, scene.layout.size);
     const passes = createPasses({
       surface,
       painter,
@@ -271,6 +285,11 @@ async function run(
 ): Promise<Result<RenderReport, EngineError>> {
   const startedAt = deps.now();
   if (req.signal?.aborted === true) return err(ABORTED);
+  if (req.graphicsOnly === true && deps.createGraphicsSurface === undefined) {
+    return err(
+      engineError('GRAPHICS_ONLY_UNAVAILABLE', 'This renderer cannot draw graphics alone.'),
+    );
+  }
   const canvas = chooseCanvas(req);
   if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);
