@@ -106,4 +106,74 @@ describe('reelAudioGraph', () => {
     expect(graph.build()).toContain('[1:a:0]aresample=48000');
     expect(graph.build()).toContain('[silence0][sfx1]amix=inputs=2');
   });
+
+  it('cleans the cut speech before the mix, so music ducks under the clean voice', () => {
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, {
+      sourcePath: '/c',
+      sourceHasAudio: true,
+      plan,
+      music: { ...music, duckDb: 12 },
+      voice: { enhance: 'standard' },
+    });
+    const text = graph.build();
+    expect(text).toMatch(/concat=n=2:v=0:a=1\[speech\d+\];\[speech\d+\]highpass=f=80,apad/);
+    expect(text.indexOf('afftdn')).toBeLessThan(text.indexOf('sidechaincompress'));
+  });
+
+  it('hides censored words after the clean-up and before the music joins', () => {
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, {
+      sourcePath: '/c',
+      sourceHasAudio: true,
+      plan,
+      music: { ...music, duckDb: 12 },
+      voice: {
+        enhance: 'light',
+        censor: { mode: 'bleep', ranges: [{ startMs: 2_400, endMs: 2_600 }] },
+      },
+    });
+    const text = graph.build();
+    expect(text.indexOf('deesser')).toBeLessThan(text.indexOf('aeval'));
+    expect(text).toContain('aeval=exprs=val(ch)*clip((abs(t-1.5)-0.13)/0.005\\,0\\,1)');
+  });
+
+  it('leaves speech untouched when there is nothing to hide', () => {
+    const plain = new FilterGraphBuilder();
+    reelAudioGraph(plain, { sourcePath: '/c', sourceHasAudio: true, plan });
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, {
+      sourcePath: '/c',
+      sourceHasAudio: true,
+      plan,
+      voice: { censor: { mode: 'mute', ranges: [{ startMs: 1_200, endMs: 1_400 }] } },
+    });
+    expect(graph.build()).toBe(plain.build());
+  });
+
+  it('never cleans or censors silence', () => {
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, {
+      sourcePath: '/c',
+      sourceHasAudio: false,
+      plan,
+      voice: { enhance: 'strong', censor: { mode: 'mute', ranges: [{ startMs: 0, endMs: 100 }] } },
+    });
+    expect(graph.build()).not.toMatch(/afftdn|aeval/);
+  });
+
+  it('gives the cleaned voice its makeup gain before any censor gate', () => {
+    const graph = new FilterGraphBuilder();
+    reelAudioGraph(graph, {
+      sourcePath: '/c',
+      sourceHasAudio: true,
+      plan,
+      voice: {
+        enhance: 'standard',
+        makeupDb: 3.4,
+        censor: { mode: 'mute', ranges: [{ startMs: 100, endMs: 200 }] },
+      },
+    });
+    expect(graph.build()).toMatch(/deesser=i=0\.7,volume=volume=3\.4dB,aeval=/);
+  });
 });

@@ -8,6 +8,7 @@ import {
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
+import type { RenderOptions, VoiceSummary } from './render-options.js';
 
 export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -18,6 +19,8 @@ export interface JobInput {
   readonly language?: string;
   /** render: the stored plan to render. */
   readonly planId?: string;
+  /** render: voice clean-up and censoring asked for on top of the plan. */
+  readonly render?: RenderOptions;
   /** clone: the resolved, real reel paths, the profile name and id. */
   readonly files?: readonly string[];
   readonly name?: string;
@@ -88,6 +91,8 @@ export interface JobResult {
   readonly shareOutputPath?: string;
   /** render: every canvas, in plan order. */
   readonly outputs?: readonly ReelOutput[];
+  /** render: what was done to the voice (clean-up level, censored words). */
+  readonly voice?: VoiceSummary;
   /** clone: the saved StyleProfile's id. */
   readonly profileId?: string;
   /** install: the asset ids now on disk, and the bytes this job downloaded. */

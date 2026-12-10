@@ -16,6 +16,31 @@ Besides cuts, captions and style, a plan may have: canvases (any of "9:16", "16:
 ${BILINGUAL_RULE}
 ${GUIDE_RULE}`;
 
+function brandLines(rules: readonly { from: string; to: string }[]): string[] {
+  if (rules.length === 0) return [];
+  const listed = rules.map((rule) => `"${rule.from}" → "${rule.to}"`).join(', ');
+  return [
+    `brand vocabulary: added captions.replace ${listed} (to keep a word as transcribed, remove its term with brand_vocabulary)`,
+  ];
+}
+
+/** The reply for a saved plan: id, brand rules, warnings, hook and B-roll look times. */
+async function savedLines(
+  services: Services,
+  outcome: {
+    planId: string;
+    brandRules: readonly { from: string; to: string }[];
+    warnings: Parameters<typeof formatIssues>[0];
+  },
+): Promise<string[]> {
+  const lines = [`planId: ${outcome.planId}`, ...brandLines(outcome.brandRules)];
+  if (outcome.warnings.length > 0) lines.push(formatIssues(outcome.warnings));
+  lines.push(...(await hookPlanLines(services, outcome.planId)));
+  lines.push(...(await brollPlanLines(services, outcome.planId)));
+  lines.push('next: call render with this planId.');
+  return lines;
+}
+
 export function registerPlanEditTool(server: McpServer, services: Services): void {
   server.registerTool(
     'plan_edit',
@@ -42,14 +67,12 @@ export function registerPlanEditTool(server: McpServer, services: Services): voi
           isError: true,
         };
       }
-      const lines = [`planId: ${outcome.planId}`];
-      if (outcome.warnings.length > 0) {
-        lines.push(formatIssues(outcome.warnings));
-      }
-      lines.push(...(await hookPlanLines(services, outcome.planId)));
-      lines.push(...(await brollPlanLines(services, outcome.planId)));
-      lines.push('next: call render with this planId.');
-      return textResult(lines.join('\n'), { planId: outcome.planId, warnings: outcome.warnings });
+      const lines = await savedLines(services, outcome);
+      return textResult(lines.join('\n'), {
+        planId: outcome.planId,
+        warnings: outcome.warnings,
+        ...(outcome.brandRules.length === 0 ? {} : { brandRules: outcome.brandRules }),
+      });
     },
   );
 }

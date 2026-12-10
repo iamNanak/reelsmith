@@ -41,7 +41,9 @@ export { EncodeFailure } from './application/frame-stream.js';
 export type { ToolchainInfo } from './domain/toolchain.js';
 export type { HdrStrategy, ColourWarning } from './domain/colour-steps.js';
 export type { SourceWarning, SourceWarningCode } from './domain/source-warnings.js';
-export type { ReelMusic } from './domain/reel-audio.js';
+export type { ReelMusic, VoiceSpec } from './domain/reel-audio.js';
+export type { EnhanceStrength } from './domain/voice-chain.js';
+export type { CensorMode } from './domain/censor-chain.js';
 export type {
   Command,
   ProcessError,

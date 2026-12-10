@@ -46,6 +46,17 @@ describe('export_subtitles', () => {
     expect(text).toContain('Nobody');
   });
 
+  it('masks the words the render censored, so the subtitles match the reel', async () => {
+    h = await startHarness({ overrides: real });
+    const { planId } = await analyzedAndPlanned(h);
+    const started = await h.call('render', { planId, censor: { words: ['store'] } });
+    const done = await untilDone(h, started.structured['jobId']);
+    const out = await h.call('export_subtitles', { jobId: done.structured['jobId'] });
+    const text = await readFile(files(out)[0]?.path ?? '', 'utf8');
+    expect(text).toContain('s****.');
+    expect(text).not.toMatch(/\bstore\b/i);
+  });
+
   it('writes both formats when asked, once each, and nothing else', async () => {
     h = await startHarness({ overrides: real });
     const done = await renderDone();

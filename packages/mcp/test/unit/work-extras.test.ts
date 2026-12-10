@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STYLE_PROFILE_VERSION, type RenderReport } from '@reelsmith/schema';
@@ -116,5 +116,20 @@ describe('job result text', () => {
     const lines = resultLines(result);
     expect(lines.slice(0, 2)).toEqual(['output 9:16: /r/a.mp4', 'output 1:1: /r/a 1x1.mp4']);
     expect(lines.join('\n')).toContain('WARNING SFX_CUT');
+  });
+});
+
+describe('brand vocabulary file', () => {
+  it('is empty until saved, then round-trips', async () => {
+    expect(await work.loadBrandTerms()).toEqual([]);
+    const terms = [{ term: 'Reelsmith', soundsLike: ['real smith'] }, { term: 'OpenAI' }];
+    await work.saveBrandTerms(terms);
+    expect(await work.loadBrandTerms()).toEqual(terms);
+  });
+
+  it('reads a damaged file as empty instead of failing', async () => {
+    await mkdir(join(home, '.work'), { recursive: true });
+    await writeFile(join(home, '.work', 'brand-vocabulary.json'), '{"version":1,"terms":[{}]}');
+    expect(await work.loadBrandTerms()).toEqual([]);
   });
 });

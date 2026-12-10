@@ -7,6 +7,7 @@ import type {
   Sfx,
   Timeline,
 } from '@reelsmith/schema';
+import type { VoiceRequest } from '../../domain/render-options.js';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { RenderRequest } from '../../ports/reel-renderer.port.js';
 import { brollEncoderSfx, type BrollSoundEngine } from './real-reel-broll.js';
@@ -36,6 +37,7 @@ export interface EncoderRequest {
   canvas?: Canvas;
   music?: ResolvedMusic;
   sfx?: readonly Sfx[];
+  voice?: VoiceRequest;
   onWarning?: (warning: SourceWarning) => void;
   onProgress?: ProgressFn;
   signal?: AbortSignal;
@@ -87,6 +89,7 @@ export async function openEncoder<Sink>(
     ...shape,
     ...(sfx.value === undefined ? {} : { sfx: sfx.value }),
     ...(music === undefined ? {} : { music }),
+    ...(req.voice === undefined ? {} : { voice: req.voice }),
     onWarning,
     ...encoderOptions(req),
   });

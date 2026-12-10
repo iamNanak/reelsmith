@@ -1,4 +1,5 @@
 import type { Analysis, EditPlan, EngineError, Result } from '@reelsmith/schema';
+import type { BrandTerm } from '../domain/brand-terms.js';
 import type { RevisionLog } from '../domain/revision-log.js';
 import type { LearnedStyleResult } from './style-learner.port.js';
 
@@ -44,6 +45,9 @@ export interface WorkStore {
   /** A clip's edit history (`.work/<analysisId>/revisions.json`); undefined when none. */
   loadRevisions(analysisId: string): Promise<RevisionLog | undefined>;
   saveRevisions(analysisId: string, log: RevisionLog): Promise<void>;
+  /** The user's brand vocabulary (`.work/brand-vocabulary.json`); empty when none. */
+  loadBrandTerms(): Promise<BrandTerm[]>;
+  saveBrandTerms(terms: readonly BrandTerm[]): Promise<void>;
   /**
    * Writes a text file (a subtitle file) atomically as UTF-8 without a BOM, replacing any file
    * of that name. PATH_OUTSIDE_HOME (nothing written) when the path is outside REELSMITH_HOME.

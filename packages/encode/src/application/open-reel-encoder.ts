@@ -15,9 +15,10 @@ import { reelEncoderCommand } from '../domain/frame-mode.js';
 import { frameSpans } from '../domain/frame-spans.js';
 import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
-import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
+import type { ReelAudioSpec, ReelMusic, VoiceSpec } from '../domain/reel-audio.js';
 import { linkedAbort } from './frame-stream.js';
 import type { OutputWarning } from '../domain/output-qa.js';
+import { levelVoice } from './level-voice.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
 import { checkSpace, nothingKept, type EncoderDeps, type ProgressFn } from './output-checks.js';
@@ -38,6 +39,8 @@ export interface ReelEncoderRequest {
   readonly canvas?: Canvas;
   /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
   readonly sfx?: readonly Sfx[];
+  /** Voice clean-up and censored words, applied to the cut speech before the mix. */
+  readonly voice?: VoiceSpec;
   readonly onProgress?: ProgressFn;
   /**
    * Each sound effect left out (before the sink is returned), then on close each output QA
@@ -64,6 +67,7 @@ function audioSpec(req: ReelEncoderRequest, plan: ReelAudioSpec['plan']): ReelAu
     sourceHasAudio: media.hasAudio,
     plan,
     ...(music === undefined ? {} : { music }),
+    ...(req.voice === undefined ? {} : { voice: req.voice }),
   };
 }
 
@@ -132,8 +136,14 @@ export async function openReelEncoder(
   if (space !== undefined) return err(space);
   const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: rate.value });
   for (const warning of warnings) req.onWarning?.(warning);
-  const audio = { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) };
   req.onProgress?.({ stage: 'loudness', percent: 0 });
+  const leveled = await levelVoice(
+    deps,
+    { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) },
+    req.signal,
+  );
+  if (!leveled.ok) return leveled;
+  const audio = leveled.value;
   const loudness = await measureLoudness(deps, audio, req.signal);
   if (!loudness.ok) return loudness;
   const size = reelSize(req.canvas);

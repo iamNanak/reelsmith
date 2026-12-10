@@ -9,6 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { z } from 'zod';
+import type { BrandTerm } from '../domain/brand-terms.js';
 import { takenReelNames, withCopyNumber } from '../domain/naming.js';
 import type { LearnedStyleResult } from '../ports/style-learner.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
@@ -46,6 +47,13 @@ const RevisionLogSchema = z.object({
   cursor: z.number().int().nonnegative(),
 });
 
+const BrandVocabularySchema = z.object({
+  version: z.literal(1),
+  terms: z.array(
+    z.object({ term: z.string().min(1), soundsLike: z.array(z.string().min(1)).optional() }),
+  ),
+});
+
 type Extras = Pick<
   WorkStore,
   | 'freeReelPaths'
@@ -54,16 +62,20 @@ type Extras = Pick<
   | 'listStyleProfileIds'
   | 'loadRevisions'
   | 'saveRevisions'
+  | 'loadBrandTerms'
+  | 'saveBrandTerms'
 >;
 
 /**
  * The parts of the work store added in Phase 2:
  *   <home>/.work/styles/<profileId>.json        { profile, warnings, reels } from clone_style
  *   <home>/.work/<analysisId>/revisions.json    the clip's revise / undo / redo history
+ *   <home>/.work/brand-vocabulary.json          { version, terms } from brand_vocabulary
  */
 export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }): Extras {
   const stylesDir = join(dirs.workDir, 'styles');
   const revisionsFile = (id: string): string => join(dirs.workDir, id, 'revisions.json');
+  const brandFile = join(dirs.workDir, 'brand-vocabulary.json');
   return {
     freeReelPaths: (names) => freeGroup(dirs.reelsDir, names),
     saveStyleProfile: (learned) =>
@@ -85,7 +97,19 @@ export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }):
         : undefined;
     },
     saveRevisions: (id, log) => writeFileAtomic(revisionsFile(id), JSON.stringify(log, null, 2)),
+    loadBrandTerms: async () => {
+      const parsed = BrandVocabularySchema.safeParse(await readJson(brandFile));
+      return parsed.success ? parsed.data.terms.map(brandTerm) : [];
+    },
+    saveBrandTerms: (terms) =>
+      writeFileAtomic(brandFile, JSON.stringify({ version: 1, terms }, null, 2)),
   };
+}
+
+function brandTerm(raw: { term: string; soundsLike?: string[] | undefined }): BrandTerm {
+  return raw.soundsLike === undefined
+    ? { term: raw.term }
+    : { term: raw.term, soundsLike: raw.soundsLike };
 }
 
 async function loadProfile(

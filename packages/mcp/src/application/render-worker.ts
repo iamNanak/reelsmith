@@ -8,8 +8,13 @@ import {
   type EngineError,
   type Result,
 } from '@reelsmith/schema';
-import type { JobResult, ReelOutput } from '../domain/job.js';
+import type { Job, JobResult, ReelOutput } from '../domain/job.js';
 import { plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
+import {
+  applyRenderOptions,
+  type AppliedOptions,
+  type VoiceRequest,
+} from '../domain/render-options.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { ShareCopier } from '../ports/share-copier.port.js';
@@ -36,19 +41,7 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
       const plan = await deps.work.loadPlan(job.input.planId ?? '');
       return plan.ok ? ok(await outputPaths(deps.work, plan.value)) : plan;
     },
-    run: async (job, { signal, onProgress }) => {
-      const loaded = await loadPlanAndAnalysis(deps, job.input.planId ?? '');
-      if (!loaded.ok) {
-        return loaded;
-      }
-      const paths = job.outputPaths ?? (job.outputPath === undefined ? [] : [job.outputPath]);
-      const { plan, stored } = loaded.value;
-      if (paths.length !== plan.canvases.length) {
-        return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
-      }
-      const run = { plan, analysis: stored.analysis, paths, signal, onProgress };
-      return renderCanvases(deps, run);
-    },
+    run: (job, ctx) => runRender(deps, job, ctx),
     cleanup: async (job) => {
       const paths = job.outputPaths ?? (job.outputPath === undefined ? [] : [job.outputPath]);
       for (const path of paths) {
@@ -57,6 +50,28 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
       }
     },
   };
+}
+
+/** Loads the plan, applies the render options (voice, censor), then renders every canvas. */
+async function runRender(
+  deps: RenderWorkerDeps,
+  job: Job,
+  ctx: Parameters<JobWorker['run']>[1],
+): Promise<Result<JobResult, EngineError>> {
+  const loaded = await loadPlanAndAnalysis(deps, job.input.planId ?? '');
+  if (!loaded.ok) {
+    return loaded;
+  }
+  const paths = job.outputPaths ?? (job.outputPath === undefined ? [] : [job.outputPath]);
+  const analysis = loaded.value.stored.analysis;
+  const options = job.input.render ?? {};
+  const applied = applyRenderOptions({ plan: loaded.value.plan, analysis, options });
+  const { plan, voice } = applied;
+  if (paths.length !== plan.canvases.length) {
+    return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
+  }
+  const run = { plan, analysis, paths, ...ctx, ...(voice === undefined ? {} : { voice }) };
+  return withVoice(await renderCanvases(deps, run), applied);
 }
 
 async function outputPaths(work: WorkStore, plan: EditPlan): Promise<string[]> {
@@ -68,8 +83,23 @@ async function outputPaths(work: WorkStore, plan: EditPlan): Promise<string[]> {
     : work.freeReelPaths(names);
 }
 
+/** The render's voice summary and censor warnings, beside what the canvases report. */
+function withVoice(
+  result: Result<JobResult, EngineError>,
+  applied: AppliedOptions,
+): Result<JobResult, EngineError> {
+  if (!result.ok) return result;
+  const warnings = [...(result.value.warnings ?? []), ...applied.warnings];
+  return ok({
+    ...result.value,
+    ...(applied.summary === undefined ? {} : { voice: applied.summary }),
+    ...(warnings.length === 0 ? {} : { warnings }),
+  });
+}
+
 interface CanvasRun {
   readonly plan: EditPlan;
+  readonly voice?: VoiceRequest;
   readonly analysis: Analysis;
   readonly paths: readonly string[];
   readonly signal: AbortSignal;
@@ -126,6 +156,7 @@ async function renderCanvas(
     analysis: run.analysis,
     outPath: run.paths[at.index] ?? '',
     canvas: at.canvas,
+    ...(run.voice === undefined ? {} : { voice: run.voice }),
     onProgress: (p) => {
       progress({ ...p, percent: (p.percent * renderShare) / 100 });
     },

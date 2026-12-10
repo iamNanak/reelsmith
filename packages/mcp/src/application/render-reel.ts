@@ -7,6 +7,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { Job } from '../domain/job.js';
+import { hasRenderOptions, renderJobKey, type RenderOptions } from '../domain/render-options.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { FileInspector, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
@@ -33,16 +34,18 @@ function requiredFreeBytes(clipBytes: number, canvases: number): number {
 }
 
 /**
- * Queues a render of a stored plan. The same planId returns the same job (queued, running or
- * done) unless `force` is set. Checks run before queueing so the agent hears about a changed
+ * Queues a render of a stored plan. The same planId and options return the same job (queued,
+ * running or done) unless `force` is set. Checks run before queueing so the agent hears about a changed
  * clip or a full disk at once instead of after waiting in the queue.
  */
 export async function submitRender(
   deps: RenderDeps,
-  req: { planId: string; force?: boolean | undefined },
+  req: { planId: string; force?: boolean | undefined; options?: RenderOptions | undefined },
 ): Promise<Result<Job, EngineError>> {
   const force = req.force === true;
-  const existing = force ? undefined : await deps.queue.findReusable(req.planId);
+  const options = req.options ?? {};
+  const key = renderJobKey(req.planId, options);
+  const existing = force ? undefined : await deps.queue.findReusable(key);
   if (existing !== undefined) {
     return ok(existing);
   }
@@ -57,8 +60,8 @@ export async function submitRender(
   return ok(
     await deps.queue.submit({
       kind: 'render',
-      key: req.planId,
-      input: { planId: req.planId },
+      key,
+      input: { planId: req.planId, ...(hasRenderOptions(options) ? { render: options } : {}) },
       force,
     }),
   );

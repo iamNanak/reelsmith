@@ -8,11 +8,13 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import type { Job } from '../domain/job.js';
 import { subtitlePathFor } from '../domain/naming.js';
 import type { SubtitleFile, SubtitleFormat, SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { firstOutput } from './finished-render.js';
 import type { JobQueue } from './job-queue.js';
+import { applyRenderOptions } from '../domain/render-options.js';
 
 export interface ExportSubtitlesDeps {
   readonly queue: JobQueue;
@@ -60,7 +62,7 @@ export async function exportSubtitles(
   if (!first.ok) {
     return first;
   }
-  const saved = await loadPlanAndAnalysis(deps.work, job?.input.planId ?? '');
+  const saved = await loadPlanAndAnalysis(deps.work, job);
   if (!saved.ok) {
     return saved;
   }
@@ -86,16 +88,22 @@ function unavailable(): EngineError {
   );
 }
 
+/** The render's plan as drawn: words its censor option hid are masked here too. */
 async function loadPlanAndAnalysis(
   work: WorkStore,
-  planId: string,
+  job: Job | undefined,
 ): Promise<Result<{ plan: EditPlan; analysis: Analysis }, EngineError>> {
-  const plan = await work.loadPlan(planId);
+  const plan = await work.loadPlan(job?.input.planId ?? '');
   if (!plan.ok) {
     return plan;
   }
   const stored = await work.loadAnalysis(plan.value.source.analysisId);
-  return stored.ok ? ok({ plan: plan.value, analysis: stored.value.analysis }) : stored;
+  if (!stored.ok) {
+    return stored;
+  }
+  const { analysis } = stored.value;
+  const options = job?.input.render ?? {};
+  return ok({ plan: applyRenderOptions({ plan: plan.value, analysis, options }).plan, analysis });
 }
 
 async function writeFiles(

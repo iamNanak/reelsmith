@@ -9,6 +9,8 @@ import {
   type PlanIssue,
 } from '@reelsmith/schema';
 import { brollSoundIssues } from '../domain/broll-issues.js';
+import { withBrandTerms } from '../domain/brand-plan.js';
+import type { BrandRule } from '../domain/brand-terms.js';
 import { capabilityIssues } from '../domain/capabilities.js';
 import { craftIssues } from '../domain/craft-issues.js';
 import { footageIssues } from '../domain/footage-issues.js';
@@ -47,14 +49,21 @@ export interface PlanEditDeps {
 }
 
 export type PlanEditOutcome =
-  | { readonly ok: true; readonly planId: string; readonly warnings: readonly PlanIssue[] }
+  | {
+      readonly ok: true;
+      readonly planId: string;
+      readonly warnings: readonly PlanIssue[];
+      /** captions.replace rules added from the user's brand vocabulary. */
+      readonly brandRules: readonly BrandRule[];
+    }
   | { readonly ok: false; readonly issues: readonly PlanIssue[] };
 
 /**
  * Validates a plan in a fixed order and stores it under a content-hash id. Each step stops
  * on errors, because later checks would only produce noise from the same root cause:
- * JSON → schema → analysis exists → clip unchanged → plan vs analysis → capabilities, style
- * slots and B-roll files → save `.work/<analysisId>/plan-<hash>.json`.
+ * JSON → schema → analysis exists → clip unchanged → plan vs analysis → brand vocabulary
+ * into captions.replace → capabilities, style slots and B-roll files → save
+ * `.work/<analysisId>/plan-<hash>.json`.
  */
 export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<PlanEditOutcome> {
   const normalized = normalizePlanInput(input, deps.homeDir);
@@ -65,22 +74,25 @@ export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<Plan
   if (!parsed.ok) {
     return failed(parsed.error);
   }
-  const plan = await withRealSourcePath(deps.files, parsed.value);
-  const stored = await loadFreshAnalysis(deps, plan);
+  const sourced = await withRealSourcePath(deps.files, parsed.value);
+  const stored = await loadFreshAnalysis(deps, sourced);
   if (!stored.ok) {
     return stored;
   }
-  const matchIssues = checkPlanAgainstAnalysis(plan, stored.analysis.analysis);
+  const { analysis } = stored.analysis;
+  const matchIssues = checkPlanAgainstAnalysis(sourced, analysis);
   if (hasErrors(matchIssues)) {
     return failed(matchIssues);
   }
+  const terms = await deps.work.loadBrandTerms();
+  const { plan, added } = withBrandTerms({ plan: sourced, analysis, terms });
   const issues = [...matchIssues, ...(await engineIssues(deps, plan, stored.analysis))];
   if (hasErrors(issues)) {
     return failed(issues);
   }
   const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
   await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
-  return { ok: true, planId, warnings: sortIssues(issues) };
+  return { ok: true, planId, warnings: sortIssues(issues), brandRules: added };
 }
 
 function failed(issues: readonly PlanIssue[]): PlanEditOutcome {
