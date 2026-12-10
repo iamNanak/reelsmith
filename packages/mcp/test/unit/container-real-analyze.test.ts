@@ -1,7 +1,9 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { engineError, err, ok, type Analysis } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { faceTrackPathIn, withFallback } from '../../src/container-real-analyze.js';
+import { faceTrackPathIn, shotChangesIn, withFallback } from '../../src/container-real-analyze.js';
 import { exampleAnalysis } from '../fixtures.js';
 
 const request = {
@@ -44,5 +46,23 @@ describe('face track path', () => {
     expect(faceTrackPathIn(analysis, '/work')).toBe(join('/work', analysis.id, 'face-track.json'));
     expect(faceTrackPathIn({ ...analysis, faces: 'none' }, '/work')).toBeUndefined();
     expect(faceTrackPathIn({ ...analysis, faces: undefined }, '/work')).toBeUndefined();
+  });
+});
+
+describe('shotChangesIn', () => {
+  it('reads each later shot start from shots.json, and nothing without one', async () => {
+    const workDir = await mkdtemp(join(tmpdir(), 'shots-'));
+    try {
+      const analysis = exampleAnalysis();
+      expect(await shotChangesIn(analysis, workDir)).toEqual({});
+      await mkdir(join(workDir, analysis.id));
+      const shots = [{ startMs: 0 }, { startMs: 1200 }, { startMs: 4800 }];
+      await writeFile(join(workDir, analysis.id, 'shots.json'), JSON.stringify({ shots }));
+      expect(await shotChangesIn(analysis, workDir)).toEqual({ shotChangesMs: [1200, 4800] });
+      await writeFile(join(workDir, analysis.id, 'shots.json'), '{not json');
+      expect(await shotChangesIn(analysis, workDir)).toEqual({});
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
   });
 });

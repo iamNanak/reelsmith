@@ -18,6 +18,7 @@ import {
   type TranslationSegment,
 } from '../domain/caption-segments.js';
 import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
+import { formatNumberWords } from '../domain/caption-number-words.js';
 import { buildCaptionUnits, type CaptionUnit } from '../domain/caption-units.js';
 import { captionScriptIssues } from '../domain/caption-warnings.js';
 import { designSizeOf } from '../domain/frame-layout.js';
@@ -42,6 +43,10 @@ export interface PreparedRender {
    * translation is drawn (captions on, a translation, `show` not false): then nothing changes.
    */
   readonly translationSegments: readonly TranslationSegment[];
+  /** Output ms of the hard cuts, ascending: a caption page never crosses one. */
+  readonly captionBreaksMs: readonly number[];
+  /** Transcript words analysis marked as fillers: never auto-highlighted. */
+  readonly fillerWords: readonly number[];
   readonly cues: readonly PreparedCue[];
   /** Slots placed from the head (`x-reelsmith.placement`); empty keeps every cue as designed. */
   readonly anchorRules: readonly CueAnchorRule[];
@@ -105,6 +110,31 @@ function drawnSegments(plan: EditPlan): readonly TranslationSegment[] {
   return sortSegments(translation.segments);
 }
 
+/** Output ms where one kept stretch of the clip ends and the next begins. */
+function cutBreaksMs(timeline: Timeline): number[] {
+  return timeline.segments.slice(1).map((segment) => segment.outputStartMs);
+}
+
+/** Words the plan set by hand (an override, or a replace rule that changed the text). */
+function manualWords(plan: EditPlan, analysis: Analysis, timeline: Timeline): Set<number> {
+  const spoken = new Map(analysis.transcript.words.map((word) => [word.i, word.text]));
+  const changed = timeline.words.filter((word) => spoken.get(word.i) !== word.text);
+  const overrides = plan.captions.overrides.map((override) => override.word);
+  return new Set([...overrides, ...changed.map((word) => word.i)]);
+}
+
+/** The caption units, with spoken numbers shown as numerals; none when captions are off. */
+function captionUnitsOf(plan: EditPlan, analysis: Analysis, timeline: Timeline) {
+  if (!plan.captions.enabled) return [];
+  const words = formatNumberWords({
+    words: timeline.words,
+    language: analysis.transcript.language,
+    manual: manualWords(plan, analysis, timeline),
+    breaksMs: cutBreaksMs(timeline),
+  });
+  return buildCaptionUnits(words, segmentBoundaries(drawnSegments(plan)));
+}
+
 /**
  * Works out the whole render before any pixel: the output timeline, caption units,
  * the scheduled cues with their filled templates, and the warnings. Pure.
@@ -116,14 +146,15 @@ export function prepareRender(
 ): Result<PreparedRender, EngineError> {
   const cues = prepareCues(style, { plan, analysis });
   if (!cues.ok) return cues;
-  const segments = drawnSegments(plan);
-  const units = plan.captions.enabled
-    ? buildCaptionUnits(cues.value.timeline.words, segmentBoundaries(segments))
-    : [];
+  const { timeline } = cues.value;
+  const units = captionUnitsOf(plan, analysis, timeline);
+  const fillers = analysis.transcript.words.filter((word) => word.filler);
   return ok({
-    timeline: cues.value.timeline,
+    timeline,
     captionUnits: units,
-    translationSegments: segments,
+    translationSegments: drawnSegments(plan),
+    captionBreaksMs: cutBreaksMs(timeline),
+    fillerWords: fillers.map((word) => word.i),
     cues: cues.value.cues,
     anchorRules: cues.value.anchorRules,
     maskReady: analysis.masks.person === 'ready',

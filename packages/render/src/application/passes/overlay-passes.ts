@@ -12,6 +12,7 @@ import type { CueLayer } from '../../domain/hook-cue.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
+import { CaptionScrims } from './caption-scrims.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
 /** One cue ready to draw. */
@@ -73,6 +74,8 @@ export interface CaptionPassInput {
   readonly rate: FrameRate;
   /** Output ms where no caption draws (the hook card); absent or empty hides nothing. */
   readonly hiddenRanges?: CaptionHiddenRanges;
+  /** A soft backing under pages whose footage is busy or bright (on unless false). */
+  readonly scrim?: boolean;
 }
 
 interface Painted {
@@ -102,14 +105,18 @@ function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & Po
  */
 export class CaptionPass implements LayerPass {
   private last: Painted | undefined;
+  private readonly scrims: CaptionScrims | undefined;
 
-  constructor(private readonly input: CaptionPassInput) {}
+  constructor(private readonly input: CaptionPassInput) {
+    this.scrims = input.scrim === false ? undefined : new CaptionScrims(input.look);
+  }
 
-  render(_frame: RgbaFrame, ctx: PassContext): void {
+  render(frame: RgbaFrame, ctx: PassContext): void {
     const { input } = this;
     const at = this.captionAt(ctx.atMs);
     if (at === undefined) return;
     const { state, layout } = at;
+    this.drawScrim(state.pageIndex, layout, { frame, ctx });
     const clock = { rate: input.rate, atMs: ctx.atMs };
     const scaleKey = Math.round(popScaleFor(input.look.highlight, state.unit, clock) * 1000);
     const { shown, motion } = shownAt(input.look, layout, { ...state, ...clock });
@@ -124,6 +131,18 @@ export class CaptionPass implements LayerPass {
     const painted = same ? last : this.paint(layout, moment, ctx.atMs);
     // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
     if (painted.region !== undefined) input.surface.drawLayer(painted.region);
+  }
+
+  /** The page's adaptive scrim, under its text, when the footage there needs one. */
+  private drawScrim(
+    page: number,
+    layout: CaptionLayout,
+    at: { frame: RgbaFrame; ctx: PassContext },
+  ) {
+    const { view } = at.ctx;
+    const where = view === undefined ? { frame: at.frame } : { frame: at.frame, view };
+    const scrim = this.scrims?.regionFor(page, layout, where);
+    if (scrim !== undefined) this.input.surface.drawLayer(scrim);
   }
 
   /** The page and layout to draw at `atMs`; undefined when none shows or it is hidden. */

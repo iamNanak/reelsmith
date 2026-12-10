@@ -31,6 +31,7 @@ import { buildReport, type Drawn } from './render-report.js';
 import { graphicsOnlyBlocked, surfaceFor } from './graphics-only.js';
 import { createPasses, type FramePasses, type PassCue } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
+import { captionBreaks } from './smart-caption-pages.js';
 import {
   chooseCanvas,
   setUpScene,
@@ -102,6 +103,8 @@ export interface RenderRequest {
   readonly emojis?: readonly EmojiPopSpec[];
   /** Video B-roll frames (`video` visuals); the caller opens and closes it. */
   readonly clips?: ClipFrames;
+  /** Source ms where a new shot starts (analyze's shots.json): no caption page crosses one. */
+  readonly shotChangesMs?: readonly number[];
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -137,7 +140,13 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   const choice = { ...req.plan.captions, bilingual };
   const caption = resolveStyleCaptionDesign(style.value, deps.captionDesign, choice);
   const rules = fitRules(style.value.slotSchema);
-  return ok({ ...prepared.value, captionDesign: caption.design, fitRules: rules });
+  const shots = req.shotChangesMs === undefined ? {} : { shotChangesMs: req.shotChangesMs };
+  const breaks = captionBreaks(prepared.value.timeline, {
+    cutsMs: prepared.value.captionBreaksMs,
+    ...shots,
+  });
+  const job = { ...prepared.value, captionBreaksMs: breaks };
+  return ok({ ...job, captionDesign: caption.design, fitRules: rules });
 }
 
 /** Families the visuals' themes name; each must be installed before anything is drawn. */

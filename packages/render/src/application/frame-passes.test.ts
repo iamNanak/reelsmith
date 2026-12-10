@@ -309,6 +309,7 @@ function oneCaption() {
   };
 }
 
+// The caption draws two layers: the smart-caption scrim under its text, then the text.
 describe('createPasses with B-roll', () => {
   const frameBox = { x: 0, y: 0, width: 1080, height: 1920 };
   const scene = { cues: [squareCue('back'), squareCue('front')], captions: oneCaption() };
@@ -321,7 +322,7 @@ describe('createPasses with B-roll', () => {
     const broll = { placed, art: brollArt(['cutout', 'overlay']) };
     const { surface, draw } = passes(true, { ...scene, broll });
     draw.draw(await firstFrame(true), 15);
-    expect(surface.calls).toEqual(['frame', 'image', 'masked', 'image', 'layer', 'layer']);
+    expect(surface.calls).toEqual(['frame', 'image', 'masked', 'image', 'layer', 'layer', 'layer']);
     expect(draw.brollCoverRanges).toEqual([{ startMs: 0, endMs: 1000 }]);
   });
 
@@ -330,17 +331,17 @@ describe('createPasses with B-roll', () => {
     const { surface, draw } = passes(true, { ...scene, broll });
     const frame = await firstFrame(true);
     draw.draw(frame, 15);
-    expect(surface.calls.splice(0)).toEqual(['clear', 'image', 'layer', 'layer']);
+    expect(surface.calls.splice(0)).toEqual(['clear', 'image', 'layer', 'layer', 'layer']);
     // In the entry the footage still shows through the fading picture.
     draw.draw(frame, 3);
-    expect(surface.calls.splice(0)).toEqual(['frame', 'image', 'layer', 'layer']);
+    expect(surface.calls.splice(0)).toEqual(['frame', 'image', 'layer', 'layer', 'layer']);
     expect(draw.maskMisses).toBe(0);
   });
 
   it('no broll input → identical call list to today (snapshot of existing scene)', async () => {
     const { surface, draw } = passes(true, scene);
     draw.draw(await firstFrame(true), 15);
-    expect(surface.calls).toEqual(['frame', 'layer', 'masked', 'layer', 'layer']);
+    expect(surface.calls).toEqual(['frame', 'layer', 'masked', 'layer', 'layer', 'layer']);
     expect(draw.brollCoverRanges).toEqual([]);
     const empty = passes(true, { ...scene, broll: { placed: [], art: new Map() } });
     draw.draw(await firstFrame(true), 15);

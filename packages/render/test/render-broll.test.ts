@@ -33,9 +33,10 @@ const AT = 45;
 
 /**
  * The no-B-roll fixture plan on the fake harness, frames 0..AT, hashed before this task
- * (main's render job at c0e7e6a): a plan without broll must keep these exact frames.
+ * (main's render job at c0e7e6a, re-pinned when smart captions came on by default): a plan
+ * without broll must keep these exact frames.
  */
-const NO_BROLL_RUN = '3e9386e2b88c310b798a90762135b7bab599b5901c4623c7c290ddcc02ad7d04';
+const NO_BROLL_RUN = 'f63ca687d31a93eacf089c30ab681cdb8d6d382f7109cfc31d0f1dce5021ba3d';
 
 let stylesDir = '';
 

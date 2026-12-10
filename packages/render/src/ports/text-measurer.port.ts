@@ -6,6 +6,14 @@ export interface TextMeasurer {
   measure(text: string, fontPx: number): number;
   /** The caption font's vertical metrics at `fontPx`, read once per size, never per glyph. */
   fontMetrics(fontPx: number): CaptionFontMetrics;
+  /** The shaped ink of `text` around its baseline; absent where no real fonts are shaped. */
+  inkExtent?(text: string, fontPx: number): InkExtent;
+}
+
+/** In pixels from the baseline, both positive. */
+export interface InkExtent {
+  readonly above: number;
+  readonly below: number;
 }
 
 /** In pixels, all positive. */

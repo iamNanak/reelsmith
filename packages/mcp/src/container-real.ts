@@ -46,7 +46,12 @@ import { createRealStyleLearner } from './adapters/real/real-style-learner.adapt
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { brollMediaForRender } from './application/broll-media.js';
 import { assetDirsFor } from './container-assets.js';
-import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
+import {
+  createRealAnalyzer,
+  faceTrackPathIn,
+  maskPathIn,
+  shotChangesIn,
+} from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type { BrollProbe } from './ports/broll-probe.port.js';
 import type {
@@ -209,7 +214,7 @@ function reelRenderer(parts: {
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
     musicPath: (trackId) => music.trackPath(trackId),
-    render: renderWithClips(encode, renderer),
+    render: renderWithClips(encode, renderer, workDir),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
     brollSounds: async (plan, analysis) => {
       const ids = (await sounds.listSounds()).map((sound) => sound.id);
@@ -224,12 +229,13 @@ function reelRenderer(parts: {
   });
 }
 
-/** Video B-roll decoders live for one render and stop with it. */
-function renderWithClips(encode: Encode, renderer: Renderer): Renderer['render'] {
+/** Video B-roll decoders live for one render and stop with it; caption pages break at shots. */
+function renderWithClips(encode: Encode, renderer: Renderer, workDir: string): Renderer['render'] {
   return async (req) => {
+    const shots = await shotChangesIn(req.analysis, workDir);
     const clips = encode.openClipFrames(req.signal);
     try {
-      return await renderer.render({ ...req, clips });
+      return await renderer.render({ ...req, ...shots, clips });
     } finally {
       await clips.close();
     }
@@ -246,7 +252,7 @@ function projectExporter(parts: {
   return createRealProjectExporter({
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openOverlayEncoder: (req) => encode.openOverlayEncoder(req),
-    render: renderWithClips(encode, renderer),
+    render: renderWithClips(encode, renderer, workDir),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),

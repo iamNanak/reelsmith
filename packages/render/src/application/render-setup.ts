@@ -5,7 +5,8 @@ import {
   shownText,
   type CaptionLayout,
 } from '../domain/caption-layout.js';
-import { buildCaptionPagesWith, type CaptionPage } from '../domain/caption-pages.js';
+import type { CaptionPage } from '../domain/caption-pages.js';
+import { buildSmartPages } from './smart-caption-pages.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import type { TranslationSegment } from '../domain/caption-segments.js';
 import { captionLayoutOptions, translationLayoutOptions } from '../domain/caption-spacing.js';
@@ -155,7 +156,8 @@ export interface CaptionSetup {
 }
 
 /** What layout needs from the prepared render. */
-export type CaptionInput = Pick<PreparedRender, 'captionUnits' | 'translationSegments'>;
+export type CaptionInput = Pick<PreparedRender, 'captionUnits' | 'translationSegments'> &
+  Partial<Pick<PreparedRender, 'captionBreaksMs' | 'fillerWords'>>;
 
 /** Whether a segment keeps at least one word in the timeline (a fully cut one never shows). */
 function keepsAWord(units: CaptionInput['captionUnits']) {
@@ -216,10 +218,15 @@ export function layoutCaptions(
 ): CaptionSetup {
   const { uppercase } = look;
   const options = captionLayoutOptions(look);
-  const pages = buildCaptionPagesWith(prepared.captionUnits, {
-    fits: captionLineFits(painter.measurer, options),
-    rule: look.lines,
-    translation: prepared.translationSegments,
+  const { pages } = buildSmartPages({
+    units: prepared.captionUnits,
+    options: {
+      fits: captionLineFits(painter.measurer, options),
+      rule: look.lines,
+      translation: prepared.translationSegments,
+    },
+    breaksMs: prepared.captionBreaksMs ?? [],
+    fillerWords: prepared.fillerWords ?? [],
   });
   const second = layoutTranslations(painter, prepared, look);
   const layouts = pages.map((page) =>

@@ -98,7 +98,7 @@ function emphasisIssues(
     return [
       warn(
         { code: 'EMPHASIS_EMPTY', path: 'captions.emphasis' },
-        'No caption emphasis: nothing in the captions stands out.',
+        'No caption emphasis: render picks one word per page by rule (a number, then a name, then a contrast word), which may miss the hook.',
         `Add the hook word, numbers, names and the CTA keyword to captions.emphasis${better === '' ? '' : `, e.g. ${better}`}.`,
       ),
     ];

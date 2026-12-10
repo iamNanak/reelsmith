@@ -1,5 +1,5 @@
 import type { PlanIssue } from '@reelsmith/schema';
-import type { CaptionFontMetrics, TextMeasurer } from '../ports/text-measurer.port.js';
+import type { CaptionFontMetrics, InkExtent, TextMeasurer } from '../ports/text-measurer.port.js';
 import type { CaptionPage, LineFits } from './caption-pages.js';
 import { spacedPad, type SpacedPop } from './caption-pop.js';
 import type { TranslationLayout } from './caption-translation-layout.js';
@@ -51,6 +51,8 @@ export interface CaptionLayout {
   /** The caption font's metrics at `fontPx`, for plates that hug the text. */
   readonly metrics: CaptionFontMetrics;
   readonly lines: readonly PlacedLine[];
+  /** Each line's shaped ink around its baseline, when the measurer shapes real fonts. */
+  readonly lineInk?: readonly InkExtent[];
   readonly issues: readonly PlanIssue[];
   /** The page's translation segment, laid out once per segment; absent for none drawn. */
   readonly translation?: TranslationLayout;
@@ -218,10 +220,24 @@ export function layoutCaptionPage(
   );
   const fitted = rewrapped.flatMap((result) => result.lines);
   const split = rewrapped.flatMap((result) => result.split);
+  const placed = fitted.map((line) => place(line, sizing, options.maxWidth));
+  const lineInk = inkOf(placed, measurer, sizing.fontPx);
   return {
     fontPx: sizing.fontPx,
     metrics: measurer.fontMetrics(sizing.fontPx),
-    lines: fitted.map((line) => place(line, sizing, options.maxWidth)),
+    lines: placed,
+    ...(lineInk === undefined ? {} : { lineInk }),
     issues: split.length === 0 ? [] : [splitWarning(split)],
   };
+}
+
+function inkOf(lines: readonly PlacedLine[], measurer: TextMeasurer, fontPx: number) {
+  if (measurer.inkExtent === undefined || lines.length < 2) return undefined;
+  return lines.map(
+    (line) =>
+      measurer.inkExtent?.(line.pieces.map((piece) => piece.text).join(' '), fontPx) ?? {
+        above: 0,
+        below: 0,
+      },
+  );
 }
