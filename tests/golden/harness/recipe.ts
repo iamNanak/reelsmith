@@ -114,7 +114,8 @@ function resolveTranslation(analysis: Analysis, translation: Translation) {
   return { value: { lang: translation.lang, segments }, errors };
 }
 
-function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]> {
+/** The recipe's word references resolved against the transcript, with every lookup error. */
+function resolveParts(recipe: Recipe, analysis: Analysis) {
   const emphasis = findAll(analysis, recipe.emphasis, wordIndexes);
   const featured = findAll(analysis, recipe.featured, (anchor, ref) => ({ id: ref.id, anchor }));
   const translation =
@@ -127,24 +128,38 @@ function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]
     ...(translation?.errors ?? []),
     ...(hook?.ok === false ? [hook.error] : []),
   ];
-  if (errors.length > 0) return err(errors);
-  const slots = {
-    ...(featured.values.length === 0 ? {} : { featured: featured.values }),
-    ...(hook?.ok === true ? { hook: hook.value } : {}),
+  return { emphasis, featured, translation, hook, errors };
+}
+
+type Parts = ReturnType<typeof resolveParts>;
+
+function planCaptions(recipe: Recipe, parts: Parts) {
+  return {
+    enabled: true,
+    emphasis: [...new Set(parts.emphasis.values.flat())].sort((a, b) => a - b),
+    overrides: [],
+    ...(recipe.captionPreset === undefined ? {} : { preset: recipe.captionPreset }),
+    ...(parts.translation === undefined ? {} : { translation: parts.translation.value }),
   };
+}
+
+function planSlots(parts: Parts) {
+  return {
+    ...(parts.featured.values.length === 0 ? {} : { featured: parts.featured.values }),
+    ...(parts.hook?.ok === true ? { hook: parts.hook.value } : {}),
+  };
+}
+
+function buildPlan(recipe: Recipe, analysis: Analysis): Result<unknown, string[]> {
+  const parts = resolveParts(recipe, analysis);
+  if (parts.errors.length > 0) return err(parts.errors);
   return ok({
     version: 1,
     source: { kind: 'clip', path: analysis.media.path, analysisId: analysis.id },
     canvases: recipe.canvases,
     cuts: planCuts(recipe, analysis),
-    captions: {
-      enabled: true,
-      emphasis: [...new Set(emphasis.values.flat())].sort((a, b) => a - b),
-      overrides: [],
-      ...(recipe.captionPreset === undefined ? {} : { preset: recipe.captionPreset }),
-      ...(translation === undefined ? {} : { translation: translation.value }),
-    },
-    style: { id: recipe.style, slots },
+    captions: planCaptions(recipe, parts),
+    style: { id: recipe.style, slots: planSlots(parts) },
     audio: recipe.music === undefined ? {} : { music: recipe.music },
   });
 }
