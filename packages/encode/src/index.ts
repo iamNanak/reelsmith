@@ -72,3 +72,4 @@ export {
   type MusicFinisherOptions,
   type MusicTools,
 } from './adapters/music-finisher.adapter.js';
+export type { OutputWarning, OutputWarningCode } from './domain/output-qa.js';

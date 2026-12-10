@@ -17,11 +17,12 @@ import type { LoudnormMeasurement } from '../domain/loudnorm.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import type { ReelAudioSpec, ReelMusic } from '../domain/reel-audio.js';
 import { linkedAbort } from './frame-stream.js';
+import type { OutputWarning } from '../domain/output-qa.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
 import { checkSpace, nothingKept, type EncoderDeps, type ProgressFn } from './output-checks.js';
 import { prepareSounds, type AudioWarning } from './reel-assets.js';
-import { createReelSink, type FrameSink } from './reel-sink.js';
+import { createReelSink, type FrameSink, type SinkSetup } from './reel-sink.js';
 
 export interface ReelEncoderRequest {
   readonly analysis: Analysis;
@@ -38,8 +39,11 @@ export interface ReelEncoderRequest {
   /** The plan's `audio.sfx` (source times). Unknown, missing or cut sounds are warnings. */
   readonly sfx?: readonly Sfx[];
   readonly onProgress?: ProgressFn;
-  /** Called before the sink is returned for each sound effect left out. */
-  readonly onWarning?: (warning: AudioWarning) => void;
+  /**
+   * Each sound effect left out (before the sink is returned), then on close each output QA
+   * finding (black, frozen, silent, barred, cut in sound).
+   */
+  readonly onWarning?: (warning: AudioWarning | OutputWarning) => void;
   readonly signal?: AbortSignal;
 }
 
@@ -93,7 +97,22 @@ function startEncoder(deps: EncoderDeps, req: ReelEncoderRequest, start: Encoder
     partPath,
     outPath: req.outPath,
     ...(req.onProgress === undefined ? {} : { onProgress: req.onProgress }),
+    ...qaSetup(req, start),
   });
+}
+
+function qaSetup(req: ReelEncoderRequest, start: EncoderStart): Pick<SinkSetup, 'qa'> {
+  const { onWarning } = req;
+  if (onWarning === undefined) return {};
+  const check = {
+    size: start.size,
+    rate: start.rate,
+    plan: start.audio.plan,
+    sourcePath: start.audio.sourcePath,
+    sourceHasAudio: start.audio.sourceHasAudio,
+    hasMusic: start.audio.music !== undefined,
+  };
+  return { qa: { check, onWarning, ...(req.signal === undefined ? {} : { signal: req.signal }) } };
 }
 
 /**

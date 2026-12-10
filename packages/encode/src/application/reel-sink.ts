@@ -11,6 +11,8 @@ import { classifyFfmpegFailure } from '../domain/classify-failure.js';
 import { rgbaFrameBytes } from '../domain/canvas.js';
 import type { RunningProcess } from '../ports/process-runner.port.js';
 import { EncodeFailure } from './frame-stream.js';
+import type { OutputWarning } from '../domain/output-qa.js';
+import { checkOutput, type OutputCheckRequest } from './check-output.js';
 import { verifyPart, type ProgressFn, type ReelDeps } from './output-checks.js';
 
 /* Structurally identical to render's FrameSink port (0003). */
@@ -31,6 +33,12 @@ export interface SinkSetup {
   readonly partPath: string;
   readonly outPath: string;
   readonly onProgress?: ProgressFn;
+  /** Output QA after the rename; its warnings go here. Absent → no QA pass. */
+  readonly qa?: {
+    readonly check: Omit<OutputCheckRequest, 'reelPath' | 'signal'>;
+    readonly onWarning: (warning: OutputWarning) => void;
+    readonly signal?: AbortSignal;
+  };
 }
 
 type Exit = Awaited<ReturnType<RunningProcess['done']>>;
@@ -54,8 +62,17 @@ async function finish(deps: ReelDeps, setup: SinkSetup, exit: Exit) {
     return verified;
   }
   await deps.fs.rename(setup.partPath, setup.outPath);
+  await reportQa(deps, setup);
   setup.onProgress?.({ stage: 'done', percent: 100 });
   return ok({ outputPath: setup.outPath });
+}
+
+async function reportQa(deps: ReelDeps, setup: SinkSetup): Promise<void> {
+  const { qa } = setup;
+  if (qa === undefined) return;
+  const signal = qa.signal === undefined ? {} : { signal: qa.signal };
+  const warnings = await checkOutput(deps, { ...qa.check, reelPath: setup.outPath, ...signal });
+  for (const warning of warnings) qa.onWarning(warning);
 }
 
 /** Wraps a running encoder: RGBA frames in, a verified MP4 out on close. */
