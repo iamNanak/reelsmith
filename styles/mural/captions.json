@@ -185,7 +185,7 @@
     },
     "minimal": {
       "label": "Minimal",
-      "description": "Small sentence-case Inter, no outline; the spoken word brightest, the rest dimmed; interviews and calm talk",
+      "description": "Small sentence-case Inter, no outline; the spoken word brightest, the rest dimmed; interviews and calm talk on dark or mid-tone footage",
       "font": "fonts/Inter-SemiBold.ttf",
       "sizePx": 78,
       "lineHeight": 1.25,

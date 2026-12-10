@@ -166,7 +166,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
     - `soft-build`: sentence case; words fade and rise in as they are said. Calm explainers.
     - `handwritten`: handwriting, each word at its own slight tilt. Personal stories, diaries,
       "a note to my younger self". Not for numbers-heavy talk.
-    - `minimal`: small sentence case, no outline; the spoken word bright, the rest dimmed.
+    - `minimal`: small sentence case, no outline; the spoken word bright, the rest dimmed. Dark or
+      mid-tone footage only: on white clothes, walls or sky the dimmed words disappear.
       Interviews, podcasts, calm or premium footage.
   - **Rhythm and mood:**
     - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
