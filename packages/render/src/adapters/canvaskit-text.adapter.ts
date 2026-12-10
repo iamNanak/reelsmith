@@ -1,6 +1,6 @@
 import type { Canvas, Typeface, TypefaceFontProvider } from 'canvaskit-wasm';
 import type { CaptionPaint } from '../domain/caption-paint.js';
-import type { TextRun } from '../domain/caption-runs.js';
+import type { RunWipe, TextRun } from '../domain/caption-runs.js';
 import { graphemes } from '../domain/scripts.js';
 import type { FontFace } from '../ports/font-provider.port.js';
 import type { CaptionText, CueTextRequest, PainterFonts } from '../ports/layer-painter.port.js';
@@ -86,6 +86,14 @@ interface PaintChains {
   readonly translation: Fonts;
 }
 
+/** The run's box left of the wipe's edge, with room for glyph overhang and descenders. */
+function wipedRect(stage: CkStage, run: TextRun & { fontPx: number }, wipe: RunWipe) {
+  const left = run.x - run.fontPx;
+  // A finished wipe covers the last glyph's ink and stroke past the advance width too.
+  const right = run.x + (wipe.share >= 1 ? wipe.width + run.fontPx : wipe.share * wipe.width);
+  return stage.ck.XYWHRect(left, run.y - run.fontPx, right - left, 4 * run.fontPx);
+}
+
 /** A fill run's wipe: the run again in the wipe colour, cut at the wipe's right edge. */
 function drawWipe(
   stage: CkStage,
@@ -97,17 +105,20 @@ function drawWipe(
   if (wipe === undefined || wipe.share <= 0 || run.stroke !== undefined) return;
   const over = { ...run, color: wipe.color, shadow: 'none' as const, gradient: undefined };
   const paragraph = makeParagraph(stage, fonts, over);
-  const left = run.x - run.fontPx;
-  const right = run.x + wipe.share * wipe.width;
   canvas.save();
-  canvas.clipRect(
-    stage.ck.XYWHRect(left, run.y - run.fontPx, right - left, 4 * run.fontPx),
-    stage.ck.ClipOp.Intersect,
-    true,
-  );
+  canvas.clipRect(wipedRect(stage, run, wipe), stage.ck.ClipOp.Intersect, true);
   canvas.drawParagraph(paragraph, run.x, run.y);
   canvas.restore();
   paragraph.delete();
+}
+
+/** A bare wipe's stroke layer skips the wiped part, so text on the bar has no outline. */
+function clipBare(stage: CkStage, canvas: Canvas, run: RunStyle & TextRun): boolean {
+  const { wipe } = run;
+  if (wipe?.bare !== true || wipe.share <= 0 || run.stroke === undefined) return false;
+  canvas.save();
+  canvas.clipRect(wipedRect(stage, run, wipe), stage.ck.ClipOp.Difference, true);
+  return true;
 }
 
 function drawRuns(
@@ -123,7 +134,9 @@ function drawRuns(
     const styled = { ...run, fontPx, shadow };
     const paragraph = makeParagraph(stage, fonts, styled);
     drawMoved({ stage, canvas }, run, () => {
+      const clipped = clipBare(stage, canvas, styled);
       canvas.drawParagraph(paragraph, run.x, run.y);
+      if (clipped) canvas.restore();
       drawWipe(stage, canvas, { run: styled, fonts });
     });
     paragraph.delete();

@@ -84,8 +84,10 @@ describe('marker highlight', () => {
     expect(full?.radiusPx).toBeLessThan(10);
   });
 
-  it('keeps the text wipe level with the bar', () => {
-    expect(captionPaintAt(layout, marker, at(nobody, 400)).runs[0]?.wipe?.share).toBe(1);
+  it('keeps the text wipe level with the bar, drawn bare on it', () => {
+    const wipe = captionPaintAt(layout, marker, at(nobody, 400)).runs[0]?.wipe;
+    expect(wipe?.share).toBe(1);
+    expect(wipe?.bare).toBe(true);
     const early = captionPaintAt(layout, marker, at(nobody, 10)).runs[0]?.wipe?.share ?? 1;
     expect(early).toBeLessThan(0.5);
   });

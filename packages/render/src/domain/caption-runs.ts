@@ -11,6 +11,14 @@ import { cappedScale, runPeak, runPop, type PopLimits, type RunPop } from './cap
  */
 
 /** One piece of caption text at its top-left corner, in frame pixels. */
+export interface RunWipe {
+  readonly color: string;
+  readonly share: number;
+  readonly width: number;
+  /** A marker's wiped part sits on its bar, so it is drawn without the stroke, like a plate. */
+  readonly bare?: true;
+}
+
 export interface TextRun {
   readonly text: string;
   readonly x: number;
@@ -20,7 +28,7 @@ export interface TextRun {
   /** On a pop look's spoken runs and a grown look's emphasis runs: drawn last, scaled. */
   readonly pop?: RunPop;
   /** Only on a fill or marker look's spoken runs: `color` over the left `share` of `width`. */
-  readonly wipe?: { readonly color: string; readonly share: number; readonly width: number };
+  readonly wipe?: RunWipe;
   /** Only on a build look's runs still coming in: their opacity and drop below their place. */
   readonly enter?: Entrance;
   /** Only on a wobble look: a fixed tilt about the run's centre, then a vertical nudge. */

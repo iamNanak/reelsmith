@@ -67,6 +67,19 @@ describe('canvaskit caption run looks', { timeout: 30_000 }, () => {
     expect(wiped(1)).toBeLessThan(half);
   });
 
+  it("a bare wipe draws the text it has reached without the look's stroke", async () => {
+    const text = await painter();
+    const stroked = { ...PAINT, stroke: { color: '#000000', widthPx: 6 } };
+    const inked = (wipe: { share: number; bare?: true }) => {
+      const run = { ...RUN, wipe: { color: '#111111', width: 400, ...wipe } };
+      return pixels(text.paintCaption({ ...stroked, runs: [run] })).alpha;
+    };
+    const plain = pixels(text.paintCaption(PAINT)).alpha;
+    expect(inked({ share: 1 })).toBeGreaterThan(plain * 1.3);
+    expect(Math.abs(inked({ share: 1, bare: true }) / plain - 1)).toBeLessThan(0.05);
+    expect(inked({ share: 0.5, bare: true })).toBeGreaterThan(plain * 1.1);
+  });
+
   it('an entering run is fainter, and a tilt keeps its ink', async () => {
     const text = await painter();
     const plain = pixels(text.paintCaption(PAINT)).alpha;

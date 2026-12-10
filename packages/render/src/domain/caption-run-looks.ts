@@ -94,7 +94,8 @@ function spokenWipeRun(piece: Piece, look: RunLooksLook, ctx: RunLooksContext) {
   }
   const width = Math.round(piece.width);
   const share = textShare(look, ctx.wipe, width);
-  return { wipe: { color: look.highlightColor, share, width } };
+  const wipe = { color: look.highlightColor, share, width };
+  return { wipe: look.highlight.kind === 'marker' ? { ...wipe, bare: true as const } : wipe };
 }
 
 function looksOf(placed: Placed, look: RunLooksLook, ctx: RunLooksContext): TextRun {
