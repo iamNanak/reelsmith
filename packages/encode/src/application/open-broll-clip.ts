@@ -42,6 +42,7 @@ interface ClipRun {
   readonly size: Size;
   readonly stop: AbortController;
   reading?: FrameReading;
+  started?: true;
 }
 
 const image = (size: Size, data: Uint8Array): RgbaImage => ({ ...size, data });
@@ -68,16 +69,47 @@ async function* streamClip(deps: BrollClipDeps, run: ClipRun): AsyncGenerator<Rg
     // Stop FFmpeg only when the consumer left early; a clip that simply ended is checked below.
     if (!drained) run.stop.abort();
   }
-  await checkExit(reading);
-  if (last === undefined) {
-    throw new EncodeFailure(brollUnsupported(run.req.path, 'gave no frames to show'));
+  await checkEnd(run, reading, last !== undefined);
+  for (; count < run.req.frames && last !== undefined; count += 1) {
+    yield image(run.size, last.slice());
   }
-  for (; count < run.req.frames; count += 1) yield image(run.size, last.slice());
 }
+
+/** Failures that are not about the file: they always propagate. */
+const PROPAGATE = new Set(['ABORTED', 'TOOL_MISSING']);
+
+/**
+ * How FFmpeg ended. A file that stops decoding part-way (corrupt, fewer frames than probed)
+ * is treated like a clean early end: the caller holds the last good frame. Cancels and a
+ * missing ffmpeg still throw; no frame at all is BROLL_UNSUPPORTED.
+ */
+async function checkEnd(run: ClipRun, reading: FrameReading, gotFrame: boolean): Promise<void> {
+  const failure = await exitFailure(reading);
+  const fatal = run.stop.signal.aborted || PROPAGATE.has(failure?.error.code ?? '');
+  if (failure !== undefined && fatal) throw failure;
+  if (!gotFrame) throw unsupported(run);
+}
+
+async function exitFailure(reading: FrameReading): Promise<EncodeFailure | undefined> {
+  try {
+    await checkExit(reading);
+    return undefined;
+  } catch (error) {
+    if (error instanceof EncodeFailure) return error;
+    throw error;
+  }
+}
+
+const unsupported = (run: ClipRun): EncodeFailure =>
+  new EncodeFailure(brollUnsupported(run.req.path, 'gave no frames to show'));
 
 function clipFrames(deps: BrollClipDeps, run: ClipRun): BrollClipFrames {
   return {
-    frames: () => streamClip(deps, run),
+    frames: () => {
+      if (run.started) throw new Error('frames() can be iterated once');
+      run.started = true;
+      return streamClip(deps, run);
+    },
     close: async () => {
       run.stop.abort();
       await run.reading?.done();
