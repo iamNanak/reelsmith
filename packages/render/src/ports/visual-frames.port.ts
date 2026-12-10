@@ -64,6 +64,15 @@ export interface DisplayText extends Fades {
   readonly color: DisplayColor;
 }
 
+/** Fill the box with a crop of the picture (`image-cover.ts`); without it the picture is stretched. */
+export interface ImageCover {
+  /** 1 or more: how much tighter than the plain cover crop. */
+  readonly zoom: number;
+  /** Where the crop sits in the room left over, 0 (left, top) to 1 (right, bottom). */
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface DisplayImage extends Fades {
   readonly kind: 'image';
   /** Looked up through the render's ImageSource. */
@@ -72,6 +81,7 @@ export interface DisplayImage extends Fades {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly cover?: ImageCover;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;
