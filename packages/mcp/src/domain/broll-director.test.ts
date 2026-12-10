@@ -61,6 +61,12 @@ describe('directorLines', () => {
 });
 
 describe('directBroll', () => {
+  it('shows the later of two things in a line, its new information', () => {
+    const line = beat(direct(), 'A permit proves');
+    const stock = [line.idea, ...(line.alternatives ?? [])].find((i) => i?.route === 'stock');
+    expect(stock?.query).toBe('cinemas');
+  });
+
   it('opens and closes on the speaker', () => {
     const r = direct();
     expect(r.beats[0]?.treatment).toBe('speaker');

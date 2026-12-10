@@ -106,11 +106,10 @@ export function lineIdeas(line: IdeaInput, allowed: ReadonlySet<BrollRoute>): Be
     receiptIdea(line),
     listIdea(line),
     ...momentIdeas(line, line.moments),
-    ...(opinion(line) ? [] : line.pictures.map((p) => pictureIdea(line, p))),
+    // Latest first: a line's new information comes last ("in cinemas"), and ties keep this order.
+    ...(opinion(line) ? [] : [...line.pictures].reverse().map((p) => pictureIdea(line, p))),
     nameCard(line),
     keyWordIdea(line),
   ].filter((idea): idea is BeatIdea => idea !== undefined && allowed.has(idea.route));
-  // A line's new information comes last: of two things, the later ("in cinemas") is shown.
-  const order = (x: BeatIdea) => (x.route === 'stock' ? -x.startWord : x.startWord);
-  return ideas.sort((a, b) => b.score - a.score || order(a) - order(b));
+  return ideas.sort((a, b) => b.score - a.score || a.startWord - b.startWord);
 }
