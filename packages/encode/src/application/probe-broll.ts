@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import {
   brollUnsupported,
@@ -76,8 +77,9 @@ async function convertHeic(
   const made = await deps.fileHead.makeDir(dir);
   if (!made.ok) return made;
   // sips writes a `.part` file that is renamed only on success, so a killed run never
-  // leaves a truncated PNG that a later call would reuse.
-  const part = `${output}.part`;
+  // leaves a truncated PNG that a later call would reuse. The process id and a random suffix
+  // keep two jobs converting the same new HEIC at once off each other's file.
+  const part = `${output}.${String(process.pid)}-${randomBytes(4).toString('hex')}.part`;
   const ran = await runSips(deps, { args: [sipsArgs(req.path, part)], signal: req.signal });
   const upright = ran.ok ? await turnUpright(deps, { part, signal: req.signal }) : ran;
   if (!upright.ok) {

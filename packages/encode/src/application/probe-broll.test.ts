@@ -109,8 +109,8 @@ describe('probeBroll', () => {
     expect(sips).toHaveLength(1);
     expect(sips[0]?.file).toBe('/usr/bin/sips');
     const part = sips[0]?.args.at(-1) ?? '';
-    expect(part).toMatch(/^\/work\/broll-cache\/[0-9a-f]{16}\.png\.part$/);
-    const out = part.replace(/\.part$/, '');
+    expect(part).toMatch(/^\/work\/broll-cache\/[0-9a-f]{16}\.png\.\d+-[0-9a-f]{8}\.part$/);
+    const out = part.replace(/\.\d+-[0-9a-f]{8}\.part$/, '');
     expect(renamed).toEqual([[part, out]]);
     expect(made).toEqual(['/work/broll-cache']);
     expect(probed).toEqual([out]);
@@ -118,6 +118,15 @@ describe('probeBroll', () => {
       ok: true,
       value: { kind: 'image', path: out, width: 640, height: 360 },
     });
+  });
+
+  it('two conversions of one HEIC at once write different .part files (process id + random)', async () => {
+    const { deps, sips } = setup({ head: heicHead, os: 'darwin' });
+    await Promise.all([probeBroll(deps, req), probeBroll(deps, req)]);
+    const parts = sips.map((cmd) => cmd.args.at(-1));
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).not.toBe(parts[1]);
+    expect(parts[0]).toContain(`.png.${String(process.pid)}-`);
   });
 
   it('reuses the cached PNG without running sips', async () => {
@@ -156,6 +165,6 @@ describe('probeBroll', () => {
     expect(sips).toHaveLength(2);
     expect(renamed).toHaveLength(0);
     expect(removed).toHaveLength(2);
-    expect(removed[0]).toMatch(/\.png\.part$/);
+    expect(removed[0]).toMatch(/\.png\.\d+-[0-9a-f]{8}\.part$/);
   });
 });
