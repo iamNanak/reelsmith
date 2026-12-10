@@ -22,17 +22,26 @@ export interface FillLayout {
 export interface Fill {
   readonly layout: FillLayout;
   readonly path: CropPath;
+  /** What fills the canvas around the picture; absent means the blurred copy. */
+  readonly backdrop?: 'white';
 }
 
 /** How much larger than "fit inside" the picture is drawn: a big face, a little crop. */
 export const FILL_ZOOM = 1.5;
+/** On white the picture keeps a 4:3 house crop: a 16:9 band drawn the full canvas width. */
+const HOUSE_ZOOM = 4 / 3;
 
 const evenDown = (v: number): number => 2 * Math.floor(v / 2);
 
-export function fillLayout(display: Size, band: Band, canvas: Size): FillLayout {
+function zoomedLayout(
+  display: Size,
+  band: Band,
+  frame: { canvas: Size; zoom: number },
+): FillLayout {
+  const { canvas, zoom } = frame;
   const fit = Math.min(canvas.width / band.width, canvas.height / band.height);
   const cover = Math.max(canvas.width / band.width, canvas.height / band.height);
-  const scale = Math.min(fit * FILL_ZOOM, cover);
+  const scale = Math.min(fit * zoom, cover);
   const picture = {
     width: Math.min(canvas.width, evenDown(band.width * scale)),
     height: Math.min(canvas.height, evenDown(band.height * scale)),
@@ -42,6 +51,30 @@ export function fillLayout(display: Size, band: Band, canvas: Size): FillLayout 
     y: evenDown((canvas.height - picture.height) / 2),
   };
   return { display, band, picture, at };
+}
+
+export function fillLayout(display: Size, band: Band, canvas: Size): FillLayout {
+  return zoomedLayout(display, band, { canvas, zoom: FILL_ZOOM });
+}
+
+/** The white-backdrop layout: footage kept horizontal, centred on a plain white canvas. */
+export function houseLayout(display: Size, band: Band, canvas: Size): FillLayout {
+  return zoomedLayout(display, band, { canvas, zoom: HOUSE_ZOOM });
+}
+
+/**
+ * The picture to keep on white: the detected bars' band, else the whole frame when the clip is
+ * wider than the canvas (landscape on a portrait canvas). Undefined → frame the clip as usual.
+ */
+export function houseBand(
+  detected: Band | undefined,
+  display: Size,
+  canvas: Size,
+): Band | undefined {
+  if (detected !== undefined) return detected;
+  const wider = display.width * canvas.height > display.height * canvas.width;
+  const portrait = canvas.height > canvas.width;
+  return wider && portrait ? { x: 0, y: 0, ...display } : undefined;
 }
 
 export const bandSize = (layout: FillLayout): Size => ({

@@ -48,6 +48,7 @@ export interface FillChainSpec {
  */
 export function buildFillChain(graph: FilterGraphBuilder, spec: FillChainSpec): string {
   const { fill, canvas } = spec;
+  if (fill.backdrop === 'white') return buildWhiteChain(graph, spec);
   const front = graph.label('fill_front');
   const back = graph.label('fill_back');
   graph.chain({
@@ -69,6 +70,24 @@ export function buildFillChain(graph: FilterGraphBuilder, spec: FillChainSpec): 
   graph.chain({
     inputs: [backdrop, picture],
     filters: [filter('overlay', { x: at.x, y: at.y })],
+    outputs: [out],
+  });
+  return out;
+}
+
+/** The picture on plain white: the band cut, fitted along the path, then padded to the canvas. */
+function buildWhiteChain(graph: FilterGraphBuilder, spec: FillChainSpec): string {
+  const { fill, canvas } = spec;
+  const { at } = fill.layout;
+  const out = graph.label('fill');
+  graph.chain({
+    inputs: [spec.input],
+    filters: [
+      ...spec.head,
+      ...bandCutFilters(fill),
+      ...coverFitFilters(bandSize(fill.layout), fill.layout.picture, fill.path),
+      filter('pad', { w: canvas.width, h: canvas.height, x: at.x, y: at.y, color: 'white' }),
+    ],
     outputs: [out],
   });
   return out;
