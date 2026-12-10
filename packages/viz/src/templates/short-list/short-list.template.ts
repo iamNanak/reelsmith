@@ -2,6 +2,7 @@ import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import type { Box } from '../../domain/safe-area.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { bodyFont } from '../../domain/theme.js';
+import { largestFit } from '../../layout/fit-size.js';
 import { newestRevealed, reportTooDense, revealProgress } from '../../layout/reveal.js';
 import { dot } from '../../layout/shapes.js';
 import { textBlock, type TextBlock } from '../../layout/text-items.js';
@@ -36,12 +37,15 @@ function stackHeight(blocks: readonly TextBlock[], gap: number): number {
   return blocks.reduce((sum, b) => sum + b.height, 0) + gap * (blocks.length - 1);
 }
 
-/** Items at the label size, or at the minimum when that is what fits the box (wide plates). */
+/** Items at the label size, or as large as fits the box below it (wide plates). */
 function fittedBlocks(data: ShortListData, ctx: FrameContext): TextBlock[] {
   const room = withTitle(ctx, data.title).body.height;
-  const blocks = itemBlocks(data, ctx, ctx.bodyPx);
-  if (stackHeight(blocks, itemGap(ctx)) <= room || ctx.bodyPx <= ctx.minTextPx) return blocks;
-  return itemBlocks(data, ctx, ctx.minTextPx);
+  return largestFit({
+    fromPx: ctx.bodyPx,
+    minPx: ctx.minTextPx,
+    build: (px) => itemBlocks(data, ctx, px),
+    fits: (blocks) => stackHeight(blocks, itemGap(ctx)) <= room,
+  });
 }
 
 interface Row {

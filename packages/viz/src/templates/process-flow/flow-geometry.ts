@@ -16,7 +16,7 @@ export interface FlowGeometry {
 }
 
 export function arrowLength(ctx: FrameContext, horizontal: boolean): number {
-  return Math.round(ctx.minTextPx * (horizontal ? 1.2 : 0.75));
+  return Math.round(ctx.minTextPx * (horizontal ? 1.5 : 0.75));
 }
 
 function labelBlocks(data: ProcessFlowData, ctx: FrameContext, width: number): TextBlock[] {

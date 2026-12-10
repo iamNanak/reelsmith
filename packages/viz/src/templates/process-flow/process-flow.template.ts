@@ -74,9 +74,9 @@ function headPathData(tip: Point, size: number, horizontal: boolean): string {
 /** The arrow from node `index` to the next: a shaft that draws on, then its head. */
 function arrowItems(p: Placed, index: number, progress: number): DisplayItem[] {
   const [start, end] = arrowEnds(p, index);
-  const widthPx = Math.max(3, Math.round(p.ctx.minTextPx * 0.08));
+  const widthPx = Math.max(3, Math.round(p.ctx.bodyPx * 0.08));
   const stroke = { color: 'neutral', widthPx, cap: 'round' } as const;
-  const head = Math.round(p.ctx.minTextPx * 0.22);
+  const head = Math.round(p.ctx.bodyPx * 0.22);
   const shaft: DisplayPath = {
     kind: 'path',
     d: linePathData(start, end),

@@ -2,6 +2,7 @@ import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import type { Box } from '../../domain/safe-area.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { bodyFont } from '../../domain/theme.js';
+import { largestFit } from '../../layout/fit-size.js';
 import { reportTooDense, revealProgress } from '../../layout/reveal.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
@@ -36,12 +37,15 @@ function measure(data: VersusData, ctx: FrameContext, px: number): Measured {
   return { sides, cardWidth, cardHeight, height };
 }
 
-/** Points at the label size, or at the minimum when that is what fits (wide frames). */
+/** Points as large as the box allows, from a little over the label size down to the minimum. */
 function fitted(data: VersusData, ctx: FrameContext): Measured {
   const room = withTitle(ctx, data.title).body.height;
-  const first = measure(data, ctx, ctx.bodyPx);
-  if (first.height <= room || ctx.bodyPx <= ctx.minTextPx) return first;
-  return measure(data, ctx, ctx.minTextPx);
+  return largestFit({
+    fromPx: ctx.bodyPx * 1.3,
+    minPx: ctx.minTextPx,
+    build: (px) => measure(data, ctx, px),
+    fits: (m) => m.height <= room,
+  });
 }
 
 function cards(m: Measured, body: Box, ctx: FrameContext): [Box, Box] {
