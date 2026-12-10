@@ -17,13 +17,16 @@ import { onItemClick, pickIssue, retime } from './timeline-hooks.js';
 import { createTimeline, type TimelineView } from './timeline/timeline-view.js';
 import { h } from './ui/dom.js';
 import { createToast } from './ui/toast.js';
+import { commentOnSelection } from './producer/comment-box.js';
+import { joinForm } from './producer/join-form.js';
+import { afterOpen } from './producer/producer-actions.js';
 
 function shellHooks(store: Store): ShellHooks {
   return {
     undo: () => void step(store, 'undo'),
     redo: () => void step(store, 'redo'),
     render: () => void startRender(store),
-    open: (path) => void openClip(store, () => api.open(path)),
+    open: (path) => void openClip(store, () => api.open(path)).then(() => afterOpen(store)),
     story: (req) =>
       void openClip(store, () => api.story(req.title === '' ? { script: req.script } : req)),
   };
@@ -51,13 +54,16 @@ function timelineFor(store: Store, player: Player): TimelineView {
     itemClick: (item, event, node) => {
       onItemClick({ store, player, item, event, node });
     },
+    comment: () => {
+      commentOnSelection(store, player.sourceMs());
+    },
   });
   player.onTime((ms) => {
     timeline.setPlayhead(ms);
   });
   watch(
     store,
-    (s) => [s.plan, s.issues, s.selection, s.selectedItem, s.analysis],
+    (s) => [s.plan, s.issues, s.selection, s.selectedItem, s.analysis, s.segments],
     () => {
       timeline.render(store.get());
     },
@@ -76,6 +82,21 @@ function inspectorCtx(store: Store, req: { player: Player; hooks: ShellHooks }):
   };
 }
 
+const inspected = (s: ReturnType<Store['get']>) => [
+  s.plan,
+  s.tab,
+  s.assets,
+  s.selection,
+  s.render.status,
+  s.previewCanvas,
+  s.lastChanges,
+  s.comments,
+  s.versions,
+  s.brandKit,
+  s.learned,
+  s.planId,
+];
+
 function editorRegions(store: Store, req: { player: Player; hooks: ShellHooks }) {
   const inspector = createInspector();
   const toolbar = createToolbar((tab) => {
@@ -84,15 +105,6 @@ function editorRegions(store: Store, req: { player: Player; hooks: ShellHooks })
   const problems = createProblems((issue) => {
     pickIssue(store, issue);
   });
-  const inspected = (s: ReturnType<Store['get']>) => [
-    s.plan,
-    s.tab,
-    s.assets,
-    s.selection,
-    s.render.status,
-    s.previewCanvas,
-    s.lastChanges,
-  ];
   watch(store, inspected, () => {
     inspector.render(store.get(), inspectorCtx(store, req));
   });
@@ -136,6 +148,9 @@ function bindStudioKeys(
       player.stepFrames(n);
     },
     cutAtPlayhead,
+    comment: () => {
+      commentOnSelection(store, player.sourceMs());
+    },
     undo: hooks.undo,
     redo: hooks.redo,
     render: hooks.render,
@@ -156,7 +171,11 @@ export function mountStudio(root: HTMLElement): Store {
   const timeline = timelineFor(store, player);
   const { inspector, toolbar, problems } = editorRegions(store, { player, hooks });
   const topbar = createTopbar(hooks);
-  const empty = createEmptyState(hooks);
+  const joinMany = h('details', { class: 'story' }, [
+    h('summary', { text: 'Or join several clips into one edit' }),
+    joinForm(store),
+  ]);
+  const empty = createEmptyState(hooks, joinMany);
   const stage = h('div', { class: 'stage' }, [
     problems.element,
     h('main', { class: 'preview' }, [player.element]),

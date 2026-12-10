@@ -5,6 +5,7 @@ import './styles/layout.css';
 import './styles/timeline.css';
 import './styles/develop.css';
 import './styles/controls.css';
+import './styles/producer.css';
 
 const root = document.getElementById('app');
 if (root === null) throw new Error('Missing #app in index.html');

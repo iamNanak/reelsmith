@@ -85,7 +85,7 @@ function analyzeProgress() {
   return { element, render };
 }
 
-export function createEmptyState(hooks: ShellHooks) {
+export function createEmptyState(hooks: ShellHooks, extra?: HTMLElement) {
   const progress = analyzeProgress();
   const element = h('section', { class: 'empty', 'aria-label': 'Open a clip' }, [
     h('div', { class: 'empty-card' }, [
@@ -94,6 +94,7 @@ export function createEmptyState(hooks: ShellHooks) {
       h('p', { class: 'muted', text: INTRO }),
       openForm(hooks),
       progress.element,
+      extra,
       storyForm(hooks),
     ]),
   ]);
