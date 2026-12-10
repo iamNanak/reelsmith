@@ -6,6 +6,7 @@ import { createFsFaceTrackSource } from './adapters/fs-face-track-source.adapter
 import { createFsFontProvider } from './adapters/fs-font-provider.adapter.js';
 import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 import { napiCompositing } from './adapters/napi-blend-probe.js';
+import { createNapiImageDecoder } from './adapters/napi-image-decoder.adapter.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
 import { createStyleCaptionBand, type StyleCaptionBand } from './application/style-caption-band.js';
@@ -68,6 +69,7 @@ export function createRenderer(deps: RendererDeps): Renderer {
     faceTracks: createFsFaceTrackSource(),
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),
     ...(deps.images === undefined ? {} : { images: deps.images }),
+    imageDecoder: deps.imageDecoder ?? createNapiImageDecoder(),
     now: () => performance.now(),
   });
   const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });

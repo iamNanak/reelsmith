@@ -28,13 +28,23 @@ const CAP_FACTOR = 2;
  * never scales up, so a small picture comes back whole.
  */
 export function decodeTarget(image: Size, box: Size, mode: 'cover' | 'contain'): Size {
-  const scale = mode === 'cover' ? Math.min(1, enlargement(image, box, 'cover')) : 1;
+  if (mode === 'contain') return box;
+  const scale = Math.min(1, enlargement(image, box, 'cover'));
+  const whole = { width: Math.ceil(image.width * scale), height: Math.ceil(image.height * scale) };
   const cap = CAP_FACTOR * Math.max(box.width, box.height);
-  const want = mode === 'cover' ? image : box;
-  return {
-    width: Math.min(cap, Math.ceil(want.width * scale)),
-    height: Math.min(cap, Math.ceil(want.height * scale)),
+  const shrink = Math.min(1, cap / Math.max(whole.width, whole.height));
+  const capped = {
+    width: Math.ceil(whole.width * shrink),
+    height: Math.ceil(whole.height * shrink),
   };
+  // The decoder fits inside maxSize keeping the aspect and never scales up, so a cap that would
+  // leave either side smaller than the box (a 20000x1000 panorama) is skipped: covering the box
+  // matters more than the memory saved. Asking for at least the box size costs nothing.
+  const short =
+    capped.width < Math.min(whole.width, box.width) ||
+    capped.height < Math.min(whole.height, box.height);
+  const size = short ? whole : capped;
+  return { width: Math.max(size.width, box.width), height: Math.max(size.height, box.height) };
 }
 
 function problem(code: string, message: string, hint: string): Loaded {

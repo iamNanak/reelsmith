@@ -18,6 +18,7 @@ import { captionLookFor, type CaptionDesign, type CaptionLook } from '../domain/
 import { faceSpan, keepCaptionsOffFace, type FaceSpan } from '../domain/caption-placement.js';
 import { frameLayout, type FrameLayout } from '../domain/frame-layout.js';
 import type { Rect, Size } from '../domain/geometry.js';
+import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
@@ -61,6 +62,8 @@ export interface SceneDeps {
   readonly faceTracks: FaceTrackSource;
   readonly visualFrames?: VisualFrameFn;
   readonly images?: ImageSource;
+  /** Decodes B-roll pictures; the B-roll passes use it. */
+  readonly imageDecoder?: ImageDecoder;
 }
 
 export interface SceneRequest {

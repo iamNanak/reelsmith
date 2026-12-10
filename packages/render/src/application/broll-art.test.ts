@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeImageDecoder } from '../../test/fakes/fake-image-decoder.js';
-import { loadBrollArt } from './broll-art.js';
+import { decodeTarget, loadBrollArt } from './broll-art.js';
 
 const media = {
   a: { kind: 'image', path: '/p/a.jpg', width: 4000, height: 3000 },
@@ -86,5 +86,14 @@ describe('loadBrollArt', () => {
     expect(!video.ok && video.error.code).toBe('BROLL_VIDEO_NOT_YET');
     expect(!missing.ok && missing.error.code).toBe('BROLL_MEDIA_MISSING');
     expect(decoder.decodes).toHaveLength(0);
+  });
+
+  it('a 20000x1000 panorama in a 1080x1920 cover box is not capped below the box', () => {
+    const target = decodeTarget({ width: 20000, height: 1000 }, FULL, 'cover');
+    expect(target.height).toBeGreaterThanOrEqual(1920);
+    expect(target.width).toBeGreaterThanOrEqual(1080);
+    // Nothing is shrunk: the decoder (fit, never up) hands back the whole panorama.
+    const scale = Math.min(1, target.width / 20000, target.height / 1000);
+    expect(scale).toBe(1);
   });
 });
