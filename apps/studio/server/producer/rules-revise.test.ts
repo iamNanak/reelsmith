@@ -3,7 +3,7 @@
 import { AnalysisSchema, parseEditPlan, type EditPlan } from '@reelsmith/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { createRenderer } from '../../../../packages/render/src/index.js';
+import { builtInBrollTransitions, createRenderer } from '../../../../packages/render/src/index.js';
 import { createRealSlotValidator } from '../../../../packages/mcp/src/adapters/real/real-slot-validator.adapter.js';
 import { createRealStyleCatalog } from '../../../../packages/mcp/src/adapters/real/real-style-catalog.adapter.js';
 import {
@@ -27,7 +27,7 @@ beforeAll(async () => {
   const renderer = createRenderer({ stylesDir });
   const overrides = {
     validator: createRealSlotValidator(renderer),
-    styles: createRealStyleCatalog(renderer),
+    styles: createRealStyleCatalog(renderer, builtInBrollTransitions()),
   };
   h = await startHarness({ overrides });
   const example = h.plan('', '') as { style: { slots: unknown } };
