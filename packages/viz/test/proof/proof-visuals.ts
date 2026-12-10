@@ -136,4 +136,9 @@ export const PROOF_CASES: readonly ProofCase[] = [
     ),
     words: spokenWords('eighty two percent versus thirty one', 1),
   },
+  {
+    name: 'photo',
+    visual: spec('photo', { image: '/pictures/cinema.jpg', caption: 'Opening night' }),
+    words: spokenWords('it opened in cinemas across the country', 3),
+  },
 ];

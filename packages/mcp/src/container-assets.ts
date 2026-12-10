@@ -16,6 +16,7 @@ import {
 } from '@reelsmith/encode';
 import {
   createNodeAssetStore,
+  createNodeHttpClient,
   defaultAssetsDir,
   defaultModelsDir,
   type AssetFinisher,
@@ -24,7 +25,13 @@ import {
 } from '@reelsmith/platform';
 import { FONT_KIND, loadFontAssetManifest } from '@reelsmith/render';
 import { EMOJI_KIND, emojiAssetManifest } from '@reelsmith/viz';
+import { createBrollLibrary } from './adapters/broll/broll-library.adapter.js';
+import { createFakeBrollLibrary } from './adapters/fakes/fake-broll-library.adapter.js';
+import type { ServerConfig } from './domain/config.js';
+import { createFolderSource } from './adapters/broll/folder-broll.adapter.js';
+import { createOpenverseSource } from './adapters/broll/openverse-broll.adapter.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
+import type { BrollLibrary } from './ports/broll-library.port.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -95,4 +102,24 @@ export function createRealAssetInstaller(
     list: async () => (await opened()).list(),
     ensure: async (ids, ensureOptions) => (await opened()).ensure(ids, ensureOptions),
   };
+}
+
+export interface BrollOptions {
+  readonly real: boolean;
+  readonly env: Env;
+  readonly homeDir: string;
+  readonly config: Pick<ServerConfig, 'brollDir' | 'brollWeb'>;
+}
+
+/**
+ * B-roll pictures: the user's folder (REELSMITH_BROLL_DIR), then CC0 web pictures cached in
+ * `<assets>/broll` unless REELSMITH_BROLL_WEB=0; deterministic fakes in fake mode.
+ */
+export function createBrollFor(options: BrollOptions): BrollLibrary {
+  if (!options.real) return createFakeBrollLibrary();
+  const folder = createFolderSource({ dir: options.config.brollDir });
+  if (!options.config.brollWeb) return createBrollLibrary({ folder });
+  const http = createNodeHttpClient({ env: options.env });
+  const cacheDir = join(assetDirsFor(options.env, options.homeDir).root, 'broll');
+  return createBrollLibrary({ folder, web: createOpenverseSource({ http, cacheDir }) });
 }

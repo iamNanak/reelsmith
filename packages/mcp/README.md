@@ -18,6 +18,8 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words                                                                                                                                                                                     |
 | `export_project`      | Finished render's jobId → FCPXML, Premiere XML, a transparent graphics overlay and the SRT beside the reel                                                                                                                                                                               |
 | `brand_vocabulary`    | Lists or changes the user's brand terms; `plan_edit` spells them right in every new plan                                                                                                                                                                                                 |
+| `find_broll`          | analysisId (+ planId) → lines worth a picture, each with own-folder or CC0/public-domain photos and previews                                                                                                                                                                             |
+| `get_broll`           | Picked picture ids → files on disk (with provenance), `photo` visuals and the `add_visual` commands                                                                                                                                                                                      |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
@@ -162,15 +164,17 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 
 ## Settings (environment variables)
 
-| Variable                 | Default               | Meaning                                                                            |
-| ------------------------ | --------------------- | ---------------------------------------------------------------------------------- |
-| `REELSMITH_HOME`         | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                |
-| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000) |
-| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                     |
-| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                |
-| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                |
-| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                            |
-| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)              |
+| Variable                 | Default               | Meaning                                                                             |
+| ------------------------ | --------------------- | ----------------------------------------------------------------------------------- |
+| `REELSMITH_HOME`         | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                 |
+| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000)  |
+| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                      |
+| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                 |
+| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                 |
+| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                             |
+| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)               |
+| `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll pictures (JPEG/PNG/WebP; a `name.txt` beside one adds search words) |
+| `REELSMITH_BROLL_WEB`    | on                    | `0` = no web picture search; `find_broll` uses only your folder                     |
 
 ¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows
 (`C:\…`, `C:/…`, `\\server\share\…`, `~\…`) on any OS.
@@ -195,7 +199,13 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)
 <assets>/emoji/noto/emoji_u<code>.png               Noto Emoji pack (Apache-2.0), install_assets emoji:noto
+<assets>/broll/openverse/<uuid>.jpg                 a CC0/public-domain picture from get_broll (15 MB max)
+<assets>/broll/openverse/<uuid>.json                its provenance: licence, creator, source page, URL, date
 ```
+
+Web pictures come only from Openverse (`api.openverse.org`, anonymous, at most one call every
+0.7 s, `license=cc0,pdm`), and the licence is checked again before each download. Nothing about
+the user or the clip is sent; the search words are the transcript words find_broll lists.
 
 stdout is the MCP protocol and nothing else; a test spawns `dist/main.js` and checks every stdout
 line is JSON-RPC.

@@ -1,0 +1,80 @@
+import type { EditPlan, TranscriptWord, Visual } from '@reelsmith/schema';
+import type { BrollMomentOptions } from './broll-moments.js';
+
+/** The plan's say in where pictures go: word times after its cuts, and words already taken. */
+export interface BrollContext {
+  /** The words with ranges moved to output time (what the viewer sees when). */
+  readonly words: readonly TranscriptWord[];
+  readonly avoid: NonNullable<BrollMomentOptions['avoid']>;
+  readonly replace: NonNullable<BrollMomentOptions['replace']>;
+}
+
+function cutBefore(cuts: EditPlan['cuts'], atMs: number): number {
+  return cuts
+    .filter((cut) => cut.range.startMs < atMs)
+    .reduce((sum, cut) => sum + Math.min(cut.range.endMs, atMs) - cut.range.startMs, 0);
+}
+
+function isCut(cuts: EditPlan['cuts'], word: TranscriptWord): boolean {
+  return cuts.some(
+    (cut) => word.range.startMs >= cut.range.startMs && word.range.endMs <= cut.range.endMs,
+  );
+}
+
+/** Without a plan, the transcript as spoken; with one, after its cuts, clear of its visuals. */
+export function brollContext(words: readonly TranscriptWord[], plan?: EditPlan): BrollContext {
+  if (plan === undefined) return { words, avoid: [], replace: [] };
+  const cuts = plan.cuts;
+  const shifted = words.map((word) => {
+    const shift = cutBefore(cuts, word.range.startMs);
+    return {
+      ...word,
+      range: { startMs: word.range.startMs - shift, endMs: word.range.endMs - shift },
+    };
+  });
+  const cutWords = words
+    .filter((word) => isCut(cuts, word))
+    .map((w) => ({ startWord: w.i, endWord: w.i }));
+  const visuals = (plan.visuals ?? []).map((v) => ({
+    startWord: v.anchor.startWord,
+    endWord: v.anchor.endWord,
+  }));
+  const replace = plan.captions.replace.map((rule) => ({ from: rule.from, to: rule.to }));
+  return { words: shifted, avoid: [...visuals, ...cutWords], replace };
+}
+
+export interface BrollPick {
+  readonly id: string;
+  readonly startWord: number;
+  readonly endWord: number;
+  readonly layout?: 'full-screen' | 'split' | undefined;
+  readonly move?: 'push-in' | 'pull-out' | 'pan-left' | 'pan-right' | undefined;
+}
+
+const MOVES = ['push-in', 'pan-right', 'pull-out', 'pan-left'] as const;
+
+/**
+ * A `photo` visual for a picked picture. Tall pictures fill the frame; wide ones (or unknown
+ * shapes) take the split's top half, so they are not blown up and the speaker stays in view.
+ * Moves take turns so a run of pictures does not repeat itself.
+ */
+export function photoVisual(
+  pick: BrollPick,
+  file: { readonly path: string; readonly width?: number; readonly height?: number },
+  index: number,
+): Visual {
+  const tall = file.width !== undefined && file.height !== undefined && file.height > file.width;
+  return {
+    id: `broll-${String(pick.startWord)}`,
+    template: 'photo',
+    anchor: { startWord: pick.startWord, endWord: pick.endWord },
+    layout: pick.layout ?? (tall ? 'full-screen' : 'split'),
+    data: { image: file.path, move: pick.move ?? MOVES[index % MOVES.length] },
+    theme: 'style-default',
+  };
+}
+
+/** Some picture titles run to a paragraph; a line in the reply needs only the start. */
+export function shortTitle(title: string): string {
+  return title.length <= 70 ? title : `${title.slice(0, 67).trimEnd()}…`;
+}

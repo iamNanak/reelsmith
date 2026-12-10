@@ -11,6 +11,7 @@ import type { FrameGrabber } from '../ports/frame-grabber.port.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { AssetInstaller } from '../ports/asset-installer.port.js';
 import type { ProjectExporter } from '../ports/project-exporter.port.js';
+import type { BrollLibrary } from '../ports/broll-library.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
@@ -38,6 +39,8 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly visuals: VisualCatalog;
   readonly learner: StyleLearner;
   readonly installer: AssetInstaller;
+  /** Pictures for B-roll (find_broll, get_broll). */
+  readonly broll: BrollLibrary;
   /** Subtitle text from a plan; both real and fake mode provide it. */
   readonly subtitleMaker?: SubtitleMaker;
   /** Editor timelines and the graphics overlay; real mode provides it (export_project). */

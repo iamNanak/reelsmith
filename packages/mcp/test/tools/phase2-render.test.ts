@@ -151,7 +151,7 @@ describe('plan_edit with Phase 2 fields', () => {
     const result = await h.call('plan_edit', { plan });
     const codes = (result.structured['issues'] as { code: string }[]).map((issue) => issue.code);
     expect(codes).toContain('STYLE_PROFILE_NOT_FOUND');
-    expect(codes).toContain('VISUAL_IMAGE_NOT_YET');
+    expect(codes).toContain('VISUAL_IMAGE_MISSING');
   });
 });
 

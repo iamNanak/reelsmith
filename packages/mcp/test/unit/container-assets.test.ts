@@ -2,7 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetDirsFor, createRealAssetInstaller } from '../../src/container-assets.js';
+import {
+  assetDirsFor,
+  createBrollFor,
+  createRealAssetInstaller,
+} from '../../src/container-assets.js';
 
 describe('real asset store wiring', () => {
   it('puts fonts under the assets folder and models where analyze looks', () => {
@@ -38,5 +42,22 @@ describe('real asset store wiring', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('B-roll wiring', () => {
+  const at = { env: { REELSMITH_ASSETS_DIR: '/nowhere' }, homeDir: '/h' };
+
+  it('uses fakes in fake mode and refuses web pictures when they are switched off', async () => {
+    const fake = createBrollFor({ ...at, real: false, config: { brollDir: '/b', brollWeb: true } });
+    expect((await fake.fetch('openverse:fake-cinema-1', {})).ok).toBe(true);
+    const off = createBrollFor({
+      ...at,
+      real: true,
+      config: { brollDir: '/no/b-roll', brollWeb: false },
+    });
+    const refused = await off.fetch('openverse:11111111-0000-4000-8000-000000000000', {});
+    expect(!refused.ok && refused.error.hint).toContain('REELSMITH_BROLL_WEB=0');
+    expect(await off.search('cinema', { limit: 3 })).toEqual({ ok: true, value: [] });
   });
 });

@@ -113,4 +113,29 @@ describe('canvaskit display lists', { timeout: 30_000 }, () => {
     const again = paint(painter, [text('center')]).region;
     expect(again?.data).toEqual(paint(painter, [text('center')]).region?.data);
   });
+
+  it('fills an image box with a cover crop, placed by x', async () => {
+    const painter = await real();
+    // 8x2: the left half red, the right half blue.
+    const data = new Uint8Array(8 * 2 * 4);
+    for (let i = 0; i < 16; i += 1)
+      data.set(i % 8 < 4 ? [255, 0, 0, 255] : [0, 0, 255, 255], i * 4);
+    const images: ImageSource = { image: () => ({ width: 8, height: 2, data }) };
+    const box = { kind: 'image', ref: 'stripes', x: 100, y: 100, width: 40, height: 40 } as const;
+    const tint = (x: number) => {
+      const region = paint(painter, [{ ...box, cover: { zoom: 1, x, y: 0.5 } }], images).region;
+      const px = region?.data ?? new Uint8Array();
+      let red = 0;
+      let blue = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        red += px[i] ?? 0;
+        blue += px[i + 2] ?? 0;
+      }
+      return { red, blue };
+    };
+    const left = tint(0);
+    const right = tint(1);
+    expect(left.red).toBeGreaterThan(left.blue * 20);
+    expect(right.blue).toBeGreaterThan(right.red * 20);
+  });
 });

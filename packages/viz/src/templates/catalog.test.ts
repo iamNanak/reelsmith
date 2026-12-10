@@ -21,12 +21,13 @@ describe('template catalog', () => {
     expect(listTemplates().map((t) => t.id)).toEqual(folders);
   });
 
-  it('ships the first 8 templates from the brief', () => {
+  it('ships the first 8 templates from the brief, plus picture B-roll', () => {
     expect(folders).toEqual([
       'before-after',
       'comparison-bars',
       'line-reveal',
       'map-highlight',
+      'photo',
       'progress-ring',
       'stat-counter',
       'steps-list',
