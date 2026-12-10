@@ -42,9 +42,9 @@ export interface CutStageResult {
  * audio can be read, hidden restarts, edges set from the voice and the optional pace cuts.
  */
 export async function cutStage(input: CutStageInput): Promise<Result<CutStageResult, EngineError>> {
-  const base = cutProposals(input);
   // Comparing every sentence with every other is quadratic: far too slow over a whole talk.
   const takes = input.long === true ? [] : findBestTakes(input.words);
+  const base = cutProposals({ ...input, takes });
   const pcm = await readPcm(input);
   if (pcm === undefined) {
     return ok({ cuts: finishCuts(base, input.durationMs), notes: cutNotes({ takes }) });

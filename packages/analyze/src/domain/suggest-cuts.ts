@@ -20,6 +20,8 @@ export interface SuggestCutsInput {
   readonly durationMs: number;
   /** Extra stretches to treat like fillers, e.g. voiced gaps (off until spike D2 decides). */
   readonly extraFillers?: readonly TimeRange[];
+  /** findBestTakes, when the caller already has them (or none, for a long source). */
+  readonly takes?: readonly TakeGroup[];
 }
 
 type Reason = Cut['reason'];
@@ -56,7 +58,7 @@ export function cutProposals(input: SuggestCutsInput): CutProposal[] {
     ...fillerSpans.map((span) =>
       paddedCut({ span, kept, durationMs: input.durationMs, reason: 'filler' }),
     ),
-    ...retakeCuts(input.words, input.durationMs),
+    ...retakeCuts(input),
   ].filter((proposal): proposal is Proposal => proposal !== undefined);
 }
 
@@ -97,12 +99,10 @@ function fillerRuns(words: readonly TranscriptWord[]): TimeRange[] {
 }
 
 /** The earlier take of each immediate repeat, and every take but the kept one of a sentence. */
-function retakeCuts(
-  words: readonly TranscriptWord[],
-  durationMs: number,
-): (Proposal | undefined)[] {
+function retakeCuts(input: SuggestCutsInput): (Proposal | undefined)[] {
+  const { words, durationMs } = input;
   const kept = words.filter((word) => !word.filler);
-  const dropped = findBestTakes(words).flatMap((group) =>
+  const dropped = (input.takes ?? findBestTakes(words)).flatMap((group) =>
     group.attempts.filter((_, k) => k !== group.keep),
   );
   return [...findRetakes(kept), ...dropped].map((take) => takeCut({ take, words, durationMs }));
