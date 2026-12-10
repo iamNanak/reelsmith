@@ -139,14 +139,43 @@ interface Item {
 }
 
 /** The words after a list head, up to its clause end, the next head or the item length. */
+/** A cut-off item must not end mid-phrase ("light that shifts between" of "between cuts"). */
+const PREPOSITIONS = new Set([
+  'about',
+  'across',
+  'after',
+  'around',
+  'at',
+  'before',
+  'between',
+  'by',
+  'for',
+  'from',
+  'in',
+  'into',
+  'of',
+  'on',
+  'over',
+  'through',
+  'to',
+  'under',
+  'with',
+  'within',
+  'without',
+]);
+
 function itemAfter(words: readonly TranscriptWord[], k: number, head: string): string[] {
   const taken: string[] = [];
+  let cut = false;
   for (const word of words.slice(k + 1)) {
     const next = cleanWord(word.text);
-    if (bareWord(next) === head || [...taken, next].join(' ').length > LIST_ITEM_CHARS) break;
+    if (bareWord(next) === head) break;
+    cut = [...taken, next].join(' ').length > LIST_ITEM_CHARS;
+    if (cut) break;
     taken.push(next);
     if (CLAUSE_END.test(word.text) || endsSentence(word.text)) break;
   }
+  while (cut && taken.length > 1 && PREPOSITIONS.has(bareWord(taken.at(-1) ?? ''))) taken.pop();
   return dropTrailingGlue(taken);
 }
 

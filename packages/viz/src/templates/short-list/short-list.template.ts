@@ -41,7 +41,8 @@ function itemBlocks(data: ShortListData, ctx: FrameContext, preferredPx: number)
       ...{ x: ctx.box.x + room, y: 0, maxWidth: ctx.box.width - room },
       preferredPx,
       font: bodyFont(ctx.theme),
-      maxLines: 2,
+      // A cover's tall box takes a third line, so the items can be bigger.
+      maxLines: ctx.layout === 'full-screen' ? 3 : 2,
     }),
   );
 }

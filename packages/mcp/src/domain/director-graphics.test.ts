@@ -35,4 +35,12 @@ describe('listIdea', () => {
     expect(idea).toMatchObject({ treatment: 'split', layout: 'split', template: 'short-list' });
     expect(idea?.why).toMatch(/spoken far apart/u);
   });
+
+  it('never ends a cut-off item on a preposition', () => {
+    const text =
+      'Every continuity slip, every light that shifts between cuts, every lens that changes character mid-scene.';
+    expect(listIdea(line(text, 300))?.data).toEqual({
+      items: ['continuity slip', 'light that shifts', 'lens that changes character'],
+    });
+  });
 });
