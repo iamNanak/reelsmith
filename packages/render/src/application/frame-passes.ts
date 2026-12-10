@@ -14,6 +14,7 @@ import type { Surface } from '../ports/surface.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
 import type { CameraRig } from './camera-setup.js';
 import { splitWindows, type SplitCandidate } from './split-setup.js';
+import type { TransitionRig } from './transition-setup.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
@@ -53,6 +54,8 @@ export interface PassInput {
   readonly visuals?: PassVisuals;
   /** Split-screen windows (split-setup.ts), with the source size their aim is given in. */
   readonly splits?: { readonly candidates: readonly SplitCandidate[]; readonly source: Size };
+  /** Cut transitions (transition-setup.ts); absent keeps every cut plain. */
+  readonly transitions?: TransitionRig;
 }
 
 export interface FramePasses {
@@ -189,8 +192,9 @@ export function createPasses(passInput: PassInput): FramePasses {
       return visuals?.front.emptySplitFrames ?? 0;
     },
     draw(frame, index) {
-      const ctx = context(frame, index);
-      for (const pass of passes) pass.render(frame, ctx);
+      const plain = context(frame, index);
+      const shown = input.transitions?.apply(frame, plain) ?? { frame, ctx: plain };
+      for (const pass of passes) pass.render(shown.frame, shown.ctx);
     },
   };
 }

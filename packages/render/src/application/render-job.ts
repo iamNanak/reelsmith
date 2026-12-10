@@ -38,6 +38,8 @@ import {
 } from './render-scene.js';
 import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
+import { setUpTransitions } from './transition-setup.js';
+import type { TransitionMode } from '../domain/transition-schedule.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
 
 interface PainterOptions {
@@ -73,6 +75,8 @@ export interface RenderRequest {
   readonly canvas?: Canvas;
   /** analyze's face-track.json, for camera moves aimed at the face. */
   readonly faceTrackPath?: string;
+  /** Cut transitions: absent or `none` keeps every cut plain (transition-schedule.ts). */
+  readonly transitions?: TransitionMode;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -146,9 +150,15 @@ function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
 }
 
 /** The passes' inputs that come straight from the scene: look, camera, visuals and splits. */
-function sceneInput(req: RenderRequest, scene: RenderScene) {
+function sceneInput(req: RenderRequest, scene: RenderScene, prepared: PreparedRender) {
   const { width, height } = req.analysis.media;
+  const transitions = setUpTransitions({
+    timeline: prepared.timeline,
+    rate: req.source.frameRate,
+    mode: req.transitions ?? 'none',
+  });
   return {
+    ...(transitions === undefined ? {} : { transitions }),
     rate: req.source.frameRate,
     look: scene.look,
     camera: scene.camera,
@@ -187,7 +197,7 @@ async function draw(
       captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
       maskReady: prepared.maskReady,
       skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
-      ...sceneInput(req, scene),
+      ...sceneInput(req, scene, prepared),
     });
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
     const frames = await renderTimeline(run);
