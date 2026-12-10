@@ -10,6 +10,11 @@
       "@reelsmith/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./framing": {
+      "@reelsmith/source": "./src/framing.ts",
+      "types": "./dist/framing.d.ts",
+      "default": "./dist/framing.js"
     }
   },
   "files": [

@@ -9,6 +9,13 @@ const BACKDROP_SIGMA = 4;
 /** Backdrop luma gain: dark enough that the sharp picture and the captions stand out. */
 const BACKDROP_GAIN = 0.7;
 
+/** The backdrop's look, for previews that draw the same fill (Studio). */
+export const FILL_BACKDROP = {
+  divisor: BACKDROP_DIVISOR,
+  sigma: BACKDROP_SIGMA,
+  gain: BACKDROP_GAIN,
+} as const;
+
 /** Display size, then the band cut out (the band is in display pixels). */
 function bandCutFilters(fill: Fill): Filter[] {
   const { display, band } = fill.layout;

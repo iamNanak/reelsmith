@@ -4,6 +4,7 @@ import type { TimelineSegment } from '@reelsmith/schema';
 import { mediaUrl } from '../api.js';
 import { h, on } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { createFillPreview, type FillPreview } from './fill-preview.js';
 import { buildControls } from './player-controls.js';
 import { outputToSource, sourceToOutput } from './time-map.js';
 
@@ -41,7 +42,8 @@ function togglePlay(video: HTMLVideoElement): void {
 
 export function createPlayer(): Player {
   const video = previewVideo();
-  const frame = h('div', { class: 'player-frame', 'data-aspect': '9:16' }, [video, emptyHint()]);
+  const fill = createFillPreview(video);
+  const frame = playerFrame(fill);
   const state: PlayerState = { source: undefined, fps: 30, listeners: [] };
   const sourceMs = (): number => toSource(state, video.currentTime * 1000);
   const stepFrames = (count: number): void => {
@@ -49,6 +51,7 @@ export function createPlayer(): Player {
   };
   const controls = buildControls({ video, stepFrames });
   watchTime(video, () => {
+    fill.draw();
     const ms = sourceMs();
     for (const listener of state.listeners) listener(ms);
     controls.update();
@@ -59,6 +62,7 @@ export function createPlayer(): Player {
     video,
     setSource: (source, autoplay = false) => {
       setSource({ video, frame, state }, { source, autoplay });
+      fill.show(rawClipUrl(source));
     },
     sourceMs,
     seekSource: (ms) => {
@@ -74,6 +78,17 @@ export function createPlayer(): Player {
     onTime: (listener) => state.listeners.push(listener),
     setFps: (fps) => (state.fps = fps > 0 ? fps : 30),
   };
+}
+
+function playerFrame(fill: FillPreview): HTMLElement {
+  const children = [fill.backdrop, fill.picture, emptyHint()];
+  return h('div', { class: 'player-frame', 'data-aspect': '9:16' }, children);
+}
+
+/** A render already has the fill drawn in; only the raw clip needs the preview's. */
+function rawClipUrl(source: PlayerSource | undefined): string | undefined {
+  const raw = source !== undefined && source.segments === undefined && source.aspect === 'source';
+  return raw ? mediaUrl(source.path) : undefined;
 }
 
 function previewVideo(): HTMLVideoElement {

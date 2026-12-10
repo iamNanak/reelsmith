@@ -40,11 +40,34 @@
   aspect-ratio: 4 / 3;
 }
 
+.player-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.player-picture.is-fill {
+  inset: auto;
+}
+
+.player-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .player-video {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+}
+
+.player-picture.is-fill .player-video {
+  position: absolute;
+  max-width: none;
+  object-fit: fill;
 }
 
 .player-empty {
