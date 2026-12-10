@@ -63,9 +63,11 @@ export async function submitExportProject(
   const loaded = await loadPlanAndAnalysis(deps, planId);
   if (!loaded.ok) return loaded;
   const { outputPath: reelPath, canvas, frameRate, durationMs } = first.value;
+  const look = render?.input.look;
   const project: ProjectJobInput = {
     ...{ renderJobId: req.jobId, reelPath, canvas, frameRate, durationMs },
     overlay: req.overlay,
+    ...(look === undefined ? {} : { look }),
   };
   const input = { planId, project };
   const key = `export:${req.jobId}:${req.overlay ? 'overlay' : 'timelines'}`;
@@ -110,6 +112,7 @@ async function exportFiles(
     const drawn = await deps.projectExporter.renderOverlay({
       ...{ plan, analysis, canvas: project.canvas, outPath: paths.overlay },
       ...{ signal: run.signal, onProgress: run.onProgress },
+      ...(project.look === undefined ? {} : { look: project.look }),
     });
     if (!drawn.ok) return drawn;
   }

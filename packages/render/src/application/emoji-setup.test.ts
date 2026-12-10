@@ -50,6 +50,9 @@ describe('setUpEmojis', () => {
       [9, undefined],
     ]);
     expect(setup.emojis[0]?.faceBox?.y).toBeLessThan(800);
+    const { faceBox, faceCore } = setup.emojis[0] ?? {};
+    expect(faceCore?.y).toBeGreaterThan(faceBox?.y ?? 0);
+    expect(faceCore?.width).toBeLessThan(faceBox?.width ?? 0);
     expect(setup.issues).toEqual([]);
   });
 

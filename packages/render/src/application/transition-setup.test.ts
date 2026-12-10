@@ -50,4 +50,23 @@ describe('setUpTransitions', () => {
     expect(shown?.ctx.view?.width).toBeLessThan(4);
     expect(shown?.ctx.marks).toBe(plain.marks);
   });
+
+  it('on the overlay, leaves the footage alone and gives a flash as a wash', () => {
+    const rig = setUpTransitions({ timeline, rate, mode: 'flash-white', overlay: true });
+    const wash = rig?.wash ?? (() => undefined);
+    const plain = ctx(30);
+    expect(rig?.apply(frame, plain)).toEqual({ frame, ctx: plain });
+    expect(wash(plain)).toMatchObject({ colour: [255, 255, 255] });
+    expect(wash(plain)?.amount).toBeGreaterThan(0.5);
+    expect(wash(ctx(10))).toBeUndefined();
+    expect(wash(ctx(30, { split: { srcY: 0, destY: 0, height: 1 } }))).toBeUndefined();
+  });
+
+  it('keeps footage-moving kinds off the overlay, and no wash on the reel', () => {
+    const zoom = setUpTransitions({ timeline, rate, mode: 'zoom-through', overlay: true });
+    expect(zoom?.apply(frame, ctx(29)).ctx.view).toBeUndefined();
+    expect(zoom?.wash?.(ctx(29))).toBeUndefined();
+    const reel = setUpTransitions({ timeline, rate, mode: 'flash-white' });
+    expect(reel?.wash).toBeUndefined();
+  });
 });

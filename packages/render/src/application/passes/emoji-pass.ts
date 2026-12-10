@@ -60,6 +60,7 @@ export class EmojiPass implements LayerPass {
       size,
       ...(captionBox === undefined ? {} : { captionBox }),
       ...(emoji.faceBox === undefined ? {} : { faceBox: emoji.faceBox }),
+      ...(emoji.faceCore === undefined ? {} : { faceCore: emoji.faceCore }),
       ...(emoji.exitByMs === undefined ? {} : { exitByMs: emoji.exitByMs }),
     });
     if (list.noRoom === true) this.withoutRoom.add(emoji.pop.word);

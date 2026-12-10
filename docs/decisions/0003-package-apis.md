@@ -399,7 +399,10 @@ never fakes one. Static files only: CanvasKit 0.42 draws a variable font's weigh
 passes onto `RenderDeps.createGraphicsSurface` (`createNapiGraphicsSurface`): footage clears to
 transparent, the speaker cut-out erases what lies behind the person (destination-out by the mask),
 every layer blends over, and `read()` returns unpremultiplied RGBA with alpha. Without the factory
-a graphics-only render fails `GRAPHICS_ONLY_UNAVAILABLE` before drawing.
+a graphics-only render fails `GRAPHICS_ONLY_UNAVAILABLE` before drawing. The reel's social look
+rides along: emoji pops draw as usual, and of the cut transitions only the flashes go on the
+overlay, as a wash under the graphics (`Surface.drawWash`); blur, push, zoom-through and glitch move
+the footage itself, so they and auto colour stay in the cut on track 1.
 
 ### Subtitle export
 
@@ -565,8 +568,9 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   and gives did-you-mean hints for LUT, SFX and style-profile ids.
 - `find_visual_moments`: analysisId → viz moments with the suggested templates.
 - `find_broll` / `get_broll` (quick calls, 38 s deadline): lines worth a picture (names and concrete
-  things, never the hook's first 2 s, 4 s apart; with a planId after its cuts, clear of its visuals,
-  with `captions.replace` spellings), pictures from the user's folder (`REELSMITH_BROLL_DIR`) then
+  things, never the hook's first 2 s, 4 s apart; with a planId after its cuts, clear of its visuals
+  and featured cues, with `captions.replace` spellings; the agent's own searches and `get_broll`'s
+  picks slide up to 8 words to clear featured cues by 600 ms and other visuals by 2 s), pictures from the user's folder (`REELSMITH_BROLL_DIR`) then
   CC0/public-domain Openverse ones through the `BrollLibrary` port; `get_broll` downloads into
   `<assets>/broll` with a provenance record and returns `photo` visuals and `add_visual` commands.
   `plan_edit` now errors on a visual image that is not an absolute path (`VISUAL_IMAGE_PATH`) or
@@ -580,7 +584,7 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
 - `export_project`: jobId of a finished render (+ `overlay`, `force`) → an `export` job (`ej-`)
   writing `take1.fcpxml`, `take1 premiere.xml`, `take1 overlay.mov` and `take1.srt` beside the first
   output, via the optional `ProjectExporter` port (encode's `projectFiles` + `openOverlayEncoder`,
-  render's `graphicsOnly`). `JobQueue` workers: `export` is optional (`canRun('export')`; a missing
+  render's `graphicsOnly`, with the render job's look so the overlay carries its emoji pops and flashes). `JobQueue` workers: `export` is optional (`canRun('export')`; a missing
   worker fails with `WORKER_MISSING`); `takenReelNames` reserves a reel's name while its project
   files exist.
 - `render` sound options (not plan fields; they join the job key, which stays the planId alone
@@ -622,6 +626,8 @@ words (one word each, `act*` = prefix), defaultList }`. The list (English and Hi
   punch-ins and zooms in turn (one per 4–6 s beat), adds punch/hit accents on featured, emphasised
   and number words up to the plan's limit of three, and a whoosh on the hook card, hard cuts and
   featured cards. Added items have `auto-` ids; a re-run replaces only those. No beat snapping yet.
+  Moves stay out of split and full-screen visuals, accents off a visual's entrance; a later revise
+  that changes the visuals trims or drops the `auto-` moves that now sit under one.
 - Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to
   `~/Videos/Reelsmith` off macOS.
 

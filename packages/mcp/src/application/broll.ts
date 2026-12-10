@@ -5,7 +5,9 @@ import {
   type EditPlan,
   type EngineError,
   type Result,
+  type TranscriptWord,
 } from '@reelsmith/schema';
+import { featuredSpans, fitBrollSpans, type BrollRoom } from '../domain/broll-fit.js';
 import { findBrollMoments, type BrollMoment } from '../domain/broll-moments.js';
 import { brollContext, photoVisual, shortTitle, type BrollPick } from '../domain/broll-plan.js';
 import type {
@@ -123,6 +125,21 @@ async function previews(
   );
 }
 
+/** The agent's searches (slid clear of the plan's cues and visuals), else the lines found by rule. */
+function momentsFor(
+  words: readonly TranscriptWord[],
+  plan: EditPlan | undefined,
+  req: FindBrollRequest,
+): Result<BrollMoment[], EngineError> {
+  if (req.searches !== undefined) {
+    const room = roomOf(words, plan);
+    return ownMoments(words, room === undefined ? req.searches : fitBrollSpans(room, req.searches));
+  }
+  const ctx = brollContext(words, plan);
+  const avoid = [...ctx.avoid, ...(plan === undefined ? [] : featuredSpans(plan))];
+  return ok(findBrollMoments(ctx.words, { max: req.max, avoid, replace: ctx.replace }));
+}
+
 /**
  * Lines worth a picture and matching CC0 / own pictures for each. Fails only when nothing
  * could be searched at all (unknown ids, bad word ranges, every search failing).
@@ -135,12 +152,7 @@ export async function findBroll(
   if (!stored.ok) return stored;
   const plan = await loadPlan(deps, req.planId);
   if (!plan.ok) return plan;
-  const words = stored.value.analysis.transcript.words;
-  const ctx = brollContext(words, plan.value);
-  const moments =
-    req.searches === undefined
-      ? ok(findBrollMoments(ctx.words, { max: req.max, avoid: ctx.avoid, replace: ctx.replace }))
-      : ownMoments(words, req.searches);
+  const moments = momentsFor(stored.value.analysis.transcript.words, plan.value, req);
   if (!moments.ok) return moments;
   const results = await searchAll(deps, moments.value, req);
   const failed = results.find((r) => r.problem !== undefined);
@@ -156,29 +168,69 @@ export async function findBroll(
   return ok({ moments: results, thumbnails: await previews(deps, results, req) });
 }
 
+/** Where a picture has room in the plan: clear of its featured cues and visuals (broll-fit). */
+function roomOf(
+  words: readonly TranscriptWord[],
+  plan: EditPlan | undefined,
+): BrollRoom | undefined {
+  if (plan === undefined) return undefined;
+  const ctx = brollContext(words, plan);
+  const taken = (plan.visuals ?? []).map((v) => v.anchor);
+  return { words: ctx.words, cues: featuredSpans(plan), taken };
+}
+
 export interface PickedBroll {
   readonly pick: BrollPick;
+  /** The words the agent asked for, when the picture was slid off a cue or another picture. */
+  readonly askedWords?: { readonly startWord: number; readonly endWord: number };
   readonly file?: BrollFile;
   readonly visual?: ReturnType<typeof photoVisual>;
   readonly problem?: EngineError;
 }
 
+/** The picks slid clear of the plan's featured cues and visuals; as asked without a plan. */
+async function fittedPicks(
+  deps: BrollDeps,
+  req: { readonly picks: readonly BrollPick[]; readonly planId?: string | undefined },
+): Promise<Result<BrollPick[], EngineError>> {
+  if (req.planId === undefined) return ok([...req.picks]);
+  const plan = await deps.work.loadPlan(req.planId);
+  if (!plan.ok) return plan;
+  const stored = await deps.work.loadAnalysis(plan.value.source.analysisId);
+  if (!stored.ok) return stored;
+  const room = roomOf(stored.value.analysis.transcript.words, plan.value);
+  return ok(room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks));
+}
+
 /** Each picked picture on disk with its `photo` visual, fetched side by side; a failed pick says why. */
 export async function getBroll(
   deps: BrollDeps,
-  req: { readonly picks: readonly BrollPick[]; readonly signal?: AbortSignal | undefined },
-): Promise<PickedBroll[]> {
-  return Promise.all(
-    req.picks.map(async (pick, i): Promise<PickedBroll> => {
-      const file = await deps.broll.fetch(pick.id, { signal: req.signal });
-      if (!file.ok) return { pick, problem: file.error };
-      const { width, height } = file.value.candidate;
-      const shape = {
-        path: file.value.path,
-        ...(width === undefined ? {} : { width }),
-        ...(height === undefined ? {} : { height }),
-      };
-      return { pick, file: file.value, visual: photoVisual(pick, shape, i) };
-    }),
+  req: {
+    readonly picks: readonly BrollPick[];
+    readonly planId?: string | undefined;
+    readonly signal?: AbortSignal | undefined;
+  },
+): Promise<Result<PickedBroll[], EngineError>> {
+  const fitted = await fittedPicks(deps, req);
+  if (!fitted.ok) return fitted;
+  return ok(
+    await Promise.all(
+      fitted.value.map(async (pick, i): Promise<PickedBroll> => {
+        const asked = req.picks[i];
+        const moved =
+          asked !== undefined && asked.startWord !== pick.startWord
+            ? { askedWords: { startWord: asked.startWord, endWord: asked.endWord } }
+            : {};
+        const file = await deps.broll.fetch(pick.id, { signal: req.signal });
+        if (!file.ok) return { pick, ...moved, problem: file.error };
+        const { width, height } = file.value.candidate;
+        const shape = {
+          path: file.value.path,
+          ...(width === undefined ? {} : { width }),
+          ...(height === undefined ? {} : { height }),
+        };
+        return { pick, ...moved, file: file.value, visual: photoVisual(pick, shape, i) };
+      }),
+    ),
   );
 }

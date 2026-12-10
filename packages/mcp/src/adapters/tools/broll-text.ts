@@ -23,7 +23,12 @@ export function momentLines(m: BrollMomentResult, i: number): string[] {
 }
 
 export function pickedLines(p: PickedBroll): string[] {
-  const at = `words ${String(p.pick.startWord)}–${String(p.pick.endWord)}`;
+  const asked = p.askedWords;
+  const slid =
+    asked === undefined
+      ? ''
+      : ` (moved from words ${String(asked.startWord)}–${String(asked.endWord)}, clear of a featured word or another picture)`;
+  const at = `words ${String(p.pick.startWord)}–${String(p.pick.endWord)}${slid}`;
   if (p.file === undefined || p.visual === undefined) {
     return [
       `  ${p.pick.id} (${at}): ${p.problem?.code ?? 'FAILED'} ${p.problem?.message ?? ''}`.trimEnd(),

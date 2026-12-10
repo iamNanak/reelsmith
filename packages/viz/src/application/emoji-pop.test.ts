@@ -1,4 +1,5 @@
 import { canvasSize } from '@reelsmith/schema';
+import { safeBox } from '../domain/safe-area.js';
 import { describe, expect, it } from 'vitest';
 import {
   EMOJI_IN_MS,
@@ -67,6 +68,56 @@ describe('emojiPopFrame', () => {
     expect(edge).toBeDefined();
     expect((edge?.x ?? 0) + (edge?.width ?? 0)).toBeLessThan(faceBox.x);
     expect((edge?.y ?? 0) + (edge?.height ?? 0)).toBeLessThan(captions.y);
+  });
+
+  it('goes beside the head when close framing leaves no spot above the captions', () => {
+    // A head box (from the face track) that blocks every spot above the captions.
+    const faceBox = { x: 220, y: 450, width: 570, height: 700 };
+    const captions = { x: 101, y: 1249, width: 878, height: 260 };
+    const spot = emojiSpot(request(2700, { faceBox, captionBox: captions }));
+    expect(spot).toBeDefined();
+    if (spot === undefined) return;
+    expect(spot.x).toBeGreaterThanOrEqual(faceBox.x + faceBox.width);
+    expect(spot.x + spot.width).toBeLessThanOrEqual(safeBox(size).x + safeBox(size).width);
+    expect(spot.y + spot.height).toBeLessThan(captions.y);
+    expect(spot.width).toBeGreaterThanOrEqual(108);
+    const [item] = emojiPopFrame(request(2700, { faceBox, captionBox: captions })).items;
+    expect(item).toMatchObject({ kind: 'image', width: spot.width });
+  });
+
+  it('goes over the shoulders below the face, centred on it, when the head fills the width', () => {
+    const faceBox = { x: 80, y: 400, width: 860, height: 650 };
+    const captions = { x: 101, y: 1249, width: 878, height: 260 };
+    const spot = emojiSpot(request(2700, { faceBox, captionBox: captions }));
+    expect(spot).toBeDefined();
+    if (spot === undefined) return;
+    expect(spot.y).toBeGreaterThanOrEqual(faceBox.y + faceBox.height);
+    expect(spot.y + spot.height).toBeLessThan(captions.y);
+    expect(spot.x + spot.width / 2).toBeCloseTo(faceBox.x + faceBox.width / 2, -1);
+  });
+
+  it('with a close-framed face track, sits beside the face itself, clear of eyes and mouth', () => {
+    // Boxes from the avatar proof's face track at word 8: the head box spans the whole width.
+    const faceBox = { x: 0, y: 402, width: 1025, height: 916 };
+    const faceCore = { x: 228, y: 624, width: 569, height: 555 };
+    const captions = { x: 101, y: 1249, width: 878, height: 260 };
+    const req = request(2700, { faceBox, faceCore, captionBox: captions });
+    expect(emojiSpot(request(2700, { faceBox, captionBox: captions }))).toBeUndefined();
+    const spot = emojiSpot(req);
+    expect(spot).toBeDefined();
+    if (spot === undefined) return;
+    expect(spot.x + spot.width).toBeLessThanOrEqual(faceCore.x);
+    expect(spot.y + spot.height).toBeLessThan(captions.y);
+    expect(spot.width).toBeGreaterThanOrEqual(140);
+  });
+
+  it('gives up when no room by the head is a tenth of the frame', () => {
+    const faceBox = { x: 120, y: 400, width: 840, height: 760 };
+    const captions = { x: 101, y: 1249, width: 878, height: 260 };
+    expect(emojiPopFrame(request(2700, { faceBox, captionBox: captions }))).toEqual({
+      items: [],
+      noRoom: true,
+    });
   });
 
   it('sits in the lower third without captions', () => {

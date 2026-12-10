@@ -265,6 +265,21 @@ function missingImagesOf(
   return [...new Set([...visual, ...(emojis?.missingImages ?? [])])].sort();
 }
 
+/** One frame: the transition first, then every pass, then an overlay render's flash wash. */
+function drawer(
+  input: PassInput,
+  context: ReturnType<typeof contextFor>,
+  passes: readonly LayerPass[],
+): FramePasses['draw'] {
+  return (frame, index) => {
+    const plain = context(frame, index);
+    const shown = input.transitions?.apply(frame, plain) ?? { frame, ctx: plain };
+    for (const pass of passes) pass.render(shown.frame, shown.ctx);
+    const wash = input.transitions?.wash?.(shown.ctx);
+    if (wash !== undefined) input.surface.drawWash?.(wash);
+  };
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = new SpeakerPass(passInput.surface, {
     maskReady: passInput.maskReady,
@@ -297,11 +312,7 @@ export function createPasses(passInput: PassInput): FramePasses {
     get emptySplitFrames() {
       return visuals?.front.emptySplitFrames ?? 0;
     },
-    draw(frame, index) {
-      const plain = context(frame, index);
-      const shown = input.transitions?.apply(frame, plain) ?? { frame, ctx: plain };
-      for (const pass of passes) pass.render(shown.frame, shown.ctx);
-    },
+    draw: drawer(input, context, passes),
     ...beforeDrawOf(input),
   };
 }

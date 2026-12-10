@@ -11,7 +11,7 @@ import { beatHints, type BeatHint } from './plan-hints.js';
 import { isContentWord, isNumberWord } from './word-kinds.js';
 
 /** A base move shorter than this reads as a glitch, not a camera move. */
-const MIN_BASE_MS = 1200;
+export const MIN_BASE_MS = 1200;
 /** Room after the last word before the last move ends. */
 const TAIL_MS = 300;
 /** About one stressed syllable: the length the plan checker suggests for an accent. */
@@ -20,6 +20,8 @@ const ACCENT_MS = 400;
 const MAX_ACCENTS = 3;
 /** A punch-in's jump already stresses its word; an accent there would only double it. */
 const BASE_START_CLEAR_MS = 500;
+/** A visual's own entrance (200 ms lead-in, then its pop) is the beat there; no accent on top. */
+const ENTRANCE_CLEAR_MS = 600;
 
 /** Transcript words that survive the cuts. */
 export function keptTranscript(ctx: MotionContext): TranscriptWord[] {
@@ -27,18 +29,21 @@ export function keptTranscript(ctx: MotionContext): TranscriptWord[] {
   return ctx.analysis.transcript.words.filter((word) => kept.has(word.i));
 }
 
-/** Source ranges a new move must stay out of: user base moves and split visuals. */
+/** Source ranges a new move must stay out of: user base moves and covering visuals. */
 function busyRanges(ctx: MotionContext): TimeRange[] {
   const bases = (ctx.plan.camera?.moves ?? [])
     .filter((move) => !isAccentKind(move.kind))
     .map((move) => move.range);
-  return [...bases, ...splitRanges(ctx)];
+  return [...bases, ...visualRanges(ctx)];
 }
 
-/** Source ranges of split visuals: the camera holds still there (CAMERA_IN_SPLIT). */
-function splitRanges(ctx: MotionContext): TimeRange[] {
+/**
+ * Source ranges of split and full-screen visuals: the camera holds still in a split
+ * (CAMERA_IN_SPLIT) and a full-screen picture hides the speaker, so a move there is lost.
+ */
+export function visualRanges(ctx: Pick<MotionContext, 'plan' | 'timeline'>): TimeRange[] {
   return (ctx.plan.visuals ?? [])
-    .filter((visual) => visual.layout === 'split')
+    .filter((visual) => visual.layout === 'split' || visual.layout === 'full-screen')
     .flatMap((visual) => {
       const words = ctx.timeline.words.filter(
         (w) => w.i >= visual.anchor.startWord && w.i <= visual.anchor.endWord,
@@ -51,11 +56,16 @@ function splitRanges(ctx: MotionContext): TimeRange[] {
     });
 }
 
-const overlaps = (a: TimeRange, b: TimeRange): boolean =>
+/** A visual's range widened back over its entrance: an accent there fights the entrance. */
+export function withEntrance(range: TimeRange): TimeRange {
+  return { startMs: range.startMs - ENTRANCE_CLEAR_MS, endMs: range.endMs };
+}
+
+export const overlaps = (a: TimeRange, b: TimeRange): boolean =>
   a.startMs < b.endMs && b.startMs < a.endMs;
 
 /** The longest piece of `span` that no busy range touches. */
-function longestFree(span: TimeRange, busy: readonly TimeRange[]): TimeRange | undefined {
+export function longestFree(span: TimeRange, busy: readonly TimeRange[]): TimeRange | undefined {
   let pieces: TimeRange[] = [span];
   for (const range of busy) {
     pieces = pieces.flatMap((piece) =>
@@ -158,7 +168,7 @@ export function accentMoves(ctx: MotionContext, bases: readonly CameraMove[]): C
   const own = (ctx.plan.camera?.moves ?? []).filter((move) => isAccentKind(move.kind));
   const budget = Math.min(ctx.profile.accents, MAX_ACCENTS - own.length);
   const taken = own.flatMap((move) => toOutputMs(ctx.timeline, move.range.startMs) ?? []);
-  const splits = splitRanges(ctx);
+  const visuals = visualRanges(ctx).map(withEntrance);
   const jumps = jumpStarts(ctx, bases);
   const picks: AccentPick[] = [];
   for (const pick of accentCandidates(ctx)) {
@@ -168,7 +178,7 @@ export function accentMoves(ctx: MotionContext, bases: readonly CameraMove[]): C
     const spaced = taken.every((ms) => Math.abs(ms - pick.outputMs) >= ctx.profile.accentGapMs);
     const fits = start >= PUNCH_LEAD_MS && range.endMs <= ctx.analysis.media.durationMs;
     const clear = jumps.every((ms) => Math.abs(ms - start) >= BASE_START_CLEAR_MS);
-    if (!spaced || !fits || !clear || splits.some((split) => overlaps(split, range))) continue;
+    if (!spaced || !fits || !clear || visuals.some((visual) => overlaps(visual, range))) continue;
     picks.push(pick);
     taken.push(pick.outputMs);
   }

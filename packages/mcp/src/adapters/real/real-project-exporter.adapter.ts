@@ -13,6 +13,7 @@ import {
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
+import type { RenderLook } from '../../domain/render-look.js';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type {
   OverlayRequest,
@@ -22,6 +23,13 @@ import type {
 
 interface AbortableSink {
   abort(): Promise<void>;
+}
+
+/** One emoji pop, in viz's and render's shape. */
+interface EmojiPop {
+  readonly word: number;
+  readonly atMs: number;
+  readonly emoji: string;
 }
 
 /**
@@ -53,9 +61,16 @@ export interface ProjectEngines<Source, Sink extends AbortableSink> {
     canvas?: Canvas;
     faceTrackPath?: string;
     graphicsOnly?: boolean;
+    transitions?: NonNullable<RenderLook['transitions']>;
+    emojis?: readonly EmojiPop[];
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<RenderReport, EngineError>>;
+  /** viz's pickEmojiPops on the kept words, with the agent's overrides (as the reel had). */
+  emojiPops(
+    words: Timeline['words'],
+    overrides: NonNullable<RenderLook['emojiOverrides']>,
+  ): EmojiPop[];
   maskPath(analysis: Analysis): string | undefined;
   faceTrackPath(analysis: Analysis): string | undefined;
   exists(path: string): Promise<boolean>;
@@ -95,6 +110,20 @@ function optional<T extends Record<string, unknown>>(
   };
 }
 
+/** The reel's emoji pops and transitions; render keeps only the flashes on a graphics-only pass. */
+function overlayLook(
+  engines: Pick<ProjectEngines<unknown, AbortableSink>, 'emojiPops'>,
+  look: RenderLook | undefined,
+  timeline: Timeline,
+) {
+  const emojis =
+    look?.emojis === 'auto' ? engines.emojiPops(timeline.words, look.emojiOverrides ?? []) : [];
+  return optional({
+    transitions: look?.transitions,
+    emojis: emojis.length === 0 ? undefined : emojis,
+  });
+}
+
 async function drawOverlay<Source, Sink extends AbortableSink>(
   engines: ProjectEngines<Source, Sink>,
   req: OverlayRequest,
@@ -126,6 +155,7 @@ async function drawOverlay<Source, Sink extends AbortableSink>(
     sink: sink.value,
     canvas: req.canvas,
     graphicsOnly: true,
+    ...overlayLook(engines, req.look, timeline),
     ...optional({ faceTrackPath, onProgress: req.onProgress, signal: req.signal }),
   });
   return drawn.ok ? { ok: true, value: { outputPath: drawn.value.outputPath } } : drawn;

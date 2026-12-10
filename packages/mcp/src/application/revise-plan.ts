@@ -8,6 +8,7 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { fitAutoMovesToVisuals } from '../domain/auto-motion-fit.js';
 import { autoMotionStep } from '../domain/auto-motion-step.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { swapStyleStep } from '../domain/hook-fallback.js';
@@ -68,7 +69,8 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
   if (!command.ok) return command;
   const applied = new EditHistory(plan, { analysis }).apply(command.value);
   if (!applied.ok) return applied;
-  const saved = await planEdit(deps, applied.value.plan);
+  const revised = withAutoMovesFitted(plan, applied.value.plan, analysis);
+  const saved = await planEdit(deps, revised);
   if (!saved.ok) return err(saved.issues);
   const analysisId = plan.source.analysisId;
   const log = recordRevision(await deps.work.loadRevisions(analysisId), {
@@ -81,10 +83,16 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
     planId: saved.planId,
     previousPlanId: req.planId,
     description: applied.value.description,
-    changes: planDiff(plan, applied.value.plan),
+    changes: planDiff(plan, revised),
     warnings: sortIssues([...warnings, ...saved.warnings]),
     history: historyLines(log),
   });
+}
+
+/** A revise that changes the visuals also moves auto_motion's camera moves out of them. */
+function withAutoMovesFitted(before: EditPlan, after: EditPlan, analysis: Analysis): EditPlan {
+  const same = JSON.stringify(before.visuals ?? []) === JSON.stringify(after.visuals ?? []);
+  return same ? after : fitAutoMovesToVisuals(after, analysis);
 }
 
 /**

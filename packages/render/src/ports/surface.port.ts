@@ -79,6 +79,11 @@ export interface Surface {
   /** Blends a picture source-over, resampled with high-quality smoothing. */
   drawImage(draw: ImageDraw): void;
   /**
+   * Graphics-only surfaces: a flat colour at `amount` opacity under everything drawn so far,
+   * where the footage would be (a cut's flash on the overlay track).
+   */
+  drawWash?(wash: { colour: readonly [number, number, number]; amount: number }): void;
+  /**
    * The finished frame (RGBA, alpha 255; width × height × 4 bytes) in a new buffer each call,
    * which the surface never touches again, so the caller may hand it on and keep it.
    */

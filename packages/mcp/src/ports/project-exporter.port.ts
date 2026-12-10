@@ -1,4 +1,5 @@
 import type { Analysis, Canvas, EditPlan, EngineError, FrameRate, Result } from '@reelsmith/schema';
+import type { RenderLook } from '../domain/render-look.js';
 import type { ProgressFn } from './clip-analyzer.port.js';
 
 /** The finished reel the project is built from (its first canvas, from the render report). */
@@ -29,6 +30,11 @@ export interface OverlayRequest {
   readonly canvas: Canvas;
   /** Final `.mov` path; `<outPath>.part` is written first and renamed when verified. */
   readonly outPath: string;
+  /**
+   * The reel's social look: emoji pops and flash transitions draw on the overlay; auto colour
+   * and the transitions that move the footage stay in the cut on track 1.
+   */
+  readonly look?: RenderLook;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }

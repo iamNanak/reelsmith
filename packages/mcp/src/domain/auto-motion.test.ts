@@ -191,6 +191,23 @@ describe('auto motion', () => {
       expect(m.range.endMs <= range.startMs || m.range.startMs >= range.endMs, m.id).toBe(true);
     }
   });
+
+  it('stays out of full-screen visuals, and keeps accents off a visual entrance', () => {
+    const photo = (startWord: number, endWord: number) => ({
+      id: `p-${String(startWord)}`,
+      template: 'photo',
+      anchor: { startWord, endWord },
+      layout: 'full-screen',
+      data: { image: '/tmp/a.jpg' },
+      theme: 'style-default',
+    });
+    const out = run(plan({ visuals: [photo(30, 36), photo(37, 40)] }), 'punchy');
+    const range = { startMs: 30 * 700, endMs: 40 * 700 + 600 };
+    for (const m of moves(out).filter((move) => isAutoId(move.id))) {
+      const end = isAccentKind(m.kind) ? m.range.endMs + 600 : m.range.endMs;
+      expect(end <= range.startMs || m.range.startMs >= range.endMs, m.id).toBe(true);
+    }
+  });
 });
 
 describe('auto motion sound effects', () => {

@@ -22,6 +22,17 @@ function imageDrawer(ctx: SKRSContext2D): (draw: ImageDraw) => void {
   };
 }
 
+/** A cut's flash under everything drawn so far: where the footage sits in the editor. */
+function washUnder(ctx: SKRSContext2D, size: Size): NonNullable<Surface['drawWash']> {
+  return ({ colour, amount }) => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = `rgba(${colour.join(',')},${String(amount)})`;
+    ctx.fillRect(0, 0, size.width, size.height);
+    ctx.restore();
+  };
+}
+
 /**
  * The graphics-only compositor for the project export's overlay: the same passes draw onto a
  * transparent canvas. Footage clears to transparent instead of drawing, and the speaker cut-out
@@ -60,6 +71,7 @@ export function createNapiGraphicsSurface(size: Size): Surface {
       ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);
     },
     drawImage: imageDrawer(ctx),
+    drawWash: washUnder(ctx, size),
     read() {
       const { data } = ctx.getImageData(0, 0, size.width, size.height);
       return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);

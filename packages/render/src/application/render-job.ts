@@ -95,7 +95,7 @@ export interface RenderRequest {
    * project export's overlay: no footage, and the person mask still hides what sits behind.
    */
   readonly graphicsOnly?: boolean;
-  /** Cut transitions: absent or `none` keeps every cut plain (transition-schedule.ts). */
+  /** Cut transitions: absent or `none` keeps every cut plain; graphics-only draws flashes only. */
   readonly transitions?: TransitionMode;
   /** Emoji pops (viz's pickEmojiPops), drawn above the captions; absent draws none. */
   readonly emojis?: readonly EmojiPopSpec[];
@@ -177,6 +177,7 @@ function sceneInput(
     timeline: prepared.timeline,
     rate: req.source.frameRate,
     mode: req.transitions ?? 'none',
+    overlay: req.graphicsOnly === true,
   });
   return {
     ...(transitions === undefined ? {} : { transitions }),

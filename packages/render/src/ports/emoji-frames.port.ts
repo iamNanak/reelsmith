@@ -22,6 +22,8 @@ export interface EmojiFrameRequest {
   readonly size: CanvasSize;
   readonly captionBox?: Rect;
   readonly faceBox?: Rect;
+  /** The face without hair room (eyes and mouth); a pop by the head never covers it. */
+  readonly faceCore?: Rect;
   readonly exitByMs?: number;
 }
 

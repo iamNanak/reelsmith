@@ -59,6 +59,8 @@ export interface SpeakerInput {
 
 /** The speaker's head and body boxes; either is absent when it falls outside the frame. */
 export interface SpeakerFigure {
+  /** The faces themselves, no hair room: where the eyes and mouth are. */
+  readonly face?: Rect;
   readonly head?: Rect;
   readonly body?: Rect;
 }
@@ -82,7 +84,12 @@ export function speakerFigure(input: SpeakerInput): SpeakerFigure {
     { x0: face.x0 - BODY.side * w, y0: top, x1: face.x1 + BODY.side * w, y1: input.frame.height },
     input.frame,
   );
-  return { ...(head === undefined ? {} : { head }), ...(body === undefined ? {} : { body }) };
+  const core = clamped(face, input.frame);
+  return {
+    ...(core === undefined ? {} : { face: core }),
+    ...(head === undefined ? {} : { head }),
+    ...(body === undefined ? {} : { body }),
+  };
 }
 
 export function speakerBoxes(input: SpeakerInput): Rect[] {

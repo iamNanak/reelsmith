@@ -59,4 +59,22 @@ describe('napi graphics surface', () => {
     surface.drawFrame(footage());
     expect(pixel(surface.read(), 6, 1)).toEqual([0, 0, 0, 0]);
   });
+
+  it('puts a flash wash under the graphics, where the footage would be', () => {
+    const surface = createNapiGraphicsSurface(SIZE);
+    surface.drawFrame(footage());
+    const half = {
+      ...red,
+      box: { ...red.box, width: SIZE.width / 2 },
+      data: red.data.slice(0, 64),
+    };
+    surface.drawLayer(half);
+    surface.drawWash?.({ colour: [255, 255, 255], amount: 0.5 });
+    const bytes = surface.read();
+    expect(pixel(bytes, 1, 1)).toEqual([255, 0, 0, 255]);
+    const [r, g, b, a] = pixel(bytes, 6, 1);
+    expect([r, g, b]).toEqual([255, 255, 255]);
+    expect(a).toBeGreaterThan(120);
+    expect(a).toBeLessThan(135);
+  });
 });

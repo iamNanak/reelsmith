@@ -232,6 +232,7 @@ function projectExporter(parts: {
     render: (req) => renderer.render(req),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
+    emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
     exists: (path) => fs.exists(path),
     remove: (path) => fs.remove(path),
   });

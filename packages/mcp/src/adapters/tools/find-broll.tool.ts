@@ -8,7 +8,7 @@ import { withDeadline } from '../broll/deadline.js';
 import { errorResult, textResult, type ToolExtra } from './tool-kit.js';
 
 const DESCRIPTION = `Find picture B-roll for a clip: lines that a matching photo would lift (names, places, concrete things; never the hook's first 2 s), and for each up to 5 pictures, the user's own first (their B-roll folder, REELSMITH_BROLL_DIR, default ~/Movies/Reelsmith/B-roll), then CC0 or public-domain photos from Openverse. Every picture's licence, creator and source page are listed; nothing else is ever offered. Small previews of the first two per line come back as images.
-Call it after analyze (with planId once you have a plan: it skips cut words and other visuals and uses captions.replace spellings). On a reel over 20 s, add 3–5 pictures that truly show what the words say: pick them here, then call get_broll. Pass searches to replace the found lines with your own words to search for. Takes up to about 40 s.`;
+Call it after analyze (with planId once you have a plan: it skips cut words, featured words and other visuals and uses captions.replace spellings). On a reel over 20 s, add 3–5 pictures that truly show what the words say: pick them here, then call get_broll. Pass searches to replace the found lines with your own words to search for. Takes up to about 40 s.`;
 
 const SearchSchema = z.strictObject({
   startWord: z.number().int().min(0).describe('First word index of the line (from analyze)'),
@@ -75,7 +75,7 @@ async function run(services: Services, args: Args, extra: ToolExtra): Promise<Ca
     ...moments.flatMap(momentLines),
     moments.length === 0
       ? 'next: no line names a thing to show; pass searches with your own words, or skip B-roll.'
-      : 'next: call get_broll with picks [{ id, startWord, endWord }] for the 3–5 pictures that really show what is said (skip weak matches), then add the visuals it returns.',
+      : 'next: call get_broll with picks [{ id, startWord, endWord }] and the planId for the 3–5 pictures that really show what is said (skip weak matches), then add the visuals it returns.',
   ];
   const images = found.value.thumbnails.flatMap(({ label, thumbnail }) => [
     { type: 'text' as const, text: label },

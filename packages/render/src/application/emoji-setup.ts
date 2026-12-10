@@ -12,6 +12,8 @@ export interface ScheduledEmoji {
   readonly pop: EmojiPopSpec;
   readonly exitByMs?: number;
   readonly faceBox?: Rect;
+  /** The face without hair room: eyes and mouth. */
+  readonly faceCore?: Rect;
   /** The caption page on screen when it pops; absent: the whole caption band. */
   readonly captionBox?: Rect;
 }
@@ -63,13 +65,18 @@ export async function setUpEmojis(input: EmojiSetupInput): Promise<EmojiSetup> {
     const exit = next === undefined ? {} : { exitByMs: next.atMs };
     if ('problem' in read || word === undefined) return { pop, ...exit };
     const range = { startMs: word.source.startMs, endMs: word.source.startMs + LOOK_AHEAD_MS };
-    const { head } = speakerFigure({
+    const { head, face } = speakerFigure({
       samples: read.samples,
       range,
       toFrame: input.toFrame,
       frame: input.frame,
     });
-    return { pop, ...exit, ...(head === undefined ? {} : { faceBox: head }) };
+    return {
+      pop,
+      ...exit,
+      ...(head === undefined ? {} : { faceBox: head }),
+      ...(face === undefined ? {} : { faceCore: face }),
+    };
   });
   return { emojis, issues: 'problem' in read ? [noFace(read.problem)] : [] };
 }

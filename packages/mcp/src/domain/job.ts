@@ -50,6 +50,8 @@ export interface ProjectJobInput {
   readonly durationMs: number;
   /** Also render the graphics overlay (ProRes 4444 with alpha). */
   readonly overlay: boolean;
+  /** The render's social look: its emoji pops and flashes go on the overlay too. */
+  readonly look?: RenderLook;
 }
 
 /** Files a project export wrote beside the reel. */

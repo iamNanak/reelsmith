@@ -36,21 +36,31 @@ export function registerGetBrollTool(server: McpServer, services: Services): voi
       description: DESCRIPTION,
       inputSchema: {
         picks: z.array(PickSchema).min(1).max(6).describe('The pictures to use, one per line'),
+        planId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'planId from plan_edit or revise: pictures slide a few words off its featured words and visuals',
+          ),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    ({ picks }, extra) => run(services, picks, extra),
+    ({ picks, planId }, extra) => run(services, { picks, planId }, extra),
   );
 }
 
 async function run(
   services: Services,
-  picks: BrollPick[],
+  req: { picks: BrollPick[]; planId?: string | undefined },
   extra: ToolExtra,
 ): Promise<CallToolResult> {
-  const got = await withDeadline(extra.signal, DEADLINE_MS, (signal) =>
-    getBroll(services, { picks, signal }),
+  const { picks } = req;
+  const fetched = await withDeadline(extra.signal, DEADLINE_MS, (signal) =>
+    getBroll(services, { ...req, signal }),
   );
+  if (!fetched.ok) return errorResult(fetched.error);
+  const got = fetched.value;
   const visuals = got.flatMap((g) => (g.visual === undefined ? [] : [g.visual]));
   if (visuals.length === 0) {
     const first = got[0]?.problem ?? engineError('BROLL_UNKNOWN', 'No picture could be fetched.');

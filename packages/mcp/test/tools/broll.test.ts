@@ -101,6 +101,21 @@ describe('get_broll', () => {
     ]);
   });
 
+  it('slides a pick off a featured word of the plan, and says so', async () => {
+    h = await startHarness();
+    const { planId } = await analyzedAndPlanned(h);
+    // The example plan features word 12 ("orders") and cuts the pause after it.
+    const result = await h.call('get_broll', {
+      planId,
+      picks: [{ id: 'openverse:fake-store-1', startWord: 12, endWord: 14 }],
+    });
+    expect(result.isError, result.text).toBe(false);
+    expect(result.text).toContain('(words 15–17 (moved from words 12–14');
+    expect(result.structured['commands']).toMatchObject([
+      { op: 'add_visual', visual: { id: 'broll-15', anchor: { startWord: 15, endWord: 17 } } },
+    ]);
+  });
+
   it('lists a pick that failed and fails only when none worked', async () => {
     h = await startHarness();
     const some = await h.call('get_broll', {

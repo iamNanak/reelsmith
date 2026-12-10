@@ -4,15 +4,18 @@ import {
   type Analysis,
   type EditPlan,
   type PlanIssue,
+  type Timeline,
   type Visual,
 } from '@reelsmith/schema';
 
 /**
- * Visual variety and reading time (decision 0015): the same kind of visual twice in a row reads
- * as a repeat, the same visual twice reads as a mistake, and a visual needs about 0.6 s on
+ * Visual variety and reading time (decision 0015): the same kind of visual twice in a row (with
+ * under REPEAT_GAP_MS of the speaker and no featured cue between) reads as a repeat, the same visual twice reads as a mistake, and a visual needs about 0.6 s on
  * screen to be read. Split visuals have their own minimum (SPLIT_TOO_SHORT).
  */
 const READ_MS = 600;
+/** Under this much of the speaker between two visuals of one template, the second is a repeat. */
+export const REPEAT_GAP_MS = 2000;
 
 interface Placed {
   readonly visual: Visual;
@@ -25,7 +28,9 @@ export function visualPacingIssues(plan: EditPlan, analysis: Analysis): PlanIssu
   const ordered = visuals
     .map((visual, index) => ({ visual, index }))
     .sort((a, b) => a.visual.anchor.startWord - b.visual.anchor.startWord);
-  return [...repeatIssues(ordered), ...shortIssues(plan, analysis)];
+  const timeline = buildTimeline(plan, analysis);
+  const apart = (a: Visual, b: Visual) => spokenBetween({ plan, timeline }, a, b);
+  return [...repeatIssues(ordered, apart), ...shortIssues(plan, analysis)];
 }
 
 /** Data with keys sorted, so key order never hides a duplicate. */
@@ -37,7 +42,31 @@ function fingerprint(visual: Visual): string {
   return `${visual.template} ${JSON.stringify(visual.data, sortKeys)}`;
 }
 
-function repeatIssues(ordered: readonly Placed[]): PlanIssue[] {
+/** True when the speaker shows long enough, or a featured cue lands, between `a` and `b`. */
+function spokenBetween(
+  at: { readonly plan: EditPlan; readonly timeline: Timeline },
+  a: Visual,
+  b: Visual,
+): boolean {
+  const { plan, timeline } = at;
+  const first = resolveAnchor(timeline, a.anchor);
+  const second = resolveAnchor(timeline, b.anchor);
+  if (first === undefined || second === undefined) return false;
+  if (second.startMs - first.endMs >= REPEAT_GAP_MS) return true;
+  const cues = plan.style.slots['featured'];
+  return (
+    Array.isArray(cues) &&
+    cues.some((cue: { anchor?: { startWord?: unknown } }) => {
+      const at = Number(cue.anchor?.startWord);
+      return at > a.anchor.endWord && at < b.anchor.startWord;
+    })
+  );
+}
+
+function repeatIssues(
+  ordered: readonly Placed[],
+  apart: (a: Visual, b: Visual) => boolean,
+): PlanIssue[] {
   const seen = new Map<string, string>();
   return ordered.flatMap((item, k) => {
     const at = `visuals[${String(item.index)}]`;
@@ -54,7 +83,7 @@ function repeatIssues(ordered: readonly Placed[]): PlanIssue[] {
       ];
     }
     const before = ordered[k - 1]?.visual;
-    if (before?.template !== item.visual.template) return [];
+    if (before?.template !== item.visual.template || apart(before, item.visual)) return [];
     return [
       warn(
         { code: 'VISUAL_REPEAT', path: at },

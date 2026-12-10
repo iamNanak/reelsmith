@@ -98,6 +98,17 @@ describe('export_project', () => {
     expect((await call({ jobId })).structured['jobId']).toBe(out.structured['jobId']);
   });
 
+  it("hands the render's social look to the overlay", async () => {
+    const exporter = createFakeProjectExporter();
+    h = await startHarness({ overrides: withExporter(exporter) });
+    const { planId } = await analyzedAndPlanned(h);
+    const started = await h.call('render', { planId, emojis: 'auto', transitions: 'auto' });
+    const done = await untilDone(h, started.structured['jobId']);
+    const out = await (await exportCaller(h))({ jobId: String(done.structured['jobId']) });
+    expect(out.isError, out.text).toBe(false);
+    expect(exporter.overlays[0]?.look).toMatchObject({ emojis: 'auto', transitions: 'auto' });
+  });
+
   it('overlay: false writes only the timelines and SRT, and names no overlay', async () => {
     const exporter = createFakeProjectExporter();
     h = await startHarness({ overrides: withExporter(exporter) });

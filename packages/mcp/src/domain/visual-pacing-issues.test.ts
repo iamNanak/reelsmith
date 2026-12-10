@@ -33,12 +33,12 @@ const visual = (
   ...over,
 });
 
-function plan(visuals: readonly unknown[]): EditPlan {
+function plan(visuals: readonly unknown[], slots: Record<string, unknown> = {}): EditPlan {
   const parsed = parseEditPlan({
     version: 1,
     source: { kind: 'clip', path: '/clips/take.mov', analysisId: 'an-1' },
     canvases: ['9:16'],
-    style: { id: 'mural', slots: {} },
+    style: { id: 'mural', slots },
     visuals,
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
@@ -59,10 +59,17 @@ describe('visualPacingIssues', () => {
   });
 
   it('VISUAL_REPEAT when two visuals in a row use the same template', () => {
-    const [found] = run([visual('b', [10, 13], { data: { to: 7 } }), visual('a', [2, 5])]);
+    const [found] = run([visual('b', [8, 11], { data: { to: 7 } }), visual('a', [2, 5])]);
     expect(found?.code).toBe('VISUAL_REPEAT');
     expect(found?.path).toBe('visuals[0]');
     expect(found?.message).toContain('"a" and "b"');
+  });
+
+  it('no VISUAL_REPEAT when the speaker shows 2 s or a featured cue lands between them', () => {
+    expect(run([visual('a', [2, 5]), visual('b', [10, 13], { data: { to: 7 } })])).toEqual([]);
+    const close = [visual('a', [2, 5]), visual('b', [8, 11], { data: { to: 7 } })];
+    const cue = { featured: [{ id: 'f-1', anchor: { startWord: 7, endWord: 7 } }] };
+    expect(visualPacingIssues(plan(close, cue), ANALYSIS)).toEqual([]);
   });
 
   it('VISUAL_DUPLICATE when the same visual is shown twice, even apart', () => {
