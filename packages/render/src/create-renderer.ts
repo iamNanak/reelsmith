@@ -8,6 +8,7 @@ import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 import { napiCompositing } from './adapters/napi-blend-probe.js';
 import { createNapiImageDecoder } from './adapters/napi-image-decoder.adapter.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
+import { createBrollSounds, type BrollSounds } from './application/broll-sounds-for.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
 import { createStyleCaptionBand, type StyleCaptionBand } from './application/style-caption-band.js';
 import { createStyleRegistry, type StyleSummary } from './application/style-registry.js';
@@ -44,6 +45,15 @@ export interface Renderer {
   readonly captionBox: StyleCaptionBand;
   /** B-roll checks that need the style or the probed files; plan_edit and render share them. */
   readonly validateBroll: ValidateBroll;
+  /**
+   * The B-roll entry sounds as plan SFX (source time), for the encoder, which fixes its SFX
+   * before render draws. `soundIds` are the installed sound ids; [] for a plan without B-roll.
+   */
+  brollSounds(
+    plan: EditPlan,
+    analysis: Analysis,
+    soundIds: readonly string[],
+  ): ReturnType<BrollSounds>;
 }
 
 /**
@@ -79,5 +89,8 @@ export function createRenderer(deps: RendererDeps): Renderer {
   });
   const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });
   const listStyles = () => styles.catalog();
-  return { render, listStyles, validateStyleSlots, captionBox, validateBroll };
+  const sounds = createBrollSounds({ styles });
+  const brollSounds = (plan: EditPlan, analysis: Analysis, soundIds: readonly string[]) =>
+    sounds(plan, analysis, soundIds);
+  return { render, listStyles, validateStyleSlots, captionBox, validateBroll, brollSounds };
 }

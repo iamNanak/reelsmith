@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ok, type BrollItem, type Canvas, type EditPlan } from '@reelsmith/schema';
+import {
+  buildTimeline,
+  ok,
+  type BrollItem,
+  type Canvas,
+  type EditPlan,
+  type Sfx,
+} from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { billboardExample } from '../../test/fixtures/billboard-example.js';
 import type { BrollMediaMap } from '../domain/broll-media.js';
@@ -19,11 +26,19 @@ function muralBroll() {
   return parsed.value;
 }
 
+const FIXTURE = new URL('../../test/fixtures/static-style/billboard-fixture/', import.meta.url);
+const fixtureJson = (name: string): unknown =>
+  JSON.parse(readFileSync(new URL(name, FIXTURE), 'utf8'));
+
 /** 'mural' with Mural's broll.json, and 'plain' without one; both on the 9:16 design. */
 const styles: StyleSource = {
   listStyleIds: () => Promise.resolve(['mural', 'plain']),
   readStyle: (id) => {
-    const files: StyleFiles = { id, template: { w: 1080, h: 1920 }, slotSchema: {} };
+    const files: StyleFiles = {
+      id,
+      template: fixtureJson('template.json'),
+      slotSchema: fixtureJson('slots.schema.json'),
+    };
     return Promise.resolve(ok(id === 'mural' ? { ...files, broll: muralBroll() } : files));
   },
 };
@@ -43,7 +58,7 @@ function item(id: string, extra: Partial<BrollItem> = {}): BrollItem {
 function plan(broll: BrollItem[], options: { style?: string; canvases?: Canvas[] } = {}): EditPlan {
   return {
     ...fixturePlan,
-    style: { id: options.style ?? 'mural', slots: {} },
+    style: { id: options.style ?? 'mural', slots: fixturePlan.style.slots },
     canvases: options.canvases ?? ['9:16'],
     broll,
   };
@@ -111,5 +126,21 @@ describe('validateBroll', () => {
     expect(codes(issues)).toEqual([['BROLL_VIDEO_NOT_YET', 'broll[0].path']]);
     expect(issues[0]?.severity).toBe('error');
     expect(issues[0]?.hint).toBe('Use a picture for now; video B-roll is coming.');
+  });
+
+  it('BROLL_SOUND_STACKED when a plan sfx is 250 ms from the whoosh; none at 400 ms', async () => {
+    const slide = [item('a', { transition: 'slide' })];
+    const word = buildTimeline(plan(slide), fixtureAnalysis).words.find((w) => w.i === 2);
+    const start = word?.source.startMs ?? 0;
+    const sfxAt = (atMs: number): Sfx => ({ id: 'hit', trackId: 'pop', atMs, gainDb: -6 });
+    const withSfx = (atMs: number): EditPlan => {
+      const p = plan(slide);
+      return { ...p, audio: { ...p.audio, sfx: [sfxAt(atMs)] } };
+    };
+    // the whoosh sits 120 ms before the entry
+    const near = await validate(withSfx(start - 120 + 250), fixtureAnalysis, {});
+    expect(codes(near)).toEqual([['BROLL_SOUND_STACKED', 'broll[0].sound']]);
+    expect(near[0]?.severity).toBe('warning');
+    expect(await validate(withSfx(start - 120 + 400), fixtureAnalysis, {})).toEqual([]);
   });
 });

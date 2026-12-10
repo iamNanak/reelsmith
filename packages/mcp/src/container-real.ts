@@ -160,12 +160,17 @@ function reelRenderer(parts: {
   workDir: string;
 }): ReelRenderer {
   const { encode, renderer, music, fs, workDir } = parts;
+  const sounds = createFolderAssetCatalog(BUNDLED_ASSETS_DIR);
   return createRealReelRenderer({
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
     musicPath: (trackId) => music.trackPath(trackId),
     render: (req) => renderer.render(req),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
+    brollSounds: async (plan, analysis) => {
+      const ids = (await sounds.listSounds()).map((sound) => sound.id);
+      return renderer.brollSounds(plan, analysis, ids);
+    },
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     exists: (path) => fs.exists(path),

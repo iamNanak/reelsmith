@@ -7,12 +7,15 @@ import {
   type Canvas,
   type EditPlan,
   type PlanIssue,
+  type Sfx,
 } from '@reelsmith/schema';
 import { enlargement } from '../domain/broll-layout.js';
+import { SOUND_STACK_MS } from '../domain/broll-sounds.js';
 import type { BrollMedia, BrollMediaMap } from '../domain/broll-media.js';
 import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
 import { designSizeOf, frameLayout } from '../domain/frame-layout.js';
 import type { StyleSource } from '../ports/style-source.port.js';
+import { createBrollSounds } from './broll-sounds-for.js';
 import {
   cardPlacement,
   overlayPlacement,
@@ -146,8 +149,29 @@ function mediaIssues(check: MediaCheck): PlanIssue[] {
   return [...ignored, ...lowRes(check)];
 }
 
+/** A B-roll entry sound within 300 ms of a plan SFX is heard as one muddy hit. */
+function stackedSounds(plan: EditPlan, sounds: readonly Sfx[]): PlanIssue[] {
+  const planned = plan.audio.sfx ?? [];
+  const items = plan.broll ?? [];
+  return sounds.flatMap((sound) => {
+    const near = planned.find((sfx) => Math.abs(sfx.atMs - sound.atMs) <= SOUND_STACK_MS);
+    const at = items.findIndex((item) => `broll-${item.id}`.slice(0, 40) === sound.id);
+    if (near === undefined || at < 0) return [];
+    return [
+      {
+        severity: 'warning',
+        code: 'BROLL_SOUND_STACKED',
+        path: `broll[${String(at)}].sound`,
+        message: `B-roll "${items[at]?.id ?? ''}" plays its sound within ${String(SOUND_STACK_MS)} ms of your sound effect "${near.id}", so they stack.`,
+        hint: 'Move the sound effect, or set this B-roll sound to "none".',
+      },
+    ];
+  });
+}
+
 export function createValidateBroll(deps: { styles: StyleSource }): ValidateBroll {
-  return async (plan, _analysis, media) => {
+  const brollSounds = createBrollSounds(deps);
+  return async (plan, analysis, media) => {
     const items = plan.broll ?? [];
     if (items.length === 0) return [];
     const files = await deps.styles.readStyle(plan.style.id);
@@ -166,6 +190,8 @@ export function createValidateBroll(deps: { styles: StyleSource }): ValidateBrol
       return [...unknownTransition(item, at, style), ...fileIssues];
     });
     const defaults = files.value.broll === undefined ? [styleDefaults(plan.style.id)] : [];
-    return [...defaults, ...perItem, ...splitFallbacks(plan)];
+    const sounds = await brollSounds(plan, analysis);
+    const stacked = sounds.ok ? stackedSounds(plan, sounds.value) : [];
+    return [...defaults, ...perItem, ...splitFallbacks(plan), ...stacked];
   };
 }

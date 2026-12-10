@@ -16,6 +16,7 @@ import {
 } from '@reelsmith/schema';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
+import { brollEncoderSfx, type BrollSoundEngine } from './real-reel-broll.js';
 
 /** What encode's source frames and audio mix warn about; copied into the report's issues. */
 interface SourceWarning {
@@ -43,7 +44,7 @@ interface AbortableSink {
  * The engine calls this adapter joins, typed by shape so the container passes encode's and
  * render's own functions (tsc fails there if their frame ports drift apart).
  */
-export interface ReelEngines<Source, Sink extends AbortableSink> {
+export interface ReelEngines<Source, Sink extends AbortableSink> extends BrollSoundEngine {
   openSourceFrames(req: {
     analysis: Analysis;
     timeline: Timeline;
@@ -136,14 +137,12 @@ async function renderReel<Source, Sink extends AbortableSink>(
   if (!source.ok) {
     return source;
   }
-  const sink = await engines.openReelEncoder({
-    analysis: req.analysis,
+  const sink = await openEncoder(engines, {
+    req,
     timeline,
-    outPath: req.outPath,
-    ...shape,
-    ...withOptional({ sfx: req.plan.audio.sfx, music: music.value }),
+    shape,
+    music: music.value,
     onWarning,
-    ...encoderOptions(req),
   });
   if (!sink.ok) {
     return sink;
@@ -151,6 +150,33 @@ async function renderReel<Source, Sink extends AbortableSink>(
   const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value };
   const drawn = await drawInto(engines, run);
   return drawn.ok ? ok(withWarnings(drawn.value, warnings)) : drawn;
+}
+
+/** The encoder with the plan's SFX plus the B-roll entry sounds (decision 0014). */
+async function openEncoder<Source, Sink extends AbortableSink>(
+  engines: ReelEngines<Source, Sink>,
+  open: {
+    req: RenderRequest;
+    timeline: Timeline;
+    shape: { canvas?: Canvas };
+    music: ResolvedMusic | undefined;
+    onWarning: (warning: SourceWarning) => void;
+  },
+): Promise<Result<Sink, EngineError>> {
+  const { req, timeline, shape, music, onWarning } = open;
+  const sfx = await brollEncoderSfx(engines, req);
+  if (!sfx.ok) {
+    return sfx;
+  }
+  return engines.openReelEncoder({
+    analysis: req.analysis,
+    timeline,
+    outPath: req.outPath,
+    ...shape,
+    ...withOptional({ sfx: sfx.value, music }),
+    onWarning,
+    ...encoderOptions(req),
+  });
 }
 
 /** The plan's track as a file; a track that is not installed stops the render before ffmpeg. */
