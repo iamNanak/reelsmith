@@ -30,11 +30,8 @@ const idle: JobWorker = {
   cleanup: () => Promise.resolve(),
 };
 
-/**
- * A second server on the harness's home whose queue also runs export jobs, as the composition
- * root does once container.ts wires `export: createExportProjectWorker(a)`.
- */
-async function exportCaller(harness: Harness) {
+/** A second server on the harness's home; its queue runs export jobs unless `withExport` is false. */
+async function exportCaller(harness: Harness, withExport = true) {
   const s = harness.container.services as Services & Adapters;
   const pick = { clock: s.clock, logger: s.logger, processInfo: s.processInfo };
   const book = new JobBook({ store: s.jobStore, ...pick, pollMs: 10 });
@@ -50,7 +47,7 @@ async function exportCaller(harness: Harness) {
   };
   const queue = new JobQueue({
     ...{ book, lock: s.lock, hasher: s.hasher, lockRetryMs: 10, ...pick },
-    workers: { ...workers, export: worker },
+    workers: withExport ? { ...workers, export: worker } : workers,
   });
   const server = createServer({ ...harness.container, services: { ...s, queue } });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -137,7 +134,7 @@ describe('export_project', () => {
   it('says EXPORT_UNAVAILABLE where the server has no export worker', async () => {
     h = await startHarness({ overrides: withExporter() });
     const jobId = await renderDone();
-    const out = await h.call('export_project', { jobId });
+    const out = await (await exportCaller(h, false))({ jobId });
     expect(out.isError).toBe(true);
     expect(out.text).toContain('EXPORT_UNAVAILABLE');
   });
