@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ChunkWindow } from './chunks.js';
 
 /** Bump when a chunk's saved words change for the same audio and model. */
-const CHUNK_VERSION = 1;
+const CHUNK_VERSION = 3;
 
 const RangeSchema = z.object({ startMs: z.number(), endMs: z.number() });
 

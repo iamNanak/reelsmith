@@ -6,6 +6,7 @@ describe('audioArgs', () => {
   it('extracts the whole track without a range', () => {
     const args = audioArgs({ input: '/in.mp4', output: '/a.wav' });
     expect(args).not.toContain('-ss');
+    expect(args).not.toContain('-af');
     expect(args.slice(-7)).toEqual(['-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '/a.wav']);
   });
 
@@ -18,6 +19,7 @@ describe('audioArgs', () => {
     const at = args.indexOf('-ss');
     expect(args.slice(at, at + 4)).toEqual(['-ss', '598.000', '-t', '600.000']);
     expect(at).toBeLessThan(args.indexOf('-i'));
+    expect(args.join(' ')).toContain('-af aresample=async=1:first_pts=0');
   });
 });
 

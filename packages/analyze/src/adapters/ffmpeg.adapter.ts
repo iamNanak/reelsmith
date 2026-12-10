@@ -68,15 +68,21 @@ export function createFfmpegAudioExtractor({
   };
 }
 
-/** 16 kHz mono s16 WAV; with a range, input seeking (sample-exact for audio) and a length. */
+/**
+ * 16 kHz mono s16 WAV. With a range (a chunk of a long source): input seeking, and gaps in the
+ * audio timestamps filled with silence, so WAV time stays source time (a concatenated or
+ * dropped-frame recording otherwise loses seconds: measured 5 s within one 10-minute chunk).
+ */
 export function audioArgs(req: { input: string; output: string; range?: TimeRange }): string[] {
+  const { range } = req;
   const seek =
-    req.range === undefined
+    range === undefined
       ? []
-      : ['-ss', secondsOf(req.range.startMs), '-t', secondsOf(req.range.endMs - req.range.startMs)];
+      : ['-ss', secondsOf(range.startMs), '-t', secondsOf(range.endMs - range.startMs)];
+  const fill = range === undefined ? [] : ['-af', 'aresample=async=1:first_pts=0'];
   return [
     ...['-nostdin', '-v', 'error', '-y', ...seek, '-i', req.input, '-map', '0:a:0', '-vn'],
-    ...['-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', req.output],
+    ...[...fill, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', req.output],
   ];
 }
 
