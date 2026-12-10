@@ -127,6 +127,18 @@ describe('source_broll', () => {
     expect(result.images.length).toBeGreaterThan(0);
   });
 
+  it('searches a stricter query when the agent gives one, and says what each picture names', async () => {
+    h = await startHarness();
+    const { planBrollId } = await planned(h);
+    const result = await h.call('source_broll', {
+      planBrollId,
+      approve: [{ id: 'b1', alt: 1, query: 'store shelves' }],
+    });
+    expect(result.text).toContain('b1 stock photo: pick (searched "store shelves")');
+    expect(result.text).toContain('[names 2 of the words]');
+    expect(result.images).toHaveLength(3);
+  });
+
   it('turns a public link into a receipt card with provenance, and never invents one', async () => {
     h = await startHarness();
     const id = await withReceiptBeat(h, (await planned(h)).planBrollId);

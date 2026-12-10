@@ -14,6 +14,8 @@ export interface BrollCandidate {
   readonly sourcePage?: string;
   readonly width?: number;
   readonly height?: number;
+  /** The source's own tags, lower case or as given (Openverse). */
+  readonly tags?: readonly string[];
   /** On disk already: the user's own files, and pictures fetched before. */
   readonly path?: string;
 }

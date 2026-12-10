@@ -13,13 +13,16 @@ import {
   xReader,
   youtubeReader,
 } from './platform-readers.js';
-import { createReceiptHttp, type GetText } from './receipt-http.js';
+import { createReceiptFetch, type GetBytes, type GetText } from './receipt-http.js';
+import { withPictures } from './receipt-pictures.js';
 
 export interface ReceiptDeskOptions {
   readonly readers: readonly PlatformReader[];
   /** Provenance records go here as `<platform>-<hash>.json`. */
   readonly recordDir: string;
   readonly now?: () => Date;
+  /** Downloads the lead picture and site icon a page names; without it none are saved. */
+  readonly bytes?: GetBytes;
 }
 
 function badUrl(why: string): Result<never, EngineError> {
@@ -32,11 +35,15 @@ function badUrl(why: string): Result<never, EngineError> {
   );
 }
 
-async function saveRecord(dir: string, receipt: Receipt): Promise<Receipt> {
+function recordStem(receipt: Receipt): string {
   const key = createHash('sha256')
     .update(receipt.url + JSON.stringify(receipt.messages ?? ''))
     .digest('hex');
-  const path = join(dir, `${receipt.platform}-${key.slice(0, 12)}.json`);
+  return `${receipt.platform}-${key.slice(0, 12)}`;
+}
+
+async function saveRecord(dir: string, receipt: Receipt): Promise<Receipt> {
+  const path = join(dir, `${recordStem(receipt)}.json`);
   const record = {
     ...receipt,
     recordPath: path,
@@ -84,9 +91,17 @@ export function createReceiptDesk(options: ReceiptDeskOptions): ReceiptSource {
       if (reader === undefined) return badUrl('no reader for this site');
       const read = await reader.read(url, { signal });
       if (!read.ok) return read;
-      return ok(
-        await saveRecord(options.recordDir, { ...read.value, fetchedAt: now().toISOString() }),
-      );
+      const receipt: Receipt = { ...read.value, fetchedAt: now().toISOString() };
+      const pictured =
+        options.bytes === undefined
+          ? receipt
+          : await withPictures(receipt, {
+              bytes: options.bytes,
+              dir: options.recordDir,
+              stem: recordStem(receipt),
+              signal,
+            });
+      return ok(await saveRecord(options.recordDir, pictured));
     },
     async pasted(chat) {
       if (chat.messages.length === 0)
@@ -114,9 +129,10 @@ export function createRealReceiptDesk(req: {
   readonly recordDir: string;
   readonly metaToken?: string | undefined;
 }): ReceiptSource {
-  const get = createReceiptHttp({ http: req.http });
+  const { text, bytes } = createReceiptFetch({ http: req.http });
   return createReceiptDesk({
-    readers: receiptReaders(get, req.metaToken),
+    readers: receiptReaders(text, req.metaToken),
     recordDir: req.recordDir,
+    bytes,
   });
 }

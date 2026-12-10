@@ -60,20 +60,28 @@ export function planLines(plan: StoredBrollPlan): string[] {
       ? ['rhythm: opens and closes on the speaker, covers 2.5–7 s, nothing back to back']
       : ['rhythm:', ...issueLines(plan.issues)]),
     ...(alts.length === 0 ? [] : ['alternatives (approve with { id, alt }):', ...alts]),
+    'picture beats search the spoken words: in source_broll give each a stricter query (the setting and the thing, e.g. "cinema audience seats" for "the audience") and look at every preview before picking.',
     'generate (AI image or video B-roll): available later; off, never chosen.',
   ];
+}
+
+function matchNote(beat: SourcedBeat, k: number): string {
+  const n = beat.matches?.[k];
+  if (n === undefined) return '';
+  return n === 0 ? ' [names none of the words]' : ` [names ${String(n)} of the words]`;
 }
 
 function candidateLines(beat: SourcedBeat): string[] {
   return (beat.candidates ?? []).map(
     (c, k) =>
-      `     ${'abcde'[k] ?? String(k)}. ${c.id} "${shortTitle(c.title)}"${c.creator === undefined ? '' : ` by ${c.creator}`}, ${c.licence}${c.source === 'folder' ? ' (your B-roll folder: user-folder route)' : ''}`,
+      `     ${'abcde'[k] ?? String(k)}. ${c.id} "${shortTitle(c.title)}"${c.creator === undefined ? '' : ` by ${c.creator}`}, ${c.licence}${c.source === 'folder' ? ' (your B-roll folder: user-folder route)' : ''}${matchNote(beat, k)}`,
   );
 }
 
 /** One beat's sourcing result. */
 export function sourcedLines(beat: SourcedBeat): string[] {
-  const head = `  ${beat.beat.id} ${beat.idea.route} ${beat.idea.template}: ${beat.status}`;
+  const searched = beat.query === undefined ? '' : ` (searched "${beat.query}")`;
+  const head = `  ${beat.beat.id} ${beat.idea.route} ${beat.idea.template}: ${beat.status}${searched}`;
   const receipt =
     beat.receipt === undefined
       ? []

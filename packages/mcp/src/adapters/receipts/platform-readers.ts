@@ -60,12 +60,18 @@ export function youtubeReader(get: GetText): PlatformReader {
       const text = field(body.value, 'title');
       if (text === undefined) return noText(url, 'title');
       const author = field(body.value, 'author_name');
+      const thumb = field(body.value, 'thumbnail_url');
       const read: ReceiptRead = {
         kind: 'post',
         source: 'YouTube',
         text,
         ...(author === undefined ? {} : { author }),
-        fields: { text: 'oEmbed title', ...(author ? { author: 'oEmbed author_name' } : {}) },
+        ...(thumb === undefined ? {} : { imageUrl: thumb }),
+        fields: {
+          text: 'oEmbed title',
+          ...(author ? { author: 'oEmbed author_name' } : {}),
+          ...(thumb ? { image: 'oEmbed thumbnail_url' } : {}),
+        },
       };
       return done(url, read, { platform: 'youtube', method: 'oembed' });
     },

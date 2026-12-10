@@ -38,7 +38,8 @@ export function ideaWindow(input: ScheduleInput, idea: Pick<BeatIdea, 'startWord
 /** A scene cut to the cadence: shortened from its end, or a cover run on into the next words. */
 function fitLength(input: ScheduleInput, idea: BeatIdea): BeatIdea {
   const cover = idea.treatment === 'cover';
-  const max = cover ? input.cadence.coverMaxMs : input.cadence.overlayMaxMs;
+  // A split is a full half of the frame: it may run as long as a cover.
+  const max = idea.treatment === 'overlay' ? input.cadence.overlayMaxMs : input.cadence.coverMaxMs;
   let end = idea.endWord;
   const len = (e: number) => {
     const w = ideaWindow(input, { startWord: idea.startWord, endWord: e });

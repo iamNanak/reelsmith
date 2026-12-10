@@ -19,6 +19,12 @@ const ChoiceSchema = z.strictObject({
     .max(3)
     .optional()
     .describe('Use this alternative from plan_broll instead'),
+  query: z
+    .string()
+    .min(2)
+    .max(60)
+    .optional()
+    .describe('Stricter picture search: the setting and the thing, e.g. "cinema audience seats"'),
   url: z.url().max(500).optional().describe('Public link for a receipt beat (post, story, page)'),
   data: z
     .record(z.string(), z.unknown())
@@ -73,7 +79,7 @@ function images(beats: readonly SourcedBeat[]): CallToolResult['content'] {
     (beat.thumbnails ?? []).flatMap((thumb, k) => [
       {
         type: 'text' as const,
-        text: `${beat.beat.id}${'ab'[k] ?? ''}. ${beat.candidates?.[k]?.id ?? ''}`,
+        text: `${beat.beat.id}${'abcde'[k] ?? ''}. ${beat.candidates?.[k]?.id ?? ''}`,
       },
       {
         type: 'image' as const,

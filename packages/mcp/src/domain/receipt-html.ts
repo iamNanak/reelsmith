@@ -54,6 +54,27 @@ export function metaTags(html: string): ReadonlyMap<string, string> {
   return out;
 }
 
+/** `<link rel=… href=…>` tags: rel (lower case), href, type and sizes. */
+export function linkTags(
+  html: string,
+): { rel: string; href: string; type?: string; sizes?: string }[] {
+  return [...html.matchAll(/<link\b[^>]*>/giu)].flatMap(([tag]) => {
+    const rel = attr(tag, 'rel')?.toLowerCase();
+    const href = attr(tag, 'href');
+    if (rel === undefined || href === undefined || href === '') return [];
+    const type = attr(tag, 'type');
+    const sizes = attr(tag, 'sizes');
+    return [
+      {
+        rel,
+        href,
+        ...(type === undefined ? {} : { type }),
+        ...(sizes === undefined ? {} : { sizes }),
+      },
+    ];
+  });
+}
+
 /** The page `<title>`. */
 export function pageTitle(html: string): string | undefined {
   const match = /<title[^>]*>([\s\S]*?)<\/title>/iu.exec(html);

@@ -159,6 +159,25 @@ function headedItems(line: LineInput, head: string): Item[] {
   });
 }
 
+/** A cover's first frame comes this early (viz's lead). */
+const COVER_LEAD_MS = 200;
+/** Longer than this with one item alone on a cover reads as an empty card: use a split. */
+const LONE_ITEM_MAX_MS = 1_800;
+
+/** How long the first item would sit alone on a cover: from its first frame to item 2's word. */
+function loneFirstMs(line: LineInput, items: readonly Item[]): number {
+  const startOf = (i: number | undefined) => line.words.find((w) => w.i === i)?.range.startMs ?? 0;
+  const second = items[1] === undefined ? undefined : items[1].head + 1;
+  return startOf(second) - (startOf(items[0]?.head) - COVER_LEAD_MS);
+}
+
+function listShape(line: LineInput, items: readonly Item[]) {
+  if (loneFirstMs(line, items) <= LONE_ITEM_MAX_MS)
+    return { treatment: 'cover', layout: 'full-screen', far: '' } as const;
+  const far = '; the items are spoken far apart, so a split keeps the speaker in view between them';
+  return { treatment: 'split', layout: 'split', far } as const;
+}
+
 /** "Every continuity slip, every light that shifts, every lens…": the speaker's own list. */
 export function listIdea(line: LineInput): BeatIdea | undefined {
   const heads = ['every', 'each', 'no'];
@@ -166,16 +185,17 @@ export function listIdea(line: LineInput): BeatIdea | undefined {
     const items = headedItems(line, head);
     if (items.length < 3) continue;
     const shown = items.slice(0, 4);
+    const shape = listShape(line, shown);
     return {
       route: 'own-graphic',
-      treatment: 'cover',
+      treatment: shape.treatment,
       template: 'short-list',
-      layout: 'full-screen',
+      layout: shape.layout,
       startWord: shown[0]?.head ?? 0,
       endWord: line.words.at(-1)?.i ?? 0,
       data: { items: shown.map((item) => item.text) },
       onScreen: `a list building item by item: ${shown.map((i) => `"${i.text}"`).join(', ')}`,
-      why: `three or more parts ("${head} …"): a list reads faster than a face`,
+      why: `three or more parts ("${head} …"): a list reads faster than a face${shape.far}`,
       timing: { kind: 'lead', note: 'each item lands as it is said' },
       score: 5,
     };

@@ -45,6 +45,9 @@ export function receiptCardData(receipt: Receipt, textChars: number): Record<str
     url: receipt.method === 'pasted' ? 'pasted by the user' : shownLink(receipt.url),
     ...date,
   };
-  if (receipt.kind === 'chat') return { ...base, messages: messages(receipt.messages ?? []) };
-  return { ...base, ...author, text: excerpt(receipt.text ?? '', textChars) };
+  const logo = receipt.logo === undefined ? {} : { logo: receipt.logo };
+  if (receipt.kind === 'chat')
+    return { ...base, ...logo, messages: messages(receipt.messages ?? []) };
+  const image = receipt.image === undefined ? {} : { image: receipt.image };
+  return { ...base, ...author, ...logo, ...image, text: excerpt(receipt.text ?? '', textChars) };
 }

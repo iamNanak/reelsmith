@@ -29,33 +29,45 @@ function unreachable(url: string, error: EngineError): EngineError {
   );
 }
 
-/** GET as text, calls to one host spaced out, with one retry on a 5xx or a rate limit. */
-export function createReceiptHttp(options: ReceiptHttpOptions): GetText {
+export type GetBytes = (
+  url: string,
+  options: { readonly maxBytes: number; readonly signal?: AbortSignal | undefined },
+) => Promise<Result<Buffer, EngineError>>;
+
+/** Text and bytes over one client: calls to one host spaced out, one retry on a 5xx or 429. */
+export function createReceiptFetch(options: ReceiptHttpOptions): {
+  text: GetText;
+  bytes: GetBytes;
+} {
   const sleep = options.sleep ?? realSleep;
   const gap = options.minIntervalMs ?? MIN_INTERVAL_MS;
   const nextSlot = new Map<string, number>();
-  const once = async (url: string, signal?: AbortSignal) => {
+  const once = async (url: string, maxBytes: number, signal?: AbortSignal) => {
     const host = new URL(url).host;
     const now = Date.now();
     const slot = Math.max(now, nextSlot.get(host) ?? 0);
     nextSlot.set(host, slot + gap);
     if (slot > now) await sleep(slot - now);
-    return getCapped({
-      http: options.http,
-      url,
-      maxBytes: MAX_BYTES,
-      signal,
-      timeoutMs: TIMEOUT_MS,
-    });
+    return getCapped({ http: options.http, url, maxBytes, signal, timeoutMs: TIMEOUT_MS });
   };
-  return async (url, signal) => {
-    let got = await once(url, signal);
+  const bytes: GetBytes = async (url, { maxBytes, signal }) => {
+    let got = await once(url, maxBytes, signal);
     if (!got.ok && /HTTP (?:5\d\d|429)/u.test(got.error.message)) {
       await sleep(RETRY_AFTER_MS);
-      got = await once(url, signal);
+      got = await once(url, maxBytes, signal);
     }
-    return got.ok ? ok(got.value.toString('utf8')) : err(unreachable(url, got.error));
+    return got.ok ? got : err(unreachable(url, got.error));
   };
+  const text: GetText = async (url, signal) => {
+    const got = await bytes(url, { maxBytes: MAX_BYTES, signal });
+    return got.ok ? ok(got.value.toString('utf8')) : got;
+  };
+  return { text, bytes };
+}
+
+/** GET as text (see createReceiptFetch). */
+export function createReceiptHttp(options: ReceiptHttpOptions): GetText {
+  return createReceiptFetch(options).text;
 }
 
 /** Parsed JSON, or RECEIPT_NO_TEXT when the body is not JSON. */

@@ -16,6 +16,7 @@ import type { BrollGenerator } from '../ports/broll-generator.port.js';
 import type { VisualCatalog } from '../ports/catalog.port.js';
 import type { PastedChat, ReceiptSource } from '../ports/receipt-source.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
+import { pictureBeat } from './source-pictures.js';
 
 export interface SourceDeps {
   readonly work: WorkStore;
@@ -50,6 +51,8 @@ export interface BeatChoice {
   readonly alt?: number | undefined;
   /** A public link for a receipt beat. */
   readonly url?: string | undefined;
+  /** Stricter search words for a picture beat: the setting and the thing. */
+  readonly query?: string | undefined;
   /** Slot data for a graphic, written from the speaker's words. */
   readonly data?: Readonly<Record<string, unknown>> | undefined;
   /** A chat the user pasted (Discord is never fetched). */
@@ -71,6 +74,10 @@ export interface SourcedBeat {
   readonly status: SourcedStatus;
   readonly visual?: Visual;
   readonly candidates?: readonly BrollCandidate[];
+  /** Per candidate: how many search words its title or tags name. */
+  readonly matches?: readonly number[];
+  /** The words a picture beat searched for. */
+  readonly query?: string;
   readonly thumbnails?: readonly BrollThumbnail[];
   readonly receipt?: Receipt;
   readonly message?: string;
@@ -157,30 +164,6 @@ async function receiptBeat(
   return cardFrom(deps, at, got.value);
 }
 
-async function pictureBeat(
-  deps: SourceDeps,
-  at: { beat: DirectorBeat; idea: BeatIdea; req: SourceBrollRequest },
-): Promise<SourcedBeat> {
-  const { beat, idea, req } = at;
-  const found = await deps.broll.search(idea.query ?? beat.text, {
-    limit: req.perBeat,
-    signal: req.signal,
-  });
-  if (!found.ok) return { beat, idea, status: 'failed', message: found.error.message };
-  if (found.value.length === 0)
-    return {
-      beat,
-      idea,
-      status: 'needs',
-      message: `no own or CC0 picture of "${idea.query ?? ''}": drop a picture in the B-roll folder, pick an alternative, or skip`,
-    };
-  const thumbs = await Promise.all(
-    found.value.slice(0, 2).map((c) => deps.broll.thumbnail(c.id, { signal: req.signal })),
-  );
-  const thumbnails = thumbs.filter((t): t is BrollThumbnail => t !== undefined);
-  return { beat, idea, status: 'pick', candidates: found.value, thumbnails };
-}
-
 function generated(deps: SourceDeps, at: { beat: DirectorBeat; idea: BeatIdea }): SourcedBeat {
   const first = nextGate(undefined) ?? 'metaphor';
   const cost = costLine(first, deps.generator.estimate({ step: first, metaphor: at.beat.text }));
@@ -212,7 +195,7 @@ async function sourceOne(
     case 'generate':
       return generated(deps, ctx);
     default:
-      return pictureBeat(deps, ctx);
+      return pictureBeat(deps.broll, { ...ctx, query: at.choice.query, perBeat: at.req.perBeat });
   }
 }
 

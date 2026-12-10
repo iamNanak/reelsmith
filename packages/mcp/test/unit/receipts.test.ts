@@ -6,11 +6,12 @@ import {
   createReceiptDesk,
   receiptReaders,
 } from '../../src/adapters/receipts/receipt-desk.adapter.js';
-import { createReceiptHttp } from '../../src/adapters/receipts/receipt-http.js';
-import { pageReceipt, publicUrl, xReceipt } from '../../src/domain/receipt.js';
+import { createReceiptFetch } from '../../src/adapters/receipts/receipt-http.js';
+import { pageReceipt, publicUrl, xReceipt, type Receipt } from '../../src/domain/receipt.js';
 import { excerpt, receiptCardData } from '../../src/domain/receipt-card.js';
 import { robotsAllow } from '../../src/domain/robots-txt.js';
-import { fakeHttp, type Canned } from '../support/fake-http.js';
+import { pagePictures, pictureType } from '../../src/domain/receipt-pictures.js';
+import { fakeHttp, JPEG, type Canned } from '../support/fake-http.js';
 
 const X_EMBED = {
   author_name: 'Vidu',
@@ -97,6 +98,27 @@ describe('robotsAllow', () => {
   });
 });
 
+describe('receipt pictures', () => {
+  it('finds og:image and only a drawable icon, as absolute URLs', () => {
+    const page = new URL('https://news.example/a/story');
+    const html =
+      '<meta name="twitter:image" content="https://img.example/t.jpg"><link rel="shortcut icon" href="/favicon.ico"><link rel="icon" type="image/png" href="icon-32.png">';
+    expect(pagePictures(html, page)).toEqual({
+      imageUrl: 'https://img.example/t.jpg',
+      logoUrl: 'https://news.example/a/icon-32.png',
+      fields: { image: 'twitter:image', logo: '<link rel="icon">' },
+    });
+    expect(pagePictures('<link rel="icon" href="/favicon.ico">', page)).toEqual({ fields: {} });
+  });
+
+  it('tells JPEG, PNG and WebP from their first bytes', () => {
+    expect(pictureType(JPEG)).toBe('jpg');
+    expect(pictureType(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe('png');
+    expect(pictureType(Buffer.from('RIFF\0\0\0\0WEBPVP8 '))).toBe('webp');
+    expect(pictureType(Buffer.from('<svg/>'))).toBeUndefined();
+  });
+});
+
 describe('receipt desk (mocked network)', () => {
   let dir: string;
   beforeEach(async () => {
@@ -108,10 +130,11 @@ describe('receipt desk (mocked network)', () => {
 
   function desk(routes: (url: string) => Canned | Canned[] | undefined, token?: string) {
     const { http, asked } = fakeHttp(routes);
-    const get = createReceiptHttp({ http, sleep: () => Promise.resolve(), minIntervalMs: 0 });
+    const fetcher = createReceiptFetch({ http, sleep: () => Promise.resolve(), minIntervalMs: 0 });
     const now = () => new Date('2026-03-07T00:00:00Z');
+    const readers = receiptReaders(fetcher.text, token);
     return {
-      desk: createReceiptDesk({ readers: receiptReaders(get, token), recordDir: dir, now }),
+      desk: createReceiptDesk({ readers, recordDir: dir, now, bytes: fetcher.bytes }),
       asked,
     };
   }
@@ -189,6 +212,51 @@ describe('receipt desk (mocked network)', () => {
     expect(ok.ok && ok.value).toMatchObject({ platform: 'news', method: 'page-metadata' });
     const no = await d.fetch('https://news.example/locked/story', {});
     expect(!no.ok && no.error.code).toBe('RECEIPT_ROBOTS');
+  });
+
+  it('saves the lead picture and a drawable site icon beside the record', async () => {
+    const page = NEWS_PAGE.replace(
+      '</head>',
+      '<meta property="og:image" content="/lead.jpg"><link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="https://cdn.example/touch.png"></head>',
+    );
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { desk: d } = desk((u) => {
+      if (u === 'https://news.example/story') return { body: page };
+      if (u === 'https://news.example/lead.jpg') return { body: JPEG };
+      if (u === 'https://cdn.example/touch.png') return { body: png };
+      return undefined;
+    });
+    const got = await d.fetch('https://news.example/story', {});
+    if (!got.ok) throw new Error(got.error.message);
+    expect(got.value).toMatchObject({
+      imageUrl: 'https://news.example/lead.jpg',
+      logoUrl: 'https://cdn.example/touch.png',
+      fields: { image: 'og:image', logo: '<link rel="apple-touch-icon">' },
+    });
+    expect(got.value.image).toMatch(/-image\.jpg$/u);
+    expect(got.value.logo).toMatch(/-logo\.png$/u);
+    expect(await readFile(got.value.image ?? '')).toEqual(JPEG);
+    const record = JSON.parse(await readFile(got.value.recordPath ?? '', 'utf8')) as Receipt;
+    expect(record.image).toBe(got.value.image);
+    expect(receiptCardData(got.value, 200)).toMatchObject({
+      image: got.value.image,
+      logo: got.value.logo,
+    });
+  });
+
+  it('leaves out a picture that is not JPEG, PNG or WebP, and keeps the receipt', async () => {
+    const page = NEWS_PAGE.replace(
+      '</head>',
+      '<meta property="og:image" content="/lead.svg"></head>',
+    );
+    const { desk: d } = desk((u) => {
+      if (u === 'https://news.example/story') return { body: page };
+      if (u === 'https://news.example/lead.svg') return { body: '<svg/>' };
+      return undefined;
+    });
+    const got = await d.fetch('https://news.example/story', {});
+    expect(got.ok && got.value.image).toBeUndefined();
+    expect(got.ok && got.value.text).toBe('First AI-cast film earns a permit');
   });
 
   it('retries once on a 5xx, then reports the text as unknown', async () => {

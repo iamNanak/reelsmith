@@ -24,7 +24,7 @@ async function source(routes: Parameters<typeof fakeHttp>[0]) {
 describe('Openverse B-roll source', () => {
   it('searches CC0 and public-domain pictures only, and keeps only big raster ones', async () => {
     const results = [
-      openverseItem(uuid(1)),
+      openverseItem(uuid(1), { tags: [{ name: 'cinema', accuracy: null }, { name: 'seats' }] }),
       openverseItem(uuid(2), { license: 'by-sa' }),
       openverseItem(uuid(3), { url: 'https://pics.example/a.svg', filetype: 'svg' }),
       openverseItem(uuid(4), { width: 300, height: 200 }),
@@ -36,6 +36,7 @@ describe('Openverse B-roll source', () => {
       [`openverse:${uuid(1)}`, 'CC0 1.0', 'Picture 1111'],
       [`openverse:${uuid(5)}`, 'Public Domain Mark 1.0', 'Untitled'],
     ]);
+    expect(found.ok && found.value[0]?.tags).toEqual(['cinema', 'seats']);
     const url = new URL(asked[0] ?? '');
     expect(`${url.origin}${url.pathname}`).toBe(OPENVERSE_API);
     expect(url.searchParams.get('q')).toBe('big screen');

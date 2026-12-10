@@ -40,10 +40,19 @@ export interface Receipt {
   readonly fetchedAt: string;
   /** The provenance record on disk. */
   readonly recordPath?: string;
+  /** The page's lead picture (og:image) and site icon, as published. */
+  readonly imageUrl?: string;
+  readonly logoUrl?: string;
+  /** Those pictures saved beside the record (JPEG, PNG or WebP only). */
+  readonly image?: string;
+  readonly logo?: string;
 }
 
 /** What a fetch read, before the platform, time and record are added. */
-export type ReceiptRead = Omit<Receipt, 'url' | 'fetchedAt' | 'recordPath' | 'method' | 'platform'>;
+export type ReceiptRead = Omit<
+  Receipt,
+  'url' | 'fetchedAt' | 'recordPath' | 'method' | 'platform' | 'image' | 'logo'
+>;
 
 const HOSTS: readonly (readonly [RegExp, ReceiptPlatform])[] = [
   [/(^|\.)(x|twitter)\.com$/u, 'x'],

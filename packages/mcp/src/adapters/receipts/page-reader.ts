@@ -1,5 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { pageReceipt, platformOf, type ReceiptPlatform } from '../../domain/receipt.js';
+import { pagePictures } from '../../domain/receipt-pictures.js';
 import { robotsAllow } from '../../domain/robots-txt.js';
 import type { PlatformReader } from '../../ports/receipt-source.port.js';
 import { RECEIPT_USER_AGENT, type GetText } from './receipt-http.js';
@@ -53,7 +54,9 @@ export function pageReader(get: GetText, platforms: readonly ReceiptPlatform[]):
             'Ask the user for the exact words, or skip this beat.',
           ),
         );
-      return ok({ ...read, method: 'page-metadata', url: url.toString() });
+      const pictures = pagePictures(html.value, url);
+      const fields = { ...read.fields, ...pictures.fields };
+      return ok({ ...read, ...pictures, fields, method: 'page-metadata', url: url.toString() });
     },
   };
 }
