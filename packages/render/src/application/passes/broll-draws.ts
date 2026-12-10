@@ -65,11 +65,17 @@ function shape(placed: PlacedBroll): Pick<ImageDraw, 'clip' | 'radiusPx'> {
  * is see-through (a transparent PNG), so an opaque picture skips them: drawn under a fading
  * picture they would darken or flash the footage. The fit backdrop always covers the frame.
  */
+/** Clip art changes every frame: one reused upload per item (and one for its backdrop). */
+function reuse(input: BrollDrawInput, suffix = ''): Pick<ImageDraw, 'reuseKey'> {
+  return input.art.clip === true ? { reuseKey: `${input.placed.item.id}${suffix}` } : {};
+}
+
 function backdropDraw(input: BrollDrawInput): ImageDraw | undefined {
   const { placed, art, motion } = input;
   if (placed.backdrop === 'blur') {
     if (art.backdrop === undefined) return undefined;
-    return { image: art.backdrop, dest: frameRect(input.frame), opacity: motion.opacity };
+    const dest = frameRect(input.frame);
+    return { image: art.backdrop, dest, opacity: motion.opacity, ...reuse(input, ':backdrop') };
   }
   if (placed.backdrop === 'none' || !art.picture.hasAlpha) return undefined;
   const { fills } = input;
@@ -84,7 +90,7 @@ function pictureDraw(input: BrollDrawInput): ImageDraw {
   const { image } = art.picture;
   const at = moved(placed.box, motion);
   const border = placed.border === undefined ? {} : { border: placed.border };
-  const common = { image, opacity: motion.opacity, ...shape(placed), ...border };
+  const common = { image, opacity: motion.opacity, ...shape(placed), ...border, ...reuse(input) };
   if (placed.mode === 'contain') return { ...common, dest: containRect(image, at) };
   const src = coverSource(image, placed.box, placed.item.focus);
   return { ...common, src, dest: at };

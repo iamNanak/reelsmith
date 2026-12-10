@@ -7,6 +7,7 @@ import {
   type EditPlan,
   type EngineError,
   type PlanIssue,
+  type FrameRate,
   type Result,
   type TimeRange,
 } from '@reelsmith/schema';
@@ -14,8 +15,10 @@ import type { BrollMediaMap } from '../domain/broll-media.js';
 import type { BrollFitLook } from '../domain/broll-style.js';
 import { scaled, type FrameLayout } from '../domain/frame-layout.js';
 import type { Rect } from '../domain/geometry.js';
+import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
+import type { RgbaImage } from '../ports/surface.port.js';
 import type { WantedArt } from './broll-art.js';
 import { createBrollArtStore } from './broll-art-store.js';
 import { placeBroll, type PlacedBroll } from './broll-place.js';
@@ -38,9 +41,16 @@ export interface BrollPassSetup {
   /** B-roll splits, merged with the split visuals' candidates. */
   readonly splits: SplitCandidate[];
   readonly issues: PlanIssue[];
+  /** Closes every clip reader still open; call it once the frames are drawn or have failed. */
+  readonly close: () => Promise<void>;
 }
 
-const NONE: BrollPassSetup = { pass: undefined, splits: [], issues: [] };
+const NONE: BrollPassSetup = {
+  pass: undefined,
+  splits: [],
+  issues: [],
+  close: () => Promise.resolve(),
+};
 
 /**
  * validateBroll's warnings for the render report; its errors (a video clip) stop the render
@@ -65,7 +75,15 @@ function wantedArt(
 ): WantedArt {
   const { fit, layout, range } = look;
   const box = { width: placed.box.width, height: placed.box.height };
-  const base = { id: placed.item.id, box, mode: placed.mode, range };
+  const { trimStartMs, focus } = placed.item;
+  const base = {
+    id: placed.item.id,
+    box,
+    mode: placed.mode,
+    range,
+    ...(trimStartMs === undefined ? {} : { trimStartMs }),
+    ...(focus === undefined ? {} : { focus }),
+  };
   if (placed.backdrop !== 'blur') return base;
   const blurPx = scaled(layout, fit.blurPx);
   return { ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } };
@@ -79,19 +97,40 @@ function noDecoder(): EngineError {
   );
 }
 
+export interface BrollPassDeps {
+  readonly decoder: ImageDecoder | undefined;
+  readonly clips?: BrollClipSource | undefined;
+  /** The compositor's Surface.release: finished pictures and clips free their uploads. */
+  readonly release?: ((image: RgbaImage) => void) | undefined;
+}
+
+export interface BrollPassRequest {
+  readonly scene: RenderScene;
+  readonly prepared: PreparedRender;
+  readonly captionBox?: Rect | undefined;
+  readonly media: BrollMediaMap;
+  readonly rate: FrameRate;
+  /** The render's abort: it closes every open clip reader. */
+  readonly signal?: AbortSignal | undefined;
+}
+
+function storeDeps(deps: BrollPassDeps, decoder: ImageDecoder) {
+  return {
+    decoder,
+    ...(deps.clips === undefined ? {} : { clips: deps.clips }),
+    ...(deps.release === undefined ? {} : { release: deps.release }),
+  };
+}
+
 /**
  * Lays out the scheduled B-roll once the captions are known. Pictures are decoded shortly
- * before their window and let go after it (BrollArtStore); the first one is decoded here,
- * before the first frame. ok(NONE) when nothing is scheduled (no B-roll, or all of it lost to the hook).
+ * before their window and let go after it, clips read frame by frame through one reader per
+ * window (BrollArtStore); the first one is readied here, before the first frame. ok(NONE)
+ * when nothing is scheduled (no B-roll, or all of it lost to the hook).
  */
 export async function prepareBrollPasses(
-  deps: { readonly decoder: ImageDecoder | undefined },
-  req: {
-    readonly scene: RenderScene;
-    readonly prepared: PreparedRender;
-    readonly captionBox?: Rect | undefined;
-    readonly media: BrollMediaMap;
-  },
+  deps: BrollPassDeps,
+  req: BrollPassRequest,
 ): Promise<Result<BrollPassSetup, EngineError>> {
   const { scene, prepared, captionBox } = req;
   if (scene.broll.scheduled.length === 0) return ok(NONE);
@@ -104,7 +143,13 @@ export async function prepareBrollPasses(
     const range = ranges.get(placed.item.id) ?? { startMs: placed.startMs, endMs: placed.endMs };
     return wantedArt(placed, { fit: style.fit, layout: scene.layout, range });
   });
-  const store = createBrollArtStore({ decoder: deps.decoder }, { wanted, media: req.media });
+  const { media, rate, signal } = req;
+  const store = createBrollArtStore(storeDeps(deps, deps.decoder), {
+    wanted,
+    media,
+    rate,
+    ...(signal === undefined ? {} : { signal }),
+  });
   if (!store.ok) return store;
   // The first picture is decoded now, so a corrupt one fails before frame 0 is written.
   const first = await store.value.prepare(Math.min(...wanted.map((w) => w.range.startMs)));
@@ -114,6 +159,7 @@ export async function prepareBrollPasses(
     pass: { placed: laid.placed, art, prepare: (atMs) => art.prepare(atMs) },
     splits: laid.splits,
     issues: [...scene.broll.issues, ...laid.issues],
+    close: () => art.close(),
   });
 }
 

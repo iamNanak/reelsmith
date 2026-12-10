@@ -156,7 +156,7 @@ export function createFullPath(
       ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);
     },
     drawImage(draw) {
-      drawImageOn(ctx, imageCanvas(draw.image), draw);
+      drawImageOn(ctx, imageCanvas(draw.image, draw.reuseKey), draw);
     },
     read() {
       // getImageData copies the pixels out into a new buffer on every call: hand that over.

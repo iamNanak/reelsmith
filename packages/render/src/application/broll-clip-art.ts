@@ -1,0 +1,165 @@
+import {
+  engineError,
+  err,
+  ok,
+  type EngineError,
+  type FrameRate,
+  type Result,
+} from '@reelsmith/schema';
+import type { BrollClipFrames, BrollClipSource } from '../ports/broll-clip.port.js';
+import type { ImageDecoder } from '../ports/image-decoder.port.js';
+import type { RgbaImage } from '../ports/surface.port.js';
+import type { ArtPlan, BrollArt } from './broll-art.js';
+import { ABORTED, carriedError } from './render-timeline.js';
+
+/** A fit clip's blurred backdrop is made again every this many clip frames, not every frame. */
+export const CLIP_BACKDROP_EVERY = 4;
+
+export interface ClipDeps {
+  readonly clips: BrollClipSource;
+  readonly decoder: ImageDecoder;
+  readonly rate: FrameRate;
+  readonly signal?: AbortSignal;
+}
+
+type Opened = Result<{ reader: BrollClipFrames; images: AsyncIterator<RgbaImage> }, EngineError>;
+
+const unsupported = (path: string, why: string): EngineError =>
+  engineError('BROLL_UNSUPPORTED', `B-roll clip ${path} ${why}.`, 'Try another clip.');
+
+/** A thrown reader failure as an EngineError: its own when it carries one. */
+function failureOf(path: string, thrown: unknown): EngineError {
+  const carried = carriedError(thrown);
+  if (carried !== undefined) return carried;
+  const why = thrown instanceof Error ? thrown.message : String(thrown);
+  return unsupported(path, `could not be read (${why})`);
+}
+
+/** True when any pixel is not fully opaque (an animated GIF/WebP with transparency). */
+function anyTransparent(image: RgbaImage): boolean {
+  for (let i = 3; i < image.data.length; i += 4) if (image.data[i] !== 255) return true;
+  return false;
+}
+
+/**
+ * One clip window's reader (decision: one per item, even for two items on one file). Opened
+ * before its window, advanced to the image of the output frame being drawn, holding only that
+ * image; when the reader ends early its last image is held.
+ */
+export class ClipArt {
+  private opening?: Promise<Opened>;
+  private reader?: BrollClipFrames;
+  /** Index of `image` in the reader: -1 before the first. */
+  private index = -1;
+  private image?: RgbaImage;
+  private ended = false;
+  private backdrop?: { readonly image: RgbaImage; readonly group: number };
+  private closed = false;
+
+  constructor(
+    private readonly deps: ClipDeps,
+    readonly plan: ArtPlan,
+  ) {}
+
+  /** Starts opening the reader (not awaited: it runs while earlier frames are drawn). */
+  start(): void {
+    if (this.opening !== undefined || this.closed) return;
+    this.opening = this.open();
+    void this.opening.catch(() => undefined);
+  }
+
+  /** The art for clip image `k` (0 = the frame at the range start's grid index). */
+  async at(k: number): Promise<Result<BrollArt, EngineError>> {
+    this.start();
+    const opened = await (this.opening as Promise<Opened>);
+    if (!opened.ok) return opened;
+    const image = await this.advance(opened.value.images, k);
+    if (!image.ok) return image;
+    const loop = this.plan.clip?.loop === true;
+    const picture = { image: image.value, hasAlpha: loop && anyTransparent(image.value) };
+    const backdrop = await this.backdropAt(image.value, k);
+    if (!backdrop.ok) return backdrop;
+    const art = { picture, clip: true as const };
+    return ok(backdrop.value === undefined ? art : { ...art, backdrop: backdrop.value });
+  }
+
+  /**
+   * Stops the reader; the images it still holds are handed to `release`. An open reader is
+   * told to stop at once (before any await), so an abort stops every reader synchronously.
+   */
+  async close(release: (image: RgbaImage) => void): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    const held = [this.image, this.backdrop?.image];
+    delete this.image;
+    delete this.backdrop;
+    for (const image of held) if (image !== undefined) release(image);
+    if (this.reader !== undefined) {
+      await this.reader.close();
+      return;
+    }
+    // Still opening: stop it once it has opened.
+    const opened = await this.opening;
+    if (opened?.ok === true) await opened.value.reader.close();
+  }
+
+  private async open(): Promise<Opened> {
+    const { want, path, clip } = this.plan;
+    if (clip === undefined) throw new Error(`B-roll "${want.id}" is not a clip`);
+    const { signal } = this.deps;
+    const req = {
+      path,
+      trimStartMs: clip.trimStartMs,
+      rate: this.deps.rate,
+      frames: clip.frames,
+      box: want.box,
+      mode: want.mode,
+      loop: clip.loop,
+      ...(want.focus === undefined ? {} : { focus: want.focus }),
+      ...(signal === undefined ? {} : { signal }),
+    };
+    const reader = await this.deps.clips.open(req);
+    if (!reader.ok) return reader;
+    // Closed while opening (an abort): close() stops the reader; never start reading it.
+    if (this.closed) return err(ABORTED);
+    this.reader = reader.value;
+    const images = reader.value.frames()[Symbol.asyncIterator]();
+    return ok({ reader: reader.value, images });
+  }
+
+  /** Reads forward to image k, skipping frames prepare jumped over; holds the last at the end. */
+  private async advance(
+    images: AsyncIterator<RgbaImage>,
+    k: number,
+  ): Promise<Result<RgbaImage, EngineError>> {
+    while (this.index < k && !this.ended) {
+      try {
+        const next = await images.next();
+        if (next.done === true) this.ended = true;
+        else {
+          this.image = next.value;
+          this.index += 1;
+        }
+      } catch (thrown) {
+        return err(failureOf(this.plan.path, thrown));
+      }
+    }
+    if (this.image === undefined) return err(unsupported(this.plan.path, 'gave no frames to show'));
+    return ok(this.image);
+  }
+
+  /** The fit backdrop, blurred again when k enters a new group of CLIP_BACKDROP_EVERY frames. */
+  private async backdropAt(
+    image: RgbaImage,
+    k: number,
+  ): Promise<Result<RgbaImage | undefined, EngineError>> {
+    const look = this.plan.want.backdrop;
+    if (look === undefined) return ok(undefined);
+    const group = Math.floor(k / CLIP_BACKDROP_EVERY);
+    if (this.backdrop?.group === group) return ok(this.backdrop.image);
+    const made = await this.deps.decoder.blurredBackdrop({ image, ...look });
+    if (!made.ok) return made;
+    this.backdrop = { image: made.value, group };
+    return ok(made.value);
+  }
+}

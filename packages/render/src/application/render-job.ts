@@ -17,6 +17,7 @@ import { shownCaptionEvents } from '../domain/caption-hidden.js';
 import type { CaptionDesign } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
+import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
@@ -67,6 +68,8 @@ export interface RenderDeps extends SceneDeps {
   readonly fonts: FontProvider;
   readonly createPainter: (options: PainterOptions) => Promise<Painter>;
   readonly createSurface: (size: Size) => Surface;
+  /** Reads B-roll clips (video, animated GIF/WebP); a plan with one fails without it. */
+  readonly brollClips?: BrollClipSource;
   /** Skip the speaker over its own footage; only where the surface blends that exactly. */
   readonly skipSpeakerOverOwnFootage: boolean;
   readonly now: () => number;
@@ -177,6 +180,8 @@ interface Passes {
   readonly surface: Surface;
   readonly passes: FramePasses;
   readonly issues: readonly PlanIssue[];
+  /** Closes the B-roll clip readers still open. */
+  readonly closeBroll: () => Promise<void>;
 }
 
 /** Captions laid out, B-roll placed clear of them and decoded, then the passes (0014). */
@@ -189,13 +194,14 @@ async function framePasses(
   const captions = layoutCaptions(painter, prepared, scene.look);
   const captionBox = captionBoxFor(captions.layouts, scene.look);
   const media = req.broll ?? {};
+  const surface = deps.createSurface(scene.layout.size);
+  const release = surface.release?.bind(surface);
   const broll = await prepareBrollPasses(
-    { decoder: deps.imageDecoder },
-    { scene, prepared, captionBox, media },
+    { decoder: deps.imageDecoder, clips: deps.brollClips, release },
+    { scene, prepared, captionBox, media, rate: req.source.frameRate, signal: req.signal },
   );
   if (!broll.ok) return broll;
-  const { pass, splits } = broll.value;
-  const surface = deps.createSurface(scene.layout.size);
+  const { pass, splits, close: closeBroll } = broll.value;
   const passes = createPasses({
     surface,
     painter,
@@ -206,7 +212,8 @@ async function framePasses(
     ...sceneInput(req, scene, splits),
     ...(pass === undefined ? {} : { broll: pass }),
   });
-  return ok({ surface, passes, issues: [...captions.issues, ...broll.value.issues] });
+  const issues = [...captions.issues, ...broll.value.issues];
+  return ok({ surface, passes, issues, closeBroll });
 }
 
 async function draw(
@@ -230,10 +237,10 @@ async function draw(
     if (!cues.ok) return cues;
     const made = await framePasses(deps, req, { ...context, painter, cues: cues.value.cues });
     if (!made.ok) return made;
-    const { surface, passes } = made.value;
+    const { surface, passes, closeBroll } = made.value;
     const issues = [...cues.value.issues, ...made.value.issues];
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
-    const frames = await renderTimeline(run);
+    const frames = await renderTimeline(run).finally(closeBroll);
     return frames.ok ? ok({ frames: frames.value, passes, issues }) : frames;
   } finally {
     painter.dispose();

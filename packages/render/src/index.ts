@@ -34,6 +34,11 @@ export {
 } from './application/style-registry.js';
 export type { RenderFn, RenderRequest } from './application/render-job.js';
 export type { BrollMedia, BrollMediaMap } from './domain/broll-media.js';
+export type {
+  BrollClipFrames,
+  BrollClipRequest,
+  BrollClipSource,
+} from './ports/broll-clip.port.js';
 export type { ValidateBroll } from './application/validate-broll.js';
 export { brollEntrySounds, sourceMsAt } from './domain/broll-sounds.js';
 export type { BrollSounds } from './application/broll-sounds-for.js';

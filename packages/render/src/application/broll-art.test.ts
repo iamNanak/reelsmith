@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeImageDecoder } from '../../test/fakes/fake-image-decoder.js';
 import type { BrollMediaMap } from '../domain/broll-media.js';
 import type { RgbaImage } from '../ports/surface.port.js';
-import { decodeTarget, type WantedArt } from './broll-art.js';
+import { decodeTarget, planBrollArt, type WantedArt } from './broll-art.js';
 import { createBrollArtStore, PREFETCH_MS } from './broll-art-store.js';
 
 const media = {
@@ -15,6 +15,7 @@ const FULL = { width: 1080, height: 1920 };
 const CARD = { width: 864, height: 1080 };
 
 const ALWAYS = { startMs: 0, endMs: 10_000 };
+const RATE = { num: 30, den: 1 };
 
 type Wanted = Omit<WantedArt, 'range'> & { range?: WantedArt['range'] };
 
@@ -24,7 +25,7 @@ async function loadBrollArt(
   req: { wanted: Wanted[]; media: BrollMediaMap },
 ) {
   const wanted = req.wanted.map((w) => ({ ...w, range: w.range ?? ALWAYS }));
-  const store = createBrollArtStore(deps, { wanted, media: req.media });
+  const store = createBrollArtStore(deps, { wanted, media: req.media, rate: RATE });
   if (!store.ok) return store;
   const ready = await store.value.prepare(0);
   if (!ready.ok) return ready;
@@ -100,19 +101,50 @@ describe('BrollArtStore: what it decodes', () => {
     expect(art.ok && art.value.get('b')?.backdrop).toBeUndefined();
   });
 
-  it('video media -> BROLL_VIDEO_NOT_YET; no media entry -> BROLL_MEDIA_MISSING', async () => {
+  it('no media entry -> BROLL_MEDIA_MISSING', async () => {
     const decoder = createFakeImageDecoder();
-    const video = await loadBrollArt(
-      { decoder },
-      { wanted: [{ id: 'v', box: FULL, mode: 'cover' }], media },
-    );
     const missing = await loadBrollArt(
       { decoder },
       { wanted: [{ id: 'zzz', box: FULL, mode: 'cover' }], media },
     );
-    expect(!video.ok && video.error.code).toBe('BROLL_VIDEO_NOT_YET');
     expect(!missing.ok && missing.error.code).toBe('BROLL_MEDIA_MISSING');
     expect(decoder.decodes).toHaveLength(0);
+  });
+
+  it('video item gets a clip plan', () => {
+    // 1000..3000 is the window, 3000..3500 a back-to-back hold: 75 frames at 30 fps.
+    const range = { startMs: 1000, endMs: 3500 };
+    const plans = planBrollArt(
+      [
+        { id: 'v', box: FULL, mode: 'cover', range, trimStartMs: 1500 },
+        { id: 'w', box: CARD, mode: 'contain', range: { startMs: 0, endMs: 1000 } },
+      ],
+      { v: media.v, w: { ...media.v, width: 7680, height: 4320 } },
+      RATE,
+    );
+    if (!plans.ok) throw new Error(plans.error.message);
+    const [v, w] = plans.value;
+    expect(v?.clip).toEqual({ trimStartMs: 1500, loop: false, frames: 75 });
+    expect(v?.target).toEqual(FULL);
+    expect(w?.clip).toEqual({ trimStartMs: 0, loop: false, frames: 30 });
+    // No 2x cap, no source size: the clip reader fits into the box itself.
+    expect(w?.target).toEqual(CARD);
+  });
+
+  it('animated gif has loop true and trim 0', () => {
+    const gif = {
+      kind: 'video',
+      path: '/p/a.gif',
+      width: 480,
+      height: 480,
+      animated: true,
+    } as const;
+    const plans = planBrollArt(
+      [{ id: 'g', box: CARD, mode: 'cover', range: { startMs: 0, endMs: 2000 }, trimStartMs: 500 }],
+      { g: gif },
+      RATE,
+    );
+    expect(plans.ok && plans.value[0]?.clip).toEqual({ trimStartMs: 0, loop: true, frames: 60 });
   });
 
   it('a 20000x1000 panorama in a 1080x1920 cover box is not capped below the box', () => {
@@ -147,7 +179,7 @@ describe('BrollArtStore: when it decodes and lets go', () => {
     const released: RgbaImage[] = [];
     const store = createBrollArtStore(
       { decoder, release: (image) => released.push(image) },
-      { wanted, media: files },
+      { wanted, media: files, rate: RATE },
     );
     if (!store.ok) throw new Error(store.error.message);
     return { store: store.value, decoder, released };
