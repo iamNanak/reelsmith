@@ -287,7 +287,7 @@ Noto Emoji; OFL) in `packages/render/assets/fonts/`; system fonts are never used
 interface RendererDeps {
   stylesDir: string; fontsDir?: string;
   visualFrames?: VisualFrameFn;  // viz's frame function; without it plan.visuals are skipped (VISUALS_UNAVAILABLE)
-  images?: ImageSource;          // images that display lists refer to; none by default
+  images?: ImageSource;          // images that display lists refer to; default: pictures on disk by absolute path (JPEG/PNG/WebP)
 }
 interface RenderRequest {
   plan; analysis; source: FrameSource /* already at this canvas's size */; sink: FrameSink;
@@ -397,6 +397,10 @@ supports (text ≥ 4% of the frame, safe area, colours, purity, 300–500 ms eas
 `findVisualMoments` uses plain heuristics with spoken-number parsing and never invents numbers.
 Dependencies: d3-scale, d3-shape, d3-interpolate, d3-ease, d3-geo, topojson-client, world-atlas
 (ISC/BSD-3-Clause).
+A ninth template, `photo` (picture B-roll), fills the frame or the split's top half with a picture
+(`data.image`, an absolute path) and a constant-speed Ken Burns move. Display-list images take an
+optional `cover: { zoom, x, y }` crop, which render draws without stretching; full-bleed pictures
+are exempt from the safe-area and caption checks, like the full-screen card's backdrop.
 
 ## `@reelsmith/clone` (P2-5, `55cdbc8`)
 
@@ -480,6 +484,13 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
 - `plan_edit` no longer answers `CANVAS_NOT_YET` / `FEATURE_NOT_YET`; it validates visuals with viz
   and gives did-you-mean hints for LUT, SFX and style-profile ids.
 - `find_visual_moments`: analysisId → viz moments with the suggested templates.
+- `find_broll` / `get_broll` (quick calls, 38 s deadline): lines worth a picture (names and concrete
+  things, never the hook's first 2 s, 4 s apart; with a planId after its cuts, clear of its visuals,
+  with `captions.replace` spellings), pictures from the user's folder (`REELSMITH_BROLL_DIR`) then
+  CC0/public-domain Openverse ones through the `BrollLibrary` port; `get_broll` downloads into
+  `<assets>/broll` with a provenance record and returns `photo` visuals and `add_visual` commands.
+  `plan_edit` now errors on a visual image that is not an absolute path (`VISUAL_IMAGE_PATH`) or
+  not on disk (`VISUAL_IMAGE_MISSING`) instead of warning `VISUAL_IMAGE_NOT_YET`.
 - `export_subtitles`: jobId of a finished render (+ `formats` `srt`/`vtt`, default `srt`) → the
   subtitle files beside the first output, via the optional `SubtitleMaker` port (render's
   `subtitlesFor`) and `WorkStore.writeReelText` (atomic, `PATH_OUTSIDE_HOME` outside the home).

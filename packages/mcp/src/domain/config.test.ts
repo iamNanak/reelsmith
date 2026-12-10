@@ -9,8 +9,22 @@ describe('readConfig', () => {
       waitMs: DEFAULT_WAIT_MS,
       fake: false,
       fakeStepMs: 100,
+      brollDir: '/Users/me/Movies/Reelsmith/B-roll',
+      brollWeb: true,
       warnings: [],
     });
+  });
+
+  it('reads the B-roll folder and the web picture switch', () => {
+    const config = readConfig(
+      { REELSMITH_BROLL_DIR: '~/Pictures/broll', REELSMITH_BROLL_WEB: '0' },
+      '/Users/me',
+    );
+    expect(config).toMatchObject({ brollDir: '/Users/me/Pictures/broll', brollWeb: false });
+    expect(readConfig({ REELSMITH_BROLL_WEB: 'off' }, '/h').brollWeb).toBe(false);
+    const bad = readConfig({ REELSMITH_BROLL_DIR: 'broll' }, '/Users/me');
+    expect(bad.brollDir).toBe('/Users/me/Movies/Reelsmith/B-roll');
+    expect(bad.warnings[0]).toContain('REELSMITH_BROLL_DIR');
   });
 
   it('reads REELSMITH_HOME with ~ and quotes', () => {

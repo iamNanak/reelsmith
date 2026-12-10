@@ -21,6 +21,7 @@ import {
 } from './adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
+import { createFakeClipInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
@@ -42,10 +43,11 @@ import { JobQueue, type JobWorker } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-worker.js';
 import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
-import { assetDirsFor, createRealAssetInstaller } from './container-assets.js';
+import { assetDirsFor, createBrollFor, createRealAssetInstaller } from './container-assets.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
+import type { BrollLibrary } from './ports/broll-library.port.js';
 import type { Clock } from './ports/clock.port.js';
 import type { EngineLock, JobStore, ProcessInfo } from './ports/job-store.port.js';
 import type { Logger } from './ports/logger.port.js';
@@ -66,6 +68,8 @@ export interface Adapters extends EngineAdapters {
   readonly lock: EngineLock;
   /** Optional downloads (fonts, models): the real asset store, or in memory in fake mode. */
   readonly installer: AssetInstaller;
+  /** B-roll pictures: the user's folder and CC0 web pictures, or deterministic fakes. */
+  readonly broll: BrollLibrary;
 }
 
 export interface ContainerOptions {
@@ -106,7 +110,8 @@ export async function createContainer(
   const env = options.env ?? process.env;
   const config = readConfig(env, homeDir, process.platform);
   const installer = createInstaller(options, { env, homeDir });
-  const infra = { ...infraAdapters(config, options), installer, ...options.overrides };
+  const broll = createBrollFor({ real: options.mode === 'real', env, homeDir, config });
+  const infra = { ...infraAdapters(config, options), installer, broll, ...options.overrides };
   for (const warning of config.warnings) {
     infra.logger.warn(warning);
   }
@@ -199,11 +204,12 @@ async function fakeAdapters(req: {
     backdrops: createFakeBackdropMaker(),
     shareCopier: createFakeShareCopier(),
     subtitleMaker: createFakeSubtitleMaker(),
+    clipInspector: createFakeClipInspector(),
   };
 }
 
 type InfraAdapters = Omit<Adapters, keyof EngineAdapters>;
-type BaseInfra = Omit<InfraAdapters, 'installer'>;
+type BaseInfra = Omit<InfraAdapters, 'installer' | 'broll'>;
 
 function infraAdapters(config: ServerConfig, options: ContainerOptions): BaseInfra {
   const work = createFsWorkStore(config.home);

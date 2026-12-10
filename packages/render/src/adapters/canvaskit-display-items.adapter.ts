@@ -1,6 +1,7 @@
 import type { Canvas, Paint, Path, TypefaceFontProvider } from 'canvaskit-wasm';
 import { resolveColor } from '../domain/display-color.js';
 import type { Rect } from '../domain/geometry.js';
+import { coverSource } from '../domain/image-cover.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type {
   DisplayColor,
@@ -173,12 +174,15 @@ function imageDrawable(ctx: ItemContext, item: DisplayImage): Drawable | undefin
   if (image === null) return undefined;
   const paint = new ck.Paint();
   paint.setAlphaf(Math.min(1, Math.max(0, item.opacity ?? 1)));
-  const src = ck.XYWHRect(0, 0, pixels.width, pixels.height);
+  const crop = coverSource(pixels, item, item.cover);
+  const src = ck.XYWHRect(crop.x, crop.y, crop.width, crop.height);
   const bounds = { x: item.x, y: item.y, width: item.width, height: item.height };
   return {
     bounds,
     draw: (canvas) => {
-      canvas.drawImageRect(image, src, ck.XYWHRect(item.x, item.y, item.width, item.height), paint);
+      // Mitchell cubic: a slow Ken Burns move stays sharp and never shimmers frame to frame.
+      const dest = ck.XYWHRect(item.x, item.y, item.width, item.height);
+      canvas.drawImageRectCubic(image, src, dest, 1 / 3, 1 / 3, paint);
     },
     dispose: () => {
       image.delete();

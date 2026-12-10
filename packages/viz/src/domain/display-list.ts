@@ -60,6 +60,18 @@ export interface DisplayText extends ItemBase {
   readonly color: DisplayColor;
 }
 
+/**
+ * Fill the box with the picture's middle, cropped to the box's shape (CSS `object-fit: cover`),
+ * then crop further by `zoom`. `x` and `y` place that crop in the room left over: 0 is the
+ * left (top) edge, 0.5 the middle, 1 the right (bottom) edge, so a pan never leaves the picture.
+ */
+export interface ImageCover {
+  /** 1 or more: 1.15 shows the middle 87% of the cover crop. */
+  readonly zoom: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface DisplayImage extends ItemBase {
   readonly kind: 'image';
   /** Image reference from the visual's data (a path or asset id); render resolves it. */
@@ -68,6 +80,10 @@ export interface DisplayImage extends ItemBase {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /** Crop to fill the box instead of stretching the whole picture into it. */
+  readonly cover?: ImageCover;
+  /** `ref` is a video: show its frame at this time, in ms from the clip's start. */
+  readonly frameMs?: number;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;

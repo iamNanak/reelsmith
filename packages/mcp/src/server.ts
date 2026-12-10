@@ -4,7 +4,9 @@ import { registerAnalyzeTool } from './adapters/tools/analyze.tool.js';
 import { registerEditReelPrompt } from './adapters/tools/edit-reel.prompt.js';
 import { registerCloneStyleTool } from './adapters/tools/clone-style.tool.js';
 import { registerExportSubtitlesTool } from './adapters/tools/export-subtitles.tool.js';
+import { registerFindBrollTool } from './adapters/tools/find-broll.tool.js';
 import { registerFindVisualMomentsTool } from './adapters/tools/find-visual-moments.tool.js';
+import { registerGetBrollTool } from './adapters/tools/get-broll.tool.js';
 import { registerInstallAssetsTool } from './adapters/tools/install-assets.tool.js';
 import { registerJobStatusTool } from './adapters/tools/job-status.tool.js';
 import { registerListAssetsTool } from './adapters/tools/list-assets.tool.js';
@@ -20,6 +22,7 @@ import { SERVER_NAME, SERVER_VERSION, type Container } from './container.js';
 const INSTRUCTIONS = `Reelsmith turns a raw phone clip into finished reels (9:16, and 16:9, 1:1, 4:5 or 4:3 when the plan lists them).
 Flow: analyze (clipPath) → write an edit plan using the analysisId and word indexes → plan_edit (fix any issues it lists) → render (planId) → job_status until done → look to check frames (render's reply gives the times) → revise and render again; two review rounds at most. analyze and plan_edit also return craft hints and warnings (featured-word candidates, glue-word emphasis, missing music or camera, misheard names): act on them.
 No footage (a topic or a script): write the script yourself, call story (script, optional title, pace, voiceoverPath, styleId) → it returns an analysisId, the timed words, visual moments and a starter plan → plan_edit → render as above.
+Picture B-roll: on a reel over 20 s call find_broll (analysisId, planId) → pick 3–5 pictures that show what is said → get_broll → add its photo visuals with revise; never over the hook's first 2 s.
 Optional: list_assets (style, visual template, LUT, sound and profile ids, and optional font and model downloads; install_assets fetches them after you tell the user the size), find_visual_moments (where data visuals fit), clone_style (learn a style from the user's own 3–5 local reels). To change a saved plan use revise with edit commands, then render the new planId; undo and redo step back and forth. After plan_edit, revise with { op: "auto_motion" } adds camera motion and whooshes across the reel; do it by default on a talking head. export_subtitles (jobId of a finished render) writes an SRT/VTT file beside the reel when the user wants subtitles to upload.
 ${GUIDE_RULE}
 You only write the plan; Reelsmith draws every pixel.`;
@@ -32,6 +35,8 @@ export const TOOL_NAMES = [
   'look',
   'list_assets',
   'find_visual_moments',
+  'find_broll',
+  'get_broll',
   'clone_style',
   'revise',
   'undo',
@@ -55,6 +60,8 @@ export function createServer(container: Container): McpServer {
   registerLookTool(server, services);
   registerListAssetsTool(server, services);
   registerFindVisualMomentsTool(server, services);
+  registerFindBrollTool(server, services);
+  registerGetBrollTool(server, services);
   registerCloneStyleTool(server, services);
   registerReviseTools(server, services);
   registerStoryTool(server, services);

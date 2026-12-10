@@ -4,6 +4,7 @@ import { createAjvSlotValidator } from './adapters/ajv-slot-validator.adapter.js
 import { createCanvasKitPainter } from './adapters/canvaskit-painter.adapter.js';
 import { createFsFaceTrackSource } from './adapters/fs-face-track-source.adapter.js';
 import { createFsFontProvider } from './adapters/fs-font-provider.adapter.js';
+import { createFsImageSource } from './adapters/fs-image-source.adapter.js';
 import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 import { napiCompositing } from './adapters/napi-blend-probe.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
@@ -24,7 +25,7 @@ export interface RendererDeps {
   readonly installedFontsDir?: string;
   /** @reelsmith/viz's frame function; without it plan.visuals are skipped with a warning. */
   readonly visualFrames?: VisualFrameFn;
-  /** Images that display lists refer to; none by default. */
+  /** Images that display lists refer to; by default pictures on disk by absolute path. */
   readonly images?: ImageSource;
 }
 
@@ -64,7 +65,7 @@ export function createRenderer(deps: RendererDeps): Renderer {
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: createFsFaceTrackSource(),
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),
-    ...(deps.images === undefined ? {} : { images: deps.images }),
+    images: deps.images ?? createFsImageSource(),
     now: () => performance.now(),
   });
   const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });

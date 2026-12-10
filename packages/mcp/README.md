@@ -2,20 +2,22 @@
 
 The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 
-| Tool                  | What it does                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills          |
-| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan   |
-| `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases |
-| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template           |
-| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                      |
-| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                        |
-| `revise`              | planId + edit commands (`add_cut`, `set_grade`, `auto_motion`, …) → new planId, as one undo step          |
-| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                    |
-| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                          |
-| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                   |
-| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word            |
-| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words      |
+| Tool                  | What it does                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills             |
+| `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan      |
+| `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases    |
+| `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template              |
+| `find_broll`          | analysisId (+ planId) → lines worth B-roll: your own pictures and clips, CC0/public-domain photos, previews. |
+| `get_broll`           | Picked ids → files on disk (with provenance), `photo` or `video` visuals and the `add_visual` commands       |
+| `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                         |
+| `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                           |
+| `revise`              | planId + edit commands (`add_cut`, `add_visual`, `auto_motion`, …) → new planId, as one undo step            |
+| `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                       |
+| `render`              | planId → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget                             |
+| `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                      |
+| `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word               |
+| `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words         |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
 
@@ -141,15 +143,17 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 
 ## Settings (environment variables)
 
-| Variable                 | Default               | Meaning                                                                            |
-| ------------------------ | --------------------- | ---------------------------------------------------------------------------------- |
-| `REELSMITH_HOME`         | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                |
-| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000) |
-| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                     |
-| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                |
-| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                |
-| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                            |
-| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)              |
+| Variable                 | Default               | Meaning                                                                             |
+| ------------------------ | --------------------- | ----------------------------------------------------------------------------------- |
+| `REELSMITH_HOME`         | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                 |
+| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000)  |
+| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                      |
+| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                 |
+| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                 |
+| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                             |
+| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)               |
+| `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll (JPEG/PNG/WebP, MP4/MOV clips; a `name.txt` next to one adds words) |
+| `REELSMITH_BROLL_WEB`    | on                    | `0` = no web picture search; `find_broll` uses only your folder                     |
 
 ¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows
 (`C:\…`, `C:/…`, `\\server\share\…`, `~\…`) on any OS.
@@ -170,7 +174,13 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/jobs/<jobId>.json            job records, shared by every server process
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)
+<assets>/broll/openverse/<uuid>.jpg                 a CC0/public-domain picture from get_broll (15 MB max)
+<assets>/broll/openverse/<uuid>.json                its provenance: licence, creator, source page, URL, date
 ```
+
+Web pictures come only from Openverse (`api.openverse.org`, anonymous, at most one call every
+0.7 s, `license=cc0,pdm`), and the licence is checked again before each download. Nothing about
+the user or the clip is sent; the search words are the transcript words find_broll lists.
 
 stdout is the MCP protocol and nothing else; a test spawns `dist/main.js` and checks every stdout
 line is JSON-RPC.

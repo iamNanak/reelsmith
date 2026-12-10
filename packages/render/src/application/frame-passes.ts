@@ -7,6 +7,7 @@ import type { CaptionLook } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Rect, Size } from '../domain/geometry.js';
 import { splitAt, splitBand, type SplitWindow } from '../domain/split-band.js';
+import type { ClipFrames } from '../ports/clip-frames.port.js';
 import type { DisplayListPainter, ImageSource } from '../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
@@ -26,6 +27,8 @@ export type { PassCue } from './passes/overlay-passes.js';
 export interface PassVisuals {
   readonly frames: VisualFrameFn;
   readonly images: ImageSource;
+  /** Video B-roll frames (encode's FFmpeg decoders); absent reports clips as missing. */
+  readonly clips?: ClipFrames;
   readonly size: CanvasSize;
   readonly scheduled: readonly ScheduledVisual[];
 }
@@ -64,6 +67,8 @@ export interface FramePasses {
    * The camera moves only footage and speaker.
    */
   draw(frame: RgbaFrame, index: number): void;
+  /** Decodes the video B-roll frames output frame `index` shows; call it before `draw`. */
+  prepare(index: number): Promise<void>;
   /** Frames where a mask was expected but the source frame had none. */
   readonly maskMisses: number;
   /** Display-list image refs that could not be found. */
@@ -90,6 +95,7 @@ function visualPasses(
       painter: input.painter,
       frames: visuals.frames,
       images: visuals.images,
+      ...(visuals.clips === undefined ? {} : { clips: visuals.clips }),
       size: visuals.size,
       visuals: visuals.scheduled.filter(
         (item) => (item.visual.layout === 'behind-speaker') === behind,
@@ -160,6 +166,19 @@ function settled(input: PassInput, captionBox: Rect | undefined) {
   };
 }
 
+/** Decodes every video B-roll frame both visual passes draw at output frame `index`. */
+async function loadClips(
+  input: PassInput,
+  visuals: ReturnType<typeof visualPasses>,
+  index: number,
+): Promise<void> {
+  const clips = input.visuals?.clips;
+  if (visuals === undefined || clips === undefined) return;
+  const atMs = frameStartMs(input.rate, index);
+  const requests = [...visuals.behind.clipRequests(atMs), ...visuals.front.clipRequests(atMs)];
+  await clips.load(requests, input.rate);
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = new SpeakerPass(passInput.surface, {
     maskReady: passInput.maskReady,
@@ -192,5 +211,6 @@ export function createPasses(passInput: PassInput): FramePasses {
       const ctx = context(frame, index);
       for (const pass of passes) pass.render(frame, ctx);
     },
+    prepare: (index) => loadClips(input, visuals, index),
   };
 }

@@ -15,6 +15,7 @@ import { shownCaptionEvents } from '../domain/caption-hidden.js';
 import type { CaptionDesign } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
+import type { ClipFrames } from '../ports/clip-frames.port.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
@@ -73,6 +74,8 @@ export interface RenderRequest {
   readonly canvas?: Canvas;
   /** analyze's face-track.json, for camera moves aimed at the face. */
   readonly faceTrackPath?: string;
+  /** Video B-roll frames (`video` visuals); the caller opens and closes it. */
+  readonly clips?: ClipFrames;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -145,6 +148,10 @@ function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
   return { files, dest: scene.layout.designDest, shifts: scene.cueShifts, hook: scene.hookPlacer };
 }
 
+function withClips(visuals: NonNullable<RenderScene['visuals']>, clips: ClipFrames | undefined) {
+  return clips === undefined ? visuals : { ...visuals, clips };
+}
+
 /** The passes' inputs that come straight from the scene: look, camera, visuals and splits. */
 function sceneInput(req: RenderRequest, scene: RenderScene) {
   const { width, height } = req.analysis.media;
@@ -152,7 +159,7 @@ function sceneInput(req: RenderRequest, scene: RenderScene) {
     rate: req.source.frameRate,
     look: scene.look,
     camera: scene.camera,
-    ...(scene.visuals === undefined ? {} : { visuals: scene.visuals }),
+    ...(scene.visuals === undefined ? {} : { visuals: withClips(scene.visuals, req.clips) }),
     // The split candidates and the source frame size the bands are cut from.
     splits: { candidates: scene.splits, source: { width, height } },
   };

@@ -1,4 +1,5 @@
 import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmith/schema';
+import { isBleedPicture } from '../domain/bleed.js';
 import type { DisplayItem } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
 import { allowedArea, boxContains, layoutOn, type Box } from '../domain/safe-area.js';
@@ -46,6 +47,7 @@ function safeAreaIssues(items: readonly DisplayItem[], frame: Frame & Layout): V
   const { size } = frame;
   const area = allowedArea(frame.layout, size, frame.captionBox);
   const outside = items.some((item) => {
+    if (isBleedPicture(item, frame.layout, size)) return false;
     const box = itemBox(item);
     return box !== undefined && !boxContains(area, box);
   });

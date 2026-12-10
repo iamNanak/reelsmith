@@ -26,6 +26,7 @@ import {
 import { createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { visualFrame } from '@reelsmith/viz';
+import { createEncodeClipInspector } from './adapters/real/encode-clip-inspector.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
@@ -48,6 +49,7 @@ import type {
   VisualCatalog,
 } from './ports/catalog.port.js';
 import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
+import type { ClipInspector } from './ports/clip-inspector.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
@@ -72,6 +74,8 @@ export interface EngineAdapters {
   readonly shareCopier?: ShareCopier;
   /** SRT/VTT text from a plan (render's subtitlesFor); none → no subtitle export. */
   readonly subtitleMaker?: SubtitleMaker;
+  /** Video B-roll facts (encode's inspectClip); none → clips play from their start. */
+  readonly clipInspector?: ClipInspector;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -127,6 +131,7 @@ export async function createRealEngine(
     backdrops: createRealBackdropMaker(encode.value, fs),
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
+    clipInspector: createEncodeClipInspector(encode.value),
   });
 }
 
@@ -164,7 +169,15 @@ function reelRenderer(parts: {
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
     musicPath: (trackId) => music.trackPath(trackId),
-    render: (req) => renderer.render(req),
+    // Video B-roll decoders live for one render and stop with it.
+    render: async (req) => {
+      const clips = encode.openClipFrames(req.signal);
+      try {
+        return await renderer.render({ ...req, clips });
+      } finally {
+        await clips.close();
+      }
+    },
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),

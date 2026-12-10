@@ -79,14 +79,21 @@ export function drawCaption(frame: GrayFrame, caption: CaptionDraw): GrayFrame {
 }
 
 /** A decaying 1 kHz tick on every beat, over quiet noise. */
-export function clickTrack(options: { bpm: number; seconds: number; sampleRate: number }): Pcm {
+export function clickTrack(options: {
+  bpm: number;
+  seconds: number;
+  sampleRate: number;
+  /** When the first click sounds (default 0). */
+  offsetMs?: number;
+}): Pcm {
   const random = seeded(11);
   const total = Math.round(options.seconds * options.sampleRate);
   const period = 60 / options.bpm;
+  const offset = (options.offsetMs ?? 0) / 1000;
   const samples = new Float32Array(total);
   for (let index = 0; index < total; index += 1) {
     const t = index / options.sampleRate;
-    const sinceBeat = t % period;
+    const sinceBeat = t < offset ? Infinity : (t - offset) % period;
     const tick = 0.7 * Math.sin(2 * Math.PI * 1000 * t) * Math.exp(-40 * sinceBeat);
     samples[index] = tick + (random() - 0.5) * 0.01;
   }

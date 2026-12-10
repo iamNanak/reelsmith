@@ -39,12 +39,12 @@ a time outside the active range all give `{ items: [] }`. Call `validateVisual` 
 
 Painted in order. All coordinates are output-canvas pixels for `request.size`.
 
-| Item    | Fields                                                                                                     |
-| ------- | ---------------------------------------------------------------------------------------------------------- |
-| `rect`  | `x, y, width, height, fill, radius?`                                                                       |
-| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length) |
-| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`      |
-| `image` | `ref` (from the visual's data), `x, y, width, height`                                                      |
+| Item    | Fields                                                                                                                       |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `rect`  | `x, y, width, height, fill, radius?`                                                                                         |
+| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length)                   |
+| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`                        |
+| `image` | `ref` (from the visual's data), `x, y, width, height`, `cover?: { zoom, x, y }` (fill the box with a crop; x/y 0–1 place it) |
 
 Every item may carry `opacity` (0–1, multiplied into the paint alpha). Colours are theme tokens
 (`accent`, `neutral`, `text`, `background`), resolved by render from the reel style, or literal
@@ -69,16 +69,18 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
 
 ## Templates
 
-| id                | Layouts                                  | Data                                                        |
-| ----------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| `stat-counter`    | full-screen, lower-plate, behind-speaker | `value, unit?, label, from?`                                |
-| `comparison-bars` | full-screen, behind-speaker              | `title?, unit?, items[2–5]{label, value, highlight?}`       |
-| `line-reveal`     | full-screen, behind-speaker              | `title?, unit?, points[2–24]{x, y}`                         |
-| `progress-ring`   | full-screen, lower-plate, behind-speaker | `value, max? (100), label`                                  |
-| `before-after`    | full-screen, lower-plate, behind-speaker | `title?, unit?, before/after{label, value? , image?}`       |
-| `steps-list`      | full-screen, behind-speaker              | `title?, steps[2–6]`                                        |
-| `timeline`        | full-screen, behind-speaker              | `title?, items[2–6]{date, label, highlight?}`               |
-| `map-highlight`   | full-screen, behind-speaker              | `title?, places[1–5]{name, highlight?, lon?, lat?}, route?` |
+| id                | Layouts                                  | Data                                                                                                                                       |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stat-counter`    | full-screen, lower-plate, behind-speaker | `value, unit?, label, from?`                                                                                                               |
+| `comparison-bars` | full-screen, behind-speaker              | `title?, unit?, items[2–5]{label, value, highlight?}`                                                                                      |
+| `line-reveal`     | full-screen, behind-speaker              | `title?, unit?, points[2–24]{x, y}`                                                                                                        |
+| `progress-ring`   | full-screen, lower-plate, behind-speaker | `value, max? (100), label`                                                                                                                 |
+| `before-after`    | full-screen, lower-plate, behind-speaker | `title?, unit?, before/after{label, value? , image?}`                                                                                      |
+| `steps-list`      | full-screen, behind-speaker              | `title?, steps[2–6]`                                                                                                                       |
+| `timeline`        | full-screen, behind-speaker              | `title?, items[2–6]{date, label, highlight?}`                                                                                              |
+| `map-highlight`   | full-screen, behind-speaker              | `title?, places[1–5]{name, highlight?, lon?, lat?}, route?`                                                                                |
+| `photo`           | full-screen, split                       | `image` (a .jpg/.png/.webp path), `caption?`, `move?` (push-in, pull-out, pan-left, pan-right): picture B-roll, full-bleed, slow Ken Burns |
+| `video`           | full-screen, split                       | `video` (a .mp4/.mov/.m4v path), `startMs?`, `caption?`: muted video B-roll, full-bleed, played from `startMs` (image item with `frameMs`) |
 
 Each template lives in `src/templates/<id>/` and registers itself; see
 `.claude/skills/add-visual-template/SKILL.md` to add one.
