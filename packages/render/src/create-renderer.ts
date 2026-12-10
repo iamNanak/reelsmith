@@ -13,6 +13,7 @@ import { createStyleRegistry, type StyleSummary } from './application/style-regi
 import { createValidateStyleSlots } from './application/validate-style-slots.js';
 import { DEFAULT_CAPTION_DESIGN } from './domain/caption-paint.js';
 import type { ImageSource } from './ports/display-list-painter.port.js';
+import type { ImageDecoder } from './ports/image-decoder.port.js';
 import type { VisualFrameFn } from './ports/visual-frames.port.js';
 
 export interface RendererDeps {
@@ -26,6 +27,8 @@ export interface RendererDeps {
   readonly visualFrames?: VisualFrameFn;
   /** Images that display lists refer to; none by default. */
   readonly images?: ImageSource;
+  /** Decodes B-roll pictures; defaults to the napi adapter (createNapiImageDecoder). */
+  readonly imageDecoder?: ImageDecoder;
 }
 
 export interface Renderer {
