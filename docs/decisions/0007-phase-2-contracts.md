@@ -133,3 +133,29 @@ when the canvas is narrower or shorter than the clip (P2-12 auto-reframe).
   expression as frame mode. Nothing picks between the modes (mcp always renders frames), so no
   mode switch or extra warning is needed.
 - **Edit**: `setReframe` on a new `reframe` slice.
+
+## Later addition: `broll` (lead-approved)
+
+`broll?: BrollItem[]` on the edit plan (at most 40), optional within v1. Each item is `id`, `path`,
+`anchor` (start and end word), `layout`, and optional `trimStartMs`, `focus`, `position`,
+`transition` and `sound`. Design and decisions: [0014](0014-broll.md).
+
+- **Absent**: the plan renders exactly as before, with the same plan id. No defaults are written
+  into the plan (no zod `.default()`), and `transition` and `sound` are plain id strings.
+- **Checks sit in three places.**
+  - schema (`checkPlanAgainstAnalysis`): `DUPLICATE_ID`, word range, `BROLL_WORD_CUT`,
+    `BROLL_OVERLAP`, `BROLL_OVERLAPS_VISUAL`, `BROLL_TOO_SHORT`, `BROLL_CUTOUT_NO_PERSON`,
+    `BROLL_IGNORED_FIELD` for `position`.
+  - render (`validateBroll`, run by `plan_edit` and `render`): hook delay and overlap, low
+    resolution, split fallback, unknown transition, style defaults, stacked sound, and
+    `BROLL_VIDEO_NOT_YET` in Part A.
+  - mcp (`engineIssues`): file missing, unreadable, unsupported, HEIC on Windows and Linux, and
+    `SFX_UNKNOWN`.
+- **mcp → render**: mcp probes each unique file once and passes a `BrollMediaMap` (broll id →
+  facts such as kind, size, orientation) in `RenderRequest.broll`. Render never opens the plan's
+  paths for probing; a missing entry is `BROLL_MEDIA_MISSING`.
+- **mcp → encode**: `Encode.probeBroll` (ffprobe, plus `sips` for HEIC on macOS) returns the
+  facts mcp turns into the map. Render does not import encode and encode does not import render;
+  mcp joins them by shape, like `ReelEngines`.
+- **Render** takes the entry sounds as extra `Sfx` entries (`broll-<id>`) for the encode mix.
+- **Edit**: `add_broll`, `update_broll`, `remove_broll` on a new `broll` slice.

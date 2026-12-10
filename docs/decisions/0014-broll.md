@@ -1,0 +1,210 @@
+# 0014: B-roll
+
+**Status:** accepted on 2026-12-10 by Nanak (Phase 1 lead). Part A (pictures) is built first on
+`feat/broll-a`; Part B (video clips) follows.
+
+## Context
+
+B-roll means showing the user's own photos or video clips over chosen spoken moments while the
+speaker keeps talking. It is gap #1 in the Jupitrr audit and catalogue items F4 and F18
+(`docs/research/style-catalogue.md`). It also unlocks a dim behind a card, a slow zoom on stills
+and part of two other gaps.
+
+Nothing exists today: no plan field, no image decoding (`ImageSource` falls back to `NO_IMAGES`
+in `render-scene.ts`), no blur or dim effects.
+
+The rule "the agent decides, the engine draws" means the agent may only **choose**: which file,
+which spoken words, which layout, and the name of a transition and a sound. It never writes
+pixels, colours or motion. The designer's numbers for motion live in the style folder.
+
+The full design is in the B-roll plan (`~/reelsmith-paused/plans/broll-plan.md`); the Part A
+build plan is `~/reelsmith-paused/plans/broll-part-a-plan.md`.
+
+## Decision
+
+**A new optional top-level `broll` list in the edit plan, and a new render layer that draws it,
+with designer transitions in `styles/<id>/broll.json`.** The list is a lead change to
+`packages/schema`, optional within v1. A plan without `broll` renders byte-identical, with the
+same plan id.
+
+### Approved answers (lead, 2026-12-10)
+
+| Question                    | Decision                                                                                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Media source                | User's **local files only**. No stock search (Pexels can come later).                                                                                                                           |
+| Media type                  | **Pictures and video clips**. Pictures built and merged first, then video. Clip sound is **muted**.                                                                                             |
+| Layouts                     | **All six**: `full`, `fit` (picture over a blurred copy), `card` (framed, footage dimmed), `overlay` (small box), `split-top`/`split-bottom`, `cutout` (behind the speaker).                    |
+| Plan shape                  | New optional top-level **`broll` list** in `packages/schema` (lead change, v1-additive).                                                                                                        |
+| Clip shorter than its words | **Hold the last frame**, warning `BROLL_CLIP_SHORT` (Part B).                                                                                                                                   |
+| Motion and sound            | **All transitions and sound now**: none, fade, slide, appear, zoom-out, plus a style sound at entry. The motion is designer data in the style, never agent-written.                             |
+| Overlaps                    | **Hook beats B-roll.** Full-type layouts wait until the hook ends; card and overlay only warn. B-roll overlapping a data visual or another B-roll is an **error**. Captions always draw on top. |
+| HEIC                        | **Mac converts** once with the built-in `sips`. Windows and Linux get the error `BROLL_HEIC_UNSUPPORTED` with a "save as JPEG/PNG" hint.                                                        |
+| Engine approach             | **New render layer.** Pictures are decoded once and cached. Each video clip gets its own FFmpeg frame reader. Transitions are curves from `broll.json`.                                         |
+
+### The plan field
+
+`packages/schema/src/domain/broll.ts`, added to `edit-plan.ts` as `broll?: BrollItem[]` (at most
+40):
+
+```jsonc
+"broll": [{
+  "id": "b1",
+  "path": "/Users/me/Pictures/office.jpg",   // absolute; `~` expanded by MCP like source.path
+  "anchor": { "startWord": 12, "endWord": 19 },
+  "layout": "full",          // full | fit | card | overlay | split-top | split-bottom | cutout
+  "trimStartMs": 1500,       // optional, video only: where in the clip to start
+  "focus": { "x": 0.5, "y": 0.35 }, // optional 0..1 crop centre for cropping layouts
+  "position": "upper",       // optional, overlay only: auto | upper | lower (absent = auto)
+  "transition": "slide",     // optional: a transition id of the style (absent = style default)
+  "sound": "whoosh"          // optional: SFX id or "none" (absent = style default)
+}]
+```
+
+- Picture or video is **detected by probing**; the agent never states it.
+- Defaults are never written into the plan (that would change every `planId`), so
+  `BrollItemSchema` has no zod `.default()`.
+- `broll` ids are registered in `plan-id-owners.ts` (`DUPLICATE_ID`).
+- Analysis-dependent checks go in `checkPlanAgainstAnalysis`.
+
+### How the engine draws it
+
+1. **Timing** (`render/src/domain/broll-schedule.ts`):
+   - The window comes from `resolveAnchor`, so it is in output time and **plays smoothly across
+     any cut inside it**, which hides jump cuts.
+   - **Hook:** full, fit, split and cutout start after `hookEndMs` (`BROLL_HOOK_DELAYED`), or are
+     dropped if nothing is left. Card and overlay stay and warn `BROLL_HOOK_OVERLAP`; the hook
+     draws on top.
+   - **Entry and exit** take the transition's designer durations. If the window is shorter than
+     entry plus exit, both are scaled down proportionally, to no less than the designer minimum.
+   - **Back-to-back B-rolls**: no exit for the first; the second enters over it.
+2. **Geometry per canvas** (`render/src/domain/broll-layout.ts`):
+   - **Cover-fit with `focus`** for full, split and cutout.
+   - **Contain-fit over a blurred, darkened copy** for `fit`.
+   - **Card:** a designer box, frame and radius, and a dim of the footage.
+   - **Overlay:** a designer box size, placed clear of the face and the caption box; `position`
+     picks upper or lower.
+   - **Split:** B-roll in one band, footage in the other. A canvas that cannot split falls back
+     to `card` with `BROLL_SPLIT_FALLBACK`.
+3. **Layer order:**
+   - **`cutout`** draws behind the speaker.
+   - **Other layouts** draw just before the hook:
+     `footage → back cues → behind visuals → speaker → in-front → visuals → B-roll → hook → captions`.
+   - Back cues are hidden while full, fit, split or cutout B-roll is on.
+   - When an opaque full or fit B-roll is fully on screen, the footage and speaker passes are
+     skipped.
+4. **Transitions** (`broll-motion.ts`): the style's `broll.json` gives each transition as numbers
+   (duration, a cubic-bezier easing, from/to for opacity, offset and scale). The engine only
+   interpolates them; there is no animation code per style. The exit mirrors the entry.
+5. **Sound:** at each B-roll's entry, the plan's `sound`, or else the style default for that
+   transition, goes into the existing SFX mix. `"none"` silences it. A plan `audio.sfx` entry
+   within 300 ms warns `BROLL_SOUND_STACKED`.
+6. **Pictures:** decoded once per canvas and layout box, then cached. EXIF orientation applied;
+   converted to sRGB 8-bit; alpha kept; huge photos scaled down at decode time. HEIC on Mac goes
+   through `sips` to a cached PNG.
+7. **Video clips** (Part B): one FFmpeg frame reader per clip, muted, on the reel's frame grid,
+   last frame held at the end.
+
+### Style contract (designer data)
+
+- `styles/<id>/broll.json` holds: `defaultTransition` and its transitions
+  (`{label, durationMs, minMs, easing, from, to, sound, leadMs, gainDb}`); the card look (box
+  sizes per canvas in design pixels, radius, frame colour and width, dim opacity); the overlay box
+  size and margins; the `fit` blur radius and darken amount; the default layout guidance text.
+- A style **without** `broll.json` still renders B-roll with built-in neutral defaults (fade, no
+  sound) and gives the warning `BROLL_STYLE_DEFAULTS`.
+- **Mural** gets a `broll.json` marked as an engineering stand-in (like 0009).
+- `GUIDE.md` gets a B-roll section: which layout for what, at most one B-roll every few seconds,
+  leave the first sentence to the speaker, check with `look`.
+
+### Issue codes
+
+Checked in the shared validators, so `plan_edit` and `render` agree.
+
+| Code                                          | Severity | When                                                                          |
+| --------------------------------------------- | -------- | ----------------------------------------------------------------------------- |
+| `BROLL_FILE_NOT_FOUND` / `BROLL_NOT_READABLE` | error    | path missing, or a folder, or no permission (macOS privacy hint as for clips) |
+| `BROLL_UNSUPPORTED`                           | error    | not a decodable picture or video (e.g. an audio file, PDF, corrupt file)      |
+| `BROLL_HEIC_UNSUPPORTED`                      | error    | HEIC on Windows or Linux                                                      |
+| `BROLL_WORD_CUT`                              | error    | every word in the anchor is cut (matches `FEATURED_WORD_CUT`)                 |
+| `BROLL_OVERLAP`                               | error    | two B-rolls overlap in output time                                            |
+| `BROLL_OVERLAPS_VISUAL`                       | error    | a B-roll overlaps a data visual in output time                                |
+| `BROLL_TOO_SHORT`                             | error    | window under 600 ms after cuts                                                |
+| `BROLL_CUTOUT_NO_PERSON`                      | error    | `cutout` on a story-mode reel or an analysis without person masks             |
+| `BROLL_TRIM_PAST_END`                         | error    | `trimStartMs` is at or past the clip length (Part B)                          |
+| `BROLL_CLIP_SHORT`                            | warning  | clip (after trim) is shorter than the window: last frame held (Part B)        |
+| `BROLL_HOOK_DELAYED` / `BROLL_HOOK_OVERLAP`   | warning  | see the hook rule above                                                       |
+| `BROLL_LOW_RES`                               | warning  | picture or clip too small for its box: it will look soft                      |
+| `BROLL_SPLIT_FALLBACK`                        | warning  | the canvas can't split, so a card is drawn instead                            |
+| `BROLL_IGNORED_FIELD`                         | warning  | `trimStartMs` on a picture, `position` on a non-overlay                       |
+| `BROLL_TRANSITION_UNKNOWN` / `SFX_UNKNOWN`    | warning  | unknown name: style default used, with a did-you-mean suggestion              |
+| `BROLL_SOUND_STACKED`                         | warning  | the B-roll sound lands within 300 ms of a plan SFX                            |
+| `BROLL_HDR_APPROXIMATE`                       | warning  | HDR clip (e.g. iPhone HLG) converted approximately (Part B)                   |
+
+### Part A and Part B
+
+- **Part A: pictures** (mergeable on its own): docs, schema field and checks, a decoder spike,
+  probe plus HEIC, the style contract, render domain and passes, sound, MCP, edit commands,
+  golden fixtures and the picture-only golden case.
+- **Part B: video clips**: encode frame reader (trim, frame grid, colour, rotation, scale per box,
+  blurred copy for `fit`, no audio, hold last frame), render wiring (readers opened and closed by
+  window, flat memory with three clips), video checks, golden video case, speed measurement.
+
+## Decisions taken in this plan
+
+Taken while drafting the Part A plan (2026-12-10). Later tasks quote this list.
+
+- **Video in Part A.** Video files, and animated GIF (which counts as video), are refused with
+  the error `BROLL_VIDEO_NOT_YET` until Part B.
+- **`transition` and `sound` are id strings, not enums.** The valid ids belong to the style and
+  the SFX library. An unknown id is a warning with a fallback (`BROLL_TRANSITION_UNKNOWN`,
+  `SFX_UNKNOWN`), not a schema error.
+- **Split layouts.** The footage half hard-cuts; the picture half plays its transition, clipped
+  to its half.
+- **Back-to-back** means a gap of 250 ms or less. The first B-roll then skips its exit.
+- **Hook delay.** If waiting for the hook leaves less than 600 ms, the B-roll is dropped.
+- **Transparent pictures.** `full` and split sit over black; `fit` over its blurred backdrop;
+  `card` over the frame colour; `overlay` and `cutout` keep the alpha.
+- **HEIC** is detected by the `ftyp` brand in the file header, not by the file extension.
+- **Overlay `auto`** tries the upper position, then the lower, and takes the one with the least
+  overlap; with no face track it uses the upper.
+- **Card placement.** The card is centred in the safe area above the captions, with a per-canvas
+  design box. A 9:16 box is required in every style's `broll.json`.
+- **Low resolution** means the picture needs more than 2x enlargement to fill its box.
+- **Memory.** All pictures are decoded before the frame loop. Worst case is about 330 MB for 40
+  pictures.
+- **`BROLL_STYLE_DEFAULTS` is a warning.** `PlanIssue` has no info severity, and this change adds
+  none.
+- **Two new codes:** `BROLL_MEDIA_MISSING` (a wiring bug: a plan item has no probed media) and
+  `BROLL_STYLE_INVALID` (a broken `broll.json`, with the field path).
+- **Entry sounds** are computed in output time (after cuts and any hook delay) and then mapped
+  back to source time. Their SFX id is `broll-<id>`.
+- **`Surface.drawImage` is the one new compositor call.**
+- **No `RenderReport` change.** Stills and look times come from the plan.
+- **Render has its own safe box and speaker boxes.** Render cannot import `viz`, so it does not
+  reuse viz's placement code; it keeps small copies (`safeBox`, `speakerBoxes`).
+- **Decoder choice:** pending spike (Task 3). Candidates are `@napi-rs/canvas` `loadImage` and a
+  single-frame FFmpeg decode; the result is recorded here.
+
+## Alternatives considered
+
+1. **Draw B-roll as a `viz` visual** (`visuals[]`). Rejected: viz has no image decoding, its
+   display lists are for data graphics, and render must not import viz.
+2. **A style cue (Lottie) with a picture slot.** Rejected: pictures are the user's files, not
+   designer art, and the layouts (cover-fit, blur, split) need engine geometry.
+3. **A new render layer plus designer numbers** (chosen). The look is data; the engine only
+   interpolates it.
+
+## Consequences
+
+- Old plans, old styles and old renders are unchanged; a plan without `broll` is byte-identical
+  with the same plan id.
+- `packages/schema` grows by one optional field and its checks (lead-approved, v1-additive).
+  Nothing else in the schema changes.
+- The style contract grows by `broll.json`. Mural ships a labelled stand-in; it must not ship in
+  a public release (as 0009).
+- Render gains an image decoder port and one compositor call, `Surface.drawImage`. Encode gains
+  `probeBroll`; MCP joins the two by shape.
+- Revise gets `add_broll`, `update_broll` and `remove_broll`, with undo.
+- Test media is generated by FFmpeg (`lavfi`), so there is no licence problem. The Google Drive
+  asset pack is never committed, bundled or used in golden fixtures, CI or samples.
+- Still open: the decoder choice (Task 3); the Part B video reader.
