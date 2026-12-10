@@ -84,12 +84,13 @@ describe('export_subtitles', () => {
   it('S8: a plan that cuts every word gives SUBTITLES_EMPTY from the real maker, no file', async () => {
     h = await startHarness({ overrides: real });
     // Cut each word's own range: 1 s or more of silence stays, so plan_edit accepts the plan.
+    // No featured words: a featured word inside a cut is FEATURED_WORD_CUT.
     const cutAll = exampleAnalysis().transcript.words.map((word) => ({
       id: `cut-${String(word.i)}`,
       range: word.range,
       reason: 'manual',
     }));
-    const done = await renderDone({ cuts: cutAll });
+    const done = await renderDone({ cuts: cutAll, style: { id: 'billboard', slots: {} } });
     const out = await h.call('export_subtitles', { jobId: done.structured['jobId'] });
     expect(out.isError).toBe(true);
     expect(out.text).toContain('SUBTITLES_EMPTY');

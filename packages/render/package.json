@@ -10,6 +10,11 @@
       "@reelsmith/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./plan-checks": {
+      "@reelsmith/source": "./src/plan-checks.ts",
+      "types": "./dist/plan-checks.d.ts",
+      "default": "./dist/plan-checks.js"
     }
   },
   "files": [

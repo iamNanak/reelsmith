@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises';
 import { installCall } from '@reelsmith/platform';
+import { checkPlanSlotAnchors } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type PlanIssue } from '@reelsmith/schema';
 import type { AssetInstaller } from '../../ports/asset-installer.port.js';
 import type {
@@ -47,11 +48,18 @@ export function createFakeFrameGrabber(): FrameGrabber {
   };
 }
 
-/** Accepts any slots of the fake style; any other style is STYLE_UNKNOWN, as render says. */
+/**
+ * The fake style's slots get render's anchor rules (words exist, ids unique, no overlaps, not
+ * all cut), without a slot schema; any other style is STYLE_UNKNOWN, as render says.
+ */
 export function createFakeSlotValidator(): SlotValidator {
   return {
-    validate: (plan) =>
-      Promise.resolve(plan.style.id === FAKE_STYLE_ID ? [] : [unknownStyle(plan.style.id)]),
+    validate: (plan, analysis) =>
+      Promise.resolve(
+        plan.style.id === FAKE_STYLE_ID
+          ? checkPlanSlotAnchors(plan, analysis)
+          : [unknownStyle(plan.style.id)],
+      ),
   };
 }
 

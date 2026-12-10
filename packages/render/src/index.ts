@@ -62,3 +62,4 @@ export {
 export { formatSrt, formatVtt } from './domain/subtitle-format.js';
 export type { SubtitleCue } from './domain/subtitle-cues.js';
 export { drawsTranslation } from './domain/caption-segments.js';
+export { checkPlanSlotAnchors } from './domain/anchored-slots.js';

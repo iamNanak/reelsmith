@@ -86,6 +86,21 @@ describe('plan_edit', () => {
     expect(result.text).toContain('Did you mean "billboard"?');
   });
 
+  it('flags featured anchors past the transcript and repeated featured ids', async () => {
+    const featured = [
+      { id: 'f-x', anchor: { startWord: 50, endWord: 50 } },
+      { id: 'f-nobody', anchor: { startWord: 0, endWord: 0 } },
+      { id: 'f-nobody', anchor: { startWord: 7, endWord: 7 } },
+    ];
+    const plan = h.plan(clipPath, analysisId, { style: { id: 'billboard', slots: { featured } } });
+    const result = await h.call('plan_edit', { plan });
+    expect(result.isError).toBe(true);
+    expect(codes(result.structured).sort()).toEqual([
+      'SLOT_ANCHOR_UNKNOWN_WORD',
+      'SLOT_ID_DUPLICATE',
+    ]);
+  });
+
   it('shows at most 20 issues, errors first, then "…and N more"', async () => {
     const emphasis = Array.from({ length: 25 }, (_, i) => 500 + i);
     const result = await h.call('plan_edit', {

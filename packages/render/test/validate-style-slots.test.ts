@@ -66,6 +66,18 @@ describe('validateStyleSlots with the static fixture style', () => {
     };
     expect(await codes(withSlots(slots))).toEqual(['FEATURED_WORD_CUT', 'FEATURED_TEXT_TOO_LONG']);
   });
+
+  it('reports a featured anchor past the transcript and a repeated id', async () => {
+    const outside = { featured: [{ id: 'f-x', anchor: { startWord: 50, endWord: 50 } }] };
+    expect(await codes(withSlots(outside))).toEqual(['SLOT_ANCHOR_UNKNOWN_WORD']);
+    const twice = {
+      featured: [
+        { id: 'f-nobody', anchor: { startWord: 0, endWord: 0 } },
+        { id: 'f-nobody', anchor: { startWord: 7, endWord: 7 } },
+      ],
+    };
+    expect(await codes(withSlots(twice))).toEqual(['SLOT_ID_DUPLICATE']);
+  });
 });
 
 describe('validateStyleSlots with a hook card (presets-fixture)', () => {

@@ -229,6 +229,9 @@ importers:
 
   apps/viewer:
     dependencies:
+      '@reelsmith/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@reelsmith/schema':
         specifier: workspace:*
         version: link:../../packages/schema

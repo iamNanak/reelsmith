@@ -1,6 +1,7 @@
 // Turns the raw plan text plus the analysis into everything the panels show.
 // A namespace import (not named imports) so a function the schema has not exported yet
 // fails only the panel that calls it, instead of failing the whole module graph.
+import { checkPlanSlotAnchors } from '@reelsmith/render/plan-checks';
 import * as schema from '@reelsmith/schema';
 import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
 
@@ -9,7 +10,7 @@ export type Timeline = ReturnType<typeof schema.buildTimeline>;
 export interface ViewModel {
   readonly analysis: Analysis;
   readonly plan: EditPlan | undefined;
-  /** Parse issues, then (when the plan parses) the checks against the analysis. */
+  /** Parse issues, then (when the plan parses) the checks against the analysis and slot anchors. */
   readonly issues: () => readonly PlanIssue[];
   /** Lazy, so a bug in a schema function only breaks the panels that call it. */
   readonly timeline: () => Timeline | undefined;
@@ -45,7 +46,14 @@ export function buildViewModel(planText: string, analysis: Analysis): ViewModel 
   return {
     analysis,
     plan,
-    issues: () => schema.checkPlanAgainstAnalysis(plan, analysis),
+    issues: () => planIssues(plan, analysis),
     timeline: () => (cached ??= schema.buildTimeline(plan, analysis)),
   };
+}
+
+/** plan_edit's order: slot anchors only once the plan matches the analysis. */
+function planIssues(plan: EditPlan, analysis: Analysis): readonly PlanIssue[] {
+  const issues = schema.checkPlanAgainstAnalysis(plan, analysis);
+  if (schema.hasErrors(issues)) return issues;
+  return [...issues, ...checkPlanSlotAnchors(plan, analysis)];
 }

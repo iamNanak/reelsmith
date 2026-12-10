@@ -12,6 +12,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@reelsmith/render": "workspace:*",
     "@reelsmith/schema": "workspace:*"
   },
   "devDependencies": {
