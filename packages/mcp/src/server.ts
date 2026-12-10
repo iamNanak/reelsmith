@@ -18,7 +18,7 @@ import { errorResult } from './adapters/tools/tool-kit.js';
 import { SERVER_NAME, SERVER_VERSION, type Container } from './container.js';
 
 const INSTRUCTIONS = `Reelsmith turns a raw phone clip into finished reels (9:16, and 16:9, 1:1, 4:5 or 4:3 when the plan lists them).
-Flow: analyze (clipPath) → write an edit plan using the analysisId and word indexes → plan_edit (fix any issues it lists) → render (planId) → job_status until done → look to check frames.
+Flow: analyze (clipPath) → write an edit plan using the analysisId and word indexes → plan_edit (fix any issues it lists) → render (planId) → job_status until done → look to check frames (render's reply gives the times) → revise and render again; two review rounds at most. analyze and plan_edit also return craft hints and warnings (featured-word candidates, glue-word emphasis, missing music or camera, misheard names): act on them.
 No footage (a topic or a script): write the script yourself, call story (script, optional title, pace, voiceoverPath, styleId) → it returns an analysisId, the timed words, visual moments and a starter plan → plan_edit → render as above.
 Optional: list_assets (style, visual template, LUT, sound and profile ids, and optional font and model downloads; install_assets fetches them after you tell the user the size), find_visual_moments (where data visuals fit), clone_style (learn a style from the user's own 3–5 local reels). To change a saved plan use revise with edit commands, then render the new planId; undo and redo step back and forth. export_subtitles (jobId of a finished render) writes an SRT/VTT file beside the reel when the user wants subtitles to upload.
 ${GUIDE_RULE}

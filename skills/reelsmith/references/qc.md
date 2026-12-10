@@ -35,8 +35,9 @@ Read `plan_edit` and `render` warnings too; each comes with a hint.
 
 ## Fix, render, look again
 
-Fix with `revise` (it's one undoable step per change), render again, and pull the same frames. Repeat
-until every box is ticked. Don't tell the user it's done before that.
+Fix with `revise` (it's one undoable step per change), render again, and pull the same frames.
+`render`'s reply lists the exact `look` times (the first frame and the middle of every featured
+cue). Do at most two review rounds; if boxes are still open after that, hand over and name them.
 
 For a video that matters (a launch, a client, a sponsor), ask a fresh agent that didn't make it to
 run this checklist on the frames. You'll have stopped seeing your own mistakes.

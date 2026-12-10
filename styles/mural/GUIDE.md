@@ -310,4 +310,8 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `HOOK_COVERS_FACE` or `HOOK_CAPTION_COLLISION`       | Use `position: "auto"` or another named position, or `captions: "hide"`                                     |
 | `HOOK_OVERLAPS_CUE` or `HOOK_OVERLAPS_SPLIT`         | Move the featured cue or split screen after the hook card (or end the card earlier with `untilWord`)        |
 | `HOOK_PRESET_UNKNOWN` or `HOOK_PALETTE_UNKNOWN`      | Use a preset and palette `list_assets` lists for Mural (`pills`, `box`)                                     |
+| `EMPHASIS_GLUE_WORD` or `FEATURED_GLUE_WORD`         | Drop "the", "its", "on", "gets"; use the words the hint names (numbers, names, beat words)                  |
+| `FEATURED_SPARSE`                                    | One cue per beat, about one every 4–6 s; `analyze` lists candidates per beat                                |
+| `MUSIC_MISSING` or `CAMERA_MISSING` (reel over 30 s) | Add ducked CC0 music; a punch-in on the hook and the twist, up to three accents (section 4)                 |
+| `LIKELY_MISHEARD`                                    | Look up the real spelling, then `captions.replace`; leave it if the words are right                         |
 | `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |

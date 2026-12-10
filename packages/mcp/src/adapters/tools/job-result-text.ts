@@ -3,6 +3,7 @@ import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
 import { hookRenderLook } from '../../domain/hook-look.js';
 import type { JobKind, JobResult, ReelOutput } from '../../domain/job.js';
+import { reviewRenderLook } from '../../domain/review-look.js';
 
 /**
  * Everything the agent should hear about a finished job: every rendered canvas, the analysis
@@ -54,6 +55,7 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
     return [
       'optional: for YouTube or LinkedIn subtitles, call export_subtitles with this jobId.',
       ...hookRenderLook(result.report),
+      ...reviewRenderLook(result.report),
       `next: call look with this jobId to check the reel${which}.`,
     ];
   }

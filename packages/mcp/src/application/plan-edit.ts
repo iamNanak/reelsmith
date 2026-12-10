@@ -9,6 +9,7 @@ import {
   type PlanIssue,
 } from '@reelsmith/schema';
 import { capabilityIssues } from '../domain/capabilities.js';
+import { craftIssues } from '../domain/craft-issues.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
@@ -19,6 +20,7 @@ import type {
   MusicLibrary,
   SlotValidator,
   StyleCatalog,
+  StyleInfo,
   VisualCatalog,
   VisualFrameCheck,
 } from '../ports/catalog.port.js';
@@ -122,11 +124,7 @@ async function engineIssues(
     analysis: stored.analysis,
     styleIds: styles.map((style) => style.id),
     trackIds: tracks.map((track) => track.id),
-    trackInstall: Object.fromEntries(
-      tracks
-        .filter((t) => !t.installed)
-        .map((t) => [t.id, { call: deps.music.installCall([t.id]), sizeBytes: t.sizeBytes }]),
-    ),
+    trackInstall: trackInstalls(deps.music, tracks),
     lutIds: luts.map((lut) => lut.id),
     sfxIds: sounds.map((sound) => sound.id),
     profileIds,
@@ -138,7 +136,30 @@ async function engineIssues(
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
-  return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues)];
+  const craft = craftIssues({
+    plan,
+    analysis: stored.analysis,
+    featuredSlot: hasFeatured(styles, plan),
+  });
+  return [...capability, ...visuals, ...(styleMissing ? [] : slotIssues), ...craft];
+}
+
+function trackInstalls(
+  music: MusicLibrary,
+  tracks: Awaited<ReturnType<MusicLibrary['listTracks']>>,
+) {
+  return Object.fromEntries(
+    tracks
+      .filter((t) => !t.installed)
+      .map((t) => [t.id, { call: music.installCall([t.id]), sizeBytes: t.sizeBytes }]),
+  );
+}
+
+/** The plan's style has a `featured` slot, so craft checks count its big words. */
+function hasFeatured(styles: readonly StyleInfo[], plan: EditPlan): boolean {
+  const style = styles.find((s) => s.id === plan.style.id);
+  const schema = style?.slots as { properties?: Record<string, unknown> } | undefined;
+  return schema?.properties?.['featured'] !== undefined;
 }
 
 /**

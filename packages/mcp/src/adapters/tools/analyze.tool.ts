@@ -6,6 +6,7 @@ import { submitAnalyze } from '../../application/analyze-clip.js';
 import type { Services } from '../../application/services.js';
 import { formatIssues } from '../../domain/format-issues.js';
 import { formatTranscript } from '../../domain/format-transcript.js';
+import { hintLines, transcriptHints } from '../../domain/hint-lines.js';
 import { stillContent } from './stills.js';
 import { allGuideLines } from './style-guides.js';
 import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from './tool-kit.js';
@@ -100,8 +101,11 @@ async function analysisSummary(
   if (transcript.page < transcript.pageCount) {
     lines.push(`(more: call analyze again with transcriptPage: ${String(transcript.page + 1)})`);
   }
-  // The guides go with page 1 only, so paging through a long transcript does not repeat them.
-  if (transcript.page === 1) lines.push(...(await allGuideLines(services)));
+  // Hints and guides go with page 1 only, so paging through a long transcript does not repeat them.
+  if (transcript.page === 1) {
+    lines.push(...hintLines(transcriptHints(analysis.transcript.words)));
+    lines.push(...(await allGuideLines(services)));
+  }
   const structured = {
     analysisId: analysis.id,
     clipPath: analysis.media.path,
