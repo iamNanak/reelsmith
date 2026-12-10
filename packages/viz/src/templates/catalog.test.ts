@@ -31,6 +31,7 @@ describe('template catalog', () => {
       'photo',
       'process-flow',
       'progress-ring',
+      'receipt-card',
       'short-list',
       'stat-counter',
       'steps-list',
