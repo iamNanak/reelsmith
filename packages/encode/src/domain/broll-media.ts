@@ -1,5 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import type { ProbeFacts } from './probe-facts.js';
+import { swapsSides, type Orientation } from './exif-orientation.js';
+import type { ProbeFacts, VideoFacts } from './probe-facts.js';
 
 /** What the render needs to place one B-roll file. */
 export interface BrollMediaFacts {
@@ -42,16 +43,30 @@ function isStill(facts: ProbeFacts): boolean {
 const isMoving = (facts: ProbeFacts): boolean =>
   (frameTotal(facts) ?? 0) > 1 || lengthMs(facts) >= VIDEO_MIN_MS;
 
+/**
+ * A picture's upright size. FFmpeg keeps a JPEG's EXIF orientation off the stream (only the
+ * decoded frame carries it), so the stored size is turned here, as the decoder turns the pixels.
+ */
+function uprightSize(video: VideoFacts, orientation: Orientation | undefined) {
+  if (orientation === undefined) return { width: video.displayWidth, height: video.displayHeight };
+  const turned = swapsSides(orientation);
+  return {
+    width: turned ? video.height : video.width,
+    height: turned ? video.width : video.height,
+  };
+}
+
 /** Sorts a probed B-roll file into image or video, or says why it cannot be used. */
 export function classifyBrollMedia(
   facts: ProbeFacts,
-  path: string,
+  file: { readonly path: string; readonly orientation?: Orientation | undefined },
 ): Result<BrollMediaFacts, EngineError> {
   const { video } = facts;
+  const { path } = file;
   if (video === undefined) return err(brollUnsupported(path, 'has no picture (audio only?)'));
   const [width, height] = [video.displayWidth, video.displayHeight];
   if (width <= 0 || height <= 0) return err(brollUnsupported(path, 'has no readable picture size'));
-  if (isStill(facts)) return ok({ kind: 'image', path, width, height });
+  if (isStill(facts)) return ok({ kind: 'image', path, ...uprightSize(video, file.orientation) });
   if (isMoving(facts)) {
     return ok({ kind: 'video', path, width, height, durationMs: lengthMs(facts) });
   }

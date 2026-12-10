@@ -96,10 +96,62 @@ function writeFixtures(file: FileOf): void {
     format: 'image/jpeg',
   });
   writeFileSync(file('rot6.jpg'), withExifOrientation(stored, 6));
+  const marked = picture({
+    size: [80, 60],
+    blocks: [
+      ['#ff0000', 0, 0, 20],
+      ['#00ff00', 60, 0, 20],
+    ],
+    format: 'image/jpeg',
+  });
+  for (const o of ORIENTATIONS)
+    writeFileSync(file(`orient-${String(o)}.jpg`), withExifOrientation(marked, o));
   writeFileSync(file('big.jpg'), picture({ size: [8000, 6000], format: 'image/jpeg' }));
   writeFileSync(file('plain.jpg'), picture({ size: [120, 80], format: 'image/jpeg' }));
   writeFileSync(file('alpha.png'), picture({ size: [50, 40], format: 'image/png', alpha: 0.5 }));
   writeFileSync(file('note.txt'), 'this is not a picture');
+}
+
+const ORIENTATIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+/**
+ * Upright corner of the stored top-left (red) and top-right (green) blocks per EXIF orientation.
+ * The same table is encode's probe contract (probe-broll.int.test.ts): the probed size and the
+ * decoded size must agree for every orientation (final review I1).
+ */
+const UPRIGHT_CORNERS: Record<number, readonly [string, string]> = {
+  1: ['TL', 'TR'],
+  2: ['TR', 'TL'],
+  3: ['BR', 'BL'],
+  4: ['BL', 'BR'],
+  5: ['TL', 'BL'],
+  6: ['TR', 'BR'],
+  7: ['BR', 'TR'],
+  8: ['BL', 'TL'],
+};
+
+function corners(image: RgbaImage): Record<string, string> {
+  const name = (x: number, y: number) => {
+    const [r = 0, g = 0] = pixel(image, x, y);
+    if (r > 180 && g < 90) return 'red';
+    if (g > 180 && r < 90) return 'green';
+    return 'grey';
+  };
+  const [w, h] = [image.width, image.height];
+  return { TL: name(5, 5), TR: name(w - 5, 5), BL: name(5, h - 5), BR: name(w - 5, h - 5) };
+}
+
+function orientationTests(make: Make, file: FileOf): void {
+  it.each(ORIENTATIONS)(
+    'orientation %i JPEG decodes upright, 5–8 with sides swapped',
+    async (o) => {
+      const { image } = await decoded(make, file(`orient-${String(o)}.jpg`));
+      expect([image.width, image.height]).toEqual(o >= 5 ? [60, 80] : [80, 60]);
+      const [red, green] = UPRIGHT_CORNERS[o] ?? ['', ''];
+      const found = corners(image);
+      expect([found[red], found[green]]).toEqual(['red', 'green']);
+    },
+  );
 }
 
 function decodeTests(make: Make, file: FileOf): void {
@@ -189,6 +241,7 @@ export function imageDecoderContract(name: string, make: Make): void {
       rmSync(dir, { recursive: true, force: true });
     });
     decodeTests(make, file);
+    orientationTests(make, file);
     backdropTests(make, file);
   });
 }

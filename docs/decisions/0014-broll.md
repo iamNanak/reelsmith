@@ -167,6 +167,12 @@ Taken while drafting the Part A plan (2026-12-10). Later tasks quote this list.
 - **Transparent pictures.** `full` and split sit over black; `fit` over its blurred backdrop;
   `card` over the frame colour; `overlay` and `cutout` keep the alpha.
 - **HEIC** is detected by the `ftyp` brand in the file header, not by the file extension.
+- **Upright size** (final review I1). FFmpeg keeps a JPEG's EXIF orientation off the stream, so
+  the probe reads the Orientation tag from the file head and reports the upright size (5–8 swap
+  width and height), the size the decoder returns. `sips` keeps a HEIC's orientation as PNG
+  metadata, which the decoder ignores, so the HEIC cache PNG is turned upright with further
+  `sips` runs before it is kept (cache names carry a `v2` key for this). PNG and WebP orientation
+  tags are not applied (the decoder ignores them too), so probe and decoder still agree.
 - **Overlay `auto`** tries the upper position, then the lower, and takes the one with the least
   overlap; with no face track it uses the upper.
 - **Card placement.** The card is centred in the safe area above the captions, with a per-canvas

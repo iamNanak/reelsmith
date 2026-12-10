@@ -4,8 +4,9 @@ import {
   classifyBrollMedia,
   type BrollMediaFacts,
 } from '../domain/broll-media.js';
+import { jpegOrientation, pngOrientation } from '../domain/exif-orientation.js';
 import { heicCacheName, isHeif } from '../domain/heif-sniff.js';
-import { sipsArgs } from '../domain/sips-command.js';
+import { sipsArgs, sipsUprightArgs } from '../domain/sips-command.js';
 import type { HostOs } from '../domain/toolchain.js';
 import type { FileHead } from '../ports/file-head.port.js';
 import type { ProcessError, ProcessRunner } from '../ports/process-runner.port.js';
@@ -28,7 +29,8 @@ export interface ProbeBrollDeps {
 }
 
 const SIPS = '/usr/bin/sips';
-const HEAD_BYTES = 32;
+/** Enough for the HEIF brand and a JPEG's Exif segment (it sits among the first markers). */
+const HEAD_BYTES = 64 * 1024;
 
 const heicUnsupported = (path: string): EngineError =>
   engineError(
@@ -36,6 +38,32 @@ const heicUnsupported = (path: string): EngineError =>
     `${path} is a HEIC picture, which this computer cannot open.`,
     'Save it as JPEG or PNG and use that file.',
   );
+
+interface SipsRuns {
+  readonly args: readonly string[][];
+  readonly signal: AbortSignal | undefined;
+}
+
+/** Runs sips once per argument list, stopping at the first failure. */
+async function runSips(deps: ProbeBrollDeps, runs: SipsRuns): Promise<Result<true, ProcessError>> {
+  const options = runs.signal === undefined ? {} : { signal: runs.signal };
+  for (const args of runs.args) {
+    const ran = await deps.runner.run({ file: SIPS, args }, options);
+    if (!ran.ok) return ran;
+  }
+  return ok(true);
+}
+
+/** Bakes the orientation sips kept as PNG metadata into the pixels (see sipsUprightArgs). */
+async function turnUpright(
+  deps: ProbeBrollDeps,
+  file: { readonly part: string; readonly signal: AbortSignal | undefined },
+): Promise<Result<true, ProcessError>> {
+  const head = await deps.fileHead.readHead(file.part, HEAD_BYTES);
+  const orientation = head.ok ? pngOrientation(head.value) : undefined;
+  if (orientation === undefined) return ok(true);
+  return runSips(deps, { args: sipsUprightArgs(orientation, file.part), signal: file.signal });
+}
 
 /** Converts a HEIC once with macOS `sips` into <workDir>/broll-cache/; later calls reuse it. */
 async function convertHeic(
@@ -50,11 +78,11 @@ async function convertHeic(
   // sips writes a `.part` file that is renamed only on success, so a killed run never
   // leaves a truncated PNG that a later call would reuse.
   const part = `${output}.part`;
-  const options = req.signal === undefined ? {} : { signal: req.signal };
-  const ran = await deps.runner.run({ file: SIPS, args: sipsArgs(req.path, part) }, options);
-  if (!ran.ok) {
+  const ran = await runSips(deps, { args: [sipsArgs(req.path, part)], signal: req.signal });
+  const upright = ran.ok ? await turnUpright(deps, { part, signal: req.signal }) : ran;
+  if (!upright.ok) {
     await deps.fileHead.remove(part);
-    return err(sipsFailure(req.path, ran.error));
+    return err(sipsFailure(req.path, upright.error));
   }
   const moved = await deps.fileHead.rename(part, output);
   if (!moved.ok) await deps.fileHead.remove(part);
@@ -89,5 +117,8 @@ export async function probeBroll(
       ? probed
       : err(brollUnsupported(req.path, `could not be read (${probed.error.message})`));
   }
-  return classifyBrollMedia(probed.value, path);
+  // A JPEG's EXIF orientation is applied by the decoder, so the probe reports that upright
+  // size; a converted HEIC is already upright (turnUpright).
+  const orientation = path === req.path ? jpegOrientation(head.value) : undefined;
+  return classifyBrollMedia(probed.value, { path, orientation });
 }

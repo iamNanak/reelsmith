@@ -13,7 +13,9 @@ const MASK_64 = 0xffffffffffffffffn;
 
 /** Stable cache file name: FNV-1a 64-bit of path, size and mtime, as hex, plus `.png`. */
 export function heicCacheName(realPath: string, sizeBytes: number, mtimeMs: number): string {
-  const bytes = new TextEncoder().encode(`${realPath}\0${String(sizeBytes)}\0${String(mtimeMs)}`);
+  // v2: the cached PNG is turned upright; a name from before that would reuse a sideways PNG.
+  const key = `v2\0${realPath}\0${String(sizeBytes)}\0${String(mtimeMs)}`;
+  const bytes = new TextEncoder().encode(key);
   let hash = FNV_OFFSET;
   for (const byte of bytes) hash = ((hash ^ BigInt(byte)) * FNV_PRIME) & MASK_64;
   return `${hash.toString(16).padStart(16, '0')}.png`;
