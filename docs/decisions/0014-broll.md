@@ -170,14 +170,16 @@ Taken while drafting the Part A plan (2026-12-10). Later tasks quote this list.
 - **Card placement.** The card is centred in the safe area above the captions, with a per-canvas
   design box. A 9:16 box is required in every style's `broll.json`.
 - **Low resolution** means the picture needs more than 2x enlargement to fill its box.
-- **Memory.** All pictures are decoded before the frame loop. Worst case is about 330 MB for 40
-  pictures.
+- **Memory.** All pictures are decoded before the frame loop. The plan estimated about 330 MB for
+  40 pictures; the measured growth with 40 distinct 12 MP photos is about 1.2 GB (see Part A
+  results below), because each landscape picture in a 9:16 box is decoded at about 20 MB.
 - **`BROLL_STYLE_DEFAULTS` is a warning.** `PlanIssue` has no info severity, and this change adds
   none.
 - **Two new codes:** `BROLL_MEDIA_MISSING` (a wiring bug: a plan item has no probed media) and
   `BROLL_STYLE_INVALID` (a broken `broll.json`, with the field path).
 - **Entry sounds** are computed in output time (after cuts and any hook delay) and then mapped
-  back to source time. Their SFX id is `broll-<id>`.
+  back to source time. Their SFX id is `broll-<id>`. The B-roll entry sound lands at the start
+  word's source time minus the designer `leadMs`, shifted if the hook delayed the B-roll.
 - **`Surface.drawImage` is the one new compositor call.**
 - **No `RenderReport` change.** Stills and look times come from the plan.
 - **Render has its own safe box and speaker boxes.** Render cannot import `viz`, so it does not
@@ -206,6 +208,49 @@ Taken while drafting the Part A plan (2026-12-10). Later tasks quote this list.
   fails either way, since users' FFmpeg versions vary too. One follow-up for the adapter: the
   canvas blur fades to transparent where the cover rectangle meets the canvas edge (corner
   alpha 129), so the backdrop must overscan or be drawn over an opaque fill.
+
+## Part A results (verification, 2026-12-10)
+
+Machine: Apple Silicon Mac (not the M1 Air), other sessions active, 1-minute load 1.7 to 7.9.
+Branch `feat/broll-a` against `main` (`fdf601b`, code identical to `origin/main`).
+
+- **Checks:** `pnpm check` (5805 unit and golden tests), `pnpm knip`, `pnpm test:integration`
+  (238 passed, real-engine default-look pin included) and `pnpm style:check mural` all pass. The
+  golden smoke set passes except the known `hinglish-hindi-01.billboard-fixture` frame-250 SSIM
+  (0.955); `talking-head-01.mural.broll` renders in 29 to 34 s, its baseline still needs the
+  lead's approval.
+- **Byte identity:** Mural reels without `broll` (`talking-head-01.mural` and `.mural.hook`) have
+  identical `framemd5` and identical `planId` on `main` and on the branch.
+- **End to end over MCP:** a plan with six B-rolls (one per layout, one HEIC) on 9:16 and 16:9
+  has 0 errors and 3 warnings (`BROLL_SPLIT_FALLBACK` on 16:9, `BROLL_HOOK_OVERLAP`,
+  `BROLL_LOW_RES`). Stills and samples: `~/reelsmith-paused/broll-stills/`.
+- **Speed**, 30 s clip, Mural 9:16, render seconds over 3 runs: `main` without B-roll
+  8.2 to 10.6; branch without B-roll 7.7 to 10.5 (same `planId`, same frames); branch with 5
+  pictures 11.2 to 11.6. All far under the 3 minute target.
+- **Memory**, 73 s clip: peak server RSS 640 to 660 MB without B-roll, 1.86 to 1.87 GB with 40
+  distinct 12 MP photos (render 39 to 48 s against 28 to 29 s). Open: the 330 MB estimate is wrong by about
+  3.5x; decode-on-demand or a cap on decoded pictures would fix it.
+
+| Edge case                       | Where it is tested                                                                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Same file twice                 | T9, T13                                                                                                         |
+| Spaces, Unicode, backslashes    | T4, T13, T14                                                                                                    |
+| Transparent PNG                 | T9, T11, T15                                                                                                    |
+| P3, 16-bit, CMYK                | T3, T9                                                                                                          |
+| Animated GIF (handled as video) | T4, then `BROLL_VIDEO_NOT_YET`                                                                                  |
+| More than one canvas            | T7, T11                                                                                                         |
+| Cutout on Windows and Linux     | masks are OS-agnostic; T11 runs on all three CI OSes with fake masked frames; the real ONNX check is T16 on CI  |
+| Story mode                      | T2 (cutout error); B-roll over the gradient backdrop is checked in T16's end-to-end run with a `story` analysis |
+| File changed after plan_edit    | T13                                                                                                             |
+| Window across a cut             | T2, T6, T15                                                                                                     |
+| Back-to-back                    | T6                                                                                                              |
+| Hook                            | T6, T10, T15                                                                                                    |
+| Captions on top                 | T10, T11                                                                                                        |
+| Footage skip                    | T10                                                                                                             |
+| Byte identity                   | T10, T11, T16                                                                                                   |
+
+Not run in T16: the real ONNX cutout check on Windows and Linux (CI), the story-mode gradient
+backdrop run, and the M1 Air timing.
 
 ## Alternatives considered
 
