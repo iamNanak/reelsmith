@@ -1,6 +1,8 @@
 import type { TimeRange, TranscriptWord } from '@reelsmith/schema';
 import { nearlySame, shinglesOf } from './clip-dedupe.js';
 import { lengthBand, lengthFit, type ClipLength } from './clip-lengths.js';
+import type { VisualSignals } from './clip-signals.js';
+import type { LoudnessTrack } from './loudness.js';
 import { sentencesOf, spanTimes, type Sentence, type SpanEdges } from './clip-sentences.js';
 import { topicMatch, type TopicMatch } from './clip-topic.js';
 import {
@@ -18,6 +20,12 @@ export interface ClipRequest {
   readonly weights?: ViralityWeights;
   /** Default false: clips never share a moment of the source. */
   readonly allowOverlap?: boolean;
+  /** The source's loudness, shots and face track; what is absent scores as UNKNOWN. */
+  readonly signals?: ClipSignals;
+}
+
+export interface ClipSignals extends VisualSignals {
+  readonly loudness?: LoudnessTrack | undefined;
 }
 
 export interface ClipCandidate {
@@ -112,6 +120,7 @@ function candidate(edges: SpanEdges, span: Span, req: ClipRequest): ClipCandidat
   const topic = req.keywords.length === 0 ? undefined : topicMatch(req.keywords, words);
   const virality = scoreClip(
     {
+      ...req.signals,
       words,
       ...span.times,
       endsComplete: span.complete,

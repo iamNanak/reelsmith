@@ -58,9 +58,18 @@ export {
   type ShotsFile,
 } from './domain/shots.js';
 export type { SceneDescriber, ShotDetector, ShotStore } from './ports/shots.port.js';
+// Loudness per 50 ms for the clip finder's Energy grade: loudness.json.
+export {
+  createLoudnessScanner,
+  type LoudnessScanner,
+  type LoudnessScanRequest,
+} from './application/scan-loudness.js';
+export { LOUDNESS_FILE, type LoudnessFile } from './domain/loudness.js';
+export type { LoudnessDecoder, LoudnessStore } from './ports/loudness.port.js';
 // Real adapters, for the mcp composition root.
 export {
   createNodeAnalyzeDeps,
+  createNodeLoudnessScanner,
   createNodeShotScanner,
   defaultModelDirs,
 } from './adapters/node-deps.adapter.js';
@@ -74,6 +83,7 @@ export {
 export { createFakeMedia, type FakeClip } from './adapters/fake-media.adapter.js';
 export { createFakeSpeech } from './adapters/fake-speech.adapter.js';
 export { createFakeShotDetector, createMemoryShotStore } from './adapters/shots.adapter.js';
+export { createMemoryLoudnessStore } from './adapters/loudness.adapter.js';
 export {
   createFakeModelStore,
   createFixedClock,

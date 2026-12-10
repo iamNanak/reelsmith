@@ -39,6 +39,7 @@ export function clipLines(clip: ClipRecord, n: number): string[] {
   const shots = clip.shots.length === 0 ? '' : ` · shots ${clip.shots.join(', ')}`;
   return [
     `  ${String(n)}. ${clip.id}  ${spanText(clip)}  score ${String(clip.score)}/100  words ${String(clip.startWord)}–${String(clip.endWord)}${shots}`,
+    ...(clip.scoreNote === undefined ? [] : [`     (${clip.scoreNote})`]),
     ...gradeLines(clip),
     ...notesLine(clip),
     `     "${text}"`,

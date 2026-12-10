@@ -16,6 +16,9 @@ const GradeSchema = z.object({
   reason: z.string(),
 });
 
+/** Clips found before Energy and Visual were scored read them as not scored. */
+const UnscoredSchema = GradeSchema.default({ grade: '—', reason: 'not scored when found' });
+
 const ClipRecordSchema = z.object({
   id: z.string(),
   startWord: z.number().int(),
@@ -23,10 +26,13 @@ const ClipRecordSchema = z.object({
   startMs: z.number(),
   endMs: z.number(),
   score: z.number(),
+  scoreNote: z.string().optional(),
   grades: z.object({
     hook: GradeSchema,
     flow: GradeSchema,
     value: GradeSchema,
+    energy: UnscoredSchema,
+    visual: UnscoredSchema,
     trend: GradeSchema,
   }),
   rank: z.number(),

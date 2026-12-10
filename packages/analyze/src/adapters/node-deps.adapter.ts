@@ -1,7 +1,9 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AnalyzeDeps, AnalyzeSettings } from '../application/analyze-deps.js';
+import { createLoudnessScanner, type LoudnessScanner } from '../application/scan-loudness.js';
 import { createShotScanner, type ShotScanner } from '../application/scan-shots.js';
+import { createFfmpegLoudnessDecoder, createFsLoudnessStore } from './loudness.adapter.js';
 import { createFfmpegShotDetector, createFsShotStore } from './shots.adapter.js';
 import {
   createFfmpegAudioExtractor,
@@ -81,6 +83,15 @@ export async function createNodeAnalyzeDeps(options: NodeDepsOptions = {}): Prom
 }
 
 /** The real shot scanner: ffmpeg scdet, ffmpeg stills, shots.json on disk. */
+/** The source's loudness for the clip finder; loudness.json in the analysis folder. */
+export async function createNodeLoudnessScanner(): Promise<LoudnessScanner> {
+  const ffmpeg = (await findBinary('ffmpeg')) ?? 'ffmpeg';
+  return createLoudnessScanner({
+    decoder: createFfmpegLoudnessDecoder({ runner: createNodeProcessRunner(), ffmpeg }),
+    store: createFsLoudnessStore(),
+  });
+}
+
 export async function createNodeShotScanner(): Promise<ShotScanner> {
   const runner = createNodeProcessRunner();
   const ffmpeg = (await findBinary('ffmpeg')) ?? 'ffmpeg';

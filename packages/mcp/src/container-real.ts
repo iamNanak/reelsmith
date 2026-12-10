@@ -8,7 +8,7 @@
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createNodeShotScanner } from '@reelsmith/analyze';
+import { createNodeLoudnessScanner, createNodeShotScanner } from '@reelsmith/analyze';
 import { createCloner, createNodeCloneDeps } from '@reelsmith/clone';
 import {
   BUNDLED_ASSETS_DIR,
@@ -39,6 +39,8 @@ import { createRealProjectExporter } from './adapters/real/real-project-exporter
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
 import { createRealClipCutter } from './adapters/real/real-clip-cutter.adapter.js';
 import { createRealShotScanner } from './adapters/real/real-shot-scanner.adapter.js';
+import { createRealLoudnessScanner } from './adapters/real/real-loudness-scanner.adapter.js';
+import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
 import { createRenderSubtitleMaker } from './adapters/real/render-subtitle-maker.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
@@ -70,6 +72,7 @@ import type { ProjectExporter } from './ports/project-exporter.port.js';
 import type { ShareCopier } from './ports/share-copier.port.js';
 import type { ClipCutter } from './ports/clip-cutter.port.js';
 import type { ShotScanner } from './ports/shot-scanner.port.js';
+import type { FaceTrackReader, LoudnessScanner } from './ports/clip-signals.port.js';
 import type { SubtitleMaker } from './ports/subtitle-maker.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
 
@@ -96,6 +99,10 @@ export interface EngineAdapters {
   readonly projectExporter?: ProjectExporter;
   /** Shots and keyframes (analyze's scdet scanner); none → clips have no scenes. */
   readonly shotScanner?: ShotScanner;
+  /** Loudness per 50 ms (analyze's scanner); none → find_clips scores no Energy. */
+  readonly loudness?: LoudnessScanner;
+  /** face-track.json of an analysis; none → find_clips treats faces as unknown. */
+  readonly faceTracks?: FaceTrackReader;
   /** Cuts a long source's clip into its own file (encode's cutSpan); none → no long sources. */
   readonly cutter?: ClipCutter;
   /** Video B-roll facts (encode's inspectClip); none → clips play from their start. */
@@ -156,6 +163,8 @@ export async function createRealEngine(
     subtitleMaker: createRenderSubtitleMaker(),
     clipInspector: createEncodeClipInspector(encode.value),
     shotScanner: createRealShotScanner(await createNodeShotScanner(), options.workDir),
+    loudness: createRealLoudnessScanner(await createNodeLoudnessScanner(), options.workDir),
+    faceTracks: createFsFaceTrackReader(options.workDir),
     cutter: createRealClipCutter(encode.value),
     projectExporter: projectExporter(parts),
   });
