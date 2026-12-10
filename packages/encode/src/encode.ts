@@ -23,6 +23,10 @@ import {
   type BackdropRequest,
   type BackdropResult,
 } from './application/make-backdrop.js';
+import {
+  openOverlayEncoder,
+  type OverlayEncoderRequest,
+} from './application/open-overlay-encoder.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
   openSourceFrames,
@@ -53,6 +57,8 @@ export interface Encode {
   openSourceFrames(req: SourceFramesRequest): Result<FrameSource, EngineError>;
   /** Rendered RGBA frames in → verified MP4 out (written as `.part`, renamed on close). */
   openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
+  /** Transparent RGBA frames in → verified ProRes 4444 `.mov` with alpha out (no sound). */
+  openOverlayEncoder(req: OverlayEncoderRequest): Result<FrameSink, EngineError>;
   /** Clip + cuts → finished reel without a render pass (also the fallback path). */
   encodeSourceReel(req: SourceReelRequest): Promise<Result<SourceReelResult, EngineError>>;
   /** Up to 8 JPEG stills (≤ 400 KB each) of a clip or reel, in request order. */
@@ -106,6 +112,7 @@ export function createEncode(deps: EncodeDeps): Encode {
         ? openReelEncoder({ ...reelDeps, encoders: encoders.value }, req)
         : encoders;
     },
+    openOverlayEncoder: (req) => openOverlayEncoder(reelDeps, req),
     encodeSourceReel: async (req) => {
       const encoders = await encodersFrom(toolchain);
       return encoders.ok

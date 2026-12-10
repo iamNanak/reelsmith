@@ -90,3 +90,29 @@ export function verifyOutput(
     audioMs: facts.audio?.durationMs ?? 0,
   });
 }
+
+/**
+ * Checks a freshly encoded overlay `.part`: ProRes with an alpha plane (`yuva…`) at the canvas
+ * size and the reel's frame count (±1), no sound needed.
+ */
+export function verifyOverlay(
+  facts: ProbeFacts,
+  expected: ExpectedOutput,
+): Result<void, EngineError> {
+  const { video } = facts;
+  if (video === undefined) return err(invalid(['no video stream']));
+  const problems: string[] = [];
+  if (video.codec !== 'prores') problems.push(`video codec is ${video.codec}, expected prores`);
+  if (!video.pixFmt.startsWith('yuva')) problems.push(`pixel format ${video.pixFmt} has no alpha`);
+  const { width, height } = expected.size;
+  if (video.width !== width || video.height !== height) {
+    problems.push(
+      `video is ${String(video.width)}×${String(video.height)}, expected ${String(width)}×${String(height)}`,
+    );
+  }
+  const frames = video.frameCount;
+  if (frames === undefined || Math.abs(frames - expected.frameCount) > FRAME_TOLERANCE) {
+    problems.push(`video has ${String(frames)} frames, expected ${String(expected.frameCount)}`);
+  }
+  return problems.length > 0 ? err(invalid(problems)) : ok(undefined);
+}

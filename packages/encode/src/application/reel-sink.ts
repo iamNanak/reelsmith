@@ -11,7 +11,7 @@ import { classifyFfmpegFailure } from '../domain/classify-failure.js';
 import { rgbaFrameBytes } from '../domain/canvas.js';
 import type { RunningProcess } from '../ports/process-runner.port.js';
 import { EncodeFailure } from './frame-stream.js';
-import { verifyPart, type ProgressFn, type ReelDeps } from './output-checks.js';
+import { verifyPart, type PartFile, type ProgressFn, type ReelDeps } from './output-checks.js';
 
 /* Structurally identical to render's FrameSink port (0003). */
 export interface FrameSink {
@@ -31,6 +31,8 @@ export interface SinkSetup {
   readonly partPath: string;
   readonly outPath: string;
   readonly onProgress?: ProgressFn;
+  /** Checks the written `.part` before the rename; default: the reel's MP4 checks. */
+  readonly verify?: (part: PartFile) => Promise<Result<unknown, EngineError>>;
 }
 
 type Exit = Awaited<ReturnType<RunningProcess['done']>>;
@@ -48,7 +50,7 @@ async function finish(deps: ReelDeps, setup: SinkSetup, exit: Exit) {
   }
   const { partPath: path, frameCount, frameRate, size } = setup;
   const part = { path, frameCount, frameRate, size };
-  const verified = await verifyPart(deps, part);
+  const verified = await (setup.verify ?? ((p: PartFile) => verifyPart(deps, p)))(part);
   if (!verified.ok) {
     await deps.fs.remove(setup.partPath);
     return verified;
