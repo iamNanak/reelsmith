@@ -1,13 +1,13 @@
 # Golden (scaffold: waiting for the designer's Lottie files)
 
 **SCAFFOLD.** Engineering set up this folder (slots, hook presets, stand-in captions, fonts,
-guide) so the motion designer only adds Lottie files. It **does not load yet**:
-`pnpm style:check golden` fails on the missing `template.json`, then on the missing
-`hooks/<preset>.json` files, and nothing else. Until those land, `list_assets` lists `golden` but
-`plan_edit` refuses it with `TEMPLATE_INVALID`, so do not merge this folder to `main` before the
-designer's files without the lead's go-ahead.
+guide) so the motion designer only adds Lottie files. It lives in `styles/_drafts/`, which the
+engine never lists (style ids have no `_`), so nothing defaults to it while it cannot render.
+`REELSMITH_STYLES_DIR=styles/_drafts pnpm style:check golden` fails on the missing
+`template.json`, then on the missing `hooks/<preset>.json` files, and nothing else. When the
+designer's files pass that check, move the folder to `styles/golden/` (with the lead's go-ahead).
 
-Design brief: [`docs/styles/hook-pack-brief.md`](../../docs/styles/hook-pack-brief.md) (the hook
+Design brief: [`docs/styles/hook-pack-brief.md`](../../../docs/styles/hook-pack-brief.md) (the hook
 cards) and the Golden spec in `docs/research/style-catalogue.md`, section 3 (the whole style).
 
 ## What it will look like

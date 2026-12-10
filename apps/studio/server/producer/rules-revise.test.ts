@@ -27,7 +27,7 @@ beforeAll(async () => {
   const renderer = createRenderer({ stylesDir });
   const overrides = {
     validator: createRealSlotValidator(renderer),
-    styles: createRealStyleCatalog(renderer, builtInBrollTransitions()),
+    styles: createRealStyleCatalog(renderer, { builtIn: builtInBrollTransitions() }),
   };
   h = await startHarness({ overrides });
   const example = h.plan('', '') as { style: { slots: unknown } };

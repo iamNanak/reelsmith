@@ -4,6 +4,7 @@ import type { Services } from '../../application/services.js';
 import type { StyleInfo } from '../../ports/catalog.port.js';
 import { bilingualPromptLine } from './bilingual-guidance.js';
 import { guideLines } from './style-guides.js';
+import { defaultStyle } from '../../domain/default-style.js';
 
 /** The craft steps the guide asks for, made concrete so an agent working alone gets them right. */
 const WORKFLOW = [
@@ -23,12 +24,12 @@ const WORKFLOW = [
 const BROLL_PROMPT_LINE =
   'If I give you my own photos, add them as broll in the plan (plan_edit lists the fields; list_assets names the transitions); video clips are not supported yet.';
 
-/** The named style, else the first one with a guide, else the first one installed. */
+/** The named style, else mural, else the first one with a guide, else the first one installed. */
 function chooseStyle(styles: readonly StyleInfo[], styleId?: string): StyleInfo | undefined {
   if (styleId !== undefined) {
     return styles.find((style) => style.id === styleId);
   }
-  return styles.find((style) => style.guide !== undefined) ?? styles[0];
+  return defaultStyle(styles);
 }
 
 function askText(style: StyleInfo | undefined, args: { clipPath?: string; styleId?: string }) {

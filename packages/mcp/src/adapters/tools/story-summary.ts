@@ -8,6 +8,7 @@ import type { StyleInfo } from '../../ports/catalog.port.js';
 import { momentLine, templateLines } from './find-visual-moments.tool.js';
 import { guideLines } from './style-guides.js';
 import { errorResult, textResult } from './tool-kit.js';
+import { defaultStyle } from '../../domain/default-style.js';
 
 /** Used in the starter plan when no style is installed; plan_edit then names the real ones. */
 const FALLBACK_STYLE_ID = 'billboard';
@@ -105,7 +106,9 @@ async function pickStyle(
   styleId: string | undefined,
 ): Promise<StyleInfo | undefined> {
   const styles = await services.styles.listStyles();
-  return styleId === undefined ? styles[0] : styles.find((style) => style.id === styleId);
+  return styleId === undefined
+    ? defaultStyle(styles)
+    : styles.find((style) => style.id === styleId);
 }
 
 function styleLines(style: StyleInfo | undefined): string[] {

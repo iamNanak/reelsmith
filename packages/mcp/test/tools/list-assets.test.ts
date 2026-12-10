@@ -30,7 +30,7 @@ const engine = {
 
 describe('list_assets B-roll transitions', () => {
   it("prints each style's transitions with their sounds; a style without broll.json shows the built-in one", async () => {
-    const styles = createRealStyleCatalog(engine, builtInBrollTransitions());
+    const styles = createRealStyleCatalog(engine, { builtIn: builtInBrollTransitions() });
     h = await startHarness({ overrides: { styles } });
     const result = await h.call('list_assets', {});
     expect(result.text).toContain(
@@ -44,12 +44,29 @@ describe('list_assets B-roll transitions', () => {
       { id: 'fade', label: 'Fade', sound: 'none' },
     ]);
   });
+});
 
-  it('a broken style (no transitions, a problem) gets no B-roll line', async () => {
-    const broken = { ...style('broken', []), problem: { code: 'TEMPLATE_INVALID', message: 'x' } };
-    const engine = { listStyles: () => Promise.resolve([broken]) };
-    const catalog = createRealStyleCatalog(engine, builtInBrollTransitions());
-    const [info] = await catalog.listStyles();
-    expect(info?.brollTransitions).toEqual([]);
+describe('real style catalog', () => {
+  it('skips a style that cannot render and warns about it once', async () => {
+    const broken = {
+      ...style('golden', []),
+      problem: { code: 'TEMPLATE_INVALID', message: 'template.json missing' },
+    };
+    const engine = { listStyles: () => Promise.resolve([broken, style('mural', [])]) };
+    const warnings: unknown[] = [];
+    const logger = {
+      info: () => undefined,
+      error: () => undefined,
+      warn: (...a: unknown[]) => warnings.push(a),
+    };
+    const catalog = createRealStyleCatalog(engine, { builtIn: builtInBrollTransitions(), logger });
+    expect((await catalog.listStyles()).map((s) => s.id)).toEqual(['mural']);
+    await catalog.listStyles();
+    expect(warnings).toEqual([
+      [
+        'style skipped: it cannot render',
+        { styleId: 'golden', code: 'TEMPLATE_INVALID', message: 'template.json missing' },
+      ],
+    ]);
   });
 });

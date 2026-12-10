@@ -3,7 +3,7 @@
 import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
 import { api, errorText, followJob, jobView, type PlanAnswer, type ToolAnswer } from './api.js';
 import { historyState, type Edit } from './commands.js';
-import { localIssues, mergeIssues, starterPlan } from './plan-model.js';
+import { localIssues, mergeIssues, starterPlan, starterStyleId } from './plan-model.js';
 import type { Store } from './store.js';
 
 export function toast(store: Store, text: string, kind: 'info' | 'error' = 'info'): void {
@@ -33,7 +33,7 @@ export async function openClip(store: Store, ask: () => Promise<ToolAnswer>): Pr
     store.set({ analysis, assets, render: { status: 'idle', outputs: [], warnings: [] } });
     const answer = await firstPlan(analysisId, {
       analysis,
-      styleId: assets.styles[0]?.id ?? 'mural',
+      styleId: starterStyleId(assets.styles),
     });
     if (!applyAnswer(store, answer, 'Opened the clip')) throw new Error(errorText(answer));
     store.set({ phase: 'ready', busy: undefined });

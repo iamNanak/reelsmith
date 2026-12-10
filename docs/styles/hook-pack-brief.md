@@ -1,15 +1,15 @@
 # Hook pack brief: Golden hook cards
 
 **For:** the motion designer. **Sign-off:** the Phase 1 lead. **Status:** not started; the style
-folder `styles/golden/` is scaffolded and waits for your Lottie files.
+folder `styles/_drafts/golden/` is scaffolded and waits for your Lottie files.
 
 A hook card is the title over the first 2–4 seconds of a reel ("3 mistakes I made as a new
 runner"). This brief asks for **ten hook designs** for Golden, the editorial, warm style in
 `docs/research/style-catalogue.md` (section 3, "Golden"):
 
 - **Seven fit today's hook contract.** Their `hooks.json` entries already exist; you add one
-  Lottie per design in `styles/golden/hooks/`, plus the style's `template.json` (the featured
-  serif word, see `styles/golden/README.md`).
+  Lottie per design in `styles/_drafts/golden/hooks/`, plus the style's `template.json` (the featured
+  serif word, see `styles/_drafts/golden/README.md`).
 - **Three need engine work first** (hero, cutaway, montage). Design them on paper so the engine
   work has a target; the proposals are at the end.
 
@@ -25,8 +25,8 @@ motion files or exact layouts, and nothing from a template marketplace.
 
 | Topic     | Rule                                                                                                                                                                                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| File      | `styles/golden/hooks/<id>.json`, Lottie 1080 × 1920, 30 fps, Bodymovin or Glaxnimate. No images, no expressions.                                                                                                                                             |
-| Fonts     | Only the two in `styles/golden/fonts/`: `InstrumentSerif-Regular` and `DMSans-Bold` (the Lottie `fName` must equal the file name without `.ttf`). Text stays as text layers.                                                                                 |
+| File      | `styles/_drafts/golden/hooks/<id>.json`, Lottie 1080 × 1920, 30 fps, Bodymovin or Glaxnimate. No images, no expressions.                                                                                                                                     |
+| Fonts     | Only the two in `styles/_drafts/golden/fonts/`: `InstrumentSerif-Regular` and `DMSans-Bold` (the Lottie `fName` must equal the file name without `.ttf`). Text stays as text layers.                                                                         |
 | Lines     | `slot:line-1` … `slot:line-<maxLines>`, point text, centre-justified, centred at x 540, one line step apart (`lineStepPx`). Several layers may share a line name (a sharp copy and a blurred shade copy); the engine fills them all.                         |
 | One style | **All lines share line 1's font, size, caps and tracking.** The engine breaks and measures every line with `slot:line-1`'s style, so designs differ per line only in colour or decoration. (Per-line sizes are proposal A.)                                  |
 | Size      | Designed at the size below (at least 96 px). The engine shrinks all lines together to fit, never below 77 px, and never grows them.                                                                                                                          |

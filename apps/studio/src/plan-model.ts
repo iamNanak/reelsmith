@@ -4,6 +4,11 @@ import { checkPlanSlotAnchors } from '@reelsmith/render/plan-checks';
 import * as schema from '@reelsmith/schema';
 import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
 
+/** Mural when the server lists it (list_assets lists only styles that render), else the first. */
+export function starterStyleId(styles: readonly { readonly id: string }[]): string {
+  return styles.find((style) => style.id === 'mural')?.id ?? styles[0]?.id ?? 'mural';
+}
+
 /** A plain starting point: suggested cuts, captions on, one featured word. The user edits on. */
 export function starterPlan(analysis: Analysis, styleId: string): Record<string, unknown> {
   const words = analysis.transcript.words;

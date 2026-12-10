@@ -76,6 +76,8 @@ import type { FaceTrackReader, LoudnessScanner } from './ports/clip-signals.port
 import type { SubtitleMaker } from './ports/subtitle-maker.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
 
+const BUILT_IN_BROLL = builtInBrollTransitions();
+
 /** The engine ports; fake and real mode each provide all of them. */
 export interface EngineAdapters {
   readonly analyzer: ClipAnalyzer;
@@ -152,7 +154,7 @@ export async function createRealEngine(
     renderer: reelRenderer(parts),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
-    styles: createRealStyleCatalog(renderer, builtInBrollTransitions()),
+    styles: createRealStyleCatalog(renderer, { builtIn: BUILT_IN_BROLL, logger: options.logger }),
     music: createEncodeMusicLibrary(music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),

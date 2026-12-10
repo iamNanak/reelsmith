@@ -16,6 +16,7 @@ import type { SceneShot, ShotScanner } from '../ports/shot-scanner.port.js';
 import type { StoredAnalysis } from '../ports/work-store.port.js';
 import { loadFreshAnalysis } from './find-clips.js';
 import { planEdit, type PlanEditDeps } from './plan-edit.js';
+import { defaultStyle } from '../domain/default-style.js';
 
 export interface ClipToPlanDeps extends PlanEditDeps {
   readonly clips: ClipStore;
@@ -190,10 +191,7 @@ async function findClip(
 }
 
 function pickStyle(styles: readonly StyleInfo[], styleId?: string): Result<StyleInfo, EngineError> {
-  const style =
-    styleId === undefined
-      ? (styles.find((s) => s.guide !== undefined) ?? styles[0])
-      : styles.find((s) => s.id === styleId);
+  const style = styleId === undefined ? defaultStyle(styles) : styles.find((s) => s.id === styleId);
   if (style !== undefined) return ok(style);
   const ids = styles.map((s) => s.id).join(', ');
   return err(

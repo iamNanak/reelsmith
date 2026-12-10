@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ok, type EditPlan } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
@@ -141,5 +144,12 @@ describe('validateStyleSlots with broken styles', () => {
     const result = await styles.readStyle('no-such-style');
     expect(result.ok ? undefined : result.error.code).toBe('TEMPLATE_INVALID');
     expect(await styles.listStyleIds()).toEqual(['billboard-fixture', 'presets-fixture']);
+  });
+
+  it('never lists a _drafts folder of half-made styles', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'styles-'));
+    await mkdir(join(root, '_drafts', 'golden'), { recursive: true });
+    await mkdir(join(root, 'mural'));
+    expect(await createFsStyleSource({ stylesDir: root }).listStyleIds()).toEqual(['mural']);
   });
 });
