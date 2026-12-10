@@ -14,3 +14,7 @@ box), centred above the captions, with the headline about twice its old size and
 and chat scaled up, all fitted; optional `image` (the lead picture, og:image, an image path drawn
 edge to edge at the top, shrunk or dropped before the text shrinks) and `logo` (the site icon, an
 image path drawn left of the source).
+`short-list` on a full-screen or split cover fits its items from 2.5x the label size down
+(bullets and gaps scale with them) and centres the list; each item now appears as its first word
+is spoken, from the new optional `Motion.spoken` (the anchored words in local ms), falling back to
+the even spread when the word is not heard.

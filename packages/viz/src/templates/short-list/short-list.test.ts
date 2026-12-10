@@ -1,6 +1,9 @@
-import { canvasSize } from '@reelsmith/schema';
+import { canvasSize, type TimelineWord } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { validateVisual } from '../../application/validate-visual.js';
+import { visualFrame } from '../../application/visual-frame.js';
+import { contentBox } from '../../domain/safe-area.js';
+import { lineHeight } from '../../domain/text-fit.js';
 import { frameAt, ofKind, SETTLE_AT_MS, texts, visualOf } from '../../../test/support/frames.js';
 
 type Layout = 'lower-plate' | 'full-screen' | 'split';
@@ -55,5 +58,48 @@ describe('short-list', () => {
     });
     const long = validateVisual(list({ items: ['a', 'x'.repeat(29)] }))[0];
     expect(long?.path).toBe('data.items[1]');
+  });
+
+  it('draws items much bigger on a full-screen cover than on a lower plate', () => {
+    const size = (layout: Layout) =>
+      ofKind(frameAt(list(visual.data, layout), SETTLE_AT_MS), 'text')[0]?.font.sizePx ?? 0;
+    expect(size('full-screen')).toBeGreaterThanOrEqual(size('lower-plate') * 2);
+    const bullets = ofKind(frameAt(list(visual.data, 'full-screen'), SETTLE_AT_MS), 'path');
+    const plateBullets = ofKind(frameAt(visual, SETTLE_AT_MS), 'path');
+    expect(bullets[0]?.d.length).toBeGreaterThan(0);
+    expect(bullets[0]?.d).not.toBe(plateBullets[0]?.d);
+  });
+
+  it('centres the list in the box on a full-screen cover', () => {
+    const box = contentBox('full-screen', canvasSize('9:16'));
+    const text = ofKind(frameAt(list(visual.data, 'full-screen'), SETTLE_AT_MS), 'text');
+    const top = text[0]?.y ?? 0;
+    const last = text.at(-1);
+    const bottom = (last?.y ?? 0) + lineHeight(last?.font.sizePx ?? 0);
+    expect(Math.abs(top - box.y - (box.y + box.height - bottom))).toBeLessThanOrEqual(2);
+  });
+
+  it('shows each item as its first word is spoken', () => {
+    const spoken = 'so you hook them then cut the pauses and ask why'.split(' ');
+    const words: TimelineWord[] = spoken.map((text, i) => {
+      const range = { startMs: 1000 + i * 300, endMs: 1260 + i * 300 };
+      return { i, text, emphasis: false, source: range, output: range };
+    });
+    const at = (atMs: number) =>
+      texts(
+        visualFrame({
+          visual: { ...visual, anchor: { startWord: 0, endWord: spoken.length - 1 } },
+          theme: { id: 'test' },
+          size: canvasSize('9:16'),
+          atMs,
+          window: { startMs: 1000, endMs: 1000 + spoken.length * 300 - 40 },
+          words,
+        }),
+      );
+    // "cut" starts at 2500 ms and "ask" at 3700 ms.
+    expect(at(2499)).toEqual(['Hook fast']);
+    expect(at(2600)).toEqual(['Hook fast', 'Cut pauses']);
+    expect(at(3699)).toEqual(['Hook fast', 'Cut pauses']);
+    expect(at(3800)).toEqual(['Hook fast', 'Cut pauses', 'Ask a question']);
   });
 });

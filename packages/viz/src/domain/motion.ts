@@ -31,6 +31,12 @@ export function visualActiveRange(timing: MotionTiming): TimeRange {
   return { startMs, endMs: Math.max(startMs, endMs) };
 }
 
+/** A word as it is heard: its text and when it starts, in ms from the visual's start. */
+export interface SpokenWord {
+  readonly text: string;
+  readonly startMs: number;
+}
+
 /** Where one frame sits in a visual's life. Times are ms from the visual's start. */
 export interface Motion {
   readonly localMs: number;
@@ -45,6 +51,17 @@ export interface Motion {
   readonly opacity: number;
   /** Data progress 0..1 (counter, bar length, line draw), eased out, 1 from settleMs on. */
   readonly value: number;
+  /** The anchored words in the order spoken; missing when the timing has none. */
+  readonly spoken?: readonly SpokenWord[];
+}
+
+/** The words heard on screen, in local ms; a word joined to another shows under that one. */
+function spokenWords(timing: MotionTiming, startMs: number): { spoken?: readonly SpokenWord[] } {
+  if (timing.words === undefined) return {};
+  const spoken = timing.words
+    .filter((word) => word.joinedTo === undefined)
+    .map((word) => ({ text: word.text, startMs: word.output.startMs - startMs }));
+  return { spoken };
 }
 
 /** The word values settle on: the emphasised one, else the first with a digit, else the last. */
@@ -91,6 +108,7 @@ export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined
     entry,
     opacity: Math.min(entry, exit),
     value: easedProgress(localMs, 0, settleMs),
+    ...spokenWords(timing, range.startMs),
   };
 }
 
@@ -106,5 +124,6 @@ function hardCutMotion(timing: MotionTiming, range: TimeRange, localMs: number):
     entry: 1,
     opacity: 1,
     value: easedProgress(localMs, 0, settleMs),
+    ...spokenWords(timing, range.startMs),
   };
 }
