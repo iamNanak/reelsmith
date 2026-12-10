@@ -10,6 +10,8 @@ import type { Clock } from '../ports/clock.port.js';
 import type { FrameGrabber } from '../ports/frame-grabber.port.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { AssetInstaller } from '../ports/asset-installer.port.js';
+import type { ClipStore } from '../ports/clip-store.port.js';
+import type { ShotScanner } from '../ports/shot-scanner.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
@@ -39,4 +41,7 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly installer: AssetInstaller;
   /** Subtitle text from a plan; both real and fake mode provide it. */
   readonly subtitleMaker?: SubtitleMaker;
+  readonly clips: ClipStore;
+  /** Shots and keyframes for find_clips; both real and fake mode provide it. */
+  readonly shotScanner?: ShotScanner;
 }

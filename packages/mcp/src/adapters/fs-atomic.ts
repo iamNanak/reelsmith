@@ -9,7 +9,7 @@ const workFs = createNodeWorkFs();
  * reading the file sees the old content or the new, never half. platform does not create the
  * folder, so this does that first.
  */
-export async function writeFileAtomic(path: string, data: string): Promise<void> {
+export async function writeFileAtomic(path: string, data: string | Uint8Array): Promise<void> {
   await workFs.ensureDir(dirname(path));
   await workFs.writeFileAtomic(path, data);
 }

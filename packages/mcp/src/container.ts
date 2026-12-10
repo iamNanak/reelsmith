@@ -21,9 +21,11 @@ import {
 } from './adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
+import { createFakeShotScanner } from './adapters/fakes/fake-shot-scanner.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
+import { createFsClipStore } from './adapters/fs-clip-store.adapter.js';
 import { createFsJobStore } from './adapters/fs-job-store.adapter.js';
 import { createFsWorkStore } from './adapters/fs-work-store.adapter.js';
 import { createJsonLogger } from './adapters/json-logger.adapter.js';
@@ -36,6 +38,7 @@ import {
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
+import { createShotsWorker } from './application/find-clips.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
 import { JobQueue, type JobWorker } from './application/job-queue.js';
@@ -46,6 +49,7 @@ import { assetDirsFor, createRealAssetInstaller } from './container-assets.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
+import type { ClipStore } from './ports/clip-store.port.js';
 import type { Clock } from './ports/clock.port.js';
 import type { EngineLock, JobStore, ProcessInfo } from './ports/job-store.port.js';
 import type { Logger } from './ports/logger.port.js';
@@ -62,6 +66,8 @@ export interface Adapters extends EngineAdapters {
   readonly hasher: Hasher;
   readonly files: FileInspector;
   readonly work: WorkStore;
+  /** clips.json, covers.json and cover images (find_clips, clip_to_plan). */
+  readonly clips: ClipStore;
   readonly jobStore: JobStore;
   readonly lock: EngineLock;
   /** Optional downloads (fonts, models): the real asset store, or in memory in fake mode. */
@@ -199,6 +205,7 @@ async function fakeAdapters(req: {
     backdrops: createFakeBackdropMaker(),
     shareCopier: createFakeShareCopier(),
     subtitleMaker: createFakeSubtitleMaker(),
+    shotScanner: createFakeShotScanner({ workDir: infra.work.workDir }),
   };
 }
 
@@ -219,17 +226,19 @@ function infraAdapters(config: ServerConfig, options: ContainerOptions): BaseInf
     hasher: createNodeHasher(),
     files: createNodeFileInspector(),
     work,
+    clips: createFsClipStore(config.home),
     jobStore: createFsJobStore(join(work.workDir, 'jobs')),
     lock: createFileEngineLock(join(work.workDir, 'engine.lock'), processInfo),
   };
 }
 
-/** Renders, plus share copies when the engine has a copier (real and fake mode both do). */
+/** Renders, plus share copies when the engine has a copier, and covers of clip plans. */
 function renderWorker(a: Adapters): JobWorker {
   return createRenderWorker({
     renderer: a.renderer,
     files: a.files,
     work: a.work,
+    covers: { clips: a.clips, grabber: a.grabber },
     ...(a.shareCopier === undefined ? {} : { shareCopier: a.shareCopier }),
   });
 }
@@ -256,6 +265,7 @@ function assemble(req: {
     clone: createCloneWorker({ learner: a.learner, work: a.work }),
     story: createStoryWorker(a),
     install: createInstallWorker({ installer: a.installer }),
+    shots: createShotsWorker(a),
   };
   const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };

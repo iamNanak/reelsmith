@@ -8,8 +8,6 @@ const LEAD_MS = 150;
 const TAIL_MS = 250;
 /** VAD may hear a trailing or leading sound the word timing missed; follow it this far. */
 const VAD_REACH_MS = 500;
-/** Never run into the neighbouring word: keep this gap to it. */
-const NEIGHBOUR_GAP_MS = 40;
 
 export interface Sentence {
   readonly startWord: number;
@@ -70,7 +68,8 @@ const pad = (floor: number, reach: number): number =>
 
 /**
  * Source times for a span of whole words: a little room either side, stretched to the voice
- * VAD heard around the edge words, but never into the word before or after.
+ * VAD heard around the edge words, but never into the word before or after: the cut edge may
+ * sit right on a neighbour's edge, which gives the kept word all the room there is.
  */
 export function spanTimes(
   edges: SpanEdges,
@@ -82,8 +81,8 @@ export function spanTimes(
   if (first === undefined || last === undefined) return { startMs: 0, endMs: durationMs };
   const before = words[span.startWord - 1];
   const after = words[span.endWord + 1];
-  const floor = before === undefined ? 0 : before.range.endMs + NEIGHBOUR_GAP_MS;
-  const ceiling = after === undefined ? durationMs : after.range.startMs - NEIGHBOUR_GAP_MS;
+  const floor = before === undefined ? 0 : before.range.endMs;
+  const ceiling = after === undefined ? durationMs : after.range.startMs;
   const startMs = Math.max(
     floor,
     first.range.startMs - pad(LEAD_MS, voiceReach(speech, first, 'in')),

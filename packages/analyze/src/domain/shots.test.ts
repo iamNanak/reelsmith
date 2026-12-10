@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sceneDetectArgs } from './shot-args.js';
-import {
-  bestFaceKeyframe,
-  buildShotSpans,
-  keyframeTimes,
-  parseSceneChanges,
-  type Shot,
-} from './shots.js';
+import { buildShotSpans, keyframeTimes, parseSceneChanges } from './shots.js';
 
 const SCDET_OUTPUT = `frame:0    pts:19219   pts_time:19.219
 lavfi.scd.mafd=24.136
@@ -69,32 +63,6 @@ describe('keyframeTimes', () => {
     expect(keyframeTimes({ startMs: 0, endMs: 4000 }, samples)).toEqual([
       { atMs: 2500, face: 0.09 },
     ]);
-  });
-});
-
-describe('bestFaceKeyframe', () => {
-  const shots: Shot[] = [
-    {
-      index: 0,
-      startMs: 0,
-      endMs: 4000,
-      keyframes: [{ atMs: 2000, path: '/k/a.jpg', face: 0.02 }],
-    },
-    {
-      index: 1,
-      startMs: 4000,
-      endMs: 9000,
-      keyframes: [{ atMs: 6000, path: '/k/b.jpg', face: 0.1 }],
-    },
-  ];
-
-  it('picks the biggest face inside the span', () => {
-    expect(bestFaceKeyframe(shots, { startMs: 0, endMs: 9000 })?.path).toBe('/k/b.jpg');
-    expect(bestFaceKeyframe(shots, { startMs: 0, endMs: 5000 })?.path).toBe('/k/a.jpg');
-  });
-
-  it('is undefined when no keyframe falls inside', () => {
-    expect(bestFaceKeyframe(shots, { startMs: 9000, endMs: 9500 })).toBeUndefined();
   });
 });
 

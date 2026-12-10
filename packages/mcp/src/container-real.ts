@@ -8,6 +8,7 @@
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createNodeShotScanner } from '@reelsmith/analyze';
 import { createCloner, createNodeCloneDeps } from '@reelsmith/clone';
 import {
   BUNDLED_ASSETS_DIR,
@@ -32,6 +33,7 @@ import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.a
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
+import { createRealShotScanner } from './adapters/real/real-shot-scanner.adapter.js';
 import { createRenderSubtitleMaker } from './adapters/real/render-subtitle-maker.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
@@ -52,6 +54,7 @@ import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
 import type { ShareCopier } from './ports/share-copier.port.js';
+import type { ShotScanner } from './ports/shot-scanner.port.js';
 import type { SubtitleMaker } from './ports/subtitle-maker.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
 
@@ -72,6 +75,8 @@ export interface EngineAdapters {
   readonly shareCopier?: ShareCopier;
   /** SRT/VTT text from a plan (render's subtitlesFor); none → no subtitle export. */
   readonly subtitleMaker?: SubtitleMaker;
+  /** Shots and keyframes (analyze's scdet scanner); none → clips have no scenes. */
+  readonly shotScanner?: ShotScanner;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -127,6 +132,7 @@ export async function createRealEngine(
     backdrops: createRealBackdropMaker(encode.value, fs),
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
+    shotScanner: createRealShotScanner(await createNodeShotScanner(), options.workDir),
   });
 }
 

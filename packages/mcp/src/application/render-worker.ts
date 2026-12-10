@@ -14,6 +14,7 @@ import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { ShareCopier } from '../ports/share-copier.port.js';
 import type { FileInspector, WorkStore } from '../ports/work-store.port.js';
+import { makeCover, type CoverDeps } from './clip-cover.js';
 import type { JobWorker } from './job-queue.js';
 import { loadPlanAndAnalysis } from './render-reel.js';
 
@@ -23,6 +24,8 @@ export interface RenderWorkerDeps {
   readonly work: WorkStore;
   /** Makes the under-28 MB copy of each canvas; without one, no share copies are made. */
   readonly shareCopier?: ShareCopier;
+  /** Covers for clip plans (clip_to_plan); without them, no covers are made. */
+  readonly covers?: CoverDeps;
 }
 
 /**
@@ -47,7 +50,13 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
         return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
       }
       const run = { plan, analysis: stored.analysis, paths, signal, onProgress };
-      return renderCanvases(deps, run);
+      const rendered = await renderCanvases(deps, run);
+      if (!rendered.ok || deps.covers === undefined) return rendered;
+      return withCover(
+        { ...deps, ...deps.covers },
+        { ...run, planId: job.input.planId ?? '' },
+        rendered.value,
+      );
     },
     cleanup: async (job) => {
       const paths = job.outputPaths ?? (job.outputPath === undefined ? [] : [job.outputPath]);
@@ -148,6 +157,27 @@ async function renderCanvas(
   if (outcome.kind === 'not-needed') return ok({ ...output, shareOutputPath: output.outputPath });
   const issues = [...output.report.issues, outcome.issue];
   return ok({ ...output, report: { ...output.report, issues } });
+}
+
+/** Adds the cover of a clip plan; a failed cover is a warning, never a failed render. */
+async function withCover(
+  deps: CoverDeps & Pick<RenderWorkerDeps, 'renderer' | 'work'>,
+  run: CanvasRun & { readonly planId: string },
+  result: JobResult,
+): Promise<Result<JobResult, EngineError>> {
+  if (result.outputPath === undefined) return ok(result);
+  const cover = await makeCover(deps, { ...run, reelPath: result.outputPath });
+  if (cover === undefined) return ok(result);
+  if (cover.ok) return ok({ ...result, coverPath: cover.value });
+  if (cover.error.code === 'ABORTED') return cover;
+  const warning = {
+    severity: 'warning' as const,
+    code: 'COVER_FAILED',
+    path: '',
+    message: `No cover image: ${cover.error.message}`,
+    hint: 'The reel is fine; take a frame with look if you need a cover.',
+  };
+  return ok({ ...result, warnings: [...(result.warnings ?? []), warning] });
 }
 
 /** One progress bar over every canvas; the stage names the canvas when there are several. */

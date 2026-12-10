@@ -8,7 +8,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 
-export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install';
+export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install' | 'shots';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -25,6 +25,8 @@ export interface JobInput {
   readonly story?: StoryJobInput;
   /** install: the asset ids to download (only ones not installed when it was asked). */
   readonly assetIds?: readonly string[];
+  /** shots: the analysis whose clip (clipPath) is scanned for shots and keyframes. */
+  readonly analysisId?: string;
 }
 
 /** A story to turn into a backdrop clip plus an analysis (the story tool). */
@@ -70,6 +72,10 @@ export interface JobResult {
   /** install: the asset ids now on disk, and the bytes this job downloaded. */
   readonly installed?: readonly string[];
   readonly downloadedBytes?: number;
+  /** shots: how many shots the clip has. */
+  readonly shotCount?: number;
+  /** render of a clip plan: the cover image beside the reel. */
+  readonly coverPath?: string;
   /** Things that did not stop the job but the agent should hear about (missing models…). */
   readonly warnings?: readonly PlanIssue[];
 }
@@ -163,6 +169,7 @@ const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
   clone: 'cj',
   story: 'sj',
   install: 'ij',
+  shots: 'hj',
 };
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */

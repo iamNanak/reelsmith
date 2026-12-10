@@ -27,7 +27,7 @@ describe('spanTimes', () => {
 
   it('pads the edge words without touching the neighbours', () => {
     // "Four" starts at 1200; "three." ends at 1100.
-    expect(spanTimes(edges, { startWord: 3, endWord: 5 })).toEqual({ startMs: 1140, endMs: 2550 });
+    expect(spanTimes(edges, { startWord: 3, endWord: 5 })).toEqual({ startMs: 1100, endMs: 2550 });
   });
 
   it('follows VAD past the last word timing, but not beyond 0.5 s', () => {

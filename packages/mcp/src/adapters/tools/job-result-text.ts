@@ -19,6 +19,7 @@ export function resultLines(result: JobResult, kind?: JobKind): string[] {
     lines.push(`output: ${result.outputPath}`);
   }
   lines.push(...newFileLines(outputs), ...shareLines(outputs));
+  if (result.coverPath !== undefined) lines.push(`cover: ${result.coverPath}`);
   const warnings = jobWarnings(result);
   if (warnings.length > 0) {
     lines.push(`warnings: ${formatIssues(warnings)}`);
@@ -58,6 +59,9 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
       ...reviewRenderLook(result.report),
       `next: call look with this jobId to check the reel${which}.`,
     ];
+  }
+  if (kind === 'shots') {
+    return ['next: call find_clips again with the same arguments (instant now).'];
   }
   if (result.analysisId !== undefined) {
     const again =
@@ -101,6 +105,8 @@ export function resultFields(result: JobResult): Record<string, unknown> {
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),
     ...(result.profileId === undefined ? {} : { profileId: result.profileId }),
     ...(result.installed === undefined ? {} : { installed: result.installed }),
+    ...(result.shotCount === undefined ? {} : { shotCount: result.shotCount }),
+    ...(result.coverPath === undefined ? {} : { coverPath: result.coverPath }),
     ...(warnings.length === 0 ? {} : { warnings }),
   };
 }

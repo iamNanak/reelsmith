@@ -109,14 +109,3 @@ export function keyframeTimes(
     keyframeIn({ startMs: span.startMs + i * step, endMs: span.startMs + (i + 1) * step }, samples),
   );
 }
-
-/** The keyframe with the biggest central face across shots (a cover), else the first. */
-export function bestFaceKeyframe(shots: readonly Shot[], within: ShotSpan): Keyframe | undefined {
-  const frames = shots
-    .flatMap((shot) => shot.keyframes)
-    .filter((k) => k.atMs >= within.startMs && k.atMs < within.endMs);
-  return frames.reduce<Keyframe | undefined>(
-    (top, k) => (top === undefined || (k.face ?? 0) > (top.face ?? 0) ? k : top),
-    undefined,
-  );
-}

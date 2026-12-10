@@ -49,7 +49,6 @@ export {
   type ShotScanRequest,
 } from './application/scan-shots.js';
 export {
-  bestFaceKeyframe,
   KEYFRAMES_DIR,
   SHOTS_FILE,
   type Keyframe,
