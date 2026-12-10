@@ -528,8 +528,9 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   150 ms of one), only emphasis hits may start on a word's onset (others move up to 250 ms earlier
   or are dropped), 6/9/12 hits a minute at most for subtle/normal/punchy, kit variants in turn with
   no file twice in a row, each starting its `peakAtMs` before its moment, `gainDb` −9/−6/−4 (encode
-  sets the level under the voice). Whooshes leave 2 slots a minute of the budget to other sounds
-  (pops, swooshes, impacts), handed back when nothing else fits. With catalogue music whose grid is
+  sets the level under the voice). Whooshes leave 2 slots a minute of the budget to other sounds,
+  and impacts leave 1 of those to a light pop or swoosh (punches, punch-ins, B-roll); slots
+  nothing else fits are handed back. With catalogue music whose grid is
   clear (`hasClearBeat`) the camera starts, accents and these hits move onto the nearest beat
   within ±120 ms, or, with none in reach, onto the eighth note between two beats (not across a
   cut) within ±120 ms; with no music or

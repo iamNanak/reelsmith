@@ -115,9 +115,26 @@ function place(ctx: MotionContext, hit: Hit, leadMs: number): Placed | undefined
 
 const leadOf = (sound: SoundOption | undefined): number => sound?.peakAtMs ?? 0;
 
-/** Slots a minute kept for pops, swooshes and impacts, so a card-heavy reel is not all whoosh. */
+/** Slots a minute kept from whooshes, so a card-heavy reel is not all whoosh. */
 const VARIETY_PER_MINUTE = 2;
+/** Of those, slots a minute kept from impacts too: a light pop or swoosh. */
+const LIGHT_PER_MINUTE = 1;
+const LIGHT = new Set(['pop', 'swoosh']);
 const isWhoosh = (hit: Hit): boolean => HIT_SOUND[hit.kind] === 'whoosh';
+const isLight = (hit: Hit): boolean => LIGHT.has(HIT_SOUND[hit.kind]);
+
+/** How many whooshes, and whooshes plus impacts, the pass may add before the kept slots. */
+function rooms(ctx: MotionContext, sounds: readonly SoundOption[], own: readonly Sfx[]) {
+  const minutes = ctx.timeline.durationMs / 60_000;
+  const total = Math.floor(ctx.profile.sfxPerMinute * minutes);
+  const category = (s: Sfx) => sounds.find((o) => o.id === fileOf(s.trackId, sounds))?.category;
+  const ownWhooshes = own.filter((s) => category(s) === 'whoosh').length;
+  const ownHeavy = own.filter((s) => !LIGHT.has(category(s) ?? 'pop')).length;
+  return {
+    whoosh: total - Math.ceil(VARIETY_PER_MINUTE * minutes) - ownWhooshes,
+    heavy: total - Math.ceil(LIGHT_PER_MINUTE * minutes) - ownHeavy,
+  };
+}
 
 interface Pass {
   readonly ctx: MotionContext;
@@ -147,7 +164,8 @@ function takeHits(
 
 /**
  * Hits in priority order, spaced out, within the reel's per-minute budget. Whooshes (hook and
- * featured cards) first leave the variety slots free; slots nothing else used go back to them.
+ * featured cards) first leave 2 slots a minute free, and impacts 1 of those for a light pop or
+ * swoosh; slots nothing else used go back to whooshes and impacts.
  */
 function chooseHits(
   ctx: MotionContext,
@@ -158,12 +176,8 @@ function chooseHits(
   const kit = soundKit(sounds);
   const own = (ctx.plan.audio.sfx ?? []).filter((s) => toOutputMs(timeline, s.atMs) !== undefined);
   const taken = own.flatMap((s) => toOutputMs(timeline, s.atMs) ?? []);
-  const total = Math.floor((profile.sfxPerMinute * timeline.durationMs) / 60_000);
-  const budget = total - taken.length;
-  const whooshIds = new Set((kit.get('whoosh') ?? []).map((o) => o.id));
-  const ownWhooshes = own.filter((s) => whooshIds.has(fileOf(s.trackId, sounds))).length;
-  const reserve = Math.ceil((VARIETY_PER_MINUTE * timeline.durationMs) / 60_000);
-  const whooshRoom = total - reserve - ownWhooshes;
+  const budget = Math.floor((profile.sfxPerMinute * timeline.durationMs) / 60_000) - taken.length;
+  const room = rooms(ctx, sounds, own);
   const hits = [...hookHits(ctx), ...moveHits(moves), ...anchorHits(ctx)]
     .filter((hit) => profile.featuredSfx || !BUSY.has(hit.kind))
     .filter((hit) => variantsFor(kit, HIT_SOUND[hit.kind]).length > 0)
@@ -171,10 +185,12 @@ function chooseHits(
   const pass = { ctx, kit, taken };
   const first = takeHits(pass, hits, (hit, picked) => {
     const whooshes = picked.filter(isWhoosh).length;
-    return picked.length >= budget || (isWhoosh(hit) && whooshes >= whooshRoom);
+    const heavy = picked.filter((p) => !isLight(p)).length;
+    if (picked.length >= budget || (isWhoosh(hit) && whooshes >= room.whoosh)) return true;
+    return !isLight(hit) && heavy >= room.heavy;
   });
   const used = new Set(first.map((p) => p.momentMs));
-  const rest = hits.filter((h) => isWhoosh(h) && !used.has(h.momentMs));
+  const rest = hits.filter((h) => !isLight(h) && !used.has(h.momentMs));
   const more = takeHits(pass, rest, (_, p) => first.length + p.length >= budget);
   return [...first, ...more].sort((a, b) => a.momentMs - b.momentMs);
 }

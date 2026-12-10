@@ -92,7 +92,7 @@ describe('auto motion sound effects', () => {
     expect(ids.some((id) => id === 'whoosh' || id === 'ding')).toBe(false);
   });
 
-  it('keeps 2 slots a minute for pops, swooshes and impacts when cards would fill the budget', () => {
+  it('keeps 2 slots a minute from whooshes, 1 of them for a pop or swoosh, when cards would fill the budget', () => {
     const cards = (featured: readonly number[]) =>
       plan({
         style: {
@@ -109,6 +109,8 @@ describe('auto motion sound effects', () => {
     expect(kinds.filter((k) => k !== 'whoosh').length).toBeGreaterThanOrEqual(
       Math.ceil(2 * minutes),
     );
+    const light = kinds.filter((k) => k === 'pop' || k === 'swoosh').length;
+    expect(light).toBeGreaterThanOrEqual(Math.ceil(minutes));
     // The user's own whoosh counts against the cards' share.
     const mine = { id: 'mine', trackId: 'whoosh', atMs: 20_000, gainDb: -6 };
     const withMine = run({ ...busy, audio: { ...busy.audio, sfx: [mine] } }, 'normal');
