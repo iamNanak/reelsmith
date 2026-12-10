@@ -1,7 +1,7 @@
 import type { TranscriptWord } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { directBroll, type DirectorInput } from './broll-director.js';
-import { resolveCadence } from './director-cadence.js';
+import { cadenceLeft, resolveCadence } from './director-cadence.js';
 import { directorLines } from './director-lines.js';
 import { BROLL_ROUTES } from './director-types.js';
 import { TALKING_HEAD_LIMITS } from './limit-kit.js';
@@ -170,6 +170,14 @@ describe('directBroll', () => {
         }
       }
     }
+  });
+
+  it("counts the plan's own visuals toward the scene limit", () => {
+    const left = cadenceLeft(resolveCadence('reel'), 2);
+    expect(left.maxScenes).toBe(1);
+    const r = direct({ cadence: left });
+    expect(r.beats.filter((b) => b.idea !== undefined)).toHaveLength(1);
+    expect(cadenceLeft(resolveCadence('reel'), 5).maxScenes).toBe(0);
   });
 
   it('covers less with the calm cadence than with the dense one', () => {

@@ -3,7 +3,7 @@ import { directBroll } from '../domain/broll-director.js';
 import { featuredSpans } from '../domain/broll-fit.js';
 import { liveWords, outputMs } from '../domain/broll-plan.js';
 import { brollPlanIdFromHash, type StoredBrollPlan } from '../domain/broll-plan-record.js';
-import { resolveCadence, type CadenceInput } from '../domain/director-cadence.js';
+import { cadenceLeft, resolveCadence, type CadenceInput } from '../domain/director-cadence.js';
 import { BROLL_ROUTES, type BrollRoute } from '../domain/director-types.js';
 import { canonicalJson } from '../domain/plan-input.js';
 import type { VisualCatalog } from '../ports/catalog.port.js';
@@ -58,7 +58,7 @@ export async function planBroll(
   if (!plan.ok) return plan;
   const { analysis } = stored.value;
   const all = analysis.transcript.words;
-  const cadence = resolveCadence(req.cadence);
+  const cadence = cadenceLeft(resolveCadence(req.cadence), plan.value?.visuals?.length ?? 0);
   const routes = allowedRoutes(req.routes);
   const durationMs = outputMs(analysis.media.durationMs, plan.value);
   const result = directBroll({

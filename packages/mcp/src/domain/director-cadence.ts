@@ -62,3 +62,8 @@ export function resolveCadence(input: CadenceInput): Cadence {
   if (typeof input === 'string') return CADENCE_PRESETS[input];
   return { ...REEL, ...input };
 }
+
+/** The cadence with the plan's own visuals already counted against its scene limit. */
+export function cadenceLeft(cadence: Cadence, existingVisuals: number): Cadence {
+  return { ...cadence, maxScenes: Math.max(0, cadence.maxScenes - existingVisuals) };
+}
