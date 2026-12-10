@@ -4,11 +4,7 @@ import { rangeProblem } from './caption-axes-motion.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 import { keyProblem, nested, opaqueColorProblem, type Fail } from './caption-look.js';
 
-/**
- * A preset's per-word extras: `wobble` (a fixed tilt and nudge per word), `emphasisGradient`
- * (emphasis words filled with a gradient) and `emphasisScale` (emphasis words drawn bigger).
- * All optional; absent means none. Pure.
- */
+/** A preset's optional per-word extras: wobble, emphasisGradient and emphasisScale. */
 export interface WordLooks {
   readonly wobble?: Wobble;
   readonly emphasisGradient?: Gradient;

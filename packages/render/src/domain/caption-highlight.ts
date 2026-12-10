@@ -86,13 +86,13 @@ function restColor(unit: CaptionUnit, look: HighlightLook): string {
 /**
  * A unit's text colour. Emphasis words use `emphasisColor ?? highlightColor` in every mode,
  * except keyword, which gives them the full highlight look (`highlightColor`) on every frame.
- * `pop`, `reveal` and `build` mark the spoken unit like `colour` here; `fill` and `marker` draw
- * it in its resting colour, and the run's wipe paints `highlightColor` over it.
+ * `pop` and `reveal` mark the spoken unit like `colour` here.
  */
 export function unitColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook): string {
   const { highlight } = look;
   if (highlight.kind === 'keyword') return unit.emphasis ? look.highlightColor : look.textColor;
   const spoken = unit === marks.spoken;
+  // The run's wipe paints the highlight over a fill or marker word as it is said.
   if (spoken && wipesSpoken(highlight)) return restColor(unit, look);
   if (spoken && highlight.kind !== 'none') return look.highlightColor;
   if (highlight.kind === 'fill' && filled(unit, marks)) return look.highlightColor;
@@ -128,10 +128,7 @@ export interface PillInput {
   readonly wipe?: number;
 }
 
-/**
- * One pill per piece of every pilled unit: the run's rect grown by the look's mark pad. A
- * marker's pill grows from the left with the sweep; a pill of no width is left out.
- */
+/** One pill per piece of every pilled unit: the run's rect grown by the look's mark pad. */
 export function pillsFor(input: PillInput, look: HighlightLook): Plate[] {
   const pills = pilled(input.marks, look.highlight);
   if (pills === undefined) return [];

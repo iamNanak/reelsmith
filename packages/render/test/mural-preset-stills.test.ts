@@ -9,13 +9,7 @@ import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
 import { onCanvas } from './fixtures/phase2-scenes.js';
 import { fixtureAnalysis, fixturePlan } from './render-harness.js';
 
-/**
- * Review stills: set RENDER_STILLS_DIR=<folder> to save one frame of every Mural caption preset
- * on every canvas, at 1.33 s ("this" being said, "tells" an emphasis word), so timed presets show
- * mid-motion. Each frame is also compared with the same frame without captions: no caption ink
- * may land in the bottom 20 % or the side 12 % (the safe zone), or touch the top edge. Skipped
- * otherwise (80 renders).
- */
+/** With RENDER_STILLS_DIR set: every preset on every canvas, its ink inside the safe zone. */
 const OUT = process.env.RENDER_STILLS_DIR;
 const STYLES = fileURLToPath(new URL('../../../styles', import.meta.url));
 const renderer = createRenderer({ stylesDir: STYLES });

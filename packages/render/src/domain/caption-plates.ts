@@ -47,10 +47,7 @@ export interface MarkPad {
   readonly radiusPx: number;
 }
 
-/**
- * Highlights that draw a pill: `box` and `marker` behind the spoken unit, `keyword` pill behind
- * emphasis.
- */
+/** Highlights with a pill: box and marker behind the spoken unit, keyword behind emphasis. */
 function drawsPills(highlight: Highlight): boolean {
   if (highlight.kind === 'box' || highlight.kind === 'marker') return true;
   return highlight.kind === 'keyword' && highlight.style === 'pill';
@@ -128,10 +125,7 @@ export interface PlateInput {
   }[];
 }
 
-/**
- * One plate per line, one around every line (as wide as the widest) for `block`, or one per
- * drawn word for `word`.
- */
+/** One plate per line, one around all lines for `block`, or one per drawn word for `word`. */
 export function platesFor({ lines, metrics, box, words }: PlateInput): Plate[] {
   const { padX, padY, radiusPx, color } = box;
   const plate = (span: { x: number; width: number }, rows: Rows): Plate => ({

@@ -35,10 +35,7 @@ export function popScaleAt(peak: number, elapsedMs: number, durationMs: number):
   return 1 + growth * (1 - easeInOutQuad((p - PEAK_AT) / (1 - PEAK_AT)));
 }
 
-/**
- * The `slam` curve `elapsedMs` into a pop of `durationMs`: `peak` on the first frame, eased
- * back to 1 by the end; 1 outside the pop.
- */
+/** The slam curve: the peak on the first frame, eased back to 1 by the end. */
 export function slamScaleAt(peak: number, elapsedMs: number, durationMs: number): number {
   if (durationMs <= 0) return 1;
   const p = elapsedMs / durationMs;
@@ -171,10 +168,7 @@ export function runPop(
   return { scale, pivotX: run.x + run.width / 2, pivotY };
 }
 
-/**
- * The largest scale any word on a look reaches: a pop's peak, else the emphasis scale; 1 when
- * no word grows. A preset never has both (parsing refuses it).
- */
+/** The largest scale a look's words reach: pop's peak, else emphasisScale, else 1. */
 export function lookPeak(look: {
   readonly highlight: Highlight;
   readonly emphasisScale?: number;

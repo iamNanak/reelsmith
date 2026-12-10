@@ -99,10 +99,7 @@ function transform(canvas: Canvas, run: TextRun): void {
   canvas.translate(-pop.pivotX, -pop.pivotY);
 }
 
-/**
- * Calls `draw` with the canvas moved the way the run is (entrance, wobble, pop) and, while it
- * fades in, inside a layer at its opacity; a run that does none of these is drawn as it is.
- */
+/** Draws the run moved as it moves (entrance, wobble, pop), in a layer while it fades in. */
 export function drawMoved(
   { stage, canvas }: { readonly stage: CkStage; readonly canvas: Canvas },
   run: TextRun,

@@ -3,10 +3,7 @@ import { CAPTION_LIMITS, type Highlight, type Treatment } from './caption-axes.j
 import { isNumber, keyProblem, opaqueColorProblem, type Fail } from './caption-look.js';
 import type { JsonObject } from './lottie-json.js';
 
-/**
- * Reads the treatment and highlight kinds that carry a timing or a size of their own: the `glow`
- * treatment and the `marker` and `build` highlights. `inner` already names the axis. Pure.
- */
+/** Parses the axis kinds with their own timing or size: glow, marker and build. */
 
 export function inRange(value: unknown, range: readonly [number, number]): value is number {
   return isNumber(value) && value >= range[0] && value <= range[1];

@@ -53,10 +53,7 @@ export function contrastRatio(text: string, back: string): number {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 }
 
-/**
- * The highlight colour as it reaches a plate: never when the spoken word has its own pill (box,
- * marker) and emphasis words have their own colour; else as the spoken or emphasis colour.
- */
+/** A spoken-word pill (box, marker) keeps highlightColor off the plate if emphasis has its own. */
 function plateHighlight(design: Design): string | undefined {
   const { highlight } = design;
   const pilled = highlight.kind === 'box' || highlight.kind === 'marker';

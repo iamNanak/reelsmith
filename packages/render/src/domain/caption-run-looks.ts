@@ -5,11 +5,7 @@ import { entranceOf, type MotionClock } from './caption-motion.js';
 import { markPad } from './caption-plates.js';
 import type { RunTilt, TextRun } from './caption-runs.js';
 
-/**
- * What a look adds to each placed run beyond its colour and pop: the spoken word's wipe (`fill`,
- * `marker`), a word's entrance (`build`), the wobble's fixed tilt and the emphasis gradient. A
- * look with none of these gets its runs back as they are. Pure.
- */
+/** Adds a look's wipe, entrance, wobble tilt and emphasis gradient to its placed runs. */
 export interface RunLooksLook {
   readonly fontPx: number;
   readonly highlightColor: string;
@@ -44,11 +40,7 @@ function tiltReach(look: InkLook, wobble: Wobble): number {
   return Math.ceil(reach + fontPx * OVERHANG) + (look.stroke?.widthPx ?? 0);
 }
 
-/**
- * How far in from each side a look lays its lines out for ink past the words' advance widths:
- * a tilted line-end word's reach, outline and script overhang, and a glow's bright core (a
- * third of its blur). 0 for every other look.
- */
+/** Side margin for ink past advance widths: a tilted end word's reach, a glow's core. */
 export function inkMargin(look: InkLook): number {
   const tilt = look.wobble === undefined ? 0 : tiltReach(look, look.wobble);
   const { treatment } = look;

@@ -1,5 +1,4 @@
-// Mural's style-pack caption presets pick the kinds the guide describes, and the emphasis-only
-// looks warn like keyword when a plan marks no emphasis words.
+// Emphasis-only looks warn like keyword when a plan marks no emphasis words.
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createFsStyleSource } from '../src/adapters/fs-style-source.adapter.js';

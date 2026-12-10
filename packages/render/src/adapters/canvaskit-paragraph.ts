@@ -5,10 +5,7 @@ import { captionShadows, hexColor } from './canvaskit-caption-draw.js';
 import type { Fonts } from './canvaskit-font-chain.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
 
-/**
- * One caption run as a CanvasKit paragraph: filled in its colour or gradient, or as an outline,
- * with its shadow, laid out on one unbroken line.
- */
+/** One caption run as a one-line paragraph: its colour or gradient, or its outline. */
 const WIDE = 100_000;
 
 export interface RunStyle {
