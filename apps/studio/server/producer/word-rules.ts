@@ -16,6 +16,11 @@ const MIN_ZOOM_MS = 1000;
 const WHOOSH_LEAD_MS = 150;
 const SIZE_STEP = 0.15;
 
+/** Just the word indices: a span's times and kind are not fields a style's slots accept. */
+function wordsOf(span: Span): { startWord: number; endWord: number } {
+  return { startWord: span.startWord, endWord: span.endWord };
+}
+
 function hasWords(span: Span): boolean {
   return span.startWord >= 0;
 }
@@ -27,7 +32,7 @@ function coveringCut(plan: EditPlan, span: Span) {
 export function cutRule({ ctx, span }: RuleInput): AgentAnswer {
   if (!hasWords(span)) return none('There are no spoken words there to cut.');
   if (coveringCut(ctx.plan, span) !== undefined) return none('That part is already cut.');
-  const cut = cutWordsEdit(ctx.plan, ctx.words, span);
+  const cut = cutWordsEdit(ctx.plan, ctx.words, wordsOf(span));
   return cut === undefined ? none('I could not find those words.') : edit(cut.commands);
 }
 
@@ -52,7 +57,7 @@ export function featureRule({ ctx, span }: RuleInput): AgentAnswer {
   if (featuredOf(ctx.plan).some((f) => f.anchor.startWord === span.startWord)) {
     return none('Those words are already featured.');
   }
-  return edit(featuredEdit(ctx.plan, ctx.words, span).commands);
+  return edit(featuredEdit(ctx.plan, ctx.words, wordsOf(span)).commands);
 }
 
 export function zoomRule({ ctx, span, match }: RuleInput): AgentAnswer {
@@ -100,11 +105,15 @@ export function spellingRule({ ctx, span, match }: RuleInput): AgentAnswer {
   return edit([{ op: 'set_caption_replace', from, to: text.slice(0, 40) }]);
 }
 
+// Render's caption size limits on the 1920 px design height: 4 % of it (rounded up) to 160 px.
+const CAPTION_MIN_PX = 77;
+const CAPTION_MAX_PX = 160;
+
 export function captionSizeRule({ ctx, match }: RuleInput): AgentAnswer {
   const bigger = /bigger|larger|huge|large/i.test(match[0]);
   const current = ctx.plan.captions.tweaks?.sizePx ?? ctx.captionSizePx;
   const sizePx = Math.round(current * (bigger ? 1 + SIZE_STEP : 1 - SIZE_STEP));
-  const clamped = Math.min(160, Math.max(24, sizePx));
+  const clamped = Math.min(CAPTION_MAX_PX, Math.max(CAPTION_MIN_PX, sizePx));
   if (clamped === current) return none('The captions are already at that limit.');
   return edit(
     [{ op: 'set_caption_tweaks', tweaks: { sizePx: clamped } }],

@@ -6,23 +6,28 @@ import { h } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
 import { SPRING, prefersReducedMotion } from '../ui/motion.js';
 import { commentAnchor, type CommentAnchor } from './comment-anchor.js';
-import { sendComment } from './producer-actions.js';
+import { sendComment, type CommentResult } from './producer-actions.js';
+import { placeCommentBox } from './pure.js';
 
 const SUGGESTIONS = ['cut this', 'make this bigger', 'add a whoosh here', 'emphasise', 'add zoom'];
 
 let closeOpen: (() => void) | undefined;
 
 function place(box: HTMLElement, node: HTMLElement | null): void {
-  const rect =
+  const anchor =
     node?.getBoundingClientRect() ??
     new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
-  const left = Math.min(
-    window.innerWidth - box.offsetWidth - 8,
-    Math.max(8, rect.left + rect.width / 2 - box.offsetWidth / 2),
-  );
+  const avoid = document.querySelector('.player-frame')?.getBoundingClientRect();
+  const { left, top } = placeCommentBox({
+    anchor,
+    size: { width: box.offsetWidth, height: box.offsetHeight },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    avoid,
+  });
   box.style.left = `${String(left)}px`;
-  box.style.top = `${String(Math.max(8, rect.top - box.offsetHeight - 10))}px`;
-  box.style.transformOrigin = `${String(rect.left + rect.width / 2 - left)}px 100%`;
+  box.style.top = `${String(top)}px`;
+  const originX = Math.min(box.offsetWidth, Math.max(0, anchor.left + anchor.width / 2 - left));
+  box.style.transformOrigin = `${String(originX)}px 100%`;
 }
 
 function chips(field: HTMLTextAreaElement): HTMLElement {
@@ -40,17 +45,18 @@ function chips(field: HTMLTextAreaElement): HTMLElement {
   );
 }
 
-function showOutcome(
-  out: HTMLElement,
-  result: {
-    message?: string | undefined;
-    issues?: readonly { message: string; hint?: string }[] | undefined;
-  },
-) {
-  const lines = result.issues?.length
-    ? result.issues.map((i) => [i.message, i.hint].filter(Boolean).join(' '))
-    : [result.message ?? 'That did not work.'];
-  out.replaceChildren(...lines.map((text) => h('p', { text })));
+function showOutcome(out: HTMLElement, result: CommentResult) {
+  const details = result.details ?? [];
+  const more = h('details', { class: 'comment-details' }, [
+    h('summary', { text: 'Details' }),
+    h(
+      'ul',
+      {},
+      details.map((text) => h('li', { text })),
+    ),
+  ]);
+  more.hidden = details.length === 0;
+  out.replaceChildren(h('p', { text: result.message ?? 'That did not work.' }), more);
   out.hidden = false;
 }
 

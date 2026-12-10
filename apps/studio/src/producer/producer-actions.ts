@@ -1,16 +1,17 @@
 // What the AI Producer panels do: comments, named versions, joined clips and the opened clip's
 // producer state. Every plan change comes back as a revise answer and lands as an undoable step.
-import type { PlanIssue } from '@reelsmith/schema';
 import { applyAnswer, ids, openClip, toast } from '../actions.js';
 import { api, errorText } from '../api.js';
 import type { CommentEntry, Store } from '../store.js';
 import type { CommentAnchor } from './comment-anchor.js';
 import { producerApi, type CommentAnswer } from './producer-api.js';
+import { refusalSentence } from './pure.js';
 
 export interface CommentResult {
   readonly ok: boolean;
   readonly message?: string;
-  readonly issues?: readonly PlanIssue[];
+  /** The engine's own words for each error, behind "Details". */
+  readonly details?: readonly string[];
 }
 
 function updateComment(store: Store, id: number, patch: Partial<CommentEntry>): void {
@@ -18,18 +19,15 @@ function updateComment(store: Store, id: number, patch: Partial<CommentEntry>): 
   store.set({ comments });
 }
 
-function issueText(issues: readonly PlanIssue[]): string {
-  return issues.map((i) => (i.hint === undefined ? i.message : `${i.message} ${i.hint}`)).join(' ');
-}
-
 function commentFailed(store: Store, req: { id: number; answer: CommentAnswer }): CommentResult {
   const { answer } = req;
   store.set({ busy: undefined });
-  const issues = answer.issues ?? [];
-  const message = answer.message ?? (issues.length > 0 ? issueText(issues) : errorText(answer));
+  const refusal = refusalSentence(answer.issues ?? []);
+  const message =
+    answer.message ?? (refusal.details.length > 0 ? refusal.sentence : errorText(answer));
   const status = answer.understood === false ? 'unclear' : 'rejected';
   updateComment(store, req.id, { status, detail: message });
-  return { ok: false, message, issues };
+  return { ok: false, message, details: refusal.details };
 }
 
 async function askProducer(

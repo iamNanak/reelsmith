@@ -216,3 +216,18 @@
   font: 600 10px var(--font);
   white-space: nowrap;
 }
+
+.comment-details {
+  margin-top: var(--s1);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.comment-details summary {
+  cursor: pointer;
+}
+
+.comment-details ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s3);
+}

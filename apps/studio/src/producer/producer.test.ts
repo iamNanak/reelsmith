@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import analysisJson from '../../../../docs/examples/billboard-analysis.json';
 import planJson from '../../../../docs/examples/billboard-plan.json';
 import { commentAnchor } from './comment-anchor.js';
-import { describeProfile, moveItem, parseVocabulary, vocabularyText } from './pure.js';
+import {
+  describeProfile,
+  moveItem,
+  parseVocabulary,
+  placeCommentBox,
+  refusalSentence,
+  vocabularyText,
+} from './pure.js';
 
 const analysis = AnalysisSchema.parse(analysisJson);
 const parsed = parseEditPlan(planJson);
@@ -71,5 +78,51 @@ describe('producer helpers', () => {
       { label: 'Captions', value: 'UPPERCASE, lower third, one word at a time' },
       { label: 'Music', value: 'music under speech, about 124 bpm (upbeat)' },
     ]);
+  });
+});
+
+describe('comment box', () => {
+  const viewport = { width: 1600, height: 1000 };
+  const size = { width: 360, height: 200 };
+  const video = { left: 610, top: 60, width: 290, height: 500 };
+
+  it('sits above its anchor, centred, when that keeps the video clear', () => {
+    const anchor = { left: 200, top: 700, width: 40, height: 20 };
+    expect(placeCommentBox({ anchor, size, viewport, avoid: video })).toEqual({
+      left: 40,
+      top: 490,
+    });
+  });
+
+  it('moves beside the video when it would cover it', () => {
+    const anchor = { left: 740, top: 700, width: 40, height: 20 };
+    expect(placeCommentBox({ anchor, size, viewport, avoid: video })).toEqual({
+      left: 912,
+      top: 490,
+    });
+    const narrow = { width: 1100, height: 1000 };
+    expect(placeCommentBox({ anchor, size, viewport: narrow, avoid: video })).toEqual({
+      left: 238,
+      top: 490,
+    });
+  });
+
+  it('says a refusal in one plain sentence from the errors only, the rest in details', () => {
+    const refusal = refusalSentence([
+      { severity: 'warning', code: 'LIKELY_MISHEARD', message: 'Whisper was unsure.' },
+      {
+        severity: 'error',
+        code: 'UNKNOWN_KEY',
+        message: '"kind" is not a field this style accepts.',
+      },
+      { severity: 'warning', code: 'CUT_TOO_TIGHT', message: 'Cut ends 10 ms from a word.' },
+    ]);
+    expect(refusal).toEqual({
+      sentence: 'Not applied: this style does not take that kind of change.',
+      details: ['"kind" is not a field this style accepts.'],
+    });
+    expect(
+      refusalSentence([{ severity: 'error', code: 'X', message: 'Odd thing.' }]).sentence,
+    ).toBe('Not applied: Odd thing.');
   });
 });
