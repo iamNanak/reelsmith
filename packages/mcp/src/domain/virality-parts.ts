@@ -177,10 +177,12 @@ export function valuePart(facts: ClipFacts): PartResult {
   const { words } = facts;
   const content = words.filter((word) => isContentWord(word));
   const numbers = words.filter((word) => !word.filler && isNumberWord(word.text)).length;
-  const names = words.filter((_, i) => isProperNoun(words, i)).length;
+  // Distinct names: saying "Wikipedia" five times is one concrete thing, not five.
+  const names = new Set(words.filter((_, i) => isProperNoun(words, i)).map((w) => bareWord(w.text)))
+    .size;
   const howTo = words.filter((w) => !w.filler && HOW_TO_WORDS.has(bareWord(w.text))).length;
   const density = (numbers + names + howTo) / Math.max(1, content.length);
-  const densityPoints = clamp(30 + density * 250);
+  const densityPoints = clamp(20 + density * 200);
   const found = `${String(numbers)} numbers, ${String(names)} names, ${String(howTo)} how-to words in ${String(content.length)} content words`;
   const { topic } = facts;
   if (topic === undefined) return { points: densityPoints, reason: found };

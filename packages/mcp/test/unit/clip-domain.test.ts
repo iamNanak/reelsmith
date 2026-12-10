@@ -137,3 +137,19 @@ describe('findClipCandidates', () => {
     expect(found).toEqual({ clips: [], considered: 0, topicUnheard: false });
   });
 });
+
+describe('clip openings', () => {
+  it('never opens mid-sentence after a pause, but does after a capitalised restart', () => {
+    const words = timedWords(
+      'We grew fast | and it was released on an island | So here is the deal. The end is near. Then more came.',
+      { wordMs: 600, gapMs: 300 },
+    );
+    const durationMs = (words.at(-1)?.range.endMs ?? 0) + 300;
+    const starts = sentenceSpans({ words, speech: [], durationMs }, '0-30s').map(
+      (s) => words[s.startWord]?.text,
+    );
+    expect(starts).not.toContain('and');
+    expect(starts).toContain('So');
+    expect(starts).toContain('We');
+  });
+});

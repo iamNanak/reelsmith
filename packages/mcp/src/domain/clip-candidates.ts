@@ -50,6 +50,21 @@ function firstSpoken(words: readonly TranscriptWord[], sentence: Sentence): numb
   return undefined;
 }
 
+const STARTS_LOWER = /^[^\p{L}]*\p{Ll}/u;
+
+/**
+ * A clip opens on a capital, or at the very start: a lowercase opening ("started with…",
+ * "it's released on…") is the middle of a sentence even when whisper put a full stop or a
+ * pause before it. Scripts without case always pass.
+ */
+function opensCleanly(
+  words: readonly TranscriptWord[],
+  before: Sentence | undefined,
+  startWord: number,
+): boolean {
+  return before === undefined || !STARTS_LOWER.test(words[startWord]?.text.trim() ?? '');
+}
+
 interface Span {
   readonly startWord: number;
   readonly endWord: number;
@@ -64,7 +79,7 @@ export function sentenceSpans(edges: SpanEdges, length: ClipLength): Span[] {
   const spans: Span[] = [];
   sentences.forEach((first, a) => {
     const startWord = firstSpoken(edges.words, first);
-    if (startWord === undefined) return;
+    if (startWord === undefined || !opensCleanly(edges.words, sentences[a - 1], startWord)) return;
     for (const last of sentences.slice(a)) {
       const times = spanTimes(edges, { startWord, endWord: last.endWord });
       const duration = times.endMs - times.startMs;

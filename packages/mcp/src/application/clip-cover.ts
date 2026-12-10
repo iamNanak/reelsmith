@@ -40,7 +40,8 @@ export async function makeCover(
   deps: CoverDeps & { readonly renderer: ReelRenderer; readonly work: WorkStore },
   run: CoverRun,
 ): Promise<Result<string, EngineError> | undefined> {
-  const cover = await deps.clips.loadCover({ analysisId: run.analysis.id, planId: run.planId });
+  const info = await deps.clips.loadPlanInfo({ analysisId: run.analysis.id, planId: run.planId });
+  const cover = info?.cover;
   if (cover === undefined) return undefined;
   const window = coverWindow(run.analysis, cover.keyframeMs);
   const tempPath = `${deps.work.workDir}/${run.analysis.id}/cover-${run.planId}.mp4`;

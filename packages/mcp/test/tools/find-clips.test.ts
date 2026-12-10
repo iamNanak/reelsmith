@@ -196,7 +196,8 @@ describe('clip_to_plan', () => {
     const rendered = await untilDone(h, (await h.call('render', { planId })).structured['jobId']);
     expect(rendered.structured['state']).toBe('succeeded');
     const coverPath = String(rendered.structured['coverPath']);
-    expect(coverPath).toMatch(/ cover\.jpg$/u);
+    expect(coverPath.endsWith(`podcast ${clipId} cover.jpg`)).toBe(true);
+    expect(String(rendered.structured['outputPath']).endsWith(`podcast ${clipId}.mp4`)).toBe(true);
     expect(existsSync(coverPath)).toBe(true);
     expect(rendered.text).toContain(`cover: ${coverPath}`);
   });

@@ -9,7 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { JobResult, ReelOutput } from '../domain/job.js';
-import { plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
+import { clipNamePath, plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { ShareCopier } from '../ports/share-copier.port.js';
@@ -36,8 +36,11 @@ export interface RenderWorkerDeps {
 export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
   return {
     prepare: async (job) => {
-      const plan = await deps.work.loadPlan(job.input.planId ?? '');
-      return plan.ok ? ok(await outputPaths(deps.work, plan.value)) : plan;
+      const planId = job.input.planId ?? '';
+      const plan = await deps.work.loadPlan(planId);
+      if (!plan.ok) return plan;
+      const namePath = await namePathFor(deps, plan.value, planId);
+      return ok(await outputPaths(deps.work, plan.value, namePath));
     },
     run: async (job, { signal, onProgress }) => {
       const loaded = await loadPlanAndAnalysis(deps, job.input.planId ?? '');
@@ -49,7 +52,8 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
       if (paths.length !== plan.canvases.length) {
         return err(engineError('INTERNAL', `Render job ${job.id} has no output path per canvas.`));
       }
-      const run = { plan, analysis: stored.analysis, paths, signal, onProgress };
+      const namePath = await namePathFor(deps, plan, job.input.planId ?? '');
+      const run = { plan, analysis: stored.analysis, paths, signal, onProgress, namePath };
       const rendered = await renderCanvases(deps, run);
       if (!rendered.ok || deps.covers === undefined) return rendered;
       return withCover(
@@ -68,8 +72,21 @@ export function createRenderWorker(deps: RenderWorkerDeps): JobWorker {
   };
 }
 
-async function outputPaths(work: WorkStore, plan: EditPlan): Promise<string[]> {
-  const names = reelFileNames(plan.source.path, plan.canvases);
+/** Reels of a clip plan are named after the clip ("talk c12-87.mp4"), others after the source. */
+async function namePathFor(
+  deps: RenderWorkerDeps,
+  plan: EditPlan,
+  planId: string,
+): Promise<string> {
+  const info = await deps.covers?.clips.loadPlanInfo({
+    analysisId: plan.source.analysisId,
+    planId,
+  });
+  return info === undefined ? plan.source.path : clipNamePath(plan.source.path, info.clipId);
+}
+
+async function outputPaths(work: WorkStore, plan: EditPlan, namePath: string): Promise<string[]> {
+  const names = reelFileNames(namePath, plan.canvases);
   const [only] = names;
   // One canvas: the Phase 1 naming ("take1 (2).mp4"), unchanged.
   return names.length === 1 && only !== undefined
@@ -83,6 +100,8 @@ interface CanvasRun {
   readonly paths: readonly string[];
   readonly signal: AbortSignal;
   readonly onProgress: ProgressFn;
+  /** The path reel names come from (the source, or the clip's name for a clip plan). */
+  readonly namePath: string;
 }
 
 /** How much of each canvas's progress bar the render takes when a share copy may follow. */
@@ -93,7 +112,7 @@ async function renderCanvases(
   run: CanvasRun,
 ): Promise<Result<JobResult, EngineError>> {
   const outputs: ReelOutput[] = [];
-  const names = reelFileNames(run.plan.source.path, run.plan.canvases);
+  const names = reelFileNames(run.namePath, run.plan.canvases);
   for (const [index, canvas] of run.plan.canvases.entries()) {
     const output = await renderCanvas(deps, run, { index, canvas });
     if (!output.ok) {

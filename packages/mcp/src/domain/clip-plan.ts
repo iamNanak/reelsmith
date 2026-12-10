@@ -35,7 +35,7 @@ export function clipCuts(
         (cut) => cut.range.startMs >= clip.startMs && cut.range.endMs <= clip.endMs,
       )
     : [];
-  return [
+  const cuts: Cut[] = [
     ...(clip.startMs > 0
       ? [{ id: 'clip-head', range: { startMs: 0, endMs: clip.startMs }, reason: 'manual' as const }]
       : []),
@@ -50,6 +50,7 @@ export function clipCuts(
         ]
       : []),
   ];
+  return cuts.sort((a, b) => a.range.startMs - b.range.startMs);
 }
 
 /** One featured word per 4–6 s beat: numbers, names, stressed words, never glue. */
@@ -61,8 +62,13 @@ export function featuredCues(words: readonly TranscriptWord[]): Record<string, u
     .map((c) => ({ id: `f-${String(c.i)}`, anchor: { startWord: c.i, endWord: c.i } }));
 }
 
+/** A hook card holds about this long (the presets' default), hiding featured cues under it. */
+const HOOK_HOLD_MS = 3_500;
+
 function slotsFor(req: ClipPlanRequest, words: readonly TranscriptWord[]): Record<string, unknown> {
-  const featured = req.featured ? featuredCues(words) : [];
+  const hookEnd = req.clip.startMs + HOOK_HOLD_MS;
+  const after = req.title === undefined ? words : words.filter((w) => w.range.startMs >= hookEnd);
+  const featured = req.featured ? featuredCues(after) : [];
   return {
     ...(featured.length > 0 ? { featured } : {}),
     ...(req.title === undefined ? {} : { hook: { text: req.title } }),

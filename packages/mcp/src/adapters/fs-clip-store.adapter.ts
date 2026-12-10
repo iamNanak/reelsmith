@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { engineError, err, ok } from '@reelsmith/schema';
 import { z } from 'zod';
 import { CLIP_LENGTHS } from '../domain/clip-lengths.js';
-import type { ClipsFile, CoverInfo } from '../domain/clip-record.js';
+import type { ClipPlanInfo, ClipsFile } from '../domain/clip-record.js';
 import { isInside, normalizePath } from '../domain/resolve-user-path.js';
 import type { ClipStore } from '../ports/clip-store.port.js';
 import { readJson, writeFileAtomic } from './fs-atomic.js';
@@ -43,21 +43,24 @@ const ClipRecordSchema = z.object({
 
 const ClipsFileSchema = z.object({ version: z.literal(1), clips: z.array(ClipRecordSchema) });
 
-const CoverSchema = z.object({ keyframeMs: z.number(), title: z.string().optional() });
-const CoversSchema = z.record(z.string(), CoverSchema);
+const PlanInfoSchema = z.object({
+  clipId: z.string(),
+  cover: z.object({ keyframeMs: z.number(), title: z.string().optional() }).optional(),
+});
+const PlanInfosSchema = z.record(z.string(), PlanInfoSchema);
 
 /**
  * Layout under REELSMITH_HOME:
  *   <home>/.work/<analysisId>/clips.json    clips found by find_clips, with the agent's notes
- *   <home>/.work/<analysisId>/covers.json   planId → the cover to make when that plan renders
+ *   <home>/.work/<analysisId>/clip-plans.json  planId → its clip, and the cover to make
  *   <home>/<reel> cover.jpg                 the cover beside its reel
  */
 export function createFsClipStore(home: string): ClipStore {
   const reelsDir = normalizePath(home);
   const workDir = join(reelsDir, '.work');
   const fileIn = (id: string, name: string) => join(workDir, id, name);
-  const loadCovers = async (id: string) => {
-    const parsed = CoversSchema.safeParse(await readJson(fileIn(id, 'covers.json')));
+  const loadInfos = async (id: string) => {
+    const parsed = PlanInfosSchema.safeParse(await readJson(fileIn(id, 'clip-plans.json')));
     return parsed.success ? parsed.data : {};
   };
   return {
@@ -68,15 +71,15 @@ export function createFsClipStore(home: string): ClipStore {
     },
     saveClips: (id, file) =>
       writeFileAtomic(fileIn(id, 'clips.json'), JSON.stringify(file, null, 2)),
-    saveCover: async ({ analysisId, planId, cover }) => {
-      const covers: Record<string, CoverInfo> = {
-        ...(await loadCovers(analysisId)),
-        [planId]: cover,
+    savePlanInfo: async ({ analysisId, planId, info }) => {
+      const infos: Record<string, ClipPlanInfo> = {
+        ...(await loadInfos(analysisId)),
+        [planId]: info,
       };
-      await writeFileAtomic(fileIn(analysisId, 'covers.json'), JSON.stringify(covers, null, 2));
+      await writeFileAtomic(fileIn(analysisId, 'clip-plans.json'), JSON.stringify(infos, null, 2));
     },
-    loadCover: async ({ analysisId, planId }) =>
-      SAFE_ID.test(analysisId) ? (await loadCovers(analysisId))[planId] : undefined,
+    loadPlanInfo: async ({ analysisId, planId }) =>
+      SAFE_ID.test(analysisId) ? (await loadInfos(analysisId))[planId] : undefined,
     writeImage: async (path, jpeg) => {
       if (!isInside(normalizePath(path), reelsDir)) {
         return err(

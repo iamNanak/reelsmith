@@ -35,11 +35,19 @@ export interface ClipsFile {
   readonly clips: readonly ClipRecord[];
 }
 
-/** The cover to make after a clip plan renders (`.work/<analysisId>/covers.json`). */
+/** The cover to make after a clip plan renders. */
 export interface CoverInfo {
   /** Source time of the best-face keyframe. */
   readonly keyframeMs: number;
   readonly title?: string | undefined;
+}
+
+/** What a plan made by clip_to_plan is (`.work/<analysisId>/clip-plans.json`, by planId). */
+export interface ClipPlanInfo {
+  /** Its reels are named after the clip ("talk c12-87.mp4"), so clips of one video never clash. */
+  readonly clipId: string;
+  /** Absent when no cover was asked for. */
+  readonly cover?: CoverInfo | undefined;
 }
 
 export function recordOf(

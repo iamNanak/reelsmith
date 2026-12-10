@@ -21,7 +21,7 @@ import {
   shotsIn,
   type ClipRecord,
 } from '../../src/domain/clip-record.js';
-import { coverPathFor, takenReelNames } from '../../src/domain/naming.js';
+import { clipNamePath, coverPathFor, takenReelNames } from '../../src/domain/naming.js';
 import { timedWords } from '../clip-words.js';
 import { exampleAnalysis } from '../fixtures.js';
 
@@ -71,8 +71,9 @@ describe('clipCuts', () => {
 
 describe('clipPlan', () => {
   it('is a valid edit plan with the title as hook card and featured words', () => {
+    const whole = { ...clip, startMs: 0, startWord: 0, endWord: words.length - 1, endMs: 9000 };
     const plan = clipPlan({
-      clip,
+      clip: whole,
       analysis,
       styleId: 'mural',
       canvases: ['9:16', '16:9'],
@@ -81,7 +82,7 @@ describe('clipPlan', () => {
       trimFillers: true,
     });
     const parsed = parseEditPlan(plan);
-    expect(parsed.ok).toBe(true);
+    expect(parsed.ok ? [] : parsed.error).toEqual([]);
     const slots = (plan['style'] as { slots: Record<string, unknown> }).slots;
     expect(slots['hook']).toEqual({ text: 'Pricing beats luck' });
     expect((slots['featured'] as unknown[]).length).toBeGreaterThan(0);
@@ -212,6 +213,8 @@ describe('clipFrameTimes', () => {
 describe('cover names', () => {
   it('sits beside the reel and keeps the reel name taken', () => {
     expect(coverPathFor('/r/take1 (2).mp4')).toBe('/r/take1 (2) cover.jpg');
+    expect(clipNamePath('/x/talk.final.mov', 'c1-9')).toBe('/x/talk.final c1-9.mov');
+    expect(clipNamePath('C:\\x\\talk', 'c1-9')).toBe('C:\\x\\talk c1-9');
     expect(takenReelNames(['talk cover.jpg']).has('talk.mp4')).toBe(true);
   });
 });
@@ -223,15 +226,32 @@ describe('fs clip store', () => {
     await store.saveClips('an-1', { version: 1, clips: [clip] });
     expect(await store.loadClips('an-1')).toEqual({ version: 1, clips: [clip] });
     expect(await store.loadClips('../x')).toBeUndefined();
-    await store.saveCover({ analysisId: 'an-1', planId: 'pl-1', cover: { keyframeMs: 5 } });
-    expect(await store.loadCover({ analysisId: 'an-1', planId: 'pl-1' })).toEqual({
-      keyframeMs: 5,
-    });
+    const info = { clipId: 'c1-2', cover: { keyframeMs: 5 } };
+    await store.savePlanInfo({ analysisId: 'an-1', planId: 'pl-1', info });
+    expect(await store.loadPlanInfo({ analysisId: 'an-1', planId: 'pl-1' })).toEqual(info);
     const outside = await store.writeImage('/tmp/elsewhere.jpg', new Uint8Array([1]));
     expect(outside.ok ? 'ok' : outside.error.code).toBe('PATH_OUTSIDE_HOME');
     const inside = join(home, 'a cover.jpg');
     expect((await store.writeImage(inside, new Uint8Array([255, 216]))).ok).toBe(true);
     expect([...(await readFile(inside))]).toEqual([255, 216]);
     await rm(home, { recursive: true, force: true });
+  });
+});
+
+describe('featured cues under a hook card', () => {
+  it('start after the hook holds, so none is hidden', () => {
+    const plan = clipPlan({
+      clip: { ...clip, startMs: 0, startWord: 0 },
+      analysis,
+      styleId: 'm',
+      canvases: ['9:16'],
+      title: 'T',
+      featured: true,
+      trimFillers: false,
+    });
+    const featured = (plan['style'] as { slots: { featured: { anchor: { startWord: number } }[] } })
+      .slots.featured;
+    for (const cue of featured)
+      expect(words[cue.anchor.startWord]?.range.startMs).toBeGreaterThanOrEqual(3500);
   });
 });

@@ -111,13 +111,15 @@ export async function clipToPlan(
     warnings: outcome.warnings,
     hookShown: title !== undefined,
   };
-  if (!req.cover) return ok(made);
-  const cover: CoverInfo = {
-    keyframeMs: await coverKeyframe(deps, { stored, clip }),
-    ...(title === undefined ? {} : { title }),
-  };
-  await deps.clips.saveCover({ analysisId: req.analysisId, planId: outcome.planId, cover });
-  return ok({ ...made, cover });
+  const cover: CoverInfo | undefined = req.cover
+    ? {
+        keyframeMs: await coverKeyframe(deps, { stored, clip }),
+        ...(title === undefined ? {} : { title }),
+      }
+    : undefined;
+  const info = { clipId: clip.id, ...(cover === undefined ? {} : { cover }) };
+  await deps.clips.savePlanInfo({ analysisId: req.analysisId, planId: outcome.planId, info });
+  return ok(cover === undefined ? made : { ...made, cover });
 }
 
 async function findClip(

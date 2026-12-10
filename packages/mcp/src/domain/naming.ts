@@ -20,6 +20,15 @@ export function reelFileNames(clipPath: string, canvases: readonly Canvas[]): st
   );
 }
 
+/** The path reels of one clip are named after: "/x/talk.mov", "c12-87" → "/x/talk c12-87.mov". */
+export function clipNamePath(sourcePath: string, clipId: string): string {
+  const dot = sourcePath.lastIndexOf('.');
+  const slash = Math.max(sourcePath.lastIndexOf('/'), sourcePath.lastIndexOf('\\'));
+  return dot > slash + 1
+    ? `${sourcePath.slice(0, dot)} ${clipId}${sourcePath.slice(dot)}`
+    : `${sourcePath} ${clipId}`;
+}
+
 /** "take1.mp4", 3 → "take1 (3).mp4"; copy 1 is the name itself. */
 export function withCopyNumber(fileName: string, copy: number): string {
   if (copy <= 1) {
