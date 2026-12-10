@@ -8,8 +8,8 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan      |
 | `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases    |
 | `find_visual_moments` | analysisId → numbers, comparisons and lists in the transcript, with a suggested visual template              |
-| `find_broll`          | analysisId (+ planId) → lines worth a picture, each with own-folder or CC0/public-domain photos and previews |
-| `get_broll`           | Picked picture ids → files on disk (with provenance), `photo` visuals and the `add_visual` commands          |
+| `find_broll`          | analysisId (+ planId) → lines worth B-roll: your own pictures and clips, CC0/public-domain photos, previews. |
+| `get_broll`           | Picked ids → files on disk (with provenance), `photo` or `video` visuals and the `add_visual` commands       |
 | `clone_style`         | 3–5 local reels + a name → a saved style profile (plans use it as `style.profileId`)                         |
 | `plan_edit`           | Checks an edit plan and saves it → planId, or every problem with a path and a hint                           |
 | `revise`              | planId + edit commands (`add_cut`, `set_grade`, `add_visual`, …) → new planId, as one undo step              |
@@ -152,7 +152,7 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 | `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                 |
 | `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                             |
 | `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)               |
-| `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll pictures (JPEG/PNG/WebP; a `name.txt` beside one adds search words) |
+| `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll (JPEG/PNG/WebP, MP4/MOV clips; a `name.txt` next to one adds words) |
 | `REELSMITH_BROLL_WEB`    | on                    | `0` = no web picture search; `find_broll` uses only your folder                     |
 
 ¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows

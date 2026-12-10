@@ -1,8 +1,10 @@
+import type { Visual } from '@reelsmith/schema';
 import type { BrollMomentResult, PickedBroll } from '../../application/broll.js';
 import { shortTitle } from '../../domain/broll-plan.js';
 import type { BrollCandidate } from '../../ports/broll-library.port.js';
 
 function shape(c: BrollCandidate): string {
+  if (c.video === true) return ', video clip (plays muted, from its liveliest part)';
   if (c.width === undefined || c.height === undefined) return '';
   const kind = c.height > c.width ? 'tall → full-screen' : 'wide → split';
   return `, ${String(c.width)}x${String(c.height)} ${kind}`;
@@ -22,6 +24,15 @@ export function momentLines(m: BrollMomentResult, i: number): string[] {
   return [head, ...m.candidates.map((c, j) => candidateLine(c, 'abcde'[j] ?? String(j)))];
 }
 
+/** A photo's move, or where a clip plays from, plus any note. */
+function howShown(visual: Visual, note: string | undefined): string {
+  const how =
+    visual.template === 'video'
+      ? `video from ${String(visual.data['startMs'])} ms`
+      : String(visual.data['move']);
+  return note === undefined ? how : `${how}; ${note}`;
+}
+
 export function pickedLines(p: PickedBroll): string[] {
   const at = `words ${String(p.pick.startWord)}–${String(p.pick.endWord)}`;
   if (p.file === undefined || p.visual === undefined) {
@@ -34,6 +45,6 @@ export function pickedLines(p: PickedBroll): string[] {
   const from = c.sourcePage === undefined ? '' : `, from ${c.sourcePage}`;
   return [
     `  ${p.pick.id} (${at}) → ${p.file.path}`,
-    `     ${c.licence}${by}${from}; ${p.visual.layout}, ${String(p.visual.data['move'])}`,
+    `     ${c.licence}${by}${from}; ${p.visual.layout}, ${howShown(p.visual, p.note)}`,
   ];
 }

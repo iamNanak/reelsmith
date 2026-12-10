@@ -86,7 +86,7 @@ describe('get_broll', () => {
     ];
     const result = await h.call('get_broll', { picks });
     expect(result.isError).toBe(false);
-    expect(result.text).toContain('pictures (2 of 2):');
+    expect(result.text).toContain('B-roll (2 of 2):');
     expect(result.text).toContain('openverse:fake-store-1 (words 7–7) → /fake/broll/store-1.jpg');
     expect(result.text).toContain(
       'CC0 1.0 by Fake Creator, from https://example.org/store/1; split, push-in',
@@ -101,6 +101,39 @@ describe('get_broll', () => {
     ]);
   });
 
+  it('turns a clip from the folder into a muted video visual from its liveliest part', async () => {
+    h = await startHarness();
+    const analysisId = await analyzed(h);
+    const picks = [{ id: 'folder:street.mp4', startWord: 7, endWord: 9 }];
+    const result = await h.call('get_broll', { picks, analysisId });
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain('folder:street.mp4 (words 7–9) → /fake/broll/street.mp4');
+    expect(result.text).toContain('your own; split, video from 1500 ms');
+    expect(result.structured['commands']).toMatchObject([
+      {
+        op: 'add_visual',
+        visual: {
+          id: 'broll-7',
+          template: 'video',
+          layout: 'split',
+          data: { video: '/fake/broll/street.mp4', startMs: 1500 },
+        },
+      },
+    ]);
+  });
+
+  it('says when a clip is shorter than its line', async () => {
+    h = await startHarness();
+    const analysisId = await analyzed(h);
+    const words = (
+      await h.call('get_broll', {
+        picks: [{ id: 'folder:long-line.mp4', startWord: 0, endWord: 19 }],
+        analysisId,
+      })
+    ).text;
+    expect(words).toContain('the clip is 8.0 s, the line 8.3 s: its last frame holds');
+  });
+
   it('lists a pick that failed and fails only when none worked', async () => {
     h = await startHarness();
     const some = await h.call('get_broll', {
@@ -109,7 +142,7 @@ describe('get_broll', () => {
         { id: 'pexels:1', startWord: 9, endWord: 9 },
       ],
     });
-    expect(some.text).toContain('pictures (1 of 2):');
+    expect(some.text).toContain('B-roll (1 of 2):');
     expect(some.text).toContain('pexels:1 (words 9–9): BROLL_UNKNOWN');
     const none = await h.call('get_broll', {
       picks: [{ id: 'pexels:1', startWord: 9, endWord: 9 }],

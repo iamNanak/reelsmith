@@ -5,20 +5,30 @@ import {
   type EditPlan,
   type EngineError,
   type Result,
+  type Visual,
 } from '@reelsmith/schema';
 import { findBrollMoments, type BrollMoment } from '../domain/broll-moments.js';
-import { brollContext, photoVisual, shortTitle, type BrollPick } from '../domain/broll-plan.js';
+import {
+  brollContext,
+  photoVisual,
+  shortTitle,
+  videoVisual,
+  type BrollPick,
+} from '../domain/broll-plan.js';
 import type {
   BrollCandidate,
   BrollFile,
   BrollLibrary,
   BrollThumbnail,
 } from '../ports/broll-library.port.js';
+import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 
 export interface BrollDeps {
   readonly work: WorkStore;
   readonly broll: BrollLibrary;
+  /** Looks inside video B-roll; without it a clip plays from its start. */
+  readonly clipInspector?: ClipInspector;
 }
 
 interface BrollSearch {
@@ -159,19 +169,68 @@ export async function findBroll(
 export interface PickedBroll {
   readonly pick: BrollPick;
   readonly file?: BrollFile;
-  readonly visual?: ReturnType<typeof photoVisual>;
+  readonly visual?: Visual;
   readonly problem?: EngineError;
+  /** Worth telling the agent, e.g. a clip shorter than its line. */
+  readonly note?: string;
 }
 
-/** Each picked picture on disk with its `photo` visual, fetched side by side; a failed pick says why. */
-export async function getBroll(
+export interface GetBrollRequest {
+  readonly picks: readonly BrollPick[];
+  /** With it, each clip's liveliest stretch is sized to its line's spoken length. */
+  readonly analysisId?: string | undefined;
+  readonly signal?: AbortSignal | undefined;
+}
+
+/** A line's time on screen when the words' times are not known. */
+const DEFAULT_SPAN_MS = 4000;
+const MIN_SPAN_MS = 1000;
+
+async function spanOf(
   deps: BrollDeps,
-  req: { readonly picks: readonly BrollPick[]; readonly signal?: AbortSignal | undefined },
-): Promise<PickedBroll[]> {
+  analysisId: string | undefined,
+): Promise<(pick: BrollPick) => number> {
+  const stored = analysisId === undefined ? undefined : await deps.work.loadAnalysis(analysisId);
+  if (stored?.ok !== true) return () => DEFAULT_SPAN_MS;
+  const words = stored.value.analysis.transcript.words;
+  return (pick) => {
+    const first = words[pick.startWord]?.range.startMs;
+    const last = words[pick.endWord]?.range.endMs;
+    if (first === undefined || last === undefined) return DEFAULT_SPAN_MS;
+    return Math.max(MIN_SPAN_MS, last - first);
+  };
+}
+
+async function clipPick(
+  deps: BrollDeps,
+  picked: { pick: BrollPick; file: BrollFile; spanMs: number },
+  signal: AbortSignal | undefined,
+): Promise<PickedBroll> {
+  const { pick, file, spanMs } = picked;
+  const looked = await deps.clipInspector?.inspect({ path: file.path, spanMs, signal });
+  if (looked !== undefined && !looked.ok) return { pick, problem: looked.error };
+  const info = looked?.value;
+  const shape = { path: file.path, ...(info === undefined ? {} : info) };
+  const visual = videoVisual(pick, shape, info?.startMs ?? 0);
+  if (info === undefined || info.durationMs >= spanMs) return { pick, file, visual };
+  const seconds = (ms: number): string => (ms / 1000).toFixed(1);
+  const note = `the clip is ${seconds(info.durationMs)} s, the line ${seconds(spanMs)} s: its last frame holds`;
+  return { pick, file, visual, note };
+}
+
+/**
+ * Each picked picture or clip on disk with its `photo` or `video` visual, fetched side by
+ * side; a failed pick says why.
+ */
+export async function getBroll(deps: BrollDeps, req: GetBrollRequest): Promise<PickedBroll[]> {
+  const span = await spanOf(deps, req.analysisId);
   return Promise.all(
     req.picks.map(async (pick, i): Promise<PickedBroll> => {
       const file = await deps.broll.fetch(pick.id, { signal: req.signal });
       if (!file.ok) return { pick, problem: file.error };
+      if (file.value.candidate.video === true) {
+        return clipPick(deps, { pick, file: file.value, spanMs: span(pick) }, req.signal);
+      }
       const { width, height } = file.value.candidate;
       const shape = {
         path: file.value.path,

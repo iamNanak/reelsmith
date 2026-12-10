@@ -41,6 +41,21 @@ describe("the user's own B-roll folder", () => {
     expect(await own.search('desert', 5)).toEqual([]);
   });
 
+  it('finds video clips too, marked as video, with no preview', async () => {
+    const dir = await folder();
+    await writeFile(join(dir, 'trips', 'mumbai-street.MOV'), 'not really a movie');
+    await writeFile(join(dir, 'street-food.mp4.txt'), 'notes only, no clip');
+    const own = createFolderSource({ dir });
+    const found = await own.search('mumbai street', 5);
+    expect(found.map((c) => [c.id, c.video])).toEqual([
+      ['folder:trips/mumbai-street.MOV', true],
+      ['folder:trips/IMG_0042.png', undefined],
+    ]);
+    const file = await own.fetch('trips/mumbai-street.MOV');
+    expect(file.ok && file.value.candidate.video).toBe(true);
+    expect(await own.thumbnail('trips/mumbai-street.MOV')).toBeUndefined();
+  });
+
   it('finds nothing, without failing, when the folder does not exist', async () => {
     expect(await createFolderSource({ dir: '/no/such/folder' }).search('cinema', 3)).toEqual([]);
   });

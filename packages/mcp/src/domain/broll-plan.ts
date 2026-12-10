@@ -74,6 +74,26 @@ export function photoVisual(
   };
 }
 
+/**
+ * A `video` visual for a picked clip from the user's folder, played muted from `startMs` (its
+ * liveliest stretch). Tall clips fill the frame; wide ones take the split's top half.
+ */
+export function videoVisual(
+  pick: BrollPick,
+  clip: { readonly path: string; readonly width?: number; readonly height?: number },
+  startMs: number,
+): Visual {
+  const tall = clip.width !== undefined && clip.height !== undefined && clip.height > clip.width;
+  return {
+    id: `broll-${String(pick.startWord)}`,
+    template: 'video',
+    anchor: { startWord: pick.startWord, endWord: pick.endWord },
+    layout: pick.layout ?? (tall ? 'full-screen' : 'split'),
+    data: { video: clip.path, startMs: Math.max(0, Math.round(startMs)) },
+    theme: 'style-default',
+  };
+}
+
 /** Some picture titles run to a paragraph; a line in the reply needs only the start. */
 export function shortTitle(title: string): string {
   return title.length <= 70 ? title : `${title.slice(0, 67).trimEnd()}…`;

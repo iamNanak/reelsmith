@@ -17,6 +17,8 @@ export interface FolderSource {
 }
 
 const PICTURE = /\.(?:jpe?g|png|webp)$/iu;
+const VIDEO = /\.(?:mp4|mov|m4v)$/iu;
+const isMedia = (name: string): boolean => PICTURE.test(name) || VIDEO.test(name);
 const MAX_DEPTH = 3;
 const MAX_THUMB_BYTES = 300_000;
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
@@ -41,7 +43,7 @@ async function pictures(dir: string, depth: number, budget: { left: number }): P
     const path = join(dir, entry.name);
     if (entry.isDirectory() && depth < MAX_DEPTH)
       found.push(...(await pictures(path, depth + 1, budget)));
-    else if (entry.isFile() && PICTURE.test(entry.name)) {
+    else if (entry.isFile() && isMedia(entry.name)) {
       budget.left -= 1;
       found.push(path);
     }
@@ -66,6 +68,7 @@ function candidate(root: string, path: string): BrollCandidate {
     title: basename(path),
     licence: 'your own',
     path,
+    ...(VIDEO.test(path) ? { video: true } : {}),
   };
 }
 
@@ -90,15 +93,15 @@ async function searchFolder(
     .map((s) => candidate(root, s.path));
 }
 
-/** The picture's absolute path when `rel` names a picture file inside the folder. */
+/** The file's absolute path when `rel` names a picture or clip inside the folder. */
 async function fileInside(root: string, rel: string) {
   const path = resolve(root, rel);
-  if (!path.startsWith(`${root}${sep}`) || !PICTURE.test(path)) return undefined;
+  if (!path.startsWith(`${root}${sep}`) || !isMedia(path)) return undefined;
   const info = await stat(path).catch(() => undefined);
   return info?.isFile() === true ? { path, size: info.size } : undefined;
 }
 
-/** The user's own pictures, matched to a search by the words in their names and notes. */
+/** The user's own pictures and clips, matched to a search by the words in their names and notes. */
 export function createFolderSource(options: FolderSourceOptions): FolderSource {
   const root = resolve(options.dir);
   const maxFiles = options.maxFiles ?? 2000;
@@ -107,14 +110,17 @@ export function createFolderSource(options: FolderSourceOptions): FolderSource {
     async fetch(rel) {
       const file = await fileInside(root, rel);
       if (file === undefined) {
-        const message = `No picture "${rel}" in your B-roll folder ${root}.`;
+        const message = `No picture or clip "${rel}" in your B-roll folder ${root}.`;
         return err(engineError('BROLL_UNKNOWN', message, 'Use an id find_broll returned.'));
       }
       return ok({ candidate: candidate(root, file.path), path: file.path, downloadedBytes: 0 });
     },
     async thumbnail(rel) {
       const file = await fileInside(root, rel);
-      if (file === undefined || file.size > MAX_THUMB_BYTES) return undefined;
+      // Clips have no preview here: find_broll lists their length and shape instead.
+      if (file === undefined || file.size > MAX_THUMB_BYTES || VIDEO.test(file.path)) {
+        return undefined;
+      }
       const data = new Uint8Array(await readFile(file.path));
       const type = pictureType(data);
       return type === undefined ? undefined : { data, mimeType: MIME[type] };

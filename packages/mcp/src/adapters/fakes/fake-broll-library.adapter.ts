@@ -28,6 +28,14 @@ function fakeCandidate(query: string, n: number): BrollCandidate {
   };
 }
 
+/** A clip in the user's folder: `folder:<name>.mp4` fetches as one. */
+function fakeClip(id: string) {
+  const name = id.slice('folder:'.length);
+  const path = `/fake/broll/${name}`;
+  const candidate = { id, source: 'folder' as const, title: name, licence: 'your own', path };
+  return ok({ candidate: { ...candidate, video: true }, path, downloadedBytes: 0 });
+}
+
 /** Deterministic pictures for every search, no network: tools tests and REELSMITH_FAKE. */
 export function createFakeBrollLibrary(): BrollLibrary {
   return {
@@ -38,6 +46,7 @@ export function createFakeBrollLibrary(): BrollLibrary {
       );
     },
     fetch(id) {
+      if (/^folder:[\w-]+\.mp4$/u.test(id)) return Promise.resolve(fakeClip(id));
       const match = /^openverse:fake-(.+)-(\d+)$/u.exec(id);
       if (match === null) {
         return Promise.resolve(

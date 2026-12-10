@@ -32,6 +32,7 @@ describe('template catalog', () => {
       'stat-counter',
       'steps-list',
       'timeline',
+      'video',
     ]);
   });
 });

@@ -106,6 +106,7 @@ export async function renderTimeline(run: TimelineRun): Promise<Result<number, E
     if (frame.width !== run.surface.width || frame.height !== run.surface.height) {
       return err(sizeMismatch(frame, run.surface));
     }
+    await run.passes.prepare(written);
     run.passes.draw(frame, written);
     // A new buffer each frame (Surface.read): the sink may still hold the previous one.
     last = run.surface.read();

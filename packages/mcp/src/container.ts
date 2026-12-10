@@ -21,6 +21,7 @@ import {
 } from './adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
+import { createFakeClipInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
@@ -203,6 +204,7 @@ async function fakeAdapters(req: {
     backdrops: createFakeBackdropMaker(),
     shareCopier: createFakeShareCopier(),
     subtitleMaker: createFakeSubtitleMaker(),
+    clipInspector: createFakeClipInspector(),
   };
 }
 

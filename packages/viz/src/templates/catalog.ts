@@ -9,3 +9,4 @@ import './progress-ring/index.js';
 import './stat-counter/index.js';
 import './steps-list/index.js';
 import './timeline/index.js';
+import './video/index.js';

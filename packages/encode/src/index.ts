@@ -14,6 +14,8 @@ export type {
 export type { FrameCrop } from './application/reframe-source.js';
 export type { FaceTrackReader } from './ports/face-track-reader.port.js';
 export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
+export type { ClipFrameRequest, ClipFrames, ClipImage } from './application/open-clip-frames.js';
+export type { ClipInfo, InspectClipRequest } from './application/inspect-clip.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
 export type {
   BackdropLength,

@@ -27,7 +27,8 @@ export function kenBurns(move: PhotoMove, t: number): ImageCover {
   }
 }
 
-function captionItems(caption: string, ctx: FrameContext): DisplayItem[] {
+/** A short label on a plate in the top-left corner of the B-roll. */
+export function captionItems(caption: string, ctx: FrameContext): DisplayItem[] {
   const pad = Math.round(ctx.minTextPx * 0.35);
   const block = textBlock(ctx, {
     text: caption,

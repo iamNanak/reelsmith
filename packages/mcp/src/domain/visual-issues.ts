@@ -57,7 +57,7 @@ export function movableCaptionIssues(plan: EditPlan, analysis: Analysis): PlanIs
   ];
 }
 
-/** Every image a plan's visuals point at (photo's and before-after's `image`), with its path. */
+/** Every file a plan's visuals point at (`image` in photo and before-after, video's `video`). */
 export function visualImages(plan: EditPlan): ImageRef[] {
   return (plan.visuals ?? []).flatMap((visual, i) =>
     imagePaths(visual.data, `visuals[${String(i)}].data`),
@@ -90,8 +90,8 @@ export function visualImageIssues(plan: EditPlan, missing: ReadonlySet<string>):
         severity: 'error',
         code: 'VISUAL_IMAGE_MISSING',
         path,
-        message: `No image at ${file}.`,
-        hint: 'Call get_broll again for this picture, or pick another one with find_broll.',
+        message: `No file at ${file}.`,
+        hint: 'Call get_broll again for this B-roll, or pick another one with find_broll.',
       },
     ];
   });
@@ -110,7 +110,7 @@ function imagePaths(value: unknown, path: string): ImageRef[] {
   }
   return Object.entries(value).flatMap(([key, inner]) => {
     const here = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
-    return key === 'image' && typeof inner === 'string'
+    return (key === 'image' || key === 'video') && typeof inner === 'string'
       ? [{ path: here, file: inner }]
       : imagePaths(inner, here);
   });
