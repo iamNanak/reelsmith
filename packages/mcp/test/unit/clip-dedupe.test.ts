@@ -23,6 +23,28 @@ describe('nearlySame', () => {
   });
 });
 
+describe('nearlySame across two hearings of one talk', () => {
+  // Whisper's two hearings of the same 25 s (numbers, joins and small words differ).
+  const first =
+    'On the first day, the 24th of February, I woke up and the first thing I saw was the news ' +
+    'channel rolling 24/7, and the first thing I saw that morning was tanks at the border.';
+  const second =
+    'Hard times now. The first day on the 21st February I woke up, the first thing I saw, I had ' +
+    'the news channel like rolling through 24 7 the first thing I saw the morning was tanks ' +
+    'rolling through the border.';
+
+  it('calls them a repeat', () => {
+    expect(nearlySame(shinglesOf(first), shinglesOf(second))).toBe(true);
+  });
+
+  it('does not call a different talk on the same subject a repeat', () => {
+    const other =
+      'The border opened again in spring, and by then the channel had moved its newsroom west ' +
+      'to a small town where nobody had seen a tank in years.';
+    expect(nearlySame(shinglesOf(first), shinglesOf(other))).toBe(false);
+  });
+});
+
 describe('findClipCandidates with repeated content', () => {
   it('picks a repeated talk once and says which spans it skipped', () => {
     const words = timedWords(`${TALK} | | ${OTHER} | | ${TALK.replace('learned', 'learnt')}`);

@@ -1,11 +1,14 @@
 import { bareWord } from './word-kinds.js';
 
-/** Runs of this many words; two texts sharing most of them say the same thing. */
-const SHINGLE = 3;
-/** Share of the shorter text's runs also in the other: above this it is a repeat. */
-const SAME_SHARE = 0.6;
+/**
+ * Word pairs: whisper hears the same speech a little differently each time (measured on a
+ * talk heard three times: 50-68 % of pairs shared, under 50 % of three-word runs).
+ */
+const SHINGLE = 2;
+/** Share of the shorter text's pairs also in the other above which it is a repeat (unrelated: < 7 %). */
+const SAME_SHARE = 0.4;
 
-/** The text's three-word runs, case and punctuation ignored. */
+/** The text's two-word runs, case and punctuation ignored. */
 export function shinglesOf(text: string): ReadonlySet<string> {
   const words = text
     .split(/\s+/u)
