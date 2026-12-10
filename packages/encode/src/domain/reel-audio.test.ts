@@ -134,7 +134,7 @@ describe('reelAudioGraph', () => {
       },
     });
     const text = graph.build();
-    expect(text.indexOf('acompressor')).toBeLessThan(text.indexOf('aeval'));
+    expect(text.indexOf('deesser')).toBeLessThan(text.indexOf('aeval'));
     expect(text).toContain('aeval=exprs=val(ch)*clip((abs(t-1.5)-0.13)/0.005\\,0\\,1)');
   });
 
@@ -174,6 +174,6 @@ describe('reelAudioGraph', () => {
         censor: { mode: 'mute', ranges: [{ startMs: 100, endMs: 200 }] },
       },
     });
-    expect(graph.build()).toMatch(/acompressor=[^,]+,volume=volume=3\.4dB,aeval=/);
+    expect(graph.build()).toMatch(/deesser=i=0\.7,volume=volume=3\.4dB,aeval=/);
   });
 });

@@ -3,7 +3,7 @@ import { filter } from './filter-graph.js';
 import { AFFTDN_LATENCY_SAMPLES, enhanceFilters, makeupGainDb } from './voice-chain.js';
 
 describe('enhanceFilters', () => {
-  it('builds the standard voice chain: rumble cut, denoise, presence, de-ess, gentle compression', () => {
+  it('builds the standard voice chain: rumble cut, denoise, presence, gentle compression, de-ess', () => {
     expect(enhanceFilters('standard').map((f) => f.name)).toEqual([
       'highpass',
       'apad',
@@ -11,8 +11,8 @@ describe('enhanceFilters', () => {
       'atrim',
       'asetpts',
       'equalizer',
-      'deesser',
       'acompressor',
+      'deesser',
     ]);
   });
 
@@ -34,7 +34,8 @@ describe('enhanceFilters', () => {
     expect(arg('strong', 'afftdn', 'nr')).toBeLessThanOrEqual(18);
     expect(arg('light', 'equalizer', 'g')).toBeLessThan(arg('strong', 'equalizer', 'g') ?? 0);
     expect(arg('strong', 'equalizer', 'g')).toBeLessThanOrEqual(3);
-    expect(arg('strong', 'acompressor', 'ratio')).toBeLessThanOrEqual(3);
+    expect(arg('strong', 'acompressor', 'ratio')).toBeLessThanOrEqual(2.5);
+    expect(arg('light', 'deesser', 'i')).toBeLessThan(arg('strong', 'deesser', 'i') ?? 0);
     expect(arg('standard', 'acompressor', 'attack')).toBeGreaterThanOrEqual(15);
     expect(arg('standard', 'acompressor', 'release')).toBeGreaterThanOrEqual(200);
   });

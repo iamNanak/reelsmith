@@ -25,7 +25,7 @@ const RECIPES: Readonly<Record<EnhanceStrength, Recipe>> = {
     highpassHz: 70,
     denoiseDb: 8,
     presenceDb: 1.5,
-    deessIntensity: 0.2,
+    deessIntensity: 0.6,
     ratio: 1.5,
     thresholdDb: -18,
   },
@@ -33,17 +33,18 @@ const RECIPES: Readonly<Record<EnhanceStrength, Recipe>> = {
     highpassHz: 80,
     denoiseDb: 12,
     presenceDb: 2.5,
-    deessIntensity: 0.35,
+    deessIntensity: 0.7,
     ratio: 2,
     thresholdDb: -20,
   },
+  // More denoise, not more squash: a higher ratio's makeup gain lifts the noise between words.
   strong: {
     highpassHz: 90,
     denoiseDb: 18,
     presenceDb: 3,
-    deessIntensity: 0.5,
-    ratio: 3,
-    thresholdDb: -22,
+    deessIntensity: 0.8,
+    ratio: 2.5,
+    thresholdDb: -20,
   },
 };
 
@@ -63,16 +64,16 @@ function denoise(nr: number): Filter[] {
 
 /**
  * The voice clean-up for cut speech at 48 kHz: rumble cut, adaptive denoise, a presence lift
- * around 3 kHz, de-essing, then slow, soft-knee compression (slow attack and release so the
- * level never audibly pumps). Loudness is set afterwards by the usual two-pass loudnorm.
+ * around 3 kHz, slow soft-knee compression (slow attack and release so the level never
+ * audibly pumps), then de-essing last, because compression lifts the quieter "s" sounds
+ * (+2.7 dB in 5–9 kHz on the avatar clip at ratio 2). Loudness is set afterwards as usual.
  */
 export function enhanceFilters(strength: EnhanceStrength): Filter[] {
   const r = RECIPES[strength];
   return [
     filter('highpass', { f: r.highpassHz }),
     ...denoise(r.denoiseDb),
-    filter('equalizer', { f: 3000, t: 'o', w: 1.5, g: r.presenceDb }),
-    filter('deesser', { i: r.deessIntensity }),
+    filter('equalizer', { f: 3000, t: 'o', w: 1, g: r.presenceDb }),
     filter('acompressor', {
       threshold: dbToLinear(r.thresholdDb),
       ratio: r.ratio,
@@ -80,6 +81,7 @@ export function enhanceFilters(strength: EnhanceStrength): Filter[] {
       release: 250,
       knee: 4,
     }),
+    filter('deesser', { i: r.deessIntensity }),
   ];
 }
 

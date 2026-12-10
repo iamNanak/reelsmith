@@ -206,13 +206,14 @@ interface VoiceSpec {
 
 The cut speech goes through `highpass` → `afftdn` (`tn=1`; its 1200-sample latency at 48 kHz is
 taken back out with `apad` + `atrim` + `asetpts`, so the sample count and lip sync stay exact) →
-`equalizer` (+1.5…+3 dB at 3 kHz) → `deesser` → `acompressor` (ratio 1.5…3, attack 20 ms,
-release 250 ms, knee 4) → `volume` (`makeupDb`), then the censor gate, before the mix.
-`levelVoice` sets `makeupDb` from two audio-only passes (the voice alone, without and with the
-clean-up), so the voice keeps its own loudness and the music balance and ducking match a render
-without it; loudness is then the usual two-pass −14 LUFS. Censor ranges are mapped onto the kept spans
-(30 ms padding each side) and hidden by one per-sample `aeval` gate with 5 ms ramps; `bleep`
-fills the hole with a 1 kHz tone at −20 dBFS peak. Every filter is LGPL and listed in
+`equalizer` (+1.5…+3 dB at 3 kHz) → `acompressor` (ratio 1.5…2.5, attack 20 ms, release 250 ms,
+knee 4) → `deesser` (last, because compression lifts the quieter "s" sounds) → `volume`
+(`makeupDb`), then the censor gate, before the mix. `levelVoice` sets `makeupDb` from two
+audio-only passes (the voice alone, without and with the clean-up), so the voice keeps its own
+loudness and the music balance and ducking match a render without it; loudness is then the
+usual two-pass −14 LUFS. Censor ranges are mapped onto the kept spans (30 ms padding each side)
+and hidden by one per-sample `aeval` gate with 5 ms ramps; `bleep` fills the hole with a 1 kHz
+tone at −20 dBFS peak. Every filter is LGPL and listed in
 `REQUIRED_FILTERS`.
 
 ### Music catalogue, fetched on demand (P2-14)
