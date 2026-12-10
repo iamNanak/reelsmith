@@ -1,4 +1,4 @@
-import type { Highlight, Treatment } from './caption-axes.js';
+import { revealsWords, type Highlight, type Treatment } from './caption-axes.js';
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
 import type { CaptionUnit } from './caption-units.js';
 import { markPad, padRect, plateRows, type LineBox, type Plate } from './caption-plates.js';
@@ -46,7 +46,7 @@ export function revealedCount(
   marks: PageMarks,
   atMs: number | undefined,
 ): number | undefined {
-  if (highlight.kind !== 'reveal') return undefined;
+  if (!revealsWords(highlight)) return undefined;
   const { order, spoken } = marks;
   const upTo = spoken === undefined ? 0 : order.indexOf(spoken) + 1;
   if (atMs === undefined) return spoken === undefined ? order.length : upTo;
@@ -67,6 +67,22 @@ function karaokeColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook):
   return after ? highlight.upcomingColor : textColor;
 }
 
+/** Highlights whose spoken unit is wiped into `highlightColor` from its resting colour. */
+export function wipesSpoken(highlight: Highlight): boolean {
+  return highlight.kind === 'fill' || highlight.kind === 'marker';
+}
+
+/** Fill: a unit before the spoken one on the page (every unit once none is lit). */
+function filled(unit: CaptionUnit, marks: PageMarks): boolean {
+  if (marks.spoken === undefined) return true;
+  return marks.order.indexOf(unit) < marks.order.indexOf(marks.spoken);
+}
+
+/** A unit's colour when it is not lit: emphasis words in their colour, the rest in `textColor`. */
+function restColor(unit: CaptionUnit, look: HighlightLook): string {
+  return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
+}
+
 /**
  * A unit's text colour. Emphasis words use `emphasisColor ?? highlightColor` in every mode,
  * except keyword, which gives them the full highlight look (`highlightColor`) on every frame.
@@ -75,15 +91,18 @@ function karaokeColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook):
 export function unitColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook): string {
   const { highlight } = look;
   if (highlight.kind === 'keyword') return unit.emphasis ? look.highlightColor : look.textColor;
-  const tracked = highlight.kind !== 'none';
-  if (tracked && unit === marks.spoken) return look.highlightColor;
-  if (unit.emphasis) return look.emphasisColor ?? look.highlightColor;
+  const spoken = unit === marks.spoken;
+  // The run's wipe paints the highlight over a fill or marker word as it is said.
+  if (spoken && wipesSpoken(highlight)) return restColor(unit, look);
+  if (spoken && highlight.kind !== 'none') return look.highlightColor;
+  if (highlight.kind === 'fill' && filled(unit, marks)) return look.highlightColor;
+  if (unit.emphasis) return restColor(unit, look);
   return karaokeColor(unit, marks, look);
 }
 
 /** The pill colour and the units that get one; none for highlights without pills. */
 function pilled(marks: PageMarks, highlight: Highlight) {
-  if (highlight.kind === 'box') {
+  if (highlight.kind === 'box' || highlight.kind === 'marker') {
     const units = marks.spoken === undefined ? [] : [marks.spoken];
     return { color: highlight.color, units };
   }
@@ -105,6 +124,8 @@ export interface PillInput {
   readonly runs: readonly PlacedRun[];
   readonly marks: PageMarks;
   readonly metrics: CaptionFontMetrics;
+  /** A marker's sweep, 0–1: its pill is that share of its full width, from the left. */
+  readonly wipe?: number;
 }
 
 /** One pill per piece of every pilled unit: the run's rect grown by the look's mark pad. */
@@ -113,11 +134,13 @@ export function pillsFor(input: PillInput, look: HighlightLook): Plate[] {
   if (pills === undefined) return [];
   const pad = markPad(look);
   if (pad === undefined) return [];
+  const share = look.highlight.kind === 'marker' ? (input.wipe ?? 1) : 1;
   return input.runs
     .filter((run) => pills.units.includes(run.unit) && isShown(run.unit, input.marks))
-    .map((run) => ({
-      rect: padRect(run, plateRows(run.line, input.metrics, pad.padY), pad.padX),
-      radiusPx: pad.radiusPx,
-      color: pills.color,
-    }));
+    .map((run) => {
+      const rect = padRect(run, plateRows(run.line, input.metrics, pad.padY), pad.padX);
+      return { rect: { ...rect, width: Math.round(rect.width * share) }, radiusPx: pad.radiusPx };
+    })
+    .filter((pill) => pill.rect.width > 0)
+    .map((pill) => ({ ...pill, color: pills.color }));
 }

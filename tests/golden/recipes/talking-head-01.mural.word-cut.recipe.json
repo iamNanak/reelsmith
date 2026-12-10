@@ -1,0 +1,9 @@
+{
+  "clip": "talking-head-01",
+  "style": "mural",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "emphasis": [{ "text": "inspiring" }],
+  "featured": [{ "id": "f-1", "text": "collaboration" }],
+  "captionPreset": "word-cut"
+}

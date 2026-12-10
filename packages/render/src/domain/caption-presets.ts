@@ -21,6 +21,8 @@ import {
 import type { CaptionDesign } from './caption-paint.js';
 import { roomFor, translationRoomProblem } from './caption-room.js';
 import { withTranslation } from './caption-translation-look.js';
+import { parseWordLooks, type WordLooks } from './caption-word-looks.js';
+import { safeBox, type Size } from './geometry.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
 interface CaptionPresetEntry {
@@ -53,6 +55,9 @@ const OVERRIDES = [
   'bottomY',
   'uppercase',
   'translation',
+  'wobble',
+  'emphasisGradient',
+  'emphasisScale',
 ];
 const NOT_BASE = ['defaultPreset', 'presets'];
 /** Extra padding the engine adds around a treatment: a strong shadow, or a plate's larger pad. */
@@ -106,7 +111,7 @@ function treatmentProblem(axes: Axes, json: JsonObject, check: Check): EngineErr
   if (treatment.kind === 'outline' && (stroke === undefined || stroke.widthPx <= 0)) {
     return fail('treatment', 'is "outline" but the preset has no stroke with widthPx above 0');
   }
-  if (treatment.kind !== 'box' || treatment.shape !== 'line') return undefined;
+  if (treatment.kind !== 'box' || treatment.shape === 'block') return undefined;
   // A line plate spans cap height + descent + 2·padY, about sizePx + 2·padY for a caption font
   // (Anton: 0.98 em), so it clears the next line's plate while 2·padY stays under the gap.
   const gap =
@@ -119,10 +124,22 @@ function treatmentProblem(axes: Axes, json: JsonObject, check: Check): EngineErr
   );
 }
 
-function extraPad(axes: Axes): number {
-  const { treatment } = axes;
+function treatmentPad(treatment: Treatment): number {
   if (treatment.kind === 'strong') return STRONG_EXTRA_PX;
+  if (treatment.kind === 'glow') return treatment.blurPx;
   return treatment.kind === 'box' ? Math.max(treatment.padX, treatment.padY) : 0;
+}
+
+/** Room a rising word starts below its place, and a tilted half of the widest word reaches. */
+function extraPad(axes: Axes, looks: WordLooks, designSize: Size): number {
+  const rise = axes.highlight.kind === 'build' ? axes.highlight.risePx : 0;
+  const { wobble } = looks;
+  const halfWidth = safeBox(designSize).width / 2;
+  const tilt =
+    wobble === undefined
+      ? 0
+      : Math.ceil(halfWidth * Math.sin((wobble.deg * Math.PI) / 180)) + wobble.px;
+  return treatmentPad(axes.treatment) + rise + tilt;
 }
 
 function overrideProblem(merged: JsonObject, fail: Fail): EngineError | undefined {
@@ -145,6 +162,14 @@ function labelProblem(json: JsonObject, fail: Fail): EngineError | undefined {
   return undefined;
 }
 
+/** The preset's per-word extras; an emphasis scale never comes with a pop (one growth per look). */
+function wordLooksFor(raw: JsonObject, axes: Axes, fail: Fail): Result<WordLooks, EngineError> {
+  const looks = parseWordLooks(raw, fail);
+  if (!looks.ok || looks.value.emphasisScale === undefined) return looks;
+  if (axes.highlight.kind !== 'pop') return looks;
+  return err(fail('emphasisScale', 'cannot be used with the pop highlight', 'Pick one.'));
+}
+
 interface PresetSource {
   readonly base: JsonObject;
   readonly ctx: CaptionLookContext;
@@ -161,23 +186,33 @@ function parsePreset(
   const merged: JsonObject = { ...base, ...raw };
   const axes = parseAxes(raw, fail);
   if (!axes.ok) return axes;
-  const check: Check = { fail, designSize: ctx.designSize, room: roomFor(axes.value, merged) };
+  const looks = wordLooksFor(raw, axes.value, fail);
+  if (!looks.ok) return looks;
+  const sized = { ...axes.value, ...looks.value };
+  const check: Check = { fail, designSize: ctx.designSize, room: roomFor(sized, merged) };
   const problem =
     overrideProblem(merged, fail) ??
     shapeProblem(merged, check) ??
     treatmentProblem(axes.value, merged, check);
   if (problem !== undefined) return err(problem);
-  return buildEntry(raw, { merged, axes: axes.value, ctx, fail });
+  return buildEntry(raw, { merged, axes: axes.value, looks: looks.value, ctx, fail });
+}
+
+interface EntryParts extends Omit<PresetSource, 'base'> {
+  readonly merged: JsonObject;
+  readonly axes: Axes;
+  readonly looks: WordLooks;
 }
 
 function buildEntry(
   raw: JsonObject,
-  { merged, axes, ctx, fail }: { merged: JsonObject; axes: Axes } & Omit<PresetSource, 'base'>,
+  { merged, axes, looks, ctx, fail }: EntryParts,
 ): Result<CaptionPresetEntry, EngineError> {
   const family = fontFamily(merged, ctx, fail);
   if (!family.ok) return family;
   const flat = toDesign(merged, { ...ctx, family: family.value });
-  const styled = { ...flat, ...axes, padPx: flat.padPx + extraPad(axes) };
+  const padPx = flat.padPx + extraPad(axes, looks, ctx.designSize);
+  const styled = { ...flat, ...axes, ...looks, padPx };
   const design = withTranslation(styled, { json: merged, fail, ctx });
   if (!design.ok) return design;
   const room = translationRoomProblem(design.value, { fail, designSize: ctx.designSize });

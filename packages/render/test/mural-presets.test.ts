@@ -38,6 +38,16 @@ describe("Mural's caption presets", () => {
       'word-pop',
       'reveal',
       'keyword',
+      'word-cut',
+      'marker-sweep',
+      'karaoke-fill',
+      'soft-build',
+      'handwritten',
+      'minimal',
+      'bold-stack',
+      'neon',
+      'word-boxes',
+      'gradient',
     ]);
   });
 

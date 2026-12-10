@@ -3,8 +3,9 @@ import { captionAt, type CaptionState } from '../../domain/caption-frame.js';
 import { captionHiddenAt, type CaptionHiddenRanges } from '../../domain/caption-hidden.js';
 import type { CaptionLayout } from '../../domain/caption-layout.js';
 import type { CaptionPage } from '../../domain/caption-pages.js';
+import { motionKey } from '../../domain/caption-motion.js';
 import { captionPaintAt, pageMarks, type CaptionLook } from '../../domain/caption-paint.js';
-import { popScaleFor } from '../../domain/caption-pop.js';
+import { popScaleFor, type PopClock } from '../../domain/caption-pop.js';
 import type { CaptionUnit } from '../../domain/caption-units.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
 import type { CueLayer } from '../../domain/hook-cue.js';
@@ -80,15 +81,17 @@ interface Painted {
   readonly scaleKey: number;
   /** A reveal look's drawn unit count; undefined for every other look. */
   readonly shown: number | undefined;
+  /** A timed highlight's wipe or entrances (motionKey); undefined for every other look. */
+  readonly motion: string | undefined;
   readonly region: RgbaRegion | undefined;
 }
 
-type Moment = CaptionState & { readonly scaleKey: number; readonly shown: number | undefined };
+type Moment = CaptionState & Pick<Painted, 'scaleKey' | 'shown' | 'motion'>;
 
-/** How many units a reveal look draws on this frame; undefined (no work) for other looks. */
-function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & { atMs: number }) {
-  if (look.highlight.kind !== 'reveal') return undefined;
-  return pageMarks(layout, look, { unit: at.unit, popScale: 1, atMs: at.atMs }).shown;
+/** A reveal look's drawn unit count and a timed look's motion on this frame. */
+function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & PopClock) {
+  const marks = pageMarks(layout, look, { unit: at.unit, popScale: 1, atMs: at.atMs });
+  return { shown: marks.shown, motion: motionKey(look.highlight, marks, at) };
 }
 
 /**
@@ -109,14 +112,16 @@ export class CaptionPass implements LayerPass {
     const { state, layout } = at;
     const clock = { rate: input.rate, atMs: ctx.atMs };
     const scaleKey = Math.round(popScaleFor(input.look.highlight, state.unit, clock) * 1000);
-    const shown = shownAt(input.look, layout, { ...state, atMs: ctx.atMs });
+    const { shown, motion } = shownAt(input.look, layout, { ...state, ...clock });
     const { last } = this;
     const same =
       last?.page === state.pageIndex &&
       last.unit === state.unit &&
       last.scaleKey === scaleKey &&
-      last.shown === shown;
-    const painted = same ? last : this.paint(layout, { ...state, scaleKey, shown }, ctx.atMs);
+      last.shown === shown &&
+      last.motion === motion;
+    const moment = { ...state, scaleKey, shown, motion };
+    const painted = same ? last : this.paint(layout, moment, ctx.atMs);
     // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
     if (painted.region !== undefined) input.surface.drawLayer(painted.region);
   }
@@ -131,10 +136,11 @@ export class CaptionPass implements LayerPass {
   }
 
   private paint(layout: CaptionLayout, at: Moment, atMs: number): Painted {
-    const moment = { unit: at.unit, popScale: at.scaleKey / 1000, atMs };
-    const region = this.input.painter.paintCaption(captionPaintAt(layout, this.input.look, moment));
-    const { pageIndex: page, unit, scaleKey, shown } = at;
-    this.last = { page, unit, scaleKey, shown, region };
+    const { look, painter, rate } = this.input;
+    const moment = { unit: at.unit, popScale: at.scaleKey / 1000, atMs, rate };
+    const region = painter.paintCaption(captionPaintAt(layout, look, moment));
+    const { pageIndex: page, unit, scaleKey, shown, motion } = at;
+    this.last = { page, unit, scaleKey, shown, motion, region };
     return this.last;
   }
 }

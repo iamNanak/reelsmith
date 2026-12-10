@@ -1,12 +1,13 @@
 import { closestKey, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import {
   CAPTION_LIMITS,
+  POP_CURVES,
   POP_SPACINGS,
   type Highlight,
   type LineRule,
-  type PopSpacing,
   type Treatment,
 } from './caption-axes.js';
+import { inRange, parseBuild, parseGlow, parseMarker } from './caption-axes-motion.js';
 import { isNumber, keyProblem, nested, opaqueColorProblem, type Fail } from './caption-look.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
@@ -14,12 +15,20 @@ import { isObject, type JsonObject } from './lottie-json.js';
  * Reads the three axes of a captions.json preset (lines, treatment, highlight). `fail` already
  * carries the preset's path prefix; `path` is the axis field name. Pure.
  */
-const TREATMENTS = ['none', 'soft', 'strong', 'outline', 'box'];
-const HIGHLIGHTS = ['none', 'colour', 'box', 'karaoke', 'pop', 'reveal', 'keyword'];
-
-function inRange(value: unknown, range: readonly [number, number]): value is number {
-  return isNumber(value) && value >= range[0] && value <= range[1];
-}
+const TREATMENTS = ['none', 'soft', 'strong', 'outline', 'glow', 'box'];
+const HIGHLIGHTS = [
+  'none',
+  'colour',
+  'box',
+  'karaoke',
+  'pop',
+  'reveal',
+  'keyword',
+  'fill',
+  'marker',
+  'build',
+];
+const BOX_SHAPES = ['line', 'block', 'word'];
 
 function nestedFail(fail: Fail, path: string): Fail {
   return nested(fail, `${path}.`);
@@ -61,8 +70,8 @@ function parseBox(json: JsonObject, inner: Fail): Result<Treatment, EngineError>
   const problem = keyProblem(json, ['kind', 'shape', 'color', 'radiusPx', 'padX', 'padY'], inner);
   if (problem !== undefined) return err(problem);
   const { shape, color } = json;
-  if (shape !== 'line' && shape !== 'block') {
-    return err(inner('shape', 'must be "line" or "block"'));
+  if (typeof shape !== 'string' || !BOX_SHAPES.includes(shape)) {
+    return err(inner('shape', 'must be "line", "block" or "word"'));
   }
   const bad = opaqueColorProblem(json, 'color', inner);
   if (bad !== undefined) return err(bad);
@@ -86,21 +95,25 @@ export function parseTreatment(
   if (!found.ok) return found;
   const { json: obj, kind } = found.value;
   if (kind === 'box') return parseBox(obj, inner);
+  if (kind === 'glow') return parseGlow(obj, inner);
   const problem = keyProblem(obj, ['kind'], inner);
   if (problem !== undefined) return err(problem);
   return ok({ kind } as Treatment);
 }
 
-function isPopSpacing(value: unknown): value is PopSpacing {
-  return POP_SPACINGS.some((spacing) => spacing === value);
+function oneOf<T>(value: unknown, known: readonly T[]): value is T {
+  return known.some((item) => item === value);
 }
 
 function parsePop(json: JsonObject, inner: Fail): Result<Highlight, EngineError> {
-  const problem = keyProblem(json, ['kind', 'scale', 'ms', 'spacing'], inner);
+  const problem = keyProblem(json, ['kind', 'scale', 'ms', 'spacing', 'curve'], inner);
   if (problem !== undefined) return err(problem);
-  const { scale, ms, spacing } = json;
-  if (spacing !== undefined && !isPopSpacing(spacing)) {
+  const { scale, ms, spacing, curve } = json;
+  if (spacing !== undefined && !oneOf(spacing, POP_SPACINGS)) {
     return err(inner('spacing', 'must be "keep" or "full"'));
+  }
+  if (curve !== undefined && !oneOf(curve, POP_CURVES)) {
+    return err(inner('curve', 'must be "bump" or "slam"'));
   }
   const [s0, s1] = CAPTION_LIMITS.popScale;
   if (!inRange(scale, CAPTION_LIMITS.popScale)) {
@@ -110,7 +123,13 @@ function parsePop(json: JsonObject, inner: Fail): Result<Highlight, EngineError>
   if (!inRange(ms, CAPTION_LIMITS.popMs)) {
     return err(inner('ms', `must be a number from ${String(m0)} to ${String(m1)} (ms)`));
   }
-  return ok({ kind: 'pop', scale, ms, ...(spacing === undefined ? {} : { spacing }) });
+  return ok({
+    kind: 'pop',
+    scale,
+    ms,
+    ...(spacing === undefined ? {} : { spacing }),
+    ...(curve === undefined ? {} : { curve }),
+  });
 }
 
 function parseKeyword(json: JsonObject, inner: Fail): Result<Highlight, EngineError> {
@@ -155,6 +174,8 @@ export function parseHighlight(
   if (kind === 'keyword') return parseKeyword(obj, inner);
   if (kind === 'box') return withColor(obj, 'color', inner);
   if (kind === 'karaoke') return withColor(obj, 'upcomingColor', inner);
+  if (kind === 'marker') return parseMarker(obj, inner);
+  if (kind === 'build') return parseBuild(obj, inner);
   const problem = keyProblem(obj, ['kind'], inner);
   return problem === undefined ? ok({ kind } as Highlight) : err(problem);
 }

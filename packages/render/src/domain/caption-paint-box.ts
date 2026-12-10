@@ -1,6 +1,6 @@
 import type { Highlight, Treatment } from './caption-axes.js';
 import { markedRows, markPad, type PageLines, type Plate } from './caption-plates.js';
-import { poppedRows } from './caption-pop.js';
+import { lookPeak, poppedRows } from './caption-pop.js';
 import { clampRect, unionRect, type Rect, type Size } from './geometry.js';
 
 /** What a page's paint region depends on in the look. */
@@ -11,6 +11,7 @@ export interface BoxLook {
   readonly frame: Size;
   readonly treatment: Treatment;
   readonly highlight: Highlight;
+  readonly emphasisScale?: number;
 }
 
 /** What sits on the page: its main lines, and the translation block reserved below them. */
@@ -21,9 +22,9 @@ export interface BoxPage {
   readonly plates: readonly Plate[];
 }
 
-/** Room for a pop look's popped glyphs (and their shadow pad) on every line of the page. */
+/** Room for a look's grown glyphs (and their shadow pad) on every line of the page. */
 function popReserve(look: BoxLook, page: PageLines): Rect[] {
-  const rows = poppedRows(look.highlight, page);
+  const rows = poppedRows(lookPeak(look), page);
   if (rows === undefined) return [];
   const { padPx, safeBox } = look;
   const y = rows.top - padPx;

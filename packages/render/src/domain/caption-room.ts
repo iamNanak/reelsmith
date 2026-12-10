@@ -2,19 +2,19 @@ import type { EngineError } from '@reelsmith/schema';
 import { maxLinesOf } from './caption-axes.js';
 import { bottomRange, type Check, type Fail } from './caption-look.js';
 import type { CaptionDesign } from './caption-paint.js';
+import { lookPeak } from './caption-pop.js';
 import { designReservePx } from './caption-translation-paint.js';
 import { safeBox, type Size } from './geometry.js';
 import type { JsonObject } from './lottie-json.js';
 
-type Axes = Pick<CaptionDesign, 'lines' | 'treatment' | 'highlight'>;
+type Axes = Pick<CaptionDesign, 'lines' | 'treatment' | 'highlight' | 'emphasisScale'>;
 
 /** Lines a page may hold and the extra height above them (plate padding, pop headroom). */
 export function roomFor(axes: Axes, json: JsonObject): NonNullable<Check['room']> {
   const lines = maxLinesOf(axes.lines);
   const plate = axes.treatment.kind === 'box' ? axes.treatment.padY : 0;
-  const { highlight } = axes;
   const lineHeightPx = (json.sizePx as number) * (json.lineHeight as number);
-  const pop = highlight.kind === 'pop' ? (lineHeightPx * (highlight.scale - 1)) / 2 : 0;
+  const pop = (lineHeightPx * (lookPeak(axes) - 1)) / 2;
   return { lines, extraTopPx: plate + pop };
 }
 

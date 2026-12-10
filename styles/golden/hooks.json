@@ -1,0 +1,226 @@
+{
+  "defaultPreset": "serif-title",
+  "presets": {
+    "serif-title": {
+      "label": "Serif title",
+      "description": "Large serif lines in mixed case over a soft dark shade. The default: calm, editorial, any topic.",
+      "file": "hooks/serif-title.json",
+      "maxLines": 3,
+      "maxChars": 60,
+      "lineStepPx": 130,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "cream",
+      "palettes": {
+        "cream": {
+          "text": "#FBF6EE",
+          "shade": "#120D08"
+        },
+        "gold": {
+          "text": "#E8B45A",
+          "shade": "#120D08"
+        },
+        "paper": {
+          "text": "#120D08",
+          "shade": "#FBF6EE"
+        }
+      }
+    },
+    "halo": {
+      "label": "Halo",
+      "description": "One or two short serif lines with a warm light blooming behind them. For a single striking claim or question.",
+      "file": "hooks/halo.json",
+      "maxLines": 2,
+      "maxChars": 32,
+      "lineStepPx": 142,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "gold",
+      "palettes": {
+        "gold": {
+          "text": "#FBF6EE",
+          "glow": "#E8B45A",
+          "shade": "#120D08"
+        },
+        "rose": {
+          "text": "#FBF6EE",
+          "glow": "#E89A8A",
+          "shade": "#120D08"
+        },
+        "sage": {
+          "text": "#FBF6EE",
+          "glow": "#A8C3A0",
+          "shade": "#120D08"
+        }
+      }
+    },
+    "ribbon": {
+      "label": "Ribbon",
+      "description": "Bold sans capitals on a gold ribbon per line. For tips, lists and how-tos that need to read fast.",
+      "file": "hooks/ribbon.json",
+      "maxLines": 3,
+      "maxChars": 40,
+      "lineStepPx": 130,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "gold",
+      "palettes": {
+        "gold": {
+          "plate": "#E8B45A",
+          "text": "#120D08"
+        },
+        "cream": {
+          "plate": "#FBF6EE",
+          "text": "#120D08"
+        },
+        "ink": {
+          "plate": "#120D08",
+          "text": "#E8B45A"
+        }
+      }
+    },
+    "card": {
+      "label": "Paper card",
+      "description": "Serif lines on one warm paper card. For stories and personal moments; reads on busy footage.",
+      "file": "hooks/card.json",
+      "maxLines": 3,
+      "maxChars": 60,
+      "lineStepPx": 124,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "paper",
+      "palettes": {
+        "paper": {
+          "plate": "#FBF6EE",
+          "text": "#120D08"
+        },
+        "rose": {
+          "plate": "#E89A8A",
+          "text": "#120D08"
+        },
+        "night": {
+          "plate": "#120D08",
+          "text": "#FBF6EE"
+        }
+      }
+    },
+    "underline": {
+      "label": "Underline",
+      "description": "Bold sans capitals with a gold rule drawn under each line. For bold claims and numbers.",
+      "file": "hooks/underline.json",
+      "maxLines": 3,
+      "maxChars": 36,
+      "lineStepPx": 136,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "gold",
+      "palettes": {
+        "gold": {
+          "text": "#FBF6EE",
+          "accent": "#E8B45A",
+          "shade": "#120D08"
+        },
+        "rose": {
+          "text": "#FBF6EE",
+          "accent": "#E89A8A",
+          "shade": "#120D08"
+        }
+      }
+    },
+    "pull-quote": {
+      "label": "Pull quote",
+      "description": "Serif lines under a large gold opening quote mark. When the hook is something someone said.",
+      "file": "hooks/pull-quote.json",
+      "maxLines": 3,
+      "maxChars": 60,
+      "lineStepPx": 122,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "gold",
+      "palettes": {
+        "gold": {
+          "text": "#FBF6EE",
+          "accent": "#E8B45A",
+          "shade": "#120D08"
+        },
+        "sage": {
+          "text": "#FBF6EE",
+          "accent": "#A8C3A0",
+          "shade": "#120D08"
+        }
+      }
+    },
+    "frame": {
+      "label": "Frame",
+      "description": "Spaced serif capitals inside a thin gold frame. For titles, chapters and announcements.",
+      "file": "hooks/frame.json",
+      "maxLines": 3,
+      "maxChars": 40,
+      "lineStepPx": 116,
+      "defaultMs": 3000,
+      "minMs": 1500,
+      "maxMs": 5000,
+      "captionsDuringHook": "hide",
+      "positions": {
+        "upper": 520,
+        "middle": 860,
+        "top": 330
+      },
+      "defaultPalette": "gold",
+      "palettes": {
+        "gold": {
+          "text": "#FBF6EE",
+          "accent": "#E8B45A",
+          "shade": "#120D08"
+        },
+        "rose": {
+          "text": "#FBF6EE",
+          "accent": "#E89A8A",
+          "shade": "#120D08"
+        }
+      }
+    }
+  }
+}

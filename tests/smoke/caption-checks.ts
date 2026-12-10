@@ -53,13 +53,20 @@ export function contrastRatio(text: string, back: string): number {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 }
 
+/** A spoken-word pill (box, marker) keeps highlightColor off the plate if emphasis has its own. */
+function plateHighlight(design: Design): string | undefined {
+  const { highlight } = design;
+  const pilled = highlight.kind === 'box' || highlight.kind === 'marker';
+  return pilled && design.emphasisColor !== undefined ? undefined : design.highlightColor;
+}
+
 /** Every text colour a box treatment draws on its plate. */
 function platePairs(design: Design): Pair[] {
   const { treatment, highlight } = design;
   if (treatment.kind !== 'box') return [];
   const texts: [string, string | undefined][] = [
     ['color', design.textColor],
-    ['highlightColor', design.highlightColor],
+    ['highlightColor', plateHighlight(design)],
     ['emphasisColor', design.emphasisColor],
     ['translation.color', design.translation?.color],
     ['highlight.upcomingColor', highlight.kind === 'karaoke' ? highlight.upcomingColor : undefined],
@@ -69,11 +76,13 @@ function platePairs(design: Design): Pair[] {
   );
 }
 
-/** The highlight colour on a box highlight's or keyword pill's pill. */
+/** The highlight colour on a box highlight's or keyword pill's pill, or on a marker's bar. */
 function pillPairs(design: Design): Pair[] {
   const { highlight } = design;
   const pill =
-    highlight.kind === 'box' || (highlight.kind === 'keyword' && highlight.style === 'pill')
+    highlight.kind === 'box' ||
+    highlight.kind === 'marker' ||
+    (highlight.kind === 'keyword' && highlight.style === 'pill')
       ? highlight.color
       : undefined;
   if (pill === undefined) return [];
