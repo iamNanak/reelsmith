@@ -12,6 +12,8 @@ export interface SoundAsset {
   readonly category?: string;
   /** Peak of one channel once the reel mix upmixes it to stereo, dBFS. */
   readonly mixPeakDb?: number;
+  /** K-weighted loudness of its active part, LUFS. */
+  readonly activeLufs?: number;
 }
 
 export interface AssetLibrary {

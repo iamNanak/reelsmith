@@ -82,8 +82,11 @@ function resolveSounds(assets: AssetLibrary, sfx: readonly Sfx[]) {
       warnings.push({ code: found.error.code, message });
       continue;
     }
-    const { path, category, mixPeakDb } = found.value;
-    const level = mixPeakDb === undefined ? {} : { level: { category: category ?? '', mixPeakDb } };
+    const { path, category, mixPeakDb, activeLufs } = found.value;
+    const level =
+      mixPeakDb === undefined || activeLufs === undefined
+        ? {}
+        : { level: { category: category ?? '', mixPeakDb, activeLufs } };
     resolved.push({ id: sound.id, path, atMs: sound.atMs, gainDb: sound.gainDb, ...level });
   }
   return { resolved, warnings };

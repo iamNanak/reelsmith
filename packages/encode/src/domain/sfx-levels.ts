@@ -1,13 +1,16 @@
 /*
- * Sound effects set against THIS clip's voice (Ghost Editor's rule): the voice's peak is the
- * p95 of 50 ms peak windows over the kept words, and each hit's peak sits a fixed step under
- * it by role. The final loudness pass is one linear gain, so the steps survive it.
+ * Sound effects set against THIS clip's voice by loudness: each hit's loudness (its active
+ * part, K-weighted) sits a fixed step under the voice's short-term loudness around it, by role
+ * (Ghost Editor's steps), so a dense swoosh and a short click sound equally far under the voice.
+ * A ceiling keeps any hit's peak under the voice's p95 peak. The final loudness pass is one
+ * linear gain, so the steps survive it.
  */
+import { K_RATE, lufs, meanSquare } from './k-loudness.js';
 
 /** How loud a sound sits: ui ticks well under the voice, impacts close to it. */
 export type SfxRole = 'ui' | 'whoosh' | 'impact';
 
-/** Each role's peak under the voice's p95 peak, dB. */
+/** Each role's loudness under the voice's short-term loudness, dB. */
 export type SfxLevels = Readonly<Record<SfxRole, number>>;
 
 export const DEFAULT_SFX_LEVELS: SfxLevels = { ui: -14, whoosh: -12, impact: -8 };
@@ -29,62 +32,96 @@ export const roleOf = (category: string): SfxRole => ROLE_OF[category] ?? 'ui';
 /** `audio.sfx[].gainDb`'s schema default: at it a sound plays at its role's level. */
 export const PLAN_SFX_DEFAULT_GAIN_DB = -6;
 
-/** A typical voice peak after the reel is normalised, for clips with no voice to measure. */
-export const FALLBACK_VOICE_PEAK_DB = -10;
+/** A plain phone voice before the reel is normalised, for clips with no voice to measure. */
+export const FALLBACK_VOICE = { lufs: -20, peakDb: -6 } as const;
 
-const WINDOW_MS = 50;
-/** p95 under this is room noise, not a voice. */
-const SILENT_DB = -60;
+/** BS.1770's short-term window: 3 s, centred on the hit. */
+const SHORT_TERM_MS = 3000;
+/** Under this the window is a pause, not speech: use the voice's overall level instead. */
+const SILENT_LUFS = -50;
+/**
+ * Moves every hit by the same amount so their average sits where the peak-matched mix put it
+ * (heard and approved on the avatar proof, 8 hits); only the spread between sounds changes.
+ */
+export const LOUDNESS_CALIBRATION_DB = -0.65;
+const PEAK_WINDOW_MS = 50;
 const MAX_GAIN_DB = 6;
 
-export interface VoiceSamples {
-  /** Mono floats, one channel of the stereo the reel mix makes. */
+/** The clip's voice: one channel of the reel's stereo mix at 48 kHz, raw and K-weighted. */
+export interface Voice {
   readonly samples: Float32Array;
-  readonly sampleRate: number;
+  readonly weighted: Float32Array;
   /** Source ranges of the kept words. */
-  readonly ranges: readonly { readonly startMs: number; readonly endMs: number }[];
+  readonly words: readonly { readonly startMs: number; readonly endMs: number }[];
 }
 
-function windowPeaks(voice: VoiceSamples): number[] {
-  const size = Math.round((voice.sampleRate * WINDOW_MS) / 1000);
+const at = (ms: number): number => (ms * K_RATE) / 1000;
+
+/** Loudness of the kept words together; undefined when there are none or it is silence. */
+export function wordsLoudness(voice: Voice): number | undefined {
+  let sum = 0;
+  let count = 0;
+  for (const word of voice.words) {
+    const n = Math.max(0, Math.floor(at(word.endMs)) - Math.floor(at(word.startMs)));
+    sum += meanSquare(voice.weighted, at(word.startMs), at(word.endMs)) * n;
+    count += n;
+  }
+  const value = count === 0 ? -Infinity : lufs(sum / count);
+  return value < SILENT_LUFS ? undefined : value;
+}
+
+/** The voice's short-term loudness around a source moment, or its words' level in a pause. */
+export function voiceLoudnessAt(voice: Voice, sourceMs: number): number {
+  const half = SHORT_TERM_MS / 2;
+  const value = lufs(meanSquare(voice.weighted, at(sourceMs - half), at(sourceMs + half)));
+  if (value >= SILENT_LUFS) return value;
+  return wordsLoudness(voice) ?? FALLBACK_VOICE.lufs;
+}
+
+/** p95 of 50 ms peak windows over the kept words, dBFS: the ceiling no hit may pass. */
+export function voicePeakDb(voice: Pick<Voice, 'samples' | 'words'>): number | undefined {
+  const size = at(PEAK_WINDOW_MS);
   const peaks: number[] = [];
-  for (const range of voice.ranges) {
-    const end = Math.min(voice.samples.length, Math.floor((range.endMs * voice.sampleRate) / 1000));
-    for (
-      let i = Math.floor((range.startMs * voice.sampleRate) / 1000);
-      i + size <= end;
-      i += size
-    ) {
-      let peak = 0;
-      for (let j = i; j < i + size; j += 1) peak = Math.max(peak, Math.abs(voice.samples[j] ?? 0));
-      peaks.push(peak);
+  for (const word of voice.words) {
+    const end = Math.min(voice.samples.length, Math.floor(at(word.endMs)));
+    for (let i = Math.floor(at(word.startMs)); i + size <= end; i += size) {
+      peaks.push(windowPeak(voice.samples, i, i + size));
     }
   }
-  return peaks;
+  peaks.sort((a, b) => a - b);
+  const p95 = peaks[Math.min(peaks.length - 1, Math.floor(peaks.length * 0.95))];
+  return p95 === undefined || p95 <= 0 ? undefined : 20 * Math.log10(p95);
 }
 
-/** The voice's p95 peak in dBFS, or undefined when no kept word is long enough or it is silence. */
-export function voicePeakDb(voice: VoiceSamples): number | undefined {
-  const peaks = windowPeaks(voice).sort((a, b) => a - b);
-  const p95 = peaks[Math.min(peaks.length - 1, Math.floor(peaks.length * 0.95))];
-  if (p95 === undefined || p95 <= 0) return undefined;
-  const db = 20 * Math.log10(p95);
-  return db < SILENT_DB ? undefined : db;
+function windowPeak(samples: Float32Array, from: number, to: number): number {
+  let peak = 0;
+  for (let i = from; i < to; i += 1) peak = Math.max(peak, Math.abs(samples[i] ?? 0));
+  return peak;
 }
 
 export interface LevelRequest {
+  /** The voice's short-term loudness around the hit, LUFS. */
+  readonly voiceLufs: number;
   readonly voicePeakDb: number;
   readonly category: string;
+  /** The sound's loudness over its active part, LUFS. */
+  readonly activeLufs: number;
+  /** The sound's peak on one channel of the mix, dBFS. */
   readonly mixPeakDb: number;
   /** The plan's `gainDb`; its default puts the sound at its role's level. */
   readonly planGainDb: number;
   readonly levels?: Partial<SfxLevels>;
 }
 
-/** The gain that puts the sound's peak its role's step under the voice, plus the plan's trim. */
+/**
+ * The gain that puts the sound's loudness its role's step under the voice around it, plus the
+ * plan's trim, but never so loud that its peak passes the voice's peak.
+ */
 export function voiceMatchedGainDb(req: LevelRequest): number {
   const levels = { ...DEFAULT_SFX_LEVELS, ...req.levels };
   const trim = req.planGainDb - PLAN_SFX_DEFAULT_GAIN_DB;
-  const gain = req.voicePeakDb + levels[roleOf(req.category)] - req.mixPeakDb + trim;
-  return Math.round(Math.min(MAX_GAIN_DB, gain) * 100) / 100;
+  const step = levels[roleOf(req.category)] + LOUDNESS_CALIBRATION_DB;
+  const byLoudness = req.voiceLufs + step - req.activeLufs + trim;
+  const ceiling = req.voicePeakDb - req.mixPeakDb;
+  return Math.round(Math.min(MAX_GAIN_DB, byLoudness, ceiling) * 100) / 100;
 }

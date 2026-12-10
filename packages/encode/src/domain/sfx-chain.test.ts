@@ -30,7 +30,13 @@ describe('placeSounds', () => {
     });
     expect(cut).toEqual([]);
     expect(placed.map((p) => p.startSample)).toEqual([0, 24_000, 72_000]);
-    expect(placed[2]).toEqual({ id: 'c', path: '/s/c.wav', startSample: 72_000, gainDb: -6 });
+    expect(placed[2]).toEqual({
+      id: 'c',
+      path: '/s/c.wav',
+      startSample: 72_000,
+      gainDb: -6,
+      sourceMs: 2500,
+    });
   });
 
   it('drops a sound inside a cut or past the end, keeping plan order for the rest', () => {

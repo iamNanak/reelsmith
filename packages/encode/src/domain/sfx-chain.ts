@@ -7,6 +7,7 @@ import { frameToMs, frameToSample } from './rational.js';
 export interface SoundLevelFacts {
   readonly category: string;
   readonly mixPeakDb: number;
+  readonly activeLufs: number;
 }
 
 /** A plan sound effect with its file found: `atMs` is still SOURCE time. */
@@ -26,6 +27,8 @@ export interface PlacedSound {
   readonly startSample: number;
   readonly gainDb: number;
   readonly level?: SoundLevelFacts;
+  /** The SOURCE moment it starts at, where the voice is measured; absent in older callers. */
+  readonly sourceMs?: number;
 }
 
 export interface SoundPlacement {
@@ -74,7 +77,8 @@ export function placeSounds(input: {
       continue;
     }
     const { id, path, gainDb, level } = sound;
-    placed.push({ id, path, startSample, gainDb, ...(level === undefined ? {} : { level }) });
+    const at = { startSample, gainDb, sourceMs: sound.atMs };
+    placed.push({ id, path, ...at, ...(level === undefined ? {} : { level }) });
   }
   return { placed, cut };
 }

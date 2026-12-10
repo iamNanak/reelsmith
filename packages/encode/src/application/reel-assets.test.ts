@@ -120,7 +120,7 @@ describe('prepareSounds', () => {
       rate,
     });
     expect(result.sounds).toEqual([
-      { id: 's1', path: '/a/sfx/whoosh.wav', startSample: 72_000, gainDb: -6 },
+      { id: 's1', path: '/a/sfx/whoosh.wav', startSample: 72_000, gainDb: -6, sourceMs: 2500 },
     ]);
     expect(result.warnings.map((w) => w.code)).toEqual(['SFX_UNKNOWN', 'SFX_MISSING', 'SFX_CUT']);
     expect(result.warnings[0]?.message).toBe(

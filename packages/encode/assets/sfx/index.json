@@ -17,6 +17,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -17.7,
+      "activeLufs": -14,
       "license": "CC0-1.0",
       "author": "qubodup",
       "source": {
@@ -38,6 +39,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -20.1,
+      "activeLufs": -15.5,
       "license": "CC0-1.0",
       "author": "MeanRaccoon",
       "source": {
@@ -59,6 +61,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -19.5,
+      "activeLufs": -16.7,
       "license": "CC0-1.0",
       "author": "dave.des",
       "source": {
@@ -80,6 +83,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -20.2,
+      "activeLufs": -13.2,
       "license": "CC0-1.0",
       "author": "florianreichelt",
       "source": {
@@ -101,6 +105,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -13.7,
+      "activeLufs": -13.8,
       "license": "CC0-1.0",
       "author": "CVLTIV8R",
       "source": {
@@ -122,6 +127,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -15.9,
+      "activeLufs": -9.9,
       "license": "CC0-1.0",
       "author": "deleted_user_6479820",
       "source": {
@@ -143,6 +149,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -7.1,
+      "activeLufs": -5.8,
       "license": "CC0-1.0",
       "author": "migoreng1",
       "source": {
@@ -164,6 +171,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -21.5,
+      "activeLufs": -17.3,
       "license": "CC0-1.0",
       "author": "Sadiquecat",
       "source": {
@@ -185,6 +193,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -12.2,
+      "activeLufs": -10.3,
       "license": "CC0-1.0",
       "author": "LilMati",
       "source": {
@@ -206,6 +215,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -11.8,
+      "activeLufs": -9.4,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -227,6 +237,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -17,
+      "activeLufs": -14.6,
       "license": "CC0-1.0",
       "author": "peoplearehappy",
       "source": {
@@ -248,6 +259,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -18.5,
+      "activeLufs": -15.3,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -269,6 +281,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -16.1,
+      "activeLufs": -15.4,
       "license": "CC0-1.0",
       "author": "DeVern",
       "source": {
@@ -290,6 +303,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -18.9,
+      "activeLufs": -14.4,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -311,6 +325,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -18.3,
+      "activeLufs": -14.3,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -332,6 +347,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -18.7,
+      "activeLufs": -15,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -353,6 +369,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -25.1,
+      "activeLufs": -17.6,
       "license": "CC0-1.0",
       "author": "SamsterBirdies",
       "source": {
@@ -374,6 +391,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -21.9,
+      "activeLufs": -8.9,
       "license": "CC0-1.0",
       "author": "ethernel0",
       "source": {
@@ -395,6 +413,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -21.8,
+      "activeLufs": -10.5,
       "license": "CC0-1.0",
       "author": "Narjara",
       "source": {
@@ -416,6 +435,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -24.8,
+      "activeLufs": -11.9,
       "license": "CC0-1.0",
       "author": "Sadiquecat",
       "source": {
@@ -437,6 +457,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -17.9,
+      "activeLufs": -11.4,
       "license": "CC0-1.0",
       "author": "deraj",
       "source": {
@@ -458,6 +479,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -19.5,
+      "activeLufs": -6.5,
       "license": "CC0-1.0",
       "author": "Breviceps",
       "source": {
@@ -479,6 +501,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -23.4,
+      "activeLufs": -10.4,
       "license": "CC0-1.0",
       "author": "Reitanna",
       "source": {
@@ -500,6 +523,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -23.6,
+      "activeLufs": -13.6,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -521,6 +545,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -13.4,
+      "activeLufs": -16.6,
       "license": "CC0-1.0",
       "author": "BeaconStudio",
       "source": {
@@ -542,6 +567,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -12.3,
+      "activeLufs": -15.8,
       "license": "CC0-1.0",
       "author": "syntheffects",
       "source": {
@@ -563,6 +589,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -13.4,
+      "activeLufs": -13.3,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -584,6 +611,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -25.8,
+      "activeLufs": -15.9,
       "license": "CC0-1.0",
       "author": "adh.dreaming",
       "source": {
@@ -605,6 +633,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -26.1,
+      "activeLufs": -17.1,
       "license": "CC0-1.0",
       "author": "Mediasaur",
       "source": {
@@ -626,6 +655,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -31.1,
+      "activeLufs": -15.1,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -647,6 +677,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -17.3,
+      "activeLufs": -10.3,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -668,6 +699,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -24.7,
+      "activeLufs": -11.7,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -689,6 +721,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -27.2,
+      "activeLufs": -11.2,
       "license": "CC0-1.0",
       "author": "Squirrel_404",
       "source": {
@@ -710,6 +743,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -20.2,
+      "activeLufs": -12,
       "license": "CC0-1.0",
       "author": "Jummit",
       "source": {
@@ -731,6 +765,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -23.1,
+      "activeLufs": -10.1,
       "license": "CC0-1.0",
       "author": "malle99",
       "source": {
@@ -752,6 +787,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -13.4,
+      "activeLufs": -11.4,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -773,6 +809,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -15.2,
+      "activeLufs": -16.7,
       "license": "CC0-1.0",
       "author": "LegitCheese",
       "source": {
@@ -794,6 +831,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -19.4,
+      "activeLufs": -13.4,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -815,6 +853,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -22.7,
+      "activeLufs": -12.7,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {
@@ -836,6 +875,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -17.7,
+      "activeLufs": -14,
       "license": "CC0-1.0",
       "author": "qubodup",
       "source": {
@@ -858,6 +898,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -25.8,
+      "activeLufs": -15.9,
       "license": "CC0-1.0",
       "author": "adh.dreaming",
       "source": {
@@ -880,6 +921,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -21.9,
+      "activeLufs": -8.9,
       "license": "CC0-1.0",
       "author": "ethernel0",
       "source": {
@@ -902,6 +944,7 @@
       "peakDb": -1,
       "mixPeakDb": -4.01,
       "loudnessLufs": -13.4,
+      "activeLufs": -11.4,
       "license": "CC0-1.0",
       "author": "Kenney",
       "source": {

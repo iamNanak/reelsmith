@@ -11,6 +11,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { activeLoudness } from '../src/domain/k-loudness.js';
 import { findRepoRoot } from './repo-root.js';
 import { ALIASES, CC0_URL, CHECKED, KIT, UPSTREAM, type KitSound } from './sfx-kit.js';
 
@@ -26,6 +27,8 @@ interface Measured {
   readonly peakDb: number;
   readonly mixPeakDb: number;
   readonly loudnessLufs: number;
+  /** K-weighted loudness of the active part as it plays in the stereo mix, LUFS. */
+  readonly activeLufs: number;
 }
 
 /** ffmpeg writes filter stats (astats, ebur128) to stderr; returns it. */
@@ -54,7 +57,6 @@ function momentaryMax(text: string): number {
 
 const round = (x: number, places = 2): number => Number(x.toFixed(places));
 
-/** Duration from the sample count, peaks as plain file and as one channel of the stereo mix. */
 /** Centre of the loudest 10 ms window of a 16-bit mono WAV written by transcode(). */
 function loudestMs(wav: Buffer): number {
   const size = SAMPLE_RATE / 100;
@@ -65,6 +67,14 @@ function loudestMs(wav: Buffer): number {
     if (energy > best.energy) best = { at: (start - 44) / 2, energy };
   }
   return Math.round(((best.at + size / 2) * 1000) / SAMPLE_RATE);
+}
+
+/** The 16-bit mono WAV as one channel of the mix: upmixed to stereo, −3 dB. */
+function mixChannel(wav: Buffer): Float32Array {
+  const out = new Float32Array((wav.length - 44) / 2);
+  for (let i = 0; i < out.length; i += 1)
+    out[i] = (wav.readInt16LE(44 + i * 2) / 32768) * Math.SQRT1_2;
+  return out;
 }
 
 function measure(bin: string, path: string): Measured {
@@ -81,6 +91,7 @@ function measure(bin: string, path: string): Measured {
     peakDb: round(peakDb),
     mixPeakDb: round(mixPeakDb),
     loudnessLufs: round(momentaryMax(loud), 1),
+    activeLufs: round(activeLoudness(mixChannel(wav)), 1),
   };
 }
 

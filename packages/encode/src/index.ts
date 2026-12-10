@@ -86,9 +86,14 @@ export {
 } from './adapters/music-finisher.adapter.js';
 export {
   DEFAULT_SFX_LEVELS,
+  LOUDNESS_CALIBRATION_DB,
   roleOf,
+  voiceLoudnessAt,
   voiceMatchedGainDb,
+  voicePeakDb,
   type SfxLevels,
   type SfxRole,
+  type Voice,
 } from './domain/sfx-levels.js';
-export { measureVoicePeak } from './application/level-sounds.js';
+export { activeLoudness, kWeight } from './domain/k-loudness.js';
+export { measureVoice } from './application/level-sounds.js';

@@ -5,8 +5,9 @@ For the schema lead. No schema change was made; encode reads the field different
 ## What changed
 
 encode used to play a sound at `gainDb` on the raw file. With the CC0 kit it levels every sound
-against the clip's voice (p95 of 50 ms peak windows over the kept words): ui sounds 14 dB, whooshes
-12 dB and impacts 8 dB under it. `gainDb` is now a trim on that level, centred on the schema's
+against the clip's voice by perceived loudness (K-weighted, the sound's active part against the
+voice's 3 s short-term loudness around the hit): ui sounds 14 LU, whooshes 12 LU and impacts 8 LU
+under it. `gainDb` is now a trim on that level, centred on the schema's
 default of −6: −6 plays at the role's level, −9 three dB under it, 0 six dB over it. Sounds from an
 index without peaks (a user's own asset folder) still play at `gainDb` as before.
 

@@ -39,11 +39,12 @@ export function createFolderAssetLibrary(dir: string = BUNDLED_ASSETS_DIR): Asse
     if (!index.ok) return index;
     const entry = findAsset(index.value, { kind, id });
     if (!entry.ok) return entry;
-    const { file, category, mixPeakDb } = entry.value;
+    const { file, category, mixPeakDb, activeLufs } = entry.value;
     const path = join(dir, ASSET_FOLDERS[kind], file);
     const facts = {
       ...(category === undefined ? {} : { category }),
       ...(mixPeakDb === undefined ? {} : { mixPeakDb }),
+      ...(activeLufs === undefined ? {} : { activeLufs }),
     };
     return existsSync(path) ? ok({ path, ...facts }) : err(assetMissing({ kind, id }));
   };

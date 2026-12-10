@@ -23,6 +23,8 @@ export interface AssetEntry {
   readonly category?: string;
   /** Sounds: peak of one channel once the reel mix has upmixed it to stereo, dBFS. */
   readonly mixPeakDb?: number;
+  /** Sounds: K-weighted loudness of the sound's active part, LUFS. */
+  readonly activeLufs?: number;
 }
 
 export type AssetIndex = ReadonlyMap<string, AssetEntry>;
@@ -45,16 +47,21 @@ export function assetsUnreadable(kind: AssetKind, detail: string): AssetError {
   };
 }
 
+/** `{ [key]: value }` when value is a finite number, else nothing. */
+const finite = (key: string, value: unknown): Record<string, number> =>
+  typeof value === 'number' && Number.isFinite(value) ? { [key]: value } : {};
+
 function entryOf(value: unknown): AssetEntry | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { id, file, category, mixPeakDb } = value as Record<string, unknown>;
+  const { id, file, category, mixPeakDb, activeLufs } = value as Record<string, unknown>;
   if (typeof id !== 'string' || id === '' || typeof file !== 'string') return undefined;
   if (!FILE_NAME.test(file)) return undefined;
   return {
     id,
     file,
     ...(typeof category === 'string' ? { category } : {}),
-    ...(typeof mixPeakDb === 'number' && Number.isFinite(mixPeakDb) ? { mixPeakDb } : {}),
+    ...finite('mixPeakDb', mixPeakDb),
+    ...finite('activeLufs', activeLufs),
   };
 }
 
