@@ -25,6 +25,8 @@ import {
   type BackdropResult,
 } from './application/make-backdrop.js';
 import { probeBroll, type BrollProbeRequest } from './application/probe-broll.js';
+import { openBrollClip, type BrollClipFrames } from './application/open-broll-clip.js';
+import type { BrollClipRequest } from './domain/broll-clip-command.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
   openSourceFrames,
@@ -70,6 +72,8 @@ export interface Encode {
   makeShareCopy(req: ShareCopyRequest): Promise<Result<ShareCopyResult, EngineError>>;
   /** One B-roll file: image or video facts; a HEIC is converted to a cached PNG on macOS. */
   probeBroll(req: BrollProbeRequest): Promise<Result<BrollMediaFacts, EngineError>>;
+  /** One B-roll clip window as RGBA frames on the reel's grid, fitted to the box, muted. */
+  openBrollClip(req: BrollClipRequest): Promise<Result<BrollClipFrames, EngineError>>;
 }
 
 type ToolchainCheck = (signal?: AbortSignal) => Promise<Result<ToolchainInfo, EngineError>>;
@@ -129,6 +133,7 @@ export function createEncode(deps: EncodeDeps): Encode {
     },
     grabFrames: (req) => grabFrames(reelDeps, req),
     probeBroll: brollProber(deps, reelDeps.probe),
+    openBrollClip: (req) => openBrollClip(reelDeps, req),
     makeBackdrop: async (req) => {
       const encoders = await encodersFrom(toolchain);
       return encoders.ok ? makeBackdrop({ ...reelDeps, encoders: encoders.value }, req) : encoders;

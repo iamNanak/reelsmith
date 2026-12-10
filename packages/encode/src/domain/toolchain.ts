@@ -55,6 +55,7 @@ export const REQUIRED_FILTERS = [
   'setsar',
   'sidechaincompress',
   'split',
+  'tpad',
   'vignette',
 ] as const;
 

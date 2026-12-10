@@ -74,4 +74,6 @@ export {
 } from './adapters/music-finisher.adapter.js';
 export type { BrollProbeRequest } from './application/probe-broll.js';
 export type { BrollMediaFacts } from './domain/broll-media.js';
+export type { BrollClipFrames, RgbaImage } from './application/open-broll-clip.js';
+export type { BrollClipRequest, BrollFit } from './domain/broll-clip-command.js';
 export type { FileHead } from './ports/file-head.port.js';

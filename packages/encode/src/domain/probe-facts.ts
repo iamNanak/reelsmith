@@ -45,7 +45,10 @@ export interface ProbeFacts {
   readonly durationMs: number;
   /** The file's size in bytes (`format.size`), when ffprobe reports it. */
   readonly sizeBytes?: number;
-  /** First video stream only (`-map 0:v:0`); cover art and data streams are ignored. */
+  /**
+   * The first video stream that is not cover art (`attached_pic`), as `-map 0:V:0` picks it;
+   * data streams are ignored.
+   */
   readonly video?: VideoFacts;
   readonly audio?: AudioFacts;
   /** A video stream is cover art (`disposition.attached_pic`): an audio file, not a clip. */

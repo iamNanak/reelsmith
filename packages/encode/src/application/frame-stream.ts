@@ -1,4 +1,6 @@
-import type { EngineError } from '@reelsmith/schema';
+import { engineError, type EngineError } from '@reelsmith/schema';
+import { classifyFfmpegFailure } from '../domain/classify-failure.js';
+import type { FrameReading } from '../ports/process-runner.port.js';
 
 /**
  * Thrown from frame iterators and sink writes, which have no Result channel (0003's
@@ -20,4 +22,16 @@ export function linkedAbort(parent: AbortSignal | undefined): AbortController {
   if (parent?.aborted === true) follow();
   else parent?.addEventListener('abort', follow, { once: true });
   return controller;
+}
+
+/**
+ * After the last frame: how ffmpeg ended. A failed exit is classified even when it cut a frame
+ * short (a crash mid-frame); a clean exit that left a partial frame means unreadable output.
+ */
+export async function checkExit(reading: FrameReading): Promise<void> {
+  const exit = await reading.done();
+  if (!exit.ok) throw new EncodeFailure(classifyFfmpegFailure(exit.error));
+  if (exit.value.partialBytes !== 0) {
+    throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip ended mid-frame.'));
+  }
 }
