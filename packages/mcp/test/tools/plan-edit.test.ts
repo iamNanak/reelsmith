@@ -22,6 +22,11 @@ function codes(structured: Record<string, unknown>): string[] {
   return (structured['issues'] as { code: string }[]).map((issue) => issue.code);
 }
 
+function errorCodes(structured: Record<string, unknown>): string[] {
+  const issues = structured['issues'] as { code: string; severity: string }[];
+  return issues.filter((issue) => issue.severity === 'error').map((issue) => issue.code);
+}
+
 describe('plan_edit', () => {
   it('reports PLAN_NOT_JSON with where the JSON broke', async () => {
     const result = await h.call('plan_edit', { plan: '{"version": 1,\n  "cuts": [,]}' });
@@ -95,7 +100,8 @@ describe('plan_edit', () => {
     const plan = h.plan(clipPath, analysisId, { style: { id: 'billboard', slots: { featured } } });
     const result = await h.call('plan_edit', { plan });
     expect(result.isError).toBe(true);
-    expect(codes(result.structured).sort()).toEqual([
+    // Errors only: craft warnings (e.g. FEATURED_GLUE_WORD) may ride along.
+    expect(errorCodes(result.structured).sort()).toEqual([
       'SLOT_ANCHOR_UNKNOWN_WORD',
       'SLOT_ID_DUPLICATE',
     ]);
