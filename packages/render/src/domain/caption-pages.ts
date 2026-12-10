@@ -42,9 +42,20 @@ function crossesBreak(breaksMs: readonly number[], left: CaptionUnit, right: Cap
   return breaksMs.some((at) => at > from && at <= to);
 }
 
+/** A comma after these is speech rhythm ("you know,", "and,"), not a clause end. */
+const SOFT_COMMA_WORDS = new Set(
+  'know like so and but or well um uh yeah right okay ok actually basically matlab toh'.split(' '),
+);
+
+function isClauseEnd(text: string): boolean {
+  if (!CLAUSE_END.test(text)) return false;
+  const last = text.split(/\s+/u).at(-1) ?? '';
+  return !SOFT_COMMA_WORDS.has(last.replace(/[^\p{L}']+/gu, '').toLowerCase());
+}
+
 /** After a clause, a page at least half full ends there rather than at the next overflow. */
 function endsClause(draft: Draft | undefined, previous: CaptionUnit, rule: LineRule): boolean {
-  if (rule.kind === 'word' || draft === undefined || !CLAUSE_END.test(previous.text)) return false;
+  if (rule.kind === 'word' || draft === undefined || !isClauseEnd(previous.text)) return false;
   const filled = draft.reduce((sum, line) => sum + lineLength(line), 0);
   return filled * 2 >= rule.chars * maxLinesOf(rule);
 }

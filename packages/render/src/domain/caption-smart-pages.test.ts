@@ -51,6 +51,14 @@ describe('caption pages at cuts and clauses', () => {
     ]);
   });
 
+  it('reads a comma after a filler as rhythm, not a clause', () => {
+    const units = flowing(['I', 'can', 'just,', 'you', 'know,', 'punch', 'in', 'the', 'words']);
+    expect(texts(buildCaptionPagesWith(units, { clauses: true }))).toEqual([
+      'I can just, you / know, punch in the',
+      'words',
+    ]);
+  });
+
   it('does not end a short page at a clause', () => {
     const units = flowing(['Hi,', 'I', 'am', 'Asha']);
     expect(texts(buildCaptionPagesWith(units, { clauses: true }))).toEqual(['Hi, I am Asha']);
