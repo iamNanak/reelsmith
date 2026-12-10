@@ -1,5 +1,5 @@
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
-import type { Rect, Size } from '../domain/geometry.js';
+import type { FrameView, Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { FrameBand, ImageDraw, RgbaRegion } from '../ports/surface.port.js';
 import { createImageCache, drawImageOn, type ImageCanvas } from './napi-image-draw.js';
@@ -44,13 +44,22 @@ function opaqueCopy(frame: RgbaFrame, scratch: Uint8ClampedArray): ImageData {
   return new ImageData(scratch, frame.width, frame.height);
 }
 
+/** Limits drawing to `clip`, or to everything outside it (even-odd against the surface). */
+function clipTo(ctx: SKRSContext2D, clip: Rect, outside: boolean): void {
+  ctx.beginPath();
+  if (outside) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.rect(clip.x, clip.y, clip.width, clip.height);
+  ctx.clip(outside ? 'evenodd' : 'nonzero');
+}
+
 /** Draws `image` whole, or only its `view` rect scaled up to fill the surface (the camera). */
-export function drawThrough(ctx: SKRSContext2D, image: Canvas, view: Rect | undefined): void {
+export function drawThrough(ctx: SKRSContext2D, image: Canvas, view: FrameView | undefined): void {
   if (view === undefined) {
     ctx.drawImage(image, 0, 0);
     return;
   }
   ctx.save();
+  if (view.clip !== undefined) clipTo(ctx, view.clip, false);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   const { width, height } = image;
@@ -63,12 +72,18 @@ function drawMaskedWith(ctx: SKRSContext2D, speaker: Canvas, input: MaskedDraw):
   // blended source-over onto the background and cue.
   const { frame, view } = input;
   speaker.getContext('2d').putImageData(new ImageData(clamped(frame.data), frame.width), 0, 0);
+  if (view?.clip !== undefined) {
+    ctx.save();
+    clipTo(ctx, view.clip, true);
+    ctx.drawImage(speaker, 0, 0);
+    ctx.restore();
+  }
   drawThrough(ctx, speaker, view);
 }
 
 interface MaskedDraw {
   readonly frame: RgbaFrame;
-  readonly view: Rect | undefined;
+  readonly view: FrameView | undefined;
 }
 
 interface Footage {
@@ -78,13 +93,12 @@ interface Footage {
   readonly opaque: Uint8ClampedArray;
 }
 
-function drawFootage(target: Footage, frame: RgbaFrame, view: Rect | undefined): void {
+function drawFootage(target: Footage, frame: RgbaFrame, view: FrameView | undefined): void {
   const image = opaqueCopy(frame, target.opaque);
-  // Without a camera the frame is put straight in: the exact bytes, no resampling.
-  if (view === undefined) {
-    target.ctx.putImageData(image, 0, 0);
-    return;
-  }
+  // Without a camera the frame is put straight in: the exact bytes, no resampling. A clipped
+  // view keeps those bytes around its clip.
+  if (view === undefined || view.clip !== undefined) target.ctx.putImageData(image, 0, 0);
+  if (view === undefined) return;
   target.scratch.getContext('2d').putImageData(image, 0, 0);
   drawThrough(target.ctx, target.scratch, view);
 }
@@ -98,8 +112,8 @@ function drawBand(target: Footage, frame: RgbaFrame, band: FrameBand): void {
 /** The Surface's drawing steps without input checks (the adapter checks them first). */
 export interface FullPath {
   clear(): void;
-  drawFrame(frame: RgbaFrame, view: Rect | undefined): void;
-  drawMasked(frame: RgbaFrame, view: Rect | undefined): void;
+  drawFrame(frame: RgbaFrame, view: FrameView | undefined): void;
+  drawMasked(frame: RgbaFrame, view: FrameView | undefined): void;
   drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
   drawLayer(layer: RgbaRegion): void;
   drawImage(draw: ImageDraw): void;
@@ -109,8 +123,8 @@ export interface FullPath {
 /** One recorded Surface call, kept until the frame is composited. */
 export type Step =
   | { readonly kind: 'clear' }
-  | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
-  | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
+  | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: FrameView | undefined }
+  | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: FrameView | undefined }
   | { readonly kind: 'band'; readonly frame: RgbaFrame; readonly band: FrameBand }
   | { readonly kind: 'layer'; readonly region: RgbaRegion }
   /** `box`: the whole pixels the image can touch (composite-plan's imageBox). */

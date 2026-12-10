@@ -17,12 +17,12 @@ const DISPLAY = { width: 1080, height: 1920 };
 const BAND = { x: 0, y: 656, width: 1080, height: 608 };
 
 describe('fillLayout', () => {
-  it('draws a landscape band 1.5× its fit width, centred on a 9:16 canvas', () => {
+  it('draws a landscape band 2× its fit width, centred on a 9:16 canvas', () => {
     expect(fillLayout(DISPLAY, BAND, CANVAS)).toEqual({
       display: DISPLAY,
       band: BAND,
-      picture: { width: 1080, height: 912 },
-      at: { x: 0, y: 504 },
+      picture: { width: 1080, height: 1216 },
+      at: { x: 0, y: 352 },
     });
   });
 
@@ -76,8 +76,8 @@ describe('centreFillPath', () => {
   it('cuts the middle of the band scaled to the picture height', () => {
     const layout = fillLayout(DISPLAY, BAND, CANVAS);
     expect(centreFillPath(layout)).toEqual({
-      scaled: { width: 1620, height: 912 },
-      start: { x: 270, y: 0 },
+      scaled: { width: 2160, height: 1216 },
+      start: { x: 540, y: 0 },
       moves: [],
     });
   });
@@ -135,9 +135,15 @@ describe('fillCrop', () => {
   });
 
   it('puts the band edges on the picture edges', () => {
-    expect(land(0.5, BAND.y / DISPLAY.height, 0).y).toBeCloseTo(504);
-    expect(land(0.5, (BAND.y + BAND.height) / DISPLAY.height, 0).y).toBeCloseTo(504 + 912);
+    expect(land(0.5, BAND.y / DISPLAY.height, 0).y).toBeCloseTo(352);
+    expect(land(0.5, (BAND.y + BAND.height) / DISPLAY.height, 0).y).toBeCloseTo(352 + 1216);
     expect(land(0.5, 0.5, 0).x).toBeCloseTo(540);
     expect(land(0.5, 0.5, 5).x).toBeCloseTo(640);
+  });
+
+  it('tells render where the sharp picture sits, so the camera stays inside it', () => {
+    for (const index of [0, 5]) {
+      expect(fillCrop(fill, index).picture).toEqual({ x: 0, y: 352, width: 1080, height: 1216 });
+    }
   });
 });

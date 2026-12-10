@@ -1,6 +1,7 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { cameraView, sourceToCrop, sourceToFrame } from './camera-view.js';
+import { cameraView, pictureView, sourceToCrop, sourceToFrame } from './camera-view.js';
+import type { Rect } from './geometry.js';
 
 const PORTRAIT = canvasSize('9:16');
 
@@ -43,5 +44,52 @@ describe('cameraView', () => {
   it('never shows past the frame edge', () => {
     const view = cameraView(PORTRAIT, { scale: 1.25, target: { x: 1070, y: 10 } });
     expect(view).toEqual({ x: 216, y: 0, width: 864, height: 1536 });
+  });
+});
+
+describe('pictureView', () => {
+  /** A 16:9 clip blur-filled on 9:16: the sharp picture is 1080×912 at y 504. */
+  const PICTURE = { x: 0, y: 504, width: 1080, height: 912 };
+
+  /** Where frame point (x, y) lands on the surface through a full-surface view. */
+  const land = (view: { x: number; y: number; width: number }, x: number, y: number) => {
+    const k = PORTRAIT.width / view.width;
+    return { x: (x - view.x) * k, y: (y - view.y) * k };
+  };
+
+  it('is undefined at scale 1', () => {
+    expect(
+      pictureView(PORTRAIT, PICTURE, { scale: 1, target: { x: 540, y: 960 } }),
+    ).toBeUndefined();
+  });
+
+  it('zooms inside the picture and clips to it, so the picture box never grows', () => {
+    const view = pictureView(PORTRAIT, PICTURE, { scale: 2, target: { x: 540, y: 960 } });
+    expect(view?.clip).toEqual(PICTURE);
+    // The picture's 540×456 centre fills the picture rect exactly.
+    const corner = land(view as Rect, 270, 504 + 228);
+    expect(corner.x).toBeCloseTo(0, 6);
+    expect(corner.y).toBeCloseTo(504, 6);
+    const far = land(view as Rect, 810, 504 + 684);
+    expect(far.x).toBeCloseTo(1080, 6);
+    expect(far.y).toBeCloseTo(1416, 6);
+  });
+
+  it('never shows the backdrop inside the picture, even aimed near its edge', () => {
+    const view = pictureView(PORTRAIT, PICTURE, { scale: 1.25, target: { x: 1070, y: 520 } });
+    // The inner view (864×729.6) is clamped to the picture's top-right corner.
+    const topRight = land(view as Rect, 1080, 504);
+    expect(topRight.x).toBeCloseTo(1080, 6);
+    expect(topRight.y).toBeCloseTo(504, 6);
+    const view2 = pictureView(PORTRAIT, PICTURE, { scale: 1.25, target: { x: 0, y: 1416 } });
+    const bottomLeft = land(view2 as Rect, 0, 1416);
+    expect(bottomLeft.x).toBeCloseTo(0, 6);
+    expect(bottomLeft.y).toBeCloseTo(1416, 6);
+  });
+
+  it('is the plain camera view when the picture fills the frame', () => {
+    const zoom = { scale: 1.5, target: { x: 300, y: 700 } };
+    const whole = { x: 0, y: 0, ...PORTRAIT };
+    expect(pictureView(PORTRAIT, whole, zoom)).toEqual(cameraView(PORTRAIT, zoom));
   });
 });

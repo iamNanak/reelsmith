@@ -1,4 +1,4 @@
-import type { Rect, Size } from '../../src/domain/geometry.js';
+import type { FrameView, Rect, Size } from '../../src/domain/geometry.js';
 import type { RgbaFrame } from '../../src/ports/frame.port.js';
 import type { FrameBand, RgbaRegion, Surface } from '../../src/ports/surface.port.js';
 import { blendPixel } from './fake-blend.js';
@@ -32,14 +32,22 @@ function blendRegion(pixels: Uint8Array, layer: RgbaRegion, size: Size): void {
   }
 }
 
-/** The camera: `view` of the frame scaled to fill it, nearest pixel (the real one filters). */
-function viewed(frame: RgbaFrame, view: Rect | undefined): Uint8Array {
+const inside = (clip: Rect | undefined, x: number, y: number) =>
+  clip === undefined ||
+  (x >= clip.x && x < clip.x + clip.width && y >= clip.y && y < clip.y + clip.height);
+
+/**
+ * The camera: `view` of the frame scaled to fill it, nearest pixel (the real one filters);
+ * outside a view's clip the frame as it is.
+ */
+function viewed(frame: RgbaFrame, view: FrameView | undefined): Uint8Array {
   if (view === undefined) return frame.data;
   const { width, height } = frame;
-  const out = new Uint8Array(frame.data.length);
+  const out = frame.data.slice();
   for (let y = 0; y < height; y += 1) {
     const sy = Math.min(height - 1, Math.floor(view.y + ((y + 0.5) * view.height) / height));
     for (let x = 0; x < width; x += 1) {
+      if (!inside(view.clip, x, y)) continue;
       const sx = Math.min(width - 1, Math.floor(view.x + ((x + 0.5) * view.width) / width));
       const from = (sy * width + sx) * 4;
       out.set(frame.data.subarray(from, from + 4), (y * width + x) * 4);

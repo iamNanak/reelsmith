@@ -1,4 +1,5 @@
 import type { EngineError, FrameRate, Result } from '@reelsmith/schema';
+import type { Rect } from '../domain/geometry.js';
 
 /**
  * The frame ports from decision 0003. encode exports the same shapes without importing render;
@@ -22,6 +23,8 @@ export interface FrameCrop {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /** Set for a barred clip encode blur-filled: the sharp picture's rect on the canvas. */
+  readonly picture?: Rect;
 }
 
 export interface FrameSource {

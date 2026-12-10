@@ -217,6 +217,17 @@ function halves(): RgbaFrame {
   return { width: SIZE.width, height: SIZE.height, data };
 }
 
+/** Red (x < 4) and green (x ≥ 12) opaque; blue between, alpha 0. */
+function stripes(): RgbaFrame {
+  const data = new Uint8Array(SIZE.width * SIZE.height * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    const x = (i / 4) % SIZE.width;
+    if (x < 4) data.set([255, 0, 0, 255], i);
+    else data.set(x >= 12 ? [0, 255, 0, 255] : [0, 0, 255, 0], i);
+  }
+  return { width: SIZE.width, height: SIZE.height, data };
+}
+
 function cameraCases(create: (size: Size) => Surface) {
   it('draws only the camera view, scaled to fill the surface', () => {
     const surface = create(SIZE);
@@ -236,6 +247,24 @@ function cameraCases(create: (size: Size) => Surface) {
     surface.drawFrame(frame([0, 255, 0, 255]));
     surface.drawMasked(halves(), { x: 8, y: 0, width: 8, height: 8 });
     expect(pixelAt(surface, 2, 2)).toEqual([0, 255, 0, 255]);
+  });
+
+  it('lands a clipped view only inside its clip, the frame as it is around it', () => {
+    const surface = create(SIZE);
+    // Zoom 2 from frame x 4: surface x → frame 4 + x / 2, but only inside the left half.
+    const view = { x: 4, y: 0, width: 8, height: 4, clip: { x: 0, y: 0, width: 8, height: 8 } };
+    surface.drawFrame(stripes(), view);
+    expect(pixelAt(surface, 1, 6)).toEqual([0, 0, 255, 255]);
+    expect(pixelAt(surface, 14, 2)).toEqual([0, 255, 0, 255]);
+  });
+
+  it('moves the masked cut-out inside the clip only, unscaled around it', () => {
+    const surface = create(SIZE);
+    surface.clear();
+    const view = { x: 4, y: 0, width: 8, height: 4, clip: { x: 0, y: 0, width: 8, height: 8 } };
+    surface.drawMasked(stripes(), view);
+    expect(pixelAt(surface, 1, 2)).toEqual([0, 0, 0, 255]);
+    expect(pixelAt(surface, 14, 2)).toEqual([0, 255, 0, 255]);
   });
 }
 

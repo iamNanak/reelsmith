@@ -1,4 +1,4 @@
-import type { Rect } from '../domain/geometry.js';
+import type { FrameView, Rect } from '../domain/geometry.js';
 import type { RgbaFrame } from './frame.port.js';
 
 /** Unpremultiplied RGBA pixels for `box` (box.width × box.height × 4 bytes), placed at box.x/y. */
@@ -60,14 +60,15 @@ export interface Surface {
   clear(): void;
   /**
    * The footage, fully opaque: the frame's alpha (the mask) is ignored. With a camera `view`
-   * (a rect of the frame) only that part is drawn, scaled up to fill the surface.
+   * (a rect of the frame) only that part is drawn, scaled up to fill the surface; a view with
+   * a `clip` lands only inside it, and the frame is drawn unscaled around it.
    */
-  drawFrame(frame: RgbaFrame, view?: Rect): void;
+  drawFrame(frame: RgbaFrame, view?: FrameView): void;
   /**
    * The footage blended by its alpha, so only the masked person lands on the surface. Pass the
    * same `view` as drawFrame so the cut-out moves with the footage.
    */
-  drawMasked(frame: RgbaFrame, view?: Rect): void;
+  drawMasked(frame: RgbaFrame, view?: FrameView): void;
   /**
    * A band of footage rows, fully opaque and unscaled (exact bytes): the speaker's half of a
    * split screen. The rest of the surface is left as it is.
