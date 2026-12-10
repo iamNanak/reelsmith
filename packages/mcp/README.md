@@ -16,8 +16,28 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                   |
 | `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word            |
 | `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words      |
+| `find_clips`          | analysisId (+ `prompt`, `length`, `maxClips`, `allowOverlap`, `weights`) → ranked, graded clip spans      |
+| `clip_frames`         | analysisId + clipId → keyframes of the clip's shots, for the agent to describe                            |
+| `update_clips`        | Saves the agent's titles, descriptions, hashtags, scene notes and rank on found clips                     |
+| `clip_to_plan`        | analysisId + clipId (+ `canvases`, `styleId`, `title`, `hook`, `trimFillers`, `cover`) → a normal planId  |
 
 Long calls work as jobs plus long-polling; see `docs/decisions/0002-mcp-long-calls.md`.
+
+### Clip finder (long video → shorts)
+
+`analyze` → `find_clips` → (`clip_frames` → `update_clips`) → `clip_to_plan` → `render`. Spans start
+and end on sentence boundaries (punctuation, or a pause of 0.9 s or more; a clip never opens on a
+lowercase word), padded into silence by VAD, never mid-word, non-overlapping unless
+`allowOverlap`. `length` is `auto` (12–90 s) or `0-30s`, `30-60s`, `60-90s`, `90s-3m`, `3-5m`. A
+`prompt` is matched by keywords against the transcript (no LLM); on-topic clips win and off-topic
+ones are dropped when any matches. The virality score is deterministic (`domain/virality.ts`):
+Hook (first 3 s), Flow and Value graded A–F with a one-line reason each, weighted 0.4/0.3/0.3
+(`weights` overrides); Trend is never scored and shows "—". The first call runs a `shots` job
+(FFmpeg scene detection plus keyframes, cached in `shots.json`). Titles, descriptions, hashtags and
+scene notes come from the agent (the `clip_copy` prompt gives the rules); the engine calls no
+LLM. `clip_to_plan` cuts everything outside the clip, so render, Studio, revise and auto-motion
+work unchanged; with `cover` the render also writes `<reel> cover.jpg` (the best-face keyframe
+with the title drawn as the hook card). Clip reels are named after the clip: `talk c12-87.mp4`.
 
 ### Story mode (`story`)
 
@@ -166,6 +186,10 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/.work/<analysisId>/plan-<hash>.json
 <REELSMITH_HOME>/.work/<analysisId>/revisions.json   revise/undo/redo history (plan ids)
 <REELSMITH_HOME>/.work/<analysisId>/face-track.json  written by analyze; render aims moves with it
+<REELSMITH_HOME>/.work/<analysisId>/shots.json       scene cuts and keyframes (keyframes/*.jpg)
+<REELSMITH_HOME>/.work/<analysisId>/clips.json       find_clips results plus the agent's notes
+<REELSMITH_HOME>/.work/<analysisId>/clip-plans.json  planId → clip and cover, for clip_to_plan plans
+<REELSMITH_HOME>/talk c12-87.mp4, talk c12-87 cover.jpg   a clip's reel and its cover
 <REELSMITH_HOME>/.work/styles/<profileId>.json       style profiles from clone_style
 <REELSMITH_HOME>/.work/jobs/<jobId>.json            job records, shared by every server process
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine

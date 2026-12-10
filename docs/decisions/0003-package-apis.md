@@ -465,6 +465,17 @@ tests. Real mode never crashes on a missing tool: ffmpeg missing or unfit → ev
 (encode's music catalogue: a track that is not installed warns in `plan_edit` and fails `render`
 with `ASSET_NOT_INSTALLED` and the fetch command).
 
+### Clip finder (`claude/shorts`)
+
+Tools `find_clips`, `clip_frames`, `update_clips`, `clip_to_plan` and the `clip_copy` prompt; job
+kind `shots` (prefix `hj`). Optional ports: `ShotScanner` (wraps analyze's `createShotScanner`,
+stays out of `ENGINE_PORTS`) and `ClipStore` (`clips.json`, `clip-plans.json`, cover images,
+`PATH_OUTSIDE_HOME`). Errors: `NO_SPEECH`, `CLIPS_NOT_FOUND`, `CLIP_ID_UNKNOWN`, `STYLE_NOT_FOUND`;
+a failed cover is a `COVER_FAILED` warning on the render job (`JobResult.coverPath` on success).
+analyze adds `createShotScanner({ detector, stills, store, describer? })`,
+`createNodeShotScanner()`, `SHOTS_FILE`, `KEYFRAMES_DIR` and the `SceneDescriber` port (no adapter
+ships; an on-device captioner can plug in later).
+
 ### Phase 2 wiring and tools (P2-7, `2be1695`)
 
 Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
