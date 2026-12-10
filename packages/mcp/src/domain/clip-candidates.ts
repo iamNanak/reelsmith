@@ -1,4 +1,5 @@
 import type { TimeRange, TranscriptWord } from '@reelsmith/schema';
+import { nearlySame, shinglesOf } from './clip-dedupe.js';
 import { lengthBand, lengthFit, type ClipLength } from './clip-lengths.js';
 import { sentencesOf, spanTimes, type Sentence, type SpanEdges } from './clip-sentences.js';
 import { topicMatch, type TopicMatch } from './clip-topic.js';
@@ -34,8 +35,16 @@ export interface ClipCandidate {
   readonly text: string;
 }
 
+/** A span left out because it says nearly the same words as a clip already picked. */
+export interface SkippedRepeat {
+  readonly id: string;
+  readonly sameAs: string;
+}
+
 export interface ClipSearch {
   readonly clips: readonly ClipCandidate[];
+  /** Repeats of picked clips (a talk given twice, a re-uploaded segment), best first. */
+  readonly duplicates: readonly SkippedRepeat[];
   /** How many sentence-bounded spans fit the length band. */
   readonly considered: number;
   /** True when the prompt's topic was heard nowhere, so clips are ranked by score alone. */
@@ -80,7 +89,9 @@ export function sentenceSpans(edges: SpanEdges, length: ClipLength): Span[] {
   sentences.forEach((first, a) => {
     const startWord = firstSpoken(edges.words, first);
     if (startWord === undefined || !opensCleanly(edges.words, sentences[a - 1], startWord)) return;
-    for (const last of sentences.slice(a)) {
+    for (let b = a; b < sentences.length; b++) {
+      const last = sentences[b];
+      if (last === undefined) break;
       const times = spanTimes(edges, { startWord, endWord: last.endWord });
       const duration = times.endMs - times.startMs;
       if (duration > band.maxMs) break;
@@ -133,7 +144,7 @@ function overlaps(a: TimeRange, b: TimeRange, allowOverlap: boolean): boolean {
 /**
  * The best clips of a transcript: sentence-bounded spans in the length band, scored and
  * ranked, then picked best-first so no two share a moment (or, with allowOverlap, more than
- * half of the shorter one). A prompt's topic boosts clips that cover it and drops clips that
+ * half of the shorter one) and no two say nearly the same words (repeated content). A prompt's topic boosts clips that cover it and drops clips that
  * miss it, unless no clip covers it at all.
  */
 export function findClipCandidates(edges: SpanEdges, req: ClipRequest): ClipSearch {
@@ -142,11 +153,26 @@ export function findClipCandidates(edges: SpanEdges, req: ClipRequest): ClipSear
   const topicUnheard = req.keywords.length > 0 && onTopic.length === 0;
   const pool = req.keywords.length > 0 && !topicUnheard ? onTopic : all;
   const sorted = [...pool].sort((a, b) => b.rank - a.rank || a.startMs - b.startMs);
+  const { picked, duplicates } = pickDistinct(sorted, req);
+  return { clips: picked, duplicates, considered: all.length, topicUnheard };
+}
+
+/** Best first: no shared moment (overlap rule) and no near-identical words (repeat rule). */
+function pickDistinct(sorted: readonly ClipCandidate[], req: ClipRequest) {
   const picked: ClipCandidate[] = [];
+  const runs = new Map<string, ReadonlySet<string>>();
+  const duplicates: SkippedRepeat[] = [];
   for (const clip of sorted) {
     if (picked.length >= req.maxClips) break;
     if (picked.some((other) => overlaps(other, clip, req.allowOverlap === true))) continue;
+    const mine = shinglesOf(clip.text);
+    const same = picked.find((other) => nearlySame(runs.get(other.id) ?? new Set(), mine));
+    if (same !== undefined) {
+      duplicates.push({ id: clip.id, sameAs: same.id });
+      continue;
+    }
+    runs.set(clip.id, mine);
     picked.push(clip);
   }
-  return { clips: picked, considered: all.length, topicUnheard };
+  return { picked, duplicates };
 }

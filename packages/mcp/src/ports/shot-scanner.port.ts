@@ -29,6 +29,8 @@ export interface ShotScanner {
     clipPath: string;
     analysisId: string;
     durationMs: number;
+    /** A long source reports each window (`shots 3/12`). */
+    onProgress?: (p: { stage: string; percent: number }) => void;
     signal?: AbortSignal;
   }): Promise<Result<SceneShot[], EngineError>>;
 }

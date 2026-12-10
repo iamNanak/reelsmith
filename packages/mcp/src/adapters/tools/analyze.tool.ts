@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { MAX_CLIP_MS } from '@reelsmith/analyze';
 import type { Analysis, PlanIssue } from '@reelsmith/schema';
 import { z } from 'zod';
 import { submitAnalyze } from '../../application/analyze-clip.js';
@@ -16,7 +17,7 @@ const MAX_STILLS = 6;
 
 const DESCRIPTION = `Analyse a video clip: transcript with word timings, filler words, suggested cuts, stills, person-mask and face-track status. Call this first.
 Returns analysisId (put it in the plan's source.analysisId), a compact numbered transcript ("[0.4s] 0:Nobody 1:tells 2:~um": the number is the word index used for anchors, ~ marks a filler), suggested cuts and up to 6 stills.
-Long transcripts come in pages; pass transcriptPage to read more. If the analysis takes longer than the wait budget you get a jobId: poll job_status, then call analyze again with the same clipPath (instant once done).`;
+Long transcripts come in pages; pass transcriptPage to read more. Videos up to 3 hours are accepted (podcasts, webinars, streams); over 3 minutes, pass language when you know it (faster model) and go on with find_clips. If the analysis takes longer than the wait budget you get a jobId: poll job_status, then call analyze again with the same clipPath (instant once done).`;
 
 export function registerAnalyzeTool(server: McpServer, services: Services): void {
   server.registerTool(
@@ -127,6 +128,16 @@ function headerLines(analysis: Analysis): string[] {
     `duration: ${(media.durationMs / 1000).toFixed(1)}s · ${String(media.width)}×${String(media.height)} · ${String(media.fps)} fps · language ${transcript.language}`,
     `person mask: ${analysis.masks.person}`,
     `face track: ${analysis.faces ?? 'none'}${analysis.faces === 'ready' ? '' : ' (camera moves aimed at the face use the frame centre)'}`,
+    ...longSourceLines(media.durationMs),
+  ];
+}
+
+/** Over 3 minutes a video is cut into clips first; plan_edit refuses it whole. */
+function longSourceLines(durationMs: number): string[] {
+  if (durationMs <= MAX_CLIP_MS) return [];
+  const minutes = (durationMs / 60_000).toFixed(1);
+  return [
+    `long video (${minutes} min): a reel takes at most ${String(MAX_CLIP_MS / 60_000)} min. Call find_clips with this analysisId, then clip_to_plan { analysisId, clipId } (it cuts the clip out and makes its person mask and face track); plan_edit refuses the whole video.`,
   ];
 }
 

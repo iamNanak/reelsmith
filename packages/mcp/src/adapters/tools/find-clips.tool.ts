@@ -116,6 +116,7 @@ async function findClipsTool(
     length: args.length,
     keywords: found.keywords,
     considered: found.considered,
+    repeatsSkipped: found.duplicates.length,
     shotCount: found.shots.length,
     clips: found.clips,
   });

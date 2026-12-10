@@ -21,6 +21,7 @@ import {
 } from './adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
+import { createFakeClipCutter } from './adapters/fakes/fake-clip-cutter.adapter.js';
 import { createFakeShotScanner } from './adapters/fakes/fake-shot-scanner.adapter.js';
 import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
 import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
@@ -38,6 +39,7 @@ import {
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
+import { createCutWorker } from './application/clip-cut.js';
 import { createShotsWorker } from './application/find-clips.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
@@ -48,6 +50,7 @@ import type { Services } from './application/services.js';
 import { assetDirsFor, createRealAssetInstaller } from './container-assets.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
+import type { JobKind } from './domain/job.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { ClipStore } from './ports/clip-store.port.js';
 import type { Clock } from './ports/clock.port.js';
@@ -206,6 +209,7 @@ async function fakeAdapters(req: {
     shareCopier: createFakeShareCopier(),
     subtitleMaker: createFakeSubtitleMaker(),
     shotScanner: createFakeShotScanner({ workDir: infra.work.workDir }),
+    cutter: createFakeClipCutter(),
   };
 }
 
@@ -243,6 +247,18 @@ function renderWorker(a: Adapters): JobWorker {
   });
 }
 
+function workersFor(a: Adapters): Readonly<Record<JobKind, JobWorker>> {
+  return {
+    analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
+    render: renderWorker(a),
+    clone: createCloneWorker({ learner: a.learner, work: a.work }),
+    story: createStoryWorker(a),
+    install: createInstallWorker({ installer: a.installer }),
+    shots: createShotsWorker(a),
+    cut: createCutWorker(a),
+  };
+}
+
 function assemble(req: {
   adapters: Adapters;
   config: ServerConfig;
@@ -259,15 +275,7 @@ function assemble(req: {
     processInfo: a.processInfo,
     pollMs,
   });
-  const workers = {
-    analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
-    render: renderWorker(a),
-    clone: createCloneWorker({ learner: a.learner, work: a.work }),
-    story: createStoryWorker(a),
-    install: createInstallWorker({ installer: a.installer }),
-    shots: createShotsWorker(a),
-  };
-  const queue = new JobQueue({ book, workers, lockRetryMs: pollMs, ...pick(a) });
+  const queue = new JobQueue({ book, workers: workersFor(a), lockRetryMs: pollMs, ...pick(a) });
   const services: Services = { ...a, config, homeDir, queue };
   return {
     serverName: SERVER_NAME,

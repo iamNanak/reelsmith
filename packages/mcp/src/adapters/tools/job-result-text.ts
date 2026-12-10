@@ -60,9 +60,8 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
       `next: call look with this jobId to check the reel${which}.`,
     ];
   }
-  if (kind === 'shots') {
-    return ['next: call find_clips again with the same arguments (instant now).'];
-  }
+  const clipKind = clipJobLines(result, kind);
+  if (clipKind !== undefined) return clipKind;
   if (result.analysisId !== undefined) {
     const again =
       kind === 'story'
@@ -77,6 +76,18 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
     ];
   }
   return result.installed === undefined ? [] : installedLines(result.installed, result);
+}
+
+/** The clip finder's jobs: the shot scan, and a long source's clip cut out for clip_to_plan. */
+function clipJobLines(result: JobResult, kind: JobKind | undefined): string[] | undefined {
+  if (kind === 'shots') {
+    return ['next: call find_clips again with the same arguments (instant now).'];
+  }
+  if (kind !== 'cut') return undefined;
+  return [
+    `clip cut: ${result.cut?.path ?? ''}, analysisId ${result.analysisId ?? ''}`,
+    'next: call clip_to_plan again with the same arguments (instant now).',
+  ];
 }
 
 function installedLines(ids: readonly string[], result: JobResult): string[] {
@@ -105,9 +116,16 @@ export function resultFields(result: JobResult): Record<string, unknown> {
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),
     ...(result.profileId === undefined ? {} : { profileId: result.profileId }),
     ...(result.installed === undefined ? {} : { installed: result.installed }),
+    ...clipFields(result),
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
+}
+
+function clipFields(result: JobResult): Record<string, unknown> {
+  return {
     ...(result.shotCount === undefined ? {} : { shotCount: result.shotCount }),
     ...(result.coverPath === undefined ? {} : { coverPath: result.coverPath }),
-    ...(warnings.length === 0 ? {} : { warnings }),
+    ...(result.cut === undefined ? {} : { cut: result.cut }),
   };
 }
 
