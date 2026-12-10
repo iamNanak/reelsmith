@@ -6,6 +6,7 @@ import {
 import { ok, type EngineError, type Result } from '@reelsmith/schema';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
+import { createNodeFileHead } from './adapters/node-file-head.adapter.js';
 import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
 import { checkToolchain } from './application/check-toolchain.js';
 import {
@@ -23,6 +24,7 @@ import {
   type BackdropRequest,
   type BackdropResult,
 } from './application/make-backdrop.js';
+import { probeBroll, type BrollProbeRequest } from './application/probe-broll.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
   openSourceFrames,
@@ -34,7 +36,10 @@ import type { ToolDeps } from './application/run-tool.js';
 import type { OutputEncoders } from './domain/encoder-args.js';
 import { hostOs, type HostOs, type ToolchainInfo } from './domain/toolchain.js';
 import type { AssetLibrary } from './ports/asset-library.port.js';
+import type { BrollMediaFacts } from './domain/broll-media.js';
 import type { FaceTrackReader } from './ports/face-track-reader.port.js';
+import type { FileHead } from './ports/file-head.port.js';
+import type { SourceProbe } from './ports/source-probe.port.js';
 import type { OutputFs } from './ports/output-fs.port.js';
 
 export interface EncodeDeps extends ToolDeps {
@@ -45,6 +50,8 @@ export interface EncodeDeps extends ToolDeps {
   readonly faceTracks?: FaceTrackReader;
   /** Picks the allowed encoders; default: this machine's OS. */
   readonly os?: HostOs;
+  /** B-roll file head reads and cache folder; default: from disk. */
+  readonly fileHead?: FileHead;
 }
 
 export interface Encode {
@@ -61,6 +68,8 @@ export interface Encode {
   makeBackdrop(req: BackdropRequest): Promise<Result<BackdropResult, EngineError>>;
   /** A copy under 28 MB of a finished reel, only when the reel is bigger (warnings, never errors). */
   makeShareCopy(req: ShareCopyRequest): Promise<Result<ShareCopyResult, EngineError>>;
+  /** One B-roll file: image or video facts; a HEIC is converted to a cached PNG on macOS. */
+  probeBroll(req: BrollProbeRequest): Promise<Result<BrollMediaFacts, EngineError>>;
 }
 
 type ToolchainCheck = (signal?: AbortSignal) => Promise<Result<ToolchainInfo, EngineError>>;
@@ -82,6 +91,12 @@ async function encodersFrom(check: ToolchainCheck): Promise<Result<OutputEncoder
   const toolchain = await check();
   if (!toolchain.ok) return toolchain;
   return ok({ video: toolchain.value.videoEncoder, audio: toolchain.value.audioEncoder });
+}
+
+function brollProber(deps: EncodeDeps, probe: SourceProbe): Encode['probeBroll'] {
+  const fileHead = deps.fileHead ?? createNodeFileHead();
+  const os = deps.os ?? hostOs(process.platform);
+  return (req) => probeBroll({ runner: deps.runner, probe, fileHead, os }, req);
 }
 
 /**
@@ -113,6 +128,7 @@ export function createEncode(deps: EncodeDeps): Encode {
         : encoders;
     },
     grabFrames: (req) => grabFrames(reelDeps, req),
+    probeBroll: brollProber(deps, reelDeps.probe),
     makeBackdrop: async (req) => {
       const encoders = await encodersFrom(toolchain);
       return encoders.ok ? makeBackdrop({ ...reelDeps, encoders: encoders.value }, req) : encoders;

@@ -1,0 +1,123 @@
+import { engineError, err, ok } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import type { ProbeFacts } from '../domain/probe-facts.js';
+import type { HostOs } from '../domain/toolchain.js';
+import type { FileHead } from '../ports/file-head.port.js';
+import type { Command, ProcessRunner } from '../ports/process-runner.port.js';
+import { probeBroll } from './probe-broll.js';
+
+const heicHead = new Uint8Array(32);
+heicHead.set(new TextEncoder().encode('ftypheic'), 4);
+const jpegHead = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+const imageFacts: ProbeFacts = {
+  formatName: 'image2',
+  durationMs: 40,
+  video: {
+    codec: 'mjpeg',
+    width: 640,
+    height: 360,
+    displayWidth: 640,
+    displayHeight: 360,
+    rotation: 0,
+    pixFmt: 'yuvj420p',
+    bitDepth: 8,
+    frameCount: 1,
+  },
+};
+
+function setup(options: { head: Uint8Array; os: HostOs; cached?: boolean; probeOk?: boolean }) {
+  const sips: Command[] = [];
+  const probed: string[] = [];
+  const made: string[] = [];
+  const runner: ProcessRunner = {
+    run: (cmd) => {
+      sips.push(cmd);
+      return Promise.resolve(ok({ exitCode: 0, stdout: new Uint8Array(), stderrTail: '' }));
+    },
+    spawn: () => {
+      throw new Error('not used');
+    },
+    spawnFrames: () => {
+      throw new Error('not used');
+    },
+  };
+  const fileHead: FileHead = {
+    readHead: () => Promise.resolve(ok(options.head)),
+    exists: () => Promise.resolve(options.cached === true),
+    makeDir: (path) => {
+      made.push(path);
+      return Promise.resolve(ok(true as const));
+    },
+  };
+  const deps = {
+    runner,
+    fileHead,
+    os: options.os,
+    probe: {
+      probe: (path: string) => {
+        probed.push(path);
+        return Promise.resolve(
+          options.probeOk === false
+            ? err(engineError('INPUT_CORRUPT', 'ffprobe could not describe the file.'))
+            : ok(imageFacts),
+        );
+      },
+    },
+  };
+  return { deps, sips, probed, made };
+}
+
+const req = { path: '/in/p.heic', sizeBytes: 5, mtimeMs: 7, workDir: '/work' };
+
+describe('probeBroll', () => {
+  it.each<HostOs>(['win32', 'linux'])(
+    'HEIC on %s is BROLL_HEIC_UNSUPPORTED with a save-as hint, without probing',
+    async (os) => {
+      const { deps, sips, probed } = setup({ head: heicHead, os });
+      const result = await probeBroll(deps, req);
+      expect(!result.ok && result.error.code).toBe('BROLL_HEIC_UNSUPPORTED');
+      expect(!result.ok && result.error.hint).toMatch(/JPEG or PNG/);
+      expect(sips).toHaveLength(0);
+      expect(probed).toHaveLength(0);
+    },
+  );
+
+  it('HEIC on darwin runs sips once into broll-cache, probing the PNG', async () => {
+    const { deps, sips, probed, made } = setup({ head: heicHead, os: 'darwin' });
+    const result = await probeBroll(deps, req);
+    expect(sips).toHaveLength(1);
+    expect(sips[0]?.file).toBe('/usr/bin/sips');
+    const out = sips[0]?.args.at(-1) ?? '';
+    expect(out).toMatch(/^\/work\/broll-cache\/[0-9a-f]{16}\.png$/);
+    expect(made).toEqual(['/work/broll-cache']);
+    expect(probed).toEqual([out]);
+    expect(result).toEqual({
+      ok: true,
+      value: { kind: 'image', path: out, width: 640, height: 360 },
+    });
+  });
+
+  it('reuses the cached PNG without running sips', async () => {
+    const { deps, sips, probed } = setup({ head: heicHead, os: 'darwin', cached: true });
+    const result = await probeBroll(deps, req);
+    expect(sips).toHaveLength(0);
+    expect(probed[0]).toMatch(/broll-cache\/[0-9a-f]{16}\.png$/);
+    expect(result.ok).toBe(true);
+  });
+
+  it('probes a non-HEIF file directly', async () => {
+    const { deps, sips, probed } = setup({ head: jpegHead, os: 'win32' });
+    const result = await probeBroll(deps, { ...req, path: '/in/p.jpg' });
+    expect(sips).toHaveLength(0);
+    expect(probed).toEqual(['/in/p.jpg']);
+    expect(result.ok && result.value.path).toBe('/in/p.jpg');
+  });
+
+  it('a probe failure on a non-HEIF file is BROLL_UNSUPPORTED naming the file', async () => {
+    const { deps } = setup({ head: jpegHead, os: 'darwin', probeOk: false });
+    const result = await probeBroll(deps, { ...req, path: '/in/bad.jpg' });
+    expect(!result.ok && result.error.code).toBe('BROLL_UNSUPPORTED');
+    expect(!result.ok && result.error.message).toContain('/in/bad.jpg');
+  });
+});
