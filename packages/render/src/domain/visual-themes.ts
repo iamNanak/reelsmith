@@ -33,7 +33,13 @@ const LIGHT: ThemePalette = {
   },
 };
 
-const PALETTES: readonly ThemePalette[] = [STYLE_DEFAULT, LIGHT];
+/** The default look on an opaque backdrop: a full-screen B-roll cover hides the speaker completely. */
+const COVER: ThemePalette = {
+  id: 'cover',
+  colors: { ...STYLE_DEFAULT.colors, background: '#0E1117FF' },
+};
+
+const PALETTES: readonly ThemePalette[] = [STYLE_DEFAULT, LIGHT, COVER];
 
 export function themeIds(): string[] {
   return PALETTES.map((palette) => palette.id);
