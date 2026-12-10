@@ -1,5 +1,6 @@
 import type { CanvasSize, VizSpec } from '@reelsmith/schema';
 import type { Motion, MotionTiming } from '../domain/motion.js';
+import { motionTiming } from '../domain/motion-timing.js';
 import { bodyTextPx, contentBox, entryRisePx, minTextPx, type Box } from '../domain/safe-area.js';
 import type { FrameContext, VizIssue } from '../domain/template.js';
 import type { VizTheme } from '../domain/theme.js';
@@ -36,6 +37,7 @@ export const SETTLED: Motion = {
   entry: 1,
   opacity: 1,
   value: 1,
+  timing: motionTiming('overlay-graphic'),
 };
 
 interface ContextOptions {

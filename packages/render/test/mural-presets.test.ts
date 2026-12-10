@@ -48,6 +48,7 @@ describe("Mural's caption presets", () => {
       'neon',
       'word-boxes',
       'gradient',
+      'blur-in',
     ]);
   });
 

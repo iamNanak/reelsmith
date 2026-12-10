@@ -1,6 +1,6 @@
 import { scaleBand } from 'd3-scale';
 import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
-import { easedProgress, ENTRY_MS } from '../../domain/motion.js';
+import { easedProgress } from '../../domain/motion.js';
 import type { Box } from '../../domain/safe-area.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { lineHeight } from '../../domain/text-fit.js';
@@ -10,12 +10,10 @@ import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import { StepsListSlots, type StepsListData } from './slots.schema.js';
 
-/** How long one step takes to tick in. */
-const STEP_IN_MS = 350;
-
 /** When step `index` starts ticking in: spread evenly from the entry to the fade-out. */
 function stepStart(ctx: FrameContext, index: number, count: number): number {
-  const lastStart = Math.max(ENTRY_MS, ctx.motion.exitStartMs - STEP_IN_MS - 400);
+  const { inMs, itemInMs } = ctx.motion.timing;
+  const lastStart = Math.max(inMs, ctx.motion.exitStartMs - itemInMs - 400);
   return count <= 1 ? 0 : (lastStart * index) / (count - 1);
 }
 
@@ -94,7 +92,7 @@ function frame(data: StepsListData, ctx: FrameContext): DisplayItem[] {
     const shown = easedProgress(
       ctx.motion.localMs,
       stepStart(ctx, index, count),
-      stepStart(ctx, index, count) + STEP_IN_MS,
+      stepStart(ctx, index, count) + ctx.motion.timing.itemInMs,
     );
     if (shown <= 0) return [];
     const top = band(index) ?? titled.body.y;

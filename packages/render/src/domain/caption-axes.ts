@@ -45,7 +45,13 @@ export type Highlight =
     }
   | { readonly kind: 'fill' }
   | { readonly kind: 'marker'; readonly color: string; readonly ms: number }
-  | { readonly kind: 'build'; readonly ms: number; readonly risePx: number }
+  | {
+      readonly kind: 'build';
+      readonly ms: number;
+      readonly risePx: number;
+      /** Blur-in: the word starts this blurred and sharpens as it fades in; absent: none. */
+      readonly blurPx?: number;
+    }
   | { readonly kind: 'keyword'; readonly style: 'colour' }
   | { readonly kind: 'keyword'; readonly style: 'pill'; readonly color: string };
 
@@ -79,6 +85,7 @@ export const CAPTION_LIMITS = {
   markerMs: [80, 400],
   buildMs: [120, 600],
   buildRisePx: [0, 40],
+  buildBlurPx: [1, 24],
   wobbleDeg: [0.5, 3],
   wobblePx: [0, 8],
   emphasisScale: [1.05, 1.3],

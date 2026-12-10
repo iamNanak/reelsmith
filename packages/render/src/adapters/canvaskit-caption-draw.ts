@@ -1,4 +1,4 @@
-import type { Canvas } from 'canvaskit-wasm';
+import type { Canvas, ImageFilter } from 'canvaskit-wasm';
 import type { Plate } from '../domain/caption-plates.js';
 import type { CaptionPaint, CaptionShadow, CaptionStroke } from '../domain/caption-paint.js';
 import type { TextRun } from '../domain/caption-runs.js';
@@ -101,6 +101,12 @@ function transform(canvas: Canvas, run: TextRun): void {
   canvas.translate(-pop.pivotX, -pop.pivotY);
 }
 
+/** A blur-in word's remaining blur as a Gaussian with `px` as its sigma (CSS blur()); none at 0. */
+function blurFilter(stage: CkStage, px: number): ImageFilter | undefined {
+  if (px <= 0) return undefined;
+  return stage.ck.ImageFilter.MakeBlur(px, px, stage.ck.TileMode.Decal, null);
+}
+
 /** Draws the run moved as it moves (entrance, wobble, pop), in a layer while it fades in. */
 export function drawMoved(
   { stage, canvas }: { readonly stage: CkStage; readonly canvas: Canvas },
@@ -117,8 +123,11 @@ export function drawMoved(
   if (alpha < 1) {
     const paint = new stage.ck.Paint();
     paint.setAlphaf(alpha);
+    const blur = blurFilter(stage, run.enter?.blurPx ?? 0);
+    if (blur !== undefined) paint.setImageFilter(blur);
     canvas.saveLayer(paint);
     paint.delete();
+    blur?.delete();
   }
   draw();
   if (alpha < 1) canvas.restore();

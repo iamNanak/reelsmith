@@ -283,6 +283,32 @@
         "from": "#FF4FB3",
         "to": "#FFB13B"
       }
+    },
+    "blur-in": {
+      "label": "Blur in",
+      "description": "Sentence case in Poppins; each word fades in and sharpens out of a soft blur as it is said; calm, premium talk",
+      "font": "fonts/Poppins-Bold.ttf",
+      "sizePx": 80,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 24
+      },
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 3
+      },
+      "highlightColor": "#FFFFFF",
+      "emphasisColor": "#FFE14D",
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "build",
+        "risePx": 16,
+        "blurPx": 12
+      }
     }
   }
 }

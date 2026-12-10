@@ -1,4 +1,5 @@
 import type { Canvas } from '@reelsmith/schema';
+import { motionTiming } from '@reelsmith/viz';
 
 export interface BrollMotionValues {
   readonly opacity: number;
@@ -63,7 +64,9 @@ const NONE: BrollTransition = {
   gainDb: -8,
 };
 
-/** The neutral built-in look for a style without broll.json. */
+const FADE = motionTiming('broll-entrance');
+
+/** The neutral built-in look for a style without broll.json; its fade is the shared motion table's. */
 export const BROLL_STYLE_DEFAULTS: BrollStyle = {
   defaultTransition: 'fade',
   transitions: {
@@ -71,9 +74,9 @@ export const BROLL_STYLE_DEFAULTS: BrollStyle = {
     fade: {
       ...NONE,
       label: 'Fade',
-      durationMs: 200,
-      minMs: 100,
-      easing: [0.4, 0, 0.2, 1],
+      durationMs: FADE.inMs,
+      minMs: FADE.minMs,
+      easing: FADE.enter.points,
       from: { ...IDENTITY, opacity: 0 },
     },
   },

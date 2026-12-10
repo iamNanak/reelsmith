@@ -1,4 +1,5 @@
 import type { FrameRate } from '@reelsmith/schema';
+import { ease, motionTiming } from '@reelsmith/viz';
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
 import type { Highlight, PopCurve } from './caption-axes.js';
 import { shownAtMs } from './caption-frame.js';
@@ -7,20 +8,10 @@ import type { CaptionUnit } from './caption-units.js';
 
 /**
  * The pop highlight: the spoken unit grows about its centre to the preset's scale and back,
- * on a fixed engine curve. Pure; the caption pass picks the scale for a frame, the paint
- * places the scaled run and reserves room for it, the painter only draws.
+ * on the shared motion table's caption-word curve. Pure; the caption pass picks the scale for
+ * a frame, the paint places the scaled run and reserves room for it, the painter only draws.
  */
-
-/** The share of the pop's length at which the word is largest. */
-const PEAK_AT = 0.35;
-
-function easeOutCubic(t: number): number {
-  return 1 - (1 - t) ** 3;
-}
-
-function easeInOutQuad(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-}
+const WORD = motionTiming('caption-word');
 
 /**
  * The scale `elapsedMs` into a pop of `durationMs`: 1 at the start, `peak` at 35 %, back to 1
@@ -31,8 +22,9 @@ export function popScaleAt(peak: number, elapsedMs: number, durationMs: number):
   const p = elapsedMs / durationMs;
   if (p < 0 || p >= 1) return 1;
   const growth = peak - 1;
-  if (p < PEAK_AT) return 1 + growth * easeOutCubic(p / PEAK_AT);
-  return 1 + growth * (1 - easeInOutQuad((p - PEAK_AT) / (1 - PEAK_AT)));
+  const { popPeakAt: peakAt } = WORD;
+  if (p < peakAt) return 1 + growth * ease(WORD.popGrow, p / peakAt);
+  return 1 + growth * (1 - ease(WORD.popSettle, (p - peakAt) / (1 - peakAt)));
 }
 
 /** The slam curve: the peak on the first frame, eased back to 1 by the end. */
@@ -40,7 +32,7 @@ export function slamScaleAt(peak: number, elapsedMs: number, durationMs: number)
   if (durationMs <= 0) return 1;
   const p = elapsedMs / durationMs;
   if (p < 0 || p >= 1) return 1;
-  return 1 + (peak - 1) * (1 - easeOutCubic(p));
+  return 1 + (peak - 1) * (1 - ease(WORD.popGrow, p));
 }
 
 function curveAt(curve: PopCurve | undefined) {

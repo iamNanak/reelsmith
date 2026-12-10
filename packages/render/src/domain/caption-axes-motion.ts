@@ -1,4 +1,5 @@
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import { motionTiming } from '@reelsmith/viz';
 import { CAPTION_LIMITS, type Highlight, type Treatment } from './caption-axes.js';
 import { isNumber, keyProblem, opaqueColorProblem, type Fail } from './caption-look.js';
 import type { JsonObject } from './lottie-json.js';
@@ -37,11 +38,25 @@ export function parseMarker(json: JsonObject, inner: Fail): Result<Highlight, En
   return ok({ kind: 'marker', color: json.color as string, ms: json.ms as number });
 }
 
+/** A build without `ms` enters on the shared motion table's caption-word length. */
+function buildProblem(json: JsonObject, inner: Fail): EngineError | undefined {
+  const { buildMs, buildRisePx, buildBlurPx } = CAPTION_LIMITS;
+  return (
+    keyProblem(json, ['kind', 'ms', 'risePx', 'blurPx'], inner) ??
+    (json.ms === undefined
+      ? undefined
+      : rangeProblem(json, 'ms', { range: buildMs, unit: 'ms', fail: inner })) ??
+    rangeProblem(json, 'risePx', { range: buildRisePx, unit: 'px', fail: inner }) ??
+    (json.blurPx === undefined
+      ? undefined
+      : rangeProblem(json, 'blurPx', { range: buildBlurPx, unit: 'px', fail: inner }))
+  );
+}
+
 export function parseBuild(json: JsonObject, inner: Fail): Result<Highlight, EngineError> {
-  const problem =
-    keyProblem(json, ['kind', 'ms', 'risePx'], inner) ??
-    rangeProblem(json, 'ms', { range: CAPTION_LIMITS.buildMs, unit: 'ms', fail: inner }) ??
-    rangeProblem(json, 'risePx', { range: CAPTION_LIMITS.buildRisePx, unit: 'px', fail: inner });
+  const problem = buildProblem(json, inner);
   if (problem !== undefined) return err(problem);
-  return ok({ kind: 'build', ms: json.ms as number, risePx: json.risePx as number });
+  const ms = (json.ms as number | undefined) ?? motionTiming('caption-word').inMs;
+  const build = { kind: 'build' as const, ms, risePx: json.risePx as number };
+  return ok(json.blurPx === undefined ? build : { ...build, blurPx: json.blurPx as number });
 }

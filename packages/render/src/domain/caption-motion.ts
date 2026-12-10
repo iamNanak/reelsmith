@@ -1,4 +1,5 @@
 import type { FrameRate } from '@reelsmith/schema';
+import { ease, motionTiming } from '@reelsmith/viz';
 import { revealsWords, type Highlight } from './caption-axes.js';
 import { shownAtMs } from './caption-frame.js';
 import type { PageMarks } from './caption-highlight.js';
@@ -12,15 +13,16 @@ export interface MotionClock {
   readonly atMs?: number;
 }
 
-/** A word's entrance on one frame: its opacity and how far below its place it still is. */
+/** A word's entrance on one frame: its opacity, how far below its place and how blurred it still is. */
 export interface Entrance {
   readonly alpha: number;
   readonly dy: number;
+  /** Only on a blur-in build: the blur still on the word, px. */
+  readonly blurPx?: number;
 }
 
-function easeOutCubic(t: number): number {
-  return 1 - (1 - t) ** 3;
-}
+/** Caption words enter on the shared motion table's caption-word curve. */
+const WORD = motionTiming('caption-word');
 
 function thousandths(value: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
@@ -33,7 +35,7 @@ function shownAt(clock: MotionClock, ms: number): number {
 /** The eased share of a `ms`-long motion that began when `unit` first showed. */
 function progress(unit: CaptionUnit, clock: MotionClock, ms: number): number {
   if (clock.atMs === undefined || ms <= 0) return 1;
-  return thousandths(easeOutCubic((clock.atMs - shownAt(clock, unit.startMs)) / ms));
+  return thousandths(ease(WORD.enter, (clock.atMs - shownAt(clock, unit.startMs)) / ms));
 }
 
 /** The spoken unit's wipe, 0–1: fill over its spoken time, marker over its eased ms. */
@@ -60,7 +62,9 @@ export function entranceOf(
   if (highlight.kind !== 'build') return undefined;
   const alpha = progress(unit, clock, highlight.ms);
   if (alpha >= 1) return undefined;
-  return { alpha, dy: Math.round(highlight.risePx * (1 - alpha)) };
+  const dy = Math.round(highlight.risePx * (1 - alpha));
+  if (highlight.blurPx === undefined) return { alpha, dy };
+  return { alpha, dy, blurPx: Math.round(highlight.blurPx * (1 - alpha) * 10) / 10 };
 }
 
 /** The repaint key a timed highlight adds; undefined for every other highlight. */

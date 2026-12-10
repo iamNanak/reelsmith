@@ -76,18 +76,19 @@ the bundled Noto fonts.
 Style-pack presets (engineering stand-ins too, made with the engine caption kinds of the
 style-pack work; same rule: the team's designs replace them before a public release):
 
-| Preset         | Font, lines                   | Behind the text                          | Highlight                                                                                  |
-| -------------- | ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `word-cut`     | Anton 128, one word           | Strong shadow, stroke                    | Pop `slam` 1.2× over 160 ms: the word lands big and settles.                               |
-| `marker-sweep` | Anton 88, 2 × 18              | Soft shadow, stroke                      | Marker: a `#FFE14D` bar sweeps behind the spoken word in 220 ms; its text turns `#111111`. |
-| `karaoke-fill` | Montserrat Black 84, 2 × 16   | Soft shadow, stroke                      | Fill: said words cyan `#3DF2FF`, the spoken word fills while said; emphasis `#FFE14D`.     |
-| `soft-build`   | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke               | Build: words fade and rise 22 px in 320 ms as said; emphasis `#FFE14D`.                    |
-| `handwritten`  | Caveat Bold 108, 2 × 22, Aa   | Strong shadow, 3 px stroke               | Colour (spoken yellow); every word tilted up to 2° and nudged up to 4 px.                  |
-| `minimal`      | Inter SemiBold 78, 2 × 26, Aa | Soft shadow, no stroke                   | Colour: the rest at 70 % white, the spoken and emphasis words full white.                  |
-| `bold-stack`   | Montserrat Black 128, 2 × 9   | Strong shadow, stroke                    | Colour (spoken yellow); emphasis words 1.25× bigger.                                       |
-| `neon`         | Poppins Bold 86, 2 × 22, Aa   | Glow `#FF2E97`, blur 22, no stroke       | Colour: text `#FFF0F8`, the spoken word cyan `#8CF6FF`.                                    |
-| `word-boxes`   | Montserrat Black 80, 2 × 18   | `#111111` box per word (pad 7 × 8, r 12) | Box: the spoken word's box `#FFE14D`, its text `#111111`; emphasis text `#FFE14D`.         |
-| `gradient`     | Anton 88, 2 × 18              | Strong shadow, stroke                    | Colour (spoken yellow); emphasis words filled `#FF4FB3` → `#FFB13B`.                       |
+| Preset         | Font, lines                   | Behind the text                          | Highlight                                                                                                                      |
+| -------------- | ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `word-cut`     | Anton 128, one word           | Strong shadow, stroke                    | Pop `slam` 1.2× over 160 ms: the word lands big and settles.                                                                   |
+| `marker-sweep` | Anton 88, 2 × 18              | Soft shadow, stroke                      | Marker: a `#FFE14D` bar sweeps behind the spoken word in 220 ms; its text turns `#111111`.                                     |
+| `karaoke-fill` | Montserrat Black 84, 2 × 16   | Soft shadow, stroke                      | Fill: said words cyan `#3DF2FF`, the spoken word fills while said; emphasis `#FFE14D`.                                         |
+| `soft-build`   | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke               | Build: words fade and rise 22 px in 320 ms as said; emphasis `#FFE14D`.                                                        |
+| `handwritten`  | Caveat Bold 108, 2 × 22, Aa   | Strong shadow, 3 px stroke               | Colour (spoken yellow); every word tilted up to 2° and nudged up to 4 px.                                                      |
+| `minimal`      | Inter SemiBold 78, 2 × 26, Aa | Soft shadow, no stroke                   | Colour: the rest at 70 % white, the spoken and emphasis words full white.                                                      |
+| `bold-stack`   | Montserrat Black 128, 2 × 9   | Strong shadow, stroke                    | Colour (spoken yellow); emphasis words 1.25× bigger.                                                                           |
+| `neon`         | Poppins Bold 86, 2 × 22, Aa   | Glow `#FF2E97`, blur 22, no stroke       | Colour: text `#FFF0F8`, the spoken word cyan `#8CF6FF`.                                                                        |
+| `word-boxes`   | Montserrat Black 80, 2 × 18   | `#111111` box per word (pad 7 × 8, r 12) | Box: the spoken word's box `#FFE14D`, its text `#111111`; emphasis text `#FFE14D`.                                             |
+| `gradient`     | Anton 88, 2 × 18              | Strong shadow, stroke                    | Colour (spoken yellow); emphasis words filled `#FF4FB3` → `#FFB13B`.                                                           |
+| `blur-in`      | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke               | Build with blur: words fade in, rise 16 px and sharpen from a 12 px blur on the shared caption-word timing (220 ms at normal). |
 
 Aa: sentence case (not upper-cased). `word-boxes` has its own second-line block (white on a dark
 plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack` and `gradient`, like `keyword`, need
@@ -161,7 +162,7 @@ Contrast (WCAG 2.2, text or accent against the plate; `style:check` asks for 4.5
 `plate` (`pills`). With `classic`, `word-pop` and `reveal` (`#FFE14D`) that is 14.5 : 1 on both
 presets. With `karaoke-box` (`#B3122E`, 2.7 : 1) or `keyword` (`#111111`, 1 : 1) it is
 unreadable, so the guide tells agents not to combine them; the same goes for `marker-sweep` and
-`word-boxes` (`#111111`) and for `soft-build` and `minimal` (white).
+`word-boxes` (`#111111`) and for `soft-build`, `blur-in` and `minimal` (white).
 
 Known limits of the stand-ins:
 
