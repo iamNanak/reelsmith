@@ -183,7 +183,8 @@ function hasFeatured(styles: readonly StyleInfo[], plan: EditPlan): boolean {
  * preset and tweaks, and its translation block when one is drawn) so visuals keep clear of the
  * captions. No band when the plan has no visuals or no captions.
  */
-async function visualFrames(
+/** Each canvas's frame check, with render's caption band when the plan shows captions. */
+export async function visualFrames(
   visuals: VisualCatalog,
   plan: EditPlan,
 ): Promise<(canvas: Canvas) => VisualFrameCheck> {

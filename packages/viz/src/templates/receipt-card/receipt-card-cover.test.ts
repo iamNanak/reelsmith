@@ -117,4 +117,17 @@ describe('receipt-card on a 9:16 cover', () => {
     ]);
     expect(issues({ ...chat, logo: LOGO })).toEqual([]);
   });
+
+  it('gives up the gap under the card before failing a long headline above the captions', () => {
+    const captionBox = { x: 106, y: 1228, width: 868, height: 276 };
+    const long = {
+      ...headline,
+      source: 'TechNode',
+      author: 'Jessie Wu',
+      date: '28 Sep 2026',
+      url: 'technode.com',
+      text: 'China’s first AI-produced theatrical film sets October 23 release',
+    };
+    expect(validateVisual(card(long), { size, captionBox })).toEqual([]);
+  });
 });

@@ -13,9 +13,10 @@ import type { Receipt, ReceiptMessage } from '../domain/receipt.js';
 import { receiptCardData } from '../domain/receipt-card.js';
 import type { BrollCandidate, BrollLibrary, BrollThumbnail } from '../ports/broll-library.port.js';
 import type { BrollGenerator } from '../ports/broll-generator.port.js';
-import type { VisualCatalog } from '../ports/catalog.port.js';
+import type { VisualCatalog, VisualFrameCheck } from '../ports/catalog.port.js';
 import type { PastedChat, ReceiptSource } from '../ports/receipt-source.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
+import { visualFrames } from './plan-edit.js';
 import { pictureBeat } from './source-pictures.js';
 
 export interface SourceDeps {
@@ -24,6 +25,8 @@ export interface SourceDeps {
   readonly broll: BrollLibrary;
   readonly receipts: ReceiptSource;
   readonly generator: BrollGenerator;
+  /** The frames visuals are checked on; the plan's canvases and caption band when it has one. */
+  readonly frames?: readonly VisualFrameCheck[];
 }
 
 interface ChatChoice {
@@ -102,11 +105,27 @@ function visualFor(
   };
 }
 
+/** Errors on every frame the plan renders, captions included, as plan_edit will see them. */
 function errorsOf(deps: SourceDeps, visual: Visual): string[] {
-  return deps.visuals
-    .validate(visual, { canvas: '9:16' })
-    .filter((issue) => issue.severity === 'error')
-    .map((issue) => `${issue.path}: ${issue.message}`);
+  const frames = deps.frames ?? [{ canvas: '9:16' }];
+  const all = frames.flatMap((frame) =>
+    deps.visuals
+      .validate(visual, frame)
+      .filter((issue) => issue.severity === 'error')
+      .map((issue) => `${issue.path}: ${issue.message}`),
+  );
+  return [...new Set(all)];
+}
+
+async function planFrames(
+  deps: SourceDeps,
+  planId: string | undefined,
+): Promise<VisualFrameCheck[] | undefined> {
+  if (planId === undefined) return undefined;
+  const plan = await deps.work.loadPlan(planId);
+  if (!plan.ok) return undefined;
+  const frameOf = await visualFrames(deps.visuals, plan.value);
+  return plan.value.canvases.map(frameOf);
 }
 
 function graphic(
@@ -245,7 +264,12 @@ export async function sourceBroll(
   if (!plan.ok) return plan;
   const bad = unknownBeats(plan.value, req.approve);
   if (bad !== undefined) return bad;
-  const paced = { ...deps, broll: oneSearchAtATime(deps.broll) };
+  const frames = await planFrames(deps, plan.value.planId);
+  const paced = {
+    ...deps,
+    broll: oneSearchAtATime(deps.broll),
+    ...(frames === undefined ? {} : { frames }),
+  };
   const beats = await Promise.all(
     req.approve.map((choice) => {
       const beat = plan.value.beats.find((b) => b.id === choice.id);

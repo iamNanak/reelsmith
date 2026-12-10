@@ -38,19 +38,51 @@ function piecesFor(data: ReceiptCardData, ctx: FrameContext, column: Column): Pi
   }
 }
 
-function frame(data: ReceiptCardData, ctx: FrameContext): DisplayItem[] {
-  const { box } = ctx;
+interface Laid {
+  readonly pieces: Piece[];
+  readonly height: number;
+  readonly room: number;
+  readonly tight: boolean;
+}
+
+/** The card's pieces in `room`; `tight` when something did not fit (its issues kept quiet). */
+function layOut(data: ReceiptCardData, ctx: FrameContext, room: number): Laid {
   const card = cardFrame(ctx);
-  const room = box.height - bottomGap(ctx);
+  let issues = 0;
+  const quiet = { ...ctx, report: () => (issues += 1) };
   const column = {
     x: card.x + card.padding,
     width: card.width - 2 * card.padding,
     room: room - 2 * card.padding,
     padding: card.padding,
   };
-  const pieces = piecesFor(data, ctx, column);
+  const pieces = piecesFor(data, quiet, column);
   const height = stackHeight(pieces, pieceGap(ctx)) + 2 * card.padding;
-  if (height > room) reportTooDense(ctx, 'data', `This ${data.kind}`);
+  return { pieces, height, room, tight: issues > 0 || height > room };
+}
+
+/** With the gap under the card when everything fits, else in the whole box (issues reported). */
+function laidOut(data: ReceiptCardData, ctx: FrameContext): Laid {
+  const gapped = layOut(data, ctx, ctx.box.height - bottomGap(ctx));
+  if (!gapped.tight) return gapped;
+  const whole = layOut(data, ctx, ctx.box.height);
+  if (!whole.tight) return whole;
+  const card = cardFrame(ctx);
+  const column = {
+    x: card.x + card.padding,
+    width: card.width - 2 * card.padding,
+    room: ctx.box.height - 2 * card.padding,
+    padding: card.padding,
+  };
+  // Again with the real reporter, so the agent hears what does not fit.
+  return { ...whole, pieces: piecesFor(data, ctx, column) };
+}
+
+function frame(data: ReceiptCardData, ctx: FrameContext): DisplayItem[] {
+  const { box } = ctx;
+  const card = cardFrame(ctx);
+  const { pieces, height, room } = laidOut(data, ctx);
+  if (height > box.height) reportTooDense(ctx, 'data', `This ${data.kind}`);
   const centred = Math.min((box.height - height) / 2, room - height);
   const top = Math.round(box.y + Math.max(0, centred));
   const background: DisplayItem = {
