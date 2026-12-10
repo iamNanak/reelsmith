@@ -31,6 +31,8 @@ export {
   type StyleSummary,
 } from './application/style-registry.js';
 export type { RenderFn, RenderRequest } from './application/render-job.js';
+export type { BrollMedia, BrollMediaMap } from './domain/broll-media.js';
+export type { ValidateBroll } from './application/validate-broll.js';
 export type { ProgressFn } from './application/render-timeline.js';
 export type { FrameCrop, FrameSink, FrameSource, RgbaFrame } from './ports/frame.port.js';
 export type { ImageSource, RgbaImage } from './ports/display-list-painter.port.js';

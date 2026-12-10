@@ -11,6 +11,8 @@ import {
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
+import type { BrollMediaMap } from '../domain/broll-media.js';
+import { captionBoxFor } from '../domain/caption-box.js';
 import { shownCaptionEvents } from '../domain/caption-hidden.js';
 import type { CaptionDesign } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
@@ -23,11 +25,12 @@ import type { TextFitRule } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import type { Surface } from '../ports/surface.port.js';
+import { checkBroll, hiddenCueRanges, prepareBrollPasses } from './broll-render.js';
 import { captionFonts } from './caption-fonts.js';
 import { loadFontFaces, requireInstalled } from './font-faces.js';
+import { passIssues } from './pass-issues.js';
 import { reportCues } from './report-cues.js';
-import { fallbackIssue } from './visual-fallbacks.js';
-import { createPasses, type FramePasses } from './frame-passes.js';
+import { createPasses, type FramePasses, type PassCue } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import {
   chooseCanvas,
@@ -38,7 +41,11 @@ import {
 } from './render-scene.js';
 import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
 import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
+import type { SplitCandidate } from './split-setup.js';
+import type { ValidateBroll } from './validate-broll.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
+
+type Painter = LayerPainter & DisplayListPainter;
 
 interface PainterOptions {
   readonly fonts: readonly BundledFont[];
@@ -55,8 +62,10 @@ interface PainterOptions {
 export interface RenderDeps extends SceneDeps {
   readonly styles: StyleSource;
   readonly validateStyleSlots: ValidateStyleSlots;
+  /** The B-roll style and file checks; built from `styles` when absent. */
+  readonly validateBroll?: ValidateBroll;
   readonly fonts: FontProvider;
-  readonly createPainter: (options: PainterOptions) => Promise<LayerPainter & DisplayListPainter>;
+  readonly createPainter: (options: PainterOptions) => Promise<Painter>;
   readonly createSurface: (size: Size) => Surface;
   /** Skip the speaker over its own footage; only where the surface blends that exactly. */
   readonly skipSpeakerOverOwnFootage: boolean;
@@ -73,6 +82,8 @@ export interface RenderRequest {
   readonly canvas?: Canvas;
   /** analyze's face-track.json, for camera moves aimed at the face. */
   readonly faceTrackPath?: string;
+  /** Probed facts of the plan's B-roll files, by B-roll id (decision 0014). */
+  readonly broll?: BrollMediaMap;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -145,8 +156,12 @@ function cuePlace(files: FontFiles, scene: RenderScene): CuePlace {
   return { files, dest: scene.layout.designDest, shifts: scene.cueShifts, hook: scene.hookPlacer };
 }
 
-/** The passes' inputs that come straight from the scene: look, camera, visuals and splits. */
-function sceneInput(req: RenderRequest, scene: RenderScene) {
+/** The passes' inputs that come from the scene: look, camera, visuals, splits (and B-roll's). */
+function sceneInput(
+  req: RenderRequest,
+  scene: RenderScene,
+  brollSplits: readonly SplitCandidate[],
+) {
   const { width, height } = req.analysis.media;
   return {
     rate: req.source.frameRate,
@@ -154,8 +169,44 @@ function sceneInput(req: RenderRequest, scene: RenderScene) {
     camera: scene.camera,
     ...(scene.visuals === undefined ? {} : { visuals: scene.visuals }),
     // The split candidates and the source frame size the bands are cut from.
-    splits: { candidates: scene.splits, source: { width, height } },
+    splits: { candidates: [...scene.splits, ...brollSplits], source: { width, height } },
   };
+}
+
+interface Passes {
+  readonly surface: Surface;
+  readonly passes: FramePasses;
+  readonly issues: readonly PlanIssue[];
+}
+
+/** Captions laid out, B-roll placed clear of them and decoded, then the passes (0014). */
+async function framePasses(
+  deps: RenderDeps,
+  req: RenderRequest,
+  context: { prepared: Job; scene: RenderScene; painter: Painter; cues: readonly PassCue[] },
+): Promise<Result<Passes, EngineError>> {
+  const { prepared, scene, painter } = context;
+  const captions = layoutCaptions(painter, prepared, scene.look);
+  const captionBox = captionBoxFor(captions.layouts, scene.look);
+  const media = req.broll ?? {};
+  const broll = await prepareBrollPasses(
+    { decoder: deps.imageDecoder },
+    { scene, prepared, captionBox, media },
+  );
+  if (!broll.ok) return broll;
+  const { pass, splits } = broll.value;
+  const surface = deps.createSurface(scene.layout.size);
+  const passes = createPasses({
+    surface,
+    painter,
+    cues: context.cues,
+    captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
+    maskReady: prepared.maskReady,
+    skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
+    ...sceneInput(req, scene, splits),
+    ...(pass === undefined ? {} : { broll: pass }),
+  });
+  return ok({ surface, passes, issues: [...captions.issues, ...broll.value.issues] });
 }
 
 async function draw(
@@ -177,18 +228,10 @@ async function draw(
   try {
     const cues = loadCues(painter, prepared, cuePlace(files, scene));
     if (!cues.ok) return cues;
-    const captions = layoutCaptions(painter, prepared, scene.look);
-    const issues = [...cues.value.issues, ...captions.issues];
-    const surface = deps.createSurface(scene.layout.size);
-    const passes = createPasses({
-      surface,
-      painter,
-      cues: cues.value.cues,
-      captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
-      maskReady: prepared.maskReady,
-      skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
-      ...sceneInput(req, scene),
-    });
+    const made = await framePasses(deps, req, { ...context, painter, cues: cues.value.cues });
+    if (!made.ok) return made;
+    const { surface, passes } = made.value;
+    const issues = [...cues.value.issues, ...made.value.issues];
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
     const frames = await renderTimeline(run);
     return frames.ok ? ok({ frames: frames.value, passes, issues }) : frames;
@@ -197,37 +240,12 @@ async function draw(
   }
 }
 
-function warning(code: string, message: string): PlanIssue {
-  return { severity: 'warning', code, path: '', message };
-}
-
-function passIssues(passes: FramePasses): PlanIssue[] {
-  const issues: PlanIssue[] = [];
-  const misses = passes.maskMisses;
-  if (misses > 0) {
-    const message = `${String(misses)} frames had no person mask, so the cue covers the speaker there.`;
-    issues.push(warning('MASK_UNAVAILABLE', message));
-  }
-  if (passes.missingImages.length > 0) {
-    const message = `Visual images not found, so they were skipped: ${passes.missingImages.join(', ')}.`;
-    issues.push(warning('VISUAL_IMAGE_MISSING', message));
-  }
-  if (passes.emptySplitFrames > 0) {
-    const message = `${String(passes.emptySplitFrames)} split-screen frames had nothing to show in the top half, so it stayed black.`;
-    issues.push(warning('SPLIT_PANEL_EMPTY', message));
-  }
-  if (passes.visualsInFront.length > 0) {
-    const message = `No room behind the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker, clear of the face.`;
-    issues.push(warning('VISUAL_OVER_SPEAKER', message));
-  }
-  const fallback = fallbackIssue(passes.visualFallbacks);
-  return fallback === undefined ? issues : [...issues, fallback];
-}
-
 interface ReportContext {
   readonly prepared: PreparedRender;
   readonly scene: RenderScene;
   readonly drawn: Drawn;
+  /** validateBroll's warnings (empty without B-roll). */
+  readonly brollChecks: readonly PlanIssue[];
   readonly outputPath: string;
   readonly renderMs: number;
 }
@@ -235,7 +253,7 @@ interface ReportContext {
 function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
   const { prepared, drawn } = context;
   const rate = req.source.frameRate;
-  const cues = reportCues(prepared.cues, drawn.passes.splitRanges);
+  const cues = reportCues(prepared.cues, hiddenCueRanges(drawn.passes));
   return {
     version: 1,
     outputPath: context.outputPath,
@@ -252,6 +270,7 @@ function buildReport(req: RenderRequest, context: ReportContext): RenderReport {
     issues: [
       ...prepared.issues,
       ...context.scene.issues,
+      ...context.brollChecks,
       ...drawn.issues,
       ...passIssues(drawn.passes),
       ...cues.issues,
@@ -275,6 +294,8 @@ async function run(
   if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
+  const brollChecks = await checkBroll(deps, { ...req, media: req.broll ?? {} });
+  if (!brollChecks.ok) return brollChecks;
   const sceneDeps = { ...deps, captionDesign: prepared.value.captionDesign };
   const sceneReq = { ...req, canvas: canvas.value, ...(await framingOf(req.source)) };
   const scene = await setUpScene(sceneDeps, sceneReq, prepared.value);
@@ -284,7 +305,8 @@ async function run(
   const closed = await req.sink.close();
   if (!closed.ok) return closed;
   const context = { prepared: prepared.value, scene, drawn: drawn.value, renderMs };
-  return ok(buildReport(req, { ...context, outputPath: closed.value.outputPath }));
+  const checks = { brollChecks: brollChecks.value };
+  return ok(buildReport(req, { ...context, ...checks, outputPath: closed.value.outputPath }));
 }
 
 /**

@@ -22,6 +22,7 @@ import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import type { VisualFrameFn } from '../ports/visual-frames.port.js';
+import { setUpBrollScene, type BrollSceneSetup } from './broll-scene.js';
 import { setUpCamera, type CameraRig } from './camera-setup.js';
 import { anchorCues } from './cue-anchors.js';
 import { readFaceSamples } from './face-track.js';
@@ -54,6 +55,8 @@ export interface RenderScene {
   readonly captionHiddenRanges: CaptionHiddenRanges;
   /** Moves the hook card once its line count is known (hook-scene.ts); absent: no hook. */
   readonly hookPlacer?: HookPlacer | undefined;
+  /** The plan's B-roll on the output timeline (decision 0014); nothing scheduled without it. */
+  readonly broll: BrollSceneSetup;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -204,6 +207,22 @@ function hookScene(
   });
 }
 
+/** The plan's B-roll scheduled, with the speaker's place where a layout needs it (0014). */
+function brollScene(
+  deps: SceneDeps,
+  req: SceneRequest,
+  context: { prepared: PreparedRender; size: Size; toFrame: SourceToFrameAt },
+): Promise<BrollSceneSetup> {
+  return setUpBrollScene({
+    plan: req.plan,
+    prepared: context.prepared,
+    frame: context.size,
+    toFrame: context.toFrame,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -225,6 +244,7 @@ export async function setUpScene(
   const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
   const anchors = await placeCues(deps, req, { prepared, layout, look, toFrame });
   const hook = await hookScene(deps, req, { prepared, layout, look, toFrame });
+  const broll = await brollScene(deps, req, { prepared, size, toFrame });
   return {
     canvas: req.canvas,
     layout,
@@ -235,6 +255,7 @@ export async function setUpScene(
     cueShifts: anchors.shifts,
     captionHiddenRanges: hook.captionHiddenRanges,
     hookPlacer: hook.placer,
+    broll,
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues],
   };
 }

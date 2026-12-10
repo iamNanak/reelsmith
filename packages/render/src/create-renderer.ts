@@ -11,6 +11,7 @@ import { createNapiSurface } from './adapters/napi-surface.adapter.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
 import { createStyleCaptionBand, type StyleCaptionBand } from './application/style-caption-band.js';
 import { createStyleRegistry, type StyleSummary } from './application/style-registry.js';
+import { createValidateBroll, type ValidateBroll } from './application/validate-broll.js';
 import { createValidateStyleSlots } from './application/validate-style-slots.js';
 import { DEFAULT_CAPTION_DESIGN } from './domain/caption-paint.js';
 import type { ImageSource } from './ports/display-list-painter.port.js';
@@ -41,6 +42,8 @@ export interface Renderer {
    * keep visuals clear of them; undefined when the style cannot be read.
    */
   readonly captionBox: StyleCaptionBand;
+  /** B-roll checks that need the style or the probed files; plan_edit and render share them. */
+  readonly validateBroll: ValidateBroll;
 }
 
 /**
@@ -55,12 +58,14 @@ export function createRenderer(deps: RendererDeps): Renderer {
     validator: createAjvSlotValidator(),
     captionDesign: DEFAULT_CAPTION_DESIGN,
   });
+  const validateBroll = createValidateBroll({ styles });
   // Band compositing and the speaker skip only where this Skia build blends a frame over
   // itself exactly (arm64); elsewhere whole frames, as before the speed steps (0006 point 7).
   const compositing = napiCompositing();
   const render = createRenderJob({
     styles,
     validateStyleSlots,
+    validateBroll,
     fonts: createFsFontProvider(deps),
     createPainter: createCanvasKitPainter,
     createSurface: (size) => createNapiSurface(size, { bands: compositing.bands }),
@@ -73,5 +78,6 @@ export function createRenderer(deps: RendererDeps): Renderer {
     now: () => performance.now(),
   });
   const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });
-  return { render, listStyles: () => styles.catalog(), validateStyleSlots, captionBox };
+  const listStyles = () => styles.catalog();
+  return { render, listStyles, validateStyleSlots, captionBox, validateBroll };
 }

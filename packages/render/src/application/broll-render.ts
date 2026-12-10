@@ -1,0 +1,108 @@
+import {
+  engineError,
+  err,
+  hasErrors,
+  ok,
+  type Analysis,
+  type EditPlan,
+  type EngineError,
+  type PlanIssue,
+  type Result,
+  type TimeRange,
+} from '@reelsmith/schema';
+import type { BrollMediaMap } from '../domain/broll-media.js';
+import type { BrollFitLook } from '../domain/broll-style.js';
+import { scaled, type FrameLayout } from '../domain/frame-layout.js';
+import type { Rect } from '../domain/geometry.js';
+import type { ImageDecoder } from '../ports/image-decoder.port.js';
+import type { StyleSource } from '../ports/style-source.port.js';
+import { loadBrollArt, type WantedArt } from './broll-art.js';
+import { placeBroll, type PlacedBroll } from './broll-place.js';
+import type { FramePasses, PassInput } from './frame-passes.js';
+import { issuesToError, type PreparedRender } from './prepare-render.js';
+import type { RenderScene } from './render-scene.js';
+import type { SplitCandidate } from './split-setup.js';
+import { createValidateBroll, type ValidateBroll } from './validate-broll.js';
+
+/**
+ * The render job's B-roll steps (decision 0014): the style and file checks before anything is
+ * drawn, then, once the captions are laid out, the placement and the decoded pictures the passes
+ * draw. A plan without B-roll skips all of it: no style read, no decoder call, no pass.
+ */
+
+export interface BrollPassSetup {
+  /** Absent: no B-roll pass, every frame exactly as without B-roll. */
+  readonly pass: PassInput['broll'];
+  /** B-roll splits, merged with the split visuals' candidates. */
+  readonly splits: SplitCandidate[];
+  readonly issues: PlanIssue[];
+}
+
+const NONE: BrollPassSetup = { pass: undefined, splits: [], issues: [] };
+
+/**
+ * validateBroll's warnings for the render report; its errors (a video clip) stop the render
+ * before a pixel is drawn, as plan_edit would have.
+ */
+export async function checkBroll(
+  deps: { readonly styles: StyleSource; readonly validateBroll?: ValidateBroll },
+  req: { readonly plan: EditPlan; readonly analysis: Analysis; readonly media: BrollMediaMap },
+): Promise<Result<PlanIssue[], EngineError>> {
+  if ((req.plan.broll ?? []).length === 0) return ok([]);
+  const validate = deps.validateBroll ?? createValidateBroll({ styles: deps.styles });
+  const issues = await validate(req.plan, req.analysis, req.media);
+  if (!hasErrors(issues)) return ok(issues);
+  const errors = issues.filter((issue) => issue.severity === 'error');
+  return err(issuesToError(errors) ?? engineError('BROLL_UNSUPPORTED', 'B-roll check failed.'));
+}
+
+/** The picture size to decode for one placed B-roll, and the fit backdrop over the frame. */
+function wantedArt(placed: PlacedBroll, fit: BrollFitLook, layout: FrameLayout): WantedArt {
+  const box = { width: placed.box.width, height: placed.box.height };
+  const base = { id: placed.item.id, box, mode: placed.mode };
+  if (placed.backdrop !== 'blur') return base;
+  const blurPx = scaled(layout, fit.blurPx);
+  return { ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } };
+}
+
+function noDecoder(): EngineError {
+  return engineError(
+    'BROLL_UNSUPPORTED',
+    'This render engine has no picture decoder, so it cannot draw B-roll.',
+    'This is a wiring bug: give the render job an imageDecoder.',
+  );
+}
+
+/**
+ * Lays out the scheduled B-roll once the captions are known and decodes every picture before
+ * the first frame. ok(NONE) when nothing is scheduled (no B-roll, or all of it lost to the hook).
+ */
+export async function prepareBrollPasses(
+  deps: { readonly decoder: ImageDecoder | undefined },
+  req: {
+    readonly scene: RenderScene;
+    readonly prepared: PreparedRender;
+    readonly captionBox?: Rect | undefined;
+    readonly media: BrollMediaMap;
+  },
+): Promise<Result<BrollPassSetup, EngineError>> {
+  const { scene, prepared, captionBox } = req;
+  if (scene.broll.scheduled.length === 0) return ok(NONE);
+  if (deps.decoder === undefined) return err(noDecoder());
+  const style = prepared.brollStyle;
+  const where = { layout: scene.layout, canvas: scene.canvas, style, scene: scene.broll };
+  const laid = placeBroll(captionBox === undefined ? where : { ...where, captionBox });
+  const wanted = laid.placed.map((placed) => wantedArt(placed, style.fit, scene.layout));
+  const art = await loadBrollArt({ decoder: deps.decoder }, { wanted, media: req.media });
+  if (!art.ok) return art;
+  return ok({
+    pass: { placed: laid.placed, art: art.value },
+    splits: laid.splits,
+    issues: [...scene.broll.issues, ...laid.issues],
+  });
+}
+
+/** Where back cues are hidden in the report: split screens and covering B-roll. */
+export function hiddenCueRanges(passes: FramePasses): TimeRange[] {
+  return [...passes.splitRanges, ...passes.brollCoverRanges];
+}

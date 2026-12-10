@@ -8,12 +8,36 @@ export interface FakeImageDecoder extends ImageDecoder {
   readonly backdrops: { size: Size; blurPx: number; darken: number }[];
 }
 
-function solid(size: Size): RgbaImage {
-  return { ...size, data: new Uint8Array(size.width * size.height * 4).fill(255) };
+type Rgba = readonly [number, number, number, number];
+
+const WHITE: Rgba = [255, 255, 255, 255];
+
+function solid(size: Size, rgba: Rgba = WHITE): RgbaImage {
+  const data = new Uint8Array(size.width * size.height * 4);
+  for (let i = 0; i < data.length; i += 4) data.set(rgba, i);
+  return { ...size, data };
 }
 
-/** Records every call; a picture is `sizes[path]` (default 100×100) shrunk to fit maxSize. */
-export function createFakeImageDecoder(sizes: Record<string, Size> = {}): FakeImageDecoder {
+/** The backdrop of a solid picture: its first pixel darkened, opaque (a blur keeps a solid). */
+function darkened(image: RgbaImage, darken: number): Rgba {
+  const keep = (i: number) => Math.round((image.data[i] ?? 0) * (1 - darken));
+  return [keep(0), keep(1), keep(2), 255];
+}
+
+export interface FakeDecoderOptions {
+  /** Every picture is this solid colour (alpha under 255: hasAlpha); white by default. */
+  readonly colour?: Rgba;
+}
+
+/**
+ * Records every call; a picture is `sizes[path]` (default 100×100) shrunk to fit maxSize. With
+ * a colour, the backdrop is that colour darkened; without one it stays plain white.
+ */
+export function createFakeImageDecoder(
+  sizes: Record<string, Size> = {},
+  options: FakeDecoderOptions = {},
+): FakeImageDecoder {
+  const { colour } = options;
   const decodes: FakeImageDecoder['decodes'] = [];
   const backdrops: FakeImageDecoder['backdrops'] = [];
   return {
@@ -24,17 +48,21 @@ export function createFakeImageDecoder(sizes: Record<string, Size> = {}): FakeIm
       const own = sizes[path] ?? { width: 100, height: 100 };
       const scale = Math.min(1, maxSize.width / own.width, maxSize.height / own.height);
       const picture: DecodedPicture = {
-        image: solid({
-          width: Math.max(1, Math.round(own.width * scale)),
-          height: Math.max(1, Math.round(own.height * scale)),
-        }),
-        hasAlpha: false,
+        image: solid(
+          {
+            width: Math.max(1, Math.round(own.width * scale)),
+            height: Math.max(1, Math.round(own.height * scale)),
+          },
+          colour,
+        ),
+        hasAlpha: colour !== undefined && colour[3] < 255,
       };
       return Promise.resolve(ok(picture));
     },
-    blurredBackdrop: ({ size, blurPx, darken }) => {
+    blurredBackdrop: ({ image, size, blurPx, darken }) => {
       backdrops.push({ size, blurPx, darken });
-      return Promise.resolve(ok(solid(size)));
+      const fill = colour === undefined ? WHITE : darkened(image, darken);
+      return Promise.resolve(ok(solid(size, fill)));
     },
   };
 }
