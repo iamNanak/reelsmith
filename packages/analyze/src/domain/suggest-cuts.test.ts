@@ -8,7 +8,8 @@ import {
 } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { findDeadAir } from './gaps.js';
-import { suggestCuts } from './suggest-cuts.js';
+import { findBestTakes } from './best-takes.js';
+import { suggestCuts, tightTakeCuts } from './suggest-cuts.js';
 
 type Spec = [string, number, number, boolean?];
 
@@ -161,6 +162,27 @@ describe('suggestCuts', () => {
     ]);
     expect(cutsFor(takes, 3700)).toEqual([
       { id: 'cut-1', range: { startMs: 0, endMs: 1750 }, reason: 'retake' },
+    ]);
+  });
+
+  it('pads no cut onto a take whisper butts against the next word; the voice pass cuts it midway', () => {
+    const takes = words([
+      ['Three', 0, 300],
+      ['tricks', 350, 700],
+      ['for', 750, 900],
+      ['sleep.', 950, 1500],
+      ['Here', 1510, 1700],
+      ['we', 1750, 1900],
+      ['go.', 1950, 2200],
+      ['Three', 2500, 2800],
+      ['tricks', 2850, 3100],
+      ['for', 3150, 3300],
+      ['sleep,', 3350, 3700],
+      ['now.', 3750, 4000],
+    ]);
+    expect(cutsFor(takes, 4000)).toEqual([]);
+    expect(tightTakeCuts(takes, findBestTakes(takes))).toEqual([
+      { range: { startMs: 0, endMs: 1505 }, reason: 'retake' },
     ]);
   });
 

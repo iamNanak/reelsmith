@@ -9,7 +9,7 @@ import {
 import { findBestTakes, type TakeGroup } from '../domain/best-takes.js';
 import { cutNotes, type CutNotes } from '../domain/cut-notes.js';
 import type { Pcm } from '../domain/pcm.js';
-import { cutProposals, finishCuts, keptRanges } from '../domain/suggest-cuts.js';
+import { cutProposals, finishCuts, keptRanges, tightTakeCuts } from '../domain/suggest-cuts.js';
 import { snapCutEdges, tightenPauses } from '../domain/voice-edges.js';
 import { levelsDb, voiceThreshold, type VoiceLevels } from '../domain/voice-levels.js';
 import type { AnalyzeDeps, AnalyzeSettings } from './analyze-deps.js';
@@ -55,7 +55,8 @@ export async function cutStage(input: CutStageInput): Promise<Result<CutStageRes
     kept: keptRanges(finishCuts(base, input.durationMs), input.durationMs),
   });
   if (!restarts.ok) return restarts;
-  const merged = finishCuts([...base, ...restarts.value.proposals], input.durationMs);
+  const tight = tightTakeCuts(input.words, takes);
+  const merged = finishCuts([...base, ...tight, ...restarts.value.proposals], input.durationMs);
   return ok(finish({ input, voice, merged, takes, restarts: restarts.value }));
 }
 

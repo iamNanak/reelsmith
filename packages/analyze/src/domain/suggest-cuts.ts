@@ -1,5 +1,5 @@
 import type { Cut, TimeRange, TranscriptWord } from '@reelsmith/schema';
-import { findBestTakes } from './best-takes.js';
+import { findBestTakes, type TakeGroup } from './best-takes.js';
 import { findRetakes } from './retakes.js';
 
 /** Preferred room left between a cut edge and a kept word. */
@@ -129,6 +129,37 @@ function takeCut({ take, words, durationMs }: TakeCutInput): Proposal | undefine
   };
   const others = words.filter((word) => word.i < fromIndex || word.i > lastIndex);
   return paddedCut({ span, kept: others, durationMs, reason: 'retake' });
+}
+
+/**
+ * Dropped best takes too tight to pad: whisper butts them against the next word. Only for a
+ * caller that sets the edges from the voice afterwards; cut midway, never into a word.
+ */
+export function tightTakeCuts(
+  words: readonly TranscriptWord[],
+  groups: readonly TakeGroup[],
+): CutProposal[] {
+  return groups
+    .flatMap((group) => group.attempts.filter((_, k) => k !== group.keep))
+    .filter((take) => takeCut({ take, words, durationMs: Infinity }) === undefined)
+    .map((take) => {
+      const span = { startMs: take.range.startMs, endMs: take.range.endMs };
+      const others = words.filter((word) => word.i < take.fromIndex || word.i > take.toIndex);
+      return tightCut(span, others);
+    })
+    .filter((proposal): proposal is Proposal => proposal !== undefined);
+}
+
+function tightCut(span: TimeRange, kept: readonly TranscriptWord[]): Proposal | undefined {
+  if (overlapsKept(span, kept)) return undefined;
+  const before = kept.findLast((word) => word.range.endMs <= span.startMs);
+  const after = kept.find((word) => word.range.startMs >= span.endMs);
+  const startMs = before === undefined ? 0 : Math.round((before.range.endMs + span.startMs) / 2);
+  const endMs =
+    after === undefined ? span.endMs : Math.round((span.endMs + after.range.startMs) / 2);
+  return endMs - startMs >= MIN_CUT_MS
+    ? { range: { startMs, endMs }, reason: 'retake' }
+    : undefined;
 }
 
 export interface PaddedCutInput {
