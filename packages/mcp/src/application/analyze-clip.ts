@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from '@reelsmith/analyze';
 import {
   engineError,
   err,
@@ -38,7 +39,9 @@ export async function submitAnalyze(
   }
   const { realPath, sizeBytes, mtimeMs } = facts.value;
   const language = req.language ?? 'auto';
-  const key = `clip:${realPath}:${String(sizeBytes)}:${String(mtimeMs)}:${language}`;
+  // The pipeline version is in the key, so a new analyze pipeline re-runs each clip once.
+  const version = `v${String(DEFAULT_SETTINGS.pipelineVersion)}`;
+  const key = `clip:${version}:${realPath}:${String(sizeBytes)}:${String(mtimeMs)}:${language}`;
   const input = language === 'auto' ? { clipPath: realPath } : { clipPath: realPath, language };
   const existing = await deps.queue.findReusable(key);
   const stale = existing?.state === 'succeeded' && !(await analysisExists(deps.work, existing));

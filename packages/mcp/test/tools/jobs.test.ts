@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { DEFAULT_SETTINGS } from '@reelsmith/analyze';
 import { engineError } from '@reelsmith/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeReelRenderer } from '../../src/adapters/fakes/fake-reel-renderer.adapter.js';
@@ -176,5 +177,17 @@ describe('analyze past the wait budget', () => {
     const again = await h.call('analyze', { clipPath });
     expect(again.structured['analysisId']).toBe(done.structured['analysisId']);
     expect(again.text).toContain('0:Nobody');
+  });
+
+  it('keys the job by the analyze pipeline version, so a new pipeline analyses each clip again', async () => {
+    h = await startHarness();
+    const clipPath = await h.clip('versioned.mov');
+    await h.call('analyze', { clipPath });
+    const facts = await createNodeFileInspector().inspect(clipPath);
+    if (!facts.ok) throw new Error('no clip');
+    const { realPath, sizeBytes, mtimeMs } = facts.value;
+    const v = String(DEFAULT_SETTINGS.pipelineVersion);
+    const key = `clip:v${v}:${realPath}:${String(sizeBytes)}:${String(mtimeMs)}:auto`;
+    expect(await h.container.services.queue.findReusable(key)).toBeDefined();
   });
 });
