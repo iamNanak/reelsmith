@@ -1,13 +1,10 @@
 import { z } from 'zod';
 import { slotText } from '../../domain/slots.js';
 
-/** Picture files render can decode. */
-export const PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'] as const;
-
 const IMAGE_FILE = /\.(?:jpe?g|png|webp)$/iu;
 
 /** How the picture moves while it is on screen (a slow Ken Burns move). */
-export const PHOTO_MOVES = ['push-in', 'pull-out', 'pan-left', 'pan-right'] as const;
+const PHOTO_MOVES = ['push-in', 'pull-out', 'pan-left', 'pan-right'] as const;
 
 export const PhotoSlots = z.strictObject({
   /** Absolute path of a JPEG, PNG or WebP on this computer (find_broll gives it). */

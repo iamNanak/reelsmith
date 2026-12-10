@@ -21,7 +21,7 @@ export interface BrollDeps {
   readonly broll: BrollLibrary;
 }
 
-export interface BrollSearch {
+interface BrollSearch {
   readonly startWord: number;
   readonly endWord: number;
   readonly query: string;

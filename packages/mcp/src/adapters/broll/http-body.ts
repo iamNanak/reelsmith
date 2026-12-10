@@ -13,7 +13,7 @@ export function pictureType(bytes: Uint8Array): 'jpg' | 'png' | 'webp' | undefin
 }
 
 /** Reads a whole body, giving up past `maxBytes` (a server can lie about its length). */
-export function readCapped(body: Readable, maxBytes: number): Promise<Buffer | undefined> {
+function readCapped(body: Readable, maxBytes: number): Promise<Buffer | undefined> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;

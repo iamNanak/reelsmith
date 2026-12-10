@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { BrollCandidate } from '../../ports/broll-library.port.js';
 
 /** Openverse licence codes we accept, and how we name them. Everything else is refused. */
-export const FREE_LICENCES: Readonly<Record<string, string>> = {
+const FREE_LICENCES: Readonly<Record<string, string>> = {
   cc0: 'CC0 1.0',
   pdm: 'Public Domain Mark 1.0',
 };

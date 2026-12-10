@@ -16,7 +16,7 @@ export const OPENVERSE_API = 'https://api.openverse.org/v1/images/';
 const MAX_JSON_BYTES = 2_000_000;
 const MAX_THUMB_BYTES = 400_000;
 /** Each picture at most this big: B-roll never needs more. */
-export const MAX_PICTURE_BYTES = 15_000_000;
+const MAX_PICTURE_BYTES = 15_000_000;
 /** Anonymous Openverse allows 100 calls a minute; stay well under it. */
 const MIN_INTERVAL_MS = 700;
 const RETRY_AFTER_MS = 1_500;

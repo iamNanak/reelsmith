@@ -30,7 +30,7 @@ export interface BrollMomentOptions {
 }
 
 /** No picture covers the hook's first 2 s (plus the visual's 200 ms lead-in). */
-export const HOOK_CLEAR_MS = 2_200;
+const HOOK_CLEAR_MS = 2_200;
 /** Pictures at least this far apart, start to start, so the speaker stays the reel. */
 const MIN_GAP_MS = 4_000;
 const SHORTEST_MS = 1_500;

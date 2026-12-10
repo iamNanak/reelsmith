@@ -29,7 +29,7 @@ export interface BrollFile {
   readonly downloadedBytes: number;
 }
 
-export interface BrollSearchOptions {
+interface BrollSearchOptions {
   /** Candidates wanted, best first. */
   readonly limit: number;
   readonly signal?: AbortSignal | undefined;

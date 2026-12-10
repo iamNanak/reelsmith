@@ -7,7 +7,7 @@ function shape(c: BrollCandidate): string {
   return `, ${String(c.width)}x${String(c.height)} ${kind}`;
 }
 
-export function candidateLine(c: BrollCandidate, letter: string): string {
+function candidateLine(c: BrollCandidate, letter: string): string {
   const by = c.creator === undefined ? '' : ` by ${c.creator}`;
   const where = c.path ?? c.sourcePage;
   return `     ${letter}. ${c.id} "${c.title}"${by}, ${c.licence}${shape(c)}${where === undefined ? '' : `; ${where}`}`;
