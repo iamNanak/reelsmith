@@ -2,7 +2,7 @@ import { formatBytes } from '@reelsmith/platform';
 import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
 import { hookRenderLook } from '../../domain/hook-look.js';
-import type { JobKind, JobResult, ReelOutput } from '../../domain/job.js';
+import type { JobKind, JobResult, ProjectFilesResult, ReelOutput } from '../../domain/job.js';
 import { reviewRenderLook } from '../../domain/review-look.js';
 
 /**
@@ -54,6 +54,7 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
     const which = canvases > 1 ? ' (pass canvas to see the other shapes)' : '';
     return [
       'optional: for YouTube or LinkedIn subtitles, call export_subtitles with this jobId.',
+      'optional: to finish the edit in Final Cut Pro, DaVinci Resolve or Premiere Pro, call export_project with this jobId.',
       ...hookRenderLook(result.report),
       ...reviewRenderLook(result.report),
       `next: call look with this jobId to check the reel${which}.`,
@@ -72,7 +73,21 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
       'next: call clone_style again with the same files to read the profile (instant now).',
     ];
   }
+  if (result.project !== undefined) return projectLines(result.project);
   return result.installed === undefined ? [] : installedLines(result.installed, result);
+}
+
+/** export: every file written, then how to open them in each editor. */
+function projectLines(project: ProjectFilesResult): string[] {
+  return [
+    `fcpxml: ${project.fcpxmlPath} (Final Cut Pro 10.6+, DaVinci Resolve 18+)`,
+    `premiere xml: ${project.xmemlPath} (Premiere Pro; Resolve reads it too)`,
+    ...(project.overlayPath === undefined
+      ? []
+      : [`overlay: ${project.overlayPath} (ProRes 4444 with alpha, on track 2 of both timelines)`]),
+    ...(project.subtitlePath === undefined ? [] : [`subtitles: ${project.subtitlePath}`]),
+    'next: tell the user to keep these files beside the reel and the original clip, then: Final Cut Pro File → Import → XML; Resolve File → Import → Timeline; Premiere File → Import. The cut is on track 1 (re-cut freely), our captions and graphics are the overlay on track 2.',
+  ];
 }
 
 function installedLines(ids: readonly string[], result: JobResult): string[] {
@@ -101,6 +116,7 @@ export function resultFields(result: JobResult): Record<string, unknown> {
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),
     ...(result.profileId === undefined ? {} : { profileId: result.profileId }),
     ...(result.installed === undefined ? {} : { installed: result.installed }),
+    ...(result.project === undefined ? {} : { project: result.project }),
     ...(warnings.length === 0 ? {} : { warnings }),
   };
 }

@@ -4,6 +4,7 @@ import {
   planIdFromHash,
   reelFileName,
   sharePathFor,
+  projectPathsFor,
   subtitlePathFor,
   shouldSendProgress,
   takenReelNames,
@@ -113,5 +114,20 @@ describe('plainReelPath', () => {
 
   it('is undefined for a reel that has its plain name', () => {
     expect(plainReelPath('/r/take1.mp4', 'take1.mp4')).toBeUndefined();
+  });
+});
+
+describe('projectPathsFor', () => {
+  it('puts the project files beside the reel, after any copy number or canvas', () => {
+    expect(projectPathsFor('/r/take1 (2).mp4')).toEqual({
+      fcpxml: '/r/take1 (2).fcpxml',
+      xmeml: '/r/take1 (2) premiere.xml',
+      overlay: '/r/take1 (2) overlay.mov',
+    });
+  });
+
+  it('a project file takes its reel name, so a new reel never lands beside old ones', () => {
+    const taken = takenReelNames(['a.fcpxml', 'b 16x9 premiere.xml', 'c overlay.mov.part']);
+    for (const reel of ['a.mp4', 'b 16x9.mp4', 'c.mp4']) expect(taken.has(reel)).toBe(true);
   });
 });
