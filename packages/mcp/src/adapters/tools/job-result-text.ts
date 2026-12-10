@@ -17,13 +17,24 @@ export function resultLines(result: JobResult, kind?: JobKind): string[] {
   } else if (result.outputPath !== undefined) {
     lines.push(`output: ${result.outputPath}`);
   }
-  lines.push(...shareLines(outputs));
+  lines.push(...newFileLines(outputs), ...shareLines(outputs));
   const warnings = jobWarnings(result);
   if (warnings.length > 0) {
     lines.push(`warnings: ${formatIssues(warnings)}`);
   }
   lines.push(...nextLines(result, outputs.length, kind));
   return lines;
+}
+
+/** A re-render is a new numbered file; say so, so the agent does not check the stale one. */
+function newFileLines(outputs: readonly ReelOutput[]): string[] {
+  return outputs.flatMap((out) =>
+    out.previousPath === undefined
+      ? []
+      : [
+          `new file: ${out.outputPath} (the earlier render ${out.previousPath} still exists, unchanged; check and share the new file)`,
+        ],
+  );
 }
 
 /** Where the under-28 MB file of each canvas is: the reel itself or its share copy. */
@@ -82,6 +93,7 @@ export function resultFields(result: JobResult): Record<string, unknown> {
             canvas: out.canvas,
             outputPath: out.outputPath,
             ...(out.shareOutputPath === undefined ? {} : { shareOutputPath: out.shareOutputPath }),
+            ...(out.previousPath === undefined ? {} : { previousPath: out.previousPath }),
           })),
         }),
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),

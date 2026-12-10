@@ -52,6 +52,8 @@ export interface ReelOutput {
    * "… share.mp4" copy. Absent when no copy could be made (the report says why).
    */
   readonly shareOutputPath?: string;
+  /** The earlier render this one did not overwrite ("take1.mp4" beside "take1 (2).mp4"). */
+  readonly previousPath?: string;
 }
 
 export interface JobResult {

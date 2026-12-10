@@ -31,6 +31,15 @@ export function withCopyNumber(fileName: string, copy: number): string {
   return `${stem} (${String(copy)})${ext}`;
 }
 
+/**
+ * The plain name a re-render stepped past: ("/r/take1 (2).mp4", "take1.mp4") → "/r/take1.mp4";
+ * undefined when the reel already has its plain name.
+ */
+export function plainReelPath(reelPath: string, fileName: string): string | undefined {
+  const base = reelPath.split(/[\\/]/).at(-1) ?? '';
+  return base === fileName ? undefined : reelPath.slice(0, -base.length) + fileName;
+}
+
 const SHARE_SUFFIX = ' share.mp4';
 
 /** The share copy beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2) share.mp4". */

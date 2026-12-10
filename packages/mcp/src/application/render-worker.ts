@@ -9,7 +9,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { JobResult, ReelOutput } from '../domain/job.js';
-import { reelFileNames, sharePathFor } from '../domain/naming.js';
+import { plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { ShareCopier } from '../ports/share-copier.port.js';
@@ -80,16 +80,17 @@ interface CanvasRun {
 const RENDER_SHARE = 95;
 
 async function renderCanvases(
-  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier'>,
+  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier' | 'files'>,
   run: CanvasRun,
 ): Promise<Result<JobResult, EngineError>> {
   const outputs: ReelOutput[] = [];
+  const names = reelFileNames(run.plan.source.path, run.plan.canvases);
   for (const [index, canvas] of run.plan.canvases.entries()) {
     const output = await renderCanvas(deps, run, { index, canvas });
     if (!output.ok) {
       return output;
     }
-    outputs.push(output.value);
+    outputs.push(await withPreviousPath(deps.files, output.value, names[index]));
   }
   const [first] = outputs;
   if (first === undefined) {
@@ -98,6 +99,17 @@ async function renderCanvases(
   const share =
     first.shareOutputPath === undefined ? {} : { shareOutputPath: first.shareOutputPath };
   return ok({ outputPath: first.outputPath, report: first.report, outputs, ...share });
+}
+
+/** Names the earlier render a numbered file sits beside, when that file is still there. */
+async function withPreviousPath(
+  files: FileInspector,
+  output: ReelOutput,
+  fileName: string | undefined,
+): Promise<ReelOutput> {
+  const previous = fileName === undefined ? undefined : plainReelPath(output.outputPath, fileName);
+  if (previous === undefined || !(await files.inspect(previous)).ok) return output;
+  return { ...output, previousPath: previous };
 }
 
 /** One canvas: the reel, then (when a copier is wired) its share copy or a warning why not. */

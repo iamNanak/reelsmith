@@ -84,5 +84,26 @@ describe('analyze → plan_edit → render → job_status → look', () => {
     const b = await h.call('render', { planId: second.structured['planId'] });
     expect(a.structured['outputPath']).toBe(join(h.home, 'take1.mp4'));
     expect(b.structured['outputPath']).toBe(join(h.home, 'take1 (2).mp4'));
+    expect(a.text).not.toContain('new file:');
+    expect(b.text).toContain(
+      `new file: ${join(h.home, 'take1 (2).mp4')} (the earlier render ${join(h.home, 'take1.mp4')} still exists, unchanged; check and share the new file)`,
+    );
+    expect(b.structured['outputs']).toEqual([
+      expect.objectContaining({ previousPath: join(h.home, 'take1.mp4') }),
+    ]);
+  });
+
+  it('does not call a numbered name new when the earlier name is gone', async () => {
+    h = await startHarness();
+    const clipPath = await h.clip('take1.mov');
+    const analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
+    const first = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
+    const second = await h.call('plan_edit', {
+      plan: h.plan(clipPath, analysisId, { canvases: ['9:16', '16:9'] }),
+    });
+    await h.call('render', { planId: first.structured['planId'] });
+    const b = await h.call('render', { planId: second.structured['planId'] });
+    expect(b.text).toContain(`new file: ${join(h.home, 'take1 (2).mp4')}`);
+    expect(b.text).not.toContain(`new file: ${join(h.home, 'take1 16x9 (2).mp4')}`);
   });
 });

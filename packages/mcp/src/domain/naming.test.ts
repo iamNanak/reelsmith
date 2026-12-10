@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  plainReelPath,
   planIdFromHash,
   reelFileName,
   sharePathFor,
@@ -99,5 +100,18 @@ describe('takenReelNames with subtitle files', () => {
     const taken = takenReelNames(['notes.srt.txt', 'x.toolong.srt', 'y.mp4']);
     expect(taken.has('notes.mp4')).toBe(false);
     expect(taken.has('x.mp4')).toBe(false);
+  });
+});
+
+describe('plainReelPath', () => {
+  it('names the plain file a numbered reel sits beside', () => {
+    expect(plainReelPath('/r/take1 (2).mp4', 'take1.mp4')).toBe('/r/take1.mp4');
+    expect(plainReelPath('C:\\r\\take1 16x9 (3).mp4', 'take1 16x9.mp4')).toBe(
+      'C:\\r\\take1 16x9.mp4',
+    );
+  });
+
+  it('is undefined for a reel that has its plain name', () => {
+    expect(plainReelPath('/r/take1.mp4', 'take1.mp4')).toBeUndefined();
   });
 });

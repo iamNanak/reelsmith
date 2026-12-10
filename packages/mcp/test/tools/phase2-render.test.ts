@@ -75,8 +75,11 @@ describe('render with Phase 2 plan fields', () => {
         canvas: '16:9',
         outputPath: join(h.home, clipName(clipPath, ' 16x9 (2)')),
         shareOutputPath: join(h.home, clipName(clipPath, ' 16x9 (2)')),
+        previousPath: join(h.home, clipName(clipPath, ' 16x9')),
       },
     ]);
+    expect(done.text).toContain(`new file: ${join(h.home, clipName(clipPath, ' 16x9 (2)'))}`);
+    expect(done.text).not.toContain(`new file: ${join(h.home, clipName(clipPath, ' (2)'))}`);
   });
 
   it('keeps a 9:16-only plan to one file with the Phase 1 name', async () => {
