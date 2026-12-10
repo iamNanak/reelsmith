@@ -232,6 +232,14 @@ describe('brollContextAt', () => {
     expect(brollContextAt(back, 2100).coversFrame).toBe(true);
     expect(brollContextAt(back, 2200).coversFrame).toBe(false);
   });
+
+  it('a held full under an entering cutout does not cover the frame (the speaker keeps drawing)', () => {
+    const back = [
+      placed('full', { startMs: 1000, endMs: 2000, exitMs: 0 }),
+      placed('cutout', { startMs: 2000, endMs: 3000 }),
+    ];
+    expect(brollContextAt(back, 2100).coversFrame).toBe(false);
+  });
 });
 
 describe('BrollPass back to back', () => {

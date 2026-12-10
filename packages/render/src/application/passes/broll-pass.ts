@@ -115,7 +115,8 @@ export interface BrollFrameContext {
 export function brollContextFor(
   placed: readonly PlacedBroll[],
 ): (atMs: number) => BrollFrameContext {
-  const holds = brollHolds(placed).filter((h) => coversAtRest(h.placed));
+  // A hold under an entering cutout is drawn behind the speaker, who must keep drawing over it.
+  const holds = brollHolds(placed).filter((h) => coversAtRest(h.placed) && h.layer === 'front');
   return (atMs) => ({
     hidesBackCues: placed.some((p) => covering(p) && onAt(p, atMs)),
     coversFrame:
