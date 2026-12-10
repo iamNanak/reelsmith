@@ -50,7 +50,8 @@ export function motionAt(transition: BrollTransition, progress: number): BrollMo
   const p = cubicBezier(transition.easing, progress);
   const { from, to } = transition;
   return {
-    opacity: mix(from.opacity, to.opacity, p),
+    // An overshooting easing may push position and scale past the end, never opacity.
+    opacity: Math.min(1, Math.max(0, mix(from.opacity, to.opacity, p))),
     xPct: mix(from.xPct, to.xPct, p),
     yPct: mix(from.yPct, to.yPct, p),
     scale: mix(from.scale, to.scale, p),

@@ -28,6 +28,15 @@ describe('motionAt', () => {
     expect(motionAt(fade, 1).opacity).toBe(1);
     expect(motionAt(fade, 0.5).opacity).toBeCloseTo(0.775, 2);
   });
+
+  it('keeps opacity in 0..1 when the easing overshoots (scale may still overshoot)', () => {
+    const pop = { ...fade, easing: [0.3, 1.4, 0.6, 1] as const, to: { ...fade.to, scale: 1 } };
+    for (let i = 0; i <= 100; i += 1) {
+      const { opacity } = motionAt(pop, i / 100);
+      expect(opacity).toBeGreaterThanOrEqual(0);
+      expect(opacity).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 describe('brollMotionAt', () => {
