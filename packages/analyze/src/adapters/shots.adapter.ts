@@ -15,12 +15,12 @@ export function createFfmpegShotDetector(deps: {
 }): ShotDetector {
   const ffmpeg = deps.ffmpeg ?? 'ffmpeg';
   return {
-    async detect({ input, signal }) {
+    async detect({ input, range, signal }) {
       if (!(await isFile(input))) {
         return err(engineError('CLIP_NOT_FOUND', `No file at ${input}.`, 'Check the path.'));
       }
       const run = await deps.runner.run(
-        { file: ffmpeg, args: sceneDetectArgs(input) },
+        { file: ffmpeg, args: sceneDetectArgs(input, range === undefined ? {} : { range }) },
         signal ? { signal } : {},
       );
       if (!run.ok) {
@@ -33,7 +33,9 @@ export function createFfmpegShotDetector(deps: {
           }),
         );
       }
-      return ok(parseSceneChanges(new TextDecoder().decode(run.value.stdout)));
+      const offset = range?.startMs ?? 0;
+      const changes = parseSceneChanges(new TextDecoder().decode(run.value.stdout));
+      return ok(changes.map((at) => at + offset));
     },
   };
 }

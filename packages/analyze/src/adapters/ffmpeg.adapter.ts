@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { engineError, err, ok } from '@reelsmith/schema';
+import { engineError, err, ok, type TimeRange } from '@reelsmith/schema';
 import { parseProbe } from '../domain/probe.js';
 import { stillArgs } from '../domain/still-args.js';
 import type { AudioExtractor, MediaProbe, Still, StillExtractor } from '../ports/media.port.js';
@@ -54,13 +54,12 @@ export function createFfmpegAudioExtractor({
   ffmpeg = 'ffmpeg',
 }: FfmpegDeps): AudioExtractor {
   return {
-    async extract({ input, output, signal }) {
+    async extract({ input, output, range, signal }) {
       if (!(await isFile(input))) {
         return notFound(input);
       }
       await mkdir(dirname(output), { recursive: true });
-      const args = ['-nostdin', '-v', 'error', '-y', '-i', input, '-map', '0:a:0', '-vn'];
-      args.push('-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', output);
+      const args = audioArgs({ input, output, ...(range === undefined ? {} : { range }) });
       const run = await runner.run({ file: ffmpeg, args }, signal ? { signal } : {});
       return run.ok
         ? ok(undefined)
@@ -68,6 +67,20 @@ export function createFfmpegAudioExtractor({
     },
   };
 }
+
+/** 16 kHz mono s16 WAV; with a range, input seeking (sample-exact for audio) and a length. */
+export function audioArgs(req: { input: string; output: string; range?: TimeRange }): string[] {
+  const seek =
+    req.range === undefined
+      ? []
+      : ['-ss', secondsOf(req.range.startMs), '-t', secondsOf(req.range.endMs - req.range.startMs)];
+  return [
+    ...['-nostdin', '-v', 'error', '-y', ...seek, '-i', req.input, '-map', '0:a:0', '-vn'],
+    ...['-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', req.output],
+  ];
+}
+
+const secondsOf = (ms: number): string => (ms / 1000).toFixed(3);
 
 /**
  * One upright JPEG (ffmpeg autorotates) per time, at most 720 px wide. The clip is probed

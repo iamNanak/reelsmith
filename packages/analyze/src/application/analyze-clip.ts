@@ -7,9 +7,11 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { findDeadAir } from '../domain/gaps.js';
-import { analysisIdOf, buildMediaInfo } from '../domain/media-info.js';
+import { analysisIdOf, buildMediaInfo, isLongSource } from '../domain/media-info.js';
 import { suggestCuts } from '../domain/suggest-cuts.js';
+import type { PartStore } from '../ports/parts.port.js';
 import { DEFAULT_SETTINGS, type AnalyzeDeps, type AnalyzeSettings } from './analyze-deps.js';
+import { longSpeechStage } from './long-speech-stage.js';
 import { checkCachedMask } from './mask-stage.js';
 import {
   locateFirst,
@@ -18,7 +20,7 @@ import {
   type LocatedModel,
   type SpeechResult,
 } from './speech-stage.js';
-import { visualStage, type Visuals } from './visual-stage.js';
+import { longVisualStage, visualStage, type Visuals } from './visual-stage.js';
 
 export type ProgressFn = (p: { stage: string; percent: number; note?: string }) => void;
 
@@ -42,6 +44,13 @@ export interface Analyzer {
 const NO_SPEECH: SpeechResult = {
   transcript: { language: 'und', model: 'none', words: [] },
   speech: [],
+};
+
+/** Without a part store a long run keeps nothing between runs (tests, fake mode). */
+const NO_PARTS: PartStore = {
+  read: () => Promise.resolve(undefined),
+  write: () => Promise.resolve(),
+  remove: () => Promise.resolve(),
 };
 
 interface Models {
@@ -69,7 +78,8 @@ async function run(ctx: RunContext): Promise<Result<Analysis, EngineError>> {
   if (!media.ok) {
     return media;
   }
-  const models = media.value.hasAudio ? await modelStage(ctx) : ok(undefined);
+  const long = isLongSource(media.value.durationMs);
+  const models = media.value.hasAudio ? await modelStage(ctx, long) : ok(undefined);
   if (!models.ok) {
     return models;
   }
@@ -88,9 +98,14 @@ async function run(ctx: RunContext): Promise<Result<Analysis, EngineError>> {
   return analyseFresh({ ctx, media: media.value, models: models.value, id, dir });
 }
 
-/** A cached analysis is reused for the same path, unless it lacks a now-wired face track. */
+/**
+ * A cached analysis is reused for the same path, unless it lacks a now-wired face track. A long
+ * source never has one: its clips get theirs when they are cut out (clip_to_plan).
+ */
 function isReusable(cached: Analysis, { deps, req }: RunContext): boolean {
-  return cached.media.path === req.path && (deps.faces === undefined || cached.faces !== undefined);
+  const faced =
+    deps.faces === undefined || cached.faces !== undefined || isLongSource(cached.media.durationMs);
+  return cached.media.path === req.path && faced;
 }
 
 async function probeStage({
@@ -109,12 +124,12 @@ async function probeStage({
   return buildMediaInfo({ path: req.path, facts: facts.value, file: file.value });
 }
 
-async function modelStage({
-  deps,
-  settings,
-  req,
-}: RunContext): Promise<Result<Models, EngineError>> {
-  const whisper = await locateFirst(deps.models, settings.whisperModels(req.language ?? 'auto'));
+async function modelStage(
+  { deps, settings, req }: RunContext,
+  long: boolean,
+): Promise<Result<Models, EngineError>> {
+  const pick = long ? settings.longWhisperModels : settings.whisperModels;
+  const whisper = await locateFirst(deps.models, pick(req.language ?? 'auto'));
   if (!whisper.ok) {
     return whisper;
   }
@@ -137,7 +152,8 @@ async function analyseFresh(input: FreshInput): Promise<Result<Analysis, EngineE
     return speech;
   }
   const { req } = ctx;
-  const visuals = await visualStage({
+  const stage = isLongSource(input.media.durationMs) ? longVisualStage : visualStage;
+  const visuals = await stage({
     deps: ctx.deps,
     path: req.path,
     media: input.media,
@@ -165,6 +181,20 @@ async function runSpeech({
   if (models === undefined) {
     return ok(NO_SPEECH);
   }
+  const speechInput = {
+    deps,
+    settings: ctx.settings,
+    whisper: models.whisper,
+    vadModel: models.vad,
+    language: req.language ?? 'auto',
+    durationMs: media.durationMs,
+    ...withSignal(req.signal),
+  };
+  if (isLongSource(media.durationMs)) {
+    const parts = deps.parts ?? NO_PARTS;
+    const progress = req.onProgress ? { onProgress: req.onProgress } : {};
+    return longSpeechStage({ ...speechInput, source: req.path, dir, parts, ...progress });
+  }
   const wavPath = `${dir}/audio.wav`;
   req.onProgress?.({ stage: 'audio', percent: 10 });
   const audio = await deps.audio.extract({
@@ -176,16 +206,7 @@ async function runSpeech({
     return audio;
   }
   req.onProgress?.({ stage: 'transcribe', percent: 20 });
-  return speechStage({
-    deps,
-    settings: ctx.settings,
-    wavPath,
-    whisper: models.whisper,
-    vadModel: models.vad,
-    language: req.language ?? 'auto',
-    durationMs: media.durationMs,
-    ...withSignal(req.signal),
-  });
+  return speechStage({ ...speechInput, wavPath });
 }
 
 interface AssembleInput {

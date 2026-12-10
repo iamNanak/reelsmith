@@ -1,6 +1,14 @@
 import { MediaInfoSchema } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { analysisIdOf, buildMediaInfo, personMaskPath, pickStillTimes } from './media-info.js';
+import {
+  analysisIdOf,
+  buildMediaInfo,
+  isLongSource,
+  MAX_CLIP_MS,
+  MAX_SOURCE_MS,
+  personMaskPath,
+  pickStillTimes,
+} from './media-info.js';
 import type { ProbeFacts } from './probe.js';
 
 const facts: ProbeFacts = {
@@ -59,14 +67,23 @@ describe('buildMediaInfo', () => {
     expect(!result.ok && result.error.code).toBe('FRAME_RATE_UNKNOWN');
   });
 
-  it('rejects clips under 1 s and over 180 s', () => {
-    const short = buildMediaInfo({ path: '/c.mov', facts: { ...facts, durationMs: 999 }, file });
-    const long = buildMediaInfo({ path: '/c.mov', facts: { ...facts, durationMs: 180_001 }, file });
+  it('rejects clips under 1 s and sources over 3 hours', () => {
+    const at = (durationMs: number) =>
+      buildMediaInfo({ path: '/c.mov', facts: { ...facts, durationMs }, file });
+    const short = at(999);
     expect(!short.ok && short.error.code).toBe('CLIP_TOO_SHORT');
+    const long = at(MAX_SOURCE_MS + 1);
     expect(!long.ok && long.error.code).toBe('CLIP_TOO_LONG');
-    expect(
-      buildMediaInfo({ path: '/c.mov', facts: { ...facts, durationMs: 180_000 }, file }).ok,
-    ).toBe(true);
+    expect(!long.ok && long.error.message).toContain('3 h');
+    expect(at(MAX_SOURCE_MS).ok).toBe(true);
+    expect(at(2 * 3_600_000).ok).toBe(true);
+  });
+});
+
+describe('isLongSource', () => {
+  it('is true only past the 3-minute reel limit', () => {
+    expect(isLongSource(MAX_CLIP_MS)).toBe(false);
+    expect(isLongSource(MAX_CLIP_MS + 1)).toBe(true);
   });
 });
 
