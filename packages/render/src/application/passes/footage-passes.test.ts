@@ -75,12 +75,12 @@ describe('SpeakerPass', () => {
 
   it('clears instead of the footage, and skips the speaker, while a B-roll covers the frame', () => {
     const { surface, speaker } = setup(true, false);
-    const covered = ctx({ broll: { hidesBackCues: true, coversFrame: true } });
+    const covered = ctx({ broll: { hidesBackCues: true, coversFrame: true, split: false } });
     new FootagePass(surface).render(masked(), covered);
     speaker.render(opaque(), covered);
     expect(surface.calls).toEqual(['clear']);
     expect(speaker.maskMisses).toBe(0);
-    const showing = ctx({ broll: { hidesBackCues: true, coversFrame: false } });
+    const showing = ctx({ broll: { hidesBackCues: true, coversFrame: false, split: false } });
     new FootagePass(surface).render(masked(), showing);
     expect(surface.calls).toEqual(['clear', 'frame']);
   });

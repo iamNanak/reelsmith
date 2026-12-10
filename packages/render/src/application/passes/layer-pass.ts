@@ -27,9 +27,14 @@ export interface PassContext {
   /**
    * Set only when the render has B-roll (decision 0014). `hidesBackCues` while a covering layout
    * (full, fit, split, cutout) is on screen; `coversFrame` while an opaque full or fit picture
-   * is at rest over the whole frame, so the footage and the speaker are not drawn.
+   * is at rest over the whole frame (also held under the next one's entry), so the footage and
+   * the speaker are not drawn; `split` while a B-roll split is on screen.
    */
-  readonly broll?: { readonly hidesBackCues: boolean; readonly coversFrame: boolean };
+  readonly broll?: {
+    readonly hidesBackCues: boolean;
+    readonly coversFrame: boolean;
+    readonly split: boolean;
+  };
   /** Fresh for each frame. */
   readonly marks: FrameMarks;
 }

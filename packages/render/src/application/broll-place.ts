@@ -85,13 +85,15 @@ export function splitPlacement(
   return { box: picture, clip: picture, mode: 'cover', backdrop: 'none', speakerHalf };
 }
 
-/** Full, fit and cutout fill the frame. */
+/** Full, fit and cutout fill the frame; only full sits on black. */
 export function wholeFramePlacement(
   input: PlacementInput,
   layout: 'full' | 'fit' | 'cutout',
 ): BrollPlacement {
   const box = frameRect(input.layout);
   if (layout === 'fit') return { box, mode: 'contain', backdrop: 'blur' };
+  // A cutout keeps its alpha (0014): the footage shows through a see-through picture.
+  if (layout === 'cutout') return { box, mode: 'cover', backdrop: 'none' };
   return { box, mode: 'cover', backdrop: 'black' };
 }
 

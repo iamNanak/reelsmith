@@ -177,12 +177,36 @@ describe('brollContextAt', () => {
       placed('overlay', { startMs: 4000, endMs: 5000 }),
       placed('cutout', { startMs: 6000, endMs: 7000 }),
     ];
-    expect(brollContextAt(list, 500)).toEqual({ hidesBackCues: false, coversFrame: false });
-    expect(brollContextAt(list, 1100)).toEqual({ hidesBackCues: true, coversFrame: false });
-    expect(brollContextAt(list, 2000)).toEqual({ hidesBackCues: true, coversFrame: true });
-    expect(brollContextAt(list, 2900)).toEqual({ hidesBackCues: true, coversFrame: false });
-    expect(brollContextAt(list, 4500)).toEqual({ hidesBackCues: false, coversFrame: false });
-    expect(brollContextAt(list, 6500)).toEqual({ hidesBackCues: true, coversFrame: false });
+    expect(brollContextAt(list, 500)).toEqual({
+      hidesBackCues: false,
+      coversFrame: false,
+      split: false,
+    });
+    expect(brollContextAt(list, 1100)).toEqual({
+      hidesBackCues: true,
+      coversFrame: false,
+      split: false,
+    });
+    expect(brollContextAt(list, 2000)).toEqual({
+      hidesBackCues: true,
+      coversFrame: true,
+      split: false,
+    });
+    expect(brollContextAt(list, 2900)).toEqual({
+      hidesBackCues: true,
+      coversFrame: false,
+      split: false,
+    });
+    expect(brollContextAt(list, 4500)).toEqual({
+      hidesBackCues: false,
+      coversFrame: false,
+      split: false,
+    });
+    expect(brollContextAt(list, 6500)).toEqual({
+      hidesBackCues: true,
+      coversFrame: false,
+      split: false,
+    });
   });
 
   it('a transition that rests shrunk or see-through never covers the frame', () => {
@@ -191,5 +215,61 @@ describe('brollContextAt', () => {
     for (const entry of [shrunk, faint]) {
       expect(brollContextAt([placed('fit', { entry })], 2000).coversFrame).toBe(false);
     }
+  });
+
+  it('flags a B-roll split only while one is on screen', () => {
+    const split = [placed('split-top', { startMs: 1000, endMs: 2000 })];
+    expect(brollContextAt(split, 1500).split).toBe(true);
+    expect(brollContextAt(split, 2000).split).toBe(false);
+    expect(brollContextAt([placed('card')], 1500).split).toBe(false);
+  });
+
+  it('covers the frame while a held full predecessor sits under the next entry', () => {
+    const back = [
+      placed('full', { startMs: 1000, endMs: 2000, exitMs: 0 }),
+      placed('overlay', { startMs: 2000, endMs: 3000 }),
+    ];
+    expect(brollContextAt(back, 2100).coversFrame).toBe(true);
+    expect(brollContextAt(back, 2200).coversFrame).toBe(false);
+  });
+});
+
+describe('BrollPass back to back', () => {
+  const a = placed('full', { startMs: 1000, endMs: 2000, exitMs: 0 });
+  const b = { ...placed('full', { startMs: 2000, endMs: 3000 }), item: { ...a.item, id: 'b' } };
+  const arts = new Map([
+    ['full', art()],
+    ['b', art()],
+  ]);
+
+  it("keeps the first at rest under the second's entry, then stops", () => {
+    const { surface, draws } = recording();
+    const pass = new BrollPass({ surface, placed: [a, b], art: arts, layer: 'front' });
+    pass.render(FRAME, ctx(2100));
+    expect(draws.map((d) => d.opacity)).toEqual([1, expect.any(Number)]);
+    expect(draws[1]?.opacity).toBeLessThan(1);
+    expect(draws[0]?.image).toBe(arts.get('full')?.picture.image);
+    expect(draws[0]?.dest).toEqual(a.box);
+    draws.splice(0);
+    pass.render(FRAME, ctx(2200));
+    expect(draws.map((d) => d.image)).toEqual([arts.get('b')?.picture.image]);
+  });
+
+  it('holds nothing when the first has an exit or a gap is too long', () => {
+    const { surface, draws } = recording();
+    const exits = { ...a, exitMs: 200 };
+    const far = { ...b, startMs: 2400, endMs: 3400 };
+    new BrollPass({ surface, placed: [exits, b], art: arts, layer: 'front' }).render(
+      FRAME,
+      ctx(2100),
+    );
+    new BrollPass({ surface, placed: [a, far], art: arts, layer: 'front' }).render(
+      FRAME,
+      ctx(2450),
+    );
+    expect(draws.map((d) => d.image)).toEqual([
+      arts.get('b')?.picture.image,
+      arts.get('b')?.picture.image,
+    ]);
   });
 });

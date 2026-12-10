@@ -296,4 +296,15 @@ describe('createPasses with B-roll', () => {
     empty.draw.draw(await firstFrame(true), 15);
     expect(empty.surface.read()).toEqual(surface.read());
   });
+
+  it('back to back: during the second fade-in the first is drawn at rest under it, footage and speaker skipped', async () => {
+    const first = { ...brollAt('full', frameBox), exitMs: 0, endMs: 1000 };
+    const second = { ...brollAt('full', frameBox), item: { ...first.item, id: 'next' } };
+    const next = { ...second, startMs: 1000, endMs: 2000 };
+    const broll = { placed: [first, next], art: brollArt(['full', 'next']) };
+    const { surface, draw } = passes(true, { broll });
+    // 30 fps: frame 33 is 1100 ms, inside the second's 200 ms fade-in.
+    draw.draw(await firstFrame(true), 33);
+    expect(surface.calls).toEqual(['clear', 'image', 'image']);
+  });
 });

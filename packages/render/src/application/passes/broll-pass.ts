@@ -1,10 +1,12 @@
 import { BROLL_COVERING_LAYOUTS, type TimeRange } from '@reelsmith/schema';
 import { brollMotionAt, inHold } from '../../domain/broll-motion.js';
+import { BACK_TO_BACK_MS } from '../../domain/broll-schedule.js';
+import type { BrollMotionValues } from '../../domain/broll-style-types.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { Surface } from '../../ports/surface.port.js';
 import type { BrollArt } from '../broll-art.js';
 import type { PlacedBroll } from '../broll-place.js';
-import { brollDraws } from './broll-draws.js';
+import { brollDraws, createBrollFills, type BrollFills } from './broll-draws.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
 export interface BrollPassInput {
@@ -16,53 +18,116 @@ export interface BrollPassInput {
   readonly layer: 'behind' | 'front';
 }
 
+type Layer = BrollPassInput['layer'];
+
+/**
+ * A B-roll kept at rest after its window, under the next one's entry. The schedule ends a
+ * back-to-back B-roll where the next starts, with no exit; without the hold the footage would
+ * show through the next one's fade-in. Windows stay as scheduled (BROLL_OVERLAP and the cover
+ * ranges are unchanged); only the drawing reaches past the end.
+ */
+interface Held {
+  readonly placed: PlacedBroll;
+  readonly range: TimeRange;
+  /** The next one's layer, or behind when either is a cutout, so the hold is under it. */
+  readonly layer: Layer;
+}
+
+const layerOf = (p: PlacedBroll): Layer => (p.layout === 'cutout' ? 'behind' : 'front');
+
+/** Every hold: a B-roll with no exit whose successor starts within BACK_TO_BACK_MS. */
+export function brollHolds(placed: readonly PlacedBroll[]): Held[] {
+  return placed.flatMap((first) => {
+    if (first.exitMs !== 0) return [];
+    const next = placed.find((p) => {
+      const gap = p.startMs - first.endMs;
+      return p !== first && gap >= 0 && gap <= BACK_TO_BACK_MS;
+    });
+    if (next === undefined || next.entryMs <= 0) return [];
+    const behind = layerOf(first) === 'behind' || layerOf(next) === 'behind';
+    const range = { startMs: first.endMs, endMs: next.startMs + next.entryMs };
+    return [{ placed: first, range, layer: behind ? 'behind' : 'front' }];
+  });
+}
+
+const within = (range: TimeRange, atMs: number) => atMs >= range.startMs && atMs < range.endMs;
+
+/** The rest state of a transition: where the picture sits between entry and exit. */
+const atRest = (p: PlacedBroll): BrollMotionValues => p.entry.to;
+
 /**
  * The B-roll pictures of one layer (decision 0014), fixed on the canvas like the visuals. The
- * behind layer marks the frame so the speaker cut-out is drawn over the picture.
+ * behind layer marks the frame so the speaker cut-out is drawn over the picture. Held
+ * predecessors are drawn first, so they sit under the entry that replaces them.
  */
 export class BrollPass implements LayerPass {
   private readonly mine: readonly PlacedBroll[];
+  private readonly held: readonly Held[];
+  private readonly fills: BrollFills = createBrollFills();
 
   constructor(private readonly input: BrollPassInput) {
-    const behind = input.layer === 'behind';
-    this.mine = input.placed.filter((p) => (p.layout === 'cutout') === behind);
+    this.mine = input.placed.filter((p) => layerOf(p) === input.layer);
+    this.held = brollHolds(input.placed).filter((h) => h.layer === input.layer);
   }
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
-    const { surface } = this.input;
-    const frame = { width: surface.width, height: surface.height };
+    let drawn = false;
+    for (const hold of this.held) {
+      if (within(hold.range, ctx.atMs)) drawn = this.draw(hold.placed, atRest(hold.placed));
+    }
     for (const placed of this.mine) {
       const motion = brollMotionAt(placed, ctx.atMs);
-      if (motion === undefined) continue;
-      const art = this.input.art.get(placed.item.id);
-      // The art is loaded for every placed B-roll before the passes exist; a gap is a bug.
-      if (art === undefined) throw new Error(`no picture loaded for B-roll "${placed.item.id}"`);
-      for (const draw of brollDraws({ placed, art, motion, frame })) surface.drawImage(draw);
-      if (this.input.layer === 'behind') ctx.marks.drawnUnderSpeaker = true;
+      if (motion !== undefined) drawn = this.draw(placed, motion);
     }
+    if (drawn && this.input.layer === 'behind') ctx.marks.drawnUnderSpeaker = true;
+  }
+
+  private draw(placed: PlacedBroll, motion: BrollMotionValues): true {
+    const { surface } = this.input;
+    const art = this.input.art.get(placed.item.id);
+    // The art is loaded for every placed B-roll before the passes exist; a gap is a bug.
+    if (art === undefined) throw new Error(`no picture loaded for B-roll "${placed.item.id}"`);
+    const frame = { width: surface.width, height: surface.height };
+    const draws = brollDraws({ placed, art, motion, frame, fills: this.fills });
+    for (const draw of draws) surface.drawImage(draw);
+    return true;
   }
 }
 
 const covering = (p: PlacedBroll) => BROLL_COVERING_LAYOUTS.includes(p.layout);
 const onAt = (p: PlacedBroll, atMs: number) => atMs >= p.startMs && atMs < p.endMs;
+const isSplit = (p: PlacedBroll) => p.layout === 'split-top' || p.layout === 'split-bottom';
 
-/** An opaque full or fit picture at rest over the whole frame. */
-function coversFrameAt(p: PlacedBroll, atMs: number): boolean {
+/** An opaque full or fit picture at rest over the whole frame (its `to` state). */
+function coversAtRest(p: PlacedBroll): boolean {
   if (p.layout !== 'full' && p.layout !== 'fit') return false;
   const { to } = p.entry;
-  const still = to.opacity === 1 && to.xPct === 0 && to.yPct === 0 && to.scale >= 1;
-  return still && inHold(p, atMs);
+  return to.opacity === 1 && to.xPct === 0 && to.yPct === 0 && to.scale >= 1;
 }
 
-/** PassContext.broll for one frame: whether back cues hide and the footage is covered. */
-export function brollContextAt(
+export interface BrollFrameContext {
+  readonly hidesBackCues: boolean;
+  readonly coversFrame: boolean;
+  readonly split: boolean;
+}
+
+/** PassContext.broll for every frame of one render: holds are worked out once. */
+export function brollContextFor(
   placed: readonly PlacedBroll[],
-  atMs: number,
-): { hidesBackCues: boolean; coversFrame: boolean } {
-  return {
+): (atMs: number) => BrollFrameContext {
+  const holds = brollHolds(placed).filter((h) => coversAtRest(h.placed));
+  return (atMs) => ({
     hidesBackCues: placed.some((p) => covering(p) && onAt(p, atMs)),
-    coversFrame: placed.some((p) => coversFrameAt(p, atMs)),
-  };
+    coversFrame:
+      placed.some((p) => coversAtRest(p) && inHold(p, atMs)) ||
+      holds.some((h) => within(h.range, atMs)),
+    split: placed.some((p) => isSplit(p) && onAt(p, atMs)),
+  });
+}
+
+/** PassContext.broll for one frame. */
+export function brollContextAt(placed: readonly PlacedBroll[], atMs: number): BrollFrameContext {
+  return brollContextFor(placed)(atMs);
 }
 
 /** Output ms the covering layouts are on screen: back cues are hidden there. */

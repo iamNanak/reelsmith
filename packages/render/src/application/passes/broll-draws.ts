@@ -9,8 +9,7 @@ import type { PlacedBroll } from '../broll-place.js';
 /**
  * The compositor calls for one B-roll on one frame (decision 0014): the dim of the footage
  * (card), what fills the box under the picture, then the picture itself, moved by the
- * transition. Pure apart from the shared 1×1 fills, which are made once so the surface uploads
- * each of them once.
+ * transition. Pure: the 1×1 fills come from the caller (one set per pass).
  */
 
 /** One pixel of a colour, stretched over a rect: the dim and the solid fills. */
@@ -18,17 +17,27 @@ function pixel(rgba: readonly [number, number, number, number]): RgbaImage {
   return { width: 1, height: 1, data: Uint8Array.from(rgba) };
 }
 
-const BLACK = pixel([0, 0, 0, 255]);
-const fills = new Map<string, RgbaImage>([['#000000', BLACK]]);
+/** The 1×1 fills one pass draws, each made once so the surface uploads each once. */
+export interface BrollFills {
+  readonly black: RgbaImage;
+  /** A fill of `color` (`#rrggbb`); black for a colour it cannot read. */
+  of(color: string): RgbaImage;
+}
 
-/** A cached 1×1 fill of `color` (`#rrggbb`); black for a colour it cannot read. */
-function fillOf(color: string): RgbaImage {
-  const hit = fills.get(color);
-  if (hit !== undefined) return hit;
-  const rgba = parseHexColor(color);
-  const made = rgba === undefined ? BLACK : pixel(rgba);
-  fills.set(color, made);
-  return made;
+export function createBrollFills(): BrollFills {
+  const black = pixel([0, 0, 0, 255]);
+  const made = new Map<string, RgbaImage>();
+  return {
+    black,
+    of(color) {
+      const hit = made.get(color);
+      if (hit !== undefined) return hit;
+      const rgba = parseHexColor(color);
+      const fill = rgba === undefined ? black : pixel(rgba);
+      made.set(color, fill);
+      return fill;
+    },
+  };
 }
 
 export interface BrollDrawInput {
@@ -36,6 +45,7 @@ export interface BrollDrawInput {
   readonly art: BrollArt;
   readonly motion: BrollMotionValues;
   readonly frame: Size;
+  readonly fills: BrollFills;
 }
 
 function frameRect(frame: Size) {
@@ -62,7 +72,9 @@ function backdropDraw(input: BrollDrawInput): ImageDraw | undefined {
     return { image: art.backdrop, dest: frameRect(input.frame), opacity: motion.opacity };
   }
   if (placed.backdrop === 'none' || !art.picture.hasAlpha) return undefined;
-  const image = placed.backdrop === 'card' ? fillOf(placed.border?.color ?? '#000000') : BLACK;
+  const { fills } = input;
+  const image =
+    placed.backdrop === 'card' ? fills.of(placed.border?.color ?? '#000000') : fills.black;
   const dest = moved(placed.box, motion);
   return { image, dest, opacity: motion.opacity, ...shape(placed) };
 }
@@ -84,7 +96,7 @@ export function brollDraws(input: BrollDrawInput): ImageDraw[] {
   const draws: ImageDraw[] = [];
   if (placed.dimOpacity !== undefined && placed.dimOpacity > 0) {
     const opacity = placed.dimOpacity * motion.opacity;
-    draws.push({ image: BLACK, dest: frameRect(input.frame), opacity });
+    draws.push({ image: input.fills.black, dest: frameRect(input.frame), opacity });
   }
   const backdrop = backdropDraw(input);
   if (backdrop !== undefined) draws.push(backdrop);

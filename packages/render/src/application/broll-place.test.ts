@@ -117,7 +117,7 @@ describe('placeBroll', () => {
     expect(upper.placed[0]?.backdrop).toBe('none');
   });
 
-  it('full and cutout cover the frame on black; fit is contained over the blur', () => {
+  it('full covers the frame on black, cutout keeps its alpha; fit is contained over the blur', () => {
     const result = place({
       items: [
         scheduled('f'),
@@ -129,7 +129,7 @@ describe('placeBroll', () => {
     const frame = { x: 0, y: 0, width: 1080, height: 1920 };
     expect(result.placed.map((p) => [p.layout, p.mode, p.backdrop])).toEqual([
       ['full', 'cover', 'black'],
-      ['cutout', 'cover', 'black'],
+      ['cutout', 'cover', 'none'],
       ['fit', 'contain', 'blur'],
     ]);
     expect(result.placed.every((p) => JSON.stringify(p.box) === JSON.stringify(frame))).toBe(true);

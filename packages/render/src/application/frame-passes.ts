@@ -16,7 +16,7 @@ import type { BrollArt } from './broll-art.js';
 import type { PlacedBroll } from './broll-place.js';
 import type { CameraRig } from './camera-setup.js';
 import { splitWindows, type SplitCandidate } from './split-setup.js';
-import { BrollPass, brollContextAt, brollCoverRanges } from './passes/broll-pass.js';
+import { BrollPass, brollContextFor, brollCoverRanges } from './passes/broll-pass.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass, PassContext } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
@@ -131,9 +131,10 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
   };
   // Without B-roll the context is exactly as before (no `broll` key at all).
   if (broll === undefined) return base;
+  const brollAt = brollContextFor(broll.placed);
   return (frame: RgbaFrame, index: number): PassContext => {
     const ctx = base(frame, index);
-    return { ...ctx, broll: brollContextAt(broll.placed, ctx.atMs) };
+    return { ...ctx, broll: brollAt(ctx.atMs) };
   };
 }
 
