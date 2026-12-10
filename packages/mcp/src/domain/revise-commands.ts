@@ -1,6 +1,7 @@
 import * as edit from '@reelsmith/edit';
 import type { EditStep } from '@reelsmith/edit';
 import {
+  BrollItemSchema,
   CameraMoveSchema,
   CaptionTranslationSchema,
   CaptionTweaksSchema,
@@ -22,6 +23,12 @@ import {
 import { z } from 'zod';
 
 const id = z.object({ id: IdSchema });
+
+/** B-roll paths arrive as the user typed them (`~/…`, `file://…`); expandRevisionPaths fixes them. */
+const BrollInputSchema = BrollItemSchema.extend({ path: z.string().min(1) });
+const BrollChangesSchema = BrollItemSchema.omit({ id: true })
+  .extend({ path: z.string().min(1) })
+  .partial();
 const word = z.object({ word: WordIndexSchema });
 
 /**
@@ -66,6 +73,9 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_visual'), visual: VisualSchema }),
   id.extend({ op: z.literal('remove_visual') }),
   id.extend({ op: z.literal('update_visual'), changes: VisualSchema.omit({ id: true }).partial() }),
+  z.object({ op: z.literal('add_broll'), broll: BrollInputSchema }),
+  id.extend({ op: z.literal('remove_broll') }),
+  id.extend({ op: z.literal('update_broll'), changes: BrollChangesSchema }),
   z.object({ op: z.literal('add_camera_move'), move: CameraMoveSchema }),
   id.extend({ op: z.literal('remove_camera_move') }),
   z.object({ op: z.literal('set_music'), music: MusicSchema }),
@@ -144,6 +154,10 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
   remove_visual: (c) => (plan) => edit.removeVisual(plan, { id: c.id }),
   update_visual: (c) => (plan) =>
     edit.updateVisual(plan, { id: c.id, changes: definedOnly(c.changes) }),
+  add_broll: (c) => (plan) => edit.addBroll(plan, { broll: c.broll }),
+  remove_broll: (c) => (plan) => edit.removeBroll(plan, { id: c.id }),
+  update_broll: (c) => (plan) =>
+    edit.updateBroll(plan, { id: c.id, changes: definedOnly(c.changes) }),
   add_camera_move: (c) => (plan) => edit.addCameraMove(plan, { move: c.move }),
   remove_camera_move: (c) => (plan) => edit.removeCameraMove(plan, { id: c.id }),
   set_music: (c) => (plan) => edit.setMusic(plan, { music: c.music }),

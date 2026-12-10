@@ -26,6 +26,7 @@ export function planDiff(before: EditPlan, after: EditPlan): string[] {
 
 const LISTS: readonly [string, (plan: EditPlan) => readonly WithId[]][] = [
   ['visuals', (plan) => plan.visuals ?? []],
+  ['broll', (plan) => plan.broll ?? []],
   ['camera moves', (plan) => plan.camera?.moves ?? []],
   ['sound effects', (plan) => plan.audio.sfx ?? []],
 ];

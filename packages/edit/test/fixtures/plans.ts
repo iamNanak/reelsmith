@@ -61,6 +61,17 @@ export function richPlan(): EditPlan {
   return parsed(RICH_PLAN);
 }
 
+/** The rich plan plus two B-roll items (`pic-1` full, `pic-2` card). A fresh copy every call. */
+export function brollPlan(): EditPlan {
+  return parsed({
+    ...RICH_PLAN,
+    broll: [
+      { id: 'pic-1', path: '/pics/a.jpg', anchor: { startWord: 2, endWord: 4 }, layout: 'full' },
+      { id: 'pic-2', path: '/pics/b.jpg', anchor: { startWord: 14, endWord: 16 }, layout: 'card' },
+    ],
+  });
+}
+
 /** A plan with only the required fields: no visuals, camera, music, sfx or grade. */
 export function barePlan(): EditPlan {
   return parsed(BARE_PLAN);

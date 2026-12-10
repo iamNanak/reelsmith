@@ -18,6 +18,7 @@ function allIds(plan: EditPlan): string[] {
     ...(plan.audio.sfx ?? []).map((sfx) => sfx.id),
     ...(plan.visuals ?? []).map((visual) => visual.id),
     ...(plan.camera?.moves ?? []).map((move) => move.id),
+    ...(plan.broll ?? []).map((item) => item.id),
   ];
 }
 

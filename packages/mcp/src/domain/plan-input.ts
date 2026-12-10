@@ -78,7 +78,7 @@ export function expandBrollPaths(plan: unknown, homeDir: string): Result<unknown
 }
 
 /** A path that is not a string is left for the schema to report. */
-function expandPath(
+export function expandPath(
   raw: unknown,
   where: { homeDir: string; at: string },
 ): Result<unknown, PlanIssue> {

@@ -36,6 +36,12 @@ export {
   updateVisual,
   type VisualChanges,
 } from './domain/commands/visual.command.js';
+export {
+  addBroll,
+  removeBroll,
+  updateBroll,
+  type BrollChanges,
+} from './domain/commands/broll.command.js';
 export { addCameraMove, removeCameraMove } from './domain/commands/camera.command.js';
 export { addSfx, clearMusic, removeSfx, setMusic } from './domain/commands/audio.command.js';
 export { clearGrade, setCanvases, setGrade, setReframe } from './domain/commands/look.command.js';

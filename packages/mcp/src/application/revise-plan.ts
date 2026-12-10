@@ -10,6 +10,7 @@ import {
 } from '@reelsmith/schema';
 import { sortIssues } from '../domain/format-issues.js';
 import { swapStyleStep } from '../domain/hook-fallback.js';
+import { expandRevisionPaths } from '../domain/revise-paths.js';
 import { planDiff } from '../domain/plan-diff.js';
 import {
   parseRevisionCommands,
@@ -55,10 +56,12 @@ export interface ReviseRequest {
 export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promise<RevisionResult> {
   const commands = parseRevisionCommands(req.commands);
   if (!commands.ok) return commands;
+  const expanded = expandRevisionPaths(commands.value, deps.homeDir);
+  if (!expanded.ok) return expanded;
   const loaded = await loadWithAnalysis(deps, req.planId);
   if (!loaded.ok) return loaded;
   const { plan, analysis } = loaded.value;
-  const { steps, warnings } = await revisionSteps(deps, commands.value);
+  const { steps, warnings } = await revisionSteps(deps, expanded.value);
   const edit = req.description === undefined ? { steps } : { steps, description: req.description };
   const command = buildComposite(plan, edit);
   if (!command.ok) return command;

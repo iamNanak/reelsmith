@@ -19,6 +19,7 @@ const SLICE_PATHS: Readonly<Record<SliceKey, string>> = {
   canvases: 'canvases',
   visuals: 'visuals',
   camera: 'camera',
+  broll: 'broll',
   grade: 'grade',
   reframe: 'reframe',
   music: 'audio.music',

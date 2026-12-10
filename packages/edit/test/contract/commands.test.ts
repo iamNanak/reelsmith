@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as edit from '../../src/index.js';
-import { barePlan, richPlan } from '../fixtures/plans.js';
+import { barePlan, brollPlan, richPlan } from '../fixtures/plans.js';
 import { editCommandContract, type EditCommandSubject } from './edit-command.contract.js';
 
 const visual = {
@@ -9,6 +9,12 @@ const visual = {
   anchor: { startWord: 3, endWord: 4 },
   layout: 'full-screen' as const,
   data: { labels: ['a', 'b'], values: [1, 2] },
+};
+const broll = {
+  id: 'pic-new',
+  path: '/pics/new.png',
+  anchor: { startWord: 8, endWord: 9 },
+  layout: 'overlay' as const,
 };
 const move = { id: 'cam-new', range: { startMs: 4000, endMs: 4800 } };
 const sfx = { id: 'sfx-new', trackId: 'pop-01', atMs: 4200 };
@@ -110,6 +116,12 @@ const CASES: Record<string, EditCommandSubject> = {
   updateVisual: {
     plan: richPlan,
     step: (p) => edit.updateVisual(p, { id: 'viz-orders', changes: { data: { value: 250 } } }),
+  },
+  addBroll: { plan: barePlan, step: (p) => edit.addBroll(p, { broll }) },
+  removeBroll: { plan: brollPlan, step: (p) => edit.removeBroll(p, { id: 'pic-1' }) },
+  updateBroll: {
+    plan: brollPlan,
+    step: (p) => edit.updateBroll(p, { id: 'pic-1', changes: { layout: 'fit' } }),
   },
   addCameraMove: { plan: barePlan, step: (p) => edit.addCameraMove(p, { move }) },
   removeCameraMove: { plan: richPlan, step: (p) => edit.removeCameraMove(p, { id: 'cam-hook' }) },
