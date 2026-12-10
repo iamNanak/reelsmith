@@ -102,4 +102,12 @@ describe('short-list', () => {
     expect(at(3699)).toEqual(['Hook fast', 'Cut pauses']);
     expect(at(3800)).toEqual(['Hook fast', 'Cut pauses', 'Ask a question']);
   });
+
+  it('sets every item at one size on a cover, however long each is', () => {
+    const list = visualOf('short-list', {
+      items: ['continuity slip', 'light that shifts between', 'lens that changes character'],
+    });
+    const sizes = ofKind(frameAt(list, SETTLE_AT_MS), 'text').map((t) => t.font.sizePx);
+    expect(new Set(sizes).size).toBe(1);
+  });
 });

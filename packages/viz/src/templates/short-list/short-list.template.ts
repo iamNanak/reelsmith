@@ -56,9 +56,11 @@ function fittedBlocks(data: ShortListData, ctx: FrameContext): TextBlock[] {
   return largestFit({
     fromPx: startPx(ctx),
     minPx: ctx.minTextPx,
-    build: (px) => itemBlocks(data, ctx, px),
-    fits: (blocks) => stackHeight(blocks, itemGap(ctx, blocks)) <= room,
-  });
+    build: (px) => ({ px, blocks: itemBlocks(data, ctx, px) }),
+    // Every item at the one size: a list in mixed sizes reads as a mistake.
+    fits: ({ px, blocks }) =>
+      blocks.every((b) => b.sizePx >= px) && stackHeight(blocks, itemGap(ctx, blocks)) <= room,
+  }).blocks;
 }
 
 interface Row {
