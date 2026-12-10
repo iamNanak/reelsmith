@@ -1,6 +1,6 @@
 import type { FrameRate } from '@reelsmith/schema';
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
-import type { Highlight } from './caption-axes.js';
+import type { Highlight, PopCurve } from './caption-axes.js';
 import { shownAtMs } from './caption-frame.js';
 import { firstFrameAtOrAfter, frameStartMs } from './frame-clock.js';
 import type { CaptionUnit } from './caption-units.js';
@@ -35,6 +35,21 @@ export function popScaleAt(peak: number, elapsedMs: number, durationMs: number):
   return 1 + growth * (1 - easeInOutQuad((p - PEAK_AT) / (1 - PEAK_AT)));
 }
 
+/**
+ * The `slam` curve `elapsedMs` into a pop of `durationMs`: `peak` on the first frame, eased
+ * back to 1 by the end; 1 outside the pop.
+ */
+export function slamScaleAt(peak: number, elapsedMs: number, durationMs: number): number {
+  if (durationMs <= 0) return 1;
+  const p = elapsedMs / durationMs;
+  if (p < 0 || p >= 1) return 1;
+  return 1 + (peak - 1) * (1 - easeOutCubic(p));
+}
+
+function curveAt(curve: PopCurve | undefined) {
+  return curve === 'slam' ? slamScaleAt : popScaleAt;
+}
+
 export interface PopClock {
   readonly rate: FrameRate;
   readonly atMs: number;
@@ -62,7 +77,7 @@ export function popScaleFor(
   const first = shownAtMs(clock.rate, unit.startMs);
   const elapsed = Math.round(clock.atMs) - first;
   const duration = Math.min(highlight.ms, lastShownMs(clock.rate, unit) - first);
-  return popScaleAt(highlight.scale, elapsed, duration);
+  return curveAt(highlight.curve)(highlight.scale, elapsed, duration);
 }
 
 /** The share of a word gap a popped word always leaves clear of its neighbour's ink. */
@@ -157,23 +172,34 @@ export function runPop(
 }
 
 /**
- * How far in from each side of `width` a pop look lays its lines out, so a word at a line end
- * scaled to the preset's peak stays inside `width` (a word is never wider than its line).
- * One pixel more for the run's rounding. 0 for other highlights.
+ * The largest scale any word on a look reaches: a pop's peak, else the emphasis scale; 1 when
+ * no word grows. A preset never has both (parsing refuses it).
  */
-export function popMargin(highlight: Highlight, width: number): number {
-  if (highlight.kind !== 'pop') return 0;
-  return Math.ceil((width - width / highlight.scale) / 2) + 1;
+export function lookPeak(look: {
+  readonly highlight: Highlight;
+  readonly emphasisScale?: number;
+}): number {
+  if (look.highlight.kind === 'pop') return look.highlight.scale;
+  return look.emphasisScale ?? 1;
 }
 
 /**
- * The rows a page's popped glyphs can reach at the preset's peak, whatever word is lit: from
- * the first line's scaled ascent (accents and tall glyphs reach above the capitals) to the last
- * line's scaled descent. Undefined for other
- * highlights and for a page without lines.
+ * How far in from each side of `width` a look whose words grow to `peak` lays its lines out, so
+ * a word at a line end at that scale stays inside `width` (a word is never wider than its
+ * line). One pixel more for the run's rounding. 0 when no word grows.
+ */
+export function popMargin(peak: number, width: number): number {
+  if (peak <= 1) return 0;
+  return Math.ceil((width - width / peak) / 2) + 1;
+}
+
+/**
+ * The rows a page's grown glyphs can reach at `scale` (the look's peak), whatever word is lit:
+ * from the first line's scaled ascent (accents and tall glyphs reach above the capitals) to the
+ * last line's scaled descent. Undefined when no word grows and for a page without lines.
  */
 export function poppedRows(
-  highlight: Highlight,
+  scale: number,
   page: {
     readonly top: number;
     readonly count: number;
@@ -181,9 +207,8 @@ export function poppedRows(
     readonly metrics: CaptionFontMetrics;
   },
 ): { top: number; bottom: number } | undefined {
-  if (highlight.kind !== 'pop' || page.count === 0) return undefined;
+  if (scale <= 1 || page.count === 0) return undefined;
   const { metrics } = page;
-  const { scale } = highlight;
   const half = metrics.capHeight / 2;
   const first = page.top + metrics.ascent - half;
   const last = first + (page.count - 1) * page.lineHeightPx;

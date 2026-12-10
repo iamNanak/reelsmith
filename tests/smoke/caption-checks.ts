@@ -69,11 +69,13 @@ function platePairs(design: Design): Pair[] {
   );
 }
 
-/** The highlight colour on a box highlight's or keyword pill's pill. */
+/** The highlight colour on a box highlight's or keyword pill's pill, or on a marker's bar. */
 function pillPairs(design: Design): Pair[] {
   const { highlight } = design;
   const pill =
-    highlight.kind === 'box' || (highlight.kind === 'keyword' && highlight.style === 'pill')
+    highlight.kind === 'box' ||
+    highlight.kind === 'marker' ||
+    (highlight.kind === 'keyword' && highlight.style === 'pill')
       ? highlight.color
       : undefined;
   if (pill === undefined) return [];

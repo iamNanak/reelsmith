@@ -128,7 +128,7 @@ export function withTranslationPlates(
   const own = platesFor({ lines, metrics: layout.metrics, box });
   const [block] = main;
   const [around] = own;
-  if (box.shape === 'line' || block === undefined || around === undefined) {
+  if (box.shape !== 'block' || block === undefined || around === undefined) {
     return [...main, ...own];
   }
   return [{ ...block, rect: unionRect([block.rect, around.rect]) }];

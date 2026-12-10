@@ -8,9 +8,11 @@ export type LineRule =
 
 export type Treatment =
   | { readonly kind: 'none' | 'soft' | 'strong' | 'outline' }
+  | { readonly kind: 'glow'; readonly color: string; readonly blurPx: number }
   | {
       readonly kind: 'box';
-      readonly shape: 'line' | 'block';
+      /** `line`: one plate per line; `block`: one per page; `word`: one per word. */
+      readonly shape: 'line' | 'block' | 'word';
       readonly color: string;
       readonly radiusPx: number;
       readonly padX: number;
@@ -25,6 +27,11 @@ export type PopSpacing = 'keep' | 'full';
 
 export const POP_SPACINGS: readonly PopSpacing[] = ['keep', 'full'];
 
+/** A pop's shape: `bump` (absent) grows and settles back; `slam` starts at its peak and settles. */
+export type PopCurve = 'bump' | 'slam';
+
+export const POP_CURVES: readonly PopCurve[] = ['bump', 'slam'];
+
 export type Highlight =
   | { readonly kind: 'none' | 'colour' | 'reveal' }
   | { readonly kind: 'box'; readonly color: string }
@@ -34,7 +41,11 @@ export type Highlight =
       readonly scale: number;
       readonly ms: number;
       readonly spacing?: PopSpacing;
+      readonly curve?: PopCurve;
     }
+  | { readonly kind: 'fill' }
+  | { readonly kind: 'marker'; readonly color: string; readonly ms: number }
+  | { readonly kind: 'build'; readonly ms: number; readonly risePx: number }
   | { readonly kind: 'keyword'; readonly style: 'colour' }
   | { readonly kind: 'keyword'; readonly style: 'pill'; readonly color: string };
 
@@ -64,7 +75,31 @@ export const CAPTION_LIMITS = {
   translationMaxLines: [1, 3],
   translationLineHeight: [0.8, 2.5],
   translationGapPx: [0, 240],
+  glowBlurPx: [4, 40],
+  markerMs: [80, 400],
+  buildMs: [120, 600],
+  buildRisePx: [0, 40],
+  wobbleDeg: [0.5, 3],
+  wobblePx: [0, 8],
+  emphasisScale: [1.05, 1.3],
 } as const;
+
+/** A fixed tilt and vertical nudge per word (a hand-made look); the engine picks the pattern. */
+export interface Wobble {
+  readonly deg: number;
+  readonly px: number;
+}
+
+/** A left-to-right gradient fill for emphasis words. */
+export interface Gradient {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** Highlights that draw words only once they are said. */
+export function revealsWords(highlight: Highlight): boolean {
+  return highlight.kind === 'reveal' || highlight.kind === 'build';
+}
 
 /** Most lines a page may show; one word at a time is one line. */
 export function maxLinesOf(rule: LineRule): number {
