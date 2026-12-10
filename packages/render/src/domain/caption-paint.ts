@@ -1,3 +1,4 @@
+import { linePitchPx } from './caption-line-pitch.js';
 import type { FrameRate } from '@reelsmith/schema';
 import {
   DEFAULT_LINE_RULE,
@@ -301,7 +302,7 @@ export function captionPaintAt(
   look: CaptionLook,
   moment: CaptionMoment,
 ): CaptionPaint {
-  const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
+  const lineHeightPx = linePitchPx(layout, look.lineHeight);
   const belowPx = translationReservePx(look.translation, layout.translation);
   const top = look.bottomY - belowPx - layout.lines.length * lineHeightPx;
   const marks = pageMarks(layout, look, moment);

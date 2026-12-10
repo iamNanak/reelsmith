@@ -1,3 +1,4 @@
+import { linePitchPx } from './caption-line-pitch.js';
 import type { Backdrop } from './caption-backdrop.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { captionTextArea, type CaptionLook } from './caption-paint.js';
@@ -21,7 +22,7 @@ const SELF_HELP = 0.6;
 
 /** Where the page's text sits on the canvas: its widest line across, all its lines down. */
 export function scrimTextRect(layout: CaptionLayout, look: CaptionLook): Rect {
-  const rowPx = Math.round(layout.fontPx * look.lineHeight);
+  const rowPx = linePitchPx(layout, look.lineHeight);
   const belowPx = translationReservePx(look.translation, layout.translation);
   const top = look.bottomY - belowPx - layout.lines.length * rowPx;
   const pieces = layout.lines.flatMap((line) => line.pieces);
