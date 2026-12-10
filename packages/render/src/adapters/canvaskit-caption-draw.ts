@@ -66,7 +66,9 @@ export interface RunLayer {
 export function runLayers(paint: CaptionPaint): RunLayer[] {
   const { stroke } = paint;
   const layers = (runs: readonly TextRun[]): RunLayer[] => {
-    const outlines = stroke === undefined ? [] : runs.map((run) => ({ ...run, stroke }));
+    // Text on a pill has no outline: a dark stroke under dark text merges the letters.
+    const outlined = runs.filter((run) => run.onPill !== true);
+    const outlines = stroke === undefined ? [] : outlined.map((run) => ({ ...run, stroke }));
     const fills = runs.map((run) => ({ ...run, stroke: undefined }));
     return [...outlines, ...fills].map((run) => {
       const lowest = stroke === undefined || run.stroke !== undefined;

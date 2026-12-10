@@ -227,6 +227,10 @@ describe('caption highlights', () => {
       { rect: { x: 415, y: 1375, width: 274, height: 112 }, radiusPx: 20, color: '#1E90FF' },
     ]);
     expect(captionPaintFor(page, undefined, look).plates).toEqual(paint.plates);
+    // Only the pilled word drops the stroke; the rest keep their outline.
+    expect(paint.runs.filter((run) => run.onPill === true).map((run) => run.text)).toEqual([
+      'store',
+    ]);
   });
 
   it('keyword pill on a split word gives one pill per piece', () => {

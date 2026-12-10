@@ -112,6 +112,13 @@ function pilled(marks: PageMarks, highlight: Highlight) {
   return undefined;
 }
 
+/** A unit on a whole pill (keyword pill, box): its text sits on it without the look's stroke. */
+export function onFullPill(unit: CaptionUnit, marks: PageMarks, highlight: Highlight): boolean {
+  // A marker's bar grows under the word; its wipe's bare part drops the stroke instead.
+  if (highlight.kind === 'marker') return false;
+  return pilled(marks, highlight)?.units.includes(unit) ?? false;
+}
+
 /** A laid-out run (one piece of a unit) with the line it sits on. */
 interface PlacedRun {
   readonly unit: CaptionUnit;

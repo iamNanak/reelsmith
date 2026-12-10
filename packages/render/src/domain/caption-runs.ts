@@ -1,5 +1,11 @@
 import type { Gradient } from './caption-axes.js';
-import { isShown, unitColor, type HighlightLook, type PageMarks } from './caption-highlight.js';
+import {
+  isShown,
+  onFullPill,
+  unitColor,
+  type HighlightLook,
+  type PageMarks,
+} from './caption-highlight.js';
 import type { CaptionLayout } from './caption-layout.js';
 import type { LineBox } from './caption-plates.js';
 import type { Entrance } from './caption-motion.js';
@@ -37,6 +43,8 @@ export interface TextRun {
   readonly gradient?: Gradient & { readonly width: number };
   /** Only on a reveal look's units not yet said: laid out in place, but not drawn. */
   readonly hidden?: true;
+  /** On a whole pill (keyword pill, box): drawn without the look's stroke, like a plate. */
+  readonly onPill?: true;
   /**
    * Only on a translation (second line) run: drawn at this size, in the translation's font,
    * instead of the paint's `fontPx`.
@@ -108,7 +116,9 @@ export function placeRuns(layout: CaptionLayout, rows: PageRows, look: Highlight
         y: rows.top + index * rows.lineHeightPx,
         color: unitColor(piece.unit, marks, look),
       };
-      const run = isShown(piece.unit, marks) ? placed : { ...placed, hidden: true as const };
+      const shown = isShown(piece.unit, marks) ? placed : { ...placed, hidden: true as const };
+      const pill = onFullPill(piece.unit, marks, look.highlight);
+      const run = pill ? { ...shown, onPill: true as const } : shown;
       const growth = growthOf(piece, rows);
       if (growth === undefined) return run;
       const scale = pieceScale(line.pieces, at, growth);
