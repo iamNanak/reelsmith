@@ -111,8 +111,9 @@ Choices (leave them out for the defaults):
   `box` (one dark box behind the block, first line in an accent colour; news and bold claims).
   Both are engineering stand-ins until the designer's presets land; `list_assets` lists them.
 - `palette`: `pills`: `white` (default), `lime`, `ink`. `box`: `ink` (default), `paper`,
-  `night`. Use `"captions"` to match the caption highlight, but only with the `classic`,
-  `word-pop` or `reveal` caption presets: with `karaoke-box` or `keyword` it reads badly.
+  `night`. Use `"captions"` to match the caption highlight, but only with a caption preset whose
+  spoken word is a bright colour (`classic`, `word-pop`, `word-cut`, `reveal`, `handwritten`,
+  `bold-stack`, `gradient`, `karaoke-fill`, `neon`): with the others it reads badly.
 - `position`: `auto` (default: the first of `upper`, `middle`, `top` that is clear of the face),
   or one of those names.
 - `captions`: `hide` (default) hides the captions while the card shows; `show` keeps both.
@@ -144,29 +145,55 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Caption emphasis:** add the hook word, the numbers and the CTA keyword to
   `captions.emphasis`.
 - **Caption preset:** leave `captions.preset` out for the classic look (two lines, the spoken word
-  in yellow); it suits most reels. Pick another only when it fits the reel or the user asks:
-  - `karaoke-box`: one line on a yellow plate, the spoken word in red. Busy or bright
-    footage where white captions get lost, and fast, punchy talk.
-  - `word-pop`: one big word at a time that pops. Short, high-energy reels; not for tutorials
-    with tool names to read.
-  - `reveal`: outlined words that appear as they are said. Story-telling, suspense, slower talk.
-  - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill. Needs
-    `captions.emphasis` (the hook word, numbers, the CTA keyword), else `plan_edit` warns
-    `CAPTION_KEYWORD_NO_EMPHASIS` and nothing stands out.
+  in yellow); it suits most reels. Pick another only when it fits the reel or the user asks.
+  One preset per reel; `list_assets` lists them all.
+  - **Fast, punchy talk:**
+    - `word-pop`: one big word at a time that pops. Short, high-energy reels; not for tutorials
+      with tool names to read.
+    - `word-cut`: one big word at a time that lands big and settles, a hard cut between words.
+      Even punchier than `word-pop`; same limits.
+    - `bold-stack`: two huge stacked lines of a word or two each; emphasis words jump bigger.
+      Bold claims and hooks-all-the-way reels. Needs `captions.emphasis`.
+  - **Tutorials, lists and talk with things to read:**
+    - `marker-sweep`: a yellow highlighter bar sweeps behind each word as it is said, its text
+      turning dark. Steps, lists, "the three things…".
+    - `karaoke-box`: one line on a yellow plate, the spoken word in red. Busy or bright footage
+      where white captions get lost.
+    - `word-boxes`: every word on its own dark box, the spoken word's box yellow. Busy or bright
+      footage, and when white text alone does not read.
+  - **Story-telling and calm talk:**
+    - `reveal`: outlined words that appear as they are said. Suspense, slower talk.
+    - `soft-build`: sentence case; words fade and rise in as they are said. Calm explainers.
+    - `handwritten`: handwriting, each word at its own slight tilt. Personal stories, diaries,
+      "a note to my younger self". Not for numbers-heavy talk.
+    - `minimal`: small sentence case, no outline; the spoken word bright, the rest dimmed.
+      Interviews, podcasts, calm or premium footage.
+  - **Rhythm and mood:**
+    - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
+      energetic talk.
+    - `neon`: pink-glowing sentence case, the spoken word in cyan. Night, music and lifestyle on
+      dark footage; avoid on bright daylight footage, where the glow washes out.
+  - **Keywords only:**
+    - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill.
+    - `gradient`: the classic two lines with emphasis words filled pink to orange.
+
+  `keyword`, `gradient` and `bold-stack` need `captions.emphasis` (the hook word, numbers, the
+  CTA keyword), else `plan_edit` warns `CAPTION_KEYWORD_NO_EMPHASIS` and nothing stands out.
 
   Write `captions.tweaks` (`lines`, `sizePx`, `bottomY`, `uppercase`, `pop`) **only when the user
   asks** for a change such as "bigger captions" or "one line"; colours and fonts cannot be
-  tweaked. Pop presets also accept `pop: { spacing: "full" }` for a bigger pop on full lines
+  tweaked. Pop presets (`word-pop`, `word-cut`) also accept `pop: { spacing: "full" }` for a bigger pop on full lines
   (each word gets room for its full pop, so lines wrap sooner). Use `revise` with
   `set_caption_preset`, `set_caption_tweaks` or `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
   preset with `look`.
 
 - **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
-  the spoken words. It is static, mixed case (never upper-cased) and drawn in Anton, the caption
+  the spoken words. It is static, mixed case (never upper-cased) and drawn in the preset's caption
   font (Devanagari and emoji fall back to the bundled Noto fonts): 62 px, line height 1.2, 12 px
   under the main caption, up to 2 lines, white. It is an engineering stand-in until the motion
   designer's look replaces it. `karaoke-box` differs: its
-  second line is dark `#111111` (14 px gap) so it reads on the yellow plate. Keep each segment
+  second line is dark `#111111` (14 px gap) so it reads on the yellow plate; `word-boxes` puts it
+  on a dark plate 18 px under the word boxes. Keep each segment
   short (about one caption page, never over 120 characters). After rendering, `look` at one frame
   of a two-line translation and check that it does not crowd the main caption or the bottom
   safe zone. `show: false` still keeps the translation for a subtitle file without drawing it.
@@ -303,7 +330,7 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |
 | `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`            | Anchor the range to kept words; leave 1 s between ranges or join them                                       |
 | `CAPTION_KEYWORD_NO_EMPHASIS`                        | Add the key words to `captions.emphasis`, or use another caption preset                                     |
-| `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (`classic`, `karaoke-box`, `word-pop`, `reveal`, `keyword`)   |
+| `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (section 4 has all 15)                                        |
 | `CAPTION_TWEAK_INVALID`                              | Keep the tweak inside the range the message names, or drop it                                               |
 | `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`         | Shorten the hook text: 8 words or fewer, shorter words                                                      |
 | `HOOK_TEXT_UNSUPPORTED`                              | Remove the emoji or symbol from the hook text                                                               |
