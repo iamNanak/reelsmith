@@ -91,7 +91,7 @@ describe('plan_edit with broll', () => {
     expect(probed).toEqual([path]);
   });
 
-  it('video → BROLL_VIDEO_NOT_YET error; HEIC on linux → BROLL_HEIC_UNSUPPORTED', async () => {
+  it('plan_edit accepts a video b-roll; HEIC on linux → BROLL_HEIC_UNSUPPORTED', async () => {
     const s = await start({ brollProbe: createFakeBrollProbe({ os: 'linux' }) });
     const result = await s.harness.call('plan_edit', {
       plan: s.planWith([
@@ -100,10 +100,7 @@ describe('plan_edit with broll', () => {
       ]),
     });
     expect(result.isError).toBe(true);
-    expect(issues(result.structured)).toEqual([
-      ['BROLL_VIDEO_NOT_YET', 'broll[0].path'],
-      ['BROLL_HEIC_UNSUPPORTED', 'broll[1].path'],
-    ]);
+    expect(issues(result.structured)).toEqual([['BROLL_HEIC_UNSUPPORTED', 'broll[1].path']]);
   });
 
   it('unknown sound "wosh" → SFX_UNKNOWN warning, did you mean "whoosh"', async () => {

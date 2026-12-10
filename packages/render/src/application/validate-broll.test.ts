@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildTimeline,
   ok,
+  resolveAnchor,
   type BrollItem,
   type Canvas,
   type EditPlan,
@@ -10,7 +11,7 @@ import {
 } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { billboardExample } from '../../test/fixtures/billboard-example.js';
-import type { BrollMediaMap } from '../domain/broll-media.js';
+import type { BrollMedia, BrollMediaMap } from '../domain/broll-media.js';
 import { parseBrollStyle } from '../domain/broll-style.js';
 import type { StyleFiles, StyleSource } from '../ports/style-source.port.js';
 import { createValidateBroll } from './validate-broll.js';
@@ -123,20 +124,79 @@ describe('validateBroll', () => {
     expect(await validate(plan([item('a')]), fixtureAnalysis, picture('a'))).toEqual([]);
   });
 
-  it('BROLL_IGNORED_FIELD for trimStartMs on an image; BROLL_VIDEO_NOT_YET error for video media', async () => {
+  it('BROLL_IGNORED_FIELD for trimStartMs on an image', async () => {
     const trimmed = await validate(
       plan([item('a', { trimStartMs: 500 })]),
       fixtureAnalysis,
       picture('a'),
     );
     expect(codes(trimmed)).toEqual([['BROLL_IGNORED_FIELD', 'broll[0].trimStartMs']]);
-    const video: BrollMediaMap = {
-      a: { kind: 'video', path: '/pics/a.mov', width: 1920, height: 1080, durationMs: 4000 },
-    };
-    const issues = await validate(plan([item('a')]), fixtureAnalysis, video);
-    expect(codes(issues)).toEqual([['BROLL_VIDEO_NOT_YET', 'broll[0].path']]);
-    expect(issues[0]?.severity).toBe('error');
-    expect(issues[0]?.hint).toBe('Use a picture for now; video B-roll is coming.');
+    expect(trimmed[0]?.message).toContain('is a picture, so trimStartMs is ignored');
+  });
+
+  describe('video clips', () => {
+    const range = resolveAnchor(buildTimeline(plan([item('a')]), fixtureAnalysis), {
+      startWord: 2,
+      endWord: 4,
+    });
+    const windowMs = (range?.endMs ?? 0) - (range?.startMs ?? 0);
+    const seconds = (ms: number) => (ms / 1000).toFixed(1);
+    const clip = (extra: Partial<BrollMedia>): BrollMediaMap => ({
+      a: { kind: 'video', path: '/pics/a.mov', width: 1920, height: 1080, ...extra },
+    });
+    const run = (extra: Partial<BrollMedia>, item1: Partial<BrollItem> = {}) =>
+      validate(plan([item('a', item1)]), fixtureAnalysis, clip(extra));
+
+    it('a clip as long as the words raises nothing', async () => {
+      expect(await run({ durationMs: windowMs })).toEqual([]);
+    });
+
+    it('BROLL_TRIM_PAST_END error when the trim is at or past the end', async () => {
+      const issues = await run({ durationMs: 3000 }, { trimStartMs: 3000 });
+      expect(codes(issues)).toEqual([['BROLL_TRIM_PAST_END', 'broll[0].trimStartMs']]);
+      expect(issues[0]?.severity).toBe('error');
+      expect(issues[0]?.message).toContain('3.0 s');
+    });
+
+    it('BROLL_CLIP_SHORT warning when the clip is shorter than its words', async () => {
+      const short = Math.round(windowMs / 2);
+      const issues = await run({ durationMs: short });
+      expect(codes(issues)).toEqual([['BROLL_CLIP_SHORT', 'broll[0].path']]);
+      expect(issues[0]?.severity).toBe('warning');
+      expect(issues[0]?.message).toContain(
+        `is ${seconds(short)} s after the trim but its words last ${seconds(windowMs)} s; its last frame is held.`,
+      );
+    });
+
+    it('BROLL_CLIP_SHORT counts the trim off the clip length', async () => {
+      const issues = await run({ durationMs: windowMs + 1000 }, { trimStartMs: 1500 });
+      expect(codes(issues)).toEqual([['BROLL_CLIP_SHORT', 'broll[0].path']]);
+      expect(issues[0]?.message).toContain(`${seconds(windowMs - 500)} s after the trim`);
+    });
+
+    it('a short animated picture loops, so no BROLL_CLIP_SHORT', async () => {
+      expect(await run({ durationMs: 1000, animated: true })).toEqual([]);
+    });
+
+    it('BROLL_IGNORED_FIELD for trimStartMs on an animated picture', async () => {
+      const issues = await run({ durationMs: 1000, animated: true }, { trimStartMs: 200 });
+      expect(codes(issues)).toEqual([['BROLL_IGNORED_FIELD', 'broll[0].trimStartMs']]);
+      expect(issues[0]?.message).toContain(
+        'is an animated picture that loops, so trimStartMs is ignored.',
+      );
+    });
+
+    it('BROLL_HDR_APPROXIMATE warning for an HDR clip', async () => {
+      const issues = await run({ durationMs: windowMs, hdr: true });
+      expect(codes(issues)).toEqual([['BROLL_HDR_APPROXIMATE', 'broll[0].path']]);
+      expect(issues[0]?.severity).toBe('warning');
+      expect(issues[0]?.hint).toBe('Export the clip as SDR (H.264) for exact colours.');
+    });
+
+    it('BROLL_LOW_RES still fires for a small clip', async () => {
+      const issues = await run({ durationMs: windowMs, width: 400, height: 300 });
+      expect(codes(issues)).toEqual([['BROLL_LOW_RES', 'broll[0].path']]);
+    });
   });
 
   it('BROLL_SOUND_STACKED when a plan sfx is 250 ms from the whoosh; none at 400 ms', async () => {

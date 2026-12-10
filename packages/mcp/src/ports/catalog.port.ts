@@ -13,7 +13,7 @@ import type { BrollMediaMap } from './broll-probe.port.js';
 export interface SlotValidator {
   validate(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
   /**
-   * The B-roll checks that need the style or the probed files (BROLL_VIDEO_NOT_YET,
+   * The B-roll checks that need the style or the probed files (BROLL_CLIP_SHORT,
    * BROLL_LOW_RES, BROLL_TRANSITION_UNKNOWN, ...): the same ones render runs before drawing.
    * Items without an entry in `media` skip the file checks.
    */
