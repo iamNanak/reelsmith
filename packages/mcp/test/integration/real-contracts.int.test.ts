@@ -13,6 +13,7 @@ import type { EngineAdapters } from '../../src/container-real.js';
 import { clipAnalyzerContract } from '../contract/clip-analyzer.contract.js';
 import { frameGrabberContract } from '../contract/frame-grabber.contract.js';
 import { reelRendererContract } from '../contract/reel-renderer.contract.js';
+import { shotScannerContract } from '../contract/shot-scanner.contract.js';
 import { slotValidatorContract } from '../contract/slot-validator.contract.js';
 import { styleCatalogContract } from '../contract/style-catalog.contract.js';
 import { styleLearnerContract } from '../contract/phase2-ports.contract.js';
@@ -61,6 +62,13 @@ describe.skipIf(missing !== undefined)(`real engine contracts (${missing ?? 'rea
       const { dir } = await shared;
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  shotScannerContract('real (analyze scdet)', async () => {
+    const { engine, clipPath, analysis } = await setup();
+    const scanner = engine.shotScanner;
+    if (scanner === undefined) throw new Error('the real engine has no shot scanner');
+    return { scanner, clipPath, analysisId: analysis.id, durationMs: analysis.media.durationMs };
   });
 
   clipAnalyzerContract('real', async () => {

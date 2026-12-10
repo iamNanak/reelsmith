@@ -11,7 +11,7 @@ import {
 } from '@reelsmith/schema';
 import type { RenderOptions, VoiceSummary } from './render-options.js';
 
-export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export';
+export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export' | 'shots';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -32,6 +32,8 @@ export interface JobInput {
   readonly story?: StoryJobInput;
   /** install: the asset ids to download (only ones not installed when it was asked). */
   readonly assetIds?: readonly string[];
+  /** shots: the analysis whose clip (clipPath) is scanned for shots and keyframes. */
+  readonly analysisId?: string;
   /** export: the finished reel to build the editor project from. */
   readonly project?: ProjectJobInput;
 }
@@ -103,6 +105,10 @@ export interface JobResult {
   readonly downloadedBytes?: number;
   /** export: the editor project files. */
   readonly project?: ProjectFilesResult;
+  /** shots: how many shots the clip has. */
+  readonly shotCount?: number;
+  /** render of a clip plan: the cover image beside the reel. */
+  readonly coverPath?: string;
   /** Things that did not stop the job but the agent should hear about (missing models…). */
   readonly warnings?: readonly PlanIssue[];
 }
@@ -197,6 +203,7 @@ const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
   story: 'sj',
   install: 'ij',
   export: 'ej',
+  shots: 'hj',
 };
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */

@@ -12,6 +12,8 @@ import type { Logger } from '../ports/logger.port.js';
 import type { AssetInstaller } from '../ports/asset-installer.port.js';
 import type { ProjectExporter } from '../ports/project-exporter.port.js';
 import type { BrollLibrary } from '../ports/broll-library.port.js';
+import type { ClipStore } from '../ports/clip-store.port.js';
+import type { ShotScanner } from '../ports/shot-scanner.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
@@ -45,4 +47,7 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly subtitleMaker?: SubtitleMaker;
   /** Editor timelines and the graphics overlay; real mode provides it (export_project). */
   readonly projectExporter?: ProjectExporter;
+  readonly clips: ClipStore;
+  /** Shots and keyframes for find_clips; both real and fake mode provide it. */
+  readonly shotScanner?: ShotScanner;
 }

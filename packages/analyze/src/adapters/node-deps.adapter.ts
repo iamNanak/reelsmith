@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AnalyzeDeps, AnalyzeSettings } from '../application/analyze-deps.js';
+import { createShotScanner, type ShotScanner } from '../application/scan-shots.js';
+import { createFfmpegShotDetector, createFsShotStore } from './shots.adapter.js';
 import {
   createFfmpegAudioExtractor,
   createFfmpegStillExtractor,
@@ -72,4 +74,16 @@ export async function createNodeAnalyzeDeps(options: NodeDepsOptions = {}): Prom
     clock: createSystemClock(),
     ...(options.settings ? { settings: options.settings } : {}),
   };
+}
+
+/** The real shot scanner: ffmpeg scdet, ffmpeg stills, shots.json on disk. */
+export async function createNodeShotScanner(): Promise<ShotScanner> {
+  const runner = createNodeProcessRunner();
+  const ffmpeg = (await findBinary('ffmpeg')) ?? 'ffmpeg';
+  const ffprobe = (await findBinary('ffprobe')) ?? 'ffprobe';
+  return createShotScanner({
+    detector: createFfmpegShotDetector({ runner, ffmpeg }),
+    stills: createFfmpegStillExtractor({ runner, ffmpeg, ffprobe }),
+    store: createFsShotStore(),
+  });
 }

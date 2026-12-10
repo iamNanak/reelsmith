@@ -39,7 +39,14 @@ async function exportCaller(harness: Harness) {
   const pick = { clock: s.clock, logger: s.logger, processInfo: s.processInfo };
   const book = new JobBook({ store: s.jobStore, ...pick, pollMs: 10 });
   const worker = createExportProjectWorker(s);
-  const workers = { analyze: idle, render: idle, clone: idle, story: idle, install: idle };
+  const workers = {
+    analyze: idle,
+    render: idle,
+    clone: idle,
+    story: idle,
+    install: idle,
+    shots: idle,
+  };
   const queue = new JobQueue({
     ...{ book, lock: s.lock, hasher: s.hasher, lockRetryMs: 10, ...pick },
     workers: { ...workers, export: worker },
