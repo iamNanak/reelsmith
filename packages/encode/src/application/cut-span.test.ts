@@ -9,7 +9,11 @@ import type { EncoderDeps } from './output-checks.js';
 const SOURCE = '/v/podcast.mp4';
 const OUT = '/w/cuts/c10-90.mp4';
 
-const video = (durationMs: number): ProbeFacts => ({
+const EVEN = { avgFrameRate: { num: 30, den: 1 }, rFrameRate: { num: 30, den: 1 } };
+/** A copy over a joined or frame-dropping stretch: frame times are not even any more. */
+const UNEVEN = { avgFrameRate: { num: 7741440, den: 258403 }, rFrameRate: { num: 30, den: 1 } };
+
+const video = (durationMs: number, rates = EVEN): ProbeFacts => ({
   formatName: 'mov,mp4',
   durationMs,
   video: {
@@ -21,12 +25,12 @@ const video = (durationMs: number): ProbeFacts => ({
     rotation: 0,
     pixFmt: 'yuv420p',
     bitDepth: 8,
-    avgFrameRate: { num: 30, den: 1 },
+    ...rates,
     durationMs,
   },
 });
 
-function fake(packets: string, ffmpegFails = false) {
+function fake(packets: string, ffmpegFails = false, partRates = [EVEN]) {
   const commands: Command[] = [];
   const fsCalls: string[] = [];
   const runner: ProcessRunner = {
@@ -48,10 +52,12 @@ function fake(packets: string, ffmpegFails = false) {
     },
   };
   const sizes: Record<string, number> = { [SOURCE]: 7_200_000, [`${OUT}.part`]: 62_000 };
+  let partProbes = 0;
   const probe = (path: string): Promise<Result<ProbeFacts, EngineError>> => {
     const ms = sizes[path];
+    const rates = path === SOURCE ? EVEN : (partRates[partProbes++] ?? EVEN);
     return Promise.resolve(
-      ms === undefined ? err(engineError('CLIP_NOT_FOUND', path)) : ok(video(ms)),
+      ms === undefined ? err(engineError('CLIP_NOT_FOUND', path)) : ok(video(ms, rates)),
     );
   };
   const deps: EncoderDeps = {
@@ -82,6 +88,16 @@ describe('cutSpan', () => {
     const ffmpeg = f.commands.find((c) => c.file === '/bin/ffmpeg');
     expect(ffmpeg?.args).toContain('copy');
     expect(f.fsCalls).toEqual([`rename ${OUT}.part → ${OUT}`]);
+  });
+
+  it('re-encodes when the copied frames are uneven, so render sees a steady frame grid', async () => {
+    const f = fake('3600.000000,K__\n', false, [UNEVEN, EVEN]);
+    const result = await cutSpan(f.deps, req);
+    expect(result.ok && result.value).toMatchObject({ offsetMs: 3_600_400, mode: 'encode' });
+    const runs = f.commands.filter((c) => c.file === '/bin/ffmpeg').map((c) => c.args);
+    expect(runs.map((a) => a.includes('copy'))).toEqual([true, false]);
+    expect(runs[1]).toContain('cfr');
+    expect(f.fsCalls).toEqual([`remove ${OUT}.part`, `rename ${OUT}.part → ${OUT}`]);
   });
 
   it('re-encodes frame-exact when the last keyframe is too far back', async () => {

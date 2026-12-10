@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCut, cutSpanArgs, keyframeProbeArgs, parseKeyframes } from './cut-span.js';
+import {
+  chooseCut,
+  cutSpanArgs,
+  keptEvenFrames,
+  keyframeProbeArgs,
+  parseKeyframes,
+} from './cut-span.js';
 
 const encoders = { video: 'h264_videotoolbox', audio: 'aac_at' } as const;
 const rate = { num: 30, den: 1 };
@@ -56,5 +62,24 @@ describe('cutSpanArgs', () => {
     expect(args).toContain('aac_at');
     expect(args.join(' ')).not.toMatch(/x264|-c copy/u);
     expect(args.slice(args.indexOf('-ss'), args.indexOf('-ss') + 2)).toEqual(['-ss', '599.2000']);
+  });
+});
+
+describe('keptEvenFrames', () => {
+  const base = { num: 30, den: 1 };
+
+  it('accepts standard rates that agree', () => {
+    expect(keptEvenFrames({ avgFrameRate: base, rFrameRate: base })).toBe(true);
+    const ntsc = { num: 30000, den: 1001 };
+    expect(keptEvenFrames({ avgFrameRate: ntsc, rFrameRate: ntsc })).toBe(true);
+  });
+
+  it('refuses an odd average from a copy over a gap', () => {
+    const odd = { num: 7741440, den: 258403 };
+    expect(keptEvenFrames({ avgFrameRate: odd, rFrameRate: base })).toBe(false);
+  });
+
+  it('refuses rates that disagree', () => {
+    expect(keptEvenFrames({ avgFrameRate: { num: 25, den: 1 }, rFrameRate: base })).toBe(false);
   });
 });

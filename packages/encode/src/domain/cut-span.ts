@@ -22,6 +22,32 @@ export function chooseCut(keyframesMs: readonly number[], startMs: number): CutC
     : { mode: 'encode', fromMs: startMs };
 }
 
+/** Two rates closer than this share are the same rate. */
+const SAME_RATE_SHARE = 0.005;
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** n/1 or n/1001 once reduced: any other average comes from uneven frame times. */
+function isStandardRate(rate: FrameRate): boolean {
+  const den = rate.den / gcd(rate.num, rate.den);
+  return den === 1 || den === 1001;
+}
+
+/**
+ * Whether a copied cut kept an even frame grid: its average rate is a standard one and agrees
+ * with the base rate. A copy over a joined or frame-dropping stretch does not (measured:
+ * 7741440/258403 against 30/1 across an 80 ms gap), and render then runs out of frames.
+ */
+export function keptEvenFrames(video: {
+  avgFrameRate?: FrameRate;
+  rFrameRate?: FrameRate;
+}): boolean {
+  const { avgFrameRate: avg, rFrameRate: base } = video;
+  if (avg === undefined || base === undefined) return true;
+  const fps = (r: FrameRate): number => r.num / r.den;
+  return isStandardRate(avg) && Math.abs(fps(avg) - fps(base)) / fps(base) <= SAME_RATE_SHARE;
+}
+
 const seconds = (ms: number): string => (ms / 1000).toFixed(4);
 
 /** Video packets (no decoding) from a little before the copy lead up to the span start. */

@@ -9,6 +9,7 @@ import {
 import {
   chooseCut,
   cutSpanArgs,
+  keptEvenFrames,
   keyframeProbeArgs,
   parseKeyframes,
   type CutMode,
@@ -38,7 +39,8 @@ const withSignal = (signal: AbortSignal | undefined) => (signal === undefined ? 
 
 /**
  * One span of a long source as its own MP4 (LGPL FFmpeg only): a stream copy from the keyframe
- * at or just before the span when there is one within 3 s, else a frame-exact re-encode.
+ * at or just before the span when there is one within 3 s and the copy keeps an even frame grid,
+ * else a frame-exact re-encode on a constant grid.
  */
 export async function cutSpan(
   deps: EncoderDeps,
@@ -57,7 +59,21 @@ export async function cutSpan(
   });
   if (!listed.ok) return listed;
   const choice = chooseCut(parseKeyframes(stdoutText(listed.value)), req.startMs);
-  return writeCut(deps, { req, choice, rate });
+  return cutEvenly(deps, { req, choice, rate });
+}
+
+/** The chosen cut; an uneven copy is redone as a frame-exact re-encode. */
+async function cutEvenly(
+  deps: EncoderDeps,
+  run: CutRun,
+): Promise<Result<CutSpanResult, EngineError>> {
+  const made = await writeCut(deps, run);
+  if (!made.ok) return made;
+  if (made.value.even) return ok(made.value.result);
+  await deps.fs.remove(`${run.req.outPath}.part`);
+  const encode = { mode: 'encode' as const, fromMs: run.req.startMs };
+  const encoded = await writeCut(deps, { ...run, choice: encode });
+  return encoded.ok ? ok(encoded.value.result) : encoded;
 }
 
 interface CutRun {
@@ -66,11 +82,14 @@ interface CutRun {
   readonly rate: FrameRate;
 }
 
-/** ffmpeg into `.part`, probed, then renamed; the part is removed on any failure. */
+/**
+ * ffmpeg into `.part`, probed, then renamed; the part is removed on any failure. An uneven
+ * copy is left as `.part` (even: false) for the caller to redo as a re-encode.
+ */
 async function writeCut(
   deps: EncoderDeps,
   { req, choice, rate }: CutRun,
-): Promise<Result<CutSpanResult, EngineError>> {
+): Promise<Result<{ result: CutSpanResult; even: boolean }, EngineError>> {
   const partPath = `${req.outPath}.part`;
   const args = cutSpanArgs({
     inPath: req.input,
@@ -86,7 +105,12 @@ async function writeCut(
     await deps.fs.remove(partPath);
     return made;
   }
-  await deps.fs.rename(partPath, req.outPath);
   const { mode, fromMs } = choice;
-  return ok({ path: req.outPath, offsetMs: fromMs, mode, durationMs: made.value.durationMs });
+  const result = { path: req.outPath, offsetMs: fromMs, mode, durationMs: made.value.durationMs };
+  const video = made.value.video;
+  if (mode === 'copy' && video !== undefined && !keptEvenFrames(video)) {
+    return ok({ result, even: false });
+  }
+  await deps.fs.rename(partPath, req.outPath);
+  return ok({ result, even: true });
 }
