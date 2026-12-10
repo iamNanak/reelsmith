@@ -7,11 +7,37 @@ export interface RgbaRegion {
   readonly data: Uint8Array;
 }
 
+/** Decoded image pixels (a display-list image, a B-roll picture). */
+export interface RgbaImage {
+  readonly width: number;
+  readonly height: number;
+  /** Unpremultiplied RGBA, row by row. */
+  readonly data: Uint8Array;
+}
+
 /** Rows of the frame copied to the surface at the same width: `height` rows from `srcY`. */
 export interface FrameBand {
   readonly srcY: number;
   readonly destY: number;
   readonly height: number;
+}
+
+/** A picture (a B-roll photo or video frame) drawn scaled into a rect of the surface. */
+export interface ImageDraw {
+  /** Passing the same object again lets the adapter reuse its upload: never mutate its bytes. */
+  readonly image: RgbaImage;
+  /** The part of the image drawn; the whole image when absent. */
+  readonly src?: Rect;
+  /** Where it lands, in surface pixels: may be fractional or reach past the edges. */
+  readonly dest: Rect;
+  /** 0..1, applied to the image and its border. */
+  readonly opacity: number;
+  /** Whole pixels; nothing is drawn outside it. */
+  readonly clip?: Rect;
+  /** Rounded corners on `dest`. */
+  readonly radiusPx?: number;
+  /** A line drawn inside `dest`, following its corners. */
+  readonly border?: { readonly color: string; readonly widthPx: number };
 }
 
 /**
@@ -49,6 +75,8 @@ export interface Surface {
   drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
   /** Blends a transparent layer (a Lottie cue, a caption page) over the surface. */
   drawLayer(layer: RgbaRegion): void;
+  /** Blends a picture source-over, resampled with high-quality smoothing. */
+  drawImage(draw: ImageDraw): void;
   /**
    * The finished frame (RGBA, alpha 255; width × height × 4 bytes) in a new buffer each call,
    * which the surface never touches again, so the caller may hand it on and keep it.

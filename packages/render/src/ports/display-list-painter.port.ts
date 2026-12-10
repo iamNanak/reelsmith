@@ -1,13 +1,8 @@
-import type { RgbaRegion } from './surface.port.js';
+import type { RgbaImage, RgbaRegion } from './surface.port.js';
 import type { DisplayList, Theme } from './visual-frames.port.js';
 
-/** Decoded image pixels for a display-list image reference. */
-export interface RgbaImage {
-  readonly width: number;
-  readonly height: number;
-  /** Unpremultiplied RGBA, row by row. */
-  readonly data: Uint8Array;
-}
+/** Decoded pixels now live beside the compositor (which draws them); kept here for importers. */
+export type { RgbaImage } from './surface.port.js';
 
 /** Resolves `DisplayImage.ref`; undefined when the image is unknown. */
 export interface ImageSource {

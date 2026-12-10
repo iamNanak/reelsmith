@@ -81,4 +81,17 @@ describe('planComposite', () => {
     expect(planComposite([frame, { kind: 'clear' }], HEIGHT)).toEqual({ kind: 'full' });
     expect(planComposite([frame, layer(1, 1), frame], HEIGHT)).toEqual({ kind: 'full' });
   });
+
+  it('footage + image box within 70% of rows → band; full-frame image → full', () => {
+    const image = (y: number, height: number): DrawStep => ({
+      kind: 'image',
+      box: { x: 0, y, width: 10, height },
+    });
+    expect(planComposite([frame, image(20, 30), layer(60, 20)], HEIGHT)).toEqual({
+      kind: 'band',
+      top: 20,
+      bottom: 80,
+    });
+    expect(planComposite([frame, image(0, HEIGHT)], HEIGHT)).toEqual({ kind: 'full' });
+  });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Size } from '../../src/domain/geometry.js';
 import type { RgbaFrame } from '../../src/ports/frame.port.js';
 import type { RgbaRegion, Surface } from '../../src/ports/surface.port.js';
+import { imageCases } from './surface-image.contract.js';
 
 const SIZE: Size = { width: 16, height: 8 };
 /** Premultiplied storage may round one step differently from exact maths. */
@@ -38,6 +39,8 @@ interface ContractOptions {
    * adapter passes its probe's answer, which napi-blend-probe.test pins per platform.
    */
   readonly exactSelfBlend?: boolean;
+  /** The surface rounds image corners (napi); the fake draws them square. */
+  readonly roundsCorners?: boolean;
 }
 
 function drawingCases(create: (size: Size) => Surface, options: ContractOptions) {
@@ -277,5 +280,6 @@ export function surfaceContract(
     bandCases(create);
     readCases(create);
     historyCases(create);
+    imageCases(create, options.roundsCorners === true);
   });
 }

@@ -1,7 +1,8 @@
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import type { FrameBand, RgbaRegion } from '../ports/surface.port.js';
+import type { FrameBand, ImageDraw, RgbaRegion } from '../ports/surface.port.js';
+import { createImageCache, drawImageOn, type ImageCanvas } from './napi-image-draw.js';
 
 /**
  * The whole-frame compositor on one full-size napi canvas: every step draws straight onto it
@@ -101,6 +102,7 @@ export interface FullPath {
   drawMasked(frame: RgbaFrame, view: Rect | undefined): void;
   drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
   drawLayer(layer: RgbaRegion): void;
+  drawImage(draw: ImageDraw): void;
   read(): Uint8Array;
 }
 
@@ -110,17 +112,24 @@ export type Step =
   | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
   | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: Rect | undefined }
   | { readonly kind: 'band'; readonly frame: RgbaFrame; readonly band: FrameBand }
-  | { readonly kind: 'layer'; readonly region: RgbaRegion };
+  | { readonly kind: 'layer'; readonly region: RgbaRegion }
+  /** `box`: the whole pixels the image can touch (composite-plan's imageBox). */
+  | { readonly kind: 'image'; readonly draw: ImageDraw; readonly box: Rect };
 
 export function replay(full: FullPath, step: Step): void {
   if (step.kind === 'clear') full.clear();
   else if (step.kind === 'frame') full.drawFrame(step.frame, step.view);
   else if (step.kind === 'masked') full.drawMasked(step.frame, step.view);
   else if (step.kind === 'band') full.drawFrameBand(step.frame, step.band);
-  else full.drawLayer(step.region);
+  else if (step.kind === 'layer') full.drawLayer(step.region);
+  else full.drawImage(step.draw);
 }
 
-export function createFullPath(size: Size, layerCanvas: LayerCanvas): FullPath {
+export function createFullPath(
+  size: Size,
+  layerCanvas: LayerCanvas,
+  imageCanvas: ImageCanvas = createImageCache(),
+): FullPath {
   const canvas = createCanvas(size.width, size.height);
   const ctx = canvas.getContext('2d');
   const speaker = createCanvas(size.width, size.height);
@@ -145,6 +154,9 @@ export function createFullPath(size: Size, layerCanvas: LayerCanvas): FullPath {
     },
     drawLayer(layer) {
       ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);
+    },
+    drawImage(draw) {
+      drawImageOn(ctx, imageCanvas(draw.image), draw);
     },
     read() {
       // getImageData copies the pixels out into a new buffer on every call: hand that over.

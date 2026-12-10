@@ -1,6 +1,8 @@
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { RgbaFrame } from '../ports/frame.port.js';
+import type { ImageDraw } from '../ports/surface.port.js';
 import { clamped, type LayerCanvas, type Step } from './napi-full-path.js';
+import { createImageCache, drawImageOn, type ImageCanvas } from './napi-image-draw.js';
 
 /**
  * Band compositing: the output starts as an opaque copy of the footage made in JS, and only
@@ -11,6 +13,8 @@ import { clamped, type LayerCanvas, type Step } from './napi-full-path.js';
  * Why the bytes equal the whole-frame path: opaque footage is put and read back exactly; the
  * layers are already rasterised at whole-pixel boxes and drawn 1:1, so moving them up by `top`
  * rows changes no blend; the speaker is the same rows of the same frame, put and drawn 1:1.
+ * An image is drawn with the same calls under a whole-row translation, which moves Skia's
+ * sample points by whole pixels and so samples and covers the same (pinned by a test).
  * Outside the band the speaker is left out, which equals drawing it only where blending a
  * frame over itself changes no byte: arm64 Skia, not x64. The composition root turns bands on
  * only where napi-blend-probe finds that (0006 point 7).
@@ -57,7 +61,25 @@ function rows(data: Uint8Array, input: BandInput, width: number): ImageData {
   return new ImageData(clamped(slice), width, input.bottom - input.top);
 }
 
-export function createBandPath(width: number, layerCanvas: LayerCanvas): BandPath {
+interface BandImage {
+  readonly image: Canvas;
+  readonly draw: ImageDraw;
+  readonly top: number;
+}
+
+/** The image's own calls, moved up by the band's top row. */
+function drawImageStep(ctx: SKRSContext2D, input: BandImage): void {
+  ctx.save();
+  ctx.translate(0, -input.top);
+  drawImageOn(ctx, input.image, input.draw);
+  ctx.restore();
+}
+
+export function createBandPath(
+  width: number,
+  layerCanvas: LayerCanvas,
+  imageCanvas: ImageCanvas = createImageCache(),
+): BandPath {
   let kept: BandCanvases[] = [];
   const canvasesFor = (height: number): BandCanvases => {
     const hit = kept.find((entry) => entry.height === height);
@@ -83,6 +105,9 @@ export function createBandPath(width: number, layerCanvas: LayerCanvas): BandPat
         } else if (step.kind === 'masked') {
           speaker.getContext('2d').putImageData(rows(step.frame.data, input, width), 0, 0);
           ctx.drawImage(speaker, 0, 0);
+        } else if (step.kind === 'image') {
+          const image = imageCanvas(step.draw.image);
+          drawImageStep(ctx, { image, draw: step.draw, top: input.top });
         }
       }
       out.set(ctx.getImageData(0, 0, width, input.bottom - input.top).data, input.top * width * 4);

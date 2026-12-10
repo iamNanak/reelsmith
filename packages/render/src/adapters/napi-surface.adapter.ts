@@ -1,7 +1,7 @@
-import { planComposite, type DrawStep } from '../domain/composite-plan.js';
-import type { Size } from '../domain/geometry.js';
+import { imageBox, planComposite, type DrawStep } from '../domain/composite-plan.js';
+import type { Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import type { FrameBand, RgbaRegion, Surface } from '../ports/surface.port.js';
+import type { FrameBand, ImageDraw, RgbaRegion, Surface } from '../ports/surface.port.js';
 import { createBandPath } from './napi-band-path.js';
 import {
   createFullPath,
@@ -10,6 +10,7 @@ import {
   type FullPath,
   type Step,
 } from './napi-full-path.js';
+import { createImageCache } from './napi-image-draw.js';
 
 /**
  * The compositor, on @napi-rs/canvas (native Skia). It blends fast where CanvasKit is slow
@@ -48,6 +49,32 @@ function checkRegion(region: RgbaRegion, size: Size): void {
   }
 }
 
+const finite = (rect: Rect) =>
+  [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) &&
+  rect.width > 0 &&
+  rect.height > 0;
+
+const whole = (rect: Rect) => [rect.x, rect.y, rect.width, rect.height].every(Number.isInteger);
+
+/** The image's bytes match its size, and `src` (when given) lies inside it. */
+function imageFits(draw: ImageDraw): boolean {
+  const { image, src } = draw;
+  if (image.width <= 0 || image.height <= 0) return false;
+  if (image.data.length !== image.width * image.height * 4) return false;
+  if (src === undefined) return true;
+  const inside = src.x + src.width <= image.width && src.y + src.height <= image.height;
+  return finite(src) && src.x >= 0 && src.y >= 0 && inside;
+}
+
+function checkImage(draw: ImageDraw): void {
+  const { src, dest, clip, opacity } = draw;
+  const wholeClip = clip === undefined || whole(clip);
+  const shown = opacity >= 0 && opacity <= 1;
+  if (!imageFits(draw) || !finite(dest) || !wholeClip || !shown) {
+    throw new Error(`image draw ${JSON.stringify({ src, dest, clip, opacity })} is invalid`);
+  }
+}
+
 /** How a read was composited, or a restore: the canvas caught up before a camera draw. */
 export type CompositeKind = 'footage' | 'band' | 'full' | 'restore';
 
@@ -59,10 +86,13 @@ export interface NapiSurfaceOptions {
   readonly bands?: boolean;
   /** Called once per read with its path, and once per restore (tests and benchmarks). */
   readonly onComposite?: (kind: CompositeKind) => void;
+  /** Called each time an image is uploaded to a canvas (tests: one upload per image). */
+  readonly onUpload?: () => void;
 }
 
 function drawStep(step: Step): DrawStep {
   if (step.kind === 'layer') return { kind: 'layer', box: step.region.box };
+  if (step.kind === 'image') return { kind: 'image', box: step.box };
   if (step.kind === 'frame' || step.kind === 'masked') {
     return { kind: step.kind, source: step.frame, scaled: step.view !== undefined };
   }
@@ -107,8 +137,9 @@ function createStepLog(full: FullPath, report: (kind: CompositeKind) => void) {
 /** The step log plus the read that picks footage, band or whole-frame compositing. */
 function createCompositor(size: Size, options: NapiSurfaceOptions) {
   const layerCanvas = createLayerCache();
-  const full = createFullPath(size, layerCanvas);
-  const bandPath = createBandPath(size.width, layerCanvas);
+  const imageCanvas = createImageCache(options.onUpload);
+  const full = createFullPath(size, layerCanvas, imageCanvas);
+  const bandPath = createBandPath(size.width, layerCanvas, imageCanvas);
   const report = options.onComposite ?? (() => undefined);
   const steps = createStepLog(full, report);
   const read = (): Uint8Array => {
@@ -161,6 +192,12 @@ export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}):
     drawLayer(layer) {
       checkRegion(layer, size);
       steps.add({ kind: 'layer', region: layer });
+    },
+    drawImage(draw) {
+      checkImage(draw);
+      // Nothing of it lands on the surface: record nothing, so the frame composites as before.
+      const box = imageBox(draw.dest, draw.clip, size);
+      if (box !== undefined) steps.add({ kind: 'image', draw, box });
     },
     read,
   };

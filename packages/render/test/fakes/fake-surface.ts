@@ -1,20 +1,13 @@
 import type { Rect, Size } from '../../src/domain/geometry.js';
 import type { RgbaFrame } from '../../src/ports/frame.port.js';
 import type { FrameBand, RgbaRegion, Surface } from '../../src/ports/surface.port.js';
+import { blendPixel } from './fake-blend.js';
+import { imageDrawer } from './fake-surface-image.js';
 
 /** Plain-JS compositor with the Surface contract's maths (source-over, unpremultiplied in). */
 export interface FakeSurface extends Surface {
   /** Pass names in call order, for pass-order tests. */
   readonly calls: string[];
-}
-
-function blendPixel(target: Uint8Array, at: number, source: { data: Uint8Array; at: number }) {
-  const alpha = source.data[source.at + 3] ?? 0;
-  for (let c = 0; c < 3; c += 1) {
-    const src = source.data[source.at + c] ?? 0;
-    const dst = target[at + c] ?? 0;
-    target[at + c] = Math.round((src * alpha + dst * (255 - alpha)) / 255);
-  }
 }
 
 function checkFrame(frame: RgbaFrame, size: Size): void {
@@ -99,6 +92,7 @@ export function createFakeSurface(size: Size): FakeSurface {
       calls.push('layer');
       blendRegion(pixels, layer, size);
     },
+    drawImage: imageDrawer({ pixels, size, calls }),
     read() {
       return pixels.slice();
     },

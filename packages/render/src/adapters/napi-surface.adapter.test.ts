@@ -12,9 +12,10 @@ surfaceContract('fake', createFakeSurface);
 // Where the probe finds the self-blend inexact (x64), the identity case does not run and the
 // composition root keeps the speaker skip and bands off; the probe test pins which builds.
 const exactSelfBlend = napiSelfBlendIsExact();
-surfaceContract('@napi-rs/canvas', createNapiSurface, { exactSelfBlend });
+surfaceContract('@napi-rs/canvas', createNapiSurface, { exactSelfBlend, roundsCorners: true });
 surfaceContract('@napi-rs/canvas, bands off', (size) => createNapiSurface(size, { bands: false }), {
   exactSelfBlend,
+  roundsCorners: true,
 });
 
 /** Big enough that a camera draw shows the canvas's earlier content in a few bytes. */
@@ -97,5 +98,54 @@ describe('napi surface: deferred drawing', () => {
     surface.read();
     surface.read();
     expect(kinds).toEqual(['full', 'full']);
+  });
+});
+
+describe('napi surface: images', () => {
+  const photo = noise(11, { width: 30, height: 20 });
+
+  it('the same RgbaImage drawn on 3 frames is uploaded once (onUpload counter)', () => {
+    let uploads = 0;
+    const surface = createNapiSurface(SIZE, { onUpload: () => (uploads += 1) });
+    for (let seed = 1; seed <= 3; seed += 1) {
+      surface.drawFrame(noise(seed));
+      surface.drawImage({
+        image: photo,
+        dest: { x: 4.5, y: 10.25, width: 60, height: 40 },
+        opacity: 0.8,
+      });
+      surface.read();
+    }
+    expect(uploads).toBe(1);
+    surface.drawImage({ image: noise(12, { width: 30, height: 20 }), dest: layer.box, opacity: 1 });
+    surface.read();
+    expect(uploads).toBe(2);
+  });
+
+  it('bands an image frame with the same bytes as the whole-frame path', () => {
+    const draws = [
+      { image: photo, dest: { x: 4.5, y: 60.25, width: 60, height: 40.5 }, opacity: 0.8 },
+      {
+        image: photo,
+        src: { x: 3, y: 2, width: 20, height: 15 },
+        dest: { x: -10, y: 40, width: 130, height: 50 },
+        opacity: 1,
+        clip: { x: 5, y: 50, width: 90, height: 30 },
+        radiusPx: 6.5,
+        border: { color: '#ffffff', widthPx: 2 },
+      },
+    ];
+    for (const draw of draws) {
+      const kinds: CompositeKind[] = [];
+      const bands = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });
+      const whole = createNapiSurface(SIZE, { bands: false });
+      for (const surface of [bands, whole]) {
+        surface.drawFrame(noise(5));
+        surface.drawImage(draw);
+        surface.drawLayer(layer);
+      }
+      expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
+      expect(kinds).toEqual(['band']);
+    }
   });
 });
