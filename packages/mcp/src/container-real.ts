@@ -161,13 +161,20 @@ export async function createRealEngine(
     brollProbe,
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
-    clipInspector: createEncodeClipInspector(encode.value),
-    shotScanner: createRealShotScanner(await createNodeShotScanner(), options.workDir),
-    loudness: createRealLoudnessScanner(await createNodeLoudnessScanner(), options.workDir),
-    faceTracks: createFsFaceTrackReader(options.workDir),
-    cutter: createRealClipCutter(encode.value),
+    ...(await clipAdapters(encode.value, options.workDir)),
     projectExporter: projectExporter(parts),
   });
+}
+
+/** Video B-roll facts, and the shots, loudness, face tracks and cuts of long sources' clips. */
+async function clipAdapters(encode: Encode, workDir: string) {
+  return {
+    clipInspector: createEncodeClipInspector(encode),
+    shotScanner: createRealShotScanner(await createNodeShotScanner(), workDir),
+    loudness: createRealLoudnessScanner(await createNodeLoudnessScanner(), workDir),
+    faceTracks: createFsFaceTrackReader(workDir),
+    cutter: createRealClipCutter(encode),
+  };
 }
 
 /**

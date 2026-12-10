@@ -117,50 +117,49 @@ function brollProber(deps: EncodeDeps, probe: SourceProbe): Encode['probeBroll']
   return (req) => probeBroll({ runner: deps.runner, probe, fileHead, os }, req);
 }
 
+function reelDepsOf(deps: EncodeDeps) {
+  return {
+    ...deps,
+    probe: createFfprobeSourceProbe(deps),
+    assets: deps.assets ?? createFolderAssetLibrary(),
+    faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
+  };
+}
+
+type ReelDeps = ReturnType<typeof reelDepsOf>;
+
+/** A use case that needs the output encoders, run once the toolchain check found them. */
+function withEncoders<R, T>(
+  bound: { readonly toolchain: ToolchainCheck; readonly reelDeps: ReelDeps },
+  run: (deps: ReelDeps & { encoders: OutputEncoders }, req: R) => Promise<Result<T, EngineError>>,
+): (req: R) => Promise<Result<T, EngineError>> {
+  return async (req) => {
+    const encoders = await encodersFrom(bound.toolchain);
+    return encoders.ok ? run({ ...bound.reelDeps, encoders: encoders.value }, req) : encoders;
+  };
+}
+
 /**
  * Binds encode's use cases to their dependencies. Called once by the mcp composition root
  * with platform's ProcessRunner, binary paths from findBinary, and an OutputFs. The encoders
  * come from the first toolchain check (VideoToolbox, Media Foundation or OpenH264 by OS).
  */
 export function createEncode(deps: EncodeDeps): Encode {
-  const reelDeps = {
-    ...deps,
-    probe: createFfprobeSourceProbe(deps),
-    assets: deps.assets ?? createFolderAssetLibrary(),
-    faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
-  };
+  const reelDeps = reelDepsOf(deps);
   const toolchain = onceToolchain(deps);
+  const bound = { toolchain, reelDeps };
   return {
     checkToolchain: toolchain,
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),
-    openReelEncoder: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok
-        ? openReelEncoder({ ...reelDeps, encoders: encoders.value }, req)
-        : encoders;
-    },
+    openReelEncoder: withEncoders(bound, openReelEncoder),
     openOverlayEncoder: (req) => openOverlayEncoder(reelDeps, req),
-    encodeSourceReel: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok
-        ? encodeSourceReel({ ...reelDeps, encoders: encoders.value }, req)
-        : encoders;
-    },
+    encodeSourceReel: withEncoders(bound, encodeSourceReel),
     grabFrames: (req) => grabFrames(reelDeps, req),
     probeBroll: brollProber(deps, reelDeps.probe),
     openClipFrames: (signal) => openClipFrames(reelDeps, signal),
     inspectClip: (req) => inspectClip(reelDeps, req),
-    makeBackdrop: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok ? makeBackdrop({ ...reelDeps, encoders: encoders.value }, req) : encoders;
-    },
-    makeShareCopy: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok ? makeShareCopy({ ...reelDeps, encoders: encoders.value }, req) : encoders;
-    },
-    cutSpan: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok ? cutSpan({ ...reelDeps, encoders: encoders.value }, req) : encoders;
-    },
+    makeBackdrop: withEncoders(bound, makeBackdrop),
+    makeShareCopy: withEncoders(bound, makeShareCopy),
+    cutSpan: withEncoders(bound, cutSpan),
   };
 }
