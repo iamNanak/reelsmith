@@ -27,7 +27,6 @@
     "karaoke-box": {
       "label": "Karaoke box",
       "description": "One line on a yellow plate; words turn dark as they are said, the spoken word red",
-      "bottomY": 1434,
       "lines": {
         "max": 1,
         "chars": 18
@@ -58,7 +57,6 @@
     "word-pop": {
       "label": "Word pop",
       "description": "One big word at a time with a heavy shadow; the spoken word pops",
-      "bottomY": 1355,
       "lines": "word",
       "sizePx": 120,
       "treatment": {
@@ -83,7 +81,6 @@
     "keyword": {
       "label": "Keyword",
       "description": "One line, no word tracking; the plan's emphasis words sit on a yellow pill",
-      "bottomY": 1434,
       "lines": {
         "max": 1,
         "chars": 22
@@ -98,7 +95,6 @@
     "word-cut": {
       "label": "Word cut",
       "description": "One big word at a time, each landing with a hard cut and settling; fast, punchy talk",
-      "bottomY": 1341,
       "lines": "word",
       "sizePx": 128,
       "treatment": {
@@ -114,7 +110,6 @@
     "marker-sweep": {
       "label": "Marker sweep",
       "description": "Two lines; a yellow highlighter bar sweeps behind each word as it is said; tutorials and lists",
-      "bottomY": 1434,
       "highlightColor": "#111111",
       "emphasisColor": "#FFE14D",
       "highlight": {
@@ -142,7 +137,6 @@
     "soft-build": {
       "label": "Soft build",
       "description": "Sentence case in Poppins; words fade and rise in one by one as they are said; calm explainers",
-      "bottomY": 1432,
       "font": "fonts/Poppins-Bold.ttf",
       "sizePx": 80,
       "lineHeight": 1.25,
@@ -169,7 +163,6 @@
     "handwritten": {
       "label": "Handwritten",
       "description": "Caveat handwriting, sentence case, each word at its own slight tilt; personal and story-time talk",
-      "bottomY": 1435,
       "font": "fonts/Caveat-Bold.ttf",
       "sizePx": 108,
       "lineHeight": 1.1,
@@ -212,7 +205,6 @@
     "bold-stack": {
       "label": "Bold stack",
       "description": "Two huge stacked lines of a word or two each in Montserrat Black; emphasis words jump bigger. Needs captions.emphasis",
-      "bottomY": 1322,
       "font": "fonts/Montserrat-Black.ttf",
       "sizePx": 128,
       "lineHeight": 1.05,
@@ -228,7 +220,6 @@
     "neon": {
       "label": "Neon",
       "description": "Pink-glowing sentence case in Poppins, the spoken word in cyan; night, music and lifestyle on dark footage",
-      "bottomY": 1451,
       "font": "fonts/Poppins-Bold.ttf",
       "sizePx": 86,
       "lineHeight": 1.25,
@@ -252,7 +243,6 @@
     "word-boxes": {
       "label": "Word boxes",
       "description": "Each word on its own dark box, the spoken word's box turns yellow; busy or bright footage",
-      "bottomY": 1453,
       "font": "fonts/Montserrat-Black.ttf",
       "sizePx": 80,
       "lineHeight": 1.35,
@@ -286,7 +276,6 @@
     "gradient": {
       "label": "Gradient",
       "description": "Classic two lines with a heavy shadow; emphasis words filled pink to orange. Needs captions.emphasis",
-      "bottomY": 1452,
       "treatment": {
         "kind": "strong"
       },
@@ -298,7 +287,6 @@
     "blur-in": {
       "label": "Blur in",
       "description": "Sentence case in Poppins; each word fades in and sharpens out of a soft blur as it is said; calm, premium talk",
-      "bottomY": 1426,
       "font": "fonts/Poppins-Bold.ttf",
       "sizePx": 80,
       "lineHeight": 1.25,

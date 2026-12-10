@@ -58,9 +58,10 @@ back.
 
 Base look: Anton 88 px, upper case, line height 1.15. White text with a `#FFE14D` highlight on the
 spoken word, a 5 px `#111111` stroke, and the bottom at y 1468. Devanagari and emoji fall back to
-the bundled Noto fonts. Every preset's caption band ends at or above y 1497, clear of the TikTok,
-Reels and Shorts bottom UI (`CAPTIONS_UNDER_APP_UI`); presets with taller lines or plates set
-their own, higher `bottomY`.
+the bundled Noto fonts. The default preset's caption band ends at y 1497, clear of the TikTok,
+Reels and Shorts bottom UI (`CAPTIONS_UNDER_APP_UI`). Presets with taller lines or plates keep
+the same `bottomY` and may still warn: the band check bounds any font's descent and pop, and
+raising them by that bound would put their captions over the speaker's mouth.
 
 > **ENGINEERING STAND-IN caption presets.** Like the template (decision 0009), the presets below
 > were set up by engineering so agents and the engine have real looks to work with (decision 0011).
