@@ -128,6 +128,43 @@ describe('overlayBoxes', () => {
   });
 });
 
+describe('overlayBoxes on other canvases', () => {
+  const layout43 = frameLayout(canvasSize('4:3'), design);
+
+  it('a wide overlay on 4:3 shrinks into the safe box and keeps its aspect', () => {
+    const look = { ...BROLL_STYLE_DEFAULTS.overlay, widthPx: 2400, heightPx: 1200 };
+    const { upper, lower } = overlayBoxes({ layout: layout43, look });
+    for (const box of [upper, lower]) {
+      expect(isInsideBox(box, layout43.safeBox)).toBe(true);
+      expect(box.width / box.height).toBeCloseTo(2, 1);
+    }
+  });
+
+  it('captions near the top keep lower inside the safe box (lower = upper)', () => {
+    const captionBox: Rect = { x: 130, y: 300, width: 820, height: 200 };
+    const { upper, lower } = overlayBoxes({
+      layout: layout916,
+      look: BROLL_STYLE_DEFAULTS.overlay,
+      captionBox,
+    });
+    expect(isInsideBox(lower, layout916.safeBox)).toBe(true);
+    expect(lower).toEqual(upper);
+  });
+});
+
+describe('cardBox with little room', () => {
+  it('uses the safe box when the room above the captions is under a quarter of it', () => {
+    const captionBox: Rect = { x: 130, y: 200, width: 820, height: 200 };
+    const card = {
+      ...BROLL_STYLE_DEFAULTS.card,
+      boxes: { '9:16': { widthPx: 900, heightPx: 1100 } },
+    };
+    const box = cardBox({ layout: layout916, canvas: '9:16', card, captionBox });
+    expect(box.height).toBeGreaterThan(900);
+    expect(isInsideBox(box, layout916.safeBox)).toBe(true);
+  });
+});
+
 describe('pickOverlayBox', () => {
   const upper: Rect = { x: 500, y: 50, width: 400, height: 400 };
   const lower: Rect = { x: 500, y: 900, width: 400, height: 400 };

@@ -60,11 +60,11 @@ export function cardBox(input: {
   const design = card.boxes[canvas] ?? card.boxes['9:16'] ?? { widthPx: 864, heightPx: 1080 };
   const safe = layout.safeBox;
   const top = safe.y;
-  const bottom =
-    captionBox === undefined
-      ? safe.y + safe.height
-      : Math.min(safe.y + safe.height, captionBox.y - captionGap(layout));
-  const room = { width: safe.width, height: Math.max(1, bottom - top) };
+  const safeBottom = safe.y + safe.height;
+  const above =
+    captionBox === undefined ? safeBottom : Math.min(safeBottom, captionBox.y - captionGap(layout));
+  const bottom = above - top < safe.height / 4 ? safeBottom : above;
+  const room = { width: safe.width, height: bottom - top };
   const wanted = { width: scaled(layout, design.widthPx), height: scaled(layout, design.heightPx) };
   const shrink = Math.min(1, room.width / wanted.width, room.height / wanted.height);
   const width = Math.round(wanted.width * shrink);
@@ -85,17 +85,23 @@ export function overlayBoxes(input: {
 }): { upper: Rect; lower: Rect } {
   const { layout, look, captionBox } = input;
   const safe = layout.safeBox;
-  const width = scaled(layout, look.widthPx);
-  const height = scaled(layout, look.heightPx);
   const margin = scaled(layout, look.marginPx);
+  const wanted = { width: scaled(layout, look.widthPx), height: scaled(layout, look.heightPx) };
+  const shrink = Math.min(
+    1,
+    (safe.width - 2 * margin) / wanted.width,
+    (safe.height - 2 * margin) / wanted.height,
+  );
+  const width = Math.round(wanted.width * shrink);
+  const height = Math.round(wanted.height * shrink);
   const x = look.align === 'left' ? safe.x + margin : safe.x + safe.width - margin - width;
-  const floor = captionBox?.y ?? safe.y + safe.height;
-  return {
-    upper: { x, y: safe.y + margin, width, height },
-    lower: { x, y: floor - captionGap(layout) - height, width, height },
-  };
+  const floor = Math.min(captionBox?.y ?? Infinity, safe.y + safe.height);
+  const upper = { x, y: safe.y + margin, width, height };
+  const lowerY = floor - captionGap(layout) - height;
+  return { upper, lower: lowerY < safe.y ? upper : { x, y: lowerY, width, height } };
 }
 
+/** Overlap area of two rectangles. */
 function overlap(a: Rect, b: Rect): number {
   const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
