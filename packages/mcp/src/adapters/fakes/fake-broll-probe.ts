@@ -7,8 +7,8 @@ const HEIC = /\.(heic|heif)$/i;
 
 /**
  * Sorts files by extension, without reading them: a video is 1920×1080, 5 s at 30 fps, a GIF an
- * animated 480×480 clip of 1 s at 10 fps, anything else a 1080×1920 picture. A HEIC is BROLL_HEIC_UNSUPPORTED off macOS (`os`, default darwin), as
- * encode answers on Windows and Linux.
+ * animated 480×480 clip of 1 s at 10 fps, anything else a 1080×1920 picture. A HEIC is
+ * BROLL_HEIC_UNSUPPORTED off macOS (`os`, default darwin), as encode answers on Windows and Linux.
  */
 export function createFakeBrollProbe(options: { os?: NodeJS.Platform } = {}): BrollProbe {
   const os = options.os ?? 'darwin';
