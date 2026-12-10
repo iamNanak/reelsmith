@@ -94,4 +94,10 @@ describe('fillCrop', () => {
     expect(land(0.5, 0.5, 0).x).toBeCloseTo(540);
     expect(land(0.5, 0.5, 5).x).toBeCloseTo(640);
   });
+
+  it('tells render where the sharp picture sits, so the camera stays inside it', () => {
+    for (const index of [0, 5]) {
+      expect(fillCrop(fill, index).picture).toEqual({ x: 0, y: 504, width: 1080, height: 912 });
+    }
+  });
 });

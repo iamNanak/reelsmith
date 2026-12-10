@@ -77,6 +77,8 @@ export interface FillCrop {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /** The sharp picture on the canvas: render's camera pushes in inside it, not past it. */
+  readonly picture: { x: number; y: number; width: number; height: number };
 }
 
 /**
@@ -85,7 +87,7 @@ export interface FillCrop {
  * (u·width − x, v·height − y). Faces, masks and cues then line up with no render change.
  */
 export function fillCrop(fill: Fill, index: number): FillCrop {
-  const { band, display, at } = fill.layout;
+  const { band, display, at, picture } = fill.layout;
   const kx = fill.path.scaled.width / band.width;
   const ky = fill.path.scaled.height / band.height;
   const crop = cropAt(fill.path, index);
@@ -94,5 +96,6 @@ export function fillCrop(fill: Fill, index: number): FillCrop {
     y: band.y * ky + crop.y - at.y,
     width: display.width * kx,
     height: display.height * ky,
+    picture: { ...at, ...picture },
   };
 }

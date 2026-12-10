@@ -91,6 +91,22 @@ describe('napi surface: deferred drawing', () => {
     }
   });
 
+  it('needs no restore for a clipped camera frame: it covers every pixel itself', () => {
+    const kinds: CompositeKind[] = [];
+    const bands = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });
+    const whole = createNapiSurface(SIZE, { bands: false });
+    for (const surface of [bands, whole]) {
+      surface.drawFrame(noise(1));
+      surface.drawLayer(layer);
+    }
+    expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
+    const clip = { x: 0, y: 48, width: 108, height: 96 };
+    const view = { x: 10, y: 50, width: 72, height: 128, clip };
+    for (const surface of [bands, whole]) surface.drawFrame(noise(3), view);
+    expect(Buffer.compare(bands.read(), whole.read())).toBe(0);
+    expect(kinds).toEqual(['band', 'full']);
+  });
+
   it('reports how each read was composited', () => {
     const kinds: CompositeKind[] = [];
     const surface = createNapiSurface(SIZE, { onComposite: (kind) => kinds.push(kind) });

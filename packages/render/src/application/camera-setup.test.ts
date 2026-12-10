@@ -97,6 +97,21 @@ describe('setUpCamera', () => {
     expect(camera.rig.viewAt(1500, right)?.x).toBe(360);
   });
 
+  it('pushes in inside the picture of a blur-filled clip instead of growing it', async () => {
+    // Face centre (0.2, 0.15) → (216, 288), above the 1080×912 picture at y 504: the 720×608
+    // inner view is clamped to the picture's top-left, then drawn back over the picture only.
+    const camera = await setup('face', tracks(FACE_LEFT), '/f.json');
+    const picture = { x: 0, y: 504, width: 1080, height: 912 };
+    const crop = { x: 0, y: 0, width: 1080, height: 1920, picture };
+    expect(camera.rig.viewAt(1500, crop)).toEqual({
+      x: 0,
+      y: 168,
+      width: 720,
+      height: 1280,
+      clip: picture,
+    });
+  });
+
   it("aims through encode's centre crop on a 16:9 clip when the plan says reframe center", async () => {
     // encode: 1920×1080 → cover 3414×1920, centre crop at x 1167, frames carry no crop.
     const wide = { ...analysis, media: { ...analysis.media, width: 1920, height: 1080 } };

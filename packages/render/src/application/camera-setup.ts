@@ -12,9 +12,9 @@ import {
   type AccentWindow,
 } from '../domain/camera-accents.js';
 import { cameraAt, cameraWindows, type CameraWindow } from '../domain/camera-schedule.js';
-import { cameraView, sourceToCrop, sourceToFrame } from '../domain/camera-view.js';
+import { cameraView, pictureView, sourceToCrop, sourceToFrame } from '../domain/camera-view.js';
 import { faceAt, smoothFacePath, type FacePoint } from '../domain/face-path.js';
-import type { Rect, Size } from '../domain/geometry.js';
+import type { FrameView, Size } from '../domain/geometry.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import type { FrameCrop } from '../ports/frame.port.js';
 import { readFaceSamples } from './face-track.js';
@@ -30,8 +30,9 @@ export interface CameraRig {
    * frame's own crop from encode's auto-reframe, so aim follows the moved crop. Without it
    * (plan `reframe: 'center'`, or `face` with no usable face track) encode cut the centre, and
    * aim goes through the same centre cover-fit (within a pixel of encode's even sizes).
+   * A crop with a `picture` (a blur-filled clip) pushes in inside that picture only.
    */
-  viewAt(outputMs: number, crop?: FrameCrop): Rect | undefined;
+  viewAt(outputMs: number, crop?: FrameCrop): FrameView | undefined;
 }
 
 export interface CameraSetup {
@@ -99,7 +100,9 @@ function rig(input: CameraInput, schedules: Schedules, face: readonly FacePoint[
       const point = aim(state.move, state.sourceMs);
       const target =
         crop === undefined ? sourceToFrame(point, media, input.frame) : sourceToCrop(point, crop);
-      return cameraView(input.frame, { scale: state.scale, target });
+      const zoom = { scale: state.scale, target };
+      if (crop?.picture !== undefined) return pictureView(input.frame, crop.picture, zoom);
+      return cameraView(input.frame, zoom);
     },
   };
 }
