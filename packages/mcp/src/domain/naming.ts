@@ -57,6 +57,24 @@ export function subtitlePathFor(reelPath: string, ext: 'srt' | 'vtt', lang?: str
   return lang === undefined ? `${stem}.${ext}` : `${stem}.${lang}.${ext}`;
 }
 
+/** The project export's files beside a reel: "/r/take1.mp4" → "/r/take1.fcpxml" and so on. */
+export interface ProjectPaths {
+  /** FCPXML 1.10 for Final Cut Pro and DaVinci Resolve. */
+  readonly fcpxml: string;
+  /** Premiere Pro XML (xmeml 4). */
+  readonly xmeml: string;
+  /** The graphics layer: ProRes 4444 with alpha. */
+  readonly overlay: string;
+}
+
+const PROJECT_SUFFIXES = ['.fcpxml', ' premiere.xml', ' overlay.mov'] as const;
+
+export function projectPathsFor(reelPath: string): ProjectPaths {
+  const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
+  const [fcpxml, xmeml, overlay] = PROJECT_SUFFIXES.map((suffix) => `${stem}${suffix}`);
+  return { fcpxml: fcpxml ?? '', xmeml: xmeml ?? '', overlay: overlay ?? '' };
+}
+
 /**
  * "take1.en.srt", "take1.pt-BR.vtt", "take1.hi-Latn.srt" → the stem "take1" (a language code as
  * `captions.translation.lang` allows: 2–3 letters, then subtags of 2–8 letters or digits).
@@ -78,10 +96,11 @@ export function takenReelNames(listing: readonly string[]): Set<string> {
   );
 }
 
-/** The reel a share copy or a subtitle file belongs to ("take1 share.mp4" → "take1.mp4"). */
+/** The reel a share copy, subtitle or project file belongs to ("take1 share.mp4" → "take1.mp4"). */
 function reelNameOf(final: string): string[] {
-  if (final.endsWith(SHARE_SUFFIX)) {
-    return [`${final.slice(0, -SHARE_SUFFIX.length)}.mp4`];
+  const suffix = [SHARE_SUFFIX, ...PROJECT_SUFFIXES].find((end) => final.endsWith(end));
+  if (suffix !== undefined) {
+    return [`${final.slice(0, -suffix.length)}.mp4`];
   }
   // "x.cut.srt" belongs to "x.cut.mp4", or to "x.mp4" when ".cut" is a language code.
   const whole = SUBTITLE_EXT.exec(final)?.[1];

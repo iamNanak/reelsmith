@@ -45,7 +45,7 @@ function opaqueCopy(frame: RgbaFrame, scratch: Uint8ClampedArray): ImageData {
 }
 
 /** Draws `image` whole, or only its `view` rect scaled up to fill the surface (the camera). */
-function drawThrough(ctx: SKRSContext2D, image: Canvas, view: Rect | undefined): void {
+export function drawThrough(ctx: SKRSContext2D, image: Canvas, view: Rect | undefined): void {
   if (view === undefined) {
     ctx.drawImage(image, 0, 0);
     return;

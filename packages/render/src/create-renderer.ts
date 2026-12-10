@@ -7,6 +7,7 @@ import { createFsFontProvider } from './adapters/fs-font-provider.adapter.js';
 import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 import { napiCompositing } from './adapters/napi-blend-probe.js';
 import { createNapiImageDecoder } from './adapters/napi-image-decoder.adapter.js';
+import { createNapiGraphicsSurface } from './adapters/napi-graphics-surface.adapter.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
 import { createBrollSounds, type BrollSounds } from './application/broll-sounds-for.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
@@ -79,6 +80,7 @@ export function createRenderer(deps: RendererDeps): Renderer {
     fonts: createFsFontProvider(deps),
     createPainter: createCanvasKitPainter,
     createSurface: (size) => createNapiSurface(size, { bands: compositing.bands }),
+    createGraphicsSurface: createNapiGraphicsSurface,
     skipSpeakerOverOwnFootage: compositing.skipSpeakerOverOwnFootage,
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: createFsFaceTrackSource(),

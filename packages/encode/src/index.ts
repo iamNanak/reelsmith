@@ -15,6 +15,15 @@ export type { FrameCrop } from './application/reframe-source.js';
 export type { FaceTrackReader } from './ports/face-track-reader.port.js';
 export type { GrabbedFrame, GrabFramesRequest } from './application/grab-frames.js';
 export type { ReelEncoderRequest } from './application/open-reel-encoder.js';
+export type { OverlayEncoderRequest } from './application/open-overlay-encoder.js';
+/** The reel's cut as editor timelines (FCPXML 1.10, Premiere xmeml 4): pure text. */
+export { projectFiles, type ProjectFiles } from './domain/interchange/project-files.js';
+export type {
+  ProjectCaption,
+  ProjectOverlay,
+  ProjectRequest,
+  ProjectSource,
+} from './domain/interchange/project-layout.js';
 export type {
   BackdropLength,
   BackdropRequest,

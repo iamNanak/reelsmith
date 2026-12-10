@@ -8,7 +8,7 @@ import { describeJob, errorResult, waitForJob, type ToolExtra } from './tool-kit
 /** After a cancel, wait this long for the job's processes to stop before answering. */
 const CANCEL_SETTLE_MS = 5_000;
 
-const DESCRIPTION = `State of a render or analyze job: queued (with how many jobs are ahead), running (stage and percent), succeeded (output path or analysisId), failed (code, message, hint) or cancelled.
+const DESCRIPTION = `State of a render, analyze or export_project job: queued (with how many jobs are ahead), running (stage and percent), succeeded (output path or analysisId), failed (code, message, hint) or cancelled.
 Waits up to waitMs (default and maximum about 40 s) for the job to finish before answering, so calling it in a loop is fine. cancel: true stops the job.`;
 
 interface JobStatusArgs {
@@ -24,7 +24,7 @@ export function registerJobStatusTool(server: McpServer, services: Services): vo
       title: 'Job status',
       description: DESCRIPTION,
       inputSchema: {
-        jobId: z.string().min(1).describe('jobId returned by render or analyze'),
+        jobId: z.string().min(1).describe('jobId returned by render, analyze or export_project'),
         waitMs: z.number().int().min(0).optional().describe('How long to wait (ms)'),
         cancel: z.boolean().optional().describe('Stop the job'),
       },
@@ -58,7 +58,7 @@ async function jobStatus(
       engineError(
         'JOB_NOT_FOUND',
         `There is no job "${args.jobId}".`,
-        'Use the jobId returned by render or analyze.',
+        'Use the jobId returned by render, analyze or export_project.',
       ),
     );
   }

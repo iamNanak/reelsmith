@@ -30,6 +30,7 @@ import { captionFonts } from './caption-fonts.js';
 import { loadFontFaces, requireInstalled } from './font-faces.js';
 import { passIssues } from './pass-issues.js';
 import { reportCues } from './report-cues.js';
+import { graphicsOnlyBlocked, surfaceFor } from './graphics-only.js';
 import { createPasses, type FramePasses, type PassCue } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import {
@@ -67,6 +68,8 @@ export interface RenderDeps extends SceneDeps {
   readonly fonts: FontProvider;
   readonly createPainter: (options: PainterOptions) => Promise<Painter>;
   readonly createSurface: (size: Size) => Surface;
+  /** Transparent compositor for `graphicsOnly` renders; absent → those renders fail. */
+  readonly createGraphicsSurface?: (size: Size) => Surface;
   /** Skip the speaker over its own footage; only where the surface blends that exactly. */
   readonly skipSpeakerOverOwnFootage: boolean;
   readonly now: () => number;
@@ -84,6 +87,11 @@ export interface RenderRequest {
   readonly faceTrackPath?: string;
   /** Probed facts of the plan's B-roll files, by B-roll id (decision 0014). */
   readonly broll?: BrollMediaMap;
+  /**
+   * Draw only the graphics (captions, cues, hook card, visuals) over transparency, for the
+   * project export's overlay: no footage, and the person mask still hides what sits behind.
+   */
+  readonly graphicsOnly?: boolean;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -195,7 +203,7 @@ async function framePasses(
   );
   if (!broll.ok) return broll;
   const { pass, splits } = broll.value;
-  const surface = deps.createSurface(scene.layout.size);
+  const surface = surfaceFor(deps, req.graphicsOnly, scene.layout.size);
   const passes = createPasses({
     surface,
     painter,
@@ -290,6 +298,8 @@ async function run(
 ): Promise<Result<RenderReport, EngineError>> {
   const startedAt = deps.now();
   if (req.signal?.aborted === true) return err(ABORTED);
+  const blocked = graphicsOnlyBlocked(deps, req.graphicsOnly);
+  if (blocked !== undefined) return err(blocked);
   const canvas = chooseCanvas(req);
   if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);

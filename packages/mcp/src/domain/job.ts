@@ -3,12 +3,13 @@ import {
   ok,
   type Canvas,
   type EngineError,
+  type FrameRate,
   type PlanIssue,
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
 
-export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install';
+export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -25,6 +26,28 @@ export interface JobInput {
   readonly story?: StoryJobInput;
   /** install: the asset ids to download (only ones not installed when it was asked). */
   readonly assetIds?: readonly string[];
+  /** export: the finished reel to build the editor project from. */
+  readonly project?: ProjectJobInput;
+}
+
+/** The render a project export is built from: its plan and first reel (export_project). */
+export interface ProjectJobInput {
+  readonly renderJobId: string;
+  readonly reelPath: string;
+  readonly canvas: Canvas;
+  readonly frameRate: FrameRate;
+  readonly durationMs: number;
+  /** Also render the graphics overlay (ProRes 4444 with alpha). */
+  readonly overlay: boolean;
+}
+
+/** Files a project export wrote beside the reel. */
+export interface ProjectFilesResult {
+  readonly fcpxmlPath: string;
+  readonly xmemlPath: string;
+  readonly overlayPath?: string;
+  /** The spoken-word SRT the editors can import as captions; absent when nothing is said. */
+  readonly subtitlePath?: string;
 }
 
 /** A story to turn into a backdrop clip plus an analysis (the story tool). */
@@ -70,6 +93,8 @@ export interface JobResult {
   /** install: the asset ids now on disk, and the bytes this job downloaded. */
   readonly installed?: readonly string[];
   readonly downloadedBytes?: number;
+  /** export: the editor project files. */
+  readonly project?: ProjectFilesResult;
   /** Things that did not stop the job but the agent should hear about (missing models…). */
   readonly warnings?: readonly PlanIssue[];
 }
@@ -163,6 +188,7 @@ const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
   clone: 'cj',
   story: 'sj',
   install: 'ij',
+  export: 'ej',
 };
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */

@@ -33,6 +33,7 @@ import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.ada
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
+import { createRealProjectExporter } from './adapters/real/real-project-exporter.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
 import { createRenderSubtitleMaker } from './adapters/real/render-subtitle-maker.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
@@ -55,6 +56,7 @@ import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
+import type { ProjectExporter } from './ports/project-exporter.port.js';
 import type { ShareCopier } from './ports/share-copier.port.js';
 import type { SubtitleMaker } from './ports/subtitle-maker.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
@@ -78,6 +80,8 @@ export interface EngineAdapters {
   readonly shareCopier?: ShareCopier;
   /** SRT/VTT text from a plan (render's subtitlesFor); none → no subtitle export. */
   readonly subtitleMaker?: SubtitleMaker;
+  /** Editor timelines and the graphics overlay (export_project); none → no project export. */
+  readonly projectExporter?: ProjectExporter;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -135,6 +139,7 @@ export async function createRealEngine(
     brollProbe,
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
+    projectExporter: projectExporter(parts),
   });
 }
 
@@ -184,6 +189,24 @@ function reelRenderer(parts: {
       return renderer.brollSounds(plan, analysis, ids);
     },
     probeBroll: (plan, signal) => brollMediaForRender(broll, plan, signal),
+    maskPath: (analysis) => maskPathIn(analysis, workDir),
+    faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
+    exists: (path) => fs.exists(path),
+    remove: (path) => fs.remove(path),
+  });
+}
+
+function projectExporter(parts: {
+  encode: Encode;
+  renderer: Renderer;
+  fs: WorkFs;
+  workDir: string;
+}): ProjectExporter {
+  const { encode, renderer, fs, workDir } = parts;
+  return createRealProjectExporter({
+    openSourceFrames: (req) => encode.openSourceFrames(req),
+    openOverlayEncoder: (req) => encode.openOverlayEncoder(req),
+    render: (req) => renderer.render(req),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     exists: (path) => fs.exists(path),

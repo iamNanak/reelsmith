@@ -168,6 +168,26 @@ enough, absent when no copy was made.
 
 The caller picks a free output name (`nextFreeName`); encode never overwrites.
 
+### Editor project export (`export_project`)
+
+```ts
+openOverlayEncoder(req: { analysis; timeline; outPath; canvas?; onProgress?; signal? })
+  : Result<FrameSink, EngineError>;  // transparent RGBA in → ProRes 4444 + alpha .mov, no sound
+projectFiles(req: ProjectRequest): { fcpxml: string; xmeml: string }  // pure text
+interface ProjectRequest { name; source: { path; width; height; durationMs; hasAudio };
+  rate: FrameRate; size: CanvasSize; segments: readonly TimelineSegment[];
+  overlay?: { path }; captions: readonly { startMs; endMs; text }[] }
+```
+
+The overlay sink reads the reel's frame count from the same `frameSpans` as `openReelEncoder`,
+encodes with `prores_ks` (FFmpeg's own LGPL encoder, profile 4444, `yuva444p10le`, BT.709 limited)
+and checks the `.part` with `verifyOverlay` (ProRes, an alpha pixel format, canvas size, frames
+±1) before the rename. `projectFiles` lays the cut out on the reel's grid with `frameSpans` too,
+then writes FCPXML 1.10 (spans on the spine, overlay on lane 1, captions as switched-off Basic
+Titles on lane 2) and xmeml 4 (spans on video track 1 linked to stereo sound, overlay on track 2).
+The writers in `src/domain/interchange/` are ported from MakeMyClip/editor (MIT, notice in that
+folder's `LICENSE`, "Modified for Reelsmith" in each ported file).
+
 ### Phase 2: canvases, grades, sound effects (P2-3, `aca120b`)
 
 ```ts
@@ -351,6 +371,14 @@ never fakes one. Static files only: CanvasKit 0.42 draws a variable font's weigh
 `fontVariations`, which Skottie cannot pass. `FontProvider` gains `libraryIndex()` and
 `libraryFont()` (`FONT_MISSING`).
 
+### Graphics-only render (`export_project`'s overlay)
+
+`RenderRequest.graphicsOnly?: boolean` (a render-time option, not a plan field) draws the same
+passes onto `RenderDeps.createGraphicsSurface` (`createNapiGraphicsSurface`): footage clears to
+transparent, the speaker cut-out erases what lies behind the person (destination-out by the mask),
+every layer blends over, and `read()` returns unpremultiplied RGBA with alpha. Without the factory
+a graphics-only render fails `GRAPHICS_ONLY_UNAVAILABLE` before drawing.
+
 ### Subtitle export
 
 ```ts
@@ -468,7 +496,8 @@ with `ASSET_NOT_INSTALLED` and the fetch command).
 ### Phase 2 wiring and tools (P2-7, `2be1695`)
 
 Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
-`find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`, and later `export_subtitles`.
+`find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`, and later `export_subtitles` and
+`export_project`.
 
 - `render` writes one file per canvas in `plan.canvases` (`take1 16x9.mp4`); 9:16 keeps its Phase 1
   name and decodes to the same frames and audio as before. `look` takes `canvas`.
@@ -486,6 +515,12 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   Quick call, no job; `takenReelNames` reserves a reel's name while its `.srt`/`.vtt` exists.
   `translation: true` also writes `take1.<lang>.srt` (per format) from `captions.translation`;
   `SubtitleMaker.make` returns `{ files (lang on a translation file), warnings }`.
+- `export_project`: jobId of a finished render (+ `overlay`, `force`) → an `export` job (`ej-`)
+  writing `take1.fcpxml`, `take1 premiere.xml`, `take1 overlay.mov` and `take1.srt` beside the first
+  output, via the optional `ProjectExporter` port (encode's `projectFiles` + `openOverlayEncoder`,
+  render's `graphicsOnly`). `JobQueue` workers: `export` is optional (`canRun('export')`; a missing
+  worker fails with `WORKER_MISSING`); `takenReelNames` reserves a reel's name while its project
+  files exist.
 - `clone_style`: 1–10 local files (3–5 advised) + `name` (+ `profileId`) → a saved profile in
   `<home>/.work/styles/<profileId>.json`; long runs return a jobId.
 - `revise`: planId + 1–30 commands `{ op, … }` → a new planId as one undo step. Ops: `add_cut`,
