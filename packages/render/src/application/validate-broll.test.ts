@@ -105,6 +105,17 @@ describe('validateBroll', () => {
     expect(await validate(plan(split), fixtureAnalysis, {})).toEqual([]);
   });
 
+  it('BROLL_IGNORED_FIELD for a transition on a split that splits; none for "none" or a card-only canvas', async () => {
+    const faded = [item('a', { layout: 'split-bottom', transition: 'fade' })];
+    const issues = await validate(plan(faded), fixtureAnalysis, {});
+    expect(codes(issues)).toEqual([['BROLL_IGNORED_FIELD', 'broll[0].transition']]);
+    expect(issues[0]?.severity).toBe('warning');
+    const none = [item('a', { layout: 'split-top', transition: 'none' })];
+    expect(await validate(plan(none), fixtureAnalysis, {})).toEqual([]);
+    const wideOnly = await validate(plan(faded, { canvases: ['16:9'] }), fixtureAnalysis, {});
+    expect(codes(wideOnly)).toEqual([['BROLL_SPLIT_FALLBACK', 'broll']]);
+  });
+
   it('BROLL_LOW_RES for 400×300 full on 9:16; none for 1600×1200', async () => {
     const small = await validate(plan([item('a')]), fixtureAnalysis, picture('a', 400, 300));
     expect(codes(small)).toEqual([['BROLL_LOW_RES', 'broll[0].path']]);

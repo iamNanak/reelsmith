@@ -131,6 +131,28 @@ describe('scheduleBroll', () => {
     expect(scheduled[0]).toMatchObject({ endMs: 1000, exitMs: 320 });
   });
 
+  it('boundary: a 250 ms gap is back-to-back, 251 ms is not', () => {
+    const pair = (gap: number) => {
+      const tl = timelineOf(
+        [
+          [0, 1000],
+          [1000 + gap, 2000 + gap],
+        ],
+        2000 + gap,
+      );
+      return run([item('a', 'full', [0, 0]), item('b', 'full', [1, 1])], undefined, tl).scheduled;
+    };
+    expect(pair(250)[0]).toMatchObject({ endMs: 1250, exitMs: 0 });
+    expect(pair(251)[0]).toMatchObject({ endMs: 1000, exitMs: 320 });
+  });
+
+  it('boundary: a hook leaving exactly 600 ms keeps the B-roll; 599 ms drops it', () => {
+    const kept = run([item('a', 'full', [0, 0])], 400);
+    expect(kept.dropped).toEqual([]);
+    expect(kept.scheduled[0]).toMatchObject({ startMs: 400, endMs: 1000, delayedByHook: true });
+    expect(run([item('b', 'full', [0, 0])], 401).dropped).toEqual(['b']);
+  });
+
   it('a window across a cut is one continuous range', () => {
     const tl = timelineOf(
       [

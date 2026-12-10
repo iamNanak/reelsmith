@@ -143,7 +143,7 @@ Rules of thumb:
   overlay stay but the hook draws on top.
 - **Check every B-roll's middle frame with `look`** before you call the reel done.
 
-Pick a `transition` by name from the list in `list_assets`; leave it out for the default (fade).
+Pick a `transition` by name from the list in `list_assets`; leave it out for the default (fade). Split layouts always cut in and out, so leave `transition` out for them.
 
 ## 3. Shaping the clip around the beats
 

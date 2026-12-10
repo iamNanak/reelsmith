@@ -129,7 +129,9 @@ function placeSplit(
     aim: input.aim,
     speakerHalf: where.speakerHalf ?? 'bottom',
   };
-  return { placed: { ...s, layout, ...where }, split };
+  // Splits cut in and out hard, like split visuals: the footage band has no fade, so a picture
+  // fading in over the empty half would show black (final review I4). The entry sound stays.
+  return { placed: { ...s, entryMs: 0, exitMs: 0, layout, ...where }, split };
 }
 
 function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollSceneSetup }): Placed {

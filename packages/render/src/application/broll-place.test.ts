@@ -6,7 +6,8 @@ import { BROLL_STYLE_DEFAULTS } from '../domain/broll-style.js';
 import type { BrollTransition } from '../domain/broll-style-types.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import type { Rect } from '../domain/geometry.js';
-import { placeBroll } from './broll-place.js';
+import { brollMotionAt } from '../domain/broll-motion.js';
+import { placeBroll, type PlacedBroll } from './broll-place.js';
 import type { BrollSceneSetup } from './broll-scene.js';
 
 const style = BROLL_STYLE_DEFAULTS;
@@ -94,6 +95,20 @@ describe('placeBroll', () => {
       backdrop: 'none',
       speakerHalf: 'top',
     });
+  });
+
+  it('a split cuts in and out hard (no black half) even with a fade; its card fallback keeps the fade', () => {
+    for (const layout of ['split-top', 'split-bottom'] as const) {
+      const result = place({
+        items: [scheduled('s', { layout, transition: 'fade' })],
+        canvas: '9:16',
+      });
+      expect(result.placed[0]).toMatchObject({ layout, entryMs: 0, exitMs: 0 });
+      expect(brollMotionAt(result.placed[0] as PlacedBroll, 1000)?.opacity).toBe(1);
+      expect(brollMotionAt(result.placed[0] as PlacedBroll, 2999)?.opacity).toBe(1);
+    }
+    const card = place({ items: [scheduled('s', { layout: 'split-top' })], canvas: '16:9' });
+    expect(card.placed[0]).toMatchObject({ layout: 'card', entryMs: 200, exitMs: 200 });
   });
 
   it('overlay auto avoids the speaker box', () => {

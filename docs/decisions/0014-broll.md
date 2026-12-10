@@ -120,25 +120,25 @@ same plan id.
 
 Checked in the shared validators, so `plan_edit` and `render` agree.
 
-| Code                                          | Severity | When                                                                          |
-| --------------------------------------------- | -------- | ----------------------------------------------------------------------------- |
-| `BROLL_FILE_NOT_FOUND` / `BROLL_NOT_READABLE` | error    | path missing, or a folder, or no permission (macOS privacy hint as for clips) |
-| `BROLL_UNSUPPORTED`                           | error    | not a decodable picture or video (e.g. an audio file, PDF, corrupt file)      |
-| `BROLL_HEIC_UNSUPPORTED`                      | error    | HEIC on Windows or Linux                                                      |
-| `BROLL_WORD_CUT`                              | error    | every word in the anchor is cut (matches `FEATURED_WORD_CUT`)                 |
-| `BROLL_OVERLAP`                               | error    | two B-rolls overlap in output time                                            |
-| `BROLL_OVERLAPS_VISUAL`                       | error    | a B-roll overlaps a data visual in output time                                |
-| `BROLL_TOO_SHORT`                             | error    | window under 600 ms after cuts                                                |
-| `BROLL_CUTOUT_NO_PERSON`                      | error    | `cutout` on a story-mode reel or an analysis without person masks             |
-| `BROLL_TRIM_PAST_END`                         | error    | `trimStartMs` is at or past the clip length (Part B)                          |
-| `BROLL_CLIP_SHORT`                            | warning  | clip (after trim) is shorter than the window: last frame held (Part B)        |
-| `BROLL_HOOK_DELAYED` / `BROLL_HOOK_OVERLAP`   | warning  | see the hook rule above                                                       |
-| `BROLL_LOW_RES`                               | warning  | picture or clip too small for its box: it will look soft                      |
-| `BROLL_SPLIT_FALLBACK`                        | warning  | the canvas can't split, so a card is drawn instead                            |
-| `BROLL_IGNORED_FIELD`                         | warning  | `trimStartMs` on a picture, `position` on a non-overlay                       |
-| `BROLL_TRANSITION_UNKNOWN` / `SFX_UNKNOWN`    | warning  | unknown name: style default used, with a did-you-mean suggestion              |
-| `BROLL_SOUND_STACKED`                         | warning  | the B-roll sound lands within 300 ms of a plan SFX                            |
-| `BROLL_HDR_APPROXIMATE`                       | warning  | HDR clip (e.g. iPhone HLG) converted approximately (Part B)                   |
+| Code                                          | Severity | When                                                                             |
+| --------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `BROLL_FILE_NOT_FOUND` / `BROLL_NOT_READABLE` | error    | path missing, or a folder, or no permission (macOS privacy hint as for clips)    |
+| `BROLL_UNSUPPORTED`                           | error    | not a decodable picture or video (e.g. an audio file, PDF, corrupt file)         |
+| `BROLL_HEIC_UNSUPPORTED`                      | error    | HEIC on Windows or Linux                                                         |
+| `BROLL_WORD_CUT`                              | error    | every word in the anchor is cut (matches `FEATURED_WORD_CUT`)                    |
+| `BROLL_OVERLAP`                               | error    | two B-rolls overlap in output time                                               |
+| `BROLL_OVERLAPS_VISUAL`                       | error    | a B-roll overlaps a data visual in output time                                   |
+| `BROLL_TOO_SHORT`                             | error    | window under 600 ms after cuts                                                   |
+| `BROLL_CUTOUT_NO_PERSON`                      | error    | `cutout` on a story-mode reel or an analysis without person masks                |
+| `BROLL_TRIM_PAST_END`                         | error    | `trimStartMs` is at or past the clip length (Part B)                             |
+| `BROLL_CLIP_SHORT`                            | warning  | clip (after trim) is shorter than the window: last frame held (Part B)           |
+| `BROLL_HOOK_DELAYED` / `BROLL_HOOK_OVERLAP`   | warning  | see the hook rule above                                                          |
+| `BROLL_LOW_RES`                               | warning  | picture or clip too small for its box: it will look soft                         |
+| `BROLL_SPLIT_FALLBACK`                        | warning  | the canvas can't split, so a card is drawn instead                               |
+| `BROLL_IGNORED_FIELD`                         | warning  | `trimStartMs` on a picture, `position` on a non-overlay, `transition` on a split |
+| `BROLL_TRANSITION_UNKNOWN` / `SFX_UNKNOWN`    | warning  | unknown name: style default used, with a did-you-mean suggestion                 |
+| `BROLL_SOUND_STACKED`                         | warning  | the B-roll sound lands within 300 ms of a plan SFX                               |
+| `BROLL_HDR_APPROXIMATE`                       | warning  | HDR clip (e.g. iPhone HLG) converted approximately (Part B)                      |
 
 ### Part A and Part B
 
@@ -158,8 +158,10 @@ Taken while drafting the Part A plan (2026-12-10). Later tasks quote this list.
 - **`transition` and `sound` are id strings, not enums.** The valid ids belong to the style and
   the SFX library. An unknown id is a warning with a fallback (`BROLL_TRANSITION_UNKNOWN`,
   `SFX_UNKNOWN`), not a schema error.
-- **Split layouts.** The footage half hard-cuts; the picture half plays its transition, clipped
-  to its half.
+- **Split layouts.** Both halves cut in and out hard, like split visuals; the entry sound still
+  plays. (Changed in the final review, I4: a picture fading in over the split's empty half showed
+  black.) A named transition other than `none` on a split warns `BROLL_IGNORED_FIELD` when some
+  plan canvas splits; where a split falls back to `card`, the card keeps the transition.
 - **Back-to-back** means a gap of 250 ms or less. The first B-roll then skips its exit.
 - **Hook delay.** If waiting for the hook leaves less than 600 ms, the B-roll is dropped.
 - **Transparent pictures.** `full` and split sit over black; `fit` over its blurred backdrop;

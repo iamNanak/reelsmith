@@ -66,6 +66,22 @@ function unknownTransition(item: BrollItem, at: number, style: BrollStyle): Plan
   ];
 }
 
+/** Splits cut in and out hard where they split (I4): a named transition is not used there. */
+function splitTransition(item: BrollItem, at: number, plan: EditPlan): PlanIssue[] {
+  const named = item.transition;
+  if (!SPLITS.includes(item.layout) || named === undefined || named === 'none') return [];
+  if (plan.canvases.every((canvas) => splitRow(canvasSize(canvas)) === undefined)) return [];
+  return [
+    {
+      severity: 'warning',
+      code: 'BROLL_IGNORED_FIELD',
+      path: `broll[${String(at)}].transition`,
+      message: `Split B-roll "${item.id}" cuts in and out without a transition, so "${named}" is not used where the screen splits.`,
+      hint: 'Remove the transition, or use another layout if you want it to fade or slide.',
+    },
+  ];
+}
+
 function splitFallbacks(plan: EditPlan): PlanIssue[] {
   if (!(plan.broll ?? []).some((item) => SPLITS.includes(item.layout))) return [];
   return plan.canvases
@@ -185,7 +201,11 @@ export function createValidateBroll(deps: { styles: StyleSource }): ValidateBrol
     const perItem = items.flatMap((item, at) => {
       const found = Object.hasOwn(media, item.id) ? media[item.id] : undefined;
       const fileIssues = found === undefined ? [] : mediaIssues({ item, at, media: found, places });
-      return [...unknownTransition(item, at, style), ...fileIssues];
+      return [
+        ...unknownTransition(item, at, style),
+        ...splitTransition(item, at, plan),
+        ...fileIssues,
+      ];
     });
     const defaults = files.value.broll === undefined ? [styleDefaults(plan.style.id)] : [];
     const sounds = await brollSounds(plan, analysis);
