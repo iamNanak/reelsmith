@@ -20,7 +20,7 @@ const IMAGE_FORMATS = new Set(['image2', 'png', 'webp', 'gif', 'apng']);
 const isImageFormat = (formatName: string): boolean =>
   formatName.split(',').some((name) => IMAGE_FORMATS.has(name) || name.endsWith('_pipe'));
 
-const unsupported = (path: string, why: string): EngineError =>
+export const brollUnsupported = (path: string, why: string): EngineError =>
   engineError(
     'BROLL_UNSUPPORTED',
     `B-roll file ${path} ${why}.`,
@@ -48,12 +48,12 @@ export function classifyBrollMedia(
   path: string,
 ): Result<BrollMediaFacts, EngineError> {
   const { video } = facts;
-  if (video === undefined) return err(unsupported(path, 'has no picture (audio only?)'));
+  if (video === undefined) return err(brollUnsupported(path, 'has no picture (audio only?)'));
   const [width, height] = [video.displayWidth, video.displayHeight];
-  if (width <= 0 || height <= 0) return err(unsupported(path, 'has no readable picture size'));
+  if (width <= 0 || height <= 0) return err(brollUnsupported(path, 'has no readable picture size'));
   if (isStill(facts)) return ok({ kind: 'image', path, width, height });
   if (isMoving(facts)) {
     return ok({ kind: 'video', path, width, height, durationMs: lengthMs(facts) });
   }
-  return err(unsupported(path, 'is too short to use as a video'));
+  return err(brollUnsupported(path, 'is too short to use as a video'));
 }

@@ -1,10 +1,14 @@
-import { engineError, err, type EngineError, type Result } from '@reelsmith/schema';
-import { classifyBrollMedia, type BrollMediaFacts } from '../domain/broll-media.js';
+import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import {
+  brollUnsupported,
+  classifyBrollMedia,
+  type BrollMediaFacts,
+} from '../domain/broll-media.js';
 import { heicCacheName, isHeif } from '../domain/heif-sniff.js';
 import { sipsArgs } from '../domain/sips-command.js';
 import type { HostOs } from '../domain/toolchain.js';
 import type { FileHead } from '../ports/file-head.port.js';
-import type { ProcessRunner } from '../ports/process-runner.port.js';
+import type { ProcessError, ProcessRunner } from '../ports/process-runner.port.js';
 import type { SourceProbe } from '../ports/source-probe.port.js';
 
 export interface BrollProbeRequest {
@@ -33,13 +37,6 @@ const heicUnsupported = (path: string): EngineError =>
     'Save it as JPEG or PNG and use that file.',
   );
 
-const unsupported = (path: string, detail: string): EngineError =>
-  engineError(
-    'BROLL_UNSUPPORTED',
-    `B-roll file ${path} could not be read: ${detail}`,
-    'Use a JPEG, PNG, WebP, GIF, MP4 or MOV file.',
-  );
-
 /** Converts a HEIC once with macOS `sips` into <workDir>/broll-cache/; later calls reuse it. */
 async function convertHeic(
   deps: ProbeBrollDeps,
@@ -47,20 +44,29 @@ async function convertHeic(
 ): Promise<Result<string, EngineError>> {
   const dir = `${req.workDir}/broll-cache`;
   const output = `${dir}/${heicCacheName(req.path, req.sizeBytes, req.mtimeMs)}`;
-  if (await deps.fileHead.exists(output)) return { ok: true, value: output };
+  if (await deps.fileHead.exists(output)) return ok(output);
   const made = await deps.fileHead.makeDir(dir);
   if (!made.ok) return made;
+  // sips writes a `.part` file that is renamed only on success, so a killed run never
+  // leaves a truncated PNG that a later call would reuse.
+  const part = `${output}.part`;
   const options = req.signal === undefined ? {} : { signal: req.signal };
-  const ran = await deps.runner.run({ file: SIPS, args: sipsArgs(req.path, output) }, options);
+  const ran = await deps.runner.run({ file: SIPS, args: sipsArgs(req.path, part) }, options);
   if (!ran.ok) {
-    const aborted = ran.error.kind === 'aborted';
-    return err(
-      aborted
-        ? engineError('ABORTED', 'Stopped by request.')
-        : unsupported(req.path, `sips failed (${ran.error.stderrTail.trim() || ran.error.kind})`),
-    );
+    await deps.fileHead.remove(part);
+    return err(sipsFailure(req.path, ran.error));
   }
-  return { ok: true, value: output };
+  const moved = await deps.fileHead.rename(part, output);
+  if (!moved.ok) await deps.fileHead.remove(part);
+  return moved.ok ? ok(output) : moved;
+}
+
+function sipsFailure(path: string, error: ProcessError): EngineError {
+  if (error.kind === 'aborted') return engineError('ABORTED', 'Stopped by request.');
+  return brollUnsupported(
+    path,
+    `could not be converted by sips (${error.stderrTail.trim() || error.kind})`,
+  );
 }
 
 /** Describes one B-roll file: an image, or a video with its length. HEIC → PNG on macOS. */
@@ -81,7 +87,7 @@ export async function probeBroll(
   if (!probed.ok) {
     return probed.error.code === 'ABORTED'
       ? probed
-      : err(unsupported(req.path, probed.error.message));
+      : err(brollUnsupported(req.path, `could not be read (${probed.error.message})`));
   }
   return classifyBrollMedia(probed.value, path);
 }

@@ -26,13 +26,25 @@ const imageFacts: ProbeFacts = {
   },
 };
 
-function setup(options: { head: Uint8Array; os: HostOs; cached?: boolean; probeOk?: boolean }) {
+function setup(options: {
+  head: Uint8Array;
+  os: HostOs;
+  cached?: boolean;
+  probeOk?: boolean;
+  sipsFails?: boolean;
+}) {
   const sips: Command[] = [];
   const probed: string[] = [];
   const made: string[] = [];
+  const renamed: string[][] = [];
+  const removed: string[] = [];
   const runner: ProcessRunner = {
     run: (cmd) => {
       sips.push(cmd);
+      if (options.sipsFails === true) {
+        const error = { kind: 'exit' as const, command: cmd.file, stderrTail: 'boom' };
+        return Promise.resolve(err(error));
+      }
       return Promise.resolve(ok({ exitCode: 0, stdout: new Uint8Array(), stderrTail: '' }));
     },
     spawn: () => {
@@ -45,6 +57,14 @@ function setup(options: { head: Uint8Array; os: HostOs; cached?: boolean; probeO
   const fileHead: FileHead = {
     readHead: () => Promise.resolve(ok(options.head)),
     exists: () => Promise.resolve(options.cached === true),
+    rename: (from, to) => {
+      renamed.push([from, to]);
+      return Promise.resolve(ok(true as const));
+    },
+    remove: (path) => {
+      removed.push(path);
+      return Promise.resolve();
+    },
     makeDir: (path) => {
       made.push(path);
       return Promise.resolve(ok(true as const));
@@ -65,7 +85,7 @@ function setup(options: { head: Uint8Array; os: HostOs; cached?: boolean; probeO
       },
     },
   };
-  return { deps, sips, probed, made };
+  return { deps, sips, probed, made, renamed, removed };
 }
 
 const req = { path: '/in/p.heic', sizeBytes: 5, mtimeMs: 7, workDir: '/work' };
@@ -84,12 +104,14 @@ describe('probeBroll', () => {
   );
 
   it('HEIC on darwin runs sips once into broll-cache, probing the PNG', async () => {
-    const { deps, sips, probed, made } = setup({ head: heicHead, os: 'darwin' });
+    const { deps, sips, probed, made, renamed } = setup({ head: heicHead, os: 'darwin' });
     const result = await probeBroll(deps, req);
     expect(sips).toHaveLength(1);
     expect(sips[0]?.file).toBe('/usr/bin/sips');
-    const out = sips[0]?.args.at(-1) ?? '';
-    expect(out).toMatch(/^\/work\/broll-cache\/[0-9a-f]{16}\.png$/);
+    const part = sips[0]?.args.at(-1) ?? '';
+    expect(part).toMatch(/^\/work\/broll-cache\/[0-9a-f]{16}\.png\.part$/);
+    const out = part.replace(/\.part$/, '');
+    expect(renamed).toEqual([[part, out]]);
     expect(made).toEqual(['/work/broll-cache']);
     expect(probed).toEqual([out]);
     expect(result).toEqual({
@@ -119,5 +141,21 @@ describe('probeBroll', () => {
     const result = await probeBroll(deps, { ...req, path: '/in/bad.jpg' });
     expect(!result.ok && result.error.code).toBe('BROLL_UNSUPPORTED');
     expect(!result.ok && result.error.message).toContain('/in/bad.jpg');
+  });
+
+  it('a sips failure leaves no cache entry, so the next call runs sips again', async () => {
+    const { deps, sips, renamed, removed } = setup({
+      head: heicHead,
+      os: 'darwin',
+      sipsFails: true,
+    });
+    const first = await probeBroll(deps, req);
+    const second = await probeBroll(deps, req);
+    expect(!first.ok && first.error.code).toBe('BROLL_UNSUPPORTED');
+    expect(!second.ok && second.error.code).toBe('BROLL_UNSUPPORTED');
+    expect(sips).toHaveLength(2);
+    expect(renamed).toHaveLength(0);
+    expect(removed).toHaveLength(2);
+    expect(removed[0]).toMatch(/\.png\.part$/);
   });
 });
