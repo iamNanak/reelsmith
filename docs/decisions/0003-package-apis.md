@@ -375,6 +375,16 @@ written whole. `SUBTITLES_NO_TRANSLATION` without a translation. Whenever the pl
 translation (`show` does not matter), `subtitlesFor` breaks spoken cues at its segment boundaries
 so both files line up; without one its cues are unchanged.
 
+**Revision (social look): transitions, emoji pass, auto colour.** `RenderRequest` gains
+`transitions?: 'none' | 'auto' | TransitionKind` (`flash-white`, `flash-black`, `blur`, `push`,
+`zoom-through`, `glitch`) and `emojis?: EmojiPopSpec[]`; `RendererDeps.emojis?: { frames, dir,
+fileFor }`. Transitions change only the pixels of the ±160 ms around a hard cut (auto: at most one
+per 6 s, none within 1.5 s of either end), so audio and speech are untouched. The emoji pass draws
+after the front cues and before the captions and warns `EMOJI_NO_ROOM`, `EMOJI_PACK_MISSING` or
+`EMOJI_FACE_UNKNOWN`. encode: `SourceFramesRequest.autoColour?: { strength }` samples up to 24
+keyframes and adds a partial grey-world white balance, exposure, gentle contrast and saturation as
+`colorchannelmixer` + `curves` (LGPL) before the grade; without it the graph is unchanged.
+
 ## `@reelsmith/viz` (P2-4, `63d02cc`, `ffd8a65`)
 
 ```ts
@@ -397,6 +407,14 @@ supports (text ≥ 4% of the frame, safe area, colours, purity, 300–500 ms eas
 `findVisualMoments` uses plain heuristics with spoken-number parsing and never invents numbers.
 Dependencies: d3-scale, d3-shape, d3-interpolate, d3-ease, d3-geo, topojson-client, world-atlas
 (ISC/BSD-3-Clause).
+
+**Revision (social look): emoji pops.** `pickEmojiPops(words, { minGapMs?, overrides? })` picks
+pops from a curated keyword table (English plus common Hinglish, 38 emojis, strong ones first,
+then emphasised words), at least `EMOJI_MIN_GAP_MS = 5000` apart; an override pins or drops a word.
+`emojiPopFrame(req)` is the pop template (scale overshoot in 220 ms, hold, 260 ms fade; 1.4 s in
+all, cut short by the next pop): a `DisplayList` with one image `emoji:<code>` above the caption page
+on screen, off the grown face box, or `{ items: [], noRoom: true }`. Glyphs are Noto Emoji PNGs
+(Apache-2.0) installed through the asset store (`emojiAssetManifest()`, id `emoji:noto`).
 
 ## `@reelsmith/clone` (P2-5, `55cdbc8`)
 

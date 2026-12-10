@@ -1,0 +1,68 @@
+Proposal, not applied: move the social look from render options into the plan.
+All new fields are optional and off when absent, so v1 plans and golden stills are unchanged.
+Apply with: git apply -p1 docs/proposals/social-look-schema.diff (from the repo root)
+
+diff -ruN a/packages/schema/src/domain/edit-plan.ts b/packages/schema/src/domain/edit-plan.ts
+--- a/packages/schema/src/domain/edit-plan.ts	2026-12-10 23:32:10
++++ b/packages/schema/src/domain/edit-plan.ts	2026-12-10 23:32:10
+@@ -5,6 +5,7 @@
+ import { CaptionsSchema } from './caption.js';
+ import { CutSchema } from './cut.js';
+ import { GradeSchema } from './grade.js';
++import { LookSchema } from './look.js';
+ import { StyleSchema } from './style.js';
+ import { AbsolutePathSchema } from './text.js';
+ import { VisualSchema } from './visual.js';
+@@ -35,6 +36,8 @@
+   visuals: z.array(VisualSchema).optional(),
+   camera: CameraSchema.optional(),
+   grade: GradeSchema.optional(),
++  /** Emoji pops and cut transitions; absent means off. Today these are render options. */
++  look: LookSchema.optional(),
+   /**
+    * How the source is cropped when the canvas is narrower (or shorter) than the clip:
+    * `face` follows the speaker's face (auto-reframe) and falls back to the centre crop with a
+diff -ruN a/packages/schema/src/domain/grade.ts b/packages/schema/src/domain/grade.ts
+--- a/packages/schema/src/domain/grade.ts	2026-12-10 23:32:10
++++ b/packages/schema/src/domain/grade.ts	2026-12-10 23:32:10
+@@ -21,6 +21,8 @@
+   lutId: z.string().min(1),
+   strength: z.number().min(0).max(1).default(1),
+   ranges: z.array(GradeRangeSchema).optional(),
++  /** Per-clip correction measured from sampled frames (white balance, exposure), before the LUT. */
++  auto: z.strictObject({ strength: z.number().min(0).max(1).default(0.7) }).optional(),
+ });
+ 
+ export type GradeRange = z.infer<typeof GradeRangeSchema>;
+diff -ruN a/packages/schema/src/domain/look.ts b/packages/schema/src/domain/look.ts
+--- a/packages/schema/src/domain/look.ts	1970-01-01 05:30:00
++++ b/packages/schema/src/domain/look.ts	2026-12-10 23:32:10
+@@ -0,0 +1,28 @@
++import { z } from 'zod';
++
++export const TRANSITION_KINDS = [
++  'flash-white',
++  'flash-black',
++  'blur',
++  'push',
++  'zoom-through',
++  'glitch',
++] as const;
++
++/** An emoji pinned to a word (`🔥` or `1f525`), or null for no emoji on that word. */
++export const EmojiOverrideSchema = z.strictObject({
++  word: z.number().int().nonnegative(),
++  emoji: z.string().min(1).max(16).nullable(),
++});
++
++/**
++ * Social look: emoji pops on key words and transitions at hard cuts. Absent means off, so
++ * existing plans render exactly as before. Auto colour lives on `grade.auto`.
++ */
++export const LookSchema = z.strictObject({
++  emojis: z.enum(['off', 'auto']).default('off'),
++  emojiOverrides: z.array(EmojiOverrideSchema).max(40).optional(),
++  transitions: z.enum(['none', 'auto', ...TRANSITION_KINDS]).default('none'),
++});
++
++export type Look = z.infer<typeof LookSchema>;
