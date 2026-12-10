@@ -1,4 +1,5 @@
 import type { Cut, TimeRange, TranscriptWord } from '@reelsmith/schema';
+import { findRetakes } from './retakes.js';
 
 /** Preferred room left between a cut edge and a kept word. */
 const CUT_PAD_MS = 150;
@@ -20,7 +21,10 @@ export interface SuggestCutsInput {
   readonly extraFillers?: readonly TimeRange[];
 }
 
-type Reason = 'dead-air' | 'filler';
+type Reason = 'dead-air' | 'filler' | 'retake';
+
+/** When proposals merge, the higher reason names the cut. */
+const REASON_RANK: Record<Reason, number> = { 'dead-air': 0, filler: 1, retake: 2 };
 
 interface Proposal {
   readonly range: TimeRange;
@@ -28,7 +32,8 @@ interface Proposal {
 }
 
 /**
- * Proposes padded, sorted, non-overlapping cuts for dead air and fillers. Every edge is at
+ * Proposes padded, sorted, non-overlapping cuts for dead air, fillers and retakes (the earlier
+ * take of a phrase said twice in a row, fillers between the takes ignored). Every edge is at
  * least 120 ms (ideally 150 ms) from a kept word and no cut removes part of a word, so a plan
  * made of these cuts passes checkPlanAgainstAnalysis without CUT_SPLITS_WORD or CUT_TOO_TIGHT.
  */
@@ -40,7 +45,10 @@ export function suggestCuts(input: SuggestCutsInput): Cut[] {
   const fillerSpans = [...fillerRuns(input.words), ...(input.extraFillers ?? [])];
   const proposals = [
     ...input.deadAir.map((gap) => deadAirCut(gap, input.durationMs)),
-    ...fillerSpans.map((span) => fillerCut({ span, kept, durationMs: input.durationMs })),
+    ...fillerSpans.map((span) =>
+      paddedCut({ span, kept, durationMs: input.durationMs, reason: 'filler' }),
+    ),
+    ...retakeCuts(input.words, input.durationMs),
   ].filter((proposal): proposal is Proposal => proposal !== undefined);
   const merged = mergeProposals(proposals);
   const removed = merged.reduce((sum, { range }) => sum + range.endMs - range.startMs, 0);
@@ -75,14 +83,36 @@ function fillerRuns(words: readonly TranscriptWord[]): TimeRange[] {
   return runs;
 }
 
-interface FillerCutInput {
+/**
+ * Each earlier take, with any fillers trailing it, as a padded cut. Padding is kept to every
+ * word outside the take, fillers included, so no edge lands inside a word.
+ */
+function retakeCuts(
+  words: readonly TranscriptWord[],
+  durationMs: number,
+): (Proposal | undefined)[] {
+  const kept = words.filter((word) => !word.filler);
+  return findRetakes(kept).map(({ fromIndex, toIndex }) => {
+    const lastIndex = (kept.find((word) => word.i > toIndex)?.i ?? Infinity) - 1;
+    const take = words.filter((word) => word.i >= fromIndex && word.i <= lastIndex);
+    const span = {
+      startMs: take[0]?.range.startMs ?? 0,
+      endMs: Math.max(...take.map((word) => word.range.endMs)),
+    };
+    const others = words.filter((word) => word.i < fromIndex || word.i > lastIndex);
+    return paddedCut({ span, kept: others, durationMs, reason: 'retake' });
+  });
+}
+
+interface PaddedCutInput {
   readonly span: TimeRange;
   readonly kept: readonly TranscriptWord[];
   readonly durationMs: number;
+  readonly reason: Reason;
 }
 
 /** Removes the span and the silence around it, keeping padding to the kept neighbours. */
-function fillerCut({ span, kept, durationMs }: FillerCutInput): Proposal | undefined {
+function paddedCut({ span, kept, durationMs, reason }: PaddedCutInput): Proposal | undefined {
   const before = kept.findLast((word) => word.range.endMs <= span.startMs);
   const after = kept.find((word) => word.range.startMs >= span.endMs);
   const startMs =
@@ -100,16 +130,14 @@ function fillerCut({ span, kept, durationMs }: FillerCutInput): Proposal | undef
           Math.max(after.range.startMs - CUT_PAD_MS, span.endMs),
         );
   const clean = startMs <= span.startMs && endMs >= span.endMs && !overlapsKept(span, kept);
-  return clean && endMs - startMs >= MIN_CUT_MS
-    ? { range: { startMs, endMs }, reason: 'filler' }
-    : undefined;
+  return clean && endMs - startMs >= MIN_CUT_MS ? { range: { startMs, endMs }, reason } : undefined;
 }
 
 function overlapsKept(span: TimeRange, kept: readonly TranscriptWord[]): boolean {
   return kept.some((word) => word.range.startMs < span.endMs && word.range.endMs > span.startMs);
 }
 
-/** Sorted; overlapping or touching proposals become one, a filler reason wins. */
+/** Sorted; overlapping or touching proposals become one, named by the higher-ranked reason. */
 function mergeProposals(proposals: readonly Proposal[]): Proposal[] {
   const sorted = [...proposals].sort((a, b) => a.range.startMs - b.range.startMs);
   const merged: Proposal[] = [];
@@ -124,7 +152,8 @@ function mergeProposals(proposals: readonly Proposal[]): Proposal[] {
         startMs: last.range.startMs,
         endMs: Math.max(last.range.endMs, proposal.range.endMs),
       },
-      reason: last.reason === 'filler' || proposal.reason === 'filler' ? 'filler' : 'dead-air',
+      reason:
+        REASON_RANK[proposal.reason] > REASON_RANK[last.reason] ? proposal.reason : last.reason,
     };
   }
   return merged;
