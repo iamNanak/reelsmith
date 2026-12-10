@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createFakeBrollLibrary } from '../../src/adapters/fakes/fake-broll-library.adapter.js';
 import type { StoredBrollPlan } from '../../src/domain/broll-plan-record.js';
+import type { BrollLibrary } from '../../src/ports/broll-library.port.js';
 import type { BeatIdea } from '../../src/domain/director-types.js';
 import { analyzedAndPlanned, startHarness, untilDone, type Harness } from '../harness.js';
 
@@ -71,6 +73,33 @@ describe('plan_broll', () => {
 });
 
 describe('source_broll', () => {
+  it('searches for one picture beat at a time', async () => {
+    let running = 0;
+    let most = 0;
+    const fake = createFakeBrollLibrary();
+    const broll: BrollLibrary = {
+      ...fake,
+      search: async (query, options) => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((done) => setTimeout(done, 20));
+        running -= 1;
+        return fake.search(query, options);
+      },
+    };
+    h = await startHarness({ overrides: { broll } });
+    const { planBrollId } = await planned(h);
+    const result = await h.call('source_broll', {
+      planBrollId,
+      approve: [
+        { id: 'b1', alt: 1 },
+        { id: 'b1', alt: 1 },
+      ],
+    });
+    expect(result.isError).toBe(false);
+    expect(most).toBe(1);
+  });
+
   it('builds a ready add_visual for a graphic and pictures to pick for a stock beat', async () => {
     h = await startHarness();
     const { planBrollId } = await planned(h);

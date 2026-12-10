@@ -237,6 +237,22 @@ function unknownBeats(
   );
 }
 
+/**
+ * Picture searches one after another: run side by side they queue behind the web source's
+ * pacing and time out.
+ */
+function oneSearchAtATime(library: BrollLibrary): BrollLibrary {
+  let last: Promise<unknown> = Promise.resolve();
+  return {
+    ...library,
+    search: (query, options) => {
+      const next = last.then(() => library.search(query, options));
+      last = next.catch(() => undefined);
+      return next;
+    },
+  };
+}
+
 /** Each approved beat sourced side by side: graphics built, receipts fetched, pictures searched. */
 export async function sourceBroll(
   deps: SourceDeps,
@@ -246,12 +262,13 @@ export async function sourceBroll(
   if (!plan.ok) return plan;
   const bad = unknownBeats(plan.value, req.approve);
   if (bad !== undefined) return bad;
+  const paced = { ...deps, broll: oneSearchAtATime(deps.broll) };
   const beats = await Promise.all(
     req.approve.map((choice) => {
       const beat = plan.value.beats.find((b) => b.id === choice.id);
       return beat === undefined
         ? Promise.resolve(undefined)
-        : sourceOne(deps, { beat, choice, req });
+        : sourceOne(paced, { beat, choice, req });
     }),
   );
   return ok({ plan: plan.value, beats: beats.filter((b): b is SourcedBeat => b !== undefined) });
