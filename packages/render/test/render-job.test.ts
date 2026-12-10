@@ -55,7 +55,7 @@ describe('render job on fakes: the happy path', { timeout: 60_000 }, () => {
     );
   });
 
-  it('draws background → cue → masked speaker → captions', async () => {
+  it('draws background → cue → masked speaker → scrim → captions', async () => {
     const harness = fakeHarness();
     // Frame 20 (667 ms): the first cue is entering and "Nobody" is highlighted.
     await job(harness)({
@@ -65,7 +65,8 @@ describe('render job on fakes: the happy path', { timeout: 60_000 }, () => {
       sink: recordingSink(),
     });
     const calls = harness.surfaces[0]?.calls ?? [];
-    expect(calls.slice(-4)).toEqual(['frame', 'layer', 'masked', 'layer']);
+    // The synthetic footage is bright behind the captions, so an adaptive scrim goes under them.
+    expect(calls.slice(-5)).toEqual(['frame', 'layer', 'masked', 'layer', 'layer']);
   });
 
   it('hands the sink a new buffer each frame, which later frames never change', async () => {

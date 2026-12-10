@@ -222,3 +222,35 @@ describe('CaptionPass', () => {
     });
   });
 });
+
+describe('CaptionPass scrim', () => {
+  const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), DEFAULT_CAPTION_DESIGN);
+  const footage = (grey: number): RgbaFrame => ({
+    ...NINE_SIXTEEN,
+    data: new Uint8Array(NINE_SIXTEEN.width * NINE_SIXTEEN.height * 4).fill(grey),
+  });
+
+  function calls(frame: RgbaFrame, scrim?: boolean): string[] {
+    const surface = createFakeSurface(NINE_SIXTEEN);
+    const input = { surface, painter: createFakePainter(NINE_SIXTEEN), pages: [page], look };
+    const rate = { num: 30, den: 1 };
+    const pass = new CaptionPass({
+      ...input,
+      layouts: [layout],
+      rate,
+      ...(scrim === undefined ? {} : { scrim }),
+    });
+    pass.render(frame, ctx(0));
+    pass.render(frame, ctx(500));
+    return surface.calls;
+  }
+
+  it('backs a page over bright footage, under the caption on every frame', () => {
+    expect(calls(footage(240))).toEqual(['layer', 'layer', 'layer', 'layer']);
+  });
+
+  it('draws no scrim over dark footage, or when turned off', () => {
+    expect(calls(footage(20))).toEqual(['layer', 'layer']);
+    expect(calls(footage(240), false)).toEqual(['layer', 'layer']);
+  });
+});

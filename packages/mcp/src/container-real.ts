@@ -38,7 +38,12 @@ import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapt
 import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { assetDirsFor } from './container-assets.js';
-import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
+import {
+  createRealAnalyzer,
+  faceTrackPathIn,
+  maskPathIn,
+  shotChangesIn,
+} from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type {
   AssetCatalog,
@@ -164,7 +169,8 @@ function reelRenderer(parts: {
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
     musicPath: (trackId) => music.trackPath(trackId),
-    render: (req) => renderer.render(req),
+    render: async (req) =>
+      renderer.render({ ...req, ...(await shotChangesIn(req.analysis, workDir)) }),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),

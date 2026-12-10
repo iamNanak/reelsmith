@@ -44,7 +44,8 @@ function count(frame: Uint8Array, paint: CaptionPaint | undefined, hex: string):
 
 describe('caption highlights (real engine)', { timeout: 60_000 }, () => {
   it('karaoke: said, spoken and upcoming words each show their colour', async () => {
-    const { frame, paint } = await lastFrame(presetPlan('karaoke-box'), MID_PAGE);
+    // A hand emphasis on the spoken 'TELLS' keeps the page free of an auto pick ('NOBODY').
+    const { frame, paint } = await lastFrame(presetPlan('karaoke-box', [1]), MID_PAGE);
     expect(['NOBODY', 'TELLS', 'YOU'].map((text) => colourOf(paint, text))).toEqual([
       '#111111',
       '#D7263D',
