@@ -21,17 +21,21 @@ describe('template catalog', () => {
     expect(listTemplates().map((t) => t.id)).toEqual(folders);
   });
 
-  it('ships the first 8 templates from the brief, plus picture B-roll', () => {
+  it('ships the first 8 templates from the brief, plus picture and B-roll graphics', () => {
     expect(folders).toEqual([
       'before-after',
       'comparison-bars',
+      'key-word',
       'line-reveal',
       'map-highlight',
       'photo',
+      'process-flow',
       'progress-ring',
+      'short-list',
       'stat-counter',
       'steps-list',
       'timeline',
+      'versus',
     ]);
   });
 });
