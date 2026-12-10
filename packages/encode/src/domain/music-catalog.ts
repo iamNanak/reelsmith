@@ -76,6 +76,11 @@ const MusicTrackSchema = z.strictObject({
    * (`musicBeatTimes`). Measured by `scripts/measure-beats.ts` (clone's `measureBeatGrid`).
    */
   firstBeatMs: MsSchema.max(5000),
+  /**
+   * How clearly the grid stands out (comb score over the mean onset, same script); under
+   * CLEAR_BEAT_STRENGTH the beats are a guess and accents do not snap to them.
+   */
+  beatStrength: z.number().min(0).max(20).optional(),
   energy: z.enum(['low', 'medium', 'high']),
   vocals: z.boolean(),
   /** Length of the processed file. */

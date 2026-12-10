@@ -107,10 +107,13 @@ async function revisionSteps(
   const warnings: PlanIssue[] = [];
   const uses = (op: RevisionCommand['op']) => commands.some((command) => command.op === op);
   const styles = uses('swap_style') ? await deps.styles.listStyles() : [];
-  const sounds = uses('auto_motion') ? (await deps.assets.listSounds()).map((s) => s.id) : [];
+  const motion = uses('auto_motion');
+  const [sounds, tracks] = motion
+    ? await Promise.all([deps.assets.listSounds(), deps.music.listTracks()])
+    : [[], []];
   const steps = commands.map((command) => {
     if (command.op === 'auto_motion') {
-      return autoMotionStep(command.intensity, { analysis, sounds });
+      return autoMotionStep(command.intensity, { analysis, sounds, tracks });
     }
     if (command.op !== 'swap_style') return revisionStep(command);
     const presets = styles.find((style) => style.id === command.id)?.hookPresets ?? [];

@@ -19,6 +19,8 @@ import type { ReelAudioSpec, ReelMusic, VoiceSpec } from '../domain/reel-audio.j
 import { linkedAbort } from './frame-stream.js';
 import type { OutputWarning } from '../domain/output-qa.js';
 import { levelVoice } from './level-voice.js';
+import type { SfxLevels } from '../domain/sfx-levels.js';
+import { levelSounds } from './level-sounds.js';
 import { measureLoudness } from './measure-loudness.js';
 import { frameRateOf } from './open-source-frames.js';
 import { checkSpace, nothingKept, type EncoderDeps, type ProgressFn } from './output-checks.js';
@@ -41,6 +43,8 @@ export interface ReelEncoderRequest {
   readonly sfx?: readonly Sfx[];
   /** Voice clean-up and censored words, applied to the cut speech before the mix. */
   readonly voice?: VoiceSpec;
+  /** Sound effects' steps under the voice by role (default ui −14, whoosh −12, impact −8 dB). */
+  readonly sfxLevels?: Partial<SfxLevels>;
   readonly onProgress?: ProgressFn;
   /**
    * Each sound effect left out (before the sink is returned), then on close each output QA
@@ -136,14 +140,11 @@ export async function openReelEncoder(
   if (space !== undefined) return err(space);
   const { sounds, warnings } = prepareSounds(deps.assets, { ...req, plan, rate: rate.value });
   for (const warning of warnings) req.onWarning?.(warning);
+  const spec = { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) };
   req.onProgress?.({ stage: 'loudness', percent: 0 });
-  const leveled = await levelVoice(
-    deps,
-    { ...audioSpec(req, plan), ...(sounds.length === 0 ? {} : { sounds }) },
-    req.signal,
-  );
+  const leveled = await levelVoice(deps, spec, req.signal);
   if (!leveled.ok) return leveled;
-  const audio = leveled.value;
+  const audio = await levelSounds(deps, { ...req, audio: leveled.value });
   const loudness = await measureLoudness(deps, audio, req.signal);
   if (!loudness.ok) return loudness;
   const size = reelSize(req.canvas);

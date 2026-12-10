@@ -1,15 +1,28 @@
 import { compositeCommand, prepareEdit, type EditCommand, type EditStep } from '@reelsmith/edit';
 import { err, ok, type Analysis, type EditPlan, type PlanIssue } from '@reelsmith/schema';
 import { autoMotion } from './auto-motion.js';
+import type { BeatSnap, BeatTrack } from './auto-motion-beats.js';
 import type { MotionIntensity } from './auto-motion-profile.js';
+import type { SoundOption } from './auto-motion-sound-pick.js';
 
 export interface AutoMotionFacts {
   readonly analysis: Analysis;
-  readonly sounds: readonly string[];
+  readonly sounds: readonly SoundOption[];
+  readonly tracks: readonly BeatTrack[];
 }
 
-function describe(intensity: MotionIntensity, added: { moves: number; sfx: number }): string {
-  return `Auto motion (${intensity}): ${String(added.moves)} camera move${added.moves === 1 ? '' : 's'}, ${String(added.sfx)} sound effect${added.sfx === 1 ? '' : 's'}`;
+const SNAP_NOTE: Readonly<Record<BeatSnap, string>> = {
+  'on-beat': "; moves and hits on the music's beats and eighth notes",
+  'no-music': '',
+  'unclear-beat': "; the music's beat is unclear, so nothing was snapped to it",
+};
+
+function describe(
+  intensity: MotionIntensity,
+  result: { added: { moves: number; sfx: number }; beatSnap: BeatSnap },
+): string {
+  const { moves, sfx } = result.added;
+  return `Auto motion (${intensity}): ${String(moves)} camera move${moves === 1 ? '' : 's'}, ${String(sfx)} sound effect${sfx === 1 ? '' : 's'}${SNAP_NOTE[result.beatSnap]}`;
 }
 
 /**
@@ -19,7 +32,7 @@ function describe(intensity: MotionIntensity, added: { moves: number; sfx: numbe
 export function autoMotionStep(intensity: MotionIntensity, facts: AutoMotionFacts): EditStep {
   return (plan: EditPlan) => {
     const result = autoMotion({ plan, intensity, ...facts });
-    const description = describe(intensity, result.added);
+    const description = describe(intensity, result);
     const commands: EditCommand[] = [];
     let current = plan;
     const slices = [

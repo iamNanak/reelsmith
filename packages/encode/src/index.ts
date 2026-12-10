@@ -71,6 +71,8 @@ export {
 export type { MusicLibrary, MusicTrackStatus } from './ports/music-library.port.js';
 export type { MusicMood, MusicTrack } from './domain/music-catalog.js';
 export {
+  CLEAR_BEAT_STRENGTH,
+  hasClearBeat,
   musicBeatTimes,
   planMusicBeats,
   snapToBeat,
@@ -99,3 +101,16 @@ export type { BrollProbeRequest } from './application/probe-broll.js';
 export type { BrollMediaFacts } from './domain/broll-media.js';
 export type { FileHead } from './ports/file-head.port.js';
 export type { OutputWarning, OutputWarningCode } from './domain/output-qa.js';
+export {
+  DEFAULT_SFX_LEVELS,
+  LOUDNESS_CALIBRATION_DB,
+  roleOf,
+  voiceLoudnessAt,
+  voiceMatchedGainDb,
+  voicePeakDb,
+  type SfxLevels,
+  type SfxRole,
+  type Voice,
+} from './domain/sfx-levels.js';
+export { activeLoudness, kWeight } from './domain/k-loudness.js';
+export { measureVoice } from './application/level-sounds.js';

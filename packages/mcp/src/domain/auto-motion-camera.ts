@@ -6,6 +6,7 @@ import {
   type TimeRange,
   type TranscriptWord,
 } from '@reelsmith/schema';
+import { onBeat } from './auto-motion-beats.js';
 import type { MotionContext } from './auto-motion-profile.js';
 import { beatHints, type BeatHint } from './plan-hints.js';
 import { isContentWord, isNumberWord } from './word-kinds.js';
@@ -98,12 +99,38 @@ function baseSpan(at: BeatSpan, kind: string, durationMs: number): TimeRange | u
   return { startMs: onKey ? key.range.startMs : beat.startMs, endMs };
 }
 
-/** Punch-ins and zooms in turn, one per beat (or every other beat), around the user's own. */
+/**
+ * Punch-ins and zooms in turn, one per beat (or every other beat), around the user's own; each
+ * starts on the music's nearest beat when that keeps it clear of the user's moves.
+ */
 export function baseMoves(ctx: MotionContext): CameraMove[] {
+  const busy = busyRanges(ctx);
+  const moves = unsnappedBases(ctx, busy);
+  const snapped: CameraMove[] = [];
+  for (const move of moves) {
+    const start = onBeat(move.range.startMs, ctx.grid);
+    const range = { startMs: start, endMs: move.range.endMs };
+    const prev = snapped.at(-1);
+    const ok =
+      range.endMs - start >= MIN_BASE_MS &&
+      !busy.some((b) => overlaps(b, range)) &&
+      (prev === undefined || start - prev.range.startMs >= MIN_BASE_MS);
+    const next = ok ? { ...move, range } : move;
+    if (prev !== undefined && prev.range.endMs > next.range.startMs) {
+      snapped[snapped.length - 1] = {
+        ...prev,
+        range: { ...prev.range, endMs: next.range.startMs },
+      };
+    }
+    snapped.push(next);
+  }
+  return snapped;
+}
+
+function unsnappedBases(ctx: MotionContext, busy: readonly TimeRange[]): CameraMove[] {
   const { profile } = ctx;
   const words = keptTranscript(ctx);
   const beats = beatHints(words);
-  const busy = busyRanges(ctx);
   return beats.flatMap((_, k): CameraMove[] => {
     if (k % profile.baseEvery !== 0) return [];
     const turn = Math.floor(k / profile.baseEvery) % profile.baseKinds.length;
@@ -117,6 +144,8 @@ export function baseMoves(ctx: MotionContext): CameraMove[] {
 
 interface AccentPick {
   readonly word: TranscriptWord;
+  /** Source ms the accent starts: its word's onset, or the music's beat within the window. */
+  readonly startMs: number;
   readonly outputMs: number;
   readonly score: number;
   readonly strong: boolean;
@@ -148,7 +177,8 @@ function accentCandidates(ctx: MotionContext): AccentPick[] {
       const number = isNumberWord(word.text);
       const score =
         (featured.has(word.i) ? 3 : 0) + (emphasis.has(word.i) ? 2 : 0) + (number ? 2 : 0);
-      return score < 2 ? [] : [{ word, outputMs, score, strong: number || featured.has(word.i) }];
+      const strong = number || featured.has(word.i);
+      return score < 2 ? [] : [{ word, startMs: word.range.startMs, outputMs, score, strong }];
     })
     .sort((a, b) => b.score - a.score || a.outputMs - b.outputMs);
 }
@@ -171,9 +201,10 @@ export function accentMoves(ctx: MotionContext, bases: readonly CameraMove[]): C
   const visuals = visualRanges(ctx).map(withEntrance);
   const jumps = jumpStarts(ctx, bases);
   const picks: AccentPick[] = [];
-  for (const pick of accentCandidates(ctx)) {
+  for (const candidate of accentCandidates(ctx)) {
     if (picks.length >= budget) break;
-    const start = pick.word.range.startMs;
+    const pick = snappedPick(ctx, candidate);
+    const start = pick.startMs;
     const range = { startMs: start, endMs: start + ACCENT_MS };
     const spaced = taken.every((ms) => Math.abs(ms - pick.outputMs) >= ctx.profile.accentGapMs);
     const fits = start >= PUNCH_LEAD_MS && range.endMs <= ctx.analysis.media.durationMs;
@@ -185,8 +216,15 @@ export function accentMoves(ctx: MotionContext, bases: readonly CameraMove[]): C
   return picks.map((pick) => accentMove(ctx, pick));
 }
 
+/** The pick moved onto the nearest beat, when that moment is still in the reel. */
+function snappedPick(ctx: MotionContext, pick: AccentPick): AccentPick {
+  const startMs = onBeat(pick.startMs, ctx.grid);
+  const outputMs = toOutputMs(ctx.timeline, startMs);
+  return outputMs === undefined ? pick : { ...pick, startMs, outputMs };
+}
+
 function accentMove(ctx: MotionContext, pick: AccentPick): CameraMove {
-  const start = pick.word.range.startMs;
+  const start = pick.startMs;
   const kind = pick.strong ? 'hit' : 'punch';
   const scale = pick.strong ? ctx.profile.hitScale : ctx.profile.punchScale;
   return {

@@ -18,6 +18,7 @@ export function createEncodeMusicLibrary(library: EncodeMusicLibrary): MusicLibr
           moods: track.moods,
           bpm: track.bpm,
           firstBeatMs: track.firstBeatMs,
+          ...(track.beatStrength === undefined ? {} : { beatStrength: track.beatStrength }),
           durationMs: track.durationMs,
           installed,
           sizeBytes: track.source.bytes,

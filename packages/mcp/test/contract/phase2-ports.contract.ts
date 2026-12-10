@@ -16,6 +16,17 @@ export function assetCatalogContract(name: string, make: () => AssetCatalog): vo
       );
       for (const asset of [...luts, ...sounds]) expect(asset.title.length).toBeGreaterThan(0);
     });
+
+    it('gives every kit sound a category and peak time, and each old id the kit id it plays', async () => {
+      const sounds = await make().listSounds();
+      const kit = sounds.filter((sound) => sound.aliasOf === undefined);
+      expect(kit.map((s) => s.category)).toEqual(
+        expect.arrayContaining(['whoosh', 'impact', 'pop']),
+      );
+      for (const sound of kit) expect(sound.peakAtMs, sound.id).toBeGreaterThanOrEqual(0);
+      const whoosh = sounds.find((sound) => sound.id === 'whoosh');
+      expect(sounds.some((sound) => sound.id === whoosh?.aliasOf)).toBe(true);
+    });
   });
 }
 

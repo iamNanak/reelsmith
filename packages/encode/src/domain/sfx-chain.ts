@@ -3,12 +3,21 @@ import { filter, type FilterGraphBuilder } from './filter-graph.js';
 import type { FrameSpanPlan, MediaGrid } from './frame-spans.js';
 import { frameToMs, frameToSample } from './rational.js';
 
+/** What the index says about a sound, so its level can be set against the voice. */
+export interface SoundLevelFacts {
+  readonly category: string;
+  readonly mixPeakDb: number;
+  readonly activeLufs: number;
+}
+
 /** A plan sound effect with its file found: `atMs` is still SOURCE time. */
 export interface ResolvedSound {
   readonly id: string;
   readonly path: string;
   readonly atMs: number;
   readonly gainDb: number;
+  /** Absent for an index without peaks: `gainDb` then plays as written. */
+  readonly level?: SoundLevelFacts;
 }
 
 /** A sound effect placed on the OUTPUT: it starts at `startSample` of the reel's audio. */
@@ -17,6 +26,9 @@ export interface PlacedSound {
   readonly path: string;
   readonly startSample: number;
   readonly gainDb: number;
+  readonly level?: SoundLevelFacts;
+  /** The SOURCE moment it starts at, where the voice is measured; absent in older callers. */
+  readonly sourceMs?: number;
 }
 
 export interface SoundPlacement {
@@ -64,7 +76,9 @@ export function placeSounds(input: {
       cut.push(sound.id);
       continue;
     }
-    placed.push({ id: sound.id, path: sound.path, startSample, gainDb: sound.gainDb });
+    const { id, path, gainDb, level } = sound;
+    const at = { startSample, gainDb, sourceMs: sound.atMs };
+    placed.push({ id, path, ...at, ...(level === undefined ? {} : { level }) });
   }
   return { placed, cut };
 }

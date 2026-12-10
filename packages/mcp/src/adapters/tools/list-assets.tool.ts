@@ -49,7 +49,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
         `  ${t.id} (layouts: ${t.layouts.join(', ')}): ${t.summary} Example data: ${JSON.stringify(t.example)}`,
     ),
     `colour LUTs (grade.lutId): ${idList(luts)}`,
-    `sound effects (audio.sfx[].trackId): ${idList(sounds)}`,
+    ...soundLines(sounds),
     ...musicLines(tracks, services.music),
     `style profiles (style.profileId): ${profiles.length === 0 ? 'none yet (make one with clone_style)' : profiles.join(', ')}`,
     `canvases: ${CANVASES.join(', ')}`,
@@ -187,4 +187,29 @@ function translationLines(style: StyleInfo): string[] {
 
 function idList(items: readonly AssetInfo[]): string {
   return items.length === 0 ? 'none' : items.map((item) => `${item.id} (${item.title})`).join(', ');
+}
+
+/**
+ * Sounds by category when the index has them (the CC0 kit), else as a plain id list. Old ids
+ * that stand for a kit sound are named once at the end.
+ */
+function soundLines(sounds: readonly AssetInfo[]): string[] {
+  const head = 'sound effects (audio.sfx[].trackId)';
+  const kit = sounds.filter((s) => s.category !== undefined && s.aliasOf === undefined);
+  if (kit.length === 0) return [`${head}: ${idList(sounds)}`];
+  const categories = [...new Set(kit.map((s) => s.category ?? ''))];
+  const aliases = sounds.filter((s) => s.aliasOf !== undefined);
+  return [
+    `${head}, real CC0 recordings levelled under the voice at render (gainDb -6 is the default level; lower is quieter):`,
+    ...categories.map(
+      (c) =>
+        `  ${c}: ${kit
+          .filter((s) => s.category === c)
+          .map((s) => s.id)
+          .join(', ')}`,
+    ),
+    ...(aliases.length === 0
+      ? []
+      : [`  older ids: ${aliases.map((s) => `${s.id} = ${s.aliasOf ?? ''}`).join(', ')}`]),
+  ];
 }

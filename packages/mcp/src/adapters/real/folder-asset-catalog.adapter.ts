@@ -22,10 +22,20 @@ async function readIndex(path: string): Promise<AssetInfo[]> {
     return [];
   }
   return assets.flatMap((entry: unknown) => {
-    const { id, title } = (entry ?? {}) as Record<string, unknown>;
+    const fields = (entry ?? {}) as Record<string, unknown>;
+    const { id, title } = fields;
     if (typeof id !== 'string' || id === '') {
       return [];
     }
-    return [{ id, title: typeof title === 'string' ? title : id }];
+    return [{ id, title: typeof title === 'string' ? title : id, ...soundFacts(fields) }];
   });
+}
+
+/** The sound fields an entry has, each only when it is the right type. */
+function soundFacts(fields: Record<string, unknown>): Partial<AssetInfo> {
+  const text = (key: 'category' | 'aliasOf') =>
+    typeof fields[key] === 'string' ? { [key]: fields[key] } : {};
+  const ms = (key: 'durationMs' | 'peakAtMs') =>
+    typeof fields[key] === 'number' ? { [key]: fields[key] } : {};
+  return { ...text('category'), ...text('aliasOf'), ...ms('durationMs'), ...ms('peakAtMs') };
 }
