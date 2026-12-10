@@ -15,7 +15,7 @@ import { examplePlan } from '../fixtures.js';
 
 describe('revision commands', () => {
   it('knows one op per @reelsmith/edit command', () => {
-    expect(REVISION_OPS).toHaveLength(32);
+    expect(REVISION_OPS).toHaveLength(33);
   });
 
   it('turns every command into an edit step that applies to the plan', () => {

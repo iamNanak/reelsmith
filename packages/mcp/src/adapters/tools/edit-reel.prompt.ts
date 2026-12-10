@@ -10,8 +10,8 @@ const WORKFLOW = [
   'How to work:',
   '1. analyze the clip. Read its hints: featured-word candidates per beat, caption emphasis candidates and possibly misheard names.',
   '2. Find the beats (hook, stakes, body, twist, CTA) in the transcript. Plan one featured cue per beat (about one every 4–6 s) on numbers, names and stressed words, never on glue words. Emphasise the hook word, numbers, names and the CTA keyword. Fix every misheard name with captions.replace after checking its real spelling.',
-  '3. On a reel over 30 s add ducked CC0 music, a punch-in on the hook and on the twist, up to three accents, and at most one sound effect; list_assets has the ids.',
-  '4. plan_edit. Fix every warning it returns (EMPHASIS_GLUE_WORD, FEATURED_SPARSE, FEATURED_GLUE_WORD, MUSIC_MISSING, CAMERA_MISSING, LIKELY_MISHEARD and the rest), or tell the user why you kept it.',
+  '3. On a reel over 30 s add ducked CC0 music and a punch-in on the hook and on the twist; list_assets has the ids.',
+  '4. plan_edit. Fix every warning it returns (EMPHASIS_GLUE_WORD, FEATURED_SPARSE, FEATURED_GLUE_WORD, MUSIC_MISSING, CAMERA_MISSING, LIKELY_MISHEARD and the rest), or tell the user why you kept it. Then call revise with [{ op: "auto_motion" }] (intensity "normal"; "subtle" or "punchy" when the user asks for calmer or more energy): it fills the rest of the reel with punch-ins, zooms, accents and whooshes around your own moves, so the frame is never still for long. Render its planId.',
   "5. render, then review: look at the first frame and the middle of every featured cue (render's reply gives the times) and at caption changes next to cues; check each frame against the guide's section 5 list; fix with revise; render again. Stop after 2 review rounds.",
   '6. Hand over: the file, what you checked, what you could not check, and the three changes you would make next.',
 ];

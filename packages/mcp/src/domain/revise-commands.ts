@@ -20,6 +20,7 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { z } from 'zod';
+import { MOTION_INTENSITIES } from './auto-motion-profile.js';
 
 const id = z.object({ id: IdSchema });
 const word = z.object({ word: WordIndexSchema });
@@ -75,6 +76,10 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_grade'), grade: GradeSchema }),
   z.object({ op: z.literal('clear_grade') }),
   z.object({ op: z.literal('set_canvases'), canvases: z.array(CanvasSchema).min(1) }),
+  z.object({
+    op: z.literal('auto_motion'),
+    intensity: z.enum(MOTION_INTENSITIES).default('normal'),
+  }),
 ]);
 
 export type RevisionCommand = z.infer<typeof RevisionCommandSchema>;
@@ -100,8 +105,10 @@ export function parseRevisionCommands(
   );
 }
 
-type Op = RevisionCommand['op'];
-type StepFor<K extends Op> = (command: Extract<RevisionCommand, { op: K }>) => EditStep;
+/** auto_motion needs the analysis and the sound list, so revise-plan builds its step. */
+type PlainCommand = Exclude<RevisionCommand, { op: 'auto_motion' }>;
+type Op = PlainCommand['op'];
+type StepFor<K extends Op> = (command: Extract<PlainCommand, { op: K }>) => EditStep;
 
 const STEPS: { readonly [K in Op]: StepFor<K> } = {
   add_cut: (c) => (plan) => edit.addCut(plan, { cut: c.cut }),
@@ -157,8 +164,20 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
 
 /** The @reelsmith/edit step for one command, prepared against whatever plan it is given. */
 export function revisionStep(command: RevisionCommand): EditStep {
-  const make = STEPS[command.op] as (command: RevisionCommand) => EditStep;
+  if (command.op === 'auto_motion') return () => err([needsAnalysis()]);
+  const make = STEPS[command.op] as (command: PlainCommand) => EditStep;
   return make(command);
+}
+
+/** revise builds auto_motion with autoMotionStep; reaching here is a wiring mistake. */
+function needsAnalysis(): PlanIssue {
+  return {
+    severity: 'error',
+    code: 'INVALID_COMMAND',
+    path: 'commands',
+    message: 'auto_motion needs the clip analysis; run it through revise.',
+    hint: 'Call revise { planId, commands: [{ op: "auto_motion" }] }.',
+  };
 }
 
 function definedOnly<T extends object>(value: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
