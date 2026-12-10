@@ -14,6 +14,7 @@ import {
   type Sfx,
   type Timeline,
 } from '@reelsmith/schema';
+import type { VoiceRequest } from '../../domain/render-options.js';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
 
@@ -64,6 +65,7 @@ export interface ReelEngines<Source, Sink extends AbortableSink> {
     canvas?: Canvas;
     music?: ResolvedMusic;
     sfx?: readonly Sfx[];
+    voice?: VoiceRequest;
     onWarning?: (warning: SourceWarning) => void;
     onProgress?: ProgressFn;
     signal?: AbortSignal;
@@ -141,7 +143,7 @@ async function renderReel<Source, Sink extends AbortableSink>(
     timeline,
     outPath: req.outPath,
     ...shape,
-    ...withOptional({ sfx: req.plan.audio.sfx, music: music.value }),
+    ...withOptional({ sfx: req.plan.audio.sfx, music: music.value, voice: req.voice }),
     onWarning,
     ...encoderOptions(req),
   });

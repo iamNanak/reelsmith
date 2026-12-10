@@ -18,7 +18,7 @@ export function resultLines(result: JobResult, kind?: JobKind): string[] {
   } else if (result.outputPath !== undefined) {
     lines.push(`output: ${result.outputPath}`);
   }
-  lines.push(...newFileLines(outputs), ...shareLines(outputs));
+  lines.push(...newFileLines(outputs), ...shareLines(outputs), ...voiceLines(result.voice));
   const warnings = jobWarnings(result);
   if (warnings.length > 0) {
     lines.push(`warnings: ${formatIssues(warnings)}`);
@@ -36,6 +36,21 @@ function newFileLines(outputs: readonly ReelOutput[]): string[] {
           `new file: ${out.outputPath} (the earlier render ${out.previousPath} still exists, unchanged; check and share the new file)`,
         ],
   );
+}
+
+/** What the render did to the voice, so the agent can tell the user. */
+function voiceLines(voice: JobResult['voice']): string[] {
+  if (voice === undefined) return [];
+  const lines = voice.enhance === undefined ? [] : [`voice: cleaned up (${voice.enhance})`];
+  const censor = voice.censor;
+  if (censor !== undefined) {
+    const words = censor.words.map((w) => `${String(w.word)} "${w.text}"`).join(', ');
+    const count = censor.words.length;
+    lines.push(
+      `censored (${censor.mode}, captions masked): ${String(count)} word${count === 1 ? '' : 's'}: ${words}`,
+    );
+  }
+  return lines;
 }
 
 /** Where the under-28 MB file of each canvas is: the reel itself or its share copy. */
@@ -99,6 +114,7 @@ export function resultFields(result: JobResult): Record<string, unknown> {
           })),
         }),
     ...(result.analysisId === undefined ? {} : { analysisId: result.analysisId }),
+    ...(result.voice === undefined ? {} : { voice: result.voice }),
     ...(result.profileId === undefined ? {} : { profileId: result.profileId }),
     ...(result.installed === undefined ? {} : { installed: result.installed }),
     ...(warnings.length === 0 ? {} : { warnings }),
