@@ -141,6 +141,12 @@ describe('white pages', () => {
     expect(wideWindows(p, buildTimeline(p, fixtureAnalysis))).toHaveLength(2);
   });
 
+  it('finds no white page in a plan without one', () => {
+    const p = plan({ visuals: [visual('fill', 'photo', { image: '/a.jpg' })] });
+    expect(wideWindows(p, buildTimeline(p, fixtureAnalysis))).toEqual([]);
+    expect(sequenceWindows([])).toEqual([]);
+  });
+
   it('finds picture sequences among the B-roll', () => {
     const at = (layout: string) => ({ item: { layout } as never, startMs: 1_000, endMs: 2_000 });
     expect(sequenceWindows([at('sequence'), at('full')])).toEqual([
