@@ -33,7 +33,6 @@ import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.a
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
-import { createRealDraftRenderer } from './adapters/real/real-draft-renderer.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
 import { createRealProjectExporter } from './adapters/real/real-project-exporter.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
@@ -48,7 +47,7 @@ import { createRealStyleLearner } from './adapters/real/real-style-learner.adapt
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { assetDirsFor } from './container-assets.js';
 import { reelEngines, renderWithClips, type ReelParts } from './container-clips.js';
-import { draftEngines } from './container-draft.js';
+import { realDraftAdapters } from './container-draft.js';
 import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type { BrollProbe } from './ports/broll-probe.port.js';
@@ -63,6 +62,7 @@ import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { ClipInspector } from './ports/clip-inspector.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
+import type { DraftInputs } from './ports/draft-inputs.port.js';
 import type { DraftRenderer } from './ports/draft-renderer.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
 import type { ProjectExporter } from './ports/project-exporter.port.js';
@@ -108,6 +108,8 @@ export interface EngineAdapters {
   readonly clipInspector?: ClipInspector;
   /** Draft windows and the audio master for the Studio preview; none → no drafts. */
   readonly draftRenderer?: DraftRenderer;
+  /** What drafts depend on besides the plan (engine build, style, shots, sounds). */
+  readonly draftInputs?: DraftInputs;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -126,10 +128,10 @@ export interface RealEngineOptions {
 
 export type BinaryLookup = (name: string, env: NodeJS.ProcessEnv) => Promise<string | undefined>;
 
-/** Builds the real engine, or the TOOL_MISSING error every tool should answer with. */
-export async function createRealEngine(
+/** The real engine's reel parts (encode checked, render on its styles folder), or TOOL_MISSING. */
+export async function openReelParts(
   options: RealEngineOptions,
-): Promise<Result<EngineAdapters, EngineError>> {
+): Promise<Result<{ parts: ReelParts; stylesDir: string }, EngineError>> {
   const fs = createNodeWorkFs();
   const encode = await openEncode(options, fs);
   if (!encode.ok) {
@@ -142,22 +144,33 @@ export async function createRealEngine(
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
   const renderer = rendererFor(options, encode.value, stylesDir);
-  const parts = partsOf(options, { encode: encode.value, renderer, fs });
+  return ok({ parts: partsOf(options, { encode: encode.value, renderer, fs }), stylesDir });
+}
+
+/** Builds the real engine, or the TOOL_MISSING error every tool should answer with. */
+export async function createRealEngine(
+  options: RealEngineOptions,
+): Promise<Result<EngineAdapters, EngineError>> {
+  const opened = await openReelParts(options);
+  if (!opened.ok) return opened;
+  const { parts, stylesDir } = opened.value;
+  const { encode, renderer, fs } = parts;
   return ok({
     analyzer: await createRealAnalyzer(options),
     ...reelAdapters(parts),
-    grabber: createRealFrameGrabber(encode.value),
+    ...(await realDraftAdapters(parts, stylesDir)),
+    grabber: createRealFrameGrabber(encode),
     validator: createRealSlotValidator(renderer),
     styles: createRealStyleCatalog(renderer, { builtIn: BUILT_IN_BROLL, logger: options.logger }),
     music: createEncodeMusicLibrary(parts.music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
-    backdrops: createRealBackdropMaker(encode.value, fs),
+    backdrops: createRealBackdropMaker(encode, fs),
     brollProbe: parts.brollProbe,
-    shareCopier: createRealShareCopier(encode.value),
+    shareCopier: createRealShareCopier(encode),
     subtitleMaker: createRenderSubtitleMaker(),
-    ...(await clipAdapters(encode.value, options.workDir)),
+    ...(await clipAdapters(encode, options.workDir)),
   });
 }
 
@@ -174,11 +187,10 @@ function partsOf(
   return { ...built, music, workDir: options.workDir, brollProbe };
 }
 
-/** Everything that draws the reel: the render, its draft windows and the project export. */
+/** Everything that draws the reel: the render and the project export. */
 function reelAdapters(parts: ReelParts) {
   return {
     renderer: createRealReelRenderer(reelEngines(parts)),
-    draftRenderer: createRealDraftRenderer(draftEngines(parts)),
     projectExporter: projectExporter(parts),
   };
 }

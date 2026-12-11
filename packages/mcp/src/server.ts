@@ -26,6 +26,7 @@ import { registerJobStatusTool } from './adapters/tools/job-status.tool.js';
 import { registerListAssetsTool } from './adapters/tools/list-assets.tool.js';
 import { registerLookTool } from './adapters/tools/look.tool.js';
 import { registerPlanEditTool } from './adapters/tools/plan-edit.tool.js';
+import { registerRenderDraftTool } from './adapters/tools/render-draft.tool.js';
 import { registerRenderTool } from './adapters/tools/render.tool.js';
 import { registerReviseTools } from './adapters/tools/revise.tool.js';
 import { registerStoryTool } from './adapters/tools/story.tool.js';
@@ -42,12 +43,14 @@ B-roll: on a reel over 20 s, plan → approve → source → place → check. pl
 Real footage (news, launches, trending topics): research_broll gives the beats and the searches to run with your own web tools (X first, then official channels, creators, news) → log_broll_candidate → plan_broll_download (proxies; show the list, wait for the user's yes) → download_broll → check_broll_window (look at the stills, call again with eyes) → plan_broll_download (sections; yes again) → download_broll → place_broll_windows → revise → render → write_broll_credits.
 Optional: list_assets (style, visual template, LUT, sound and profile ids, and optional font, model, music and emoji downloads; install_assets fetches them after you tell the user the size), find_visual_moments (where data visuals fit), clone_style (learn a style from the user's own 3–5 local reels), broll in the plan (the user's own photos and video clips over chosen words; plan_edit lists the fields). To change a saved plan use revise with edit commands, then render the new planId; undo and redo step back and forth. After plan_edit, revise with { op: "auto_motion" } adds camera motion and whooshes across the reel; do it by default on a talking head. export_subtitles (jobId of a finished render) writes an SRT/VTT file beside the reel when the user wants subtitles to upload. export_project (same jobId) writes Final Cut Pro / Resolve / Premiere timelines plus a transparent graphics overlay when the user wants to keep editing in a pro editor. brand_vocabulary saves names the user wants spelled one way in every reel; plan_edit applies them. render's enhanceAudio cleans a hissy or noisy voice, and its censor option bleeps curse words and masks them in the captions.
 ${GUIDE_RULE}
+Optional: render_draft draws a quick low-resolution preview window of a plan (for editors); agents finish with render.
 You only write the plan; Reelsmith draws every pixel.`;
 
 export const TOOL_NAMES = [
   'analyze',
   'plan_edit',
   'render',
+  'render_draft',
   'job_status',
   'look',
   'list_assets',
@@ -90,6 +93,7 @@ export function createServer(container: Container): McpServer {
   registerAnalyzeTool(server, services);
   registerPlanEditTool(server, services);
   registerRenderTool(server, services);
+  registerRenderDraftTool(server, services);
   registerJobStatusTool(server, services);
   registerLookTool(server, services);
   registerListAssetsTool(server, services);

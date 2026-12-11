@@ -72,8 +72,8 @@ function audioFields(sound: Result<Audio, EngineError>): Partial<DraftAnswer> {
  * window was replaced keeps waiting on it (so it finishes into the cache), and only a new audio
  * key replaces it. A caller who wants the window without waiting for the audio asks with
  * `audio: false` (the same window joins). Drafts are not job-queue work and take no engine
- * lock: they are short and the Studio pauses them during a render. Await `start()` once
- * before the first draft.
+ * lock: they are short and the Studio pauses them during a render. The first draft runs
+ * `start()` (once) before anything else.
  */
 export class DraftService {
   private videoRun: SharedRun<DraftMeta> | undefined;
@@ -81,11 +81,20 @@ export class DraftService {
   /** Each run writes `<name>.<runId>` (and its `.part`), so no run touches another's files. */
   private readonly writing = new Set<string>();
   private runs = 0;
+  private starting: Promise<void> | undefined;
 
   constructor(private readonly deps: DraftDeps) {}
 
-  /** Removes drafts older than a day and `.part` files a stopped server left behind. */
-  async start(): Promise<void> {
+  /**
+   * Removes drafts older than a day and `.part` files a stopped server left behind. Runs once
+   * (later calls share it), and the first draft awaits it, so it never sweeps a live part.
+   */
+  start(): Promise<void> {
+    this.starting ??= this.sweep();
+    return this.starting;
+  }
+
+  private async sweep(): Promise<void> {
     const { store, clock } = this.deps;
     const stale = staleDrafts(await store.list(), clock.now());
     await Promise.all(stale.map((name) => store.remove(name)));
@@ -93,6 +102,7 @@ export class DraftService {
 
   async draft(req: DraftRequest, signal?: AbortSignal): Promise<Result<DraftAnswer, EngineError>> {
     if (cancelled(signal)) return err(DRAFT_CANCELLED);
+    await this.start();
     const prepared = await prepareDraft(this.deps, req);
     if (!prepared.ok) return prepared;
     // Checked again after the awaits, before any running draft is joined or replaced.

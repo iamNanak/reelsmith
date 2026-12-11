@@ -8,10 +8,20 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BUNDLED_ASSETS_DIR, type DraftSink, type FrameSource } from '@reelsmith/encode';
-import type { DraftEngines } from './adapters/real/real-draft-renderer.adapter.js';
+import { createFakeDraftRenderer } from './adapters/fakes/fake-draft-renderer.adapter.js';
+import { createFsDraftStore } from './adapters/fs-draft-store.adapter.js';
+import {
+  createRealDraftRenderer,
+  type DraftEngines,
+} from './adapters/real/real-draft-renderer.adapter.js';
+import { DraftService } from './application/draft-reel.js';
 import { renderWithClips, sharedEngines, type ReelParts } from './container-clips.js';
 import { DRAFT_FORMAT } from './domain/draft-key.js';
+import type { Clock } from './ports/clock.port.js';
 import type { DraftInputs } from './ports/draft-inputs.port.js';
+import type { DraftRenderer } from './ports/draft-renderer.port.js';
+import type { Logger } from './ports/logger.port.js';
+import type { FileInspector, Hasher, WorkStore } from './ports/work-store.port.js';
 
 /**
  * The reel's engines with encode's draft encoder and audio master instead of the reel encoder.
@@ -128,5 +138,59 @@ export async function createDraftInputs(dirs: DraftInputDirs): Promise<DraftInpu
     styleStamp: (styleId) => styleStamp(dirs.stylesDir, styleId),
     shotsStamp: (analysisId) => shotsStamp(dirs.workDir, analysisId),
     soundsStamp: (req) => soundsStamp(dirs, req),
+  };
+}
+
+/** Real mode's draft adapters: the renderer and the inputs its keys stamp. */
+export async function realDraftAdapters(
+  parts: ReelParts,
+  stylesDir: string,
+): Promise<{ draftRenderer: DraftRenderer; draftInputs: DraftInputs }> {
+  const musicPath = (trackId: string): string | undefined => {
+    const path = parts.music.trackPath(trackId);
+    return path.ok ? path.value : undefined;
+  };
+  return {
+    draftRenderer: createRealDraftRenderer(draftEngines(parts)),
+    draftInputs: await createDraftInputs({ workDir: parts.workDir, stylesDir, musicPath }),
+  };
+}
+
+/** Fake mode's draft adapters: placeholder files, and stamps that never change. */
+export function fakeDraftAdapters(): { draftRenderer: DraftRenderer; draftInputs: DraftInputs } {
+  const none = (): Promise<string> => Promise.resolve('none');
+  return {
+    draftRenderer: createFakeDraftRenderer(),
+    draftInputs: {
+      engine: `${String(DRAFT_FORMAT)}|fake`,
+      styleStamp: none,
+      shotsStamp: none,
+      soundsStamp: none,
+    },
+  };
+}
+
+/** What draftServiceFor reads from the container's adapters. */
+export interface DraftWiring {
+  readonly draftRenderer?: DraftRenderer;
+  readonly draftInputs?: DraftInputs;
+  readonly work: WorkStore;
+  readonly files: FileInspector;
+  readonly hasher: Hasher;
+  readonly clock: Clock;
+  readonly logger: Logger;
+}
+
+/**
+ * The draft service, its cache in `<REELSMITH_HOME>/.work/drafts` (inside the home, so the
+ * Studio's media route serves it); none when the engine has no draft renderer.
+ */
+export function draftServiceFor(a: DraftWiring): { drafts?: DraftService } {
+  const { draftRenderer: renderer, draftInputs: inputs } = a;
+  if (renderer === undefined || inputs === undefined) return {};
+  const store = createFsDraftStore(join(a.work.workDir, 'drafts'));
+  const { work, files, hasher, clock, logger } = a;
+  return {
+    drafts: new DraftService({ renderer, store, inputs, work, files, hasher, clock, logger }),
   };
 }

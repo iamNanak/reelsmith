@@ -118,9 +118,15 @@ export interface DraftReply extends ToolAnswer {
   readonly videoPath?: string;
   readonly audioPath?: string;
   readonly audioMime?: string;
+  /** The audio master's AAC priming: set the audio buffer's `timestampOffset = -audioPrimingSec`. */
+  readonly audioPrimingSec?: number;
+  /** Why the audio master is missing when the window itself was drawn. */
+  readonly audioError?: { readonly code: string; readonly message: string; readonly hint?: string };
   readonly firstFrame?: number;
   readonly frameCount?: number;
+  /** Frames per second of the window file, unrounded (num/den). */
   readonly fps?: number;
+  /** Exact time of the window's first frame: where its timestamp 0 goes (may be fractional). */
   readonly startMs?: number;
   readonly endMs?: number;
   readonly mime?: string;
