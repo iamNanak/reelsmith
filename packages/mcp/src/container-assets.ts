@@ -6,7 +6,14 @@
  * REELSMITH_MODELS_DIR when it is set, where analyze already looks.
  */
 import { join } from 'node:path';
-import { MODEL_KIND, modelAssetManifest } from '@reelsmith/analyze';
+import {
+  createAppleVisionTextFinder,
+  createNoopTextFinder,
+  findVisionHelper,
+  MODEL_KIND,
+  modelAssetManifest,
+  type TextFinder,
+} from '@reelsmith/analyze';
 import {
   createMusicFinisher,
   findMusicTools,
@@ -17,6 +24,8 @@ import {
 import {
   createNodeAssetStore,
   createNodeHttpClient,
+  createNodeProcessRunner,
+  findBinary,
   defaultAssetsDir,
   defaultModelsDir,
   type AssetFinisher,
@@ -28,7 +37,10 @@ import { EMOJI_KIND, emojiAssetManifest } from '@reelsmith/viz';
 import { createBrollLibrary } from './adapters/broll/broll-library.adapter.js';
 import { createFakeBrollLibrary } from './adapters/fakes/fake-broll-library.adapter.js';
 import type { ServerConfig } from './domain/config.js';
-import { createFolderSource } from './adapters/broll/folder-broll.adapter.js';
+import { createFolderSource, folderVideos } from './adapters/broll/folder-broll.adapter.js';
+import { createFootageIndex, type FootageIndex } from './adapters/broll/footage-index.adapter.js';
+import type { FootageTools } from './adapters/broll/footage-scan.js';
+import { maxUpscaleFrom } from './domain/footage-framing.js';
 import { createFakeBrollGenerator } from './adapters/fakes/fake-broll-generator.adapter.js';
 import { createFakeReceiptSource } from './adapters/fakes/fake-receipt-source.adapter.js';
 import { createRealReceiptDesk } from './adapters/receipts/receipt-desk.adapter.js';
@@ -116,17 +128,54 @@ export interface BrollOptions {
   readonly config: Pick<ServerConfig, 'brollDir' | 'brollWeb'>;
 }
 
+/** The folder's videos cut into shots, cached in `<assets>/footage`; ffmpeg found on first use. */
+function footageFor(options: BrollOptions): FootageIndex {
+  const env = { ...options.env };
+  let tools: Promise<FootageTools | undefined> | undefined;
+  const find = async (): Promise<FootageTools | undefined> => {
+    const [ffmpeg, ffprobe] = await Promise.all([
+      findBinary('ffmpeg', env),
+      findBinary('ffprobe', env),
+    ]);
+    if (ffmpeg === undefined || ffprobe === undefined) return undefined;
+    return { runner: createNodeProcessRunner(), ffmpeg, ffprobe };
+  };
+  return createFootageIndex({
+    root: options.config.brollDir,
+    cacheDir: join(assetDirsFor(options.env, options.homeDir).root, 'footage'),
+    videos: () => folderVideos(options.config.brollDir),
+    tools: () => (tools ??= find()),
+    maxUpscale: maxUpscaleFrom(options.env['REELSMITH_FOOTAGE_MAX_UPSCALE']),
+  });
+}
+
+/** Apple Vision text in footage frames; ffmpeg and the helper are found on first use. */
+function textFinderFor(options: BrollOptions): TextFinder {
+  const env = { ...options.env };
+  let finder: Promise<TextFinder> | undefined;
+  const make = async (): Promise<TextFinder> => {
+    const ffmpeg = await findBinary('ffmpeg', env);
+    const helper = await findVisionHelper({ env });
+    if (ffmpeg === undefined) return createNoopTextFinder();
+    return createAppleVisionTextFinder({ runner: createNodeProcessRunner(), ffmpeg, helper });
+  };
+  return { find: async (req) => (await (finder ??= make())).find(req) };
+}
+
 /**
- * B-roll pictures: the user's folder (REELSMITH_BROLL_DIR), then CC0 web pictures cached in
- * `<assets>/broll` unless REELSMITH_BROLL_WEB=0; deterministic fakes in fake mode.
+ * B-roll pictures: the user's folder (REELSMITH_BROLL_DIR) and its videos cut into shots, then
+ * CC0 web pictures cached in `<assets>/broll` unless REELSMITH_BROLL_WEB=0; fakes in fake mode.
  */
 export function createBrollFor(options: BrollOptions): BrollLibrary {
   if (!options.real) return createFakeBrollLibrary();
   const folder = createFolderSource({ dir: options.config.brollDir });
-  if (!options.config.brollWeb) return createBrollLibrary({ folder });
+  const footage = footageFor(options);
+  const text = textFinderFor(options);
+  if (!options.config.brollWeb) return createBrollLibrary({ folder, footage, text });
   const http = createNodeHttpClient({ env: options.env });
   const cacheDir = join(assetDirsFor(options.env, options.homeDir).root, 'broll');
-  return createBrollLibrary({ folder, web: createOpenverseSource({ http, cacheDir }) });
+  const web = createOpenverseSource({ http, cacheDir });
+  return createBrollLibrary({ folder, footage, text, web });
 }
 
 /**

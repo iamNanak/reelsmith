@@ -9,6 +9,7 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { creditsPathFor, footageCredits } from '../domain/footage-credits.js';
 import type { Job, JobResult, ReelOutput } from '../domain/job.js';
 import type { RenderLook } from '../domain/render-look.js';
 import { clipNamePath, plainReelPath, reelFileNames, sharePathFor } from '../domain/naming.js';
@@ -173,9 +174,21 @@ async function renderCanvases(
   if (first === undefined) {
     return err(engineError('INTERNAL', 'The plan has no canvases.'));
   }
+  await writeCredits(deps.work, run, outputs);
   const share =
     first.shareOutputPath === undefined ? {} : { shareOutputPath: first.shareOutputPath };
   return ok({ outputPath: first.outputPath, report: first.report, outputs, ...share });
+}
+
+/** Footage credits beside each reel; a failed write never fails the render. */
+async function writeCredits(
+  work: WorkStore,
+  run: CanvasRun,
+  outputs: readonly ReelOutput[],
+): Promise<void> {
+  const text = footageCredits(run.plan, run.analysis.transcript.words);
+  if (text === undefined) return;
+  for (const output of outputs) await work.writeReelText(creditsPathFor(output.outputPath), text);
 }
 
 /** Names the earlier render a numbered file sits beside, when that file is still there. */

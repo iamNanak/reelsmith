@@ -22,6 +22,7 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `get_broll`           | Picked ids (+ planId) → files on disk (with provenance), `photo` or `video` visuals and the `add_visual` commands                                                                                                                                                                        |
 | `plan_broll`          | analysisId (+ planId, cadence) → a director's B-roll table per line (treatment, route, on screen, timing, why)                                                                                                                                                                           |
 | `source_broll`        | Approved beats → ready `add_visual` commands, receipt cards from real public posts, picture candidates                                                                                                                                                                                   |
+| `find_footage`        | Long videos in the B-roll folder → shots per file (scene cuts; black, fading, still and title stretches left out), thumbnails, in-points                                                                                                                                                 |
 | `check_broll`         | planId (+ render jobId) → covers opaque, overlays off the face, rhythm, and a 1 frame/s contact sheet                                                                                                                                                                                    |
 | `find_clips`          | analysisId (+ `prompt`, `length`, `maxClips`, `allowOverlap`, `weights`) → ranked, graded clip spans                                                                                                                                                                                     |
 | `clip_frames`         | analysisId + clipId → keyframes of the clip's shots, for the agent to describe                                                                                                                                                                                                           |
@@ -198,18 +199,19 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 
 ## Settings (environment variables)
 
-| Variable                 | Default               | Meaning                                                                             |
-| ------------------------ | --------------------- | ----------------------------------------------------------------------------------- |
-| `REELSMITH_HOME`         | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                 |
-| `REELSMITH_WAIT_MS`      | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000)  |
-| `REELSMITH_FAKE`         | unset                 | `1` = fake engine (see Status)                                                      |
-| `REELSMITH_STYLES_DIR`   | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                 |
-| `REELSMITH_MODELS_DIR`   | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                 |
-| `REELSMITH_VISION_BIN`   | repo build, then PATH | The Apple Vision helper                                                             |
-| `REELSMITH_FAKE_STEP_MS` | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)               |
-| `REELSMITH_BROLL_DIR`    | `<home>/B-roll`       | Your own B-roll (JPEG/PNG/WebP, MP4/MOV clips; a `name.txt` next to one adds words) |
-| `REELSMITH_BROLL_WEB`    | on                    | `0` = no web picture search; `find_broll` uses only your folder                     |
-| `REELSMITH_META_TOKEN`   | unset                 | A Meta app token: turns on Instagram receipts (oEmbed); without it they are refused |
+| Variable                        | Default               | Meaning                                                                              |
+| ------------------------------- | --------------------- | ------------------------------------------------------------------------------------ |
+| `REELSMITH_HOME`                | `~/Movies/Reelsmith`¹ | Finished reels; working files in `.work/` inside it                                  |
+| `REELSMITH_WAIT_MS`             | `40000`               | How long `analyze`/`render`/`job_status` wait before returning a jobId (max 55000)   |
+| `REELSMITH_FAKE`                | unset                 | `1` = fake engine (see Status)                                                       |
+| `REELSMITH_STYLES_DIR`          | repo `styles/`        | Folder of style folders (`<id>/template.json`, `slots.schema.json`)                  |
+| `REELSMITH_MODELS_DIR`          | unset                 | Whisper/VAD/ONNX models, searched before the per-user models folder                  |
+| `REELSMITH_VISION_BIN`          | repo build, then PATH | The Apple Vision helper                                                              |
+| `REELSMITH_FAKE_STEP_MS`        | `100`                 | Fake engine speed: pause per progress step (20 steps per fake render)                |
+| `REELSMITH_BROLL_DIR`           | `<home>/B-roll`       | Your own B-roll (JPEG/PNG/WebP, MP4/MOV clips; a `name.txt` next to one adds words)  |
+| `REELSMITH_BROLL_WEB`           | on                    | `0` = no web picture search; `find_broll` uses only your folder                      |
+| `REELSMITH_FOOTAGE_MAX_UPSCALE` | `1.3`                 | How far a footage shot may be blown up before it is marked soft and never used (1–4) |
+| `REELSMITH_META_TOKEN`          | unset                 | A Meta app token: turns on Instagram receipts (oEmbed); without it they are refused  |
 
 ¹ `~/Videos/Reelsmith` on Windows and Linux. Paths may be POSIX (`/…`, `~/…`) or Windows
 (`C:\…`, `C:/…`, `\\server\share\…`, `~\…`) on any OS.
@@ -244,6 +246,8 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <assets>/broll/openverse/<uuid>.jpg                 a CC0/public-domain picture from get_broll (15 MB max)
 <assets>/broll/openverse/<uuid>.json                its provenance: licence, creator, source page, URL, date
 <REELSMITH_HOME>/.work/broll-plans/<bp-id>.json     plan_broll's director plan, read by source_broll
+<assets>/footage/<key>/index.json                   shots of one B-roll folder video; key = size, mtime, first/last MiB
+<assets>/footage/<key>/shot-<ms>.jpg                its thumbnail per shot (320 px wide)
 <assets>/receipts/<platform>-<sha12>.json           a receipt's provenance: URL, platform, fetch time, method, fields
 ```
 
@@ -266,6 +270,30 @@ user agent, calls to one host 1 s apart, one retry. The text is quoted, cut only
 ellipsis; a failed fetch means the text is unknown. AI-generated B-roll is off
 (`docs/proposals/broll-generation.md`); page screenshots are a proposal
 (`docs/proposals/broll-page-capture.md`).
+
+Long videos in the user's B-roll folder (a trailer, news footage) are mined for shots: one
+`scdet` pass (LGPL ffmpeg, analyze's `sceneDetectArgs`) for the cuts and one pass of 96×54 grey
+frames for brightness, motion and text-on-dark; black and fading edges are trimmed, near-still
+stretches and shots under 1.75 s left out, title cards kept but used only on a line that names the
+file, long takes split at 6 s. The index runs in the background, one video at a time, cached by
+file key; `source_broll` and `find_footage` wait for it a while and list the rest as pending.
+Sudden picture jumps scdet misses count as cuts too. On each shot's first, middle and last
+samples, letterbox bars, burned-in subtitles or banners along the bottom and still, detailed
+corners (logos, while the shot moves) are measured and cropped off (`crop` on the visual); a shot
+left with under 55% of its height is dropped. Wide footage stays wide: a 4:3 window across a white
+frame (`onWhite`); a shot whose kept band would be blown up more than 1.3x
+(`REELSMITH_FOOTAGE_MAX_UPSCALE`, 1–4) is marked soft and never used.
+When the folder has shots, `source_broll` cuts each picture beat into 1.5–3 s pieces (sized to
+what most shots hold) and gives each a shot (tags from the file and folder names and notes first;
+no shot used twice in a reel, pieces with none left stay on the speaker), started mid-shot clear
+of its cuts, as a muted `video` visual. The first link in a video's notes file is its original
+URL; a render that uses footage writes `<reel> credits.txt` beside the reel (source file, moment
+used, link or "original URL unknown"). Before a window is used, Apple Vision
+(`reelsmith-vision text`, macOS) reads its first, middle and last frames at full size: text
+inside the picture moves or tightens the crop (55% height and the upscale limit kept), or the
+window is dropped and the next shot tried; a title card keeps its text. Off macOS or without the
+helper the text is not checked, and `source_broll` says so. Shots carry no content tags and the subject is not tracked:
+no on-device image tagger ships, so centring is the crop's job only.
 
 Web pictures come only from Openverse (`api.openverse.org`, anonymous, at most one call every
 0.7 s, `license=cc0,pdm`), and the licence is checked again before each download. Nothing about

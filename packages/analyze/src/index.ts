@@ -50,8 +50,11 @@ export {
   type ShotScanner,
   type ShotScanRequest,
 } from './application/scan-shots.js';
+// scdet arguments and output parsing, for the mcp's footage miner (the user's own B-roll).
+export { sceneDetectArgs } from './domain/shot-args.js';
 export {
   KEYFRAMES_DIR,
+  parseSceneChanges,
   SHOTS_FILE,
   type Keyframe,
   type Shot,
@@ -66,6 +69,7 @@ export {
 } from './application/scan-loudness.js';
 export { LOUDNESS_FILE, type LoudnessFile } from './domain/loudness.js';
 export type { LoudnessDecoder, LoudnessStore } from './ports/loudness.port.js';
+export type { FrameText, TextFinder, TextFindRequest } from './ports/support.port.js';
 // Real adapters, for the mcp composition root.
 export {
   createNodeAnalyzeDeps,
@@ -79,6 +83,13 @@ export {
   type OnnxAdapterOptions,
   type OnnxAdapters,
 } from './adapters/onnx-deps.adapter.js';
+export {
+  createAppleVisionTextFinder,
+  createNoopTextFinder,
+  type AppleVisionTextDeps,
+} from './adapters/apple-vision-text.adapter.js';
+export { findVisionHelper } from './adapters/vision-helper.js';
+export { parseTextLines } from './domain/frame-text.js';
 // Fakes, for the mcp fake container and tests.
 export { createFakeMedia, type FakeClip } from './adapters/fake-media.adapter.js';
 export { createFakeSpeech } from './adapters/fake-speech.adapter.js';

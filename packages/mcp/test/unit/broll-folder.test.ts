@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createBrollLibrary } from '../../src/adapters/broll/broll-library.adapter.js';
-import { createFolderSource, wordsOf } from '../../src/adapters/broll/folder-broll.adapter.js';
+import { createFolderSource } from '../../src/adapters/broll/folder-broll.adapter.js';
+import { wordsOf } from '../../src/domain/footage-words.js';
 import { createOpenverseSource } from '../../src/adapters/broll/openverse-broll.adapter.js';
 import { fakeHttp, JPEG, openverseItem, uuid } from '../support/fake-http.js';
 

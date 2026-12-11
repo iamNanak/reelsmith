@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBridge, type AllDeps } from './bridge.js';
 import { labelledImages } from './mcp-client.js';
-import { listBrollFolder } from './routes-broll.js';
+import { listBrollFolder, thumbnailPaths } from './routes-broll.js';
 import type { ToolCaller, ToolOutcome } from './tool-port.js';
 import { createWorkFiles } from './work-files.js';
 
@@ -169,6 +169,25 @@ describe('B-roll routes', () => {
     expect(body['dir']).toBe(outside);
     expect(files.isServable(join(outside, 'x.webp'))).toBe(true);
     expect(await listBrollFolder(join(home, 'missing'))).toEqual([]);
+  });
+
+  it('asks find_footage for shots and lets the player show their thumbnails', async () => {
+    const thumb = join(home, 'shot-0.jpg');
+    await writeFile(thumb, 'jpeg');
+    const shots = [{ id: 'shot:t.mp4#0', thumbnail: thumb }, { id: 'shot:t.mp4#5000' }];
+    const { tools, calls } = fakeTools({
+      find_footage: { structured: { files: [{ file: 't.mp4', shots }], pending: [] } },
+    });
+    const { base, files } = await start(tools);
+    const res = await fetch(`${base}/api/broll/footage`, {
+      method: 'POST',
+      body: JSON.stringify({ lengthMs: 2000, other: 1 }),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body['ok']).toBe(true);
+    expect(calls[0]).toMatchObject({ name: 'find_footage', args: { lengthMs: 2000, previews: 0 } });
+    expect(files.isServable(thumb)).toBe(true);
+    expect(thumbnailPaths('nope')).toEqual([]);
   });
 });
 

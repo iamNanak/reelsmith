@@ -595,6 +595,16 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   jobId?) → rhythm issues, `COVER_SHOWS_SPEAKER`, `OVERLAY_NEAR_FACE` (render's
   `VISUAL_LAYOUT_FALLBACK`), and a contact sheet through `FrameGrabber`. A `BrollGenerator`
   port exists with a fake only (off). Services gain `receipts` and `generator`.
+- Footage mining: `BrollLibrary.footage?` (waitMs) → `FootageReport` (files with `FootageShot`s,
+  pending, problems), the folder's videos cut into shots by `footage-index.adapter.ts` (cache in
+  `<assets>/footage`). `source_broll` gives picture beats fresh shots as muted `video` visuals
+  when there are any. `find_footage` (file?, lengthMs?, previews) lists them
+  (`FOOTAGE_OFF`, `FOOTAGE_UNKNOWN`). `@reelsmith/analyze` exports `sceneDetectArgs` and
+  `parseSceneChanges`. Shots carry `crop`, `onWhite`, `scale`, `soft` and `sourceUrl`; the viz
+  `video` template takes optional `crop {top, bottom}`, `onWhite` and `sourceUrl`; a render with
+  footage writes `<reel> credits.txt`. `BrollLibrary.findText?` reads burned-in text at a
+  picked window's first, middle and last frames: the crop moves or tightens to clear it (55%
+  height, upscale limit kept) or the window is dropped for the next shot; title cards keep theirs.
 - `export_subtitles`: jobId of a finished render (+ `formats` `srt`/`vtt`, default `srt`) → the
   subtitle files beside the first output, via the optional `SubtitleMaker` port (render's
   `subtitlesFor`) and `WorkStore.writeReelText` (atomic, `PATH_OUTSIDE_HOME` outside the home).
@@ -673,5 +683,13 @@ reelsmith-vision segment --in-size WxH --out-size WxH --quality fast|balanced|ac
         5 Vision failure; 137 (SIGKILL, no stderr) at launch = quarantined → HELPER_BLOCKED
   stderr error events carry code: BAD_ARGS | UNSUPPORTED_OS | TRUNCATED_FRAME | VISION_FAILED | IO_ERROR
   --quality is required (no default); Phase 1 default from D1 (0005): balanced, masks 540×960
+reelsmith-vision text --in-size WxH
+  stdin: BGRA frames (W*H*4 bytes each)  stdout: one JSON line per frame,
+  {"boxes":[{"x","y","w","h","text","confidence"}]} in 0–1 frame units, origin top left
+  (VNRecognizeTextRequest, accurate, no language correction); same exits and stderr events
 reelsmith-vision version   → {"name":"reelsmith-vision","version":"x.y.z","macos":"…"}
 ```
+
+analyze's `createAppleVisionTextFinder({runner, ffmpeg, helper})` (port `TextFinder`) decodes
+each moment at the clip's full size and pipes the frames through `text`; it resolves undefined
+off macOS or when the helper fails (`createNoopTextFinder`).

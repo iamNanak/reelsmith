@@ -78,10 +78,22 @@ function candidateLines(beat: SourcedBeat): string[] {
   );
 }
 
+function shotLines(beat: SourcedBeat): string[] {
+  const visuals = [beat.visual, ...(beat.more ?? [])];
+  return (beat.shots ?? []).map((shot, k) => {
+    const v = visuals[k];
+    const words =
+      v === undefined ? '' : ` words ${String(v.anchor.startWord)}–${String(v.anchor.endWord)}`;
+    const from = (v?.data as { startMs?: number } | undefined)?.startMs ?? shot.startMs;
+    return `     ${'abcdefgh'[k] ?? String(k)}.${words}: ${shot.id} from ${s(from)} s (shot ${s(shot.startMs)}–${s(shot.endMs)} s)`;
+  });
+}
+
 /** One beat's sourcing result. */
 export function sourcedLines(beat: SourcedBeat): string[] {
   const searched = beat.query === undefined ? '' : ` (searched "${beat.query}")`;
-  const head = `  ${beat.beat.id} ${beat.idea.route} ${beat.idea.template}: ${beat.status}${searched}`;
+  const what = beat.shots === undefined ? beat.idea.template : 'footage';
+  const head = `  ${beat.beat.id} ${beat.idea.route} ${what}: ${beat.status}${searched}`;
   const receipt =
     beat.receipt === undefined
       ? []
@@ -89,5 +101,5 @@ export function sourcedLines(beat: SourcedBeat): string[] {
           `     receipt: ${beat.receipt.source}${beat.receipt.author === undefined ? '' : `, ${beat.receipt.author}`}${beat.receipt.publishedAt === undefined ? '' : `, ${beat.receipt.publishedAt}`} (${beat.receipt.method}) ${beat.receipt.url}; record ${beat.receipt.recordPath ?? 'none'}`,
         ];
   const message = beat.message === undefined ? [] : [`     ${beat.message}`];
-  return [head, ...receipt, ...message, ...candidateLines(beat)];
+  return [head, ...receipt, ...message, ...shotLines(beat), ...candidateLines(beat)];
 }

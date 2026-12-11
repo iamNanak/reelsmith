@@ -53,6 +53,24 @@ async function checkBroll(deps: BridgeDeps, { body }: RouteContext) {
   return withImages(await deps.tools.call('check_broll', args));
 }
 
+/** find_footage for the panel: shots per video, thumbnails served from the footage cache. */
+async function footage(deps: BridgeDeps, { body, signal }: RouteContext) {
+  const args = { ...pick(body, ['file', 'lengthMs']), previews: 0 };
+  const answer = outcomeBody(await deps.tools.call('find_footage', args, signal));
+  for (const path of thumbnailPaths(answer['files'])) deps.files.allow(path);
+  return answer;
+}
+
+/** Every shot thumbnail path in find_footage's files. */
+export function thumbnailPaths(files: unknown): string[] {
+  if (!Array.isArray(files)) return [];
+  return files.flatMap((file: { shots?: { thumbnail?: unknown }[] }) =>
+    (file.shots ?? []).flatMap((shot) =>
+      typeof shot.thumbnail === 'string' ? [shot.thumbnail] : [],
+    ),
+  );
+}
+
 export interface FolderFile {
   readonly id: string;
   readonly path: string;
@@ -100,6 +118,7 @@ export function brollRoutes(deps: BridgeDeps & { brollDir?: string }): Route[] {
     { method: 'POST', path: '/api/broll/get', handler: bind(getBroll) },
     { method: 'POST', path: '/api/broll/find', handler: bind(findBroll) },
     { method: 'POST', path: '/api/broll/check', handler: bind(checkBroll) },
+    { method: 'POST', path: '/api/broll/footage', handler: bind(footage) },
     { method: 'GET', path: '/api/broll/folder', handler: () => brollFolder(deps) },
   ];
 }
