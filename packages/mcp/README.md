@@ -245,6 +245,9 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <assets>/broll/openverse/<uuid>.json                its provenance: licence, creator, source page, URL, date
 <REELSMITH_HOME>/.work/broll-plans/<bp-id>.json     plan_broll's director plan, read by source_broll
 <assets>/receipts/<platform>-<sha12>.json           a receipt's provenance: URL, platform, fetch time, method, fields
+<REELSMITH_HOME>/.work/broll-research/<rr-id>.json  research_broll's beats, searches, candidates, windows, approvals
+<REELSMITH_HOME>/.work/broll-research/<rr-id>/      approved proxies and sections (the user's own yt-dlp)
+<REELSMITH_HOME>/take1 credits.txt                  write_broll_credits: creators, URLs, moments, permission note
 ```
 
 ### B-roll director (`plan_broll` → `source_broll` → `check_broll`)
