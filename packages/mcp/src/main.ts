@@ -14,13 +14,17 @@ if (container.ok) {
   const running = container.value;
   await running.start();
   const server = createServer(running);
-  // The host closing stdin, or a signal, ends running drafts first so no ffmpeg is orphaned.
-  const shutdown = (): void => {
-    void running.stop().finally(() => process.exit(0));
+  // The host closing stdin ends running drafts only: a running render job still finishes and
+  // the process exits on its own. A signal ends the drafts (waiting at most 5 s), then exits.
+  server.server.onclose = () => {
+    void running.stop();
   };
-  server.server.onclose = shutdown;
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
+  const onSignal = (code: number) => (): void => {
+    const bound = new Promise((resolve) => setTimeout(resolve, 5_000).unref());
+    void Promise.race([running.stop(), bound]).finally(() => process.exit(code));
+  };
+  process.once('SIGINT', onSignal(130));
+  process.once('SIGTERM', onSignal(143));
   await server.connect(new StdioServerTransport());
 } else {
   await createUnavailableServer(container.error).connect(new StdioServerTransport());

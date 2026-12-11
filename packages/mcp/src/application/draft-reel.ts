@@ -102,6 +102,10 @@ export class DraftService {
     await Promise.all(stale.map((name) => store.remove(name)));
   }
 
+  private get stopped(): boolean {
+    return this.life.signal.aborted;
+  }
+
   /** Server shutdown: stops the running window and master (their ffmpeg) and refuses new drafts. */
   async stop(): Promise<void> {
     this.life.abort();
@@ -111,7 +115,7 @@ export class DraftService {
   }
 
   async draft(req: DraftRequest, signal?: AbortSignal): Promise<Result<DraftAnswer, EngineError>> {
-    if (this.life.signal.aborted) return err(DRAFT_STOPPED);
+    if (this.stopped) return err(DRAFT_STOPPED);
     if (cancelled(signal)) return err(DRAFT_CANCELLED);
     await this.start();
     const prepared = await prepareDraft(this.deps, req);
@@ -155,6 +159,9 @@ export class DraftService {
         return ok({ ...cached, videoPath, cached: true });
       }
     }
+    // Never a new run once stopped (stop() may run while a draft prepares): nothing would
+    // abort it. audioOf checks the same.
+    if (this.stopped) return err(DRAFT_STOPPED);
     const run = live(this.videoRun, p.video) ?? this.replaceVideo(req, p);
     const drawn = await run.join(signal);
     return drawn.ok ? ok({ ...drawn.value, videoPath, cached: false }) : drawn;
@@ -183,6 +190,7 @@ export class DraftService {
         return ok({ ...cached, path });
       }
     }
+    if (this.stopped) return err(DRAFT_STOPPED);
     const run = live(this.audioRun, p.audio) ?? this.replaceAudio(p);
     const built = await run.join(signal);
     return built.ok ? ok({ ...built.value, path }) : built;

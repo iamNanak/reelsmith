@@ -53,3 +53,15 @@ describe('DraftService lifetime', () => {
     expect(await second).toMatchObject({ ok: true });
   });
 });
+
+describe('DraftService stop() during prepare', () => {
+  it('a draft still preparing when stop() runs creates no run and answers ABORTED', async () => {
+    const s = service();
+    const pending = s.drafts.draft(ask({ audio: true }));
+    await s.drafts.stop();
+    expect(await pending).toMatchObject({ ok: false, error: { code: 'ABORTED' } });
+    await settle();
+    expect(s.videos).toHaveLength(0);
+    expect(s.audios).toHaveLength(0);
+  });
+});
