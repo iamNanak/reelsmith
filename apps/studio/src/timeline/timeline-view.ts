@@ -8,6 +8,9 @@ import { iconButton } from '../ui/icons.js';
 import { wordEdges } from './drag.js';
 import { fitPxPerMs, msToPx, pxToMs, rubberBand, zoomAround } from './scale.js';
 import { startDrag, type DragContext } from './timeline-drag.js';
+import { misheardWords } from '../misheard.js';
+import { timelineOf } from '../plan-model.js';
+import { beatMarks, sourceBeats } from './beat-marks.js';
 import { drawLabels, drawRows, drawRuler, type RowsInput } from './timeline-rows.js';
 import { buildTrackItems, type TrackItem } from './tracks.js';
 
@@ -177,14 +180,25 @@ function drawInto(req: { state: StudioState; parts: Parts; view: ViewState }): v
     selection: state.selection,
     selectedItem: state.selectedItem,
     cutRanges: plan.cuts.map((c) => c.range),
+    unsure: misheardWords(state.issues),
   };
   parts.canvas.style.width = `${String(msToPx(view.durationMs, view.pxPerMs) + 40)}px`;
+  const rows = drawRows(input);
+  rows
+    .find((r) => r.dataset['track'] === 'music')
+    ?.append(...beatMarks(musicBeats(state), view.pxPerMs));
   parts.canvas.replaceChildren(
     drawRuler(view.durationMs, view.pxPerMs),
-    ...drawRows(input),
+    ...rows,
     ...clipBoundaries(state, view.pxPerMs),
     parts.playhead,
   );
+}
+
+function musicBeats(state: StudioState): number[] {
+  const timeline = timelineOf(state.plan, state.analysis);
+  if (timeline === undefined || state.plan === undefined) return [];
+  return sourceBeats({ plan: state.plan, timeline, tracks: state.assets?.musicTracks ?? [] });
 }
 
 /** A line where each joined clip starts (after the first), labelled with its file name. */

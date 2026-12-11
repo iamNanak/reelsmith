@@ -1,7 +1,7 @@
 // Text / Captions: on/off, preset, emphasis and per-word override, the replace dictionary.
 // Tweaks are in text-tweaks.ts, the translated second line in text-translation.ts.
 import { emphasisEdit } from '../commands.js';
-import { field, h, input, section, select } from '../ui/dom.js';
+import { field, h, input, section } from '../ui/dom.js';
 import { iconButton, textButton } from '../ui/icons.js';
 import {
   anchorOrPlayhead,
@@ -12,6 +12,7 @@ import {
   selectionNote,
   type InspectorCtx,
 } from './context.js';
+import { presetSection } from './caption-presets.js';
 import { tweaksSection } from './text-tweaks.js';
 import { translationSection } from './text-translation.js';
 
@@ -23,10 +24,8 @@ export function textTab(ctx: InspectorCtx): HTMLElement[] {
       one('set_captions_enabled', { enabled }, enabled ? 'Captions on' : 'Captions off'),
     );
   return [
-    section('Captions', [
-      checkbox('Show captions', plan.captions.enabled, toggle),
-      presetField(ctx),
-    ]),
+    section('Captions', [checkbox('Show captions', plan.captions.enabled, toggle)]),
+    presetSection(ctx),
     wordSection(ctx),
     tweaksSection(ctx),
     replaceSection(ctx),
@@ -34,28 +33,8 @@ export function textTab(ctx: InspectorCtx): HTMLElement[] {
   ];
 }
 
-function presetField(ctx: InspectorCtx): HTMLElement {
-  const { plan, assets } = ctx.state;
-  const presets = assets?.styles.find((s) => s.id === plan?.style.id)?.captionPresets ?? [];
-  const label = (p: (typeof presets)[number]) =>
-    p.isDefault === true ? `${p.label} (default)` : p.label;
-  const options = [
-    { value: '', label: 'Style default' },
-    ...presets.map((p) => ({ value: p.id, label: label(p) })),
-  ];
-  const control = select(options, plan?.captions.preset ?? '');
-  control.addEventListener('change', () => {
-    if (control.value === '') return;
-    void ctx.edit(
-      one('set_caption_preset', { preset: control.value }, `Caption preset ${control.value}`),
-    );
-  });
-  return field(
-    'Preset',
-    control,
-    presets.length === 0 ? 'This style lists no caption presets.' : undefined,
-  );
-}
+const AUTO_HIGHLIGHT =
+  'Each caption page highlights one key word by itself; emphasise a word here to choose it instead.';
 
 function wordSection(ctx: InspectorCtx): HTMLElement {
   const { plan, analysis } = ctx.state;
@@ -87,6 +66,7 @@ function wordSection(ctx: InspectorCtx): HTMLElement {
   };
   return section('Selected word', [
     selectionNote(ctx.state),
+    h('p', { class: 'hint', text: AUTO_HIGHLIGHT }),
     textButton(emphasised ? 'Remove emphasis' : 'Emphasise', emphasise),
     field('Override text', text),
     h('div', { class: 'btn-row' }, [

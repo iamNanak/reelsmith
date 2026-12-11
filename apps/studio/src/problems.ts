@@ -4,6 +4,7 @@ import type { PlanIssue } from '@reelsmith/schema';
 import type { StudioState } from './store.js';
 import { h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
+import { issueGroup, issueItem, itemLink } from './issue-target.js';
 
 function title(name: Parameters<typeof icon>[0], text: string, extra?: HTMLElement): HTMLElement {
   return h('h2', { class: 'side-title' }, [icon(name, 16), h('span', { text }), extra ?? null]);
@@ -30,7 +31,11 @@ export function createProblems(onPick: (issue: PlanIssue) => void) {
   const render = (state: StudioState): void => {
     const issues = [...state.issues, ...state.render.warnings];
     count.textContent = String(issues.length);
-    const items = issues.map((issue) => problemItem(issue, onPick));
+    const items = grouped(issues).map((entry) =>
+      typeof entry === 'string'
+        ? h('li', { class: 'problem-group', text: entry })
+        : problemItem(entry, { onPick, link: linkFor(state, entry) }),
+    );
     list.replaceChildren(
       ...(items.length === 0 ? [h('li', { class: 'ok', text: 'No problems' })] : items),
     );
@@ -42,13 +47,34 @@ export function createProblems(onPick: (issue: PlanIssue) => void) {
   return { element, render };
 }
 
-function problemItem(issue: PlanIssue, onPick: (issue: PlanIssue) => void): HTMLElement {
+/** Issues in groups (talking-head limits, output check, the rest); a heading when mixed. */
+function grouped(issues: readonly PlanIssue[]): (PlanIssue | string)[] {
+  const order = ['Plan', 'Talking-head limits', 'Output check'] as const;
+  const groups = order.map((g) => ({ g, list: issues.filter((i) => issueGroup(i) === g) }));
+  const used = groups.filter((x) => x.list.length > 0);
+  if (used.length <= 1 && used[0]?.g === 'Plan') return [...issues];
+  return used.flatMap((x) => [x.g, ...x.list]);
+}
+
+function linkFor(state: StudioState, issue: PlanIssue): string | undefined {
+  const { plan, analysis } = state;
+  if (plan === undefined || analysis === undefined) return undefined;
+  const item = issueItem({ plan, analysis }, issue);
+  return item === undefined ? undefined : itemLink(item);
+}
+
+function problemItem(
+  issue: PlanIssue,
+  req: { onPick: (issue: PlanIssue) => void; link: string | undefined },
+): HTMLElement {
+  const onPick = req.onPick;
   const button = h('button', { type: 'button', class: `problem sev-${issue.severity}` }, [
     h('span', { class: 'sev', text: issue.severity === 'error' ? 'Error' : 'Warning' }),
     h('code', { text: issue.code }),
     h('span', { class: 'msg', text: issue.message }),
     issue.hint === undefined ? null : h('span', { class: 'hint', text: issue.hint }),
     issue.path === '' ? null : h('code', { class: 'path', text: issue.path }),
+    req.link === undefined ? null : h('span', { class: 'problem-link', text: req.link }),
   ]);
   button.addEventListener('click', () => {
     onPick(issue);

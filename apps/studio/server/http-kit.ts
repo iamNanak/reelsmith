@@ -10,6 +10,8 @@ export interface RouteContext {
   readonly params: Readonly<Record<string, string>>;
   readonly query: URLSearchParams;
   readonly body: Record<string, unknown>;
+  /** Aborts when the client goes away before the answer is sent (a cancelled request). */
+  readonly signal: AbortSignal;
 }
 
 /** A handler returns JSON to send, or undefined when it wrote the response itself. */
@@ -62,6 +64,15 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
     'cache-control': 'no-store',
   });
   res.end(text);
+}
+
+/** A signal that aborts when the response closes before it was fully written. */
+export function clientGone(res: ServerResponse): AbortSignal {
+  const controller = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) controller.abort();
+  });
+  return controller.signal;
 }
 
 export function errorStatus(error: unknown): { status: number; message: string } {

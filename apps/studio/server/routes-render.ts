@@ -6,8 +6,24 @@ import type { BridgeDeps } from './routes-plan.js';
 import { outcomeBody } from './tool-port.js';
 import { BridgeError } from './work-files.js';
 
+/** render's sound and look options: they apply to this render only, so every render sends them. */
+export const RENDER_OPTION_KEYS = [
+  'enhanceAudio',
+  'censor',
+  'emojis',
+  'emojiOverrides',
+  'transitions',
+  'autoColour',
+  'colourStrength',
+] as const;
+
 async function render(deps: BridgeDeps, { body }: RouteContext) {
-  const args = { planId: requireString(body, 'planId'), ...pick(body, ['force']) };
+  const options = (body['options'] ?? {}) as Record<string, unknown>;
+  const args = {
+    planId: requireString(body, 'planId'),
+    ...pick(body, ['force']),
+    ...pick(options, RENDER_OPTION_KEYS),
+  };
   return outcomeBody(await deps.tools.call('render', args));
 }
 

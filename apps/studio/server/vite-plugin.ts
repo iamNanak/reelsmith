@@ -1,6 +1,7 @@
 // Runs the bridge inside the Vite dev server, so one `pnpm dev` serves the UI and the API.
 import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import { createBridge, type BridgeHandler } from './bridge.js';
@@ -53,8 +54,24 @@ async function startBridge(
   const client = await startMcpClient({ mainJs, env });
   const producer = producerDeps({ client, home, root });
   const files = createWorkFiles(home);
-  const bridge = createBridge({ tools: client, files, pollMs: POLL_MS, producer });
+  const bridge = createBridge({
+    tools: client,
+    files,
+    pollMs: POLL_MS,
+    producer,
+    settings: producer.store,
+    sfxDir: resolve(root, '../../packages/encode/assets/sfx'),
+    stylesDir: resolve(root, '../../styles'),
+    ...brollDir(env, home),
+  });
   return { client, bridge };
+}
+
+/** REELSMITH_BROLL_DIR as the MCP server reads it (~ expanded); else its default under home. */
+function brollDir(env: Record<string, string>, home: string): { brollDir: string } {
+  const set = (env['REELSMITH_BROLL_DIR'] ?? '').trim();
+  if (set === '') return { brollDir: resolve(home, 'B-roll') };
+  return { brollDir: resolve(set.replace(/^~(?=$|\/)/u, homedir())) };
 }
 
 function producerDeps(req: { client: McpToolClient; home: string; root: string }): ProducerDeps {

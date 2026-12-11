@@ -5,7 +5,8 @@ import { applyEdit } from './actions.js';
 import { cutWordsEdit, emphasisEdit, featuredEdit, retimeEdit } from './commands.js';
 import type { Player } from './player/player.js';
 import type { StudioState, Store, TabId } from './store.js';
-import { buildTrackItems, issueMatches, type TrackId, type TrackItem } from './timeline/tracks.js';
+import { issueItem } from './issue-target.js';
+import type { TrackId, TrackItem } from './timeline/tracks.js';
 import { h } from './ui/dom.js';
 import { menuItem, openPopover } from './ui/popover.js';
 import { commentOnSelection } from './producer/comment-box.js';
@@ -123,8 +124,7 @@ function openItemMenu(store: Store, anchor: HTMLElement | undefined, item: Track
 export function pickIssue(store: Store, issue: PlanIssue): void {
   const { plan, analysis } = store.get();
   if (plan === undefined || analysis === undefined) return;
-  const items = buildTrackItems({ plan, analysis, issues: [] });
-  const item = items.find((i) => i.track !== 'words' && issueMatches(issue.path, i.path));
+  const item = issueItem({ plan, analysis }, issue);
   if (item === undefined) return;
   store.set({ selectedItem: item.key, tab: TAB_FOR[item.track] });
   document

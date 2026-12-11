@@ -13,7 +13,7 @@ export interface McpToolClient extends ToolCaller {
   close(): Promise<void>;
 }
 
-interface ContentPart {
+export interface ContentPart {
   type: string;
   text?: string;
   data?: string;
@@ -38,7 +38,7 @@ export async function startMcpClient(req: {
   const client = new Client({ name: 'reelsmith-studio', version: '0.0.0' });
   await client.connect(transport);
   return {
-    call: (name, args) => callTool(client, name, args),
+    call: (name, args, signal) => callTool(client, { name, args, signal }),
     toolDescription: async (name) =>
       (await client.listTools()).tools.find((t) => t.name === name)?.description ?? '',
     stderrTail: (lines = 20) => stderr.join('').split('\n').slice(-lines).join('\n'),
@@ -48,19 +48,29 @@ export async function startMcpClient(req: {
 
 async function callTool(
   client: Client,
-  name: string,
-  args: Record<string, unknown>,
+  req: { name: string; args: Record<string, unknown>; signal?: AbortSignal | undefined },
 ): Promise<ToolOutcome> {
-  const result = await client.callTool({ name, arguments: args }, undefined, {
+  const result = await client.callTool({ name: req.name, arguments: req.args }, undefined, {
     timeout: CALL_TIMEOUT_MS,
+    ...(req.signal === undefined ? {} : { signal: req.signal }),
   });
   const content = (result.content ?? []) as ContentPart[];
   return {
     text: content.find((c) => c.type === 'text')?.text ?? '',
     structured: (result.structuredContent ?? {}) as Record<string, unknown>,
     isError: result.isError === true,
-    images: content
-      .filter((c) => c.type === 'image')
-      .map((c) => ({ data: c.data ?? '', mimeType: c.mimeType ?? '' })),
+    images: labelledImages(content),
   };
+}
+
+/** Images with the text part that came just before each one, as its label. */
+export function labelledImages(content: readonly ContentPart[]): ToolOutcome['images'] {
+  return content.flatMap((c, i) => {
+    if (c.type !== 'image') return [];
+    const before = content[i - 1];
+    const label = before?.type === 'text' ? before.text : undefined;
+    return [
+      { data: c.data ?? '', mimeType: c.mimeType ?? '', ...(label === undefined ? {} : { label }) },
+    ];
+  });
 }

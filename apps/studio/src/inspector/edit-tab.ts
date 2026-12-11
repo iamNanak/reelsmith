@@ -12,6 +12,7 @@ import {
   selectionNote,
   type InspectorCtx,
 } from './context.js';
+import { retakeSections } from './edit-retakes.js';
 
 const REASONS = ['dead-air', 'filler', 'retake', 'manual'] as const;
 
@@ -38,6 +39,7 @@ export function editTab(ctx: InspectorCtx): HTMLElement[] {
       ]),
       textButton('Restore suggested cuts', () => void ctx.edit(restoreSuggested(ctx))),
     ]),
+    ...retakeSections(ctx),
     section(`Cuts (${String(plan.cuts.length)})`, [
       plan.cuts.length === 0
         ? emptyNote('No cuts yet.')

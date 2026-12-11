@@ -2,6 +2,7 @@
 import type { EditPlan, PlanIssue } from '@reelsmith/schema';
 import { toast } from './actions.js';
 import { api, errorText, followJob, jobView, type RenderOutput, type ToolAnswer } from './api.js';
+import { withoutDefaults } from './render-options.js';
 import type { RenderState, Store } from './store.js';
 
 function outputsOf(answer: Record<string, unknown>, plan: EditPlan): RenderOutput[] {
@@ -15,17 +16,24 @@ function setRender(store: Store, patch: Partial<RenderState>): void {
   store.set({ render: { ...store.get().render, ...patch } });
 }
 
+/** Options are not part of the plan, so a saved render of this plan may lack them: force it. */
+function renderArgs(store: Store): { options: object; force: boolean } {
+  const { planId, render, renderOptions } = store.get();
+  const options = withoutDefaults(renderOptions);
+  return { options, force: render.planId === planId || Object.keys(options).length > 0 };
+}
+
 export async function startRender(store: Store): Promise<void> {
   const { plan, planId, render } = store.get();
   if (plan === undefined || planId === undefined || render.status === 'running') return;
-  const force = render.planId === planId;
+  const { options, force } = renderArgs(store);
   setRender(store, {
     status: 'running',
     job: { jobId: '', state: 'queued', stage: 'queued', percent: 0 },
     error: undefined,
   });
   try {
-    const started = await api.render(planId, force);
+    const started = await api.render(planId, force, options);
     if (!started.ok && typeof started['jobId'] !== 'string') throw new Error(errorText(started));
     const done = started['state'] === 'succeeded' ? started : await follow(store, started);
     finish(store, { answer: done, plan, planId });

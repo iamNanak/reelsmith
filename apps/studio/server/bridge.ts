@@ -1,17 +1,22 @@
 // The studio's HTTP API: one node:http request handler over the MCP tools. Mounted in the Vite
 // dev server (bound to 127.0.0.1) or a plain http.createServer.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { errorStatus, matchPath, readBody, sendJson, type Route } from './http-kit.js';
+import { clientGone, errorStatus, matchPath, readBody, sendJson, type Route } from './http-kit.js';
 import { planRoutes, type BridgeDeps } from './routes-plan.js';
 import { producerRoutes, type ProducerDeps } from './producer/routes-producer.js';
+import { brollRoutes } from './routes-broll.js';
+import { featureRoutes, type FeatureDirs } from './routes-features.js';
 import { renderRoutes } from './routes-render.js';
 
 export type { BridgeDeps } from './routes-plan.js';
 
+/** Everything the bridge can be given; only tools, files and pollMs are required. */
+export type AllDeps = BridgeDeps & FeatureDirs & { producer?: ProducerDeps; brollDir?: string };
+
 /** Resolves true when the request was an /api request (answered), false to pass it on. */
 export type BridgeHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
 
-export function createBridge(deps: BridgeDeps & { producer?: ProducerDeps }): BridgeHandler {
+export function createBridge(deps: AllDeps): BridgeHandler {
   const routes = allRoutes(deps);
   return async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -35,7 +40,8 @@ async function answer(req: {
   const { res, found } = req;
   try {
     const body = found.route.raw === true ? {} : await readBody(req.req);
-    const ctx = { req: req.req, res, params: found.params, query: req.query, body };
+    const signal = clientGone(res);
+    const ctx = { req: req.req, res, params: found.params, query: req.query, body, signal };
     const reply = await found.route.handler(ctx);
     if (reply !== undefined && !res.headersSent) sendJson(res, 200, reply);
   } catch (error) {
@@ -45,9 +51,15 @@ async function answer(req: {
   }
 }
 
-function allRoutes(deps: BridgeDeps & { producer?: ProducerDeps }): Route[] {
+function allRoutes(deps: AllDeps): Route[] {
   const extra = deps.producer === undefined ? [] : producerRoutes(deps, deps.producer);
-  return [...planRoutes(deps), ...renderRoutes(deps), ...extra];
+  return [
+    ...planRoutes(deps),
+    ...renderRoutes(deps),
+    ...brollRoutes(deps),
+    ...featureRoutes(deps),
+    ...extra,
+  ];
 }
 
 function findRoute(routes: readonly Route[], method: string, path: string) {

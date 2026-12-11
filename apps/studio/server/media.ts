@@ -49,6 +49,9 @@ const TYPES: Readonly<Record<string, string>> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.wav': 'audio/wav',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
 };
 
 export async function serveFile(req: IncomingMessage, res: ServerResponse, path: string) {

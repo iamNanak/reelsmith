@@ -4,6 +4,7 @@ import { api, type RenderOutput } from '../api.js';
 import { toast } from '../actions.js';
 import { h, section } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
+import { optionLines } from '../render-options.js';
 import { checkbox, emptyNote, listRow, type InspectorCtx } from './context.js';
 
 const stills: { jobId?: string; images: string[] } = { images: [] };
@@ -16,6 +17,7 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
         class: 'hint',
         text: 'Edits are instant; a render makes the MP4s. A new render is written beside the last one.',
       }),
+      renderOptionsNote(ctx),
       textButton(
         render.status === 'running' ? 'Rendering…' : 'Render now',
         () => {
@@ -30,6 +32,31 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
     subtitlesSection(ctx),
     stillsSection(ctx),
   ];
+}
+
+/** The render options this clip renders with, in plain words; where to change them. */
+function renderOptionsNote(ctx: InspectorCtx): HTMLElement {
+  const lines = optionLines(ctx.state.renderOptions);
+  return h('div', { class: 'render-options', 'aria-label': 'Render options' }, [
+    h('p', {
+      class: 'hint',
+      text:
+        lines.length === 0
+          ? 'Render options: none (voice as recorded, no emoji, straight cuts).'
+          : 'Renders with:',
+    }),
+    lines.length === 0
+      ? null
+      : h(
+          'ul',
+          { class: 'note-list' },
+          lines.map((l) => h('li', { text: l })),
+        ),
+    h('p', {
+      class: 'hint',
+      text: 'Change them in Look (emoji, transitions, colour) and Music & SFX (voice, censor).',
+    }),
+  ]);
 }
 
 function outputRow(out: RenderOutput): HTMLElement {

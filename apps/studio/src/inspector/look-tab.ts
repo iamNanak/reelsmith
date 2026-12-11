@@ -10,6 +10,7 @@ import {
   selectionNote,
   type InspectorCtx,
 } from './context.js';
+import { renderLookSections } from './look-render.js';
 
 function lutOptions(ctx: InspectorCtx) {
   const luts = ctx.state.assets?.luts ?? [];
@@ -59,6 +60,7 @@ export function lookTab(ctx: InspectorCtx): HTMLElement[] {
       ]),
     ]),
     rangesSection(ctx, grade),
+    ...renderLookSections(ctx),
   ];
 }
 

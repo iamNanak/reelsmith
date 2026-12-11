@@ -3,6 +3,7 @@ import { ACCENT_SCALES, type CameraMove } from '@reelsmith/schema';
 import { nextId } from '../plan-slots.js';
 import { field, h, input, section, select } from '../ui/dom.js';
 import { iconButton, textButton } from '../ui/icons.js';
+import { autoMotionSection } from './camera-auto.js';
 import {
   anchorOrPlayhead,
   emptyNote,
@@ -73,6 +74,7 @@ export function cameraTab(ctx: InspectorCtx): HTMLElement[] {
       void ctx.edit(one('add_camera_move', { move }, `Add a ${f.kind.value}`));
   };
   return [
+    autoMotionSection(ctx),
     section('Add a camera move', [
       selectionNote(ctx.state),
       field('Kind', f.kind, KIND_HINT),

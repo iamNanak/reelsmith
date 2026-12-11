@@ -11,6 +11,7 @@ import { createPlayer, type Player } from './player/player.js';
 import { createRenderProgress } from './player/render-progress.js';
 import { createProblems } from './problems.js';
 import { cancelRender, startRender } from './render-actions.js';
+import { loadRenderOptions } from './render-options.js';
 import { createEmptyState, createTopbar, type ShellHooks } from './shell.js';
 import { createStore, watch, type Store } from './store.js';
 import { onItemClick, pickIssue, retime } from './timeline-hooks.js';
@@ -63,7 +64,7 @@ function timelineFor(store: Store, player: Player): TimelineView {
   });
   watch(
     store,
-    (s) => [s.plan, s.issues, s.selection, s.selectedItem, s.analysis, s.segments],
+    (s) => [s.plan, s.issues, s.selection, s.selectedItem, s.analysis, s.segments, s.assets],
     () => {
       timeline.render(store.get());
     },
@@ -95,6 +96,10 @@ const inspected = (s: ReturnType<Store['get']>) => [
   s.brandKit,
   s.learned,
   s.planId,
+  s.panelTick,
+  s.renderOptions,
+  s.render.jobId,
+  s.issues,
 ];
 
 function editorRegions(store: Store, req: { player: Player; hooks: ShellHooks }) {
@@ -105,6 +110,11 @@ function editorRegions(store: Store, req: { player: Player; hooks: ShellHooks })
   const problems = createProblems((issue) => {
     pickIssue(store, issue);
   });
+  watch(
+    store,
+    (s) => s.analysis?.id,
+    () => void loadRenderOptions(store),
+  );
   watch(store, inspected, () => {
     inspector.render(store.get(), inspectorCtx(store, req));
   });

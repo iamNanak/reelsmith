@@ -14,6 +14,8 @@ export interface WorkFiles {
   plan(req: { analysisId: string; planId: string }): Promise<unknown>;
   /** `<home>/.work/<analysisId>/revisions.json`: the clip's revise history, if any. */
   revisions(analysisId: string): Promise<unknown>;
+  /** `<home>/.work/<analysisId>/cut-notes.json`: why analyze suggested its cuts, if saved. */
+  cutNotes(analysisId: string): Promise<unknown>;
   /** Lets the player stream a file outside the home, e.g. the opened clip. */
   allow(path: string): void;
   isServable(path: string): boolean;
@@ -47,14 +49,8 @@ export function createWorkFiles(home: string): WorkFiles {
       const file = `plan-${safe(planId).replace(/^pl-/, '')}.json`;
       return readJsonFile(join(workDir, safe(analysisId), file));
     },
-    revisions: async (analysisId) => {
-      try {
-        return await readJsonFile(join(workDir, safe(analysisId), 'revisions.json'));
-      } catch (error) {
-        if (error instanceof BridgeError && error.status === 404) return undefined;
-        throw error;
-      }
-    },
+    revisions: (analysisId) => optionalJson(join(workDir, safe(analysisId), 'revisions.json')),
+    cutNotes: (analysisId) => optionalJson(join(workDir, safe(analysisId), 'cut-notes.json')),
     allow: (path) => allowed.add(resolve(path)),
     isServable: (path) => allowed.has(resolve(path)) || isInside(path, home),
   };
@@ -63,6 +59,15 @@ export function createWorkFiles(home: string): WorkFiles {
 function safe(id: string): string {
   if (!SAFE_ID.test(id)) throw new BridgeError(400, `Not a valid id: "${id}"`);
   return id;
+}
+
+async function optionalJson(path: string): Promise<unknown> {
+  try {
+    return await readJsonFile(path);
+  } catch (error) {
+    if (error instanceof BridgeError && error.status === 404) return undefined;
+    throw error;
+  }
 }
 
 async function readJsonFile(path: string): Promise<unknown> {

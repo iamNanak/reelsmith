@@ -3,13 +3,14 @@
 import type { Sfx } from '@reelsmith/schema';
 import { toast } from '../actions.js';
 import { api } from '../api.js';
-import { nextId } from '../plan-slots.js';
 import { field, h, input, section, select } from '../ui/dom.js';
 import { iconButton, textButton } from '../ui/icons.js';
 import { emptyNote, listRow, numberValue, one, type InspectorCtx } from './context.js';
+import { cleanAudioSection } from './audio-clean.js';
+import { soundKit } from './sound-kit.js';
 
 export function audioTab(ctx: InspectorCtx): HTMLElement[] {
-  return [musicSection(ctx), sfxSection(ctx)];
+  return [musicSection(ctx), sfxSection(ctx), ...cleanAudioSection(ctx)];
 }
 
 interface MusicForm {
@@ -141,27 +142,8 @@ function sfxRow(ctx: InspectorCtx, s: Sfx): HTMLElement {
 
 function sfxSection(ctx: InspectorCtx): HTMLElement {
   const sfx = ctx.state.plan?.audio.sfx ?? [];
-  const sounds = ctx.state.assets?.sounds ?? [];
-  const sound = select(
-    sounds.map((s) => ({ value: s.id, label: s.title === '' ? s.id : s.title })),
-  );
-  const gain = input({ type: 'number', min: -30, max: 0, step: 1, value: -6 });
-  const add = () => {
-    if (sound.value === '') return;
-    const id = nextId(
-      'sfx',
-      sfx.map((s) => s.id),
-    );
-    const atMs = Math.round(ctx.playheadMs());
-    const value = { id, trackId: sound.value, atMs, gainDb: numberValue(gain) ?? -6 };
-    void ctx.edit(
-      one('add_sfx', { sfx: value }, `Add ${sound.value} at ${(atMs / 1000).toFixed(2)} s`),
-    );
-  };
   return section(`Sound effects (${String(sfx.length)})`, [
-    field('Sound', sound),
-    field('Gain (dB)', gain),
-    textButton('Add at playhead', add, 'primary'),
+    ...soundKit(ctx),
     sfx.length === 0
       ? emptyNote('Drag a sound on the timeline to move it.')
       : h(

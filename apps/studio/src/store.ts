@@ -1,6 +1,7 @@
 // The studio's state: one object, replaced by `set`, with subscribers called after each change.
 import type { Analysis, Canvas, EditPlan, PlanIssue, StyleProfile } from '@reelsmith/schema';
 import type { AssetsInfo, JobView, RenderOutput } from './api.js';
+import type { RenderOptions } from './render-options.js';
 import type { Anchor } from './plan-slots.js';
 import type { BrandKitView, Segment, VersionView } from './producer/producer-api.js';
 
@@ -12,6 +13,8 @@ export type TabId =
   | 'camera'
   | 'look'
   | 'visuals'
+  | 'broll'
+  | 'clips'
   | 'audio'
   | 'canvas'
   | 'brand'
@@ -72,6 +75,10 @@ export interface StudioState {
   readonly segments: readonly Segment[];
   /** The last style learned from a link or a reference file, waiting to be applied. */
   readonly learned?: { readonly profile: StyleProfile; readonly reference: string } | undefined;
+  /** render's sound and look options for this clip (saved per clip by the bridge). */
+  readonly renderOptions: RenderOptions;
+  /** Bumped when a panel's own async state changes, so the inspector draws it again. */
+  readonly panelTick: number;
 }
 
 export const initialState: StudioState = {
@@ -85,6 +92,8 @@ export const initialState: StudioState = {
   comments: [],
   versions: [],
   segments: [],
+  renderOptions: {},
+  panelTick: 0,
 };
 
 type Listener = (state: StudioState, previous: StudioState) => void;

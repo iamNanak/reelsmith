@@ -8,8 +8,10 @@ import { brandTab } from '../producer/brand-tab.js';
 import { producerTab } from '../producer/producer-tab.js';
 import { versionsTab } from '../producer/versions-tab.js';
 import { audioTab } from './audio-tab.js';
+import { brollTab } from './broll-tab.js';
 import { cameraTab } from './camera-tab.js';
 import { canvasTab } from './canvas-tab.js';
+import { clipsTab } from './clips-tab.js';
 import type { InspectorCtx } from './context.js';
 import { editTab } from './edit-tab.js';
 import { exportTab } from './export-tab.js';
@@ -33,9 +35,11 @@ export const TABS: readonly TabDef[] = [
   { id: 'camera', label: 'Camera', icon: 'camera', panel: cameraTab },
   { id: 'look', label: 'Look', icon: 'grade', panel: lookTab },
   { id: 'visuals', label: 'Visuals', icon: 'visuals', panel: visualsTab },
+  { id: 'broll', label: 'B-roll', icon: 'broll', panel: brollTab },
   { id: 'audio', label: 'Music & SFX', icon: 'music', panel: audioTab },
   { id: 'canvas', label: 'Canvas', icon: 'canvas', panel: canvasTab },
   { id: 'brand', label: 'Brand', icon: 'brand', panel: brandTab },
+  { id: 'clips', label: 'Clips', icon: 'clips', panel: clipsTab },
   { id: 'versions', label: 'Versions', icon: 'versions', panel: versionsTab },
   { id: 'export', label: 'Export', icon: 'download', panel: exportTab },
 ];

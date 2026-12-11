@@ -13,6 +13,8 @@ export interface RowsInput {
   readonly selectedItem: string | undefined;
   /** Source ranges removed by cuts: words inside them are drawn struck through. */
   readonly cutRanges: readonly { startMs: number; endMs: number }[];
+  /** Words whisper was unsure of that look like names (LIKELY_MISHEARD). */
+  readonly unsure?: ReadonlySet<number>;
 }
 
 export function drawRuler(durationMs: number, pxPerMs: number): HTMLElement {
@@ -65,6 +67,7 @@ function itemClasses(item: TrackItem, input: RowsInput): string {
     const sel = input.selection;
     if (sel !== undefined && i >= sel.startWord && i <= sel.endWord) classes.push('is-selected');
     if (inCut(item, input.cutRanges)) classes.push('is-cut');
+    if (input.unsure?.has(i) === true) classes.push('is-unsure');
   }
   return classes.join(' ');
 }

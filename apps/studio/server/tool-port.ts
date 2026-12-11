@@ -3,6 +3,8 @@
 export interface ToolImage {
   readonly data: string;
   readonly mimeType: string;
+  /** The text part just before the image (B-roll tools name the candidate there). */
+  readonly label?: string;
 }
 
 export interface ToolOutcome {
@@ -13,7 +15,8 @@ export interface ToolOutcome {
 }
 
 export interface ToolCaller {
-  call(name: string, args: Record<string, unknown>): Promise<ToolOutcome>;
+  /** Aborting the signal cancels the call on the server (MCP notifications/cancelled). */
+  call(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolOutcome>;
 }
 
 /** The JSON the HTTP API returns for a tool answer. */

@@ -57,12 +57,22 @@ export interface AssetsInfo {
     example: unknown;
   }[];
   readonly luts: readonly { id: string; title: string }[];
-  readonly sounds: readonly { id: string; title: string }[];
+  readonly sounds: readonly {
+    id: string;
+    title: string;
+    category?: string;
+    durationMs?: number;
+    aliasOf?: string;
+  }[];
   readonly musicTracks: readonly {
     id: string;
     title: string;
     installed: boolean;
     moods: readonly string[];
+    bpm: number;
+    firstBeatMs: number;
+    durationMs: number;
+    beatStrength?: number;
   }[];
   readonly profiles: readonly string[];
   readonly canvases: readonly string[];
@@ -116,7 +126,8 @@ export const api = {
     request<PlanAnswer>('/api/undo', { analysisId, planId }),
   redo: (analysisId: string, planId: string) =>
     request<PlanAnswer>('/api/redo', { analysisId, planId }),
-  render: (planId: string, force: boolean) => request<ToolAnswer>('/api/render', { planId, force }),
+  render: (planId: string, force: boolean, options: object = {}) =>
+    request<ToolAnswer>('/api/render', { planId, force, options }),
   cancel: (jobId: string) =>
     request<ToolAnswer>(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
   look: (body: {
