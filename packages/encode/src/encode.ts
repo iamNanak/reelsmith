@@ -35,6 +35,7 @@ import { openClipFrames, type ClipFrames } from './application/open-clip-frames.
 import { openBrollClip, type BrollClipFrames } from './application/open-broll-clip.js';
 import type { BrollClipRequest } from './domain/broll-clip-command.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
+import { renderReelAudio, type ReelAudioRequest } from './application/render-reel-audio.js';
 import {
   openDraftEncoder,
   type DraftEncoderRequest,
@@ -76,6 +77,10 @@ export interface Encode {
   openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
   /** Draft window: RGBA frames in → silent, downscaled, fragmented MP4 out, with its MIME type. */
   openDraftEncoder(req: DraftEncoderRequest): Promise<Result<DraftSink, EngineError>>;
+  /** The reel's mixed, levelled audio alone as a fragmented m4a (the draft preview's master). */
+  renderReelAudio(
+    req: ReelAudioRequest,
+  ): Promise<Result<{ outputPath: string; mime: string }, EngineError>>;
   /** Transparent RGBA frames in → verified ProRes 4444 `.mov` with alpha out (no sound). */
   openOverlayEncoder(req: OverlayEncoderRequest): Result<FrameSink, EngineError>;
   /** Clip + cuts → finished reel without a render pass (also the fallback path). */
@@ -164,6 +169,7 @@ export function createEncode(deps: EncodeDeps): Encode {
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),
     openReelEncoder: withEncoders(bound, openReelEncoder),
     openDraftEncoder: withEncoders(bound, openDraftEncoder),
+    renderReelAudio: withEncoders(bound, renderReelAudio),
     openOverlayEncoder: (req) => openOverlayEncoder(reelDeps, req),
     encodeSourceReel: withEncoders(bound, encodeSourceReel),
     grabFrames: (req) => grabFrames(reelDeps, req),
