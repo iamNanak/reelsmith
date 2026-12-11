@@ -45,7 +45,12 @@ function stepButtons(req: { video: HTMLVideoElement; stepFrames: (n: number) => 
   };
 }
 
-export function buildControls(req: { video: HTMLVideoElement; stepFrames: (n: number) => void }) {
+export function buildControls(req: {
+  video: HTMLVideoElement;
+  stepFrames: (n: number) => void;
+  /** Placed after the time readout (the Draft / Final / Raw switch). */
+  extra?: HTMLElement | undefined;
+}) {
   const { video } = req;
   const play = iconButton({
     icon: 'play',
@@ -75,6 +80,7 @@ export function buildControls(req: { video: HTMLVideoElement; stepFrames: (n: nu
     steps.next,
     scrub,
     readout,
+    req.extra,
   ]);
   return { element, update };
 }

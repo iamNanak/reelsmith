@@ -8,8 +8,10 @@ import { createFillPreview, type FillPreview } from './fill-preview.js';
 import { buildControls } from './player-controls.js';
 import { outputToSource, sourceToOutput } from './time-map.js';
 
+/** Exactly one of `path` (a file the bridge serves) or `url` (e.g. a draft MediaSource). */
 export interface PlayerSource {
-  readonly path: string;
+  readonly path?: string;
+  readonly url?: string;
   /** Segments of the plan the file was rendered from; undefined: the file IS the source. */
   readonly segments?: readonly TimelineSegment[];
   readonly aspect: string;
@@ -27,6 +29,12 @@ export interface Player {
   setRate(rate: number): void;
   onTime(listener: (sourceMs: number) => void): void;
   setFps(fps: number): void;
+  /** A small status pill over the picture ("Drafting…"); undefined hides it. */
+  setBadge(text: string | undefined): void;
+  /** The video started seeking (scrub, step, timeline click). */
+  onSeeking(listener: () => void): void;
+  /** Playback stalled for lack of data. */
+  onWaiting(listener: () => void): void;
 }
 
 interface PlayerState {
@@ -40,16 +48,17 @@ function togglePlay(video: HTMLVideoElement): void {
   else video.pause();
 }
 
-export function createPlayer(): Player {
+export function createPlayer(opts: { controlsExtra?: HTMLElement } = {}): Player {
   const video = previewVideo();
   const fill = createFillPreview(video);
-  const frame = playerFrame(fill);
+  const badge = playerBadge();
+  const frame = playerFrame(fill, badge.element);
   const state: PlayerState = { source: undefined, fps: 30, listeners: [] };
   const sourceMs = (): number => toSource(state, video.currentTime * 1000);
   const stepFrames = (count: number): void => {
     stepBy(video, count / state.fps);
   };
-  const controls = buildControls({ video, stepFrames });
+  const controls = buildControls({ video, stepFrames, extra: opts.controlsExtra });
   watchTime(video, () => {
     fill.draw();
     const ms = sourceMs();
@@ -68,26 +77,45 @@ export function createPlayer(): Player {
     seekSource: (ms) => {
       seekSource(video, state, ms);
     },
-    toggle: () => {
-      togglePlay(video);
-    },
     stepFrames,
     setRate: (rate) => {
       setRate(video, rate);
     },
     onTime: (listener) => state.listeners.push(listener),
     setFps: (fps) => (state.fps = fps > 0 ? fps : 30),
+    ...videoEvents(video),
+    setBadge: badge.set,
   };
 }
 
-function playerFrame(fill: FillPreview): HTMLElement {
-  const children = [fill.backdrop, fill.picture, emptyHint()];
+function videoEvents(video: HTMLVideoElement): Pick<Player, 'toggle' | 'onSeeking' | 'onWaiting'> {
+  return {
+    toggle: () => {
+      togglePlay(video);
+    },
+    onSeeking: (listener) => on(video, 'seeking', listener),
+    onWaiting: (listener) => on(video, 'waiting', listener),
+  };
+}
+
+function playerBadge(): { element: HTMLElement; set: (text: string | undefined) => void } {
+  const element = h('div', { class: 'player-badge', hidden: true, 'aria-live': 'polite' });
+  const set = (text: string | undefined): void => {
+    element.textContent = text ?? '';
+    element.hidden = text === undefined || text === '';
+  };
+  return { element, set };
+}
+
+function playerFrame(fill: FillPreview, badge: HTMLElement): HTMLElement {
+  const children = [fill.backdrop, fill.picture, emptyHint(), badge];
   return h('div', { class: 'player-frame', 'data-aspect': '9:16' }, children);
 }
 
 /** A render already has the fill drawn in; only the raw clip needs the preview's. */
 function rawClipUrl(source: PlayerSource | undefined): string | undefined {
-  const raw = source !== undefined && source.segments === undefined && source.aspect === 'source';
+  if (source?.path === undefined) return undefined;
+  const raw = source.segments === undefined && source.aspect === 'source';
   return raw ? mediaUrl(source.path) : undefined;
 }
 
@@ -136,7 +164,11 @@ function setSource(
   frame.dataset['aspect'] = req.source?.aspect ?? '9:16';
   frame.classList.toggle('has-video', req.source !== undefined);
   if (req.source === undefined) video.removeAttribute('src');
-  else video.src = mediaUrl(req.source.path);
+  else {
+    // Safari only opens a ManagedMediaSource on a video that cannot be sent to AirPlay.
+    video.disableRemotePlayback = req.source.url !== undefined;
+    video.src = req.source.url ?? mediaUrl(req.source.path ?? '');
+  }
   if (req.autoplay) void video.play().catch(() => undefined);
 }
 
