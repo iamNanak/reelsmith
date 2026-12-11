@@ -4,13 +4,18 @@ import { nextPreview, type PreviewEvent, type PreviewState } from './preview-sta
 const UPDATING: PreviewState = { status: 'stale', message: 'Updating preview…' };
 const RENDERING: PreviewState = {
   status: 'suspended',
-  suspendedBy: 'render',
+  suspendedBy: ['render'],
   message: 'Paused while rendering',
 };
 const HIDDEN: PreviewState = {
   status: 'suspended',
-  suspendedBy: 'hidden',
+  suspendedBy: ['hidden'],
   message: 'Paused while hidden',
+};
+const BOTH: PreviewState = {
+  status: 'suspended',
+  suspendedBy: ['render', 'hidden'],
+  message: 'Paused while rendering',
 };
 const STARVED: PreviewState = { status: 'starved', message: 'Drafting…' };
 
@@ -52,6 +57,11 @@ const table: Row[] = [
   ['hidden pauses it', { status: 'ready' }, { type: 'visible', visible: false }, HIDDEN],
   ['visible resumes it', HIDDEN, { type: 'visible', visible: true }, UPDATING],
   ['visible leaves a render pause', RENDERING, { type: 'visible', visible: true }, RENDERING],
+  ['hidden while rendering holds both', RENDERING, { type: 'visible', visible: false }, BOTH],
+  ['rendering while hidden holds both', HIDDEN, { type: 'render', running: true }, BOTH],
+  ['render end while hidden stays paused', BOTH, { type: 'render', running: false }, HIDDEN],
+  ['visible while rendering stays paused', BOTH, { type: 'visible', visible: true }, RENDERING],
+  ['a second render start changes nothing', BOTH, { type: 'render', running: true }, BOTH],
   [
     'a failure shows its text',
     { status: 'drafting' },
@@ -77,5 +87,16 @@ const table: Row[] = [
 describe('nextPreview', () => {
   it.each(table)('%s', (...row) => {
     expect(nextPreview(row[1], row[2])).toEqual(row[3]);
+  });
+
+  it('a render that ends while the tab is hidden does not start drafting', () => {
+    const events: PreviewEvent[] = [
+      { type: 'render', running: true },
+      { type: 'visible', visible: false },
+      { type: 'render', running: false },
+    ];
+    const end = events.reduce<PreviewState>(nextPreview, { status: 'ready' });
+    expect(end).toEqual(HIDDEN);
+    expect(nextPreview(end, { type: 'visible', visible: true })).toEqual(UPDATING);
   });
 });

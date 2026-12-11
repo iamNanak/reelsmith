@@ -4,11 +4,14 @@ export type PreviewMode = 'draft' | 'final' | 'raw';
 export type PreviewStatus =
   'off' | 'blocked' | 'stale' | 'drafting' | 'ready' | 'starved' | 'failed' | 'suspended';
 
+export type SuspendReason = 'render' | 'hidden';
+
 export interface PreviewState {
   readonly status: PreviewStatus;
   readonly message?: string;
   readonly error?: string;
-  readonly suspendedBy?: 'render' | 'hidden';
+  /** Every reason the preview is paused for; it resumes only when the last one ends. */
+  readonly suspendedBy?: readonly SuspendReason[];
 }
 
 export type PreviewEvent =
@@ -50,19 +53,35 @@ function onReady(s: PreviewState, atPlayhead: boolean): PreviewState {
   return { status: 'ready' };
 }
 
-function onRender(s: PreviewState, running: boolean): PreviewState {
-  if (running) {
-    if (s.status === 'off' || s.status === 'blocked') return s;
-    return { status: 'suspended', suspendedBy: 'render', message: 'Paused while rendering' };
-  }
-  return s.suspendedBy === 'render' ? STALE : s;
+const PAUSED: Record<SuspendReason, string> = {
+  render: 'Paused while rendering',
+  hidden: 'Paused while hidden',
+};
+
+function suspended(reasons: readonly SuspendReason[]): PreviewState {
+  const first = reasons.includes('render') ? 'render' : 'hidden';
+  return { status: 'suspended', suspendedBy: reasons, message: PAUSED[first] };
 }
 
-function onVisible(s: PreviewState, visible: boolean): PreviewState {
-  if (visible) return s.suspendedBy === 'hidden' ? STALE : s;
-  if (s.status === 'off' || s.status === 'blocked' || s.status === 'suspended') return s;
-  return { status: 'suspended', suspendedBy: 'hidden', message: 'Paused while hidden' };
+function suspend(s: PreviewState, reason: SuspendReason): PreviewState {
+  if (s.status === 'off' || s.status === 'blocked') return s;
+  const held = s.status === 'suspended' ? (s.suspendedBy ?? []) : [];
+  if (held.includes(reason)) return s;
+  return suspended(reason === 'render' ? [reason, ...held] : [...held, reason]);
 }
+
+/** Drops one reason; drafting starts again only when none is left. */
+function resume(s: PreviewState, reason: SuspendReason): PreviewState {
+  if (s.status !== 'suspended' || !(s.suspendedBy ?? []).includes(reason)) return s;
+  const rest = (s.suspendedBy ?? []).filter((r) => r !== reason);
+  return rest.length === 0 ? STALE : suspended(rest);
+}
+
+const onRender = (s: PreviewState, running: boolean) =>
+  running ? suspend(s, 'render') : resume(s, 'render');
+
+const onVisible = (s: PreviewState, visible: boolean) =>
+  visible ? resume(s, 'hidden') : suspend(s, 'hidden');
 
 function onFailed(s: PreviewState, error: string): PreviewState {
   return idle(s) ? s : { status: 'failed', error };
