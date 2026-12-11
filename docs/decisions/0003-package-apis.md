@@ -274,6 +274,28 @@ catalogue's sha256. `<assets>` is REELSMITH_ASSETS_DIR, else the per-OS assets f
 install tracks with the `install_assets` MCP tool; `music:fetch [ids…|--all]` (no ids: lists) is
 the same store for developers.
 
+### Draft windows and the audio master (decision 0017)
+
+```ts
+// Encode (createEncode) gains:
+openDraftEncoder(req: DraftEncoderRequest): Promise<Result<DraftSink, EngineError>>;
+//   { outPath, canvas?, rate, frameCount, scale: 0.25 | 0.5 | 1, signal? } → a FrameSink with `mime`
+renderReelAudio(req: ReelAudioRequest): Promise<Result<ReelAudioMaster, EngineError>>;
+//   → { outputPath, mime: AUDIO_MASTER_MIME, primingSamples, sampleRate: 48000 }
+openClipFrames(signal?, options?: { maxSkipFrames?: number }): ClipFrames; // Infinity: decode forward
+draftSize(size, scale), draftMime(encoder)   // 'video/mp4; codecs="avc1.64002A"' on VideoToolbox
+```
+
+`FrameSource.frames(only?)`: with `only` (ascending output frame numbers) the source seeks every
+input to 0.5 s before the window, keeps grid frames by `pts`, shifts the crop path, fill path
+and LUT ranges by the window start and delivers just those frames, byte-equal to the same frames
+of the full run; without it the ffmpeg arguments are unchanged. The draft encoder writes a
+silent, downscaled (`flags=area`), fragmented MP4 (`frag_keyframe+empty_moov+default_base_moof`,
+keyframe each second, no B-frames) with the OS encoder (OpenH264 where there is none); no output
+checks. `renderReelAudio` writes the final reel's mixed, levelled audio as a fragmented m4a; it
+has no edit list, so `primingSamples` (2112 for `aac_at`, 1024 for `aac`) tells the player how
+much to skip. Probe and colour sampling are memoised per `Encode`.
+
 ## Frame ports (render defines them; encode exports the same shapes)
 
 ```ts
@@ -285,7 +307,7 @@ interface RgbaFrame {
 interface FrameSource {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
-  frames(): AsyncIterable<RgbaFrame>;
+  frames(only?: readonly number[]): AsyncIterable<RgbaFrame>; // only: a draft window (0017)
   // Every frame's reframe crop before streaming (render places captions and cues from it);
   // undefined or absent for the centre crop. Encode's source implements it.
   crops?(): Promise<readonly FrameCrop[] | undefined>;
@@ -448,6 +470,12 @@ after the front cues and before the captions and warns `EMOJI_NO_ROOM`, `EMOJI_P
 keyframes and adds a partial grey-world white balance, exposure, gentle contrast and saturation as
 `colorchannelmixer` + `curves` (LGPL) before the grade; without it the graph is unchanged.
 
+**Draft range (decision 0017).** `RenderRequest.frames?: { indices: readonly number[] }`
+(ascending, unique) draws only those output frames, byte-equal to the full render's: `renderRange`
+first warms what a sequential render would have seen (each overlapping caption page's first
+scrim frame, the earliest B-roll group image, each video visual's first frame), then draws.
+B-roll fit backdrops blur the image at `floor(k/4)·4`, so the order of frames never matters.
+
 ## `@reelsmith/viz` (P2-4, `63d02cc`, `ffd8a65`)
 
 ```ts
@@ -565,7 +593,7 @@ ships; an on-device captioner can plug in later).
 
 Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
 `find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`, and later `export_subtitles`,
-`export_project` and `brand_vocabulary`.
+`export_project`, `brand_vocabulary` and `render_draft`.
 
 - `render` writes one file per canvas in `plan.canvases` (`take1 16x9.mp4`); 9:16 keeps its Phase 1
   name and decodes to the same frames and audio as before. `look` takes `canvas`.
@@ -670,6 +698,13 @@ words (one word each, `act*` = prefix), defaultList }`. The list (English and Hi
   which. Added items have `auto-` ids; a re-run replaces only those. Moves stay out of split and
   full-screen visuals, accents off a visual's entrance; a later revise that changes the visuals
   trims or drops the `auto-` moves that now sit under one.
+- `render_draft` (decision 0017): planId + a window of at most 10 s (+ `canvas`, `scale`, `stride`,
+  look and sound options) → `{ videoPath, audioPath?, audioError?, firstFrame, frameCount, fps,
+startMs, endMs, mime, audioMime?, audioPrimingSec?, cached }`, through the `DraftRenderer` port
+  (real: encode's window source, render's range, the draft encoder and the audio master) and
+  `DraftService` (`src/application/draft-reel.ts`: one draft at a time, latest wins, same key
+  joins, cache in `<home>/.work/drafts/` via `DraftStore`, keys from `DraftInputs`). Not a job.
+  Errors: `DRAFT_OUT_OF_RANGE`, plan errors as `render`, `ABORTED` when superseded.
 - Windows: drive, forward-slash and UNC paths are absolute; `REELSMITH_HOME` defaults to
   `~/Videos/Reelsmith` off macOS.
 

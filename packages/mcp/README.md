@@ -13,6 +13,7 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 | `revise`              | planId + edit commands (`add_cut`, `set_grade`, `auto_motion`, …) → new planId, as one undo step                                                                                                                                                                                         |
 | `undo` / `redo`       | Steps through a clip's revisions (kept on disk across restarts) → the planId to render                                                                                                                                                                                                   |
 | `render`              | planId (+ `enhanceAudio`, `censor`) → one MP4 per canvas in `REELSMITH_HOME`, or a jobId past the wait budget. Social look options, all off by default: `emojis` (`off`/`auto`, `emojiOverrides`), `transitions` (`none`/`auto`/a kind), `autoColour` (`off`/`on`, `colourStrength` 0–1) |
+| `render_draft`        | planId + 6–10 s window → a low-res MP4 of the reel's own frames there, plus the reel's audio master (Studio preview)                                                                                                                                                                     |
 | `job_status`          | Long-polls a job (state, stage, %, outputs, warnings or error); `cancel: true` stops it                                                                                                                                                                                                  |
 | `look`                | JPEG frames of a finished reel (`canvas` picks the shape), labelled with time and caption word                                                                                                                                                                                           |
 | `export_subtitles`    | Finished render's jobId → `take1.srt` (and `.vtt` on request) beside the reel, from the spoken words                                                                                                                                                                                     |
@@ -239,6 +240,8 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/talk c12-87.mp4, talk c12-87 cover.jpg   a clip's reel and its cover
 <REELSMITH_HOME>/.work/styles/<profileId>.json       style profiles from clone_style
 <REELSMITH_HOME>/.work/brand-vocabulary.json        brand terms from brand_vocabulary
+<REELSMITH_HOME>/.work/drafts/                      render_draft windows (.mp4), audio masters (.m4a), .json meta;
+                                                    LRU 512 MB / 300 files, older than 24 h removed at start
 <REELSMITH_HOME>/.work/jobs/<jobId>.json            job records, shared by every server process
 <REELSMITH_HOME>/.work/engine.lock                  one heavy job at a time on this machine
 <REELSMITH_HOME>/.work/logs/mcp.log                 JSON lines (also on stderr)
@@ -310,7 +313,7 @@ line is JSON-RPC.
 - `src/domain/` pure rules: path resolution, config, issue and transcript formatting, job state
   machine, capability checks, look limits.
 - `src/ports/` interfaces for the engine (`ClipAnalyzer`, `ReelRenderer`, `SlotValidator`,
-  `StyleCatalog`, `FrameGrabber`, `AssetCatalog`, `VisualCatalog`, `StyleLearner`, `BrollProbe`) and infrastructure (`JobStore`, `EngineLock`, `WorkStore`,
+  `StyleCatalog`, `FrameGrabber`, `AssetCatalog`, `VisualCatalog`, `StyleLearner`, `BrollProbe`, `DraftRenderer`) and infrastructure (`JobStore`, `EngineLock`, `WorkStore`, `DraftStore`, `DraftInputs`,
   `FileInspector`, `Clock`, `Logger`).
 - `src/application/` use cases: `planEdit`, `revisePlan`/`stepRevision`, `submitAnalyze`,
   `submitRender`, `submitClone`, the job queue.
