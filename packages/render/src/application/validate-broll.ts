@@ -1,4 +1,5 @@
 import {
+  brollSources,
   canvasSize,
   closestKey,
   splitRow,
@@ -17,7 +18,9 @@ import type { StyleSource } from '../ports/style-source.port.js';
 import { createIndexedBrollSounds } from './broll-sounds-for.js';
 import {
   cardPlacement,
+  gridPlacement,
   overlayPlacement,
+  sandwichPlacement,
   splitPlacement,
   wholeFramePlacement,
   type BrollPlacement,
@@ -38,7 +41,7 @@ export type ValidateBroll = (
 /** A picture blown up more than this many times looks soft. */
 const LOW_RES_FACTOR = 2;
 
-const SPLITS: readonly string[] = ['split-top', 'split-bottom'];
+const SPLITS: readonly string[] = ['split-top', 'split-bottom', 'sandwich'];
 
 function styleDefaults(styleId: string): PlanIssue {
   return {
@@ -106,6 +109,11 @@ function placementOn(item: BrollItem, input: PlacementInput): BrollPlacement {
     const row = splitRow(canvasSize(input.canvas));
     return row === undefined ? cardPlacement(input) : splitPlacement(input, { row, layout });
   }
+  if (layout === 'sandwich') {
+    const splits = splitRow(canvasSize(input.canvas)) !== undefined;
+    return splits ? sandwichPlacement(input, item) : cardPlacement(input);
+  }
+  if (layout === 'grid') return gridPlacement(input, item);
   return wholeFramePlacement(input, layout);
 }
 
@@ -119,8 +127,8 @@ interface MediaCheck {
 function lowRes(check: MediaCheck): PlanIssue[] {
   const { item, media } = check;
   const soft = check.places.filter((input) => {
-    const { box, mode } = placementOn(item, input);
-    return enlargement(media, box, mode) > LOW_RES_FACTOR;
+    const { box, mode, cells } = placementOn(item, input);
+    return enlargement(media, cells?.[0] ?? box, mode) > LOW_RES_FACTOR;
   });
   if (soft.length === 0) return [];
   const size = `${String(media.width)}×${String(media.height)}`;
@@ -164,6 +172,25 @@ function mediaIssues(check: MediaCheck): PlanIssue[] {
   return [...ignored, ...lowRes(check)];
 }
 
+/** Sandwich and grid pictures past the first: a video there is not drawn yet either. */
+function extraVideos(item: BrollItem, at: number, media: BrollMediaMap): PlanIssue[] {
+  return brollSources(item)
+    .slice(1)
+    .flatMap((source, n) => {
+      const found = Object.hasOwn(media, source.key) ? media[source.key] : undefined;
+      if (found?.kind !== 'video') return [];
+      return [
+        {
+          severity: 'error' as const,
+          code: 'BROLL_VIDEO_NOT_YET',
+          path: `broll[${String(at)}].extraPaths[${String(n)}]`,
+          message: `B-roll "${item.id}" picture ${String(n + 2)} is a video clip; this version draws pictures only.`,
+          hint: 'Use pictures for now (a still from the clip works); video B-roll is coming.',
+        },
+      ];
+    });
+}
+
 /** A B-roll entry sound within 300 ms of a plan SFX is heard as one muddy hit. */
 function stackedSounds(plan: EditPlan, sounds: readonly IndexedSound[]): PlanIssue[] {
   const planned = plan.audio.sfx ?? [];
@@ -205,6 +232,7 @@ export function createValidateBroll(deps: { styles: StyleSource }): ValidateBrol
         ...unknownTransition(item, at, style),
         ...splitTransition(item, at, plan),
         ...fileIssues,
+        ...extraVideos(item, at, media),
       ];
     });
     const defaults = files.value.broll === undefined ? [styleDefaults(plan.style.id)] : [];

@@ -6,7 +6,7 @@ import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { Surface } from '../../ports/surface.port.js';
 import type { BrollArt } from '../broll-art.js';
 import type { PlacedBroll } from '../broll-place.js';
-import { brollDraws, createBrollFills, type BrollFills } from './broll-draws.js';
+import { brollDraws, cellDraws, createBrollFills, type BrollFills } from './broll-draws.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
 export interface BrollPassInput {
@@ -92,34 +92,47 @@ export class BrollPass implements LayerPass {
   render(_frame: RgbaFrame, ctx: PassContext): void {
     let drawn = false;
     for (const hold of this.held) {
-      if (within(hold.range, ctx.atMs)) drawn = this.draw(hold.placed, atRest(hold.placed));
+      if (within(hold.range, ctx.atMs)) {
+        drawn = this.draw(hold.placed, atRest(hold.placed), ctx.atMs);
+      }
     }
     for (const placed of this.mine) {
       const motion = brollMotionAt(placed, ctx.atMs);
-      if (motion !== undefined) drawn = this.draw(placed, motion);
+      if (motion !== undefined) drawn = this.draw(placed, motion, ctx.atMs);
     }
     if (drawn && this.input.layer === 'behind') ctx.marks.drawnUnderSpeaker = true;
   }
 
-  private draw(placed: PlacedBroll, motion: BrollMotionValues): true {
+  private draw(placed: PlacedBroll, motion: BrollMotionValues, atMs: number): true {
     const { surface } = this.input;
-    const art = this.input.art.get(placed.item.id);
-    // The store decodes every B-roll before its draw range (brollDrawRanges); a gap is a bug.
-    if (art === undefined) throw new Error(`no picture loaded for B-roll "${placed.item.id}"`);
     const frame = { width: surface.width, height: surface.height };
-    const draws = brollDraws({ placed, art, motion, frame, fills: this.fills });
+    const draws =
+      placed.cells === undefined
+        ? brollDraws({ placed, art: this.artOf(placed.item.id), motion, frame, fills: this.fills })
+        : cellDraws({ placed, art: (key) => this.artOf(key), motion, atMs });
     for (const draw of draws) surface.drawImage(draw);
     return true;
+  }
+
+  private artOf(key: string): BrollArt {
+    const art = this.input.art.get(key);
+    // The store decodes every B-roll before its draw range (brollDrawRanges); a gap is a bug.
+    if (art === undefined) throw new Error(`no picture loaded for B-roll "${key}"`);
+    return art;
   }
 }
 
 const covering = (p: PlacedBroll) => BROLL_COVERING_LAYOUTS.includes(p.layout);
 const onAt = (p: PlacedBroll, atMs: number) => atMs >= p.startMs && atMs < p.endMs;
-const isSplit = (p: PlacedBroll) => p.layout === 'split-top' || p.layout === 'split-bottom';
+const isSplit = (p: PlacedBroll) =>
+  p.layout === 'split-top' || p.layout === 'split-bottom' || p.layout === 'sandwich';
 
-/** An opaque full or fit picture at rest over the whole frame (its `to` state). */
+/** Layouts whose pictures cover every pixel at rest (the grid's gutters stay black). */
+const FILLS_FRAME: readonly string[] = ['full', 'fit', 'grid'];
+
+/** An opaque full, fit or grid picture at rest over the whole frame (its `to` state). */
 function coversAtRest(p: PlacedBroll): boolean {
-  if (p.layout !== 'full' && p.layout !== 'fit') return false;
+  if (!FILLS_FRAME.includes(p.layout)) return false;
   const { to } = p.entry;
   return to.opacity === 1 && to.xPct === 0 && to.yPct === 0 && to.scale >= 1;
 }

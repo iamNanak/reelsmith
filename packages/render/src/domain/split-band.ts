@@ -15,13 +15,20 @@ export interface SplitWindow {
   readonly row: number;
   /** The aim, as fractions of the source frame. */
   readonly aim: { readonly x: number; readonly y: number };
-  /** Which half shows the speaker. Absent is 'bottom'; 'top' is used when B-roll takes the bottom. */
-  readonly speakerHalf?: 'top' | 'bottom';
+  /**
+   * Which part shows the speaker. Absent is 'bottom'; 'top' is used when B-roll takes the
+   * bottom; 'middle' is the sandwich band from `row` to `endRow`.
+   */
+  readonly speakerHalf?: 'top' | 'bottom' | 'middle';
+  /** Middle only: the first row below the band. */
+  readonly endRow?: number;
 }
 
 /** Where the face sits inside the speaker band, from its top: high enough that the captions
  * below sit under the chin, not on the mouth. */
 const FACE_IN_BAND = 0.25;
+/** The sandwich band is short: the face sits a little higher than its middle, chin and hands in. */
+const FACE_IN_MIDDLE = 0.4;
 
 /** The split on screen at `atMs`, if any. */
 export function splitAt(windows: readonly SplitWindow[], atMs: number): SplitWindow | undefined {
@@ -57,18 +64,25 @@ export interface BandFrame {
   };
 }
 
+/** Rows the speaker part takes: the band between the seams, or the half. */
+function bandHeight(win: SplitWindow, frameHeight: number): number {
+  if (win.speakerHalf === 'middle') return (win.endRow ?? frameHeight) - win.row;
+  return win.speakerHalf === 'top' ? win.row : frameHeight - win.row;
+}
+
 /** The rows to copy for one frame: from the aimed row, into the speaker half, whole pixels. */
 export function splitBand(
   win: SplitWindow,
   at: BandFrame,
 ): { srcY: number; destY: number; height: number } {
   const isTop = win.speakerHalf === 'top';
-  const height = isTop ? win.row : at.frame.height - win.row;
+  const isMiddle = win.speakerHalf === 'middle';
+  const height = bandHeight(win, at.frame.height);
   const face =
     at.crop === undefined
       ? sourceToFrame(win.aim, at.source, at.frame)
       : sourceToCrop(win.aim, at.crop);
-  const top = Math.round(face.y - height * FACE_IN_BAND);
+  const top = Math.round(face.y - height * (isMiddle ? FACE_IN_MIDDLE : FACE_IN_BAND));
   const srcY = Math.min(at.frame.height - height, Math.max(0, top));
   return { srcY, destY: isTop ? 0 : win.row, height };
 }

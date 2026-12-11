@@ -1,4 +1,5 @@
 import { containRect, coverSource, moved } from '../../domain/broll-layout.js';
+import { cellSourceAt } from '../../domain/broll-multi.js';
 import type { BrollMotionValues } from '../../domain/broll-style-types.js';
 import { parseHexColor } from '../../domain/display-color.js';
 import type { Size } from '../../domain/geometry.js';
@@ -102,4 +103,30 @@ export function brollDraws(input: BrollDrawInput): ImageDraw[] {
   if (backdrop !== undefined) draws.push(backdrop);
   draws.push(pictureDraw(input));
   return draws;
+}
+
+export interface CellDrawInput {
+  readonly placed: PlacedBroll;
+  /** The decoded art by source key (brollSources). */
+  readonly art: (key: string) => BrollArt;
+  readonly motion: BrollMotionValues;
+  readonly atMs: number;
+}
+
+/** Sandwich and grid: each cell's current shot, cover-cropped and clipped to its cell. */
+export function cellDraws(input: CellDrawInput): ImageDraw[] {
+  const { placed, motion } = input;
+  const cells = placed.cells ?? [];
+  const sources = placed.sources ?? [];
+  const elapsedMs = input.atMs - placed.startMs;
+  return cells.flatMap((cell, index) => {
+    const at = { cell: index, cells: cells.length, sources: sources.length, elapsedMs };
+    const which = cellSourceAt(placed.swapMs === undefined ? at : { ...at, swapMs: placed.swapMs });
+    const key = sources[which];
+    if (key === undefined) return [];
+    const { image } = input.art(key).picture;
+    const dest = moved(cell, motion);
+    const src = coverSource(image, cell, placed.item.focus);
+    return [{ image, src, dest, clip: cell, opacity: motion.opacity }];
+  });
 }

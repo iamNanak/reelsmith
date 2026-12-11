@@ -1,11 +1,15 @@
 import {
+  BROLL_GRID_SWAP_MS,
+  brollSources,
   canvasSize,
   splitRow,
+  type BrollItem,
   type BrollLayout,
   type Canvas,
   type PlanIssue,
 } from '@reelsmith/schema';
 import { cardBox, overlayBoxes, pickOverlayBox, splitBoxes } from '../domain/broll-layout.js';
+import { gridCells, sandwichCells, sandwichRows } from '../domain/broll-multi.js';
 import type { ScheduledBroll } from '../domain/broll-schedule.js';
 import type { BrollStyle } from '../domain/broll-style.js';
 import { scaled, type FrameLayout } from '../domain/frame-layout.js';
@@ -28,6 +32,12 @@ export interface PlacedBroll extends ScheduledBroll {
   /** What fills the box under a picture with see-through parts. */
   readonly backdrop: 'black' | 'blur' | 'card' | 'none';
   readonly speakerHalf?: 'top' | 'bottom';
+  /** Sandwich and grid: the picture boxes, in order. */
+  readonly cells?: readonly Rect[];
+  /** Sandwich and grid: the art keys (brollSources) that take turns in the cells. */
+  readonly sources?: readonly string[];
+  /** Grid: ms each shot holds before the cells swap. */
+  readonly swapMs?: number;
 }
 
 /** How one layout sits on the canvas, without its timing. */
@@ -97,6 +107,22 @@ export function wholeFramePlacement(
   return { box, mode: 'cover', backdrop: 'black' };
 }
 
+/** The grid: cells over the whole frame, the shots taking turns every `swapMs`. */
+export function gridPlacement(input: PlacementInput, item: BrollItem): BrollPlacement {
+  const cells = gridCells(input.layout.size, item.cells ?? 4);
+  const sources = brollSources(item).map((source) => source.key);
+  const swapMs = item.swapMs ?? BROLL_GRID_SWAP_MS;
+  return { box: frameRect(input.layout), mode: 'cover', backdrop: 'none', cells, sources, swapMs };
+}
+
+/** The sandwich: a picture above and below the speaker band, the lower seam on the caption. */
+export function sandwichPlacement(input: PlacementInput, item: BrollItem): BrollPlacement {
+  const rows = sandwichRows(input.layout.size, input.captionBox);
+  const cells = sandwichCells(input.layout.size, rows);
+  const sources = brollSources(item).map((source) => source.key);
+  return { box: frameRect(input.layout), mode: 'cover', backdrop: 'none', cells, sources };
+}
+
 function splitFallback(s: ScheduledBroll): PlanIssue {
   return {
     severity: 'warning',
@@ -134,8 +160,51 @@ function placeSplit(
   return { placed: { ...s, entryMs: 0, exitMs: 0, layout, ...where }, split };
 }
 
+/** A sandwich, or the card on a canvas that cannot split (16:9, 4:5, 4:3). */
+function placeSandwich(
+  s: ScheduledBroll,
+  input: PlacementInput & { aim: { x: number; y: number } },
+): Placed {
+  if (splitRow(canvasSize(input.canvas)) === undefined) {
+    return { placed: { ...s, layout: 'card' as const, ...cardPlacement(input) } };
+  }
+  const where = sandwichPlacement(input, s.item);
+  const rows = sandwichRows(input.layout.size, input.captionBox);
+  const split: SplitCandidate = {
+    range: { startMs: s.startMs, endMs: s.endMs },
+    aim: input.aim,
+    speakerHalf: 'middle',
+    fixedRow: rows.bandTop,
+    endRow: rows.bandEnd,
+  };
+  // Hard cut in and out, like the splits: the band has no fade (final review I4).
+  return { placed: { ...s, entryMs: 0, exitMs: 0, layout: 'sandwich', ...where }, split };
+}
+
+type MultiLayout = 'grid' | 'sandwich';
+type SingleLayout = Exclude<BrollLayout, MultiLayout>;
+
+function placeMulti(
+  s: ScheduledBroll,
+  input: PlacementInput & { scene: BrollSceneSetup },
+  layout: MultiLayout,
+): Placed {
+  if (layout === 'grid') return { placed: { ...s, layout, ...gridPlacement(input, s.item) } };
+  return placeSandwich(s, { ...input, aim: input.scene.aims.get(s.item.id) ?? { x: 0.5, y: 0.5 } });
+}
+
 function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollSceneSetup }): Placed {
-  const { layout, id, position } = s.item;
+  const { layout } = s.item;
+  if (layout === 'grid' || layout === 'sandwich') return placeMulti(s, input, layout);
+  return placeSingle(s, input, layout);
+}
+
+function placeSingle(
+  s: ScheduledBroll,
+  input: PlacementInput & { scene: BrollSceneSetup },
+  layout: SingleLayout,
+): Placed {
+  const { id, position } = s.item;
   switch (layout) {
     case 'card':
       return { placed: { ...s, layout, ...cardPlacement(input) } };

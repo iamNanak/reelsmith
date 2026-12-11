@@ -1,6 +1,6 @@
 import {
-  BROLL_COVERING_LAYOUTS,
   BROLL_MIN_MS,
+  brollWaitsForHook,
   resolveAnchor,
   type BrollItem,
   type EditPlan,
@@ -51,7 +51,7 @@ function hookBrollIssue(
 ): PlanIssue {
   const { endMs, window, path } = at;
   const until = `The hook card is on until ${String(endMs)} ms`;
-  if (!BROLL_COVERING_LAYOUTS.includes(item.layout)) {
+  if (!brollWaitsForHook(item.layout)) {
     return {
       severity: 'warning',
       code: 'BROLL_HOOK_OVERLAP',

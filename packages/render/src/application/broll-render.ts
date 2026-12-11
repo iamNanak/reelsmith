@@ -62,13 +62,19 @@ export async function checkBroll(
 function wantedArt(
   placed: PlacedBroll,
   look: { readonly fit: BrollFitLook; readonly layout: FrameLayout; readonly range: TimeRange },
-): WantedArt {
+): WantedArt[] {
   const { fit, layout, range } = look;
+  if (placed.cells !== undefined) {
+    // The cells of one layout are near the same size: every shot is decoded for the largest.
+    const cell = placed.cells.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
+    const box = { width: cell.width, height: cell.height };
+    return (placed.sources ?? []).map((id) => ({ id, box, mode: placed.mode, range }));
+  }
   const box = { width: placed.box.width, height: placed.box.height };
   const base = { id: placed.item.id, box, mode: placed.mode, range };
-  if (placed.backdrop !== 'blur') return base;
+  if (placed.backdrop !== 'blur') return [base];
   const blurPx = scaled(layout, fit.blurPx);
-  return { ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } };
+  return [{ ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } }];
 }
 
 function noDecoder(): EngineError {
@@ -100,7 +106,7 @@ export async function prepareBrollPasses(
   const where = { layout: scene.layout, canvas: scene.canvas, style, scene: scene.broll };
   const laid = placeBroll(captionBox === undefined ? where : { ...where, captionBox });
   const ranges = brollDrawRanges(laid.placed);
-  const wanted = laid.placed.map((placed) => {
+  const wanted = laid.placed.flatMap((placed) => {
     const range = ranges.get(placed.item.id) ?? { startMs: placed.startMs, endMs: placed.endMs };
     return wantedArt(placed, { fit: style.fit, layout: scene.layout, range });
   });

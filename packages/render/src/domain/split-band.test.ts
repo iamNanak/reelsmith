@@ -21,4 +21,18 @@ describe('splitBand', () => {
       height: 900,
     });
   });
+
+  it('speakerHalf middle copies the sandwich band, the face 40% down it', () => {
+    const band = { ...win, row: 634, endRow: 1286, speakerHalf: 'middle' as const };
+    expect(splitBand(band, at)).toEqual({
+      srcY: 960 - Math.round(652 * 0.4),
+      destY: 634,
+      height: 652,
+    });
+  });
+
+  it('a middle band never reads past the frame', () => {
+    const band = { ...win, row: 634, endRow: 1286, speakerHalf: 'middle' as const };
+    expect(splitBand({ ...band, aim: { x: 0.5, y: 0.99 } }, at).srcY).toBe(1920 - 652);
+  });
 });
