@@ -8,13 +8,15 @@ import { TABS, createInspector, createToolbar } from './inspector/tabs.js';
 import { bindKeys } from './keyboard.js';
 import { syncPlayer } from './player-sync.js';
 import { createPlayer, type Player } from './player/player.js';
+import { loadPreviewMode } from './player/preview-mode.js';
+import { previewModeSwitch } from './player/preview-mode-switch.js';
 import { createRenderProgress } from './player/render-progress.js';
 import { createProblems } from './problems.js';
 import { cancelRender, startRender } from './render-actions.js';
 import { loadRenderOptions } from './render-options.js';
 import { createEmptyState, createTopbar, type ShellHooks } from './shell.js';
 import { resumeInstalls } from './install-jobs.js';
-import { createStore, watch, type Store } from './store.js';
+import { createStore, initialState, watch, type Store } from './store.js';
 import { onItemClick, pickIssue, retime } from './timeline-hooks.js';
 import { createTimeline, type TimelineView } from './timeline/timeline-view.js';
 import { h } from './ui/dom.js';
@@ -35,7 +37,7 @@ function shellHooks(store: Store): ShellHooks {
 }
 
 function previewWithProgress(store: Store): { player: Player } {
-  const player = createPlayer();
+  const player = createPlayer({ controlsExtra: previewModeSwitch(store) });
   const strip = h('div', { class: 'film-strip', hidden: true, 'aria-hidden': 'true' });
   player.element.insertBefore(strip, player.element.lastChild);
   const progress = createRenderProgress({
@@ -177,7 +179,7 @@ function bindStudioKeys(
 }
 
 export function mountStudio(root: HTMLElement): Store {
-  const store = createStore();
+  const store = createStore({ ...initialState, previewMode: loadPreviewMode() });
   resumeInstalls(store);
   const hooks = shellHooks(store);
   const { player } = previewWithProgress(store);

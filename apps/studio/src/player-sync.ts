@@ -1,33 +1,56 @@
-// Keeps the player and the render animation in step with the render state: the source clip
-// before the first render, then the latest render (always the path the render returned).
+// Keeps the player in step with the preview mode and the render state. Raw: the source clip.
+// Final: the latest render (the path the render returned), else the clip. Draft: the draft
+// controller owns the source; the clip stands in while the draft is off, blocked or failed.
 import type { Player } from './player/player.js';
 import { snapshot } from './player/frame-grab.js';
+import { choosePreviewMode } from './player/preview-mode.js';
 import type { RenderProgressView } from './player/render-progress.js';
 import { timelineOf } from './plan-model.js';
 import { watch, type StudioState, type Store } from './store.js';
+
+/** Set by followRender so the mode switch it causes starts the new render playing. */
+interface SyncFlags {
+  autoplay: boolean;
+}
 
 function chosenOutput(state: StudioState) {
   const outputs = state.render.outputs;
   return outputs.find((o) => o.canvas === state.previewCanvas) ?? outputs[0];
 }
 
-function applySource(player: Player, state: StudioState, autoplay: boolean): void {
-  const out = chosenOutput(state);
-  if (out !== undefined) {
-    const segments = timelineOf(state.render.plan, state.analysis)?.segments;
-    player.setSource(
-      { path: out.outputPath, aspect: out.canvas, ...(segments === undefined ? {} : { segments }) },
-      autoplay,
-    );
-    return;
-  }
+/** In draft mode the clip shows only while there is no draft to show. */
+function draftFallsBack(state: StudioState): boolean {
+  const { status } = state.draft;
+  return status === 'off' || status === 'blocked' || status === 'failed';
+}
+
+function showClip(player: Player, state: StudioState): void {
   const clip = state.analysis?.media.path;
   player.setSource(clip === undefined ? undefined : { path: clip, aspect: 'source' });
 }
 
-/** Starts, feeds and ends the develop animation as the render state moves. */
-function followRender(req: { store: Store; player: Player; progress: RenderProgressView }): void {
+function showFinal(player: Player, state: StudioState, autoplay: boolean): void {
+  const out = chosenOutput(state);
+  if (out === undefined) {
+    showClip(player, state);
+    return;
+  }
+  const segments = timelineOf(state.render.plan, state.analysis)?.segments;
+  player.setSource(
+    { path: out.outputPath, aspect: out.canvas, ...(segments === undefined ? {} : { segments }) },
+    autoplay,
+  );
+}
+
+function applySource(player: Player, state: StudioState, autoplay: boolean): void {
+  if (state.previewMode === 'final') showFinal(player, state, autoplay);
+  else if (state.previewMode === 'raw' || draftFallsBack(state)) showClip(player, state);
+}
+
+/** Starts, feeds and ends the develop animation; a finished render switches to Final. */
+function followRender(req: { store: Store; player: Player; progress: RenderProgressView }) {
   const { store, player, progress } = req;
+  const flags: SyncFlags = { autoplay: false };
   let wasRunning = false;
   watch(
     store,
@@ -41,10 +64,52 @@ function followRender(req: { store: Store; player: Player; progress: RenderProgr
       if (running && render.job !== undefined) progress.update(render.job);
       if (!running && wasRunning) {
         const done = render.status === 'done';
-        if (done) applySource(player, store.get(), true);
+        if (done) showNewRender(store, { player, flags });
         progress.end(done ? player.video : undefined);
       }
       wasRunning = running;
+    },
+  );
+  return flags;
+}
+
+function showNewRender(store: Store, req: { player: Player; flags: SyncFlags }): void {
+  if (store.get().previewMode === 'final') {
+    applySource(req.player, store.get(), true);
+    return;
+  }
+  req.flags.autoplay = true;
+  choosePreviewMode(store, 'final');
+  req.flags.autoplay = false;
+}
+
+/**
+ * Re-applies the source when the mode, or whether a draft is there to show, changes. Keyed by
+ * hand: a store.set made inside another listener (followRender switching to Final) makes the
+ * outer set's later listeners see the new state against the old one, so `watch` alone runs twice.
+ */
+function followMode(store: Store, req: { player: Player; flags: SyncFlags }): void {
+  let last = '';
+  watch(
+    store,
+    (s) => `${s.previewMode}|${String(s.previewMode === 'draft' && draftFallsBack(s))}`,
+    (key) => {
+      if (key === last) return;
+      last = key;
+      if (store.get().analysis !== undefined)
+        applySource(req.player, store.get(), req.flags.autoplay);
+    },
+  );
+}
+
+/** The badge shows the draft's status, only while the Draft mode is on. */
+function followBadge(store: Store, player: Player): void {
+  watch(
+    store,
+    (s) => [s.previewMode, s.draft],
+    () => {
+      const { previewMode, draft } = store.get();
+      player.setBadge(previewMode === 'draft' ? (draft.message ?? draft.error) : undefined);
     },
   );
 }
@@ -68,8 +133,11 @@ export function syncPlayer(req: {
     store,
     (s) => s.previewCanvas,
     () => {
-      if (store.get().render.outputs.length > 0) applySource(player, store.get(), false);
+      const s = store.get();
+      if (s.previewMode === 'final' && s.render.outputs.length > 0) applySource(player, s, false);
     },
   );
-  followRender(req);
+  const flags = followRender(req);
+  followMode(store, { player, flags });
+  followBadge(store, player);
 }
