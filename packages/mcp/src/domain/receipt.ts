@@ -1,4 +1,5 @@
 import { jsonLd, ldText, ldTypes, metaTags, pageTitle, plainText } from './receipt-html.js';
+import { pagePassages } from './receipt-passages.js';
 
 /** Where a public post or page lives; news and blog are told apart by the page's own JSON-LD. */
 export type ReceiptPlatform =
@@ -32,6 +33,8 @@ export interface Receipt {
   readonly author?: string;
   readonly text?: string;
   readonly messages?: readonly ReceiptMessage[];
+  /** The story's paragraphs as published, lead first (headlines only): where a card's excerpt comes from. */
+  readonly passages?: readonly string[];
   /** `YYYY-MM-DD` when the source gives a date. */
   readonly publishedAt?: string;
   readonly method: ReceiptMethod;
@@ -168,6 +171,13 @@ function withFields(found: Readonly<Record<string, Found>>) {
   return { values, fields };
 }
 
+/** A headline's story paragraphs, with where they were read added to `fields`. */
+function storyOf(html: string, post: boolean, fields: Record<string, string>) {
+  const story = post ? undefined : pagePassages(html);
+  if (story === undefined) return { fields };
+  return { passages: story.passages, fields: { ...fields, passages: story.from } };
+}
+
 /**
  * A news story, blog post or public post from its page metadata (OpenGraph, Twitter card,
  * JSON-LD), so it works even behind a login wall and never copies the page layout.
@@ -205,7 +215,7 @@ export function pageReceipt(
     text: text[0],
     ...(author === undefined ? {} : { author }),
     ...(publishedAt === undefined ? {} : { publishedAt }),
-    fields,
+    ...storyOf(html, facts.post, fields),
   };
 }
 

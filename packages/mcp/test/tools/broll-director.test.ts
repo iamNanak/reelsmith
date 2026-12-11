@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeBrollLibrary } from '../../src/adapters/fakes/fake-broll-library.adapter.js';
+import { FAKE_LEAD } from '../../src/adapters/fakes/fake-receipt-source.adapter.js';
 import type { StoredBrollPlan } from '../../src/domain/broll-plan-record.js';
 import type { BrollLibrary } from '../../src/ports/broll-library.port.js';
 import type { BeatIdea } from '../../src/domain/director-types.js';
@@ -169,6 +170,21 @@ describe('source_broll', () => {
         date: '1 Jan 2026',
       },
     });
+  });
+
+  it('quotes the story under a news headline, in the page’s own words', async () => {
+    h = await startHarness();
+    const id = await withReceiptBeat(h, (await planned(h)).planBrollId);
+    const got = await h.call('source_broll', {
+      planBrollId: id,
+      approve: [{ id: 'b2', url: 'https://news.example/story' }],
+    });
+    const [command] = got.structured['commands'] as { visual: { data: Record<string, unknown> } }[];
+    const { data } = command?.visual ?? { data: {} };
+    expect(data).toMatchObject({ kind: 'headline', text: 'AI film earns a theatrical permit' });
+    const quoted = String(data['excerpt']).replace(/…$/u, '');
+    expect(quoted.length).toBeGreaterThan(20);
+    expect(FAKE_LEAD).toContain(quoted);
   });
 
   it('renders a pasted chat without names and refuses unknown beats', async () => {

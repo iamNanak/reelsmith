@@ -8,7 +8,8 @@ import {
 } from '../../src/adapters/receipts/receipt-desk.adapter.js';
 import { createReceiptFetch } from '../../src/adapters/receipts/receipt-http.js';
 import { pageReceipt, publicUrl, xReceipt, type Receipt } from '../../src/domain/receipt.js';
-import { excerpt, receiptCardData } from '../../src/domain/receipt-card.js';
+import { receiptCardData } from '../../src/domain/receipt-card.js';
+import { excerpt } from '../../src/domain/receipt-excerpt.js';
 import { robotsAllow } from '../../src/domain/robots-txt.js';
 import { pagePictures, pictureType } from '../../src/domain/receipt-pictures.js';
 import { fakeHttp, JPEG, type Canned } from '../support/fake-http.js';

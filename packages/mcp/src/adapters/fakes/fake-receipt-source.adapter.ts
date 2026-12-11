@@ -3,6 +3,9 @@ import { platformOf, publicUrl, type Receipt } from '../../domain/receipt.js';
 import type { PastedChat, ReceiptSource } from '../../ports/receipt-source.port.js';
 
 const AT = '2026-01-02T03:04:05.000Z';
+/** The fixed headline's lead paragraph, the only text a fake excerpt may quote. */
+export const FAKE_LEAD =
+  'The studio said its AI-made film earned a theatrical permit on Monday. It opens in 400 cinemas next month.';
 
 function fakeRead(url: URL): Result<Receipt, EngineError> {
   if (url.hostname.endsWith('.down'))
@@ -34,8 +37,9 @@ function fakeRead(url: URL): Result<Receipt, EngineError> {
     source: 'Example News',
     author: 'A Reporter',
     text: 'AI film earns a theatrical permit',
+    passages: [FAKE_LEAD],
     method: 'page-metadata',
-    fields: { text: 'og:title' },
+    fields: { text: 'og:title', passages: '<article> or <body> <p> elements' },
   });
 }
 

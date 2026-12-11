@@ -88,6 +88,8 @@ export interface SourcedBeat {
 
 /** Card text lengths tried, longest first, until the card fits the frame. */
 const CARD_TEXT = [200, 150, 110, 80, 55];
+/** Excerpt lengths tried for each card text length, before the card goes without one. */
+const EXCERPT_TEXT = [200, 150, 110, 80];
 
 function visualFor(
   beat: DirectorBeat,
@@ -142,14 +144,24 @@ function graphic(
   return { beat, idea, status: 'ready', visual };
 }
 
+/** Card data to try, longest first: quoting the story (when it was read), then plain. */
+function cardTries(receipt: Receipt, line: string): Record<string, unknown>[] {
+  const quotes =
+    receipt.passages === undefined ? [] : EXCERPT_TEXT.map((chars) => ({ line, chars }));
+  const quoted = CARD_TEXT.flatMap((chars) =>
+    quotes.map((quote) => receiptCardData(receipt, chars, quote)),
+  );
+  return [...quoted, ...CARD_TEXT.map((chars) => receiptCardData(receipt, chars))];
+}
+
 function cardFrom(
   deps: SourceDeps,
   at: { beat: DirectorBeat; idea: BeatIdea },
   receipt: Receipt,
 ): SourcedBeat {
   const { beat, idea } = at;
-  for (const chars of CARD_TEXT) {
-    const visual = visualFor(beat, idea, receiptCardData(receipt, chars));
+  for (const data of cardTries(receipt, beat.text)) {
+    const visual = visualFor(beat, idea, data);
     if (errorsOf(deps, visual).length === 0)
       return { beat, idea, status: 'ready', visual, receipt };
   }
