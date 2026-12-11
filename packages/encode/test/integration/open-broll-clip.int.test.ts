@@ -151,6 +151,15 @@ describe.skipIf(!ffmpegPresent)('openBrollClip (real ffmpeg)', () => {
     for (let k = 60; k < 120; k += 1) expect(same(images[k], images[59])).toBe(true);
   });
 
+  it('trim one frame before the end (render clamps to this) still gives an image', async () => {
+    // render's playableTrimMs: durationMs − one frame (1000/30 ms) for a 2 s 30 fps clip.
+    const trimStartMs = 2000 - 1000 / 30;
+    const box = { width: 160, height: 90 };
+    const req = { ...BASE, path: clip('two.mp4'), trimStartMs, frames: 3, box };
+    const images = await readAll(spyDeps().deps, req);
+    expect(images.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('a trim past the clip end gives no frames: BROLL_UNSUPPORTED', async () => {
     const box = { width: 160, height: 90 };
     const req = { ...BASE, path: clip('two.mp4'), trimStartMs: 5000, frames: 10, box };

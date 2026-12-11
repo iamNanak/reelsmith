@@ -8,7 +8,7 @@ import {
   type TimeRange,
 } from '@reelsmith/schema';
 import { enlargement } from '../domain/broll-layout.js';
-import type { BrollMedia, BrollMediaMap } from '../domain/broll-media.js';
+import { playableTrimMs, type BrollMedia, type BrollMediaMap } from '../domain/broll-media.js';
 import { firstFrameAtOrAfter, frameIndexAtMs } from '../domain/frame-clock.js';
 import type { Size } from '../domain/geometry.js';
 import type { DecodedPicture } from '../ports/image-decoder.port.js';
@@ -90,12 +90,15 @@ function problem(code: string, message: string, hint: string): EngineError {
 /**
  * A clip's reader plan: the box as is (the reader fits the clip into it), and one image per
  * output frame from frameIndexAtMs(range start) up to the last frame starting before its end.
+ * The trim is clamped to one frame before the clip's end, so FFmpeg never seeks past its last
+ * frame (validate-broll reports such a trim as BROLL_TRIM_PAST_END).
  */
 function clipPlan(want: WantedArt, found: BrollMedia, rate: FrameRate): ArtPlan {
   const { range } = want;
   const frames = firstFrameAtOrAfter(rate, range.endMs) - frameIndexAtMs(rate, range.startMs);
   const loop = found.animated === true;
-  const clip = { trimStartMs: loop ? 0 : (want.trimStartMs ?? 0), loop, frames };
+  const trimStartMs = loop ? 0 : playableTrimMs(found, want.trimStartMs ?? 0);
+  const clip = { trimStartMs, loop, frames };
   return { want, path: found.path, target: want.box, pictureKey: `clip|${want.id}`, clip };
 }
 

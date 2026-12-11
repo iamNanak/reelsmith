@@ -13,7 +13,7 @@ import {
 } from '@reelsmith/schema';
 import { enlargement } from '../domain/broll-layout.js';
 import { SOUND_STACK_MS, type IndexedSound } from '../domain/broll-sounds.js';
-import type { BrollMedia, BrollMediaMap } from '../domain/broll-media.js';
+import { clipFrameMs, type BrollMedia, type BrollMediaMap } from '../domain/broll-media.js';
 import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
 import { designSizeOf, frameLayout } from '../domain/frame-layout.js';
 import type { StyleSource } from '../ports/style-source.port.js';
@@ -146,20 +146,23 @@ function clipIssue(check: MediaCheck, issue: Omit<PlanIssue, 'path'>, field = 'p
   return { ...issue, path: `broll[${String(check.at)}].${field}` };
 }
 
-/** Length checks for a clip: trim past the end, or shorter than its words (last frame held). */
+/**
+ * Length checks for a clip: under one whole frame left after the trim (FFmpeg's accurate seek
+ * would read nothing), or shorter than its words (last frame held).
+ */
 function clipLength(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
   const { item, media } = check;
   if (media.durationMs === undefined) return [];
   const length = media.durationMs - (item.trimStartMs ?? 0);
-  if (length <= 0) {
+  if (length < clipFrameMs(media)) {
     return [
       clipIssue(
         check,
         {
           severity: 'error',
           code: 'BROLL_TRIM_PAST_END',
-          message: `B-roll "${item.id}" is only ${secs(media.durationMs)} s long, so trimStartMs ${String(item.trimStartMs ?? 0)} leaves nothing to play.`,
-          hint: 'Use a trimStartMs shorter than the clip.',
+          message: `B-roll "${item.id}" is only ${secs(media.durationMs)} s long, so trimStartMs ${String(item.trimStartMs ?? 0)} leaves not even one frame to play.`,
+          hint: 'Use a trimStartMs at least one frame shorter than the clip.',
         },
         'trimStartMs',
       ),
@@ -225,7 +228,11 @@ function mediaIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue
   return [...ignored, ...lowRes(check)];
 }
 
-/** The item's words in output time, clamped to the reel as the schedule does. */
+/**
+ * The item's words in output time, clamped to the reel's end. An estimate of the drawn window:
+ * unlike the schedule (broll-schedule.ts) it ignores the hook shift, which starts a covering
+ * layout later, and the back-to-back hold, which draws it until the next B-roll starts.
+ */
 function windowLengthMs(item: BrollItem, timeline: Timeline): number | undefined {
   const full = resolveAnchor(timeline, item.anchor);
   if (full === undefined) return undefined;

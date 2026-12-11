@@ -158,6 +158,24 @@ describe('validateBroll', () => {
       expect(issues[0]?.message).toContain('3.0 s');
     });
 
+    it('BROLL_TRIM_PAST_END when less than one clip frame is left after the trim (I1)', async () => {
+      const fps = { num: 30, den: 1 };
+      const issues = await run({ durationMs: 2000, fps }, { trimStartMs: 1990 });
+      expect(codes(issues)).toEqual([['BROLL_TRIM_PAST_END', 'broll[0].trimStartMs']]);
+      expect(issues[0]?.message).toContain('2.0 s');
+    });
+
+    it('two frames left after the trim is only BROLL_CLIP_SHORT (I1)', async () => {
+      const fps = { num: 30, den: 1 };
+      const issues = await run({ durationMs: 2000, fps }, { trimStartMs: 1950 });
+      expect(codes(issues)).toEqual([['BROLL_CLIP_SHORT', 'broll[0].path']]);
+    });
+
+    it('an unknown frame rate counts one frame as 100 ms (I1)', async () => {
+      const issues = await run({ durationMs: 2000 }, { trimStartMs: 1950 });
+      expect(codes(issues)).toEqual([['BROLL_TRIM_PAST_END', 'broll[0].trimStartMs']]);
+    });
+
     it('BROLL_CLIP_SHORT warning when the clip is shorter than its words', async () => {
       const short = Math.round(windowMs / 2);
       const issues = await run({ durationMs: short });

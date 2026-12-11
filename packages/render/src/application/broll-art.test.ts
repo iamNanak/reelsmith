@@ -131,6 +131,24 @@ describe('BrollArtStore: what it decodes', () => {
     expect(w?.target).toEqual(CARD);
   });
 
+  it('a trim inside the last frame is clamped to one frame before the end (I1)', () => {
+    const range = { startMs: 0, endMs: 1000 };
+    const clip = { ...media.v, fps: { num: 30, den: 1 } };
+    const at = (trimStartMs: number, found: BrollMediaMap[string] = clip) => {
+      const plans = planBrollArt(
+        [{ id: 'v', box: FULL, mode: 'cover', range, trimStartMs }],
+        { v: found },
+        RATE,
+      );
+      return plans.ok ? plans.value[0]?.clip?.trimStartMs : undefined;
+    };
+    expect(at(1990)).toBeCloseTo(2000 - 1000 / 30, 6);
+    expect(at(1950)).toBe(1950);
+    // Unknown frame rate: one frame counts as 100 ms; a clip shorter than a frame starts at 0.
+    expect(at(1950, media.v)).toBe(1900);
+    expect(at(40, { ...clip, durationMs: 20 })).toBe(0);
+  });
+
   it('animated gif has loop true and trim 0', () => {
     const gif = {
       kind: 'video',
