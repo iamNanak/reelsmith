@@ -11,8 +11,17 @@ const fake = process.env['REELSMITH_FAKE'] === '1' || process.env['REELSMITH_FAK
 const container = await createContainer({ mode: fake ? 'fake' : 'real' });
 
 if (container.ok) {
-  await container.value.start();
-  await createServer(container.value).connect(new StdioServerTransport());
+  const running = container.value;
+  await running.start();
+  const server = createServer(running);
+  // The host closing stdin, or a signal, ends running drafts first so no ffmpeg is orphaned.
+  const shutdown = (): void => {
+    void running.stop().finally(() => process.exit(0));
+  };
+  server.server.onclose = shutdown;
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  await server.connect(new StdioServerTransport());
 } else {
   await createUnavailableServer(container.error).connect(new StdioServerTransport());
 }

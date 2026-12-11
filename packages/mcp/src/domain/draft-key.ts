@@ -51,17 +51,20 @@ export function audioKeyText(k: {
   audio: EditPlan['audio'];
   broll: EditPlan['broll'];
   styleId: string;
+  /** The style folder's stamp (DraftFiles.style): it picks the B-roll entry sounds. */
+  styleFiles: string;
   /** The B-roll files' stamps: their entry sounds are part of the mix. */
   brollFiles: readonly string[];
-  /** DraftInputs.soundsStamp: the music file, the sound effects and the style's sounds. */
+  /** DraftInputs.soundsStamp: the music file and the sound effects. */
   sounds: string;
   voice: VoiceRequest | undefined;
   engine: string;
   clipSha: string;
 }): string {
-  const { segments, audio, broll, styleId, brollFiles, sounds, voice, engine, clipSha } = k;
-  const fields = { segments, audio, broll, styleId, brollFiles, sounds, voice, engine, clipSha };
-  return canonicalJson({ kind: 'draft-audio', format: DRAFT_FORMAT, ...fields });
+  const { segments, audio, broll, styleId, styleFiles, brollFiles, sounds, voice } = k;
+  const fields = { segments, audio, broll, styleId, styleFiles, brollFiles, sounds, voice };
+  const build = { engine: k.engine, clipSha: k.clipSha };
+  return canonicalJson({ kind: 'draft-audio', format: DRAFT_FORMAT, ...fields, ...build });
 }
 
 export const draftName = {

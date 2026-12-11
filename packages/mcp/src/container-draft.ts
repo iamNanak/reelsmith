@@ -46,18 +46,28 @@ export const ENGINE_PACKAGE_DIRS: readonly string[] = ['render', 'encode', 'viz'
 
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
 
-/** Every file under `dir` as `<relative path> <size>:<mtime>`, sorted; [] when it is absent. */
+/** Every file under `dir` as `<relative path> <size>:<mtime>`, sorted; [] when it is absent or unreadable. */
 async function fileLines(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
   const files = entries.filter((entry) => entry.isFile());
   const lines = await Promise.all(
     files.map(async (entry) => {
       const path = join(entry.parentPath, entry.name);
-      const facts = await stat(path);
-      return `${relative(dir, path)} ${String(facts.size)}:${String(facts.mtimeMs)}`;
+      // A file removed (or unreadable) mid-walk is skipped: a stamp never fails a draft.
+      const facts = await stat(path).catch(() => undefined);
+      return facts && `${relative(dir, path)} ${String(facts.size)}:${String(facts.mtimeMs)}`;
     }),
   );
-  return lines.sort();
+  return lines.filter((line) => line !== undefined).sort();
+}
+
+/** package.json's name and version; {} when it is not JSON (a half-written file). */
+function parsedPackage(json: string): { name?: unknown; version?: unknown } {
+  try {
+    return JSON.parse(json) as { name?: unknown; version?: unknown };
+  } catch {
+    return {};
+  }
 }
 
 const digest = (lines: readonly string[]): string =>
@@ -66,7 +76,7 @@ const digest = (lines: readonly string[]): string =>
 /** One package as `<name>@<version>:<hash of its src/ and dist/ files>`. */
 async function packageStamp(dir: string): Promise<string> {
   const json = await readFile(join(dir, 'package.json'), 'utf8').catch(() => '{}');
-  const meta = JSON.parse(json) as { name?: unknown; version?: unknown };
+  const meta = parsedPackage(json);
   const [src, dist] = await Promise.all([
     fileLines(join(dir, 'src')),
     fileLines(join(dir, 'dist')),
@@ -117,18 +127,17 @@ export interface DraftInputDirs {
   readonly musicPath?: (trackId: string) => string | undefined;
 }
 
-/** The music file, the sound effects folder and the style folder, as one stamp. */
+/** The music file and the sound effects folder, as one stamp. */
 async function soundsStamp(
   dirs: DraftInputDirs,
-  req: { readonly musicTrackId?: string; readonly styleId: string },
+  req: { readonly musicTrackId?: string },
 ): Promise<string> {
   const track = req.musicTrackId;
-  const [music, sfx, style] = await Promise.all([
+  const [music, sfx] = await Promise.all([
     track === undefined ? 'none' : fileStamp(dirs.musicPath?.(track)),
     fileLines(dirs.soundsDir ?? join(BUNDLED_ASSETS_DIR, 'sfx')).then(digest),
-    styleStamp(dirs.stylesDir, req.styleId),
   ]);
-  return `music ${music}|sfx ${sfx}|style ${style}`;
+  return `music ${music}|sfx ${sfx}`;
 }
 
 /** The draft inputs on disk; the engine version is read once, here. */

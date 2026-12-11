@@ -2,6 +2,7 @@ import { engineError, err, type EngineError, type Result } from '@reelsmith/sche
 
 export const DRAFT_CANCELLED = engineError('ABORTED', 'The draft was cancelled.');
 export const DRAFT_REPLACED = engineError('ABORTED', 'A newer draft replaced this one.');
+export const DRAFT_STOPPED = engineError('ABORTED', 'The server is stopping; drafts have ended.');
 
 /**
  * One piece of draft work that several callers can wait on. It owns its AbortController: a
@@ -11,6 +12,8 @@ export const DRAFT_REPLACED = engineError('ABORTED', 'A newer draft replaced thi
 export class SharedRun<T> {
   private readonly controller = new AbortController();
   private readonly outcome: Promise<Result<T, EngineError>>;
+  /** Settles when the work itself has ended (after its clean-up), never rejects. */
+  readonly done: Promise<void>;
   private replace: ((result: Result<T, EngineError>) => void) | undefined;
   private waiters = 0;
   private settled = false;
@@ -29,7 +32,10 @@ export class SharedRun<T> {
     this.outcome = Promise.race([done, replaced]);
     // A replaced run's work may still throw after every waiter has gone: never unhandled.
     this.outcome.catch(() => undefined);
-    done.catch(() => undefined);
+    this.done = done.then(
+      () => undefined,
+      () => undefined,
+    );
   }
 
   /** Whether the work has finished (ok or not). */
@@ -60,9 +66,9 @@ export class SharedRun<T> {
     });
   }
 
-  /** A newer draft replaces this one: every waiter gets DRAFT_REPLACED and the work stops. */
-  supersede(): void {
-    this.replace?.(err(DRAFT_REPLACED));
+  /** A newer draft replaces this one (or the server stops): every waiter gets `why`, work stops. */
+  supersede(why: EngineError = DRAFT_REPLACED): void {
+    this.replace?.(err(why));
     this.controller.abort();
   }
 

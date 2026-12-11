@@ -114,6 +114,8 @@ export interface Container {
   readonly services: Services;
   /** Recovers jobs left by a stopped server. Call once before serving. */
   start(): Promise<void>;
+  /** Server shutdown: ends running drafts so no ffmpeg outlives the server. */
+  stop(): Promise<void>;
 }
 
 /**
@@ -312,6 +314,9 @@ function assemble(req: {
         waitMs: config.waitMs,
         fake: req.fake,
       });
+    },
+    stop: async () => {
+      await services.drafts?.stop();
     },
   };
 }

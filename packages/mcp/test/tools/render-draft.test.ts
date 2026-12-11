@@ -78,3 +78,18 @@ describe('render_draft without a draft engine', () => {
     }
   });
 });
+
+describe('render_draft after the server stops', () => {
+  it('answers ABORTED: stop() ends the drafts', async () => {
+    const stopped = await startHarness();
+    try {
+      const { planId } = await analyzedAndPlanned(stopped);
+      await stopped.container.stop();
+      const r = await stopped.call('render_draft', { planId, startMs: 0, endMs: 2000 });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain('ABORTED');
+    } finally {
+      await stopped.close();
+    }
+  });
+});

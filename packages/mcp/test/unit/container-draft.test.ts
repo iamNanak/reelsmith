@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  // A test may leave a folder unreadable; give it back before removing.
+  await chmod(join(root, 'styles', 'mural'), 0o755).catch(() => undefined);
+  await chmod(join(root, '@reelsmith', 'render', 'src'), 0o755).catch(() => undefined);
   await rm(root, { recursive: true, force: true });
 });
 
@@ -69,7 +72,7 @@ describe('createDraftInputs', () => {
     await writeFile(join(workDir, 'an-1', 'shots.json'), '{"shots":[]}');
     expect(await inputs.shotsStamp('an-1')).toMatch(/^12:/);
   });
-  it('stamps the music file, the bundled sounds and the style folder for the audio', async () => {
+  it('stamps the music file and the bundled sounds for the audio', async () => {
     const stylesDir = join(root, 'styles');
     const soundsDir = join(root, 'sfx');
     await mkdir(join(stylesDir, 'mural'), { recursive: true });
@@ -85,7 +88,7 @@ describe('createDraftInputs', () => {
       soundsDir,
       musicPath: (id) => (id === 'lofi' ? track : undefined),
     });
-    const ask = { musicTrackId: 'lofi', styleId: 'mural' };
+    const ask = { musicTrackId: 'lofi' };
     const base = await inputs.soundsStamp(ask);
     expect(await inputs.soundsStamp(ask)).toBe(base);
     await utimes(track, later, later);
@@ -94,8 +97,22 @@ describe('createDraftInputs', () => {
     await writeFile(join(soundsDir, 'click-2.wav'), 'y');
     const sounds = await inputs.soundsStamp(ask);
     expect(sounds).not.toBe(music);
+    // The style folder is stamped once per draft (styleStamp) and reused by the audio key.
     await utimes(join(stylesDir, 'mural', 'broll.json'), later, later);
-    expect(await inputs.soundsStamp(ask)).not.toBe(sounds);
-    expect(await inputs.soundsStamp({ styleId: 'mural' })).not.toBe(base);
+    expect(await inputs.soundsStamp(ask)).toBe(sounds);
+    expect(await inputs.soundsStamp({})).not.toBe(base);
+  });
+
+  it('a file that cannot be read mid-walk is skipped, never an error', async () => {
+    const stylesDir = join(root, 'styles');
+    await mkdir(join(stylesDir, 'mural'), { recursive: true });
+    await writeFile(join(stylesDir, 'mural', 'captions.json'), '{}');
+    const dir = await pkg('@reelsmith/render', '1.0.0');
+    // Listable but not searchable: readdir names the file, stat on it fails (EACCES).
+    await chmod(join(stylesDir, 'mural'), 0o444);
+    await chmod(join(dir, 'src'), 0o444);
+    const inputs = await createDraftInputs({ workDir: root, stylesDir, packageDirs: [dir] });
+    expect(inputs.engine.startsWith('1|@reelsmith/render@1.0.0:')).toBe(true);
+    await expect(inputs.styleStamp('mural')).resolves.toBe('none');
   });
 });

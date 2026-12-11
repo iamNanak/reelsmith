@@ -11,7 +11,7 @@ import {
   type PrepareDeps,
   type Prepared,
 } from './draft-prepare.js';
-import { DRAFT_CANCELLED, SharedRun } from './shared-run.js';
+import { DRAFT_CANCELLED, DRAFT_STOPPED, SharedRun } from './shared-run.js';
 
 export type { DraftRequest } from './draft-prepare.js';
 
@@ -82,6 +82,8 @@ export class DraftService {
   private readonly writing = new Set<string>();
   private runs = 0;
   private starting: Promise<void> | undefined;
+  /** The service's lifetime: the audio master joins with it, and stop() fires it. */
+  private readonly life = new AbortController();
 
   constructor(private readonly deps: DraftDeps) {}
 
@@ -100,7 +102,16 @@ export class DraftService {
     await Promise.all(stale.map((name) => store.remove(name)));
   }
 
+  /** Server shutdown: stops the running window and master (their ffmpeg) and refuses new drafts. */
+  async stop(): Promise<void> {
+    this.life.abort();
+    const runs = [this.videoRun, this.audioRun].filter((run) => run !== undefined);
+    for (const run of runs) run.supersede(DRAFT_STOPPED);
+    await Promise.all(runs.map((run) => run.done));
+  }
+
   async draft(req: DraftRequest, signal?: AbortSignal): Promise<Result<DraftAnswer, EngineError>> {
+    if (this.life.signal.aborted) return err(DRAFT_STOPPED);
     if (cancelled(signal)) return err(DRAFT_CANCELLED);
     await this.start();
     const prepared = await prepareDraft(this.deps, req);
@@ -110,9 +121,10 @@ export class DraftService {
     // A call without a signal never leaves the window's run; with one, only its own abort does.
     const own = signal ?? new AbortController().signal;
     const p = prepared.value;
-    // The master is joined with a signal that never fires: it stops only when a new audio key
-    // replaces it (the Studio aborts a seek's old call, which must not kill a cold master).
-    const audio = req.audio ? this.safeAudio(p, new AbortController().signal) : undefined;
+    // The master is joined with the service's lifetime, not the caller's signal: it stops only
+    // when a new audio key replaces it or the server stops (the Studio aborts a seek's old call,
+    // which must not kill a cold master).
+    const audio = req.audio ? this.safeAudio(p, this.life.signal) : undefined;
     const video = await this.videoOf(req, p, own);
     if (!video.ok) return video;
     if (audio === undefined) return ok(video.value);

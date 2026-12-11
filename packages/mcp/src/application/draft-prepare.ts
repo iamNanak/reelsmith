@@ -77,8 +77,7 @@ async function brollStamps(files: FileInspector, plan: EditPlan): Promise<string
 
 function soundsOf(deps: PrepareDeps, plan: EditPlan): Promise<string> {
   const music = plan.audio.music;
-  const track = music === undefined ? {} : { musicTrackId: music.trackId };
-  return deps.inputs.soundsStamp({ ...track, styleId: plan.style.id });
+  return deps.inputs.soundsStamp(music === undefined ? {} : { musicTrackId: music.trackId });
 }
 
 async function draftFiles(
@@ -105,6 +104,8 @@ async function audioKeyOf(
     audio: plan.audio,
     broll: plan.broll,
     styleId: plan.style.id,
+    // The style folder (it picks the B-roll entry sounds), stamped once with the video key's.
+    styleFiles: k.files.style,
     brollFiles: k.files.broll,
     sounds: await soundsOf(deps, plan),
     voice: k.voice,

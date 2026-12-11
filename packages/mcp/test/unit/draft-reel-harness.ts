@@ -119,6 +119,12 @@ export function service() {
   const store = createMemoryDraftStore();
   const fake = deferredRenderer(store);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const inputs = {
+    engine: '1:test',
+    styleStamp: vi.fn(() => Promise.resolve(stamps.style)),
+    shotsStamp: vi.fn(() => Promise.resolve(stamps.shots)),
+    soundsStamp: vi.fn(() => Promise.resolve(stamps.sounds)),
+  };
   const drafts = new DraftService({
     renderer: fake.renderer,
     store,
@@ -127,14 +133,9 @@ export function service() {
     hasher: createNodeHasher(),
     clock: createSystemClock(),
     logger,
-    inputs: {
-      engine: '1:test',
-      styleStamp: () => Promise.resolve(stamps.style),
-      shotsStamp: () => Promise.resolve(stamps.shots),
-      soundsStamp: () => Promise.resolve(stamps.sounds),
-    },
+    inputs,
   });
-  return { drafts, store, stamps, ...fake };
+  return { drafts, store, stamps, inputs, ...fake };
 }
 
 export const ask = (over: Partial<DraftRequest> = {}): DraftRequest => ({
