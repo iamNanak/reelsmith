@@ -44,7 +44,7 @@ describe('uploads', () => {
       body: Buffer.from('fake video bytes'),
     });
     const body = (await res.json()) as { path: string };
-    expect(body.path).toMatch(/\.studio\/uploads\/\d+-my-take-1\.mov$/);
+    expect(body.path).toMatch(/\.studio[\\/]uploads[\\/]\d+-my-take-1\.mov$/);
     expect(await readFile(body.path, 'utf8')).toBe('fake video bytes');
   });
 });

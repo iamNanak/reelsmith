@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { engineError, err, ok } from '@reelsmith/schema';
 import { createMemoryLoudnessStore } from '../../src/adapters/loudness.adapter.js';
@@ -44,7 +45,7 @@ describe('createLoudnessScanner', () => {
       dir,
       durationMs: 100,
     });
-    expect(inputs).toEqual(['/work/a1/audio.wav']);
+    expect(inputs).toEqual([join('/work/a1', 'audio.wav')]);
   });
 
   it('reuses a saved file for the same duration and redoes it for another', async () => {

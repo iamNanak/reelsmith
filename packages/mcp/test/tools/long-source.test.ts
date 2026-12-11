@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ok, type Analysis, type TimeRange } from '@reelsmith/schema';
 import { createFakeClipCutter } from '../../src/adapters/fakes/fake-clip-cutter.adapter.js';
@@ -112,8 +113,9 @@ describe('a source longer than 3 minutes', () => {
       planned = await h.call('clip_to_plan', { analysisId, clipId, title: 'Why stores fail' });
     }
     expect(planned.isError).toBe(false);
-    expect(w.cuts).toEqual([`${h.home}/.work/an-long/cuts/${clipId}/stream.mp4`]);
-    expect(planned.text).toContain(`cut: ${h.home}/.work/an-long/cuts/${clipId}/stream.mp4`);
+    const cutPath = join(h.home, '.work', 'an-long', 'cuts', clipId, 'stream.mp4');
+    expect(w.cuts).toEqual([cutPath]);
+    expect(planned.text).toContain(`cut: ${cutPath}`);
     const planId = String(planned.structured['planId']);
     const rendered = await untilDone(h, (await h.call('render', { planId })).structured['jobId']);
     expect(rendered.structured['state']).toBe('succeeded');

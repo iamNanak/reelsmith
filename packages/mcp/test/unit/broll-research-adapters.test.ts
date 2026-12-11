@@ -63,7 +63,7 @@ describe('yt-dlp downloader', () => {
       '*9.50-13.50',
       '--force-keyframes-at-cuts',
       '-o',
-      '/w/rr/c1-reveal_9.5-13.5.%(ext)s',
+      join('/w/rr', 'c1-reveal_9.5-13.5.%(ext)s'),
       '--no-simulate',
       '--print',
       'after_move:filepath',

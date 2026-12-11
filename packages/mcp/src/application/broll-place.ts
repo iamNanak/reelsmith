@@ -2,6 +2,7 @@ import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/
 import { creditsText } from '../domain/broll-credits.js';
 import { placeWindows, type Placement } from '../domain/broll-placement.js';
 import type { ResearchRecord } from '../domain/broll-research.js';
+import { joinPath } from '../domain/resolve-user-path.js';
 import type { Job } from '../domain/job.js';
 import type { BrollResearchKit } from '../ports/broll-research.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
@@ -55,8 +56,7 @@ async function creditsPath(
     if (!first.ok) return first;
     return ok(`${first.value.outputPath.replace(/\.[^./\\]+$/u, '')} credits.txt`);
   }
-  if (req.outDir !== undefined)
-    return ok(`${req.outDir.replace(/[/\\]+$/u, '')}/${slug(req.topic)} credits.txt`);
+  if (req.outDir !== undefined) return ok(joinPath(req.outDir, `${slug(req.topic)} credits.txt`));
   return err(
     engineError(
       'BROLL_CREDITS_WHERE',

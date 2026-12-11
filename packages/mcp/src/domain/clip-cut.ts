@@ -1,6 +1,7 @@
 import type { TimeRange, TranscriptWord } from '@reelsmith/schema';
 import type { ClipRecord } from './clip-record.js';
 import { spanTimes } from './clip-sentences.js';
+import { joinPath } from './resolve-user-path.js';
 import { bareWord } from './word-kinds.js';
 
 /** Extra source kept on each side of a cut, so whisper hears the edge words whole. */
@@ -24,7 +25,7 @@ export function cutFilePath(at: {
   const base = at.sourcePath.split(/[\\/]/u).at(-1) ?? 'clip';
   const dot = base.lastIndexOf('.');
   const stem = dot > 0 ? base.slice(0, dot) : base;
-  return `${at.workDir}/${at.analysisId}/cuts/${at.clipId}/${stem}.mp4`;
+  return joinPath(at.workDir, at.analysisId, 'cuts', at.clipId, `${stem}.mp4`);
 }
 
 /** How far from the shifted edge the cut's re-heard words are searched for the clip's words. */
