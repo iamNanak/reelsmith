@@ -20,7 +20,7 @@ describe('display colours', () => {
   });
 
   it('has every token as #rrggbbaa in every theme', () => {
-    for (const id of ['style-default', 'light', 'cover']) {
+    for (const id of ['style-default', 'light', 'cover', 'paper']) {
       const theme = findTheme(id);
       expect(theme).toBeDefined();
       for (const hex of Object.values(theme?.colors ?? {})) expect(hex).toMatch(/^#[0-9A-F]{8}$/);

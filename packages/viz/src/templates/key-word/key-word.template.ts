@@ -1,7 +1,8 @@
 import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import { easedProgress } from '../../domain/motion.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
-import { bodyFont, displayFont } from '../../domain/theme.js';
+import { bodyFont, displayFont, onPaper } from '../../domain/theme.js';
+import { highlightBoxed } from '../../layout/highlight-box.js';
 import { reportTooDense } from '../../layout/reveal.js';
 import { textBlock, type TextBlock } from '../../layout/text-items.js';
 import { KeyWordSlots, type KeyWordData } from './slots.schema.js';
@@ -43,6 +44,11 @@ function fittedWord(ctx: FrameContext, word: string, room: number): TextBlock {
   return wordBlock(ctx, word, Math.floor(room / (1.15 * lines)) - 1);
 }
 
+/** On a white stage the word is dark on one yellow box, never yellow ink on white. */
+function inked(ctx: FrameContext, items: DisplayItem[]): DisplayItem[] {
+  return onPaper(ctx.theme) ? highlightBoxed(items) : items;
+}
+
 function frame(data: KeyWordData, ctx: FrameContext): DisplayItem[] {
   const { box, motion } = ctx;
   const sub = subBlock(ctx, data.sub);
@@ -53,7 +59,10 @@ function frame(data: KeyWordData, ctx: FrameContext): DisplayItem[] {
   const slack = Math.max(0, box.height - height);
   const top = box.y + (ctx.layout === 'behind-speaker' ? 0 : Math.round(slack / 2));
   const subShown = easedProgress(motion.localMs, motion.settleMs / 2, motion.settleMs);
-  const words = word.items.map((item) => fadeItem({ ...item, y: item.y + top }, motion.value));
+  const words = inked(
+    ctx,
+    word.items.map((item) => fadeItem({ ...item, y: item.y + top }, motion.value)),
+  );
   const subs = (sub?.items ?? []).map((item) =>
     fadeItem({ ...item, y: item.y + top + word.height + gap }, subShown),
   );
