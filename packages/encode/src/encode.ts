@@ -31,7 +31,11 @@ import {
   type OverlayEncoderRequest,
 } from './application/open-overlay-encoder.js';
 import { inspectClip, type ClipInfo, type InspectClipRequest } from './application/inspect-clip.js';
-import { openClipFrames, type ClipFrames } from './application/open-clip-frames.js';
+import {
+  openClipFrames,
+  type ClipFrames,
+  type ClipFramesOptions,
+} from './application/open-clip-frames.js';
 import { openBrollClip, type BrollClipFrames } from './application/open-broll-clip.js';
 import type { BrollClipRequest } from './domain/broll-clip-command.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
@@ -82,7 +86,7 @@ export interface Encode {
    * Video B-roll frames for one render (muted, decoded frame by frame, cropped to each box);
    * close it when the render ends.
    */
-  openClipFrames(signal?: AbortSignal): ClipFrames;
+  openClipFrames(signal?: AbortSignal, options?: ClipFramesOptions): ClipFrames;
   /** A B-roll clip's length and shape, and the start of its liveliest stretch. */
   inspectClip(req: InspectClipRequest): Promise<Result<ClipInfo, EngineError>>;
   /** A copy under 28 MB of a finished reel, only when the reel is bigger (warnings, never errors). */
@@ -163,7 +167,7 @@ export function createEncode(deps: EncodeDeps): Encode {
     grabFrames: (req) => grabFrames(reelDeps, req),
     probeBroll: brollProber(deps, reelDeps.probe),
     openBrollClip: (req) => openBrollClip(reelDeps, req),
-    openClipFrames: (signal) => openClipFrames(reelDeps, signal),
+    openClipFrames: (signal, options) => openClipFrames(reelDeps, signal, options),
     inspectClip: (req) => inspectClip(reelDeps, req),
     makeBackdrop: withEncoders(bound, makeBackdrop),
     makeShareCopy: withEncoders(bound, makeShareCopy),

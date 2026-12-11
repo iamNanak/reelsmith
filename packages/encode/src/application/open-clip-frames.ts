@@ -29,6 +29,14 @@ export interface ClipFramesDeps extends ToolDeps {
   readonly probe: SourceProbe;
 }
 
+export interface ClipFramesOptions {
+  /**
+   * The furthest jump ahead a reader decodes through instead of seeking again (default 45).
+   * Infinity always reads forward, so a frame never depends on where the render started.
+   */
+  readonly maxSkipFrames?: number;
+}
+
 /** Frames ffmpeg may decode ahead of the render: memory is (2 + 1) frames per clip on screen. */
 const READ_AHEAD_FRAMES = 2;
 /** Further ahead than this, a fresh seek is cheaper than decoding every frame between. */
@@ -87,11 +95,15 @@ function distinct(requests: readonly ClipFrameRequest[]): ClipFrameRequest[] {
 class ClipDecoders implements ClipFrames {
   private readonly readers = new Map<string, Reader>();
   private readonly facts = new Map<string, Promise<ClipFacts | undefined>>();
+  private readonly maxSkipFrames: number;
 
   constructor(
     private readonly deps: ClipFramesDeps,
     private readonly signal: AbortSignal | undefined,
-  ) {}
+    options: ClipFramesOptions,
+  ) {
+    this.maxSkipFrames = options.maxSkipFrames ?? MAX_SKIP_FRAMES;
+  }
 
   async load(requests: readonly ClipFrameRequest[], rate: FrameRate): Promise<void> {
     const wanted = new Set(requests.map(keyOf));
@@ -120,7 +132,8 @@ class ClipDecoders implements ClipFrames {
     const key = keyOf(request);
     const target = (r: Reader): number => clipFrameIndex(r.startMs, request.frameMs, rate);
     let reader = this.readers.get(key);
-    if (reader === undefined || !onTrack(reader, target(reader), rate)) {
+    const { maxSkipFrames } = this;
+    if (reader === undefined || !onTrack(reader, { target: target(reader), rate, maxSkipFrames })) {
       if (reader !== undefined) stopReader(reader);
       reader = this.open(request, rate, clip);
       this.readers.set(key, reader);
@@ -159,12 +172,18 @@ class ClipDecoders implements ClipFrames {
   }
 }
 
+interface Track {
+  readonly target: number;
+  readonly rate: FrameRate;
+  readonly maxSkipFrames: number;
+}
+
 /** The reader can reach `target` by reading forward a little: same rate, not behind it. */
-function onTrack(reader: Reader, target: number, rate: FrameRate): boolean {
+function onTrack(reader: Reader, { target, rate, maxSkipFrames }: Track): boolean {
   return (
     sameRate(reader.rate, rate) &&
     target >= Math.max(0, reader.index) &&
-    target - reader.index <= MAX_SKIP_FRAMES
+    target - reader.index <= maxSkipFrames
   );
 }
 
@@ -174,6 +193,10 @@ function onTrack(reader: Reader, target: number, rate: FrameRate): boolean {
  * the render goes back or jumps far ahead, and stops as soon as its clip leaves the screen.
  * Past the clip's end its last frame holds; an unreadable clip gives no frames.
  */
-export function openClipFrames(deps: ClipFramesDeps, signal?: AbortSignal): ClipFrames {
-  return new ClipDecoders(deps, signal);
+export function openClipFrames(
+  deps: ClipFramesDeps,
+  signal?: AbortSignal,
+  options: ClipFramesOptions = {},
+): ClipFrames {
+  return new ClipDecoders(deps, signal, options);
 }
