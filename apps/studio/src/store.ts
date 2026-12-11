@@ -150,3 +150,23 @@ function sameSlice(a: unknown, b: unknown): boolean {
   if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
+
+/**
+ * Runs `run` when one of the picked values changes (by identity), compared with what THIS
+ * follower saw last, never with the listener's `previous`: a store.set made inside another
+ * listener re-notifies the outer set's later listeners with a stale `previous`, which would run
+ * a `watch` twice. Does not run at once. Returns the unsubscribe.
+ */
+export function follow(
+  store: Store,
+  pick: (s: StudioState) => readonly unknown[],
+  run: () => void,
+): () => void {
+  let last = pick(store.get());
+  return store.subscribe((state) => {
+    const next = pick(state);
+    if (next.length === last.length && next.every((value, i) => value === last[i])) return;
+    last = next;
+    run();
+  });
+}

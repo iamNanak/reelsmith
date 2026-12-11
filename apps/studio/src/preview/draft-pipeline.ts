@@ -134,7 +134,7 @@ class Pipeline implements DraftPipeline {
 
   ask(ask: PipelineAsk, windows: readonly number[]): void {
     if (this.unavailable) return;
-    const jobs = windows.map((window) => ({ key: keyOf(ask, window), window }));
+    const jobs = windows.map((window) => ({ key: windowKey(ask, window), window }));
     const focus = jobs[0]?.key ?? '';
     // A failed window waits until the playhead's window or the plan changes.
     if (focus !== this.focus) this.failed.clear();
@@ -252,7 +252,8 @@ class Pipeline implements DraftPipeline {
   }
 }
 
-function keyOf(ask: PipelineAsk, window: number): string {
+/** The cache key of one window of this ask (the stride and scale the pipeline drafts at). */
+export function windowKey(ask: PipelineAsk, window: number): string {
   const { planId, canvas, options } = ask;
   return draftKey({ planId, canvas, options, window, stride: DRAFT_STRIDE, scale: DRAFT_SCALE });
 }

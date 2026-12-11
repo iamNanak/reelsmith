@@ -11,6 +11,7 @@ import { createPlayer, type Player } from './player/player.js';
 import { loadPreviewMode } from './player/preview-mode.js';
 import { previewModeSwitch } from './player/preview-mode-switch.js';
 import { createRenderProgress } from './player/render-progress.js';
+import { startDraftController } from './preview/draft-controller.js';
 import { createProblems } from './problems.js';
 import { cancelRender, startRender } from './render-actions.js';
 import { loadRenderOptions } from './render-options.js';
@@ -46,6 +47,7 @@ function previewWithProgress(store: Store): { player: Player } {
     onCancel: () => void cancelRender(store),
   });
   syncPlayer({ store, player, progress });
+  startDraftController({ store, player });
   return { player };
 }
 
