@@ -158,6 +158,22 @@ describe('BrollArtStore: clip frames', () => {
     expect(released).toContain(clip?.backdrop);
   });
 
+  it('a full render blurs off-grid clips from the first image it draws', async () => {
+    const backdrop = { size: FULL, blurPx: 4, darken: 0.4 };
+    const fit = { mode: 'contain' as const, backdrop };
+    const { store, decoder } = opened([
+      want('v', [1010, 2000], fit),
+      want('v2', [3010, 4000], fit),
+    ]);
+    const spy = vi.spyOn(decoder, 'blurredBackdrop');
+    // As prepareBrollPasses: warm up at the earliest start, then every frame in order.
+    await store.prepare(1010);
+    for (let frame = 0; frame < 120; frame += 1) await store.prepare(at(frame));
+    const blurred = spy.mock.calls.map(([req]) => red(req.image));
+    const groups = [4, 8, 12, 16, 20, 24, 28];
+    expect(blurred).toEqual([0, ...groups, 1, ...groups]);
+  });
+
   it('a fit clip re-blurs its backdrop every CLIP_BACKDROP_EVERY clip frames', async () => {
     const backdrop = { size: FULL, blurPx: 4, darken: 0.4 };
     const { store, decoder } = opened([want('v', [0, 1000], { mode: 'contain', backdrop })]);

@@ -19,7 +19,7 @@ import {
   type BrollArt,
   type WantedArt,
 } from './broll-art.js';
-import { ClipArt } from './broll-clip-art.js';
+import { ClipArt, firstImageOf } from './broll-clip-art.js';
 
 export { CLIP_BACKDROP_EVERY } from './broll-clip-art.js';
 
@@ -81,10 +81,16 @@ class ArtStore implements BrollArtStore {
     }
     const { clips } = deps;
     const { rate, signal } = req;
+    // prepareBrollPasses warms the store up at the earliest start, before the frame loop.
+    const earliestMs = Math.min(...req.wanted.map((w) => w.range.startMs));
     for (const plan of plans) {
       if (plan.clip === undefined || clips === undefined) continue;
-      const clipDeps = { clips, decoder: deps.decoder, rate, ...(signal ? { signal } : {}) };
-      this.clips.set(plan.want.id, new ClipArt(clipDeps, plan));
+      const firstImage = firstImageOf(plan.want.range.startMs, earliestMs, rate);
+      const clipDeps = { clips, decoder: deps.decoder, rate, firstImage };
+      this.clips.set(
+        plan.want.id,
+        new ClipArt({ ...clipDeps, ...(signal ? { signal } : {}) }, plan),
+      );
     }
     signal?.addEventListener('abort', this.onAbort, { once: true });
   }

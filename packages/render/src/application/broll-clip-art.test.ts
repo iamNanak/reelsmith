@@ -4,7 +4,7 @@ import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
 import type { ArtPlan } from './broll-art.js';
-import { ClipArt } from './broll-clip-art.js';
+import { ClipArt, firstImageOf } from './broll-clip-art.js';
 
 const IMAGES = 10;
 
@@ -36,18 +36,21 @@ const plan: ArtPlan = {
   clip: { trimStartMs: 0, loop: false, frames: IMAGES },
 };
 
+const RATE = { num: 30, den: 1 };
+
 let blurred: number[];
 let art: ClipArt;
+let decoder: ImageDecoder;
 
 beforeEach(() => {
   blurred = [];
-  const decoder = {
+  decoder = {
     blurredBackdrop: (req: { image: RgbaImage }) => {
       blurred.push(req.image.data[0] ?? -1);
       return Promise.resolve(ok(req.image));
     },
   } as unknown as ImageDecoder;
-  art = new ClipArt({ clips, decoder, rate: { num: 30, den: 1 } }, plan);
+  art = new ClipArt({ clips, decoder, rate: RATE }, plan);
 });
 
 describe('ClipArt backdrop groups', () => {
@@ -64,5 +67,37 @@ describe('ClipArt backdrop groups', () => {
   it('at(5) still draws image 5 over the group backdrop', async () => {
     const drawn = await art.at(5);
     expect(drawn.ok && drawn.value.picture.image.data[0]).toBe(5);
+  });
+});
+
+/** A clip whose window starts between frames and after the earliest B-roll: image 1 is first. */
+describe('ClipArt backdrop groups: an off-grid clip', () => {
+  const offGrid = (): ClipArt => new ClipArt({ clips, decoder, rate: RATE, firstImage: 1 }, plan);
+
+  it('sequential frames from k=1 blur images 1, 4 and 8 (as before)', async () => {
+    const clip = offGrid();
+    for (let k = 1; k <= 9; k += 1) await clip.at(k);
+    expect(blurred).toEqual([1, 4, 8]);
+  });
+
+  it('a draft starting mid-group at k=6 blurs image 4', async () => {
+    await offGrid().at(6);
+    expect(blurred).toEqual([4]);
+  });
+
+  it('a draft starting at k=2 blurs image 1, as the full render did', async () => {
+    await offGrid().at(2);
+    expect(blurred).toEqual([1]);
+  });
+});
+
+describe('firstImageOf', () => {
+  it('is 0 for the earliest start, even between frames (the warm-up asks for it)', () => {
+    expect(firstImageOf(1010, 1010, RATE)).toBe(0);
+  });
+
+  it('is 0 on the frame grid and 1 between frames', () => {
+    expect(firstImageOf(2000, 1010, RATE)).toBe(0);
+    expect(firstImageOf(3010, 1010, RATE)).toBe(1);
   });
 });

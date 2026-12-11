@@ -6,6 +6,7 @@ import {
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
+import { firstFrameAtOrAfter, frameIndexAtMs } from '../domain/frame-clock.js';
 import type { BrollClipFrames, BrollClipSource } from '../ports/broll-clip.port.js';
 import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
@@ -20,6 +21,22 @@ export interface ClipDeps {
   readonly decoder: ImageDecoder;
   readonly rate: FrameRate;
   readonly signal?: AbortSignal;
+  /**
+   * The first clip image the full render draws (see firstImageOf; default 0): group 0's
+   * backdrop is blurred from it, so a render starting anywhere matches the full render.
+   */
+  readonly firstImage?: number;
+}
+
+/**
+ * The first clip image a full render asks for. Image 0 is the frame on screen at the window's
+ * start; when that start falls between frames, the frame loop's first frame inside the window
+ * is image 1. The B-roll warm-up (prepareBrollPasses) asks for the earliest start itself, so a
+ * clip starting there is asked for image 0 first.
+ */
+export function firstImageOf(startMs: number, earliestMs: number, rate: FrameRate): number {
+  if (startMs === earliestMs) return 0;
+  return firstFrameAtOrAfter(rate, startMs) - frameIndexAtMs(rate, startMs);
 }
 
 type Opened = Result<{ reader: BrollClipFrames; images: AsyncIterator<RgbaImage> }, EngineError>;
@@ -188,8 +205,9 @@ export class ClipArt {
 
   /**
    * The fit backdrop, blurred again when k enters a new group of CLIP_BACKDROP_EVERY frames,
-   * always from the group's first image: a render that starts mid-group (a draft range) blurs
-   * the same image as the full render, which reads every frame and so sits on it already.
+   * always from the group's first image the full render draws (image g × 4, or firstImage for
+   * group 0): a render that starts mid-group (a draft range) blurs the same image as the full
+   * render, which reads every frame and so sits on it already.
    */
   private async backdropAt(
     images: AsyncIterator<RgbaImage>,
@@ -199,7 +217,8 @@ export class ClipArt {
     if (look === undefined) return ok(undefined);
     const group = Math.floor(k / CLIP_BACKDROP_EVERY);
     if (this.backdrop?.group === group) return ok(this.backdrop.image);
-    const first = await this.advance(images, group * CLIP_BACKDROP_EVERY);
+    const from = Math.max(group * CLIP_BACKDROP_EVERY, this.deps.firstImage ?? 0);
+    const first = await this.advance(images, from);
     if (!first.ok) return first;
     const made = await this.deps.decoder.blurredBackdrop({ image: first.value, ...look });
     if (!made.ok) return made;
