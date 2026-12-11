@@ -51,6 +51,13 @@ describe('brollClipCommand', () => {
     expect(args.slice(-5)).toEqual(['-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
   });
 
+  it('filters on one thread so dithered 10-bit / HDR frames are the same every run', () => {
+    const args = brollClipCommand(spec({ frames: 42 }));
+    const at = indexOf(args, '-filter_threads');
+    expect(args.slice(at, at + 2)).toEqual(['-filter_threads', '1']);
+    expect(at).toBeLessThan(indexOf(args, '-vf'));
+  });
+
   it('graph: fps grid, hold, colour steps, cover scale + centre crop, rgba', () => {
     const graph = graphOf(brollClipCommand(spec({ rate: { num: 30000, den: 1001 } })));
     expect(graph).toBe(

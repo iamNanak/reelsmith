@@ -87,13 +87,16 @@ function startArgs(spec: BrollClipSpec): string[] {
  * ffmpeg argv for one clip window: exactly `frames` RGBA frames of `brollClipSize` on
  * stdout, muted. `0:V:0` is the first video stream that is not cover art, the one the probe
  * describes. Trim seeks before `-i` (accurate seek, so frame 0 is the trim point); a loop
- * replays the input (`-stream_loop -1`) from its start.
+ * replays the input (`-stream_loop -1`) from its start. `-filter_threads 1`: the dithered
+ * colour step (10-bit / HDR clips) differs run to run when sliced across threads, and the
+ * engine must draw the same pixels every time.
  */
 export function brollClipCommand(spec: BrollClipSpec): string[] {
   const start = startArgs(spec);
   return [
     ...['-hide_banner', '-nostdin', '-nostats', '-v', 'error', ...start, '-i', spec.path],
-    ...['-map', '0:V:0', '-vf', clipGraph(spec), '-an', '-frames:v', String(spec.frames)],
+    ...['-map', '0:V:0', '-filter_threads', '1', '-vf', clipGraph(spec)],
+    ...['-an', '-frames:v', String(spec.frames)],
     ...['-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
   ];
 }
