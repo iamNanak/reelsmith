@@ -1,5 +1,5 @@
 import type { Analysis } from './analysis.js';
-import { BROLL_MIN_MS } from './broll.js';
+import { BROLL_MIN_MS, BROLL_PICTURE_COUNTS, type BrollItem } from './broll.js';
 import { resolveAnchor } from './build-timeline.js';
 import type { EditPlan } from './edit-plan.js';
 import { formatPath, type PlanIssue } from './issues.js';
@@ -135,6 +135,52 @@ function fieldIssues({ plan, masks }: BrollCheckInput): PlanIssue[] {
   });
 }
 
+function countIssue(item: BrollItem, i: number): PlanIssue[] {
+  const count = BROLL_PICTURE_COUNTS[item.layout];
+  const have = 1 + (item.extraPaths ?? []).length;
+  if (count === undefined) {
+    if (item.extraPaths === undefined) return [];
+    return [
+      {
+        severity: 'warning',
+        code: 'BROLL_IGNORED_FIELD',
+        path: brollPath(i, 'extraPaths'),
+        message: `B-roll "${item.id}" sets extraPaths, which only sandwich and grid use.`,
+        hint: 'Remove extraPaths, or change the layout to sandwich or grid.',
+      },
+    ];
+  }
+  if (have >= count.min && have <= count.max) return [];
+  const wanted =
+    count.min === count.max ? String(count.min) : `${String(count.min)}–${String(count.max)}`;
+  return [
+    error('BROLL_PICTURE_COUNT', brollPath(i, 'extraPaths'), {
+      message: `${item.layout} B-roll "${item.id}" has ${String(have)} picture${have === 1 ? '' : 's'}; it needs ${wanted} (path plus extraPaths).`,
+      hint:
+        item.layout === 'sandwich'
+          ? 'Give path (the picture above the speaker) and one extraPaths entry (the picture below).'
+          : 'Give path and 3 to 11 extraPaths: the shots swap through the cells.',
+    }),
+  ];
+}
+
+function gridOnly(item: BrollItem, i: number): PlanIssue[] {
+  if (item.layout === 'grid') return [];
+  const set = (['cells', 'swapMs'] as const).filter((field) => item[field] !== undefined);
+  return set.map((field) => ({
+    severity: 'warning' as const,
+    code: 'BROLL_IGNORED_FIELD',
+    path: brollPath(i, field),
+    message: `B-roll "${item.id}" sets ${field}, which only the grid layout uses.`,
+    hint: `Remove ${field}, or change the layout to grid.`,
+  }));
+}
+
+/** Picture counts and the fields only some layouts read. */
+function pictureIssues({ plan }: BrollCheckInput): PlanIssue[] {
+  return (plan.broll ?? []).flatMap((item, i) => [...countIssue(item, i), ...gridOnly(item, i)]);
+}
+
 /** Analysis-dependent B-roll checks (decision 0014): anchors, cuts, length, overlaps, masks. */
 export function brollIssues(input: BrollCheckInput): PlanIssue[] {
   if ((input.plan.broll ?? []).length === 0) return [];
@@ -146,5 +192,6 @@ export function brollIssues(input: BrollCheckInput): PlanIssue[] {
     ...overlapIssues(placed),
     ...visualIssues(input, placed),
     ...fieldIssues(input),
+    ...pictureIssues(input),
   ];
 }

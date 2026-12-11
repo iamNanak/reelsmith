@@ -199,4 +199,28 @@ describe('brollIssues', () => {
     });
     expect(issues).toEqual([]);
   });
+
+  it('BROLL_PICTURE_COUNT (error) when a sandwich or grid has the wrong number of pictures', () => {
+    const sandwich = run({ broll: [item({ layout: 'sandwich' })] });
+    expect(sandwich).toEqual([
+      expect.objectContaining({ code: 'BROLL_PICTURE_COUNT', path: 'broll[0].extraPaths' }),
+    ]);
+    expect(run({ broll: [item({ layout: 'sandwich', extraPaths: ['/p/b.jpg'] })] })).toEqual([]);
+    const three = item({ layout: 'grid', extraPaths: ['/p/b.jpg', '/p/c.jpg'] });
+    expect(run({ broll: [three] })[0]).toMatchObject({
+      severity: 'error',
+      code: 'BROLL_PICTURE_COUNT',
+    });
+    const four = item({ layout: 'grid', extraPaths: ['/p/b.jpg', '/p/c.jpg', '/p/d.jpg'] });
+    expect(run({ broll: [four] })).toEqual([]);
+  });
+
+  it('BROLL_IGNORED_FIELD (warning) for extraPaths, cells or swapMs where the layout does not read them', () => {
+    const issues = run({ broll: [item({ extraPaths: ['/p/b.jpg'], cells: 2, swapMs: 200 })] });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['BROLL_IGNORED_FIELD', 'broll[0].extraPaths'],
+      ['BROLL_IGNORED_FIELD', 'broll[0].cells'],
+      ['BROLL_IGNORED_FIELD', 'broll[0].swapMs'],
+    ]);
+  });
 });
