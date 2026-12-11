@@ -2,24 +2,36 @@
 // and ~6 s fragmented MP4 video windows, each placed at its start on the output timeline.
 // A SourceBuffer takes one append or remove at a time, so each buffer gets its own promise
 // chain. When the browser's buffer is full (QuotaExceededError) we drop video far from the
-// playhead and retry the append once.
+// playhead and retry the append once. The browser may also drop audio on its own (memory
+// pressure), so the last audio master is kept and appended again when it no longer covers
+// the playhead.
+import { covers, lastBufferedEnd, removeIn, serial, update, type BufferLike } from './mse-ops.js';
 
-export interface BufferLike extends EventTarget {
-  updating: boolean;
-  mode: AppendMode;
-  timestampOffset: number;
-  readonly buffered: TimeRanges;
-  appendBuffer(data: ArrayBuffer): void;
-  remove(start: number, end: number): void;
+export type { BufferLike } from './mse-ops.js';
+
+export interface AudioMaster {
+  readonly bytes: ArrayBuffer;
+  /** Encoder priming at the file's start (AAC: 1024 or 2112 samples); trimmed off. */
+  readonly primingSec?: number;
 }
 
 export interface MseFeed {
-  appendAudio(bytes: ArrayBuffer): Promise<void>;
+  appendAudio(master: AudioMaster): Promise<void>;
+  /** Removes all audio and forgets the kept master. */
   clearAudio(): Promise<void>;
+  /** True when buffered audio holds `sec`. */
+  audioCovers(sec: number): boolean;
+  /** Appends the kept master again when audio no longer holds `sec`; true when it did. */
+  ensureAudio(sec: number): Promise<boolean>;
   appendWindow(w: { startSec: number; bytes: ArrayBuffer }): Promise<void>;
   removeRange(startSec: number, endSec: number): Promise<void>;
   /** Keeps −30 s … +60 s of video around the playhead; drops the rest. */
   evictAround(playheadSec: number, durationSec: number): Promise<void>;
+  /**
+   * Runs `apply(sec)` (setting MediaSource.duration) with both buffers idle, after removing
+   * everything buffered past `sec`: a duration below a buffered timestamp throws.
+   */
+  setDuration(sec: number, apply: (sec: number) => void): Promise<void>;
 }
 
 export interface FeedClock {
@@ -44,43 +56,10 @@ export function windowStartSec(reply: {
   return (reply.startMs ?? 0) / 1000;
 }
 
-/** Runs `op` on the buffer and resolves on its `updateend` (rejects on `error`). */
-function update(buffer: BufferLike, op: () => void): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const done = (): void => {
-      buffer.removeEventListener('updateend', done);
-      buffer.removeEventListener('error', failed);
-      resolve();
-    };
-    const failed = (): void => {
-      buffer.removeEventListener('updateend', done);
-      buffer.removeEventListener('error', failed);
-      reject(new Error('SourceBuffer update failed'));
-    };
-    buffer.addEventListener('updateend', done);
-    buffer.addEventListener('error', failed);
-    try {
-      op();
-    } catch (error) {
-      buffer.removeEventListener('updateend', done);
-      buffer.removeEventListener('error', failed);
-      reject(error instanceof Error ? error : new Error(String(error)));
-    }
-  });
-}
-
-/** A zero-length (or reversed) remove throws a TypeError in real browsers: skip it. */
-function removeIn(buffer: BufferLike, range: { start: number; end: number }): Promise<void> {
-  const start = Math.max(0, range.start);
-  if (!(range.end > start)) return Promise.resolve();
-  return update(buffer, () => {
-    buffer.remove(start, range.end);
-  });
-}
-
-function lastBufferedEnd(buffer: BufferLike): number {
-  const { buffered } = buffer;
-  return buffered.length === 0 ? 0 : buffered.end(buffered.length - 1);
+/** The reply's `audioPrimingSec` (render_draft, Task 13), 0 when absent or nonsense. */
+export function audioPrimingSec(reply: { readonly audioPrimingSec?: number | undefined }) {
+  const sec = reply.audioPrimingSec ?? 0;
+  return Number.isFinite(sec) && sec > 0 ? sec : 0;
 }
 
 async function evict(buffer: BufferLike, at: { playheadSec: number; durationSec: number }) {
@@ -106,21 +85,60 @@ async function appendWithRetry(buffer: BufferLike, bytes: ArrayBuffer, clock: Fe
   }
 }
 
-/** One operation at a time, in call order; a failed one does not block the next. */
-function serial() {
-  let tail: Promise<unknown> = Promise.resolve();
-  return <T>(op: () => Promise<T>): Promise<T> => {
-    const run = tail.then(op, op);
-    tail = run.catch(() => undefined);
-    return run;
+/** Shifts the master back by its priming and cuts what falls before 0, then appends it. */
+function appendMaster(audio: BufferLike, master: AudioMaster): Promise<void> {
+  const priming = audioPrimingSec({ audioPrimingSec: master.primingSec });
+  audio.timestampOffset = priming === 0 ? 0 : -priming;
+  audio.appendWindowStart = 0;
+  return update(audio, () => {
+    audio.appendBuffer(master.bytes);
+  });
+}
+
+type Queue = ReturnType<typeof serial>;
+
+function audioPart(audio: BufferLike, queue: Queue) {
+  let kept: AudioMaster | undefined;
+  return {
+    appendAudio: (master: AudioMaster) =>
+      queue(() => {
+        kept = master;
+        return appendMaster(audio, master);
+      }),
+    clearAudio: () =>
+      queue(() => {
+        kept = undefined;
+        return removeIn(audio, { start: 0, end: lastBufferedEnd(audio) });
+      }),
+    audioCovers: (sec: number) => covers(audio, sec),
+    ensureAudio: (sec: number) =>
+      queue(async () => {
+        if (kept === undefined || covers(audio, sec)) return false;
+        await appendMaster(audio, kept);
+        return true;
+      }),
   };
 }
 
-const NO_CLOCK: FeedClock = { playheadSec: () => 0, durationSec: () => 0 };
+function videoPart(video: BufferLike, req: { queue: Queue; clock: FeedClock }) {
+  const { queue, clock } = req;
+  return {
+    appendWindow: (w: { startSec: number; bytes: ArrayBuffer }) =>
+      queue(() => {
+        video.timestampOffset = w.startSec;
+        return appendWithRetry(video, w.bytes, clock);
+      }),
+    removeRange: (startSec: number, endSec: number) =>
+      queue(() => removeIn(video, { start: startSec, end: endSec })),
+    // Only video is evicted: audio is one small master, kept whole.
+    evictAround: (playheadSec: number, durationSec: number) =>
+      queue(() => evict(video, { playheadSec, durationSec })),
+  };
+}
 
 export function createMseFeed(
   buffers: { audio: BufferLike; video: BufferLike },
-  clock: FeedClock = NO_CLOCK,
+  clock: FeedClock,
 ): MseFeed {
   const { audio, video } = buffers;
   // Each window's own timestamps start at 0; segments mode + timestampOffset places it.
@@ -128,22 +146,16 @@ export function createMseFeed(
   const audioQueue = serial();
   const videoQueue = serial();
   return {
-    appendAudio: (bytes) =>
-      audioQueue(() =>
-        update(audio, () => {
-          audio.appendBuffer(bytes);
+    ...audioPart(audio, audioQueue),
+    ...videoPart(video, { queue: videoQueue, clock }),
+    // Holds the video queue, then the audio queue: both idle while it runs.
+    setDuration: (sec, apply) =>
+      videoQueue(() =>
+        audioQueue(async () => {
+          await removeIn(video, { start: sec, end: lastBufferedEnd(video) });
+          await removeIn(audio, { start: sec, end: lastBufferedEnd(audio) });
+          apply(sec);
         }),
       ),
-    clearAudio: () => audioQueue(() => removeIn(audio, { start: 0, end: lastBufferedEnd(audio) })),
-    appendWindow: (w) =>
-      videoQueue(() => {
-        video.timestampOffset = w.startSec;
-        return appendWithRetry(video, w.bytes, clock);
-      }),
-    removeRange: (startSec, endSec) =>
-      videoQueue(() => removeIn(video, { start: startSec, end: endSec })),
-    // Only video is evicted: the audio master is appended once and cannot be fetched back.
-    evictAround: (playheadSec, durationSec) =>
-      videoQueue(() => evict(video, { playheadSec, durationSec })),
   };
 }

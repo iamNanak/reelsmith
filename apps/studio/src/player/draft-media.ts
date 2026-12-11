@@ -1,6 +1,6 @@
 // Sets up the MediaSource the draft preview plays from: an object URL for the <video>, and on
 // `sourceopen` one audio and one video SourceBuffer wrapped in an MseFeed. Prefers Safari's
-// ManagedMediaSource (the only one on iPhone); DOM only, no logic worth a unit test.
+// ManagedMediaSource (the only one on iPhone). Tested with a fake MediaSource class.
 import { createMseFeed, type FeedClock, type MseFeed } from './mse-feed.js';
 
 type MediaSourceClass = typeof MediaSource;
@@ -29,50 +29,39 @@ export interface DraftMediaRequest {
   readonly videoMime: string;
   readonly audioMime: string;
   readonly durationSec: number;
-  /** Where the playhead is, for evicting far video when the browser's buffer fills. */
-  readonly clock?: FeedClock;
-}
-
-/** Resolves once neither buffer is mid-update (duration cannot change while one is). */
-async function idle(buffers: readonly SourceBuffer[]): Promise<void> {
-  let busy = buffers.find((b) => b.updating);
-  while (busy !== undefined) {
-    await nextUpdateEnd(busy);
-    busy = buffers.find((b) => b.updating);
-  }
-}
-
-function nextUpdateEnd(buffer: SourceBuffer): Promise<void> {
-  return new Promise<void>((resolve) => {
-    buffer.addEventListener(
-      'updateend',
-      () => {
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  /**
+   * The real playhead and duration. Required: quota eviction keeps −30 s … +60 s around it,
+   * so a wrong playhead would evict the window being played.
+   */
+  readonly clock: FeedClock;
 }
 
 function openDraft(source: MediaSource, req: DraftMediaRequest): OpenedDraft {
   const audio = source.addSourceBuffer(req.audioMime);
   const video = source.addSourceBuffer(req.videoMime);
   source.duration = req.durationSec;
-  const clock: FeedClock = req.clock ?? {
-    playheadSec: () => 0,
-    durationSec: () => source.duration,
-  };
+  const feed = createMseFeed({ audio, video }, req.clock);
+  // ManagedMediaSource (Safari) may drop buffered audio under memory pressure and says so.
+  audio.addEventListener('bufferedchange', () => {
+    void feed.ensureAudio(req.clock.playheadSec()).catch(() => undefined);
+  });
   return {
-    feed: createMseFeed({ audio, video }, clock),
-    setDurationSec: async (sec) => {
-      await idle([audio, video]);
-      if (source.readyState === 'open') source.duration = sec;
-    },
+    feed,
+    setDurationSec: (sec) =>
+      feed.setDuration(sec, (next) => {
+        if (source.readyState === 'open') source.duration = next;
+      }),
   };
 }
 
-function whenOpen(source: MediaSource, req: DraftMediaRequest): Promise<OpenedDraft> {
-  return new Promise((resolve, reject) => {
+/** Resolves on `sourceopen`; rejects on `sourceclose` or when `cancel` is called first. */
+function whenOpen(source: MediaSource, req: DraftMediaRequest) {
+  let cancel: (reason: Error) => void = () => undefined;
+  const opened = new Promise<OpenedDraft>((resolve, reject) => {
+    cancel = reject;
+    source.addEventListener('sourceclose', () => {
+      reject(new Error('Draft media closed'));
+    });
     source.addEventListener(
       'sourceopen',
       () => {
@@ -85,6 +74,7 @@ function whenOpen(source: MediaSource, req: DraftMediaRequest): Promise<OpenedDr
       { once: true },
     );
   });
+  return { opened, cancel };
 }
 
 /** undefined when the browser has no MSE or cannot play these MIME types. */
@@ -95,13 +85,14 @@ export function createDraftMedia(req: DraftMediaRequest): DraftMedia | undefined
     return undefined;
   const source = new Source();
   const url = URL.createObjectURL(source);
-  const opened = whenOpen(source, req);
+  const { opened, cancel } = whenOpen(source, req);
   // Callers that never await `opened` should not see an unhandled rejection.
   opened.catch(() => undefined);
   return {
     url,
     opened,
     close: () => {
+      cancel(new Error('Draft media closed'));
       URL.revokeObjectURL(url);
     },
   };
