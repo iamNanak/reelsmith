@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { DraftSink, FrameSource } from '@reelsmith/encode';
+import { BUNDLED_ASSETS_DIR, type DraftSink, type FrameSource } from '@reelsmith/encode';
 import type { DraftEngines } from './adapters/real/real-draft-renderer.adapter.js';
 import { renderWithClips, sharedEngines, type ReelParts } from './container-clips.js';
 import { DRAFT_FORMAT } from './domain/draft-key.js';
@@ -87,19 +87,46 @@ async function styleStamp(stylesDir: string, styleId: string): Promise<string> {
 /** `<workDir>/<analysisId>/shots.json` as `<size>:<mtime>`, or 'none'. */
 async function shotsStamp(workDir: string, analysisId: string): Promise<string> {
   if (!SAFE_NAME.test(analysisId)) return 'none';
-  const facts = await stat(join(workDir, analysisId, 'shots.json')).catch(() => undefined);
-  return facts === undefined ? 'none' : `${String(facts.size)}:${String(facts.mtimeMs)}`;
+  const stamp = await fileStamp(join(workDir, analysisId, 'shots.json'));
+  return stamp === 'missing' ? 'none' : stamp;
 }
 
-/** The draft inputs on disk; the engine version is read once, here. */
-export async function createDraftInputs(dirs: {
+/** One file as `<size>:<mtime>`, or 'missing'. */
+async function fileStamp(path: string | undefined): Promise<string> {
+  const facts = path === undefined ? undefined : await stat(path).catch(() => undefined);
+  return facts === undefined ? 'missing' : `${String(facts.size)}:${String(facts.mtimeMs)}`;
+}
+
+export interface DraftInputDirs {
   readonly workDir: string;
   readonly stylesDir: string;
   readonly packageDirs?: readonly string[];
-}): Promise<DraftInputs> {
+  /** The bundled sound effects (default: encode's assets/sfx). */
+  readonly soundsDir?: string;
+  /** The installed music file of a track id; undefined when it is not installed. */
+  readonly musicPath?: (trackId: string) => string | undefined;
+}
+
+/** The music file, the sound effects folder and the style folder, as one stamp. */
+async function soundsStamp(
+  dirs: DraftInputDirs,
+  req: { readonly musicTrackId?: string; readonly styleId: string },
+): Promise<string> {
+  const track = req.musicTrackId;
+  const [music, sfx, style] = await Promise.all([
+    track === undefined ? 'none' : fileStamp(dirs.musicPath?.(track)),
+    fileLines(dirs.soundsDir ?? join(BUNDLED_ASSETS_DIR, 'sfx')).then(digest),
+    styleStamp(dirs.stylesDir, req.styleId),
+  ]);
+  return `music ${music}|sfx ${sfx}|style ${style}`;
+}
+
+/** The draft inputs on disk; the engine version is read once, here. */
+export async function createDraftInputs(dirs: DraftInputDirs): Promise<DraftInputs> {
   return {
     engine: await draftEngineVersion(dirs.packageDirs ?? ENGINE_PACKAGE_DIRS),
     styleStamp: (styleId) => styleStamp(dirs.stylesDir, styleId),
     shotsStamp: (analysisId) => shotsStamp(dirs.workDir, analysisId),
+    soundsStamp: (req) => soundsStamp(dirs, req),
   };
 }

@@ -75,6 +75,12 @@ async function brollStamps(files: FileInspector, plan: EditPlan): Promise<string
   );
 }
 
+function soundsOf(deps: PrepareDeps, plan: EditPlan): Promise<string> {
+  const music = plan.audio.music;
+  const track = music === undefined ? {} : { musicTrackId: music.trackId };
+  return deps.inputs.soundsStamp({ ...track, styleId: plan.style.id });
+}
+
 async function draftFiles(
   deps: PrepareDeps,
   plan: EditPlan,
@@ -86,6 +92,25 @@ async function draftFiles(
     brollStamps(deps.files, plan),
   ]);
   return { style, shots, broll };
+}
+
+/** Everything the audio master depends on, as its key text. */
+async function audioKeyOf(
+  deps: PrepareDeps,
+  k: { plan: EditPlan; analysis: Analysis; files: DraftFiles; voice: VoiceRequest | undefined },
+): Promise<string> {
+  const { plan, analysis } = k;
+  return audioKeyText({
+    segments: buildTimeline(plan, analysis).segments,
+    audio: plan.audio,
+    broll: plan.broll,
+    styleId: plan.style.id,
+    brollFiles: k.files.broll,
+    sounds: await soundsOf(deps, plan),
+    voice: k.voice,
+    engine: deps.inputs.engine,
+    clipSha: analysis.media.sha256,
+  });
 }
 
 /** checkLook, the plan and analysis, the render options, the window and both cache names. */
@@ -107,15 +132,7 @@ export async function prepareDraft(
   const files = await draftFiles(deps, plan, analysis);
   const common = { engine: deps.inputs.engine, clipSha: analysis.media.sha256 };
   const videoKey = videoKeyText({ ...req, plan, canvas, look: active, files, ...common });
-  const audioKey = audioKeyText({
-    segments: buildTimeline(plan, analysis).segments,
-    audio: plan.audio,
-    broll: plan.broll,
-    styleId: plan.style.id,
-    brollFiles: files.broll,
-    voice: applied.voice,
-    ...common,
-  });
+  const audioKey = await audioKeyOf(deps, { plan, analysis, files, voice: applied.voice });
   return ok({
     plan: applied.plan,
     analysis,

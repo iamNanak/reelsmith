@@ -53,12 +53,14 @@ export function audioKeyText(k: {
   styleId: string;
   /** The B-roll files' stamps: their entry sounds are part of the mix. */
   brollFiles: readonly string[];
+  /** DraftInputs.soundsStamp: the music file, the sound effects and the style's sounds. */
+  sounds: string;
   voice: VoiceRequest | undefined;
   engine: string;
   clipSha: string;
 }): string {
-  const { segments, audio, broll, styleId, brollFiles, voice, engine, clipSha } = k;
-  const fields = { segments, audio, broll, styleId, brollFiles, voice, engine, clipSha };
+  const { segments, audio, broll, styleId, brollFiles, sounds, voice, engine, clipSha } = k;
+  const fields = { segments, audio, broll, styleId, brollFiles, sounds, voice, engine, clipSha };
   return canonicalJson({ kind: 'draft-audio', format: DRAFT_FORMAT, ...fields });
 }
 

@@ -22,9 +22,10 @@ function videoKey(over: Partial<Parameters<typeof videoKeyText>[0]> = {}): strin
   });
 }
 
-function audioKey(plan: EditPlan, brollFiles: readonly string[] = []): string {
+function audioKey(plan: EditPlan, brollFiles: readonly string[] = [], sounds = 'sounds-1'): string {
   return audioKeyText({
     brollFiles,
+    sounds,
     segments: buildTimeline(plan, analysis).segments,
     audio: plan.audio,
     broll: plan.broll,
@@ -77,6 +78,10 @@ describe('audioKeyText', () => {
 
   it('changes with a B-roll file (its entry sound)', () => {
     expect(audioKey(examplePlan(), ['/a.mp4 1:2'])).not.toBe(audioKey(examplePlan()));
+  });
+
+  it('changes with the music, sound and style sound files', () => {
+    expect(audioKey(examplePlan(), [], 'sounds-2')).not.toBe(audioKey(examplePlan()));
   });
 
   it('changes with the music gain', () => {

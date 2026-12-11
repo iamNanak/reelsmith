@@ -41,10 +41,24 @@ function live<T>(run: SharedRun<T> | undefined, name: string): SharedRun<T> | un
   return run !== undefined && run.name === name && !run.finished ? run : undefined;
 }
 
+/** `work`'s result, or undefined as soon as `signal` aborts (the work itself goes on). */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
+  if (signal.aborted) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const stop = (): void => {
+      resolve(undefined);
+    };
+    signal.addEventListener('abort', stop, { once: true });
+    void work.then((value) => {
+      signal.removeEventListener('abort', stop);
+      resolve(value);
+    });
+  });
+}
+
 const cancelled = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;
 
-function audioFields(sound: Result<Audio, EngineError> | undefined): Partial<DraftAnswer> {
-  if (sound === undefined) return {};
+function audioFields(sound: Result<Audio, EngineError>): Partial<DraftAnswer> {
   if (!sound.ok) return { audioError: sound.error };
   const { path, mime, primingSec } = sound.value;
   return { audioPath: path, audioMime: mime, audioPrimingSec: primingSec };
@@ -83,13 +97,19 @@ export class DraftService {
     if (!prepared.ok) return prepared;
     // Checked again after the awaits, before any running draft is joined or replaced.
     if (cancelled(signal)) return err(DRAFT_CANCELLED);
-    // A call without a signal never leaves a run; with one, only its own abort does.
+    // A call without a signal never leaves the window's run; with one, only its own abort does.
     const own = signal ?? new AbortController().signal;
     const p = prepared.value;
-    const audio = req.audio ? this.safeAudio(p, own) : undefined;
+    // The master is joined with a signal that never fires: it stops only when a new audio key
+    // replaces it (the Studio aborts a seek's old call, which must not kill a cold master).
+    const audio = req.audio ? this.safeAudio(p, new AbortController().signal) : undefined;
     const video = await this.videoOf(req, p, own);
     if (!video.ok) return video;
-    return ok({ ...video.value, ...audioFields(audio === undefined ? undefined : await audio) });
+    if (audio === undefined) return ok(video.value);
+    const sound = await untilAborted(audio, own);
+    return sound === undefined
+      ? err(DRAFT_CANCELLED)
+      : ok({ ...video.value, ...audioFields(sound) });
   }
 
   /** The audio join never rejects, so a caller that returns early leaves no stray rejection. */
@@ -181,7 +201,11 @@ export class DraftService {
         return made;
       } finally {
         this.writing.delete(own);
-        await Promise.all([store.remove(own), store.remove(`${own}.part`)]);
+        // Best effort: a temp file Windows still holds (EPERM) never fails a finished draft;
+        // a leftover is swept by pruning or by start().
+        await Promise.all(
+          [own, `${own}.part`].map((file) => store.remove(file).catch(() => undefined)),
+        );
       }
     });
   }

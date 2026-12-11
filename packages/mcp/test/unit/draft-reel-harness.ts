@@ -115,7 +115,7 @@ export function useDraftHome(): void {
 }
 
 export function service() {
-  const stamps = { style: 'style-1', shots: 'none' };
+  const stamps = { style: 'style-1', shots: 'none', sounds: 'sounds-1' };
   const store = createMemoryDraftStore();
   const fake = deferredRenderer(store);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -131,6 +131,7 @@ export function service() {
       engine: '1:test',
       styleStamp: () => Promise.resolve(stamps.style),
       shotsStamp: () => Promise.resolve(stamps.shots),
+      soundsStamp: () => Promise.resolve(stamps.sounds),
     },
   });
   return { drafts, store, stamps, ...fake };

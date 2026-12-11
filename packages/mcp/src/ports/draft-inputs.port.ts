@@ -10,4 +10,10 @@ export interface DraftInputs {
   styleStamp(styleId: string): Promise<string>;
   /** The analysis's shots.json (caption page breaks); 'none' when there is none. */
   shotsStamp(analysisId: string): Promise<string>;
+  /**
+   * The files the audio master mixes besides the clip: the music track, the bundled sound
+   * effects and the style folder (it picks the B-roll entry sounds). A story's voiceover is
+   * muxed into its backdrop clip, so the clip's sha already covers it.
+   */
+  soundsStamp(req: { readonly musicTrackId?: string; readonly styleId: string }): Promise<string>;
 }

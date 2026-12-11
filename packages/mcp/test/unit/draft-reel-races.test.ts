@@ -103,4 +103,47 @@ describe('DraftService races and inputs', () => {
     s.videos[2]?.finish();
     await third;
   });
+  it('a caller that aborts mid-master leaves the master to finish into the cache', async () => {
+    const s = service();
+    const caller = new AbortController();
+    const first = s.drafts.draft(ask({ audio: true }), caller.signal);
+    await settle();
+    caller.abort();
+    expect(await first).toMatchObject({ ok: false, error: { code: 'ABORTED' } });
+    const seek = s.drafts.draft(ask({ startMs: 6_000, endMs: 12_000 }));
+    await settle();
+    expect(s.audios[0]?.req.signal?.aborted).toBe(false);
+    s.videos.at(-1)?.finish();
+    s.audios[0]?.finish();
+    expect(await seek).toMatchObject({ ok: true });
+    await settle();
+    const later = await s.drafts.draft(ask({ startMs: 6_000, endMs: 12_000, audio: true }));
+    expect(later).toMatchObject({ ok: true, value: { audioMime: AUDIO.mime } });
+    expect(s.audios).toHaveLength(1);
+  });
+
+  it('a temp file that cannot be removed never fails a finished draft', async () => {
+    const s = service();
+    const remove = s.store.remove.bind(s.store);
+    s.store.remove = (name) =>
+      name.includes('.r') ? Promise.reject(new Error('EPERM')) : remove(name);
+    const first = s.drafts.draft(ask());
+    await settle();
+    s.videos[0]?.finish();
+    expect(await first).toMatchObject({ ok: true, value: { cached: false } });
+  });
+  it('a changed music or sound file builds a new audio master', async () => {
+    const s = service();
+    const first = s.drafts.draft(ask({ audio: true }));
+    await settle();
+    s.videos[0]?.finish();
+    s.audios[0]?.finish();
+    await first;
+    s.stamps.sounds = 'sounds-2';
+    const second = s.drafts.draft(ask({ audio: true }));
+    await settle();
+    expect(s.audios).toHaveLength(2);
+    s.audios[1]?.finish();
+    expect(await second).toMatchObject({ ok: true, value: { cached: true } });
+  });
 });

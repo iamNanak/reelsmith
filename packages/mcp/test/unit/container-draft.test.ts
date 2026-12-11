@@ -69,4 +69,33 @@ describe('createDraftInputs', () => {
     await writeFile(join(workDir, 'an-1', 'shots.json'), '{"shots":[]}');
     expect(await inputs.shotsStamp('an-1')).toMatch(/^12:/);
   });
+  it('stamps the music file, the bundled sounds and the style folder for the audio', async () => {
+    const stylesDir = join(root, 'styles');
+    const soundsDir = join(root, 'sfx');
+    await mkdir(join(stylesDir, 'mural'), { recursive: true });
+    await mkdir(soundsDir);
+    await writeFile(join(stylesDir, 'mural', 'broll.json'), '{}');
+    await writeFile(join(soundsDir, 'click-1.wav'), 'x');
+    const track = join(root, 'lofi.flac');
+    await writeFile(track, 'music');
+    const inputs = await createDraftInputs({
+      workDir: root,
+      stylesDir,
+      packageDirs: [],
+      soundsDir,
+      musicPath: (id) => (id === 'lofi' ? track : undefined),
+    });
+    const ask = { musicTrackId: 'lofi', styleId: 'mural' };
+    const base = await inputs.soundsStamp(ask);
+    expect(await inputs.soundsStamp(ask)).toBe(base);
+    await utimes(track, later, later);
+    const music = await inputs.soundsStamp(ask);
+    expect(music).not.toBe(base);
+    await writeFile(join(soundsDir, 'click-2.wav'), 'y');
+    const sounds = await inputs.soundsStamp(ask);
+    expect(sounds).not.toBe(music);
+    await utimes(join(stylesDir, 'mural', 'broll.json'), later, later);
+    expect(await inputs.soundsStamp(ask)).not.toBe(sounds);
+    expect(await inputs.soundsStamp({ styleId: 'mural' })).not.toBe(base);
+  });
 });
