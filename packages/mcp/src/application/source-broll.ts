@@ -89,7 +89,9 @@ export interface SourcedBeat {
 /** Card text lengths tried, longest first, until the card fits the frame. */
 const CARD_TEXT = [200, 150, 110, 80, 55];
 /** Excerpt lengths tried for each card text length, before the card goes without one. */
-const EXCERPT_TEXT = [200, 150, 110, 80];
+const EXCERPT_TEXT = [200, 150, 110, 80, 60];
+/** A quoted card's headline may be cut shorter: at the 4% text floor the quote needs the room. */
+const QUOTED_TEXT = [...CARD_TEXT, 45];
 
 function visualFor(
   beat: DirectorBeat,
@@ -148,7 +150,7 @@ function graphic(
 function cardTries(receipt: Receipt, line: string): Record<string, unknown>[] {
   const quotes =
     receipt.passages === undefined ? [] : EXCERPT_TEXT.map((chars) => ({ line, chars }));
-  const quoted = CARD_TEXT.flatMap((chars) =>
+  const quoted = QUOTED_TEXT.flatMap((chars) =>
     quotes.map((quote) => receiptCardData(receipt, chars, quote)),
   );
   return [...quoted, ...CARD_TEXT.map((chars) => receiptCardData(receipt, chars))];

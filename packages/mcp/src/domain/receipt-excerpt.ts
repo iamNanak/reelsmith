@@ -77,15 +77,39 @@ function grow(list: readonly string[], from: number, max: number): string {
   return text;
 }
 
-/** A sentence too long for `max`, cut so its first word the line reads stays on the card. */
+/** How many of the words from `from` on, within `room` chars, the line reads. */
+function hitsFrom(
+  words: readonly string[],
+  line: ReadonlySet<string>,
+  at: { from: number; room: number },
+): number {
+  let length = -1;
+  let hits = 0;
+  for (const word of words.slice(at.from)) {
+    length += 1 + word.length;
+    if (length > at.room) break;
+    if (line.has(key(word))) hits += 1;
+  }
+  return hits;
+}
+
+/**
+ * A sentence too long for `max`: the earliest stretch holding the most words the line reads,
+ * with "…" where it is cut.
+ */
 function around(text: string, line: ReadonlySet<string>, max: number): string {
   if (text.length <= max) return text;
   const words = text.split(' ');
-  const first = words.findIndex((w) => line.has(key(w)));
-  const before = words.slice(0, Math.max(0, first)).join(' ').length;
-  if (first <= 0 || before + 40 < max) return excerpt(text, max);
-  const start = words.slice(Math.max(0, first - 3)).join(' ');
-  return `…${excerpt(start, max - 1)}`;
+  let best = { from: 0, hits: -1 };
+  for (let from = 0; from < words.length; from += 1) {
+    const hits = hitsFrom(words, line, { from, room: max - 2 });
+    if (hits > best.hits) best = { from, hits };
+  }
+  // Start one word before the first word read, so the cut never leaves a stray fragment first.
+  const firstHit = words.findIndex((w, i) => i >= best.from && line.has(key(w)));
+  const from = Math.max(best.from, firstHit - 1);
+  if (from === 0) return excerpt(text, max);
+  return `…${excerpt(words.slice(from).join(' '), max - 1)}`;
 }
 
 const SHORT = 80;

@@ -216,6 +216,18 @@ export const PROOF_CASES: readonly ProofCase[] = [
     words: spokenWords('short video just overtook TV for young viewers', 3),
   },
   {
+    name: 'receipt-card-quote',
+    visual: spec('receipt-card', {
+      kind: 'headline',
+      source: 'Screen Realm',
+      date: '30 Oct 2026',
+      text: 'China’s first fully AI-generated film flops',
+      excerpt: 'Future Past had earned just 1.41 million yuan by October 29.',
+      url: 'screenrealm.com',
+    }),
+    words: spokenWords('it earned just 1,41 million yuan in a week', 4),
+  },
+  {
     name: 'receipt-card-chat',
     visual: spec('receipt-card', {
       kind: 'chat',

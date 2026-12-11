@@ -67,13 +67,13 @@ describe('receipt-card with a quoted excerpt', () => {
     expect(source).toMatchObject({ text: 'Screen Realm', color: 'text' });
     expect(source?.font.weight).toBe(700);
     // At the 4% floor "Screen Realm · 30 Oct 2026" is wider than the card: the date goes under.
-    expect(date).toMatchObject({ text: '· 30 Oct 2026', color: 'neutral', x: source?.x });
+    expect(date).toMatchObject({ text: '30 Oct 2026', color: 'neutral', x: source?.x });
     expect(date?.y).toBeGreaterThan(source?.y ?? 0);
     expect(text.find((t) => t.text.startsWith('AI'))?.font.weight).toBe(700);
     expect(validateVisual(visualOf('receipt-card', headline))).toEqual([]);
   });
 
-  it('shows the excerpt in quotes beside a thin rule, then the url', () => {
+  it('shows the excerpt in quotes beside a thin rule, last, with no url or logo', () => {
     const list = frame(headline, 'nothing here', 1500);
     const quote = ofKind(list, 'text').filter((t) => t.font.weight === 400 && t.color === 'text');
     const [first] = quote;
@@ -82,7 +82,8 @@ describe('receipt-card with a quoted excerpt', () => {
     const rule = ofKind(list, 'rect').find((r) => r.fill === 'neutral' && r.width < 10);
     expect(rule?.x).toBeLessThan(first?.x ?? 0);
     expect(rule?.height).toBeGreaterThan((quote.length - 1) * (first?.font.sizePx ?? 0));
-    expect(texts(list).at(-1)).toBe('screenrealm.com');
+    expect(texts(list).at(-1)).toBe(quote.at(-1)?.text);
+    expect(texts(list)).not.toContain('screenrealm.com');
   });
 
   it('keeps a short source and date on one line', () => {
