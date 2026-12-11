@@ -16,8 +16,6 @@ import {
   createFolderMusicLibrary,
   createNodeOutputFs,
   type Encode,
-  type FrameSink,
-  type FrameSource,
 } from '@reelsmith/encode';
 import {
   createNodeProcessRunner,
@@ -28,7 +26,6 @@ import {
 import { builtInBrollTransitions, createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { emojiFileName, emojiPopFrame, pickEmojiPops, visualFrame } from '@reelsmith/viz';
-import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
 import { createEncodeBrollClips } from './adapters/real/encode-broll-clips.adapter.js';
 import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
 import { createEncodeClipInspector } from './adapters/real/encode-clip-inspector.adapter.js';
@@ -36,10 +33,8 @@ import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.a
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
-import {
-  createRealReelRenderer,
-  type ReelEngines,
-} from './adapters/real/real-reel-renderer.adapter.js';
+import { createRealDraftRenderer } from './adapters/real/real-draft-renderer.adapter.js';
+import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
 import { createRealProjectExporter } from './adapters/real/real-project-exporter.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
 import { createRealClipCutter } from './adapters/real/real-clip-cutter.adapter.js';
@@ -51,9 +46,9 @@ import { createRealSlotValidator } from './adapters/real/real-slot-validator.ada
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
 import { createRealStyleLearner } from './adapters/real/real-style-learner.adapter.js';
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
-import { brollMediaForRender } from './application/broll-media.js';
 import { assetDirsFor } from './container-assets.js';
-import { renderWithClips, type ReelParts } from './container-clips.js';
+import { reelEngines, renderWithClips, type ReelParts } from './container-clips.js';
+import { draftEngines } from './container-draft.js';
 import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type { BrollProbe } from './ports/broll-probe.port.js';
@@ -68,6 +63,7 @@ import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { ClipInspector } from './ports/clip-inspector.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
+import type { DraftRenderer } from './ports/draft-renderer.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
 import type { ProjectExporter } from './ports/project-exporter.port.js';
 import type { ShareCopier } from './ports/share-copier.port.js';
@@ -110,6 +106,8 @@ export interface EngineAdapters {
   readonly cutter?: ClipCutter;
   /** Video B-roll facts (encode's inspectClip); none → clips play from their start. */
   readonly clipInspector?: ClipInspector;
+  /** Draft windows and the audio master for the Studio preview; none → no drafts. */
+  readonly draftRenderer?: DraftRenderer;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -144,30 +142,45 @@ export async function createRealEngine(
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
   const renderer = rendererFor(options, encode.value, stylesDir);
-  // CC0 music is installed on demand (install_assets) into the asset store's music folder.
-  const music = createFolderMusicLibrary({
-    musicDir: assetDirsFor(options.env, options.homeDir).music,
-  });
-  const brollProbe = createEncodeBrollProbe(encode.value, options.workDir);
-  const { workDir } = options;
-  const parts = { encode: encode.value, renderer, music, fs, workDir, brollProbe };
+  const parts = partsOf(options, { encode: encode.value, renderer, fs });
   return ok({
     analyzer: await createRealAnalyzer(options),
-    renderer: createRealReelRenderer(reelEngines(parts)),
+    ...reelAdapters(parts),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
     styles: createRealStyleCatalog(renderer, { builtIn: BUILT_IN_BROLL, logger: options.logger }),
-    music: createEncodeMusicLibrary(music),
+    music: createEncodeMusicLibrary(parts.music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),
     learner: createRealStyleLearner(createCloner(await createNodeCloneDeps())),
     backdrops: createRealBackdropMaker(encode.value, fs),
-    brollProbe,
+    brollProbe: parts.brollProbe,
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
     ...(await clipAdapters(encode.value, options.workDir)),
-    projectExporter: projectExporter(parts),
   });
+}
+
+/** The parts the reel, draft and project adapters are wired from. */
+function partsOf(
+  options: RealEngineOptions,
+  built: { encode: Encode; renderer: Renderer; fs: WorkFs },
+): ReelParts {
+  // CC0 music is installed on demand (install_assets) into the asset store's music folder.
+  const music = createFolderMusicLibrary({
+    musicDir: assetDirsFor(options.env, options.homeDir).music,
+  });
+  const brollProbe = createEncodeBrollProbe(built.encode, options.workDir);
+  return { ...built, music, workDir: options.workDir, brollProbe };
+}
+
+/** Everything that draws the reel: the render, its draft windows and the project export. */
+function reelAdapters(parts: ReelParts) {
+  return {
+    renderer: createRealReelRenderer(reelEngines(parts)),
+    draftRenderer: createRealDraftRenderer(draftEngines(parts)),
+    projectExporter: projectExporter(parts),
+  };
 }
 
 /** Video B-roll facts, and the shots, loudness, face tracks and cuts of long sources' clips. */
@@ -221,32 +234,6 @@ async function openEncode(
   }
   const runner = createNodeProcessRunner();
   return ok(createEncode({ runner, ffmpegPath, ffprobePath, fs: createNodeOutputFs(fs) }));
-}
-
-/** The engine calls the reel renderer joins; the draft renderer reuses them. */
-export function reelEngines(parts: ReelParts): ReelEngines<FrameSource, FrameSink> {
-  const { encode, renderer, music, fs, workDir } = parts;
-  // B-roll files are inspected and probed again at render: one deleted or changed since
-  // plan_edit fails the render with its code, or is drawn as it is now.
-  const broll = { files: createNodeFileInspector(), probe: parts.brollProbe };
-  const sounds = createFolderAssetCatalog(BUNDLED_ASSETS_DIR);
-  return {
-    openSourceFrames: (req) => encode.openSourceFrames(req),
-    openReelEncoder: (req) => encode.openReelEncoder(req),
-    musicPath: (trackId) => music.trackPath(trackId),
-    render: renderWithClips(encode, renderer, { workDir }),
-    validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
-    brollSounds: async (plan, analysis) => {
-      const ids = (await sounds.listSounds()).map((sound) => sound.id);
-      return renderer.brollSounds(plan, analysis, ids);
-    },
-    probeBroll: (plan, signal) => brollMediaForRender(broll, plan, signal),
-    maskPath: (analysis) => maskPathIn(analysis, workDir),
-    faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
-    emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
-    exists: (path) => fs.exists(path),
-    remove: (path) => fs.remove(path),
-  };
 }
 
 function projectExporter(parts: {

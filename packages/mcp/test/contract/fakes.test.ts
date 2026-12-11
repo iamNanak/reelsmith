@@ -15,6 +15,7 @@ import {
   createFakeSlotValidator,
   createFakeStyleCatalog,
 } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import { createFakeDraftRenderer } from '../../src/adapters/fakes/fake-draft-renderer.adapter.js';
 import { createFakeReelRenderer } from '../../src/adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShotScanner } from '../../src/adapters/fakes/fake-shot-scanner.adapter.js';
 import { createFakeStyleLearner } from '../../src/adapters/fakes/fake-style-learner.adapter.js';
@@ -24,6 +25,7 @@ import { createNodeFileInspector } from '../../src/adapters/node-file-inspector.
 import { createSystemClock } from '../../src/adapters/system.adapter.js';
 import { exampleAnalysis, examplePlan } from '../fixtures.js';
 import { clipAnalyzerContract } from './clip-analyzer.contract.js';
+import { draftRendererContract } from './draft-renderer.contract.js';
 import { frameGrabberContract } from './frame-grabber.contract.js';
 import {
   assetCatalogContract,
@@ -76,6 +78,11 @@ clipAnalyzerContract('fake', async () => {
 reelRendererContract('fake', async () => {
   const { dir, analysis, plan } = await examples();
   return { renderer: createFakeReelRenderer({ clock }), plan, analysis, outDir: dir };
+});
+
+draftRendererContract('fake', async () => {
+  const { dir, analysis, plan } = await examples();
+  return { renderer: createFakeDraftRenderer(), plan, analysis, dir };
 });
 
 frameGrabberContract('fake', async () => {
