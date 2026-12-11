@@ -1,10 +1,11 @@
 // Keeps the player in step with the preview mode and the render state. Raw: the source clip.
 // Final: the latest render (the path the render returned), else the clip. Draft: the draft
 // controller owns the source; the clip stands in while the draft is off, blocked or failed.
-import type { Player, PlayerSource } from './player/player.js';
+import type { Player } from './player/player.js';
 import { snapshot } from './player/frame-grab.js';
 import { choosePreviewMode } from './player/preview-mode.js';
 import type { RenderProgressView } from './player/render-progress.js';
+import { swapSource } from './player/swap-source.js';
 import { timelineOf } from './plan-model.js';
 import { watch, type StudioState, type Store } from './store.js';
 
@@ -22,31 +23,6 @@ function chosenOutput(state: StudioState) {
 function draftFallsBack(state: StudioState): boolean {
   const { status } = state.draft;
   return status === 'off' || status === 'blocked' || status === 'failed';
-}
-
-/** Drops the previous swap's pending seek (a newer source replaced it). */
-const pendingSeek = new WeakMap<Player, () => void>();
-
-/**
- * Sets a new source at the same moment of the edit: the playhead is read in SOURCE time before
- * the swap and, once the new file has metadata, sought back through the new source's segments
- * (Raw is source time; Final and Draft are output time). A playing video keeps playing.
- */
-function swapSource(player: Player, source: PlayerSource | undefined, autoplay: boolean): void {
-  const ms = player.sourceMs();
-  const playing = !player.video.paused;
-  pendingSeek.get(player)?.();
-  pendingSeek.delete(player);
-  player.setSource(source, autoplay || playing);
-  if (source === undefined || !(ms > 0)) return;
-  const seek = (): void => {
-    pendingSeek.delete(player);
-    player.seekSource(ms);
-  };
-  player.video.addEventListener('loadedmetadata', seek, { once: true });
-  pendingSeek.set(player, () => {
-    player.video.removeEventListener('loadedmetadata', seek);
-  });
 }
 
 function showClip(player: Player, state: StudioState): void {

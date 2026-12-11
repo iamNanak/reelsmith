@@ -17,24 +17,32 @@ function fakePlayer(at: { sourceMs: number; paused?: boolean } = { sourceMs: 0 }
   const sources: { source: PlayerSource | undefined; autoplay: boolean }[] = [];
   const badges: (string | undefined)[] = [];
   const seeks: { sourceMs: number; outputMs: number }[] = [];
+  const events: string[] = [];
   const video = Object.assign(new EventTarget(), {
     currentSrc: '',
     readyState: 0,
     paused: at.paused ?? true,
+    play: () => {
+      events.push('play');
+      return Promise.resolve();
+    },
   });
   const player = {
     video,
-    setSource: (source: PlayerSource | undefined, autoplay = false) =>
-      sources.push({ source, autoplay }),
+    setSource: (source: PlayerSource | undefined, autoplay = false) => {
+      events.push('source');
+      sources.push({ source, autoplay });
+    },
     setFps: () => undefined,
     setBadge: (text: string | undefined) => badges.push(text),
     sourceMs: () => at.sourceMs,
     seekSource: (ms: number) => {
       const segments = sources.at(-1)?.source?.segments;
+      events.push('seek');
       seeks.push({ sourceMs: ms, outputMs: segments ? sourceToOutput(segments, ms) : ms });
     },
   } as unknown as Player;
-  return { player, sources, badges, seeks, video };
+  return { player, sources, badges, seeks, events, video };
 }
 
 const progress = {
@@ -80,15 +88,20 @@ describe('syncPlayer by preview mode', () => {
     expect(paths(sources)).toEqual(['/clip.mp4', '/out/reel.mp4']);
   });
 
-  it('a finished render switches to Final and plays it once', () => {
-    const { store, sources } = setup({ previewMode: 'draft', draft: { status: 'ready' } });
+  it('a finished render switches to Final and plays it once it loads', () => {
+    const { store, sources, events, video } = setup({
+      previewMode: 'draft',
+      draft: { status: 'ready' },
+    });
     store.set({ analysis });
     store.set({ render: { status: 'running', outputs: [], warnings: [] } });
     store.set({ render: done });
     expect(store.get().previewMode).toBe('final');
     expect(sources).toEqual([
-      { source: { path: '/out/reel.mp4', aspect: '9:16' }, autoplay: true },
+      { source: { path: '/out/reel.mp4', aspect: '9:16' }, autoplay: false },
     ]);
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(events).toEqual(['source', 'play']);
   });
 
   it('the badge shows the draft status only in Draft mode', () => {
@@ -120,13 +133,28 @@ describe('switching modes keeps the place', () => {
     expect(seeks).toHaveLength(1);
   });
 
-  it('a playing video keeps playing after the switch', () => {
-    const { store, sources } = setup(
+  it('a playing video keeps playing, from the new place: seek first, then play', () => {
+    const { store, events, video } = setup(
       { previewMode: 'raw', render: rendered },
       { sourceMs: 3500, paused: false },
     );
     store.set({ analysis: realAnalysis });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    events.length = 0;
     store.set({ previewMode: 'final' });
-    expect(sources.map((s) => s.autoplay)).toEqual([true, true]);
+    expect(events).toEqual(['source']);
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(events).toEqual(['source', 'seek', 'play']);
+  });
+
+  it('a source that fails to load drops the pending seek', () => {
+    const { store, events, video } = setup(
+      { previewMode: 'raw', render: rendered },
+      { sourceMs: 3500, paused: false },
+    );
+    store.set({ analysis: realAnalysis });
+    video.dispatchEvent(new Event('error'));
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(events).toEqual(['source']);
   });
 });
