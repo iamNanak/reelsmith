@@ -69,18 +69,32 @@ function markShown(ctx: Ctx, idea: BeatIdea): void {
   if (isPicture(idea)) ctx.shown.add(idea.query ?? idea.onScreen);
 }
 
-/** The hook: the line's strongest picture in the top half, the speaker below (a split). */
+/** With no picture on the hook line, the hook borrows the strongest one said this early. */
+const HOOK_LOOK_MS = 8_000;
+
+/** The strongest picture on the hook line, else on the lines that follow it soon. */
+function hookPicture(ctx: Ctx, ideas: readonly BeatIdea[]): BeatIdea | undefined {
+  const best = (list: readonly BeatIdea[]) =>
+    list.filter(isPicture).sort((a, b) => b.score - a.score)[0];
+  const own = best(ideas);
+  if (own !== undefined) return own;
+  const soon = ctx.input.lines.filter((l) => l.startMs < HOOK_LOOK_MS);
+  return best(soon.flatMap((l) => freshIdeas(ctx, l)));
+}
+
+/** The hook: the strongest picture in the top half, the speaker below (a split). */
 function hookSplit(
   ctx: Ctx,
   line: DirectorLine,
   ideas: readonly BeatIdea[],
 ): DirectorBeat | undefined {
-  const picture = ideas.filter(isPicture).sort((a, b) => b.score - a.score)[0];
+  const picture = hookPicture(ctx, ideas);
   if (picture === undefined) return undefined;
   markShown(ctx, picture);
   const why =
     'the hook: the most striking picture on top, the speaker below; the shot changes by 2 s';
-  const idea = { ...picture, treatment: 'split' as const, layout: 'split' as const, why };
+  const words = { startWord: line.startWord, endWord: line.endWord };
+  const idea = { ...picture, ...words, treatment: 'split' as const, layout: 'split' as const, why };
   return { ...base(line), treatment: 'split', idea, why };
 }
 
@@ -142,7 +156,7 @@ function beatFor(ctx: Ctx, line: DirectorLine, last: boolean): DirectorBeat {
 
 /**
  * The documentary schedule: every short beat after the hook gets a picture (full screen) or a
- * stage (the speaker cut out over a blurred backdrop, a card above them when the beat has
+ * stage (the speaker cut out on plain white, a card above them when the beat has
  * one), so the plain camera frame shows only at the opening, the close and where the plan
  * already has a visual. Beats meet back to back; the speaker's place changes stage to stage.
  */

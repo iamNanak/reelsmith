@@ -48,7 +48,7 @@ function stageLines(plan: StoredBrollPlan): string[] {
   if (stages.length === 0) return [];
   const commands = stages.map((stage) => JSON.stringify({ op: 'add_stage', stage }));
   return [
-    `stages (${String(stages.length)}): the speaker cut out over a blurred backdrop on these beats; once approved, add them with revise { planId, commands: [${commands.join(', ')}] }`,
+    `stages (${String(stages.length)}): the speaker cut out on plain white on these beats; once approved, add them with revise { planId, commands: [${commands.join(', ')}] }`,
   ];
 }
 

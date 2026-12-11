@@ -73,12 +73,12 @@ describe('plan_broll', () => {
 });
 
 describe('plan_broll documentary', () => {
-  it('puts the beats after the opening on stages or pictures and lists the stages to add', async () => {
+  it('opens on a split, puts later beats on stages or pictures and lists the stages to add', async () => {
     h = await startHarness();
     const { analysisId, planId } = await analyzedAndPlanned(h);
     const result = await h.call('plan_broll', { analysisId, planId, cadence: 'documentary' });
     expect(result.isError).toBe(false);
-    expect(result.text).toMatch(/\| b1 \|[^\n]*\| speaker \|[^\n]*the opening/u);
+    expect(result.text).toMatch(/\| b1 \|[^\n]*\| split \|[^\n]*the hook/u);
     expect(result.text).toMatch(/\| stage \|/u);
     expect(result.text).toMatch(/stages \(\d+\): /u);
     const stages = result.structured['stages'] as { id: string }[];

@@ -14,7 +14,7 @@ export const BROLL_ROUTES: readonly BrollRoute[] = [
 /**
  * What the viewer sees during a line: the speaker alone, a small graphic beside them, the top
  * half (split, speaker below), a full-frame cover that hides them while the voice goes on, or
- * (documentary) a stage: the speaker cut out over a blurred backdrop, any card above them.
+ * (documentary) a stage: the speaker cut out on plain white, any card above them.
  */
 type Treatment = 'speaker' | 'overlay' | 'split' | 'cover' | 'stage';
 
