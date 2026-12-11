@@ -64,7 +64,7 @@ function plan(broll: BrollItem[], options: { style?: string; canvases?: Canvas[]
   };
 }
 
-function picture(id: string, width = 1600, height = 1200): BrollMediaMap {
+function picture(id: string, width = 2400, height = 1800): BrollMediaMap {
   return { [id]: { kind: 'image', path: `/pics/${id}.jpg`, width, height } };
 }
 
@@ -116,7 +116,16 @@ describe('validateBroll', () => {
     expect(codes(wideOnly)).toEqual([['BROLL_SPLIT_FALLBACK', 'broll']]);
   });
 
-  it('BROLL_LOW_RES for 400×300 full on 9:16; none for 1600×1200', async () => {
+  it('BROLL_UPSCALED past 1.3x (1600×1200 full on 9:16 is 1.6x); none for a sequence', async () => {
+    const mid = await validate(plan([item('a')]), fixtureAnalysis, picture('a', 1600, 1200));
+    expect(codes(mid)).toEqual([['BROLL_UPSCALED', 'broll[0].path']]);
+    expect(mid[0]?.message).toContain('1.60x');
+    const run = { ...item('a'), layout: 'sequence' as const, extraPaths: ['/pics/b.jpg'] };
+    const media = { ...picture('a', 1600, 1200), ...picture('a#1', 1600, 1200) };
+    expect(await validate(plan([run]), fixtureAnalysis, media)).toEqual([]);
+  });
+
+  it('BROLL_LOW_RES for 400×300 full on 9:16; none for 2400×1800', async () => {
     const small = await validate(plan([item('a')]), fixtureAnalysis, picture('a', 400, 300));
     expect(codes(small)).toEqual([['BROLL_LOW_RES', 'broll[0].path']]);
     expect(small[0]?.message).toContain('9:16');

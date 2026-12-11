@@ -89,7 +89,7 @@ describe('brollMediaFor', () => {
     expect(Object.keys(result.media)).toEqual(['pic-0', 'pic-1']);
   });
 
-  it("files a sandwich or grid's extra pictures under id#n, a missing one at its extraPaths entry", async () => {
+  it("files a run's extra pictures under id#n, a missing one at its extraPaths entry", async () => {
     const { files } = inspector({ '/p/a.jpg': facts('/p/a.jpg'), '/p/b.jpg': facts('/p/b.jpg') });
     const plan = examplePlan({
       broll: [
@@ -98,7 +98,7 @@ describe('brollMediaFor', () => {
           path: '/p/a.jpg',
           extraPaths: ['/p/b.jpg', '/p/gone.jpg'],
           anchor: { startWord: 0, endWord: 3 },
-          layout: 'grid',
+          layout: 'sequence',
         },
       ],
     });

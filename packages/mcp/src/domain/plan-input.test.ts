@@ -90,7 +90,7 @@ describe('normalizePlanInput broll paths', () => {
     ]);
   });
 
-  it("expands a sandwich or grid's extraPaths, reporting a bad one at its index", () => {
+  it("expands a run's extraPaths, reporting a bad one at its index", () => {
     const grid = { ...item('/a.jpg'), extraPaths: ['~/b.jpg', 'file:///Users/me/c.png'] };
     const result = normalizePlanInput({ broll: [grid] }, HOME);
     expect(

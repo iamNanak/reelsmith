@@ -2,7 +2,7 @@ import type { TranscriptWord } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { directBroll, type DirectorInput } from './broll-director.js';
 import { resolveCadence } from './director-cadence.js';
-import { gridIdea, mathIdea, sandwichIdea } from './director-layouts.js';
+import { mathIdea, openerIdea, sequenceIdea } from './director-layouts.js';
 import { BROLL_ROUTES } from './director-types.js';
 
 /** One word every 400 ms, with a 600 ms pause after each sentence. */
@@ -69,59 +69,59 @@ describe('mathIdea', () => {
   });
 });
 
-describe('gridIdea', () => {
-  it('bursts a montage grid on a big count, starting a word early, at most 2.8 s', () => {
+describe('sequenceIdea', () => {
+  it('runs three pictures on a big count, starting a word early, at most 3 s', () => {
     const words = line(
       'They generated 1.2 million images of bronze masks for the whole film today.',
     );
-    const idea = gridIdea(words, 'bronze masks');
+    const idea = sequenceIdea(words, 'bronze masks');
     expect(idea).toMatchObject({
-      template: 'grid',
+      template: 'sequence',
       treatment: 'cover',
-      broll: { layout: 'grid', pictures: 4 },
+      broll: { layout: 'sequence', pictures: 3 },
       startWord: 2,
       query: 'bronze masks',
     });
     const end = words.words.find((w) => w.i === idea?.endWord);
     expect((end?.range.endMs ?? 0) - (words.words[2]?.range.startMs ?? 0)).toBeLessThanOrEqual(
-      2_800,
+      3_000,
     );
   });
 
   it('is not offered without a count word', () => {
-    expect(gridIdea(line('They made a lot of images.'), 'images')).toBeUndefined();
+    expect(sequenceIdea(line('They made a lot of images.'), 'images')).toBeUndefined();
   });
 });
 
-describe('sandwichIdea', () => {
-  it('frames the opening line with two pictures of its thing, the speaker in view', () => {
-    const idea = sandwichIdea(line('A new cinema opened in Beijing this week.'), 'cinema');
+describe('openerIdea', () => {
+  it("puts two pictures of the first line's thing on top, the speaker below", () => {
+    const idea = openerIdea(line('A new cinema opened in Beijing this week.'), 'cinema');
     expect(idea).toMatchObject({
-      template: 'sandwich',
+      template: 'split-top',
       treatment: 'split',
-      broll: { layout: 'sandwich', pictures: 2 },
+      broll: { layout: 'split-top', pictures: 2 },
       startWord: 0,
     });
-    expect(sandwichIdea(line('Hello there.'), undefined)).toBeUndefined();
+    expect(openerIdea(line('Hello there.'), undefined)).toBeUndefined();
   });
 });
 
 describe('the director with the reference layouts', () => {
-  it('opens on the speaker on the reel cadence, keeping the sandwich as an alternative', () => {
+  it('opens on the speaker on the reel cadence, keeping the opening split as an alternative', () => {
     const r = direct();
     expect(r.beats[0]?.treatment).toBe('speaker');
-    expect(ideasOf(r, 'A new cinema').map((i) => i.template)).toContain('sandwich');
+    expect(ideasOf(r, 'A new cinema').map((i) => i.template)).toContain('split-top');
   });
 
-  it('opens on the sandwich on the dense cadence, without a NOT_OPENING_ON_SPEAKER warning', () => {
+  it('opens on the split on the dense cadence, without a NOT_OPENING_ON_SPEAKER warning', () => {
     const r = direct({ cadence: resolveCadence('dense') });
-    expect(r.beats[0]?.idea?.template).toBe('sandwich');
+    expect(r.beats[0]?.idea?.template).toBe('split-top');
     expect(r.issues.map((i) => i.code)).not.toContain('NOT_OPENING_ON_SPEAKER');
   });
 
-  it('offers a grid on the big count and a math stage on the sum', () => {
+  it('offers a sequence on the big count and a math stage on the sum', () => {
     const r = direct({ cadence: resolveCadence('dense') });
-    expect(ideasOf(r, 'They generated').map((i) => i.template)).toContain('grid');
+    expect(ideasOf(r, 'They generated').map((i) => i.template)).toContain('sequence');
     expect(ideasOf(r, 'That is').map((i) => i.template)).toContain('math-stage');
   });
 });

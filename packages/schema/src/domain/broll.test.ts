@@ -89,14 +89,14 @@ describe('broll plan field', () => {
     expect(issues[0]?.hint).toContain('B-roll');
   });
 
-  it('reads extra pictures, grid cells and swap time, within their ranges', () => {
-    const grid = { ...item, layout: 'grid', extraPaths: ['/p/b.jpg'], cells: 2, swapMs: 150 };
-    expect(BrollItemSchema.parse(grid)).toEqual(grid);
-    expect(BrollItemSchema.safeParse({ ...grid, cells: 3 }).success).toBe(false);
-    expect(BrollItemSchema.safeParse({ ...grid, swapMs: 400 }).success).toBe(false);
-    expect(BrollItemSchema.safeParse({ ...grid, extraPaths: [] }).success).toBe(false);
+  it('reads extra pictures and a hold time, within their ranges', () => {
+    const run = { ...item, layout: 'sequence', extraPaths: ['/p/b.jpg'], holdMs: 600 };
+    expect(BrollItemSchema.parse(run)).toEqual(run);
+    expect(BrollItemSchema.safeParse({ ...run, holdMs: 599 }).success).toBe(false);
+    expect(BrollItemSchema.safeParse({ ...run, holdMs: 5001 }).success).toBe(false);
+    expect(BrollItemSchema.safeParse({ ...run, extraPaths: [] }).success).toBe(false);
     const twelve = Array.from({ length: 12 }, (_, n) => `/p/${String(n)}.jpg`);
-    expect(BrollItemSchema.safeParse({ ...grid, extraPaths: twelve }).success).toBe(false);
+    expect(BrollItemSchema.safeParse({ ...run, extraPaths: twelve }).success).toBe(false);
   });
 
   it('files each picture under the item id, extras under id#n', () => {
@@ -107,10 +107,10 @@ describe('broll plan field', () => {
     ]);
   });
 
-  it('lets a sandwich share the hook time; the grid and other covers wait', () => {
-    expect(brollWaitsForHook('sandwich')).toBe(false);
-    expect(brollWaitsForHook('grid')).toBe(true);
-    expect(brollWaitsForHook('full')).toBe(true);
+  it('lets only the opening split run in the hook time', () => {
+    expect(brollWaitsForHook('split-top')).toBe(false);
+    expect(brollWaitsForHook('split-bottom')).toBe(true);
+    expect(brollWaitsForHook('sequence')).toBe(true);
     expect(brollWaitsForHook('card')).toBe(false);
   });
 });

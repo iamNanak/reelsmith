@@ -82,7 +82,7 @@ function expandBrollPaths(plan: unknown, homeDir: string): Result<unknown, PlanI
   return issues.length > 0 ? err(issues) : ok({ ...plan, broll });
 }
 
-/** A sandwich's or grid's extra pictures, like `path`; anything but an array is left to the schema. */
+/** A run's extra pictures, like `path`; anything but an array is left to the schema. */
 function expandExtras(
   raw: unknown,
   where: { homeDir: string; at: string },

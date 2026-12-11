@@ -1,5 +1,4 @@
 import { canvasSize, type Visual } from '@reelsmith/schema';
-import { STAGE_BACKDROP_REF } from '@reelsmith/viz';
 import { describe, expect, it } from 'vitest';
 import { syntheticSource } from '../../test/fakes/fake-frames.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
@@ -201,41 +200,6 @@ describe('createPasses with a camera and visuals', () => {
     const { draw } = passes(false, { visuals });
     draw.draw(await firstFrame(true), 0);
     expect(draw.missingImages).toEqual(['flag:in']);
-  });
-
-  it('resolves the stage backdrop to a blurred copy of the footage, made once per visual', async () => {
-    const stage = {
-      kind: 'image' as const,
-      ref: STAGE_BACKDROP_REF,
-      x: 0,
-      y: 0,
-      width: 1080,
-      height: 1920,
-    };
-    const seen: unknown[] = [];
-    const painter = createFakePainter();
-    const watching = {
-      ...painter,
-      paintDisplayList: (paint: Parameters<typeof painter.paintDisplayList>[0]) => {
-        seen.push(paint.images.image(STAGE_BACKDROP_REF));
-        return painter.paintDisplayList(paint);
-      },
-    };
-    const visuals = {
-      frames: (req: VisualFrameRequest) => ({
-        items: [{ ...stage, opacity: req.atMs < 50 ? 0.5 : 1 }],
-      }),
-      images: { image: () => undefined },
-      size: canvasSize('9:16'),
-      scheduled: [scheduled('v', 'full-screen')],
-    };
-    const { draw } = passes(false, { visuals, painter: watching });
-    const frame = await firstFrame(true);
-    for (const index of [0, 3]) draw.draw(frame, index);
-    expect(seen).toHaveLength(2);
-    expect(seen[0]).toMatchObject({ width: 36, height: 64 });
-    expect(seen[1]).toBe(seen[0]);
-    expect(draw.missingImages).toEqual([]);
   });
 
   it('loads each frame of a video clip before drawing it, and draws that frame', async () => {

@@ -121,7 +121,7 @@ export async function brollMediaFor(
     brollSources(item).forEach((source, n) => {
       const found = byPath.get(source.path);
       if (found === undefined) return;
-      // Extra pictures of a sandwich or grid are filed under id#n (schema brollSources).
+      // Extra pictures of a run are filed under id#n (schema brollSources).
       if (found.ok) media[source.key] = found.value;
       else
         issues.push(

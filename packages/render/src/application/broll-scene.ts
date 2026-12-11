@@ -59,7 +59,7 @@ function faceMissing(problem: string): PlanIssue {
 const isAutoOverlay = (s: ScheduledBroll) =>
   s.item.layout === 'overlay' && (s.item.position ?? 'auto') === 'auto';
 const isSplit = (s: ScheduledBroll) =>
-  s.item.layout === 'split-top' || s.item.layout === 'split-bottom' || s.item.layout === 'sandwich';
+  s.item.layout === 'split-top' || s.item.layout === 'split-bottom';
 
 /** Speaker boxes and aims from the face track; read only when a B-roll needs one. */
 async function placeAroundFace(

@@ -69,7 +69,7 @@ export function registerSourceBrollTool(server: McpServer, services: Services): 
 
 function pickOf(beat: SourcedBeat) {
   if (beat.status !== 'pick') return [];
-  // A sandwich or grid needs all its pictures on disk; add_broll then takes their paths.
+  // A run needs all its pictures on disk; add_broll then takes their paths.
   const count = beat.idea.broll?.pictures ?? 1;
   const layout = beat.idea.treatment === 'cover' ? 'full-screen' : 'split';
   const { startWord, endWord } = beat.idea;

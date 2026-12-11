@@ -7,7 +7,7 @@ import { BROLL_ROUTES } from '../../domain/director-types.js';
 import { planLines } from './broll-director-text.js';
 import { errorResult, textResult } from './tool-kit.js';
 
-const DESCRIPTION = `Plan B-roll for a clip like a director, before anything is fetched: the transcript in lines, and for each a treatment (speaker; overlay, a small graphic beside the speaker; split; cover, a full-frame graphic or picture that hides the speaker) and a source route (own-graphic: a counter, key word, list, chart or diagram from the speaker's own words and numbers; receipt: the real post or headline behind a named claim; entity: the named person, product or place; stock: a CC0 photo; user-folder: the user's own files). Missing data is never guessed: such beats say what they need. The rhythm follows a reel cadence: speaker first and last, covers 2.5–7 s and never back to back, no speaker-only stretch past 7 s, and within the talking-head limits (at most 3 scenes, covers at most 25 % of the reel); only dense, when the user asks for it, goes past those limits and opens on a sandwich (a picture above and below the speaker) when the first line names a thing. A sum worked out aloud gets a math stage; a big count ("1.2 million images") gets a montage grid of 4–12 shots; sandwich and grid beats are placed with revise add_broll once their pictures are picked. With a planId it stays off the plan's visuals and featured cue words. Returns a table (time, words, treatment, route, what is on screen, timing, why) and a planBrollId.
+const DESCRIPTION = `Plan B-roll for a clip like a director, before anything is fetched: the transcript in lines, and for each a treatment (speaker; overlay, a small graphic beside the speaker; split; cover, a full-frame graphic or picture that hides the speaker) and a source route (own-graphic: a counter, key word, list, chart or diagram from the speaker's own words and numbers; receipt: the real post or headline behind a named claim; entity: the named person, product or place; stock: a CC0 photo; user-folder: the user's own files). Missing data is never guessed: such beats say what they need. The rhythm follows a reel cadence: speaker first and last, covers 2.5–7 s and never back to back, no speaker-only stretch past 7 s, and within the talking-head limits (at most 3 scenes, covers at most 25 % of the reel); only dense, when the user asks for it, goes past those limits and opens on a split (a striking picture on top that changes by 2 s, the speaker below) when the first line names a thing. A sum worked out aloud gets a math stage; a big count ("1.2 million images") gets a sequence of pictures shown one at a time; split-top runs and sequences are placed with revise add_broll once their pictures are picked. With a planId it stays off the plan's visuals and featured cue words. Returns a table (time, words, treatment, route, what is on screen, timing, why) and a planBrollId.
 Call it after analyze (with planId once there is a plan: it plans after the cuts, clear of the plan's visuals). Show the table to the user and wait for their approval, then call source_broll with the approved beat ids. AI-generated B-roll is off.`;
 
 const CadenceSchema = z.union([
@@ -25,10 +25,10 @@ const CadenceSchema = z.union([
     coverage: z.number().min(0.05).max(0.8).optional().describe('Share of the reel under B-roll'),
     maxScenes: z.number().int().min(1).max(20).optional().describe('Most scenes in the reel'),
     maxCoverShare: z.number().min(0).max(1).optional().describe('Most of the reel under covers'),
-    openerSandwich: z
+    openerSplit: z
       .boolean()
       .optional()
-      .describe('Open on a sandwich: pictures above and below the speaker (dense: on)'),
+      .describe('Open on a split: a striking picture on top, the speaker below (dense: on)'),
   }),
 ]);
 

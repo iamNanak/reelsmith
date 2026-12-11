@@ -4,7 +4,7 @@ import { rhythmIssues, rhythmShares, type RhythmIssue, type RhythmScene } from '
 import type { Cadence } from './director-cadence.js';
 import { spokenDigits, type GraphicMoment } from './director-graphics.js';
 import { lineIdeas, pictureQuery, type LinePicture } from './director-ideas.js';
-import { sandwichIdea } from './director-layouts.js';
+import { openerIdea } from './director-layouts.js';
 import { directorLines, type DirectorLine } from './director-lines.js';
 import { ideaWindow, scheduleBeats, type ScheduleInput } from './director-schedule.js';
 import type { BeatIdea, BrollRoute, DirectorBeat } from './director-types.js';
@@ -47,7 +47,7 @@ function picturesIn(input: DirectorInput, line: DirectorLine): LinePicture[] {
     .filter((p) => p.startWord >= line.startWord && p.endWord <= line.endWord);
 }
 
-/** `opens`: the reel's first line, inside the hook: only a sandwich may show there. */
+/** `opens`: the reel's first line, inside the hook: only the opening split may show there. */
 function ideasFor(input: DirectorInput, line: DirectorLine, opens: boolean): BeatIdea[] {
   const words = input.words.filter((w) => w.i >= line.startWord && w.i <= line.endWord);
   const found = input.moments.filter(
@@ -67,10 +67,10 @@ function ideasFor(input: DirectorInput, line: DirectorLine, opens: boolean): Bea
   };
   const free = (idea: BeatIdea) =>
     !(input.avoid ?? []).some((a) => idea.startWord <= a.endWord && a.startWord <= idea.endWord);
-  const opener = opens ? sandwichIdea(ideaInput, pictureQuery(ideaInput)) : undefined;
-  const sandwich = opener !== undefined && input.routes.has(opener.route) ? [opener] : [];
+  const opener = opens ? openerIdea(ideaInput, pictureQuery(ideaInput)) : undefined;
+  const split = opener !== undefined && input.routes.has(opener.route) ? [opener] : [];
   // Last, so the line's other ideas keep their alternative numbers.
-  return [...lineIdeas(ideaInput, input.routes), ...sandwich].filter(free);
+  return [...lineIdeas(ideaInput, input.routes), ...split].filter(free);
 }
 
 /** The beats under B-roll as rhythm scenes, in output ms. */
@@ -86,7 +86,7 @@ function beatScenes(schedule: ScheduleInput, beats: readonly DirectorBeat[]): Rh
         ...(speech.from === undefined ? {} : { speechFromMs: speech.from.startMs }),
         ...(speech.to === undefined ? {} : { speechToMs: speech.to.endMs }),
         label: `${beat.id} ${idea.template}`,
-        ...(idea.broll?.layout === 'sandwich' ? { opener: true } : {}),
+        ...(idea.broll?.layout === 'split-top' ? { opener: true } : {}),
       },
     ];
   });

@@ -10,10 +10,7 @@ import type { ScheduledVisual } from './visual-setup.js';
  * A split before the caption box is known: its time, its aim and (B-roll, decision 0014) which
  * half keeps the speaker; `speakerHalf` absent is the bottom, as for split visuals.
  */
-export type SplitCandidate = Omit<SplitWindow, 'row'> & {
-  /** The sandwich's band top, fixed at placement: it does not move with the caption rule. */
-  readonly fixedRow?: number;
-};
+export type SplitCandidate = Omit<SplitWindow, 'row'>;
 
 /**
  * Split-screen windows for one canvas: when each split visual is on screen and where its
@@ -43,10 +40,7 @@ export function splitWindows(
   captionBox: Rect | undefined,
 ): SplitWindow[] {
   const row = splitRow(frame, captionBox?.y);
-  return splits.flatMap(({ fixedRow, ...split }) => {
-    if (fixedRow !== undefined) return [{ ...split, row: fixedRow }];
-    return row === undefined ? [] : [{ ...split, row }];
-  });
+  return row === undefined ? [] : splits.map((split) => ({ ...split, row }));
 }
 
 function canvasFallback(count: number): PlanIssue {

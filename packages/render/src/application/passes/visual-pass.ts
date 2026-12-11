@@ -1,11 +1,9 @@
 import type { CanvasSize } from '@reelsmith/schema';
-import { STAGE_BACKDROP_REF } from '@reelsmith/viz';
-import { stageBlur } from '../../domain/stage-blur.js';
 import type { Rect } from '../../domain/geometry.js';
 import type { ClipFrameRequest, ClipFrames } from '../../ports/clip-frames.port.js';
 import type { DisplayListPainter, ImageSource } from '../../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
-import type { RgbaImage, RgbaRegion, Surface } from '../../ports/surface.port.js';
+import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
 import type { DisplayList, VisualFrameFn } from '../../ports/visual-frames.port.js';
 import { visualRequest } from '../visual-request.js';
 import type { ScheduledVisual } from '../visual-setup.js';
@@ -58,11 +56,6 @@ function imagesFor(list: DisplayList, images: ImageSource, clips?: ClipFrames): 
   };
 }
 
-/** The stage ref resolves to `stage()`, asked only when a list draws it. */
-function withStage(images: ImageSource, stage: () => RgbaImage): ImageSource {
-  return { image: (ref) => (ref === STAGE_BACKDROP_REF ? stage() : images.image(ref)) };
-}
-
 interface Painted {
   readonly key: string;
   readonly region: RgbaRegion | undefined;
@@ -78,8 +71,6 @@ export class VisualPass implements LayerPass {
   private readonly last = new Map<string, Painted>();
   private readonly missing = new Set<string>();
   private readonly movedInFront = new Set<string>();
-  /** Each stage visual's blurred backdrop, from the footage of its first painted frame. */
-  private readonly stages = new Map<string, RgbaImage>();
   /** This frame's display lists, asked for once by `clipRequests` and again by `render`. */
   private lists = { atMs: Number.NaN, byId: new Map<string, DisplayList>() };
   private emptySplits = 0;
@@ -117,13 +108,13 @@ export class VisualPass implements LayerPass {
     return list;
   }
 
-  render(frame: RgbaFrame, ctx: PassContext): void {
+  render(_frame: RgbaFrame, ctx: PassContext): void {
     this.deferred = [];
     // A behind-speaker visual has no speaker to sit behind while a split is on screen.
     if (ctx.split !== undefined && this.input.behindSpeaker === true) return;
     let splitDrawn = false;
     for (const item of this.input.visuals) {
-      const drawn = this.draw(item, ctx, frame);
+      const drawn = this.draw(item, ctx);
       if (drawn && item.visual.layout === 'split') splitDrawn = true;
     }
     // A B-roll split (decision 0014) fills its own picture half; only a visual split counts.
@@ -135,8 +126,8 @@ export class VisualPass implements LayerPass {
    * Paints one visual, now or deferred over the speaker; false when it drew nothing. A
    * behind-speaker visual drawn now marks the frame, so the speaker is drawn over it.
    */
-  private draw(item: ScheduledVisual, ctx: PassContext, frame: RgbaFrame): boolean {
-    const painted = this.paint(item, ctx.atMs, frame);
+  private draw(item: ScheduledVisual, ctx: PassContext): boolean {
+    const painted = this.paint(item, ctx.atMs);
     if (painted?.region === undefined) return false;
     const behind = this.input.behindSpeaker === true;
     if (painted.inFront && behind) {
@@ -149,14 +140,7 @@ export class VisualPass implements LayerPass {
     return true;
   }
 
-  private stageOf(id: string, frame: RgbaFrame): RgbaImage {
-    // Frozen at the first frame: a still backdrop under the text, and one blur per visual.
-    const made = this.stages.get(id) ?? stageBlur(frame);
-    this.stages.set(id, made);
-    return made;
-  }
-
-  private paint(item: ScheduledVisual, atMs: number, frame: RgbaFrame): Painted | undefined {
+  private paint(item: ScheduledVisual, atMs: number): Painted | undefined {
     const list = this.listFor(item, atMs);
     if (list.items.length === 0) return undefined;
     const key = JSON.stringify(list.items);
@@ -165,9 +149,7 @@ export class VisualPass implements LayerPass {
     const painted = this.input.painter.paintDisplayList({
       list,
       theme: item.theme,
-      images: withStage(imagesFor(list, this.input.images, this.input.clips), () =>
-        this.stageOf(item.visual.id, frame),
-      ),
+      images: imagesFor(list, this.input.images, this.input.clips),
     });
     painted.missingImages.forEach((ref) => this.missing.add(ref));
     const result = { key, region: painted.region, inFront: list.inFront === true };

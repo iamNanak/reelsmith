@@ -13,8 +13,7 @@ export const BROLL_LAYOUTS = [
   'split-top',
   'split-bottom',
   'cutout',
-  'sandwich',
-  'grid',
+  'sequence',
 ] as const;
 
 export const BrollLayoutSchema = z.enum(BROLL_LAYOUTS);
@@ -33,26 +32,35 @@ export const BROLL_COVERING_LAYOUTS: readonly BrollLayout[] = [
   'split-top',
   'split-bottom',
   'cutout',
-  'sandwich',
-  'grid',
+  'sequence',
 ];
 
-/** Covering layouts that may still run in the hook time: the speaker stays in view between the pictures. */
-export const BROLL_HOOK_LAYOUTS: readonly BrollLayout[] = ['sandwich'];
+/** Covering layouts that may run in the hook time: the opening split keeps the speaker in view. */
+export const BROLL_HOOK_LAYOUTS: readonly BrollLayout[] = ['split-top'];
 
 /** True when the layout waits until the hook card ends (decision 0014). */
 export function brollWaitsForHook(layout: BrollLayout): boolean {
   return BROLL_COVERING_LAYOUTS.includes(layout) && !BROLL_HOOK_LAYOUTS.includes(layout);
 }
 
-/** Pictures a layout needs in all (`path` plus `extraPaths`); absent means exactly one. */
+/**
+ * Pictures a layout takes in all (`path` plus `extraPaths`); absent means exactly one. A
+ * split-top with more than one changes its top picture in turn (the opening split); a sequence
+ * shows its pictures one at a time, full width.
+ */
 export const BROLL_PICTURE_COUNTS: Partial<Record<BrollLayout, { min: number; max: number }>> = {
-  sandwich: { min: 2, max: 2 },
-  grid: { min: 4, max: 12 },
+  'split-top': { min: 1, max: 4 },
+  sequence: { min: 2, max: 12 },
 };
 
-/** Grid: how long each shot stays before the next swaps in, when `swapMs` is absent. */
-export const BROLL_GRID_SWAP_MS = 250;
+/** The shortest hold of one picture in a run: under it a picture cannot be read. */
+export const BROLL_MIN_HOLD_MS = 600;
+
+/** A split-top's first picture changes by this time, so the opening moves within 2 s. */
+export const BROLL_SPLIT_FIRST_CHANGE_MS = 2_000;
+
+/** The most a B-roll picture may be blown up before it looks soft. */
+export const BROLL_MAX_UPSCALE = 1.3;
 
 const FocusSchema = z.strictObject({
   x: z.number().min(0).max(1),
@@ -80,12 +88,10 @@ export const BrollItemSchema = z.strictObject({
   transition: IdSchema.optional(),
   /** An SFX id, or "none"; absent means the style default. */
   sound: IdSchema.optional(),
-  /** Sandwich: the picture below the speaker. Grid: the 2nd to 12th shots, in order. */
+  /** split-top and sequence: the pictures after `path`, shown in turn. */
   extraPaths: z.array(AbsolutePathSchema).min(1).max(11).optional(),
-  /** Grid only: 4 cells (2×2) or 2 stacked (2×1); absent is 4. */
-  cells: z.union([z.literal(2), z.literal(4)]).optional(),
-  /** Grid only: ms each shot holds before the next swaps in, 150–350; absent is 250. */
-  swapMs: z.number().int().min(150).max(350).optional(),
+  /** With extraPaths: ms each picture holds, 600–5000; absent splits the window evenly. */
+  holdMs: z.number().int().min(600).max(5_000).optional(),
 });
 
 export type BrollItem = z.infer<typeof BrollItemSchema>;

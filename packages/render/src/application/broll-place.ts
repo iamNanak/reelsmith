@@ -1,15 +1,14 @@
 import {
-  BROLL_GRID_SWAP_MS,
+  BROLL_SPLIT_FIRST_CHANGE_MS,
   brollSources,
   canvasSize,
   splitRow,
-  type BrollItem,
   type BrollLayout,
   type Canvas,
   type PlanIssue,
 } from '@reelsmith/schema';
 import { cardBox, overlayBoxes, pickOverlayBox, splitBoxes } from '../domain/broll-layout.js';
-import { gridCells, sandwichCells, sandwichRows } from '../domain/broll-multi.js';
+import { runTiming, type RunTiming } from '../domain/broll-run.js';
 import type { ScheduledBroll } from '../domain/broll-schedule.js';
 import type { BrollStyle } from '../domain/broll-style.js';
 import { scaled, type FrameLayout } from '../domain/frame-layout.js';
@@ -23,21 +22,18 @@ export interface PlacedBroll extends ScheduledBroll {
   readonly layout: BrollLayout;
   /** Where the picture rests, in frame pixels. */
   readonly box: Rect;
-  readonly mode: 'cover' | 'contain';
+  /** full-width: as wide as the box, letterbox trimmed, never past BROLL_MAX_UPSCALE. */
+  readonly mode: 'cover' | 'contain' | 'full-width';
   readonly clip?: Rect;
   readonly radiusPx?: number;
   readonly border?: { readonly color: string; readonly widthPx: number };
   /** Card only: how dark the footage around it goes. */
   readonly dimOpacity?: number;
   /** What fills the box under a picture with see-through parts. */
-  readonly backdrop: 'black' | 'blur' | 'card' | 'none';
+  readonly backdrop: 'black' | 'blur' | 'card' | 'white' | 'none';
   readonly speakerHalf?: 'top' | 'bottom';
-  /** Sandwich and grid: the picture boxes, in order. */
-  readonly cells?: readonly Rect[];
-  /** Sandwich and grid: the art keys (brollSources) that take turns in the cells. */
-  readonly sources?: readonly string[];
-  /** Grid: ms each shot holds before the cells swap. */
-  readonly swapMs?: number;
+  /** A run (extraPaths): the art keys (brollSources) shown one at a time, and their holds. */
+  readonly run?: { readonly sources: readonly string[]; readonly timing: RunTiming };
 }
 
 /** How one layout sits on the canvas, without its timing. */
@@ -107,20 +103,34 @@ export function wholeFramePlacement(
   return { box, mode: 'cover', backdrop: 'black' };
 }
 
-/** The grid: cells over the whole frame, the shots taking turns every `swapMs`. */
-export function gridPlacement(input: PlacementInput, item: BrollItem): BrollPlacement {
-  const cells = gridCells(input.layout.size, item.cells ?? 4);
-  const sources = brollSources(item).map((source) => source.key);
-  const swapMs = item.swapMs ?? BROLL_GRID_SWAP_MS;
-  return { box: frameRect(input.layout), mode: 'cover', backdrop: 'none', cells, sources, swapMs };
+/** The area a sequence picture sits in: the frame above the captions when they sit low. */
+function sequenceArea(input: PlacementInput): Rect {
+  const whole = frameRect(input.layout);
+  const top = input.captionBox?.y;
+  if (top === undefined || top < whole.height / 2) return whole;
+  return { ...whole, height: top };
 }
 
-/** The sandwich: a picture above and below the speaker band, the lower seam on the caption. */
-export function sandwichPlacement(input: PlacementInput, item: BrollItem): BrollPlacement {
-  const rows = sandwichRows(input.layout.size, input.captionBox);
-  const cells = sandwichCells(input.layout.size, rows);
-  const sources = brollSources(item).map((source) => source.key);
-  return { box: frameRect(input.layout), mode: 'cover', backdrop: 'none', cells, sources };
+/** A sequence: one picture at a time, full width on white, above the captions (R31). */
+export function sequencePlacement(input: PlacementInput): BrollPlacement {
+  return { box: sequenceArea(input), mode: 'full-width', backdrop: 'white' };
+}
+
+/** The pictures of an item with extraPaths, taking turns over its window. */
+export function runOf(
+  s: Pick<ScheduledBroll, 'item' | 'startMs' | 'endMs'>,
+  layout: BrollLayout,
+): PlacedBroll['run'] {
+  const sources = brollSources(s.item).map((source) => source.key);
+  if (sources.length < 2) return undefined;
+  const timing = runTiming({
+    count: sources.length,
+    windowMs: s.endMs - s.startMs,
+    ...(s.item.holdMs === undefined ? {} : { holdMs: s.item.holdMs }),
+    // The opening split changes its top picture by 2 s, so the hook never reads as a still.
+    ...(layout === 'split-top' ? { firstMaxMs: BROLL_SPLIT_FIRST_CHANGE_MS } : {}),
+  });
+  return { sources, timing };
 }
 
 function splitFallback(s: ScheduledBroll): PlanIssue {
@@ -157,54 +167,14 @@ function placeSplit(
   };
   // Splits cut in and out hard, like split visuals: the footage band has no fade, so a picture
   // fading in over the empty half would show black (final review I4). The entry sound stays.
-  return { placed: { ...s, entryMs: 0, exitMs: 0, layout, ...where }, split };
-}
-
-/** A sandwich, or the card on a canvas that cannot split (16:9, 4:5, 4:3). */
-function placeSandwich(
-  s: ScheduledBroll,
-  input: PlacementInput & { aim: { x: number; y: number } },
-): Placed {
-  if (splitRow(canvasSize(input.canvas)) === undefined) {
-    return { placed: { ...s, layout: 'card' as const, ...cardPlacement(input) } };
-  }
-  const where = sandwichPlacement(input, s.item);
-  const rows = sandwichRows(input.layout.size, input.captionBox);
-  const split: SplitCandidate = {
-    range: { startMs: s.startMs, endMs: s.endMs },
-    aim: input.aim,
-    speakerHalf: 'middle',
-    fixedRow: rows.bandTop,
-    endRow: rows.bandEnd,
-  };
-  // Hard cut in and out, like the splits: the band has no fade (final review I4).
-  return { placed: { ...s, entryMs: 0, exitMs: 0, layout: 'sandwich', ...where }, split };
-}
-
-type MultiLayout = 'grid' | 'sandwich';
-type SingleLayout = Exclude<BrollLayout, MultiLayout>;
-
-function placeMulti(
-  s: ScheduledBroll,
-  input: PlacementInput & { scene: BrollSceneSetup },
-  layout: MultiLayout,
-): Placed {
-  if (layout === 'grid') return { placed: { ...s, layout, ...gridPlacement(input, s.item) } };
-  return placeSandwich(s, { ...input, aim: input.scene.aims.get(s.item.id) ?? { x: 0.5, y: 0.5 } });
+  const run = runOf(s, layout);
+  const placed = { ...s, entryMs: 0, exitMs: 0, layout, ...where };
+  return { placed: run === undefined ? placed : { ...placed, run }, split };
 }
 
 function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollSceneSetup }): Placed {
-  const { layout } = s.item;
-  if (layout === 'grid' || layout === 'sandwich') return placeMulti(s, input, layout);
-  return placeSingle(s, input, layout);
-}
-
-function placeSingle(
-  s: ScheduledBroll,
-  input: PlacementInput & { scene: BrollSceneSetup },
-  layout: SingleLayout,
-): Placed {
   const { id, position } = s.item;
+  const layout = s.item.layout;
   switch (layout) {
     case 'card':
       return { placed: { ...s, layout, ...cardPlacement(input) } };
@@ -218,11 +188,15 @@ function placeSingle(
       const aim = input.scene.aims.get(id) ?? { x: 0.5, y: 0.5 };
       return placeSplit(s, { ...input, aim }, layout);
     }
+    case 'sequence': {
+      const run = runOf(s, layout);
+      const placed = { ...s, layout, ...sequencePlacement(input) };
+      return { placed: run === undefined ? placed : { ...placed, run } };
+    }
     default:
       return { placed: { ...s, layout, ...wholeFramePlacement(input, layout) } };
   }
 }
-
 /**
  * Lays out every scheduled B-roll on this canvas once the captions are known (decision 0014).
  * Splits become split windows for the footage passes, or a card with BROLL_SPLIT_FALLBACK

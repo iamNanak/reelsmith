@@ -41,12 +41,14 @@ export { VizLayoutSchema, VizSpecSchema, type VizSpec } from './domain/viz-spec.
 export { VisualSchema, type Visual } from './domain/visual.js';
 export {
   BROLL_COVERING_LAYOUTS,
-  BROLL_GRID_SWAP_MS,
   BROLL_HOOK_LAYOUTS,
   BROLL_LAYOUTS,
   BROLL_MAX_ITEMS,
+  BROLL_MAX_UPSCALE,
+  BROLL_MIN_HOLD_MS,
   BROLL_MIN_MS,
   BROLL_PICTURE_COUNTS,
+  BROLL_SPLIT_FIRST_CHANGE_MS,
   BrollItemSchema,
   BrollLayoutSchema,
   brollSources,

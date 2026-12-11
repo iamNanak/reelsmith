@@ -16,7 +16,7 @@ export interface RhythmScene {
   readonly speechFromMs?: number;
   readonly speechToMs?: number;
   readonly label: string;
-  /** The opening sandwich: the speaker stays in view, so it may open the reel. */
+  /** The opening split: the speaker stays in view, so it may open the reel. */
   readonly opener?: boolean;
 }
 

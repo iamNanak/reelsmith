@@ -41,7 +41,7 @@ export interface TemplateSpec<D> {
   readonly check?: (data: D) => VizIssue[];
   /** Display items for one frame. Pure: same input, same output. */
   readonly frame: (data: D, ctx: FrameContext) => DisplayItem[];
-  /** Full-screen over the blurred speaker frame (domain/stage.ts) instead of a solid fill. */
+  /** Full-screen on the plain white stage (domain/stage.ts) instead of the theme's fill. */
   readonly stage?: boolean;
 }
 

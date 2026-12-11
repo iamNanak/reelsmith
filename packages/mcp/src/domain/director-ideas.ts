@@ -6,7 +6,7 @@ import {
   type GraphicMoment,
   type LineInput,
 } from './director-graphics.js';
-import { gridIdea, mathIdea } from './director-layouts.js';
+import { mathIdea, sequenceIdea } from './director-layouts.js';
 import type { BeatIdea, BrollRoute } from './director-types.js';
 import { bareWord } from './word-kinds.js';
 
@@ -113,7 +113,7 @@ export function lineIdeas(line: IdeaInput, allowed: ReadonlySet<BrollRoute>): Be
     receiptIdea(line),
     listIdea(line),
     mathIdea(line),
-    gridIdea(line, pictureQuery(line)),
+    sequenceIdea(line, pictureQuery(line)),
     ...momentIdeas(line, line.moments),
     // Latest first: a line's new information comes last ("in cinemas"), and ties keep this order.
     ...(opinion(line) ? [] : [...line.pictures].reverse().map((p) => pictureIdea(line, p))),

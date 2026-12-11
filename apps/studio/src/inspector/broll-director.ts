@@ -25,7 +25,7 @@ const CADENCES: readonly { value: Cadence; label: string; hint: string }[] = [
   {
     value: 'dense',
     label: 'Dense',
-    hint: 'About half; past the talking-head limits; opens on pictures above and below you',
+    hint: 'About half; past the talking-head limits; opens on a split, a picture above you',
   },
 ];
 

@@ -127,18 +127,18 @@ describe('source_broll', () => {
     expect(result.images.length).toBeGreaterThan(0);
   });
 
-  it('sources a sandwich beat with a pick per picture and the add_broll to place it', async () => {
+  it('sources an opening split beat with a pick per picture and the add_broll to place it', async () => {
     h = await startHarness();
     const ids = await analyzedAndPlanned(h);
     const plan = await h.call('plan_broll', { analysisId: ids.analysisId, cadence: 'dense' });
-    expect(plan.text).toContain('sandwich');
+    expect(plan.text).toContain('split');
     const result = await h.call('source_broll', {
       planBrollId: String(plan.structured['planBrollId']),
       approve: [{ id: 'b1' }],
       perBeat: 1,
     });
-    expect(result.text).toContain('b1 stock sandwich: pick');
-    expect(result.text).toContain('add_broll { layout: "sandwich"');
+    expect(result.text).toContain('b1 stock split-top: pick');
+    expect(result.text).toContain('add_broll { layout: "split-top"');
     expect(result.structured['picks']).toHaveLength(2);
   });
 

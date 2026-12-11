@@ -64,14 +64,11 @@ function wantedArt(
   look: { readonly fit: BrollFitLook; readonly layout: FrameLayout; readonly range: TimeRange },
 ): WantedArt[] {
   const { fit, layout, range } = look;
-  if (placed.cells !== undefined) {
-    // The cells of one layout are near the same size: every shot is decoded for the largest.
-    const cell = placed.cells.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
-    const box = { width: cell.width, height: cell.height };
-    return (placed.sources ?? []).map((id) => ({ id, box, mode: placed.mode, range }));
-  }
   const box = { width: placed.box.width, height: placed.box.height };
-  const base = { id: placed.item.id, box, mode: placed.mode, range };
+  // A full-width picture is never cropped: it decodes like a contain.
+  const mode = placed.mode === 'full-width' ? 'contain' : placed.mode;
+  if (placed.run !== undefined) return placed.run.sources.map((id) => ({ id, box, mode, range }));
+  const base = { id: placed.item.id, box, mode, range };
   if (placed.backdrop !== 'blur') return [base];
   const blurPx = scaled(layout, fit.blurPx);
   return [{ ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } }];

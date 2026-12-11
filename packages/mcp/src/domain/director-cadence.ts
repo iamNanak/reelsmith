@@ -24,8 +24,8 @@ export interface Cadence {
   readonly maxScenes: number;
   /** Most of the reel under covers, which hide the speaker (0–1). */
   readonly maxCoverShare: number;
-  /** Open on a sandwich (pictures above and below the speaker) when the first line has a thing to show. */
-  readonly openerSandwich: boolean;
+  /** Open on a split (a picture on top, the speaker below) when the first line has a thing to show. */
+  readonly openerSplit: boolean;
 }
 
 type CadencePreset = 'calm' | 'reel' | 'dense';
@@ -41,7 +41,7 @@ const REEL: Cadence = {
   coverage: 0.4,
   maxScenes: TALKING_HEAD_LIMITS.maxInserts,
   maxCoverShare: TALKING_HEAD_LIMITS.maxFullScreenShare,
-  openerSandwich: false,
+  openerSplit: false,
 };
 
 const CADENCE_PRESETS: Readonly<Record<CadencePreset, Cadence>> = {
@@ -54,7 +54,7 @@ const CADENCE_PRESETS: Readonly<Record<CadencePreset, Cadence>> = {
     coverage: 0.55,
     maxScenes: Number.POSITIVE_INFINITY,
     maxCoverShare: 1,
-    openerSandwich: true,
+    openerSplit: true,
   },
 };
 

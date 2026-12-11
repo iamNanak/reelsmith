@@ -6,7 +6,8 @@ import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { Surface } from '../../ports/surface.port.js';
 import type { BrollArt } from '../broll-art.js';
 import type { PlacedBroll } from '../broll-place.js';
-import { brollDraws, cellDraws, createBrollFills, type BrollFills } from './broll-draws.js';
+import { runIndexAt } from '../../domain/broll-run.js';
+import { brollDraws, createBrollFills, type BrollFills } from './broll-draws.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
 export interface BrollPassInput {
@@ -106,10 +107,8 @@ export class BrollPass implements LayerPass {
   private draw(placed: PlacedBroll, motion: BrollMotionValues, atMs: number): true {
     const { surface } = this.input;
     const frame = { width: surface.width, height: surface.height };
-    const draws =
-      placed.cells === undefined
-        ? brollDraws({ placed, art: this.artOf(placed.item.id), motion, frame, fills: this.fills })
-        : cellDraws({ placed, art: (key) => this.artOf(key), motion, atMs });
+    const art = this.artOf(pictureKey(placed, atMs));
+    const draws = brollDraws({ placed, art, motion, frame, fills: this.fills });
     for (const draw of draws) surface.drawImage(draw);
     return true;
   }
@@ -124,13 +123,20 @@ export class BrollPass implements LayerPass {
 
 const covering = (p: PlacedBroll) => BROLL_COVERING_LAYOUTS.includes(p.layout);
 const onAt = (p: PlacedBroll, atMs: number) => atMs >= p.startMs && atMs < p.endMs;
-const isSplit = (p: PlacedBroll) =>
-  p.layout === 'split-top' || p.layout === 'split-bottom' || p.layout === 'sandwich';
+const isSplit = (p: PlacedBroll) => p.layout === 'split-top' || p.layout === 'split-bottom';
 
-/** Layouts whose pictures cover every pixel at rest (the grid's gutters stay black). */
-const FILLS_FRAME: readonly string[] = ['full', 'fit', 'grid'];
+/** The art key on screen at `atMs`: a run's current picture, else the item's own. */
+function pictureKey(placed: PlacedBroll, atMs: number): string {
+  const { run } = placed;
+  if (run === undefined) return placed.item.id;
+  const index = runIndexAt(run.timing, run.sources.length, atMs - placed.startMs);
+  return run.sources[index] ?? placed.item.id;
+}
 
-/** An opaque full, fit or grid picture at rest over the whole frame (its `to` state). */
+/** Layouts that cover every pixel at rest (the sequence's white page included). */
+const FILLS_FRAME: readonly string[] = ['full', 'fit', 'sequence'];
+
+/** An opaque full, fit or sequence at rest over the whole frame (its `to` state). */
 function coversAtRest(p: PlacedBroll): boolean {
   if (!FILLS_FRAME.includes(p.layout)) return false;
   const { to } = p.entry;

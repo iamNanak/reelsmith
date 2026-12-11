@@ -1,5 +1,5 @@
 import type { Analysis } from './analysis.js';
-import { BROLL_MIN_MS, BROLL_PICTURE_COUNTS, type BrollItem } from './broll.js';
+import { BROLL_MIN_HOLD_MS, BROLL_MIN_MS, BROLL_PICTURE_COUNTS, type BrollItem } from './broll.js';
 import { resolveAnchor } from './build-timeline.js';
 import type { EditPlan } from './edit-plan.js';
 import { formatPath, type PlanIssue } from './issues.js';
@@ -145,8 +145,8 @@ function countIssue(item: BrollItem, i: number): PlanIssue[] {
         severity: 'warning',
         code: 'BROLL_IGNORED_FIELD',
         path: brollPath(i, 'extraPaths'),
-        message: `B-roll "${item.id}" sets extraPaths, which only sandwich and grid use.`,
-        hint: 'Remove extraPaths, or change the layout to sandwich or grid.',
+        message: `B-roll "${item.id}" sets extraPaths, which only split-top and sequence use.`,
+        hint: 'Remove extraPaths, or change the layout to split-top or sequence.',
       },
     ];
   }
@@ -157,28 +157,53 @@ function countIssue(item: BrollItem, i: number): PlanIssue[] {
     error('BROLL_PICTURE_COUNT', brollPath(i, 'extraPaths'), {
       message: `${item.layout} B-roll "${item.id}" has ${String(have)} picture${have === 1 ? '' : 's'}; it needs ${wanted} (path plus extraPaths).`,
       hint:
-        item.layout === 'sandwich'
-          ? 'Give path (the picture above the speaker) and one extraPaths entry (the picture below).'
-          : 'Give path and 3 to 11 extraPaths: the shots swap through the cells.',
+        item.layout === 'sequence'
+          ? 'Give path and 1 to 11 extraPaths: the pictures show one at a time.'
+          : 'Give path and at most 3 extraPaths: the top picture changes in turn.',
     }),
   ];
 }
 
-function gridOnly(item: BrollItem, i: number): PlanIssue[] {
-  if (item.layout === 'grid') return [];
-  const set = (['cells', 'swapMs'] as const).filter((field) => item[field] !== undefined);
-  return set.map((field) => ({
-    severity: 'warning' as const,
-    code: 'BROLL_IGNORED_FIELD',
-    path: brollPath(i, field),
-    message: `B-roll "${item.id}" sets ${field}, which only the grid layout uses.`,
-    hint: `Remove ${field}, or change the layout to grid.`,
-  }));
+/** holdMs times a run of pictures: one picture alone has nothing to hold against. */
+function holdIgnored(item: BrollItem, i: number): PlanIssue[] {
+  if (item.holdMs === undefined || (item.extraPaths ?? []).length > 0) return [];
+  return [
+    {
+      severity: 'warning',
+      code: 'BROLL_IGNORED_FIELD',
+      path: brollPath(i, 'holdMs'),
+      message: `B-roll "${item.id}" sets holdMs but has one picture, so nothing changes.`,
+      hint: 'Remove holdMs, or add extraPaths to split-top or sequence.',
+    },
+  ];
+}
+
+/** A run whose window cannot give every picture BROLL_MIN_HOLD_MS: the last ones never show. */
+function runIssues(input: BrollCheckInput, placed: readonly Placed[]): PlanIssue[] {
+  const items = input.plan.broll ?? [];
+  return placed.flatMap((p): PlanIssue[] => {
+    const item = items[p.i];
+    const count = 1 + (item?.extraPaths ?? []).length;
+    const hold = item?.holdMs ?? (p.window.endMs - p.window.startMs) / count;
+    const fits = Math.floor(
+      (p.window.endMs - p.window.startMs) / Math.max(hold, BROLL_MIN_HOLD_MS),
+    );
+    if (count === 1 || fits >= count) return [];
+    return [
+      {
+        severity: 'warning',
+        code: 'BROLL_RUN_TOO_SHORT',
+        path: brollPath(p.i, 'extraPaths'),
+        message: `B-roll "${p.id}" shows ${String(count)} pictures in ${String(Math.round(p.window.endMs - p.window.startMs))} ms; at ${String(BROLL_MIN_HOLD_MS)} ms or more each, only ${String(fits)} fit, so the rest are left out.`,
+        hint: 'Anchor it to more words, or use fewer pictures.',
+      },
+    ];
+  });
 }
 
 /** Picture counts and the fields only some layouts read. */
 function pictureIssues({ plan }: BrollCheckInput): PlanIssue[] {
-  return (plan.broll ?? []).flatMap((item, i) => [...countIssue(item, i), ...gridOnly(item, i)]);
+  return (plan.broll ?? []).flatMap((item, i) => [...countIssue(item, i), ...holdIgnored(item, i)]);
 }
 
 /** Analysis-dependent B-roll checks (decision 0014): anchors, cuts, length, overlaps, masks. */
@@ -193,5 +218,6 @@ export function brollIssues(input: BrollCheckInput): PlanIssue[] {
     ...visualIssues(input, placed),
     ...fieldIssues(input),
     ...pictureIssues(input),
+    ...runIssues(input, placed),
   ];
 }

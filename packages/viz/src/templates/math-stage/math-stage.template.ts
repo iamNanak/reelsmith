@@ -1,7 +1,9 @@
 import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
+import type { DisplayColor } from '../../domain/display-list.js';
+import { STAGE_HIGHLIGHT, STAGE_INK } from '../../domain/stage.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { bodyFont, displayFont, type ThemeFont } from '../../domain/theme.js';
-import { textBlock } from '../../layout/text-items.js';
+import { textBlock, type TextBlock } from '../../layout/text-items.js';
 import { itemStarts, progressFrom, reportTooDense } from '../../layout/reveal.js';
 import { MathStageSlots, type MathStageData } from './slots.schema.js';
 
@@ -11,17 +13,22 @@ const BLOCK_AT = 0.4;
 interface LineLook {
   readonly font: ThemeFont;
   readonly preferredPx: number;
-  readonly color: 'text' | 'accent';
+  readonly color: DisplayColor;
 }
 
-/** The start and the result are big and bold; the working between them is smaller. */
+/** Full-screen sits on the white stage in dark ink; a plate keeps the theme's colours. */
+const onStage = (ctx: FrameContext) => ctx.layout === 'full-screen';
+
+/** Large type, one idea a line; the result is the biggest and the only highlighted line. */
 function lookOf(ctx: FrameContext, index: number, count: number): LineLook {
-  const result = index === count - 1;
-  if (result)
-    return { font: displayFont(ctx.theme), preferredPx: ctx.bodyPx * 1.3, color: 'accent' };
+  const ink: DisplayColor = onStage(ctx) ? STAGE_INK : 'text';
+  if (index === count - 1) {
+    const color: DisplayColor = onStage(ctx) ? STAGE_INK : 'accent';
+    return { font: displayFont(ctx.theme), preferredPx: ctx.bodyPx * 1.5, color };
+  }
   if (index === 0)
-    return { font: displayFont(ctx.theme), preferredPx: ctx.bodyPx * 1.15, color: 'text' };
-  return { font: bodyFont(ctx.theme), preferredPx: ctx.bodyPx * 0.85, color: 'text' };
+    return { font: displayFont(ctx.theme), preferredPx: ctx.bodyPx * 1.3, color: ink };
+  return { font: bodyFont(ctx.theme), preferredPx: ctx.bodyPx * 1.1, color: ink };
 }
 
 function lineBlocks(data: MathStageData, ctx: FrameContext) {
@@ -43,6 +50,15 @@ function lineBlocks(data: MathStageData, ctx: FrameContext) {
   });
 }
 
+/** The yellow marker behind the result on the stage, a little wider than its text. */
+function highlight(ctx: FrameContext, block: TextBlock, y: number): DisplayItem[] {
+  if (!onStage(ctx)) return [];
+  const { box } = ctx;
+  const width = Math.min(box.width, block.width + Math.round(block.sizePx * 0.5));
+  const x = box.x + (box.width - width) / 2;
+  return [{ kind: 'rect', x, y, width, height: block.height, fill: STAGE_HIGHLIGHT }];
+}
+
 function frame(data: MathStageData, ctx: FrameContext): DisplayItem[] {
   const blocks = lineBlocks(data, ctx);
   const gap = ctx.minTextPx * 0.35;
@@ -55,14 +71,16 @@ function frame(data: MathStageData, ctx: FrameContext): DisplayItem[] {
     top += block.height + gap;
     const shown = progressFrom(ctx, starts[index] ?? 0);
     if (shown <= 0) return [];
-    return block.items.map((item) => fadeItem({ ...item, y: item.y + y }, shown));
+    const marker = index === blocks.length - 1 ? highlight(ctx, block, y) : [];
+    const items = block.items.map((item) => ({ ...item, y: item.y + y }));
+    return [...marker, ...items].map((item) => fadeItem(item, shown));
   });
 }
 
 export const mathStageTemplate = defineTemplate({
   id: 'math-stage',
   summary:
-    'A sum built line by line as it is said, the result in the accent colour, over the blurred speaker. Data: lines[2–4], result last',
+    'A sum built line by line as it is said, one idea a line in large dark type on a white page, the result marked in yellow. Data: lines[2–4], result last',
   layouts: ['full-screen', 'behind-speaker', 'split'],
   slots: MathStageSlots,
   stage: true,

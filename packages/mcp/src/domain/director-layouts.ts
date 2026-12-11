@@ -4,11 +4,11 @@ import type { BeatIdea } from './director-types.js';
 import { bareWord, cleanWord } from './word-kinds.js';
 
 /**
- * The reference-reel ideas: a sandwich for the opening line, a montage grid on a big count, a
- * math stage on a sum the speaker works out aloud.
+ * The reference-reel ideas: an opening split for the first line, a picture sequence on a big
+ * count, a math stage on a sum the speaker works out aloud.
  */
 
-/** Words that say "a lot of": the grid shows the many instead of one picture. */
+/** Words that say "a lot of": a run of pictures shows the many instead of one. */
 const BIG_COUNTS = new Set([
   'million',
   'millions',
@@ -24,9 +24,10 @@ const BIG_COUNTS = new Set([
 ]);
 /** Words of a sum worked out aloud. */
 const SUM_CUES = new Set(['divided', 'divide', 'times', 'multiplied', 'per', 'equals', 'minus']);
-/** The grid bursts for 1.5–3 s; the sandwich holds the opening 2–3 s. */
-const BURST_MAX_MS = 2_800;
-const OPENER_MAX_MS = 3_000;
+/** A sequence holds 3 pictures of 0.6 s or more; the opening split changes its top by 2 s. */
+const SEQUENCE_MAX_MS = 3_000;
+const SEQUENCE_PICTURES = 3;
+const OPENER_MAX_MS = 4_000;
 
 const hasDigit = (word: TranscriptWord) => /\p{Nd}/u.test(word.text);
 
@@ -54,15 +55,15 @@ export function mathIdea(line: LineInput): BeatIdea | undefined {
     endWord: line.words.at(-1)?.i ?? first.i,
     needs: `math-stage lines from the words "${said}": 2–4 lines, the result last, each starting with a word the speaker says`,
     onScreen:
-      'the sum building line by line over the blurred speaker, the result in the accent colour',
+      'the sum building line by line in large dark type on white, the result marked in yellow',
     why: `a sum worked out aloud ("${bareWord(cue.text)}"): seeing the steps lands the result`,
     timing: { kind: 'sync', word: cue.i, note: 'each line appears on its first spoken word' },
     score: 5,
   };
 }
 
-/** "with 1.2 million images": a fast montage of many shots says "many" better than one. */
-export function gridIdea(line: LineInput, query: string | undefined): BeatIdea | undefined {
+/** "with 1.2 million images": pictures one at a time say "many" better than one. */
+export function sequenceIdea(line: LineInput, query: string | undefined): BeatIdea | undefined {
   const at = line.words.findIndex((w) => BIG_COUNTS.has(bareWord(w.text)));
   const count = line.words[at];
   if (count === undefined) return undefined;
@@ -72,36 +73,36 @@ export function gridIdea(line: LineInput, query: string | undefined): BeatIdea |
   return {
     route: 'stock',
     treatment: 'cover',
-    template: 'grid',
+    template: 'sequence',
     layout: 'full-screen',
-    broll: { layout: 'grid', pictures: 4 },
+    broll: { layout: 'sequence', pictures: SEQUENCE_PICTURES },
     startWord: start.i,
-    endWord: endWithin(line.words, from, BURST_MAX_MS),
+    endWord: endWithin(line.words, from, SEQUENCE_MAX_MS),
     query: shots,
-    needs: `4–12 shots of ${shots} (your B-roll folder, then CC0): they swap every 0.25 s in a 2×2 grid`,
-    onScreen: `a 2×2 montage of ${shots}, the shots swapping every 0.25 s`,
-    why: `"${bareWord(count.text)}": many quick shots show the scale`,
-    timing: { kind: 'sync', word: count.i, note: `bursts on "${cleanWord(count.text)}"` },
+    needs: `${String(SEQUENCE_PICTURES)} sharp, different pictures of ${shots} (your B-roll folder, then CC0), shown one at a time`,
+    onScreen: `${shots}, one picture at a time, full width on white`,
+    why: `"${bareWord(count.text)}": a run of pictures shows the scale`,
+    timing: { kind: 'sync', word: count.i, note: `starts on "${cleanWord(count.text)}"` },
     score: 4,
   };
 }
 
-/** The opening line: a picture above and below the speaker, who stays in view. */
-export function sandwichIdea(line: LineInput, query: string | undefined): BeatIdea | undefined {
+/** The opening line: the most striking picture on top, the speaker below; the top changes by 2 s. */
+export function openerIdea(line: LineInput, query: string | undefined): BeatIdea | undefined {
   const first = line.words[0];
   if (query === undefined || first === undefined) return undefined;
   return {
     route: 'stock',
     treatment: 'split',
-    template: 'sandwich',
+    template: 'split-top',
     layout: 'split',
-    broll: { layout: 'sandwich', pictures: 2 },
+    broll: { layout: 'split-top', pictures: 2 },
     startWord: first.i,
     endWord: endWithin(line.words, 0, OPENER_MAX_MS),
     query,
-    needs: `2 pictures of ${query}: one above the speaker, one below`,
-    onScreen: `${query} above and below the speaker, who stays in the middle band`,
-    why: 'the hook: the speaker in view with the subject framed around them',
+    needs: `2 striking pictures of ${query} for the top half; the second takes over by 2 s`,
+    onScreen: `${query} in the top half, the speaker in the bottom half`,
+    why: 'the hook: the most striking picture with the speaker in view, changing by 2 s',
     timing: { kind: 'sync', word: first.i, note: 'cuts in on the first word' },
     score: 4,
   };

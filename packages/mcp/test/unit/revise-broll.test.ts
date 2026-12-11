@@ -62,7 +62,7 @@ describe('revise with B-roll', () => {
     const s = await start();
     const first = await s.picture('top.jpg');
     const second = await s.picture('below.jpg');
-    const broll = { id: 'pic-1', path: first, anchor, layout: 'sandwich' };
+    const broll = { id: 'pic-1', path: first, anchor, layout: 'split-top' };
     const added = await s.harness.call('revise', {
       planId: s.planId,
       commands: [{ op: 'add_broll', broll: { ...broll, extraPaths: ['~/Pictures/below.jpg'] } }],

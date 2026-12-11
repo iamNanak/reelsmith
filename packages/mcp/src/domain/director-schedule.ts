@@ -185,12 +185,12 @@ function bestScore(input: ScheduleInput, line: DirectorLine): number {
   return input.ideas.get(line.id)?.[0]?.score ?? 0;
 }
 
-/** The opening line's sandwich, the one scene allowed in the hook (the speaker stays in view). */
+/** The opening line's split, the one scene allowed in the hook (the speaker stays in view). */
 function openerScene(input: ScheduleInput): Scene | undefined {
   const first = input.lines[0];
-  if (!input.cadence.openerSandwich) return undefined;
+  if (!input.cadence.openerSplit) return undefined;
   if (first === undefined || first.startMs >= input.cadence.hookMs) return undefined;
-  const idea = (input.ideas.get(first.id) ?? []).find((x) => x.broll?.layout === 'sandwich');
+  const idea = (input.ideas.get(first.id) ?? []).find((x) => x.broll?.layout === 'split-top');
   if (idea === undefined || input.cadence.maxScenes < 1) return undefined;
   return { lineId: first.id, idea, ...ideaWindow(input, idea) };
 }
@@ -268,9 +268,9 @@ function beatOf(
   const rest = (input.ideas.get(line.id) ?? []).filter(
     (x) => x.template !== own?.idea.template || x.startWord !== own.idea.startWord,
   );
-  // The opener's sandwich stays offered after the usual three, which keep their numbers.
-  const isSandwich = (x: BeatIdea) => x.broll?.layout === 'sandwich';
-  const others = [...rest.filter((x) => !isSandwich(x)).slice(0, 3), ...rest.filter(isSandwich)];
+  // The opening split stays offered after the usual three, which keep their numbers.
+  const isOpener = (x: BeatIdea) => x.broll?.layout === 'split-top';
+  const others = [...rest.filter((x) => !isOpener(x)).slice(0, 3), ...rest.filter(isOpener)];
   const alts = others.length === 0 ? {} : { alternatives: others };
   if (own !== undefined)
     return { ...base, treatment: own.idea.treatment, idea: own.idea, why: own.idea.why, ...alts };
