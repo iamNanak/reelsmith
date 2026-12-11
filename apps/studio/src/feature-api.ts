@@ -17,7 +17,7 @@ export interface PlacingAnswer extends ToolAnswer {
   readonly commands?: readonly Command[];
 }
 
-async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const init: RequestInit =
     body === undefined
       ? {}

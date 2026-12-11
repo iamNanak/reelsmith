@@ -14,6 +14,7 @@ export type TabId =
   | 'look'
   | 'visuals'
   | 'broll'
+  | 'research'
   | 'clips'
   | 'audio'
   | 'canvas'

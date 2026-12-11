@@ -44,6 +44,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.m4v': 'video/mp4',
   '.webm': 'video/webm',
   '.srt': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.vtt': 'text/vtt; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',

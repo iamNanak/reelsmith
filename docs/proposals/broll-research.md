@@ -55,3 +55,16 @@ cut exactly the QC'd region. Nothing here adds a layout.
 - Size estimates use typical bitrates, not the source's real formats.
 - `downloadHeight` is the pixel height: a vertical 1080p clip is 1920 tall.
 - Sourced numbers become receipts through `source_broll`; the credits file lists footage only.
+
+## In the Studio
+
+A **Research** tab (after B-roll) runs the seven tools as six buttons, in the method's order:
+research (beats, must-show, searches with Copy and Open on X / YouTube links; the Studio never
+searches), log clips per beat (a link or a B-roll folder file, with the tool's flags and
+coverage), check moments (player, in/out, the three stills, and an "I looked at all three stills"
+confirm before a pass), approve downloads (the list, a dry run, then Approve, which passes the
+token to `download_broll` call after call with progress), place (one revise, one Undo), and
+credits after a render (with a link to the file). Bridge routes live in
+`apps/studio/server/routes-research.ts` under `/api/broll/research`. The record stays on disk;
+the Studio reopens the one last started on the clip (kept in the browser), else the clip's
+newest. No schema, `container.ts` or `progress.md` change.

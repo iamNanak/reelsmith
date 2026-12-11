@@ -17,6 +17,7 @@ import { editTab } from './edit-tab.js';
 import { exportTab } from './export-tab.js';
 import { featuredTab } from './featured-tab.js';
 import { lookTab } from './look-tab.js';
+import { researchTab } from './research-tab.js';
 import { textTab } from './text-tab.js';
 import { visualsTab } from './visuals-tab.js';
 
@@ -36,6 +37,7 @@ export const TABS: readonly TabDef[] = [
   { id: 'look', label: 'Look', icon: 'grade', panel: lookTab },
   { id: 'visuals', label: 'Visuals', icon: 'visuals', panel: visualsTab },
   { id: 'broll', label: 'B-roll', icon: 'broll', panel: brollTab },
+  { id: 'research', label: 'Research', icon: 'search', panel: researchTab },
   { id: 'audio', label: 'Music & SFX', icon: 'music', panel: audioTab },
   { id: 'canvas', label: 'Canvas', icon: 'canvas', panel: canvasTab },
   { id: 'brand', label: 'Brand', icon: 'brand', panel: brandTab },
