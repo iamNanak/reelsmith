@@ -19,7 +19,8 @@ async function renderDone(over: Record<string, unknown> = {}) {
   return untilDone(h, started.structured['jobId']);
 }
 
-describe('share copies', () => {
+// Each test runs a whole fake analyze, plan and render: over 5 s on a slow Windows runner.
+describe('share copies', { timeout: 30_000 }, () => {
   it('says the reel itself is small enough to share', async () => {
     h = await startHarness();
     const done = await renderDone();
