@@ -6,7 +6,7 @@ import {
   type FrameRate,
   type Result,
 } from '@reelsmith/schema';
-import { firstFrameAtOrAfter, frameIndexAtMs } from '../domain/frame-clock.js';
+import { firstFrameAtOrAfter, frameIndexAtMs, frameStartMs } from '../domain/frame-clock.js';
 import type { BrollClipFrames, BrollClipSource } from '../ports/broll-clip.port.js';
 import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
@@ -32,11 +32,15 @@ export interface ClipDeps {
  * The first clip image a full render asks for. Image 0 is the frame on screen at the window's
  * start; when that start falls between frames, the frame loop's first frame inside the window
  * is image 1. The B-roll warm-up (prepareBrollPasses) asks for the earliest start itself, so a
- * clip starting there is asked for image 0 first.
+ * clip starting there is asked for image 0 first. The first frame is found exactly as the store
+ * skips frames (`atMs < range.startMs`), so a start a hair above a grid point (float noise)
+ * skips that grid frame too.
  */
 export function firstImageOf(startMs: number, earliestMs: number, rate: FrameRate): number {
   if (startMs === earliestMs) return 0;
-  return firstFrameAtOrAfter(rate, startMs) - frameIndexAtMs(rate, startMs);
+  let first = firstFrameAtOrAfter(rate, startMs);
+  while (frameStartMs(rate, first) < startMs) first += 1;
+  return first - frameIndexAtMs(rate, startMs);
 }
 
 type Opened = Result<{ reader: BrollClipFrames; images: AsyncIterator<RgbaImage> }, EngineError>;
