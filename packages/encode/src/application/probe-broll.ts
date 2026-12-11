@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { basename } from 'node:path';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import {
   brollUnsupported,
@@ -6,6 +7,7 @@ import {
   type BrollMediaFacts,
 } from '../domain/broll-media.js';
 import { jpegOrientation, pngOrientation } from '../domain/exif-orientation.js';
+import { filesToPrune } from '../domain/cache-prune.js';
 import { heicCacheName, isHeif } from '../domain/heif-sniff.js';
 import { sipsArgs, sipsUprightArgs } from '../domain/sips-command.js';
 import type { HostOs } from '../domain/toolchain.js';
@@ -66,6 +68,20 @@ async function turnUpright(
   return runSips(deps, { args: sipsUprightArgs(orientation, file.part), signal: file.signal });
 }
 
+/**
+ * Trims the conversion cache in the background. Nothing here is awaited by the probe and
+ * every failure is ignored: cleanup must never fail or slow a probe.
+ */
+function pruneCache(deps: ProbeBrollDeps, dir: string, keep: string): void {
+  void (async () => {
+    const listed = await deps.fileHead.list(dir);
+    if (!listed.ok) return;
+    for (const name of filesToPrune(listed.value, keep, Date.now())) {
+      await deps.fileHead.remove(`${dir}/${name}`);
+    }
+  })().catch(() => undefined);
+}
+
 /** Converts a HEIC once with macOS `sips` into <workDir>/broll-cache/; later calls reuse it. */
 async function convertHeic(
   deps: ProbeBrollDeps,
@@ -73,7 +89,11 @@ async function convertHeic(
 ): Promise<Result<string, EngineError>> {
   const dir = `${req.workDir}/broll-cache`;
   const output = `${dir}/${heicCacheName(req.path, req.sizeBytes, req.mtimeMs)}`;
-  if (await deps.fileHead.exists(output)) return ok(output);
+  if (await deps.fileHead.exists(output)) {
+    await deps.fileHead.touch(output);
+    pruneCache(deps, dir, basename(output));
+    return ok(output);
+  }
   const made = await deps.fileHead.makeDir(dir);
   if (!made.ok) return made;
   // sips writes a `.part` file that is renamed only on success, so a killed run never
@@ -88,7 +108,9 @@ async function convertHeic(
   }
   const moved = await deps.fileHead.rename(part, output);
   if (!moved.ok) await deps.fileHead.remove(part);
-  return moved.ok ? ok(output) : moved;
+  if (!moved.ok) return moved;
+  pruneCache(deps, dir, basename(output));
+  return ok(output);
 }
 
 function sipsFailure(path: string, error: ProcessError): EngineError {

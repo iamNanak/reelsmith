@@ -2,17 +2,20 @@ import {
   BROLL_MAX_UPSCALE,
   brollSources,
   canvasSize,
+  buildTimeline,
   closestKey,
+  resolveAnchor,
   splitRow,
   type Analysis,
   type BrollItem,
   type Canvas,
   type EditPlan,
   type PlanIssue,
+  type Timeline,
 } from '@reelsmith/schema';
 import { enlargement } from '../domain/broll-layout.js';
 import { SOUND_STACK_MS, type IndexedSound } from '../domain/broll-sounds.js';
-import type { BrollMedia, BrollMediaMap } from '../domain/broll-media.js';
+import { clipFrameMs, type BrollMedia, type BrollMediaMap } from '../domain/broll-media.js';
 import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
 import { designSizeOf, frameLayout } from '../domain/frame-layout.js';
 import type { StyleSource } from '../ports/style-source.port.js';
@@ -160,20 +163,81 @@ function lowRes(check: MediaCheck): PlanIssue[] {
   ];
 }
 
-function mediaIssues(check: MediaCheck): PlanIssue[] {
-  const { item, at, media } = check;
-  const path = `broll[${String(at)}]`;
-  if (media.kind === 'video') {
+function secs(ms: number): string {
+  return (ms / 1000).toFixed(1);
+}
+
+function clipIssue(check: MediaCheck, issue: Omit<PlanIssue, 'path'>, field = 'path'): PlanIssue {
+  return { ...issue, path: `broll[${String(check.at)}].${field}` };
+}
+
+/**
+ * Length checks for a clip: under one whole frame left after the trim (FFmpeg's accurate seek
+ * would read nothing), or shorter than its words (last frame held).
+ */
+function clipLength(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
+  const { item, media } = check;
+  if (media.durationMs === undefined) return [];
+  const length = media.durationMs - (item.trimStartMs ?? 0);
+  if (length < clipFrameMs(media)) {
     return [
-      {
-        severity: 'error',
-        code: 'BROLL_VIDEO_NOT_YET',
-        path: `${path}.path`,
-        message: `B-roll "${item.id}" is a video clip; this version draws pictures only.`,
-        hint: 'Use a picture for now; video B-roll is coming.',
-      },
+      clipIssue(
+        check,
+        {
+          severity: 'error',
+          code: 'BROLL_TRIM_PAST_END',
+          message: `B-roll "${item.id}" is only ${secs(media.durationMs)} s long, so trimStartMs ${String(item.trimStartMs ?? 0)} leaves not even one frame to play.`,
+          hint: 'Use a trimStartMs at least one frame shorter than the clip.',
+        },
+        'trimStartMs',
+      ),
     ];
   }
+  if (windowMs === undefined || length >= windowMs) return [];
+  return [
+    clipIssue(check, {
+      severity: 'warning',
+      code: 'BROLL_CLIP_SHORT',
+      message: `B-roll "${item.id}" is ${secs(length)} s after the trim but its words last ${secs(windowMs)} s; its last frame is held.`,
+      hint: 'Anchor it to fewer words, use a longer clip, or accept the held last frame.',
+    }),
+  ];
+}
+
+function clipIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
+  const { item, media } = check;
+  if (media.animated === true) {
+    if (item.trimStartMs === undefined) return [];
+    return [
+      clipIssue(
+        check,
+        {
+          severity: 'warning',
+          code: 'BROLL_IGNORED_FIELD',
+          message: `B-roll "${item.id}" is an animated picture that loops, so trimStartMs is ignored.`,
+          hint: 'Remove trimStartMs; it is for video clips.',
+        },
+        'trimStartMs',
+      ),
+    ];
+  }
+  const hdr: PlanIssue[] =
+    media.hdr === true
+      ? [
+          clipIssue(check, {
+            severity: 'warning',
+            code: 'BROLL_HDR_APPROXIMATE',
+            message: `B-roll "${item.id}" is HDR, so its colours are only approximated.`,
+            hint: 'Export the clip as SDR (H.264) for exact colours.',
+          }),
+        ]
+      : [];
+  return [...clipLength(check, windowMs), ...hdr];
+}
+
+function mediaIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
+  const { item, at, media } = check;
+  if (media.kind === 'video') return [...clipIssues(check, windowMs), ...lowRes(check)];
   const ignored: PlanIssue[] =
     item.trimStartMs === undefined
       ? []
@@ -181,7 +245,7 @@ function mediaIssues(check: MediaCheck): PlanIssue[] {
           {
             severity: 'warning',
             code: 'BROLL_IGNORED_FIELD',
-            path: `${path}.trimStartMs`,
+            path: `broll[${String(at)}].trimStartMs`,
             message: `B-roll "${item.id}" is a picture, so trimStartMs is ignored.`,
             hint: 'Remove trimStartMs; it is for video clips.',
           },
@@ -189,23 +253,37 @@ function mediaIssues(check: MediaCheck): PlanIssue[] {
   return [...ignored, ...lowRes(check)];
 }
 
-/** Run pictures past the first: a video there is not drawn yet either. */
-function extraVideos(item: BrollItem, at: number, media: BrollMediaMap): PlanIssue[] {
-  return brollSources(item)
-    .slice(1)
-    .flatMap((source, n) => {
-      const found = Object.hasOwn(media, source.key) ? media[source.key] : undefined;
-      if (found?.kind !== 'video') return [];
-      return [
-        {
-          severity: 'error' as const,
-          code: 'BROLL_VIDEO_NOT_YET',
-          path: `broll[${String(at)}].extraPaths[${String(n)}]`,
-          message: `B-roll "${item.id}" picture ${String(n + 2)} is a video clip; this version draws pictures only.`,
-          hint: 'Use pictures for now (a still from the clip works); video B-roll is coming.',
-        },
-      ];
-    });
+/**
+ * A run (split-top or sequence with extraPaths) shows still pictures in turn: a video clip is
+ * drawn only as a B-roll's single path, so one anywhere in a run is an error.
+ */
+function runVideos(item: BrollItem, at: number, media: BrollMediaMap): PlanIssue[] {
+  if ((item.extraPaths ?? []).length === 0) return [];
+  return brollSources(item).flatMap((source, n) => {
+    const found = Object.hasOwn(media, source.key) ? media[source.key] : undefined;
+    if (found?.kind !== 'video') return [];
+    const where = n === 0 ? 'path' : `extraPaths[${String(n - 1)}]`;
+    return [
+      {
+        severity: 'error' as const,
+        code: 'BROLL_VIDEO_IN_RUN',
+        path: `broll[${String(at)}].${where}`,
+        message: `B-roll "${item.id}" picture ${String(n + 1)} is a video clip; pictures that take turns (extraPaths) must all be still pictures.`,
+        hint: 'Use a still from the clip, or give the clip its own B-roll item without extraPaths.',
+      },
+    ];
+  });
+}
+
+/**
+ * The item's words in output time, clamped to the reel's end. An estimate of the drawn window:
+ * unlike the schedule (broll-schedule.ts) it ignores the hook shift, which starts a covering
+ * layout later, and the back-to-back hold, which draws it until the next B-roll starts.
+ */
+function windowLengthMs(item: BrollItem, timeline: Timeline): number | undefined {
+  const full = resolveAnchor(timeline, item.anchor);
+  if (full === undefined) return undefined;
+  return Math.min(full.endMs, timeline.durationMs) - full.startMs;
 }
 
 /** A B-roll entry sound within 300 ms of a plan SFX is heard as one muddy hit. */
@@ -242,14 +320,18 @@ export function createValidateBroll(deps: { styles: StyleSource }): ValidateBrol
       canvas,
       style,
     }));
+    const timeline = buildTimeline(plan, analysis);
     const perItem = items.flatMap((item, at) => {
       const found = Object.hasOwn(media, item.id) ? media[item.id] : undefined;
-      const fileIssues = found === undefined ? [] : mediaIssues({ item, at, media: found, places });
+      const fileIssues =
+        found === undefined
+          ? []
+          : mediaIssues({ item, at, media: found, places }, windowLengthMs(item, timeline));
       return [
         ...unknownTransition(item, at, style),
         ...splitTransition(item, at, plan),
         ...fileIssues,
-        ...extraVideos(item, at, media),
+        ...runVideos(item, at, media),
       ];
     });
     const defaults = files.value.broll === undefined ? [styleDefaults(plan.style.id)] : [];

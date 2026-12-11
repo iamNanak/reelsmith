@@ -106,7 +106,7 @@ export function createBandPath(
           speaker.getContext('2d').putImageData(rows(step.frame.data, input, width), 0, 0);
           ctx.drawImage(speaker, 0, 0);
         } else if (step.kind === 'image') {
-          const image = imageCanvas(step.draw.image);
+          const image = imageCanvas(step.draw.image, step.draw.reuseKey);
           drawImageStep(ctx, { image, draw: step.draw, top: input.top });
         }
       }

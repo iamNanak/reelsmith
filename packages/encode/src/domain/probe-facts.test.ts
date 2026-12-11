@@ -178,3 +178,65 @@ describe('packet count (only when the video has neither a duration nor nb_frames
     expect(parsePacketCount('not json')).toBeUndefined();
   });
 });
+
+describe('attached picture and WebP packet count', () => {
+  const mp3 = (disposition: number) =>
+    JSON.stringify({
+      streams: [
+        { codec_type: 'audio', codec_name: 'mp3', sample_rate: '44100', channels: 2 },
+        {
+          codec_type: 'video',
+          codec_name: 'mjpeg',
+          width: 500,
+          height: 500,
+          disposition: { attached_pic: disposition },
+        },
+      ],
+      format: { format_name: 'mp3', duration: '180.0' },
+    });
+
+  it('flags a file whose video stream is cover art', () => {
+    const result = parseProbeJson(mp3(1));
+    expect(result.ok && result.value.attachedPicture).toBe(true);
+  });
+
+  it('omits the flag for a real video stream', () => {
+    const result = parseProbeJson(mp3(0));
+    expect(result.ok && 'attachedPicture' in result.value).toBe(false);
+  });
+
+  it('needs a packet count for webp without nb_frames, even with a duration', () => {
+    expect(needsPacketCount({ durationMs: 40 }, 'webp_pipe')).toBe(true);
+    expect(needsPacketCount({ durationMs: 40, frameCount: 24 }, 'webp_pipe')).toBe(false);
+    expect(needsPacketCount({ durationMs: 40 }, 'gif')).toBe(false);
+  });
+});
+
+describe('cover art beside a real video stream', () => {
+  const stream = (codec: string, attached: number) => ({
+    codec_type: 'video',
+    codec_name: codec,
+    width: codec === 'h264' ? 1920 : 500,
+    height: codec === 'h264' ? 1080 : 500,
+    disposition: { attached_pic: attached },
+  });
+  const file = (streams: object[]) =>
+    parseProbeJson(
+      JSON.stringify({
+        streams,
+        format: { format_name: 'mov,mp4,m4a,3gp,3g2,mj2', duration: '5' },
+      }),
+    );
+
+  it('h264 plus attached mjpeg is not audio and describes the h264', () => {
+    const result = file([stream('h264', 0), stream('mjpeg', 1)]);
+    expect(result.ok && 'attachedPicture' in result.value).toBe(false);
+    expect(result.ok && result.value.video?.codec).toBe('h264');
+  });
+
+  it('cover art listed first still leaves the h264 as the video', () => {
+    const result = file([stream('mjpeg', 1), stream('h264', 0)]);
+    expect(result.ok && result.value.video?.codec).toBe('h264');
+    expect(result.ok && 'attachedPicture' in result.value).toBe(false);
+  });
+});

@@ -73,6 +73,7 @@ export const REQUIRED_FILTERS = [
   'sidechaincompress',
   'silencedetect',
   'split',
+  'tpad',
   'vignette',
   'volumedetect',
 ] as const;

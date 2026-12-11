@@ -17,6 +17,7 @@ import { createStyleRegistry, type StyleSummary } from './application/style-regi
 import { createValidateBroll, type ValidateBroll } from './application/validate-broll.js';
 import { createValidateStyleSlots } from './application/validate-style-slots.js';
 import { DEFAULT_CAPTION_DESIGN } from './domain/caption-paint.js';
+import type { BrollClipSource } from './ports/broll-clip.port.js';
 import type { ImageSource } from './ports/display-list-painter.port.js';
 import type { ImageDecoder } from './ports/image-decoder.port.js';
 import type { VisualFrameFn } from './ports/visual-frames.port.js';
@@ -44,6 +45,11 @@ export interface RendererDeps {
     /** Code → file under `dir` (viz's emojiFileName). */
     readonly fileFor: (code: string) => string;
   };
+  /**
+   * Reads B-roll clips (video, animated GIF/WebP) as frames; mcp adapts encode's openBrollClip.
+   * Without it a plan with a clip fails with BROLL_CLIPS_MISSING before frame 0.
+   */
+  readonly brollClips?: BrollClipSource;
 }
 
 export interface Renderer {
@@ -101,6 +107,7 @@ export function createRenderer(deps: RendererDeps): Renderer {
     ...(deps.emojis === undefined
       ? {}
       : { emojiFrames: deps.emojis.frames, emojiImages: createFsEmojiImages(deps.emojis) }),
+    ...(deps.brollClips === undefined ? {} : { brollClips: deps.brollClips }),
     now: () => performance.now(),
   });
   const captionBox = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });

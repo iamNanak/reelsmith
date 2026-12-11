@@ -45,9 +45,14 @@ export interface ProbeFacts {
   readonly durationMs: number;
   /** The file's size in bytes (`format.size`), when ffprobe reports it. */
   readonly sizeBytes?: number;
-  /** First video stream only (`-map 0:v:0`); cover art and data streams are ignored. */
+  /**
+   * The first video stream that is not cover art (`attached_pic`), as `-map 0:V:0` picks it;
+   * data streams are ignored.
+   */
   readonly video?: VideoFacts;
   readonly audio?: AudioFacts;
+  /** A video stream is cover art (`disposition.attached_pic`): an audio file, not a clip. */
+  readonly attachedPicture?: true;
 }
 
 type Json = Record<string, unknown>;
@@ -151,6 +156,18 @@ const corrupt = (): EngineError =>
     'Re-export or re-download the clip, then try again.',
   );
 
+const coverArt = (stream: Json): boolean =>
+  isObject(stream.disposition) && num(stream.disposition.attached_pic) === 1;
+
+/** The real video stream (not cover art) when there is one; `onlyCoverArt` when all are cover. */
+function pickVideo(streams: Json[]): { video: Json | undefined; onlyCoverArt: boolean } {
+  const videos = streams.filter((s) => s.codec_type === 'video');
+  return {
+    video: videos.find((s) => !coverArt(s)) ?? videos[0],
+    onlyCoverArt: videos.length > 0 && videos.every(coverArt),
+  };
+}
+
 export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
   let json: unknown;
   try {
@@ -161,7 +178,7 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
   if (!isObject(json) || !isObject(json.format)) return err(corrupt());
   const streams = Array.isArray(json.streams) ? json.streams.filter(isObject) : [];
   const durationMs = seconds(json.format.duration) ?? 0;
-  const video = streams.find((s) => s.codec_type === 'video');
+  const { video, onlyCoverArt } = pickVideo(streams);
   const audio = streams.find((s) => s.codec_type === 'audio');
   return ok(
     defined<ProbeFacts>({
@@ -170,12 +187,21 @@ export function parseProbeJson(text: string): Result<ProbeFacts, EngineError> {
       sizeBytes: num(json.format.size),
       video: video === undefined ? undefined : videoFacts(video),
       audio: audio === undefined ? undefined : audioFacts(audio, durationMs),
+      attachedPicture: onlyCoverArt ? true : undefined,
     }),
   );
 }
 
-/** WebM/MKV streams often have neither; only then is the (demux-only) packet count worth it. */
-export function needsPacketCount(video: Pick<VideoFacts, 'durationMs' | 'frameCount'>): boolean {
+/**
+ * WebM/MKV streams often have neither duration nor nb_frames; only then is the (demux-only)
+ * packet count worth it. WebP never reports nb_frames, so it is counted to tell a still from
+ * an animation.
+ */
+export function needsPacketCount(
+  video: Pick<VideoFacts, 'durationMs' | 'frameCount'>,
+  formatName = '',
+): boolean {
+  if (video.frameCount === undefined && formatName.startsWith('webp')) return true;
   return video.durationMs === undefined && video.frameCount === undefined;
 }
 

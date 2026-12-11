@@ -1,5 +1,14 @@
-import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
+import {
+  engineError,
+  err,
+  ok,
+  type EngineError,
+  type FrameRate,
+  type Result,
+} from '@reelsmith/schema';
 import type { BrollMediaMap } from '../domain/broll-media.js';
+import { frameIndexAtMs } from '../domain/frame-clock.js';
+import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { DecodedPicture, ImageDecoder } from '../ports/image-decoder.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
 import {
@@ -10,11 +19,16 @@ import {
   type BrollArt,
   type WantedArt,
 } from './broll-art.js';
+import { ClipArt } from './broll-clip-art.js';
+
+export { CLIP_BACKDROP_EVERY } from './broll-clip-art.js';
 
 /**
  * B-roll pictures decoded shortly before they are drawn and let go after their last draw
  * (final review I2: decoding every picture up front held 40 photos at once, ~1.9 GB). The
  * decoder calls, their sizes and therefore the pixels are the same as decoding them all first.
+ * Clips (video, animated GIF/WebP) get one reader per item, opened the same PREFETCH_MS early
+ * and closed after their range, on abort, on a failed frame or on close().
  */
 export interface BrollArtStore {
   /** The art of a B-roll being drawn now; undefined outside its range. */
@@ -24,6 +38,8 @@ export interface BrollArtStore {
    * within PREFETCH_MS, waits for the ones on screen at `atMs`, lets go of the finished ones.
    */
   prepare(atMs: number): Promise<Result<true, EngineError>>;
+  /** Closes every clip reader still open: the render is over, finished or not. */
+  close(): Promise<void>;
 }
 
 /** How long before its first draw a picture starts decoding, so the frame loop rarely waits. */
@@ -31,26 +47,51 @@ export const PREFETCH_MS = 1500;
 
 type Call<T> = ArtCall & { pending?: Promise<Result<T, EngineError>>; done?: true };
 
-interface StoreDeps {
+export interface StoreDeps {
   readonly decoder: ImageDecoder;
+  /** Reads B-roll clips; a plan with a clip and no source is BROLL_CLIPS_MISSING. */
+  readonly clips?: BrollClipSource;
   /** Told about every image let go, so the compositor can drop its upload too. */
   readonly release?: (image: RgbaImage) => void;
+}
+
+export interface StoreRequest {
+  readonly wanted: readonly WantedArt[];
+  readonly media: BrollMediaMap;
+  /** The reel's frame rate: clip image k is output frame (range start's frame) + k. */
+  readonly rate: FrameRate;
+  /** Aborting closes every open clip reader (and is passed to each). */
+  readonly signal?: AbortSignal;
 }
 
 class ArtStore implements BrollArtStore {
   private readonly pictures = new Map<string, Call<DecodedPicture>>();
   private readonly backdrops = new Map<string, Call<RgbaImage>>();
   private readonly ready = new Map<string, BrollArt>();
+  private readonly clips = new Map<string, ClipArt>();
 
   constructor(
     private readonly deps: StoreDeps,
     private readonly plans: readonly ArtPlan[],
+    private readonly req: StoreRequest,
   ) {
     for (const [key, call] of artCalls(plans)) {
       const isBackdrop = plans.some((plan) => plan.backdropKey === key);
       (isBackdrop ? this.backdrops : this.pictures).set(key, { ...call });
     }
+    const { clips } = deps;
+    const { rate, signal } = req;
+    for (const plan of plans) {
+      if (plan.clip === undefined || clips === undefined) continue;
+      const clipDeps = { clips, decoder: deps.decoder, rate, ...(signal ? { signal } : {}) };
+      this.clips.set(plan.want.id, new ClipArt(clipDeps, plan));
+    }
+    signal?.addEventListener('abort', this.onAbort, { once: true });
   }
+
+  private readonly onAbort = (): void => {
+    void this.close();
+  };
 
   get(id: string): BrollArt | undefined {
     return this.ready.get(id);
@@ -62,17 +103,55 @@ class ArtStore implements BrollArtStore {
       this.start(plan);
     }
     for (const plan of this.plans) {
-      const { range, id } = plan.want;
-      if (atMs < range.startMs || atMs >= range.endMs || this.ready.has(id)) continue;
-      const art = await this.artOf(plan);
-      if (!art.ok) return art;
-      this.ready.set(id, art.value);
+      const { range } = plan.want;
+      if (atMs < range.startMs || atMs >= range.endMs) continue;
+      const art = await this.readyAt(plan, atMs);
+      if (!art.ok) {
+        await this.close();
+        return art;
+      }
     }
     await this.releaseBefore(atMs);
     return ok(true);
   }
 
+  /** A picture is readied once; a clip moves to the image of this frame every frame. */
+  private async readyAt(plan: ArtPlan, atMs: number): Promise<Result<true, EngineError>> {
+    const { id } = plan.want;
+    const clip = this.clips.get(id);
+    if (clip === undefined && this.ready.has(id)) return ok(true);
+    const art = clip === undefined ? await this.artOf(plan) : await this.clipAt(clip, atMs);
+    if (!art.ok) return art;
+    this.ready.set(id, art.value);
+    return ok(true);
+  }
+
+  /** Never rejects, so an abort listener or render-job's finally cannot replace the result. */
+  async close(): Promise<void> {
+    this.req.signal?.removeEventListener('abort', this.onAbort);
+    await Promise.all([...this.clips.values()].map(this.closeClip));
+  }
+
+  /** A reader that fails to stop is not a render failure: its frames are no longer needed. */
+  private readonly closeClip = (clip: ClipArt): Promise<void> =>
+    clip.close(this.release).catch(() => undefined);
+
+  private readonly release = (image: RgbaImage): void => {
+    this.deps.release?.(image);
+  };
+
+  private clipAt(clip: ClipArt, atMs: number): Promise<Result<BrollArt, EngineError>> {
+    const { rate } = this.req;
+    const k = frameIndexAtMs(rate, atMs) - frameIndexAtMs(rate, clip.plan.want.range.startMs);
+    return clip.at(k);
+  }
+
   private start(plan: ArtPlan): void {
+    const clip = this.clips.get(plan.want.id);
+    if (clip !== undefined) {
+      clip.start();
+      return;
+    }
     // Not awaited: the decodes run while earlier frames are drawn (started() marks them handled).
     void this.picture(plan);
     if (plan.backdropKey !== undefined) void this.backdrop(plan);
@@ -111,10 +190,11 @@ class ArtStore implements BrollArtStore {
 
   /** Lets go of every item past its range, and every decode past its last item's end. */
   private async releaseBefore(atMs: number): Promise<void> {
-    for (const plan of this.plans) {
-      if (atMs >= plan.want.range.endMs) this.ready.delete(plan.want.id);
-    }
-    const release = this.deps.release ?? (() => undefined);
+    const over = this.plans.filter((plan) => atMs >= plan.want.range.endMs);
+    for (const plan of over) this.ready.delete(plan.want.id);
+    const clips = over.flatMap((plan) => this.clips.get(plan.want.id) ?? []);
+    await Promise.all(clips.map(this.closeClip));
+    const { release } = this;
     for (const call of finished(this.pictures, atMs)) {
       const result = await call;
       if (result.ok) release(result.value.image);
@@ -153,14 +233,24 @@ function finished<T>(calls: Map<string, Call<T>>, atMs: number): Promise<Result<
   return out;
 }
 
+const clipsMissing = (id: string): EngineError =>
+  engineError(
+    'BROLL_CLIPS_MISSING',
+    `B-roll "${id}" is a clip, but this render engine has no clip reader.`,
+    'This is a wiring bug: give the renderer a brollClips source.',
+  );
+
 /**
- * The store for this render's placed B-roll, or BROLL_MEDIA_MISSING / BROLL_VIDEO_NOT_YET
+ * The store for this render's placed B-roll, or BROLL_MEDIA_MISSING / BROLL_CLIPS_MISSING
  * before any decode.
  */
 export function createBrollArtStore(
   deps: StoreDeps,
-  req: { readonly wanted: readonly WantedArt[]; readonly media: BrollMediaMap },
+  req: StoreRequest,
 ): Result<BrollArtStore, EngineError> {
-  const plans = planBrollArt(req.wanted, req.media);
-  return plans.ok ? ok(new ArtStore(deps, plans.value)) : plans;
+  const plans = planBrollArt(req.wanted, req.media, req.rate);
+  if (!plans.ok) return plans;
+  const clip = plans.value.find((plan) => plan.clip !== undefined);
+  if (clip !== undefined && deps.clips === undefined) return err(clipsMissing(clip.want.id));
+  return ok(new ArtStore(deps, plans.value, req));
 }

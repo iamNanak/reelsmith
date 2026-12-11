@@ -1,0 +1,67 @@
+{
+  "clip": "talking-head-01",
+  "style": "mural",
+  "canvases": ["9:16"],
+  "cuts": "suggested",
+  "emphasis": [{ "text": "inspiring" }],
+  "featured": [{ "id": "f-1", "text": "collaboration" }],
+  "hook": {
+    "text": "3 mistakes I made as a new runner",
+    "preset": "pills",
+    "palette": "lime",
+    "until": { "text": "Ayesha S9" }
+  },
+  "broll": [
+    {
+      "id": "v-full",
+      "from": { "text": "interested" },
+      "to": { "text": "community" },
+      "asset": "clip-60fps-10s.mp4",
+      "layout": "full",
+      "trimStartMs": 2000,
+      "transition": "fade"
+    },
+    {
+      "id": "v-fit",
+      "from": { "text": "how was" },
+      "to": { "text": "experience", "nth": 2 },
+      "asset": "clip-rotated.mp4",
+      "layout": "fit",
+      "transition": "slide"
+    },
+    {
+      "id": "v-card",
+      "from": { "text": "inspiring" },
+      "to": { "text": "learned" },
+      "asset": "clip-24fps-2s.mp4",
+      "layout": "card",
+      "transition": "zoom-out"
+    },
+    {
+      "id": "v-overlay",
+      "from": { "text": "Wikipedia" },
+      "to": { "text": "collaboration" },
+      "asset": "anim-gif-1s.gif",
+      "layout": "overlay",
+      "position": "auto",
+      "transition": "appear"
+    },
+    {
+      "id": "v-split",
+      "from": { "text": "hope" },
+      "to": { "text": "grow" },
+      "asset": "clip-hdr-tagged.mkv",
+      "layout": "split-top",
+      "focus": { "x": 0.5, "y": 0.5 },
+      "transition": "none"
+    },
+    {
+      "id": "v-cutout",
+      "from": { "text": "hold" },
+      "to": { "text": "teamwork" },
+      "asset": "clip-60fps-10s.mp4",
+      "layout": "cutout",
+      "trimStartMs": 0
+    }
+  ]
+}

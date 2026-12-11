@@ -168,7 +168,7 @@ function createCompositor(size: Size, options: NapiSurfaceOptions) {
     report('full');
     return full.read();
   };
-  return { steps, read };
+  return { steps, read, release: imageCanvas.release };
 }
 
 /** A stage backdrop overwrites every pixel, so nothing recorded before it matters. */
@@ -187,7 +187,7 @@ function blurredFrame(
  * Callers must not change a frame's or region's bytes between drawing it and the next read.
  */
 export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}): Surface {
-  const { steps, read } = createCompositor(size, options);
+  const { steps, read, release } = createCompositor(size, options);
   return {
     width: size.width,
     height: size.height,
@@ -223,6 +223,7 @@ export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}):
       const box = imageBox(draw.dest, draw.clip, size);
       if (box !== undefined) steps.add({ kind: 'image', draw, box });
     },
+    release,
     read,
   };
 }

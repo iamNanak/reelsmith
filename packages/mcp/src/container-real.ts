@@ -28,6 +28,7 @@ import { builtInBrollTransitions, createRenderer, type Renderer } from '@reelsmi
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { emojiFileName, emojiPopFrame, pickEmojiPops, visualFrame } from '@reelsmith/viz';
 import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
+import { createEncodeBrollClips } from './adapters/real/encode-broll-clips.adapter.js';
 import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
 import { createEncodeClipInspector } from './adapters/real/encode-clip-inspector.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
@@ -142,7 +143,7 @@ export async function createRealEngine(
   }
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
-  const renderer = rendererFor(options, stylesDir);
+  const renderer = rendererFor(options, encode.value, stylesDir);
   // CC0 music is installed on demand (install_assets) into the asset store's music folder.
   const music = createFolderMusicLibrary({
     musicDir: assetDirsFor(options.env, options.homeDir).music,
@@ -183,13 +184,19 @@ async function clipAdapters(encode: Encode, workDir: string) {
  * viz's frame functions are pure; render paints the display lists they return (0007). Font
  * families and the emoji pack downloaded with install_assets are read from the asset store.
  */
-function rendererFor(options: RealEngineOptions, stylesDir: string): Renderer {
+/**
+ * viz's frame function is pure; render paints the display lists it returns (0007). Font
+ * families and the emoji pack downloaded with install_assets are read from the asset store's
+ * folders; B-roll video clips are read by encode.
+ */
+function rendererFor(options: RealEngineOptions, encode: Encode, stylesDir: string): Renderer {
   const dirs = assetDirsFor(options.env, options.homeDir);
   return createRenderer({
     stylesDir,
     visualFrames: visualFrame,
     installedFontsDir: dirs.fonts,
     emojis: { frames: emojiPopFrame, dir: dirs.emoji, fileFor: emojiFileName },
+    brollClips: createEncodeBrollClips(encode),
   });
 }
 

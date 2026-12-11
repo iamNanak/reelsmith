@@ -167,6 +167,20 @@ describe('BrollPass', () => {
     // 40×50 contained in 100×200: 100 wide, 125 high, centred.
     expect(draws[1]?.dest).toEqual({ x: 0, y: 37.5, width: 100, height: 125 });
     expect(draws[1]?.src).toBeUndefined();
+    expect(draws.map((draw) => draw.reuseKey)).toEqual([undefined, undefined]);
+  });
+
+  it('clip art draws with reuseKey = item id, its fit backdrop with `${id}:backdrop`', () => {
+    const { surface, draws } = recording();
+    const backdrop = image(SIZE.width, SIZE.height);
+    const pass = new BrollPass({
+      surface,
+      placed: [placed('fit', { mode: 'contain', backdrop: 'blur', box: { x: 0, y: 0, ...SIZE } })],
+      art: new Map([['fit', { ...art(), backdrop, clip: true as const }]]),
+      layer: 'front',
+    });
+    pass.render(FRAME, ctx(2000));
+    expect(draws.map((draw) => draw.reuseKey)).toEqual(['fit:backdrop', 'fit']);
   });
 });
 

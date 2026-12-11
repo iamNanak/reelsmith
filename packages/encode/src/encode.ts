@@ -32,6 +32,8 @@ import {
 } from './application/open-overlay-encoder.js';
 import { inspectClip, type ClipInfo, type InspectClipRequest } from './application/inspect-clip.js';
 import { openClipFrames, type ClipFrames } from './application/open-clip-frames.js';
+import { openBrollClip, type BrollClipFrames } from './application/open-broll-clip.js';
+import type { BrollClipRequest } from './domain/broll-clip-command.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
   openSourceFrames,
@@ -88,6 +90,8 @@ export interface Encode {
   probeBroll(req: BrollProbeRequest): Promise<Result<BrollMediaFacts, EngineError>>;
   /** One span of a long source as its own MP4: stream copy from a near keyframe, else re-encode. */
   cutSpan(req: CutSpanRequest): Promise<Result<CutSpanResult, EngineError>>;
+  /** One B-roll clip window as RGBA frames on the reel's grid, fitted to the box, muted. */
+  openBrollClip(req: BrollClipRequest): Promise<Result<BrollClipFrames, EngineError>>;
 }
 
 type ToolchainCheck = (signal?: AbortSignal) => Promise<Result<ToolchainInfo, EngineError>>;
@@ -156,6 +160,7 @@ export function createEncode(deps: EncodeDeps): Encode {
     encodeSourceReel: withEncoders(bound, encodeSourceReel),
     grabFrames: (req) => grabFrames(reelDeps, req),
     probeBroll: brollProber(deps, reelDeps.probe),
+    openBrollClip: (req) => openBrollClip(reelDeps, req),
     openClipFrames: (signal) => openClipFrames(reelDeps, signal),
     inspectClip: (req) => inspectClip(reelDeps, req),
     makeBackdrop: withEncoders(bound, makeBackdrop),

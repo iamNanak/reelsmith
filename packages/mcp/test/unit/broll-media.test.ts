@@ -145,12 +145,12 @@ describe('brollMediaFor', () => {
       ['BROLL_NOT_READABLE', 'broll[1].path'],
     ]);
     expect(result.issues[0]).toMatchObject({
-      message: 'B-roll picture /folder is a folder, not a picture.',
-      hint: 'Pass the path of the picture file itself.',
+      message: 'B-roll /folder is a folder, not a picture or video.',
+      hint: 'Pass the path of the picture or video file itself.',
     });
     expect(result.issues[1]).toMatchObject({
-      message: 'macOS did not let Reelsmith read the B-roll picture /locked.jpg.',
-      hint: 'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app that runs Reelsmith (Claude, Terminal, Codex…) to read that folder, then try again. Or move the picture to ~/Pictures.',
+      message: 'macOS did not let Reelsmith read the B-roll file /locked.jpg.',
+      hint: 'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app that runs Reelsmith (Claude, Terminal, Codex…) to read that folder, then try again. Or move the file to ~/Pictures.',
     });
   });
 
@@ -160,8 +160,8 @@ describe('brollMediaFor', () => {
       await brollMediaFor({ files, probe: createFakeBrollProbe() }, planWith(['/gone.jpg']))
     ).issues;
     expect(issue).toMatchObject({
-      message: 'There is no B-roll picture at /gone.jpg.',
-      hint: 'Check the path; drag the picture into the chat to paste its exact path.',
+      message: 'There is no B-roll file at /gone.jpg.',
+      hint: 'Check the path; drag the file into the chat to paste its exact path.',
     });
   });
 
@@ -174,7 +174,7 @@ describe('brollMediaFor', () => {
     ).issues;
     expect(issue).toMatchObject({
       code: 'BROLL_NOT_READABLE',
-      message: 'Cannot read the B-roll picture /odd.jpg: Cannot read /odd.jpg: Error: EIO',
+      message: 'Cannot read the B-roll file /odd.jpg: Cannot read /odd.jpg: Error: EIO',
     });
   });
 

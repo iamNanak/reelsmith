@@ -24,6 +24,8 @@ export const RecipeBrollSchema = z.strictObject({
   layout: BrollLayoutSchema,
   focus: z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional(),
   position: z.enum(['auto', 'upper', 'lower']).optional(),
+  /** Where a video clip starts, in its own time (ms). */
+  trimStartMs: z.number().int().nonnegative().optional(),
   transition: IdSchema.optional(),
   sound: IdSchema.optional(),
 });
@@ -48,6 +50,7 @@ function resolveOne(item: RecipeBroll, ctx: BrollContext, dir: string): Result<B
     layout: item.layout,
     ...(item.focus === undefined ? {} : { focus: item.focus }),
     ...(item.position === undefined ? {} : { position: item.position }),
+    ...(item.trimStartMs === undefined ? {} : { trimStartMs: item.trimStartMs }),
     ...(item.transition === undefined ? {} : { transition: item.transition }),
     ...(item.sound === undefined ? {} : { sound: item.sound }),
   });

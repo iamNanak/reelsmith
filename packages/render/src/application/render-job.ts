@@ -16,6 +16,7 @@ import { captionBoxFor } from '../domain/caption-box.js';
 import type { CaptionDesign } from '../domain/caption-paint.js';
 import type { Size } from '../domain/geometry.js';
 import type { ClipFrames } from '../ports/clip-frames.port.js';
+import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
@@ -74,6 +75,8 @@ export interface RenderDeps extends SceneDeps {
   readonly createSurface: (size: Size) => Surface;
   /** Transparent compositor for `graphicsOnly` renders; absent → those renders fail. */
   readonly createGraphicsSurface?: (size: Size) => Surface;
+  /** Reads B-roll clips (video, animated GIF/WebP); a plan with one fails without it. */
+  readonly brollClips?: BrollClipSource;
   /** Skip the speaker over its own footage; only where the surface blends that exactly. */
   readonly skipSpeakerOverOwnFootage: boolean;
   /** Emoji pop images (the asset store's emoji pack); absent: pops are skipped with a warning. */
@@ -211,6 +214,8 @@ interface Passes {
   readonly surface: Surface;
   readonly passes: FramePasses;
   readonly issues: readonly PlanIssue[];
+  /** Closes the B-roll clip readers still open. */
+  readonly closeBroll: () => Promise<void>;
 }
 
 /** Captions laid out, B-roll placed clear of them and decoded, then the passes (0014). */
@@ -223,14 +228,15 @@ async function framePasses(
   const captions = layoutCaptions(painter, prepared, scene.look);
   const captionBox = captionBoxFor(captions.layouts, scene.look);
   const media = req.broll ?? {};
+  const surface = surfaceFor(deps, req.graphicsOnly, scene.layout.size);
+  const release = surface.release?.bind(surface);
   const broll = await prepareBrollPasses(
-    { decoder: deps.imageDecoder },
-    { scene, prepared, captionBox, media },
+    { decoder: deps.imageDecoder, clips: deps.brollClips, release },
+    { scene, prepared, captionBox, media, rate: req.source.frameRate, signal: req.signal },
   );
   if (!broll.ok) return broll;
-  const { pass, splits } = broll.value;
+  const { pass, splits, close: closeBroll } = broll.value;
   const emojis = await emojiPassInput(deps, scene.emojis);
-  const surface = surfaceFor(deps, req.graphicsOnly, scene.layout.size);
   const passes = createPasses({
     surface,
     painter,
@@ -248,7 +254,7 @@ async function framePasses(
     ...stagePasses(deps, { plan: req.plan, prepared, scene, media }),
   });
   const issues = [...captions.issues, ...broll.value.issues, ...emojis.issues];
-  return ok({ surface, passes, issues });
+  return ok({ surface, passes, issues, closeBroll });
 }
 
 async function draw(
@@ -272,10 +278,10 @@ async function draw(
     if (!cues.ok) return cues;
     const made = await framePasses(deps, req, { ...context, painter, cues: cues.value.cues });
     if (!made.ok) return made;
-    const { surface, passes } = made.value;
+    const { surface, passes, closeBroll } = made.value;
     const issues = [...cues.value.issues, ...made.value.issues];
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
-    const frames = await renderTimeline(run);
+    const frames = await renderTimeline(run).finally(closeBroll);
     return frames.ok ? ok({ frames: frames.value, passes, issues }) : frames;
   } finally {
     painter.dispose();
@@ -311,14 +317,8 @@ async function run(
   const closed = await req.sink.close();
   if (!closed.ok) return closed;
   const context = { prepared: prepared.value, scene, drawn: drawn.value, renderMs };
-  const checks = { brollChecks: brollChecks.value };
-  return ok(
-    buildReport(req.source.frameRate, {
-      ...context,
-      ...checks,
-      outputPath: closed.value.outputPath,
-    }),
-  );
+  const checks = { brollChecks: brollChecks.value, outputPath: closed.value.outputPath };
+  return ok(buildReport(req.source.frameRate, { ...context, ...checks }));
 }
 
 /**

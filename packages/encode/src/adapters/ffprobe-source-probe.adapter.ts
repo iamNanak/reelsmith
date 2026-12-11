@@ -22,7 +22,7 @@ async function withPacketCount(
 ): Promise<Probed> {
   const { video } = probed;
   const { path, signal } = file;
-  if (video === undefined || !needsPacketCount(video)) return ok(probed);
+  if (video === undefined || !needsPacketCount(video, probed.formatName)) return ok(probed);
   const args = ['-v', 'error', '-count_packets', '-select_streams', 'v:0'];
   args.push('-show_entries', 'stream=nb_read_packets', '-of', 'json', '-i', path);
   const options = signal === undefined ? {} : { signal };

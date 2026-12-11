@@ -44,6 +44,8 @@ export interface ImageDraw {
   readonly radiusPx?: number;
   /** A line drawn inside `dest`, following its corners. */
   readonly border?: { readonly color: string; readonly widthPx: number };
+  /** Same key on later frames: the adapter re-uploads into one canvas instead of a new one. */
+  readonly reuseKey?: string;
 }
 
 /**
@@ -94,6 +96,11 @@ export interface Surface {
    * where the footage would be (a cut's flash on the overlay track).
    */
   drawWash?(wash: { colour: readonly [number, number, number]; amount: number }): void;
+  /**
+   * The caller is done with this picture (a B-roll past its window): the adapter may drop its
+   * upload, and any keyed canvas holding it. Drawing it again later still works.
+   */
+  release?(image: RgbaImage): void;
   /**
    * The finished frame (RGBA, alpha 255; width × height × 4 bytes) in a new buffer each call,
    * which the surface never touches again, so the caller may hand it on and keep it.

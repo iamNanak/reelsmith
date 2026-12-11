@@ -22,7 +22,7 @@ export interface BrollMediaFound {
 }
 
 const PRIVACY_HINT =
-  'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app that runs Reelsmith (Claude, Terminal, Codex…) to read that folder, then try again. Or move the picture to ~/Pictures.';
+  'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app that runs Reelsmith (Claude, Terminal, Codex…) to read that folder, then try again. Or move the file to ~/Pictures.';
 
 /**
  * The inspector's errors in B-roll words. Its CLIP_NOT_READABLE comes with a hint only for a
@@ -33,24 +33,21 @@ function asBrollError(path: string, error: EngineError): EngineError {
     case 'CLIP_NOT_FOUND':
       return engineError(
         'BROLL_FILE_NOT_FOUND',
-        `There is no B-roll picture at ${path}.`,
-        'Check the path; drag the picture into the chat to paste its exact path.',
+        `There is no B-roll file at ${path}.`,
+        'Check the path; drag the file into the chat to paste its exact path.',
       );
     case 'NOT_A_FILE':
       return engineError(
         'BROLL_NOT_READABLE',
-        `B-roll picture ${path} is a folder, not a picture.`,
-        'Pass the path of the picture file itself.',
+        `B-roll ${path} is a folder, not a picture or video.`,
+        'Pass the path of the picture or video file itself.',
       );
     case 'CLIP_NOT_READABLE':
       return error.hint === undefined
-        ? engineError(
-            'BROLL_NOT_READABLE',
-            `Cannot read the B-roll picture ${path}: ${error.message}`,
-          )
+        ? engineError('BROLL_NOT_READABLE', `Cannot read the B-roll file ${path}: ${error.message}`)
         : engineError(
             'BROLL_NOT_READABLE',
-            `macOS did not let Reelsmith read the B-roll picture ${path}.`,
+            `macOS did not let Reelsmith read the B-roll file ${path}.`,
             PRIVACY_HINT,
           );
     default:

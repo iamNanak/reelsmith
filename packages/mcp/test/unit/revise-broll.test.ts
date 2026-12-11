@@ -81,6 +81,25 @@ describe('revise with B-roll', () => {
     ]);
   });
 
+  it('keeps trimStartMs through add_broll and update_broll', async () => {
+    const s = await start();
+    const path = await s.picture('clip.mp4');
+    const added = await s.harness.call('revise', {
+      planId: s.planId,
+      commands: [
+        { op: 'add_broll', broll: { id: 'v-1', path, anchor, layout: 'full', trimStartMs: 1500 } },
+      ],
+    });
+    expect(added.isError).toBe(false);
+    expect((await brollOf(s.harness, added.structured['planId']))?.[0]?.trimStartMs).toBe(1500);
+    const updated = await s.harness.call('revise', {
+      planId: added.structured['planId'],
+      commands: [{ op: 'update_broll', id: 'v-1', changes: { trimStartMs: 2500 } }],
+    });
+    expect(updated.isError).toBe(false);
+    expect((await brollOf(s.harness, updated.structured['planId']))?.[0]?.trimStartMs).toBe(2500);
+  });
+
   it('a bad path is an issue at commands[i].broll.path', async () => {
     const s = await start();
     const result = await s.harness.call('revise', {

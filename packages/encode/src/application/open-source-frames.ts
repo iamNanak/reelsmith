@@ -11,7 +11,6 @@ import {
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
-import { classifyFfmpegFailure } from '../domain/classify-failure.js';
 import type { HdrStrategy } from '../domain/colour-steps.js';
 import { reelSize, rgbaFrameBytes } from '../domain/canvas.js';
 import { sourceFramesCommand } from '../domain/frame-mode.js';
@@ -21,9 +20,8 @@ import type { VideoFacts } from '../domain/probe-facts.js';
 import { SAMPLE_RATE } from '../domain/rational.js';
 import { holdFrames, videoFramesOnGrid } from '../domain/source-length.js';
 import { SOURCE_WARNING_TEXT, type SourceWarning } from '../domain/source-warnings.js';
-import { EncodeFailure, linkedAbort } from './frame-stream.js';
+import { checkExit, EncodeFailure, linkedAbort } from './frame-stream.js';
 import { measureColour } from './measure-colour.js';
-import type { FrameReading } from '../ports/process-runner.port.js';
 import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
 import { frameCrop, frameCrops, type FrameCrop, type ReframeMode } from './reframe-source.js';
@@ -183,18 +181,6 @@ async function correctionFor(deps: ReelDeps, req: SourceFramesRequest, video: Vi
   });
   if (!measured.ok) throw new EncodeFailure(measured.error);
   return measured.value;
-}
-
-/**
- * After the last frame: how ffmpeg ended. A failed exit is classified even when it cut a frame
- * short (a crash mid-frame); a clean exit that left a partial frame means unreadable output.
- */
-async function checkExit(reading: FrameReading): Promise<void> {
-  const exit = await reading.done();
-  if (!exit.ok) throw new EncodeFailure(classifyFfmpegFailure(exit.error));
-  if (exit.value.partialBytes !== 0) {
-    throw new EncodeFailure(engineError('INPUT_CORRUPT', 'The clip ended mid-frame.'));
-  }
 }
 
 async function* streamFrames(

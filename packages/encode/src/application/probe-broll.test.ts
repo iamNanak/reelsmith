@@ -1,6 +1,6 @@
 import { engineError, err, ok } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import type { ProbeFacts } from '../domain/probe-facts.js';
+import { parseProbeJson, type ProbeFacts } from '../domain/probe-facts.js';
 import type { HostOs } from '../domain/toolchain.js';
 import type { FileHead } from '../ports/file-head.port.js';
 import type { Command, ProcessRunner } from '../ports/process-runner.port.js';
@@ -31,13 +31,16 @@ function setup(options: {
   os: HostOs;
   cached?: boolean;
   probeOk?: boolean;
+  facts?: ProbeFacts;
   sipsFails?: boolean;
+  listing?: { name: string; sizeBytes: number; mtimeMs: number }[] | 'fails' | 'throws';
 }) {
   const sips: Command[] = [];
   const probed: string[] = [];
   const made: string[] = [];
   const renamed: string[][] = [];
   const removed: string[] = [];
+  const touched: string[] = [];
   const runner: ProcessRunner = {
     run: (cmd) => {
       sips.push(cmd);
@@ -61,9 +64,19 @@ function setup(options: {
       renamed.push([from, to]);
       return Promise.resolve(ok(true as const));
     },
+    touch: (path) => {
+      touched.push(path);
+      return Promise.resolve();
+    },
     remove: (path) => {
       removed.push(path);
       return Promise.resolve();
+    },
+    list: () => {
+      if (options.listing === 'throws') throw new Error('boom');
+      if (options.listing === 'fails')
+        return Promise.resolve(err(engineError('INPUT_UNREADABLE', 'no')));
+      return Promise.resolve(ok(options.listing ?? []));
     },
     makeDir: (path) => {
       made.push(path);
@@ -80,12 +93,12 @@ function setup(options: {
         return Promise.resolve(
           options.probeOk === false
             ? err(engineError('INPUT_CORRUPT', 'ffprobe could not describe the file.'))
-            : ok(imageFacts),
+            : ok(options.facts ?? imageFacts),
         );
       },
     },
   };
-  return { deps, sips, probed, made, renamed, removed };
+  return { deps, sips, probed, made, renamed, removed, touched };
 }
 
 const req = { path: '/in/p.heic', sizeBytes: 5, mtimeMs: 7, workDir: '/work' };
@@ -137,6 +150,46 @@ describe('probeBroll', () => {
     expect(result.ok).toBe(true);
   });
 
+  const old = (i: number) => ({ name: `o${String(i)}.png`, sizeBytes: 1, mtimeMs: i });
+  const crowded = Array.from({ length: 201 }, (_, i) => old(i));
+
+  it('prunes the oldest cache file after a conversion, never the new one', async () => {
+    const { deps, removed } = setup({ head: heicHead, os: 'darwin', listing: crowded });
+    const result = await probeBroll(deps, req);
+    expect(result.ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(removed.filter((p) => !p.endsWith('.part'))).toEqual(['/work/broll-cache/o0.png']);
+  });
+
+  it('a cache hit touches the cached file', async () => {
+    const { deps, touched } = setup({ head: heicHead, os: 'darwin', cached: true });
+    await probeBroll(deps, req);
+    expect(touched).toHaveLength(1);
+    expect(touched[0]).toMatch(/^\/work\/broll-cache\/.+\.png$/);
+  });
+
+  it('prunes after a cache hit too', async () => {
+    const { deps, removed } = setup({
+      head: heicHead,
+      os: 'darwin',
+      cached: true,
+      listing: crowded,
+    });
+    await probeBroll(deps, req);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(removed).toEqual(['/work/broll-cache/o0.png']);
+  });
+
+  it.each(['fails', 'throws'] as const)(
+    'a cache listing that %s never fails the probe',
+    async (listing) => {
+      const { deps } = setup({ head: heicHead, os: 'darwin', cached: true, listing });
+      const result = await probeBroll(deps, req);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(result.ok).toBe(true);
+    },
+  );
+
   it('probes a non-HEIF file directly', async () => {
     const { deps, sips, probed } = setup({ head: jpegHead, os: 'win32' });
     const result = await probeBroll(deps, { ...req, path: '/in/p.jpg' });
@@ -167,4 +220,43 @@ describe('probeBroll', () => {
     expect(removed).toHaveLength(2);
     expect(removed[0]).toMatch(/\.png\.\d+-[0-9a-f]{8}\.part$/);
   });
+});
+
+/** A real-shaped ffprobe still whose orientation tag is a rotation side-data entry. */
+function rotatedStill(formatName: string): ProbeFacts {
+  const json = JSON.stringify({
+    streams: [
+      {
+        codec_type: 'video',
+        codec_name: 'webp',
+        width: 640,
+        height: 360,
+        pix_fmt: 'yuv420p',
+        nb_frames: '1',
+        side_data_list: [{ side_data_type: 'Display Matrix', rotation: -90 }],
+      },
+    ],
+    format: { format_name: formatName, duration: '0.04' },
+  });
+  const parsed = parseProbeJson(json);
+  if (!parsed.ok) throw new Error('bad fixture');
+  return parsed.value;
+}
+
+describe('probeBroll stills with a rotation tag', () => {
+  it.each(['webp_pipe', 'mov,mp4,m4a,3gp,3g2,mj2'])(
+    'turns a %s still by its rotation, once',
+    async (formatName) => {
+      const { deps } = setup({
+        head: jpegHead.slice(0, 2),
+        os: 'linux',
+        facts: rotatedStill(formatName),
+      });
+      const result = await probeBroll(deps, { ...req, path: '/in/p.webp' });
+      expect(result).toEqual({
+        ok: true,
+        value: { kind: 'image', path: '/in/p.webp', width: 360, height: 640 },
+      });
+    },
+  );
 });
