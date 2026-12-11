@@ -18,6 +18,7 @@ import type { ShotScanner } from '../ports/shot-scanner.port.js';
 import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { BrollGenerator } from '../ports/broll-generator.port.js';
 import type { BrollLibrary } from '../ports/broll-library.port.js';
+import type { BrollResearchKit } from '../ports/broll-research.port.js';
 import type { ReceiptSource } from '../ports/receipt-source.port.js';
 import type { StyleLearner } from '../ports/style-learner.port.js';
 import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
@@ -52,6 +53,8 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly clipInspector?: ClipInspector;
   /** Real public posts and headlines for receipt beats (source_broll). */
   readonly receipts: ReceiptSource;
+  /** B-roll research (research_broll … write_broll_credits); absent → those tools say so. */
+  readonly brollResearch?: BrollResearchKit;
   /** AI B-roll: off, a fake until approved. */
   readonly generator: BrollGenerator;
   /** Subtitle text from a plan; both real and fake mode provide it. */

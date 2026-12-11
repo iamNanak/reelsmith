@@ -1,6 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { EngineError } from '@reelsmith/schema';
 import { registerAnalyzeTool } from './adapters/tools/analyze.tool.js';
+import { registerBrollCreditsTools } from './adapters/tools/broll-credits.tool.js';
+import { registerBrollFetchTools } from './adapters/tools/broll-fetch.tool.js';
+import { registerBrollResearchTools } from './adapters/tools/broll-research.tool.js';
+import { registerBrollWindowTool } from './adapters/tools/broll-window.tool.js';
 import { registerBrandVocabularyTool } from './adapters/tools/brand-vocabulary.tool.js';
 import { registerEditReelPrompt } from './adapters/tools/edit-reel.prompt.js';
 import { registerClipCopyPrompt } from './adapters/tools/clip-copy.prompt.js';
@@ -35,6 +39,7 @@ Flow: analyze (clipPath) → write an edit plan using the analysisId and word in
 A long video to cut into shorts: analyze → find_clips (clipPath's analysisId, optional prompt and length) → clip_frames to describe each clip's scenes → the clip_copy prompt for titles → update_clips → clip_to_plan (clipId, canvases) → render each clip as above.
 No footage (a topic or a script): write the script yourself, call story (script, optional title, pace, voiceoverPath, styleId) → it returns an analysisId, the timed words, visual moments and a starter plan → plan_edit → render as above.
 B-roll: on a reel over 20 s, plan → approve → source → place → check. plan_broll (analysisId, planId) gives a director's table (per line: speaker, overlay or cover; graphic from the speaker's words, real receipt, named entity, CC0 photo or the user's folder); show it and wait for the user's approval; source_broll with the approved beats (and the public url for receipts: never write a post or headline yourself); revise with its add_visual commands (get_broll, with the planId, for picture picks); render; check_broll (planId, jobId) and look at its contact sheet. When the user's B-roll folder holds long videos (a trailer, news footage), source_broll gives picture beats fresh 1.5–3 s shots of them; find_footage lists the shots (to show the user or swap one). find_broll and get_broll still work alone for quick pictures. AI-generated B-roll is off.
+Real footage (news, launches, trending topics): research_broll gives the beats and the searches to run with your own web tools (X first, then official channels, creators, news) → log_broll_candidate → plan_broll_download (proxies; show the list, wait for the user's yes) → download_broll → check_broll_window (look at the stills, call again with eyes) → plan_broll_download (sections; yes again) → download_broll → place_broll_windows → revise → render → write_broll_credits.
 Optional: list_assets (style, visual template, LUT, sound and profile ids, and optional font and model downloads; install_assets fetches them after you tell the user the size), find_visual_moments (where data visuals fit), clone_style (learn a style from the user's own 3–5 local reels), broll in the plan (the user's own photos over chosen words; plan_edit lists the fields). To change a saved plan use revise with edit commands, then render the new planId; undo and redo step back and forth. After plan_edit, revise with { op: "auto_motion" } adds camera motion and whooshes across the reel; do it by default on a talking head. export_subtitles (jobId of a finished render) writes an SRT/VTT file beside the reel when the user wants subtitles to upload. export_project (same jobId) writes Final Cut Pro / Resolve / Premiere timelines plus a transparent graphics overlay when the user wants to keep editing in a pro editor. brand_vocabulary saves names the user wants spelled one way in every reel; plan_edit applies them. render's enhanceAudio cleans a hissy or noisy voice, and its censor option bleeps curse words and masks them in the captions.
 ${GUIDE_RULE}
 You only write the plan; Reelsmith draws every pixel.`;
@@ -53,6 +58,13 @@ export const TOOL_NAMES = [
   'source_broll',
   'find_footage',
   'check_broll',
+  'research_broll',
+  'log_broll_candidate',
+  'check_broll_window',
+  'plan_broll_download',
+  'download_broll',
+  'place_broll_windows',
+  'write_broll_credits',
   'clone_style',
   'revise',
   'undo',
@@ -88,6 +100,10 @@ export function createServer(container: Container): McpServer {
   registerSourceBrollTool(server, services);
   registerFindFootageTool(server, services);
   registerCheckBrollTool(server, services);
+  registerBrollResearchTools(server, services);
+  registerBrollWindowTool(server, services);
+  registerBrollFetchTools(server, services);
+  registerBrollCreditsTools(server, services);
   registerCloneStyleTool(server, services);
   registerReviseTools(server, services);
   registerStoryTool(server, services);

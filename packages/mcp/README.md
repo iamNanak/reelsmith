@@ -249,6 +249,9 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <assets>/footage/<key>/index.json                   shots of one B-roll folder video; key = size, mtime, first/last MiB
 <assets>/footage/<key>/shot-<ms>.jpg                its thumbnail per shot (320 px wide)
 <assets>/receipts/<platform>-<sha12>.json           a receipt's provenance: URL, platform, fetch time, method, fields
+<REELSMITH_HOME>/.work/broll-research/<rr-id>.json  research_broll's beats, searches, candidates, windows, approvals
+<REELSMITH_HOME>/.work/broll-research/<rr-id>/      approved proxies and sections (the user's own yt-dlp)
+<REELSMITH_HOME>/take1 credits.txt                  write_broll_credits: creators, URLs, moments, permission note
 ```
 
 ### B-roll director (`plan_broll` → `source_broll` → `check_broll`)

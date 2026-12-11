@@ -1,5 +1,5 @@
 // Reads what the MCP server saved under REELSMITH_HOME, and decides which files may be served.
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 
@@ -16,6 +16,11 @@ export interface WorkFiles {
   revisions(analysisId: string): Promise<unknown>;
   /** `<home>/.work/<analysisId>/cut-notes.json`: why analyze suggested its cuts, if saved. */
   cutNotes(analysisId: string): Promise<unknown>;
+  /**
+   * The clip's B-roll research record (`<home>/.work/broll-research/rr-*.json`): the one named
+   * when it belongs to the clip, else the clip's newest.
+   */
+  research(analysisId: string, researchId?: string): Promise<Record<string, unknown> | undefined>;
   /** Lets the player stream a file outside the home, e.g. the opened clip. */
   allow(path: string): void;
   isServable(path: string): boolean;
@@ -51,9 +56,41 @@ export function createWorkFiles(home: string): WorkFiles {
     },
     revisions: (analysisId) => optionalJson(join(workDir, safe(analysisId), 'revisions.json')),
     cutNotes: (analysisId) => optionalJson(join(workDir, safe(analysisId), 'cut-notes.json')),
+    research: (analysisId, researchId) =>
+      findResearch(join(workDir, 'broll-research'), { analysisId: safe(analysisId), researchId }),
     allow: (path) => allowed.add(resolve(path)),
     isServable: (path) => allowed.has(resolve(path)) || isInside(path, home),
   };
+}
+
+const RESEARCH_FILE = /^rr-[0-9a-f]{12}\.json$/u;
+
+async function findResearch(
+  dir: string,
+  want: { analysisId: string; researchId?: string | undefined },
+) {
+  const name = `${want.researchId ?? ''}.json`;
+  if (RESEARCH_FILE.test(name)) {
+    const named = (await optionalJson(join(dir, name)).catch(() => undefined)) as
+      Record<string, unknown> | undefined;
+    if (named?.['analysisId'] === want.analysisId) return named;
+  }
+  return newestResearch(dir, want.analysisId);
+}
+
+/** Records are named by a hash, so the clip's own are found by reading each one. */
+async function newestResearch(dir: string, analysisId: string) {
+  const names = (await readdir(dir).catch(() => [])).filter((n) => RESEARCH_FILE.test(n));
+  let best: { record: Record<string, unknown>; at: number } | undefined;
+  for (const name of names) {
+    const path = join(dir, name);
+    const record = (await optionalJson(path).catch(() => undefined)) as
+      Record<string, unknown> | undefined;
+    if (record?.['analysisId'] !== analysisId) continue;
+    const at = (await stat(path)).mtimeMs;
+    if (best === undefined || at > best.at) best = { record, at };
+  }
+  return best?.record;
 }
 
 function safe(id: string): string {

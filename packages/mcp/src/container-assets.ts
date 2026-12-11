@@ -49,6 +49,8 @@ import type { ReceiptSource } from './ports/receipt-source.port.js';
 import { createOpenverseSource } from './adapters/broll/openverse-broll.adapter.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { BrollLibrary } from './ports/broll-library.port.js';
+import type { BrollResearchKit } from './ports/broll-research.port.js';
+import { createResearchKit } from './container-research.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -125,7 +127,8 @@ export interface BrollOptions {
   readonly real: boolean;
   readonly env: Env;
   readonly homeDir: string;
-  readonly config: Pick<ServerConfig, 'brollDir' | 'brollWeb'>;
+  readonly config: Pick<ServerConfig, 'brollDir' | 'brollWeb'> &
+    Partial<Pick<ServerConfig, 'home'>>;
 }
 
 /** The folder's videos cut into shots, cached in `<assets>/footage`; ffmpeg found on first use. */
@@ -187,14 +190,21 @@ export function createBrollKit(options: BrollOptions): {
   broll: BrollLibrary;
   receipts: ReceiptSource;
   generator: BrollGenerator;
+  brollResearch?: BrollResearchKit;
 } {
   const broll = createBrollFor(options);
   const generator = createFakeBrollGenerator();
-  if (!options.real) return { broll, receipts: createFakeReceiptSource(), generator };
+  const home = options.config.home;
+  // Rides along to Services until the lead lists it in container.ts (docs/proposals).
+  const research =
+    home === undefined
+      ? {}
+      : { brollResearch: createResearchKit({ real: options.real, home, env: options.env }) };
+  if (!options.real) return { broll, receipts: createFakeReceiptSource(), generator, ...research };
   const receipts = createRealReceiptDesk({
     http: createNodeHttpClient({ env: options.env }),
     recordDir: join(assetDirsFor(options.env, options.homeDir).root, 'receipts'),
     metaToken: options.env['REELSMITH_META_TOKEN'],
   });
-  return { broll, receipts, generator };
+  return { broll, receipts, generator, ...research };
 }
