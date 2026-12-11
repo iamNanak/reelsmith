@@ -80,6 +80,7 @@ function inspectorCtx(store: Store, req: { player: Player; hooks: ShellHooks }):
     replace: (change, label) => replacePlan(store, change, label),
     playheadMs: () => req.player.sourceMs(),
     startRender: req.hooks.render,
+    renderAgain: () => void startRender(store, { again: true }),
   };
 }
 

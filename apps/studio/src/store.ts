@@ -38,13 +38,15 @@ export interface RenderState {
   readonly status: RenderStatus;
   readonly job?: JobView | undefined;
   readonly jobId?: string | undefined;
-  /** The planId of the shown render; rendering it again needs force. */
+  /** The planId of the shown render. */
   readonly planId?: string | undefined;
   readonly outputs: readonly RenderOutput[];
   /** The plan the shown video was rendered from: maps player time to source time. */
   readonly plan?: EditPlan | undefined;
   readonly error?: string | undefined;
   readonly warnings: readonly PlanIssue[];
+  /** True when the shown reel is the saved render of this edit, not a new one. */
+  readonly reused?: boolean | undefined;
 }
 
 export interface StudioState {

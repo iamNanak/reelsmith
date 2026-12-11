@@ -12,6 +12,7 @@ export interface InspectorCtx {
   replace(change: (plan: EditPlan) => EditPlan, label: string): Promise<void>;
   playheadMs(): number;
   startRender(): void;
+  renderAgain(): void;
 }
 
 export function one(op: string, fields: Record<string, unknown>, description: string): Edit {

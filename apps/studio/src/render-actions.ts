@@ -3,7 +3,7 @@ import type { EditPlan, PlanIssue } from '@reelsmith/schema';
 import { toast } from './actions.js';
 import { api, errorText, followJob, jobView, type RenderOutput, type ToolAnswer } from './api.js';
 import { withoutDefaults } from './render-options.js';
-import type { RenderState, Store } from './store.js';
+import type { RenderState, Store, StudioState } from './store.js';
 
 function outputsOf(answer: Record<string, unknown>, plan: EditPlan): RenderOutput[] {
   const outputs = answer['outputs'];
@@ -16,17 +16,32 @@ function setRender(store: Store, patch: Partial<RenderState>): void {
   store.set({ render: { ...store.get().render, ...patch } });
 }
 
-/** Options are not part of the plan, so a saved render of this plan may lack them: force it. */
-function renderArgs(store: Store): { options: object; force: boolean } {
-  const { planId, render, renderOptions } = store.get();
-  const options = withoutDefaults(renderOptions);
-  return { options, force: render.planId === planId || Object.keys(options).length > 0 };
+export type RenderOutcome = 'reused' | 'follow' | 'done';
+
+/**
+ * What the first render answer means. A finished answer to a request that did not force is the
+ * saved reel of this edit, not a new one. (The job answer has no timestamps to prove it older.)
+ */
+export function renderOutcome(first: Record<string, unknown>, force: boolean): RenderOutcome {
+  if (first['state'] !== 'succeeded') return 'follow';
+  return force ? 'done' : 'reused';
 }
 
-export async function startRender(store: Store): Promise<void> {
+/** Only "Render again" forces a new copy; options are part of the render key already. */
+export function renderArgs(
+  state: Pick<StudioState, 'renderOptions'>,
+  again: boolean,
+): { options: object; force: boolean } {
+  return { options: withoutDefaults(state.renderOptions), force: again };
+}
+
+export async function startRender(
+  store: Store,
+  opts?: { readonly again?: boolean },
+): Promise<void> {
   const { plan, planId, render } = store.get();
   if (plan === undefined || planId === undefined || render.status === 'running') return;
-  const { options, force } = renderArgs(store);
+  const { options, force } = renderArgs(store.get(), opts?.again === true);
   setRender(store, {
     status: 'running',
     job: { jobId: '', state: 'queued', stage: 'queued', percent: 0 },
@@ -35,15 +50,20 @@ export async function startRender(store: Store): Promise<void> {
   try {
     const started = await api.render(planId, force, options);
     if (!started.ok && typeof started['jobId'] !== 'string') throw new Error(errorText(started));
-    const done = started['state'] === 'succeeded' ? started : await follow(store, started);
-    finish(store, { answer: done, plan, planId });
+    const outcome = renderOutcome(started, force);
+    const answer = outcome === 'follow' ? await follow(store, started) : started;
+    finish(store, { answer, plan, planId, reused: outcome === 'reused' });
   } catch (error) {
-    setRender(store, {
-      status: 'failed',
-      error: error instanceof Error ? error.message : String(error),
-    });
-    toast(store, `Render failed: ${store.get().render.error ?? ''}`, 'error');
+    fail(store, error);
   }
+}
+
+function fail(store: Store, error: unknown): void {
+  setRender(store, {
+    status: 'failed',
+    error: error instanceof Error ? error.message : String(error),
+  });
+  toast(store, `Render failed: ${store.get().render.error ?? ''}`, 'error');
 }
 
 async function follow(store: Store, started: ToolAnswer): Promise<Record<string, unknown>> {
@@ -56,7 +76,7 @@ async function follow(store: Store, started: ToolAnswer): Promise<Record<string,
 
 function finish(
   store: Store,
-  req: { answer: Record<string, unknown>; plan: EditPlan; planId: string },
+  req: { answer: Record<string, unknown>; plan: EditPlan; planId: string; reused: boolean },
 ) {
   const { answer } = req;
   const state = typeof answer['state'] === 'string' ? answer['state'] : '';
@@ -74,9 +94,10 @@ function finish(
     outputs: outputsOf(answer, req.plan),
     plan: req.plan,
     planId: req.planId,
+    reused: req.reused,
     warnings: (answer['warnings'] as PlanIssue[] | undefined) ?? [],
   });
-  toast(store, 'Render finished');
+  toast(store, req.reused ? "Already rendered — this edit's reel is shown" : 'Render finished');
 }
 
 export async function cancelRender(store: Store): Promise<void> {

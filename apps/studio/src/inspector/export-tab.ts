@@ -15,7 +15,7 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
     section('Render', [
       h('p', {
         class: 'hint',
-        text: 'Edits are instant; a render makes the MP4s. A new render is written beside the last one.',
+        text: 'Rendering an edit you already rendered shows that reel. Render again writes a new copy beside it; nothing is overwritten.',
       }),
       renderOptionsNote(ctx),
       textButton(
@@ -25,6 +25,11 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
         },
         'primary',
       ),
+      render.status === 'done' && render.planId === ctx.state.planId
+        ? textButton('Render again (new copy)', () => {
+            ctx.renderAgain();
+          })
+        : null,
       render.outputs.length === 0
         ? emptyNote('Nothing rendered yet.')
         : h('ul', { class: 'list' }, render.outputs.map(outputRow)),
@@ -67,6 +72,9 @@ function outputRow(out: RenderOutput): HTMLElement {
       out.shareOutputPath === undefined || out.shareOutputPath === out.outputPath
         ? null
         : h('span', { class: 'muted path', text: `share copy: ${out.shareOutputPath}` }),
+      out.previousPath === undefined
+        ? null
+        : h('span', { class: 'muted path', text: `Earlier copy: ${out.previousPath}` }),
     ].filter((n): n is HTMLElement => n !== null),
     [],
   );
