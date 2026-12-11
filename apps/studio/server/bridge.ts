@@ -6,6 +6,7 @@ import { planRoutes, type BridgeDeps } from './routes-plan.js';
 import { producerRoutes, type ProducerDeps } from './producer/routes-producer.js';
 import { brollRoutes } from './routes-broll.js';
 import { featureRoutes, type FeatureDirs } from './routes-features.js';
+import { draftRoutes } from './routes-draft.js';
 import { renderRoutes } from './routes-render.js';
 import { researchRoutes } from './routes-research.js';
 
@@ -57,6 +58,7 @@ function allRoutes(deps: AllDeps): Route[] {
   return [
     ...planRoutes(deps),
     ...renderRoutes(deps),
+    ...draftRoutes(deps),
     ...brollRoutes(deps),
     ...researchRoutes(deps),
     ...featureRoutes(deps),

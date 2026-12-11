@@ -87,7 +87,7 @@ export interface AssetsInfo {
   }[];
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const init: RequestInit =
     body === undefined
       ? {}
@@ -96,13 +96,39 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         };
-  const res = await fetch(path, init);
+  const res = await fetch(path, signal === undefined ? init : { ...init, signal });
   const json = (await res.json()) as T & { error?: unknown };
   if (!res.ok && typeof json.error === 'string') throw new Error(json.error);
   return json;
 }
 
+/** One draft window asked of the engine; `options` are the render's sound and look options. */
+export interface DraftAsk {
+  readonly planId: string;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly canvas?: string;
+  readonly scale?: 0.25 | 0.5 | 1;
+  readonly stride?: 1 | 2 | 'auto';
+  readonly audio?: boolean;
+  readonly options?: object;
+}
+
+export interface DraftReply extends ToolAnswer {
+  readonly videoPath?: string;
+  readonly audioPath?: string;
+  readonly audioMime?: string;
+  readonly firstFrame?: number;
+  readonly frameCount?: number;
+  readonly fps?: number;
+  readonly startMs?: number;
+  readonly endMs?: number;
+  readonly mime?: string;
+  readonly cached?: boolean;
+}
+
 export const api = {
+  draft: (ask: DraftAsk, signal?: AbortSignal) => request<DraftReply>('/api/draft', ask, signal),
   open: (path: string) => request<ToolAnswer>('/api/open', { path }),
   story: (body: { script: string; title?: string; styleId?: string }) =>
     request<ToolAnswer>('/api/story', body),
