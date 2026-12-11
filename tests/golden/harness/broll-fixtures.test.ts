@@ -125,29 +125,40 @@ async function probe(
   return probed.ok ? probed.value.stdout.trim() : probed.error;
 }
 
+/** Each run writes every picture and clip with ffmpeg: seconds on a slow CI runner. */
+const GENERATE_TIMEOUT_MS = 60_000;
+
 describe.skipIf(!haveFfmpeg)('generateBrollFixtures', () => {
-  it('writes every picture at its size, with EXIF orientation 6 on the JPEG', async () => {
-    mkdirSync(outDir, { recursive: true });
+  it(
+    'writes every picture at its size, with EXIF orientation 6 on the JPEG',
+    async () => {
+      mkdirSync(outDir, { recursive: true });
 
-    const made = await generateBrollFixtures(outDir);
+      const made = await generateBrollFixtures(outDir);
 
-    expect(made.ok ? '' : made.error).toBe('');
-    expect(await size(join(outDir, 'landscape-exif.jpg'))).toBe('1600,900');
-    expect(await size(join(outDir, 'alpha.png'))).toBe('800,800');
-    expect(await size(join(outDir, 'portrait.png'))).toBe('1080,1440');
-    expect(await size(join(outDir, 'tiny.png'))).toBe('320,240');
-    expect(readOrientation(readFileSync(join(outDir, 'landscape-exif.jpg')))).toBe(6);
-  });
+      expect(made.ok ? '' : made.error).toBe('');
+      expect(await size(join(outDir, 'landscape-exif.jpg'))).toBe('1600,900');
+      expect(await size(join(outDir, 'alpha.png'))).toBe('800,800');
+      expect(await size(join(outDir, 'portrait.png'))).toBe('1080,1440');
+      expect(await size(join(outDir, 'tiny.png'))).toBe('320,240');
+      expect(readOrientation(readFileSync(join(outDir, 'landscape-exif.jpg')))).toBe(6);
+    },
+    GENERATE_TIMEOUT_MS,
+  );
 
-  it('writes the clips with the codec, rate, rotation and colour tags the cases rely on', async () => {
-    mkdirSync(outDir, { recursive: true });
-    const made = await generateBrollFixtures(outDir);
-    expect(made.ok ? '' : made.error).toBe('');
+  it(
+    'writes the clips with the codec, rate, rotation and colour tags the cases rely on',
+    async () => {
+      mkdirSync(outDir, { recursive: true });
+      const made = await generateBrollFixtures(outDir);
+      expect(made.ok ? '' : made.error).toBe('');
 
-    expect(await probe('clip-24fps-2s.mp4')).toContain('mpeg4,640,360,unknown,24/1');
-    expect(await probe('clip-60fps-10s.mp4')).toContain('mpeg4,1280,720,unknown,60/1');
-    expect(await probe('clip-hdr-tagged.mkv')).toContain('arib-std-b67');
-    expect(await probe('anim-gif-1s.gif')).toContain('gif,320,320,unknown,10/1');
-    expect(await probe('clip-rotated.mp4', 'stream_side_data=rotation')).toContain('90');
-  });
+      expect(await probe('clip-24fps-2s.mp4')).toContain('mpeg4,640,360,unknown,24/1');
+      expect(await probe('clip-60fps-10s.mp4')).toContain('mpeg4,1280,720,unknown,60/1');
+      expect(await probe('clip-hdr-tagged.mkv')).toContain('arib-std-b67');
+      expect(await probe('anim-gif-1s.gif')).toContain('gif,320,320,unknown,10/1');
+      expect(await probe('clip-rotated.mp4', 'stream_side_data=rotation')).toContain('90');
+    },
+    GENERATE_TIMEOUT_MS,
+  );
 });
