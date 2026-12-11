@@ -54,11 +54,15 @@ describe('draftFrames', () => {
     ).toEqual(rate);
   });
 
-  it('refuses a window outside the reel, too long or empty', () => {
+  it('refuses a window outside the reel, too long, empty, negative or not a number', () => {
     for (const bad of [
       { startMs: 66_000, endMs: 67_000 },
       { startMs: 0, endMs: 10_001 },
       { startMs: 5_000, endMs: 5_000 },
+      { startMs: -1_000, endMs: 1_000 },
+      { startMs: Number.NaN, endMs: 1_000 },
+      { startMs: 0, endMs: Number.POSITIVE_INFINITY },
+      { startMs: Number.NEGATIVE_INFINITY, endMs: 1_000 },
     ]) {
       expect(draftFrames({ frameCount: 1980, rate, stride: 1, ...bad })).toMatchObject({
         ok: false,

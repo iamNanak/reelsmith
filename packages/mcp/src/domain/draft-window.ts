@@ -75,7 +75,9 @@ export function draftFrames(req: {
 }): Result<DraftFrames, EngineError> {
   const { frameCount, rate } = req;
   const reelEndMs = Math.round(frameStartMs(rate, frameCount));
-  if (req.endMs <= req.startMs || req.endMs - req.startMs > MAX_DRAFT_MS) {
+  const { startMs, endMs } = req;
+  const finite = Number.isFinite(startMs) && Number.isFinite(endMs);
+  if (!finite || startMs < 0 || endMs <= startMs || endMs - startMs > MAX_DRAFT_MS) {
     return err(outOfRange(reelEndMs));
   }
   const stride = strideFor(req.stride, rate);
