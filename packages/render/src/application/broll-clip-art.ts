@@ -82,11 +82,13 @@ export class ClipArt {
     if (this.closed || this.opening === undefined) return err(ABORTED);
     const opened = await this.opening;
     if (!opened.ok) return opened;
-    const image = await this.advance(opened.value.images, k);
+    const { images } = opened.value;
+    // The backdrop first: it may need an earlier image (its group's first) than image k.
+    const backdrop = await this.backdropAt(images, k);
+    if (!backdrop.ok) return backdrop;
+    const image = await this.advance(images, k);
     if (!image.ok) return image;
     const picture = { image: image.value, hasAlpha: this.hasAlpha(image.value) };
-    const backdrop = await this.backdropAt(image.value, k);
-    if (!backdrop.ok) return backdrop;
     const art = { picture, clip: true as const };
     return ok(backdrop.value === undefined ? art : { ...art, backdrop: backdrop.value });
   }
@@ -184,16 +186,22 @@ export class ClipArt {
     return ok(this.image);
   }
 
-  /** The fit backdrop, blurred again when k enters a new group of CLIP_BACKDROP_EVERY frames. */
+  /**
+   * The fit backdrop, blurred again when k enters a new group of CLIP_BACKDROP_EVERY frames,
+   * always from the group's first image: a render that starts mid-group (a draft range) blurs
+   * the same image as the full render, which reads every frame and so sits on it already.
+   */
   private async backdropAt(
-    image: RgbaImage,
+    images: AsyncIterator<RgbaImage>,
     k: number,
   ): Promise<Result<RgbaImage | undefined, EngineError>> {
     const look = this.plan.want.backdrop;
     if (look === undefined) return ok(undefined);
     const group = Math.floor(k / CLIP_BACKDROP_EVERY);
     if (this.backdrop?.group === group) return ok(this.backdrop.image);
-    const made = await this.deps.decoder.blurredBackdrop({ image, ...look });
+    const first = await this.advance(images, group * CLIP_BACKDROP_EVERY);
+    if (!first.ok) return first;
+    const made = await this.deps.decoder.blurredBackdrop({ image: first.value, ...look });
     if (!made.ok) return made;
     this.backdrop = { image: made.value, group };
     return ok(made.value);
