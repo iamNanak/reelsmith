@@ -76,13 +76,18 @@ function resolveSounds(assets: AssetLibrary, sfx: readonly Sfx[]) {
   const resolved: ResolvedSound[] = [];
   const warnings: AudioWarning[] = [];
   for (const sound of sfx) {
-    const path = assets.soundPath(sound.trackId);
-    if (path.ok) {
-      resolved.push({ id: sound.id, path: path.value, atMs: sound.atMs, gainDb: sound.gainDb });
-    } else {
-      const message = `Sound "${sound.id}" was left out: ${path.error.message}`;
-      warnings.push({ code: path.error.code, message });
+    const found = assets.sound(sound.trackId);
+    if (!found.ok) {
+      const message = `Sound "${sound.id}" was left out: ${found.error.message}`;
+      warnings.push({ code: found.error.code, message });
+      continue;
     }
+    const { path, category, mixPeakDb, activeLufs } = found.value;
+    const level =
+      mixPeakDb === undefined || activeLufs === undefined
+        ? {}
+        : { level: { category: category ?? '', mixPeakDb, activeLufs } };
+    resolved.push({ id: sound.id, path, atMs: sound.atMs, gainDb: sound.gainDb, ...level });
   }
   return { resolved, warnings };
 }

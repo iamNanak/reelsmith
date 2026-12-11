@@ -96,6 +96,10 @@ export interface MusicTrackInfo {
   readonly title: string;
   readonly moods: readonly string[];
   readonly bpm: number;
+  /** First beat of the track, under one beat long; with `bpm` it places every beat. */
+  readonly firstBeatMs: number;
+  /** How clearly the grid stands out; under encode's CLEAR_BEAT_STRENGTH nothing snaps to it. */
+  readonly beatStrength?: number;
   readonly durationMs: number;
   /** Downloaded and processed on this machine; render needs it installed. */
   readonly installed: boolean;
@@ -114,6 +118,13 @@ export interface MusicLibrary {
 export interface AssetInfo {
   readonly id: string;
   readonly title: string;
+  /** Sounds: whoosh, swoosh, impact, pop, riser, ui-click, tick or ding. */
+  readonly category?: string;
+  readonly durationMs?: number;
+  /** Sounds: where the sound is loudest, ms from its start. */
+  readonly peakAtMs?: number;
+  /** Sounds: an old id that plays the same file as this kit id. */
+  readonly aliasOf?: string;
 }
 
 /** encode's owned LUTs (`grade.lutId`) and sound effects (`audio.sfx[].trackId`). */

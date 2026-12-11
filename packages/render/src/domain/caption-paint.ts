@@ -1,15 +1,27 @@
+import { linePitchPx } from './caption-line-pitch.js';
+import type { FrameRate } from '@reelsmith/schema';
 import {
   DEFAULT_LINE_RULE,
+  type Gradient,
   type Highlight,
   type LineRule,
   type TranslationDesign,
   type Treatment,
+  type Wobble,
 } from './caption-axes.js';
-import { pageUnits, pillsFor, revealedCount, type PageMarks } from './caption-highlight.js';
+import {
+  isShown,
+  pageUnits,
+  pillsFor,
+  revealedCount,
+  type PageMarks,
+} from './caption-highlight.js';
+import { spokenWipe } from './caption-motion.js';
 import { markPad, platesFor, type LineBox, type Plate } from './caption-plates.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { paintBox } from './caption-paint-box.js';
-import { popMargin, popStrokePx, type PopLimits } from './caption-pop.js';
+import { lookPeak, popMargin, popStrokePx, type PopLimits } from './caption-pop.js';
+import { decorateRuns, inkMargin } from './caption-run-looks.js';
 import { drawOrder, lineBoxes, placeRuns, type TextRun } from './caption-runs.js';
 import {
   translationLookFor,
@@ -58,6 +70,10 @@ export interface CaptionLook {
   readonly highlight: Highlight;
   /** The second line's look; only when the reel draws a translation and the style has one. */
   readonly translation?: TranslationLook;
+  readonly wobble?: Wobble;
+  readonly emphasisGradient?: Gradient;
+  /** Emphasis words are drawn this much bigger (never with a pop highlight). */
+  readonly emphasisScale?: number;
 }
 
 export interface CaptionStroke {
@@ -83,6 +99,9 @@ export interface CaptionDesign {
   readonly highlight: Highlight;
   /** The second line's look; absent when the style or preset has no `translation` block. */
   readonly translation?: TranslationDesign;
+  readonly wobble?: Wobble;
+  readonly emphasisGradient?: Gradient;
+  readonly emphasisScale?: number;
 }
 
 /** The look for a style without captions.json (white, yellow highlight, no stroke). */
@@ -99,10 +118,21 @@ export const DEFAULT_CAPTION_DESIGN: CaptionDesign = {
   highlight: { kind: 'colour' },
 };
 
+/** The per-word extras of a design, carried over as they are (the wobble's nudge scales). */
+function wordExtras(layout: FrameLayout, design: CaptionDesign) {
+  const { wobble, emphasisGradient, emphasisScale } = design;
+  return {
+    ...(wobble === undefined ? {} : { wobble: { ...wobble, px: scaled(layout, wobble.px) } }),
+    ...(emphasisGradient === undefined ? {} : { emphasisGradient }),
+    ...(emphasisScale === undefined ? {} : { emphasisScale }),
+  };
+}
+
 /** The optional parts of a design, carried over as they are (the stroke width scales). */
 function extras(layout: FrameLayout, design: CaptionDesign) {
   const { emphasisColor, fontFamily, stroke, translation } = design;
   return {
+    ...wordExtras(layout, design),
     ...(emphasisColor === undefined ? {} : { emphasisColor }),
     ...(translation === undefined ? {} : { translation: translationLookFor(layout, translation) }),
     ...(fontFamily === undefined ? {} : { fontFamily }),
@@ -112,8 +142,9 @@ function extras(layout: FrameLayout, design: CaptionDesign) {
   };
 }
 
-/** A box treatment's sizes scale with the canvas; every other treatment is copied. */
+/** A box's and a glow's sizes scale with the canvas; every other treatment is copied. */
 function scaledTreatment(layout: FrameLayout, treatment: Treatment): Treatment {
+  if (treatment.kind === 'glow') return { ...treatment, blurPx: scaled(layout, treatment.blurPx) };
   if (treatment.kind !== 'box') return treatment;
   return {
     ...treatment,
@@ -121,6 +152,16 @@ function scaledTreatment(layout: FrameLayout, treatment: Treatment): Treatment {
     padX: scaled(layout, treatment.padX),
     padY: scaled(layout, treatment.padY),
   };
+}
+
+/** A build's rise and blur scale with the canvas; every other highlight is copied. */
+function scaledHighlight(layout: FrameLayout, highlight: Highlight): Highlight {
+  if (highlight.kind !== 'build') return highlight;
+  const risePx = scaled(layout, highlight.risePx);
+  const { blurPx } = highlight;
+  return blurPx === undefined
+    ? { ...highlight, risePx }
+    : { ...highlight, risePx, blurPx: scaled(layout, blurPx) };
 }
 
 /** The caption look on one canvas: sizes scale with it, text never below its minimum. */
@@ -142,12 +183,14 @@ export function captionLookFor(
     uppercase: design.uppercase,
     lines: design.lines,
     treatment: scaledTreatment(layout, design.treatment),
-    highlight: design.highlight,
+    highlight: scaledHighlight(layout, design.highlight),
     ...extras(layout, design),
   };
 }
 
-export type CaptionShadow = 'none' | 'soft' | 'strong';
+/** A fixed shadow kind, or a glow treatment's coloured halo. */
+export type CaptionShadow =
+  'none' | 'soft' | 'strong' | { readonly glow: string; readonly blurPx: number };
 
 /** A caption page ready to draw. */
 export interface CaptionPaint {
@@ -163,32 +206,39 @@ export interface CaptionPaint {
   readonly plates: readonly Plate[];
 }
 
-const SHADOW_OF: Record<Treatment['kind'], CaptionShadow> = {
-  none: 'none',
-  soft: 'soft',
-  strong: 'strong',
-  outline: 'none',
-  box: 'none',
-};
+function shadowOf(treatment: Treatment): CaptionShadow {
+  if (treatment.kind === 'glow') return { glow: treatment.color, blurPx: treatment.blurPx };
+  if (treatment.kind === 'soft' || treatment.kind === 'strong') return treatment.kind;
+  return 'none';
+}
 
 /**
  * Where caption lines are laid out, across: the safe box, narrowed by a plate's or pill's side
- * padding so plates and pills stay inside it, and for pop by the popped word's growth. Layout's
- * `maxWidth` and the paint's run origin both use it.
+ * padding so plates and pills stay inside it, for pop by the popped word's growth, and by a
+ * wobble's or glow's ink past the words. Layout's `maxWidth` and the paint's run origin use it.
  */
 export function captionTextArea(look: CaptionLook): { x: number; width: number } {
   const inset = markPad(look)?.padX ?? 0;
   const width = look.safeBox.width - 2 * inset;
-  const margin = popMargin(look.highlight, width);
+  const margin = popMargin(lookPeak(look), width) + inkMargin(look);
   return { x: look.safeBox.x + inset + margin, width: width - 2 * margin };
 }
 
-/** What bounds a popped run on this look; undefined unless the look pops. */
+/** What bounds a grown run on this look; undefined unless its words grow. */
 function popLimits(look: CaptionLook): PopLimits | undefined {
-  const { highlight, safeBox } = look;
-  if (highlight.kind !== 'pop') return undefined;
-  const edgeRoom = popMargin(highlight, safeBox.width - 2 * (markPad(look)?.padX ?? 0));
-  return { peak: highlight.scale, edgeRoom, strokePx: popStrokePx(look) };
+  const peak = lookPeak(look);
+  if (peak <= 1) return undefined;
+  const edgeRoom = popMargin(peak, look.safeBox.width - 2 * (markPad(look)?.padX ?? 0));
+  return { peak, edgeRoom, strokePx: popStrokePx(look) };
+}
+
+/** How the page's runs grow: the spoken one by the pop curve, emphasis ones by their scale. */
+function growths(look: CaptionLook, popScale: number) {
+  const limits = popLimits(look);
+  if (limits === undefined) return { pop: undefined };
+  if (look.highlight.kind === 'pop') return { pop: { scale: popScale, limits } };
+  const { emphasisScale } = look;
+  return { pop: undefined, emphasis: { scale: emphasisScale ?? 1, limits } };
 }
 
 /** `highlight` is compared by identity with the units the layout was built from. */
@@ -206,6 +256,8 @@ export interface CaptionMoment {
   readonly popScale: number;
   /** The frame's time, in output ms: a reveal look draws the units started by then. */
   readonly atMs?: number;
+  /** The output frame grid timed highlights start on; absent: unsnapped times. */
+  readonly rate?: FrameRate;
 }
 
 /** The page's marks on one frame; `shown` (the drawn unit count) only on a reveal look. */
@@ -230,14 +282,21 @@ function secondLine(layout: CaptionLayout, look: CaptionLook, mainBottom: number
   });
 }
 
-/** A box treatment's plates around the main lines and the second line; none otherwise. */
-function boxPlates(
-  treatment: Treatment,
-  main: { readonly lines: readonly LineBox[]; readonly metrics: CaptionFontMetrics },
-  second: PlacedTranslation,
-): Plate[] {
+type PlacedPiece = ReturnType<typeof lineBoxes>['pieces'][number];
+
+interface PlacedMain {
+  readonly lines: readonly LineBox[];
+  readonly metrics: CaptionFontMetrics;
+  readonly pieces: readonly PlacedPiece[];
+  readonly marks: PageMarks;
+}
+
+/** A box treatment's plates around the main lines (or drawn words) and the second line. */
+function boxPlates(treatment: Treatment, main: PlacedMain, second: PlacedTranslation): Plate[] {
   if (treatment.kind !== 'box') return [];
-  const plates = platesFor({ ...main, box: treatment });
+  const { lines, metrics, pieces, marks } = main;
+  const words = pieces.filter((piece) => isShown(piece.unit, marks));
+  const plates = platesFor({ lines, metrics, box: treatment, words });
   return withTranslationPlates(plates, second, treatment);
 }
 
@@ -247,26 +306,31 @@ export function captionPaintAt(
   look: CaptionLook,
   moment: CaptionMoment,
 ): CaptionPaint {
-  const lineHeightPx = Math.round(layout.fontPx * look.lineHeight);
+  const lineHeightPx = linePitchPx(layout, look.lineHeight);
   const belowPx = translationReservePx(look.translation, layout.translation);
   const top = look.bottomY - belowPx - layout.lines.length * lineHeightPx;
   const marks = pageMarks(layout, look, moment);
-  const limits = popLimits(look);
-  const pop = limits === undefined ? undefined : { scale: moment.popScale, limits };
   const left = captionTextArea(look).x;
-  const runs = placeRuns(layout, { left, top, lineHeightPx, marks, pop }, look);
+  const rows = { left, top, lineHeightPx, marks, ...growths(look, moment.popScale) };
+  const wipe = spokenWipe(look.highlight, moment.unit, moment);
+  const runs = decorateRuns(placeRuns(layout, rows, look), look, {
+    layout,
+    marks,
+    clock: moment,
+    wipe,
+  });
   const { treatment } = look;
   const { lines, pieces } = lineBoxes(layout, runs);
   const { metrics, fontPx } = layout;
   const below = secondLine(layout, look, look.bottomY - belowPx);
   const second = { layout: layout.translation, runs: below };
   const plates = [
-    ...boxPlates(treatment, { lines, metrics }, second),
-    ...pillsFor({ runs: pieces, marks, metrics }, look),
+    ...boxPlates(treatment, { lines, metrics, pieces, marks }, second),
+    ...pillsFor({ runs: pieces, marks, metrics, ...(wipe === undefined ? {} : { wipe }) }, look),
   ];
   const page = { top, count: layout.lines.length, lineHeightPx, metrics };
   const box = paintBox(look, { lines: page, belowPx, plates });
-  const shadow = SHADOW_OF[treatment.kind];
+  const shadow = shadowOf(treatment);
   const paint = { box, fontPx, runs: drawOrder([...runs, below]), shadow, plates };
   const stroked = look.stroke !== undefined && treatment.kind !== 'box';
   return stroked ? { ...paint, stroke: look.stroke } : paint;

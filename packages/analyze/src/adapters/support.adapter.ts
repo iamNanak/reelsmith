@@ -1,4 +1,5 @@
 import { engineError, err, ok, type Analysis } from '@reelsmith/schema';
+import type { CutNotes } from '../domain/cut-notes.js';
 import type { ModelStore } from '../ports/model-store.port.js';
 import type { AnalysisStore, Clock, Masker } from '../ports/support.port.js';
 
@@ -18,11 +19,19 @@ export function createFixedClock(iso: string): Clock {
   return { now: () => new Date(iso) };
 }
 
-/** Analyses kept in memory, keyed by dir and id. */
-export function createMemoryAnalysisStore(): AnalysisStore {
+/** Analyses kept in memory, keyed by dir and id; `notesIn(dir)` reads saved cut notes back. */
+export function createMemoryAnalysisStore(): AnalysisStore & {
+  notesIn(dir: string): CutNotes | undefined;
+} {
   const saved = new Map<string, Analysis>();
+  const notes = new Map<string, CutNotes>();
   const key = (dir: string, id: string) => `${dir}\u0000${id}`;
   return {
+    saveNotes: (req) => {
+      notes.set(req.dir, structuredClone(req.notes));
+      return Promise.resolve(ok(undefined));
+    },
+    notesIn: (dir) => notes.get(dir),
     save: ({ analysis, dir }) => {
       saved.set(key(dir, analysis.id), structuredClone(analysis));
       return Promise.resolve(ok(`${dir}/${analysis.id}.json`));

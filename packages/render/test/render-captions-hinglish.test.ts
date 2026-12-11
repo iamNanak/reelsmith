@@ -96,8 +96,9 @@ describe('hinglish caption page (real engine)', { timeout: 120_000 }, () => {
     save(shown.frame);
     expect(shown.issues.map((issue) => issue.code)).not.toContain('CAPTION_WORD_SPLIT');
     const { top, bottom } = changedRows(shown.frame, bare.frame);
-    // 2 lines at ≥ 77 px × 1.3 line height (≤ 115 px each at 88 px) plus the shadow, never 3–4.
+    // 2 lines at ≥ 77 px × 1.3 line height (≤ 115 px each at 88 px), never 3–4, plus the
+    // adaptive scrim the bright synthetic footage gets: 0.7 × 88 px above and below.
     expect(bottom).toBeGreaterThan(top);
-    expect(bottom - top).toBeLessThanOrEqual(2 * 115 + 60);
+    expect(bottom - top).toBeLessThanOrEqual(2 * 115 + 2 * 62);
   });
 });

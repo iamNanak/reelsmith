@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AnalysisSchema, engineError, err, ok } from '@reelsmith/schema';
+import { CUT_NOTES_FILE } from '../domain/cut-notes.js';
 import type { FileInspector } from '../ports/media.port.js';
 import type { AnalysisStore } from '../ports/support.port.js';
 import { isFile } from './tool-error.js';
@@ -59,6 +60,14 @@ export function createJsonAnalysisStore(): AnalysisStore {
       return ok(path);
     },
     load: ({ id, dir }) => loadAnalysis(id, dir),
+    async saveNotes({ notes, dir }) {
+      await mkdir(dir, { recursive: true });
+      const path = join(dir, CUT_NOTES_FILE);
+      const temp = `${path}.${String(process.pid)}.tmp`;
+      await writeFile(temp, `${JSON.stringify(notes, null, 2)}\n`);
+      await rename(temp, path);
+      return ok(undefined);
+    },
   };
 }
 

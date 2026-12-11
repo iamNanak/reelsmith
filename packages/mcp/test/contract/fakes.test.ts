@@ -16,6 +16,7 @@ import {
   createFakeStyleCatalog,
 } from '../../src/adapters/fakes/fake-engine.adapter.js';
 import { createFakeReelRenderer } from '../../src/adapters/fakes/fake-reel-renderer.adapter.js';
+import { createFakeShotScanner } from '../../src/adapters/fakes/fake-shot-scanner.adapter.js';
 import { createFakeStyleLearner } from '../../src/adapters/fakes/fake-style-learner.adapter.js';
 import { createFolderAssetCatalog } from '../../src/adapters/real/folder-asset-catalog.adapter.js';
 import { createVizVisualCatalog } from '../../src/adapters/viz-visual-catalog.adapter.js';
@@ -30,6 +31,7 @@ import {
   visualCatalogContract,
 } from './phase2-ports.contract.js';
 import { reelRendererContract } from './reel-renderer.contract.js';
+import { shotScannerContract } from './shot-scanner.contract.js';
 import { slotValidatorContract } from './slot-validator.contract.js';
 import { styleCatalogContract } from './style-catalog.contract.js';
 
@@ -129,3 +131,12 @@ styleLearnerContract('fake', async () => {
     missing: join(dir, 'gone.mp4'),
   };
 });
+
+shotScannerContract('fake', () =>
+  Promise.resolve({
+    scanner: createFakeShotScanner(),
+    clipPath: '/clips/talk.mov',
+    analysisId: 'an-1',
+    durationMs: 65_000,
+  }),
+);

@@ -47,9 +47,10 @@ export interface MarkPad {
   readonly radiusPx: number;
 }
 
-/** Highlights that draw a pill: `box` behind the spoken unit, `keyword` pill behind emphasis. */
+/** Highlights with a pill: box and marker behind the spoken unit, keyword behind emphasis. */
 function drawsPills(highlight: Highlight): boolean {
-  return highlight.kind === 'box' || (highlight.kind === 'keyword' && highlight.style === 'pill');
+  if (highlight.kind === 'box' || highlight.kind === 'marker') return true;
+  return highlight.kind === 'keyword' && highlight.style === 'pill';
 }
 
 /**
@@ -72,10 +73,12 @@ export function markPad(look: {
     return { padX, padY, radiusPx };
   }
   if (!drawsPills(look.highlight)) return undefined;
+  // A marker is a flat highlighter bar, not a rounded pill.
+  const radius = look.highlight.kind === 'marker' ? 0.06 : 0.2;
   return {
     padX: Math.round(fontPx * 0.12),
     padY: Math.round(fontPx * 0.07),
-    radiusPx: Math.round(fontPx * 0.2),
+    radiusPx: Math.round(fontPx * radius),
   };
 }
 
@@ -114,17 +117,26 @@ export interface PlateInput {
   readonly lines: readonly LineBox[];
   readonly metrics: CaptionFontMetrics;
   readonly box: Extract<Treatment, { kind: 'box' }>;
+  /** The drawn words on their lines; `word` plates go behind these (else one per line). */
+  readonly words?: readonly {
+    readonly x: number;
+    readonly width: number;
+    readonly line: LineBox;
+  }[];
 }
 
-/** One plate per line, or one around every line (as wide as the widest) for `block`. */
-export function platesFor({ lines, metrics, box }: PlateInput): Plate[] {
+/** One plate per line, one around all lines for `block`, or one per drawn word for `word`. */
+export function platesFor({ lines, metrics, box, words }: PlateInput): Plate[] {
   const { padX, padY, radiusPx, color } = box;
   const plate = (span: { x: number; width: number }, rows: Rows): Plate => ({
     rect: padRect(span, rows, padX),
     radiusPx,
     color,
   });
-  if (box.shape === 'line') {
+  if (box.shape === 'word' && words !== undefined) {
+    return words.map((word) => plate(word, plateRows(word.line, metrics, padY)));
+  }
+  if (box.shape !== 'block') {
     return lines.map((line) => plate(line, plateRows(line, metrics, padY)));
   }
   const [first] = lines;

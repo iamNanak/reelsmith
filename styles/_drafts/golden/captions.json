@@ -1,0 +1,58 @@
+{
+  "font": "fonts/DMSans-Bold.ttf",
+  "sizePx": 80,
+  "lineHeight": 1.25,
+  "color": "#FBF6EE",
+  "highlightColor": "#E8B45A",
+  "stroke": {
+    "color": "#120D08",
+    "widthPx": 3
+  },
+  "bottomY": 1480,
+  "uppercase": false,
+  "translation": {
+    "sizePx": 60,
+    "lineHeight": 1.2,
+    "gapPx": 12,
+    "maxLines": 2,
+    "color": "#FBF6EE",
+    "uppercase": false
+  },
+  "defaultPreset": "warm",
+  "presets": {
+    "warm": {
+      "label": "Warm",
+      "description": "Two sentence-case lines in DM Sans with a thin outline, the spoken word in gold; any talk",
+      "lines": {
+        "max": 2,
+        "chars": 24
+      }
+    },
+    "karaoke": {
+      "label": "Karaoke",
+      "description": "Gold fills across each word while it is said, said words stay gold; stories and steady narration",
+      "lines": {
+        "max": 2,
+        "chars": 24
+      },
+      "highlight": {
+        "kind": "fill"
+      }
+    },
+    "quiet": {
+      "label": "Quiet",
+      "description": "No outline; the spoken word brightest, the rest dimmed; interviews and reflective talk",
+      "lines": {
+        "max": 2,
+        "chars": 24
+      },
+      "color": "#FBF6EEB3",
+      "highlightColor": "#FBF6EE",
+      "emphasisColor": "#E8B45A",
+      "stroke": {
+        "color": "#120D08",
+        "widthPx": 0
+      }
+    }
+  }
+}

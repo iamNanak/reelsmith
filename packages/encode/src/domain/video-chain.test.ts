@@ -116,4 +116,36 @@ describe('buildVideoChain', () => {
     buildVideoChain(zero, { ...spec, grade: { lutPath: '/a/warm.cube', strength: 0 } });
     expect(zero.build()).toBe(plain.build());
   });
+
+  it('runs the auto colour correction in RGB before the grade', () => {
+    const spec = { input: '0:v:0', plan, rate: ntsc, video, size, pixelFormat: 'rgba' as const };
+    const correction = {
+      gains: [0.95, 1.04, 1.04],
+      saturation: 1,
+      exposureEv: 0,
+      contrast: 1,
+    } as const;
+    const corrected = new FilterGraphBuilder();
+    buildVideoChain(corrected, { ...spec, correction });
+    expect(corrected.build()).toMatch(
+      /format=gbrp,colorchannelmixer=rr=0\.95:[^[]*\[rgb0\];\[rgb0\]format=rgba\[video1\]$/,
+    );
+    const graded = new FilterGraphBuilder();
+    buildVideoChain(graded, {
+      ...spec,
+      correction,
+      grade: { lutPath: '/a/warm.cube', strength: 1 },
+    });
+    expect(graded.build()).toMatch(/colorchannelmixer=[^[]*\[rgb0\];\[rgb0\]lut3d=/);
+  });
+
+  it('a neutral correction leaves the chain exactly as it was', () => {
+    const spec = { input: '0:v:0', plan, rate: ntsc, video, size, pixelFormat: 'rgba' as const };
+    const plain = new FilterGraphBuilder();
+    buildVideoChain(plain, spec);
+    const neutral = new FilterGraphBuilder();
+    const correction = { gains: [1, 1, 1], saturation: 1, exposureEv: 0, contrast: 1 } as const;
+    buildVideoChain(neutral, { ...spec, correction });
+    expect(neutral.build()).toBe(plain.build());
+  });
 });

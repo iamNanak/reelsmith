@@ -1,6 +1,7 @@
 import type { Canvas, Paint, Path, TypefaceFontProvider } from 'canvaskit-wasm';
 import { resolveColor } from '../domain/display-color.js';
 import type { Rect } from '../domain/geometry.js';
+import { coverSource } from '../domain/image-cover.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type {
   DisplayColor,
@@ -13,6 +14,7 @@ import type {
 } from '../ports/visual-frames.port.js';
 import { BUNDLED_FAMILIES, ckFontWeight } from './canvaskit-text.adapter.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
+import { textHighlights } from './canvaskit-text-highlights.adapter.js';
 
 /**
  * One display-list item made ready to draw with CanvasKit: its bounds (for the layer region)
@@ -144,12 +146,17 @@ function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined
   const width = paragraph.getMaxIntrinsicWidth();
   const shift = { left: 0, center: width / 2, right: width }[item.align];
   const bounds = { x: item.x - shift, y: item.y, width, height: paragraph.getHeight() };
+  const marks = textHighlights(ctx.stage, { ...item, theme: ctx.theme, paragraph });
+  // Marker boxes reach a little past the glyphs, so the layer region grows with them.
+  const pad = marks === undefined ? 0 : item.font.sizePx * 0.15;
   return {
-    bounds,
+    bounds: { ...bounds, x: bounds.x - pad, width: bounds.width + 2 * pad },
     draw: (canvas) => {
+      marks?.draw(canvas, bounds);
       canvas.drawParagraph(paragraph, bounds.x, bounds.y);
     },
     dispose: () => {
+      marks?.dispose();
       paragraph.delete();
     },
   };
@@ -173,12 +180,15 @@ function imageDrawable(ctx: ItemContext, item: DisplayImage): Drawable | undefin
   if (image === null) return undefined;
   const paint = new ck.Paint();
   paint.setAlphaf(Math.min(1, Math.max(0, item.opacity ?? 1)));
-  const src = ck.XYWHRect(0, 0, pixels.width, pixels.height);
+  const crop = coverSource(pixels, item, item.cover);
+  const src = ck.XYWHRect(crop.x, crop.y, crop.width, crop.height);
   const bounds = { x: item.x, y: item.y, width: item.width, height: item.height };
   return {
     bounds,
     draw: (canvas) => {
-      canvas.drawImageRect(image, src, ck.XYWHRect(item.x, item.y, item.width, item.height), paint);
+      // Mitchell cubic: a slow Ken Burns move stays sharp and never shimmers frame to frame.
+      const dest = ck.XYWHRect(item.x, item.y, item.width, item.height);
+      canvas.drawImageRectCubic(image, src, dest, 1 / 3, 1 / 3, paint);
     },
     dispose: () => {
       image.delete();

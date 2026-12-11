@@ -37,9 +37,13 @@ function captionBand(size: CanvasSize, band: Band): Box {
   };
 }
 
-/** The full-screen card's backdrop covers the frame on purpose: render draws captions on it. */
+/**
+ * The full-screen card's backdrop, and a full-bleed picture, cover the frame on purpose:
+ * render draws the captions on them.
+ */
 function isCardBackdrop(item: DisplayItem, size: CanvasSize): boolean {
-  return item.kind === 'rect' && item.width === size.width && item.height === size.height;
+  const kind = item.kind === 'rect' || item.kind === 'image';
+  return kind && item.width === size.width && item.height === size.height;
 }
 
 function overCaptions(list: DisplayList, size: CanvasSize, captionBox: Box): DisplayItem[] {

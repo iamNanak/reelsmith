@@ -1,4 +1,5 @@
 import {
+  brollSources,
   engineError,
   err,
   ok,
@@ -86,11 +87,11 @@ async function mapLimited<T, R>(items: readonly T[], run: (item: T) => Promise<R
   return out;
 }
 
-function issueAt(error: EngineError, at: number): PlanIssue {
+function issueAt(error: EngineError, path: string): PlanIssue {
   const issue: PlanIssue = {
     severity: 'error',
     code: error.code,
-    path: `broll[${String(at)}].path`,
+    path,
     message: error.message,
   };
   return error.hint === undefined ? issue : { ...issue, hint: error.hint };
@@ -108,16 +109,27 @@ export async function brollMediaFor(
   signal?: AbortSignal,
 ): Promise<BrollMediaFound> {
   const items = plan.broll ?? [];
-  const paths = [...new Set(items.map((item) => item.path))];
+  const paths = [...new Set(items.flatMap((item) => brollSources(item).map((src) => src.path)))];
   const probed = await mapLimited(paths, (path) => probeOne(deps, { path, signal }));
   const byPath = new Map(paths.map((path, i) => [path, probed[i]]));
   const media: Record<string, BrollMedia> = {};
   const issues: PlanIssue[] = [];
   items.forEach((item, at) => {
-    const found = byPath.get(item.path);
-    if (found === undefined) return;
-    if (found.ok) media[item.id] = found.value;
-    else issues.push(issueAt(found.error, at));
+    brollSources(item).forEach((source, n) => {
+      const found = byPath.get(source.path);
+      if (found === undefined) return;
+      // Extra pictures of a run are filed under id#n (schema brollSources).
+      if (found.ok) media[source.key] = found.value;
+      else
+        issues.push(
+          issueAt(
+            found.error,
+            n === 0
+              ? `broll[${String(at)}].path`
+              : `broll[${String(at)}].extraPaths[${String(n - 1)}]`,
+          ),
+        );
+    });
   });
   return { media, issues };
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STYLE_PROFILE_VERSION, type RenderReport } from '@reelsmith/schema';
@@ -116,5 +116,34 @@ describe('job result text', () => {
     const lines = resultLines(result);
     expect(lines.slice(0, 2)).toEqual(['output 9:16: /r/a.mp4', 'output 1:1: /r/a 1x1.mp4']);
     expect(lines.join('\n')).toContain('WARNING SFX_CUT');
+  });
+});
+
+describe('brand vocabulary file', () => {
+  it('is empty until saved, then round-trips', async () => {
+    expect(await work.loadBrandTerms()).toEqual([]);
+    const terms = [{ term: 'Reelsmith', soundsLike: ['real smith'] }, { term: 'OpenAI' }];
+    await work.saveBrandTerms(terms);
+    expect(await work.loadBrandTerms()).toEqual(terms);
+  });
+
+  it('reads a damaged file as empty instead of failing', async () => {
+    await mkdir(join(home, '.work'), { recursive: true });
+    await writeFile(join(home, '.work', 'brand-vocabulary.json'), '{"version":1,"terms":[{}]}');
+    expect(await work.loadBrandTerms()).toEqual([]);
+  });
+});
+
+describe('files analyze writes beside an analysis', () => {
+  it('reads the face track and treats a missing or broken file as none', async () => {
+    const dir = join(home, '.work', 'an-1');
+    await mkdir(dir, { recursive: true });
+    const track = { version: 1, samples: [{ atMs: 0, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } }] };
+    await writeFile(join(dir, 'face-track.json'), JSON.stringify(track));
+    await writeFile(join(dir, 'cut-notes.json'), '{"version": 2}');
+    expect(await work.loadFaceTrack('an-1')).toEqual(track);
+    expect(await work.loadCutNotes('an-1')).toBeUndefined();
+    expect(await work.loadFaceTrack('an-2')).toBeUndefined();
+    expect(await work.loadFaceTrack('../etc')).toBeUndefined();
   });
 });

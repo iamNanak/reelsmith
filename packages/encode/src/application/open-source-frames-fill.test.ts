@@ -108,7 +108,7 @@ describe('openSourceFrames on a letterboxed clip', () => {
     const { graph } = await open({ faceTrackPath: '/t.json' });
     expect(graph).toContain('crop=w=1080:h=600:x=0:y=660,split=2');
     expect(graph).toContain('gblur=sigma=4');
-    expect(graph).toContain('[fill_backdrop3][fill_picture2]overlay=x=0:y=510[fill4]');
+    expect(graph).toContain('[fill_backdrop3][fill_picture2]overlay=x=0:y=360[fill4]');
     expect(graph).toMatch(/\[fill4\]format=rgba\[video5\]$/);
   });
 
@@ -118,8 +118,8 @@ describe('openSourceFrames on a letterboxed clip', () => {
     const face = land(frames[0]?.crop, 0.6, 0.5);
     // The face centre sits at the middle of the canvas width, inside the sharp picture.
     expect(face?.x).toBeCloseTo(540, -1);
-    expect(face?.y).toBeGreaterThan(510);
-    expect(face?.y).toBeLessThan(510 + 900);
+    expect(face?.y).toBeGreaterThan(360);
+    expect(face?.y).toBeLessThan(360 + 1200);
   });
 
   it('frames the centre of the band without a face track, still with crops', async () => {
@@ -130,7 +130,7 @@ describe('openSourceFrames on a letterboxed clip', () => {
 
   it('gives the person mask the same cut and fit, black on the backdrop', async () => {
     const { graph } = await open({ faceTrackPath: '/t.json', maskPath: '/m.mkv' });
-    expect(graph).toContain('crop=w=1080:h=600:x=0:y=660,scale=w=1620:h=900');
-    expect(graph).toContain('pad=w=1080:h=1920:x=0:y=510:color=black');
+    expect(graph).toContain('crop=w=1080:h=600:x=0:y=660,scale=w=2160:h=1200');
+    expect(graph).toContain('pad=w=1080:h=1920:x=0:y=360:color=black');
   });
 });

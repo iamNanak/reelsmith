@@ -4,16 +4,13 @@ import { syntheticSource } from '../../test/fakes/fake-frames.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
 import { captionBoxFor } from '../domain/caption-box.js';
-import { BROLL_STYLE_DEFAULTS } from '../domain/broll-style.js';
-import type { BrollTransition } from '../domain/broll-style-types.js';
 import { captionLookFor } from '../domain/caption-paint.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import { defaultTheme } from '../domain/visual-themes.js';
+import type { ClipFrameRequest } from '../ports/clip-frames.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { VisualFrameRequest } from '../ports/visual-frames.port.js';
-import type { BrollArt } from './broll-art.js';
-import type { PlacedBroll } from './broll-place.js';
-import { createPasses, type PassCue, type PassInput } from './frame-passes.js';
+import { createPasses, type PassInput } from './frame-passes.js';
 import type { ScheduledVisual } from './visual-setup.js';
 
 async function firstFrame(mask: boolean): Promise<RgbaFrame> {
@@ -204,107 +201,54 @@ describe('createPasses with a camera and visuals', () => {
     draw.draw(await firstFrame(true), 0);
     expect(draw.missingImages).toEqual(['flag:in']);
   });
-});
 
-const BROLL_FADE = BROLL_STYLE_DEFAULTS.transitions.fade as BrollTransition;
-
-/** A B-roll on screen 0–1000 ms (held from 200 to 800 ms) in `box`, opaque. */
-function brollAt(layout: PlacedBroll['layout'], box: PlacedBroll['box']): PlacedBroll {
-  const item = { id: layout, path: '/p.png', anchor: { startWord: 0, endWord: 0 }, layout };
-  return {
-    ...{ item, index: 0, transitionId: 'fade', delayedByHook: false },
-    ...{ startMs: 0, endMs: 1000, entryMs: 200, exitMs: 200, entry: BROLL_FADE },
-    ...{ layout, box, mode: 'cover' as const, backdrop: 'none' as const },
-  };
-}
-
-function brollArt(ids: string[]): Map<string, BrollArt> {
-  const image = { width: 4, height: 4, data: new Uint8Array(64).fill(255) };
-  return new Map(ids.map((id) => [id, { picture: { image, hasAlpha: false } }]));
-}
-
-/** A cue on screen 0–1000 ms that paints a small square. */
-function squareCue(layer: 'back' | 'front'): PassCue {
-  const span = { startFrame: 0, durationFrames: 30 };
-  const region = { box: { x: 0, y: 0, width: 2, height: 2 }, data: new Uint8Array(16).fill(255) };
-  const schedule = {
-    markers: { fps: 30, in: span, hold: span, out: span },
-    ...{ startMs: 0, anchorStartMs: 0, anchorEndMs: 1000, endMs: 2000 },
-    ...{ id: layer, slot: layer, visibleFromMs: 0, visibleToMs: 1000 },
-  };
-  return {
-    key: layer,
-    schedule,
-    animation: { paint: () => region, dispose: () => undefined },
-    layer,
-  };
-}
-
-function oneCaption() {
-  const unit = {
-    words: [0],
-    text: 'Hi',
-    emphasis: false,
-    startMs: 0,
-    endMs: 1000,
-    highlightEndMs: 1000,
-  };
-  const page = { lines: [[unit]], startMs: 0, endMs: 1000 };
-  const metrics = { ascent: 88, capHeight: 62, descent: 18 };
-  const piece = { unit, text: 'Hi', x: 0, width: 90 };
-  return {
-    pages: [page],
-    layouts: [{ fontPx: 88, metrics, issues: [], lines: [{ width: 90, pieces: [piece] }] }],
-  };
-}
-
-describe('createPasses with B-roll', () => {
-  const frameBox = { x: 0, y: 0, width: 1080, height: 1920 };
-  const scene = { cues: [squareCue('back'), squareCue('front')], captions: oneCaption() };
-
-  it('order with broll: frame, layer(back cue skipped while covering), image…, masked, image…, layer(front), layer(caption)', async () => {
-    const placed = [
-      brollAt('cutout', frameBox),
-      brollAt('overlay', { x: 600, y: 60, width: 400, height: 400 }),
-    ];
-    const broll = { placed, art: brollArt(['cutout', 'overlay']) };
-    const { surface, draw } = passes(true, { ...scene, broll });
-    draw.draw(await firstFrame(true), 15);
-    expect(surface.calls).toEqual(['frame', 'image', 'masked', 'image', 'layer', 'layer']);
-    expect(draw.brollCoverRanges).toEqual([{ startMs: 0, endMs: 1000 }]);
-  });
-
-  it('full broll in hold: clear instead of frame, no masked draw, captions still drawn last', async () => {
-    const broll = { placed: [brollAt('full', frameBox)], art: brollArt(['full']) };
-    const { surface, draw } = passes(true, { ...scene, broll });
+  it('loads each frame of a video clip before drawing it, and draws that frame', async () => {
+    const loaded: { refs: string[]; ms: number[] }[] = [];
+    const asked: number[] = [];
+    const clips = {
+      load: (requests: readonly ClipFrameRequest[]) => {
+        loaded.push({ refs: requests.map((r) => r.ref), ms: requests.map((r) => r.frameMs) });
+        return Promise.resolve();
+      },
+      frame: (request: ClipFrameRequest) => {
+        asked.push(request.frameMs);
+        return { width: 2, height: 2, data: new Uint8Array(16) };
+      },
+      close: () => Promise.resolve(),
+    };
+    const clip = { kind: 'image' as const, ref: '/c.mp4', x: 0, y: 0, width: 1080, height: 958.4 };
+    const visuals = {
+      frames: (req: VisualFrameRequest) => ({ items: [{ ...clip, frameMs: 500 + req.atMs }] }),
+      images: { image: () => undefined },
+      clips,
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('v', 'full-screen')],
+    };
+    const { draw } = passes(false, { visuals });
     const frame = await firstFrame(true);
-    draw.draw(frame, 15);
-    expect(surface.calls.splice(0)).toEqual(['clear', 'image', 'layer', 'layer']);
-    // In the entry the footage still shows through the fading picture.
-    draw.draw(frame, 3);
-    expect(surface.calls.splice(0)).toEqual(['frame', 'image', 'layer', 'layer']);
-    expect(draw.maskMisses).toBe(0);
+    for (const index of [0, 3]) {
+      await draw.beforeDraw?.(index);
+      draw.draw(frame, index);
+    }
+    expect(loaded).toEqual([
+      { refs: ['/c.mp4'], ms: [500] },
+      { refs: ['/c.mp4'], ms: [600] },
+    ]);
+    expect(asked).toEqual([500, 600]);
+    expect(draw.missingImages).toEqual([]);
   });
 
-  it('no broll input → identical call list to today (snapshot of existing scene)', async () => {
-    const { surface, draw } = passes(true, scene);
-    draw.draw(await firstFrame(true), 15);
-    expect(surface.calls).toEqual(['frame', 'layer', 'masked', 'layer', 'layer']);
-    expect(draw.brollCoverRanges).toEqual([]);
-    const empty = passes(true, { ...scene, broll: { placed: [], art: new Map() } });
-    draw.draw(await firstFrame(true), 15);
-    empty.draw.draw(await firstFrame(true), 15);
-    expect(empty.surface.read()).toEqual(surface.read());
-  });
-
-  it('back to back: during the second fade-in the first is drawn at rest under it, footage and speaker skipped', async () => {
-    const first = { ...brollAt('full', frameBox), exitMs: 0, endMs: 1000 };
-    const second = { ...brollAt('full', frameBox), item: { ...first.item, id: 'next' } };
-    const next = { ...second, startMs: 1000, endMs: 2000 };
-    const broll = { placed: [first, next], art: brollArt(['full', 'next']) };
-    const { surface, draw } = passes(true, { broll });
-    // 30 fps: frame 33 is 1100 ms, inside the second's 200 ms fade-in.
-    draw.draw(await firstFrame(true), 33);
-    expect(surface.calls).toEqual(['clear', 'image', 'image']);
+  it('reports a clip as missing when there is nothing to decode it', async () => {
+    const clip = { kind: 'image' as const, ref: '/c.mp4', x: 0, y: 0, width: 9, height: 9 };
+    const visuals = {
+      frames: () => ({ items: [{ ...clip, frameMs: 0 }] }),
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      scheduled: [scheduled('v', 'full-screen')],
+    };
+    const { draw } = passes(false, { visuals });
+    await draw.beforeDraw?.(0);
+    draw.draw(await firstFrame(true), 0);
+    expect(draw.missingImages).toEqual(['/c.mp4']);
   });
 });

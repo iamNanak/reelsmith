@@ -26,6 +26,10 @@ export function passIssues(passes: FramePasses): PlanIssue[] {
     const message = `No room behind the speaker kept visuals ${passes.visualsInFront.join(', ')} readable, so they are drawn in front of the speaker, clear of the face.`;
     issues.push(warning('VISUAL_OVER_SPEAKER', message));
   }
+  if (passes.emojiNoRoom.length > 0) {
+    const message = `No spot above the captions was clear of the face, so the emoji pops on words ${passes.emojiNoRoom.join(', ')} were skipped.`;
+    issues.push(warning('EMOJI_NO_ROOM', message));
+  }
   const fallback = fallbackIssue(passes.visualFallbacks);
   return fallback === undefined ? issues : [...issues, fallback];
 }

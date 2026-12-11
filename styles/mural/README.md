@@ -57,8 +57,11 @@ back.
 ## Captions (`captions.json`)
 
 Base look: Anton 88 px, upper case, line height 1.15. White text with a `#FFE14D` highlight on the
-spoken word, a 5 px `#111111` stroke, and the bottom at y 1480. Devanagari and emoji fall back to
-the bundled Noto fonts.
+spoken word, a 5 px `#111111` stroke, and the bottom at y 1468. Devanagari and emoji fall back to
+the bundled Noto fonts. The default preset's caption band ends at y 1497, clear of the TikTok,
+Reels and Shorts bottom UI (`CAPTIONS_UNDER_APP_UI`). Presets with taller lines or plates keep
+the same `bottomY` and may still warn: the band check bounds any font's descent and pop, and
+raising them by that bound would put their captions over the speaker's mouth.
 
 > **ENGINEERING STAND-IN caption presets.** Like the template (decision 0009), the presets below
 > were set up by engineering so agents and the engine have real looks to work with (decision 0011).
@@ -72,6 +75,28 @@ the bundled Noto fonts.
 | `word-pop`          | One word | Strong shadow, stroke; 120 px   | Pop 1.15× over 180 ms, spoken word yellow.                             |
 | `reveal`            | 2 × 18   | Outline (stroke, no shadow)     | Words appear as they are said; spoken word yellow.                     |
 | `keyword`           | 1 × 22   | Soft shadow, stroke             | No tracking; emphasis words dark `#111111` on a yellow `#FFE14D` pill. |
+
+Style-pack presets (engineering stand-ins too, made with the engine caption kinds of the
+style-pack work; same rule: the team's designs replace them before a public release):
+
+| Preset         | Font, lines                   | Behind the text                          | Highlight                                                                                                                      |
+| -------------- | ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `word-cut`     | Anton 128, one word           | Strong shadow, stroke                    | Pop `slam` 1.2× over 160 ms: the word lands big and settles.                                                                   |
+| `marker-sweep` | Anton 88, 2 × 18              | Soft shadow, stroke                      | Marker: a `#FFE14D` bar sweeps behind the spoken word in 220 ms; its text turns `#111111`.                                     |
+| `karaoke-fill` | Montserrat Black 84, 2 × 16   | Soft shadow, stroke                      | Fill: said words cyan `#3DF2FF`, the spoken word fills while said; emphasis `#FFE14D`.                                         |
+| `soft-build`   | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke               | Build: words fade and rise 22 px in 320 ms as said; emphasis `#FFE14D`.                                                        |
+| `handwritten`  | Caveat Bold 108, 2 × 22, Aa   | Strong shadow, 3 px stroke               | Colour (spoken yellow); every word tilted up to 2° and nudged up to 4 px.                                                      |
+| `minimal`      | Inter SemiBold 78, 2 × 26, Aa | Soft shadow, no stroke                   | Colour: the rest at 70 % white, the spoken and emphasis words full white.                                                      |
+| `bold-stack`   | Montserrat Black 128, 2 × 9   | Strong shadow, stroke                    | Colour (spoken yellow); emphasis words 1.25× bigger.                                                                           |
+| `neon`         | Poppins Bold 86, 2 × 22, Aa   | Glow `#FF2E97`, blur 22, no stroke       | Colour: text `#FFF0F8`, the spoken word cyan `#8CF6FF`.                                                                        |
+| `word-boxes`   | Montserrat Black 80, 2 × 18   | `#111111` box per word (pad 7 × 8, r 12) | Box: the spoken word's box `#FFE14D`, its text `#111111`; emphasis text `#FFE14D`.                                             |
+| `gradient`     | Anton 88, 2 × 18              | Strong shadow, stroke                    | Colour (spoken yellow); emphasis words filled `#FF4FB3` → `#FFB13B`.                                                           |
+| `blur-in`      | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke               | Build with blur: words fade in, rise 16 px and sharpen from a 12 px blur on the shared caption-word timing (220 ms at normal). |
+
+Aa: sentence case (not upper-cased). `word-boxes` has its own second-line block (white on a dark
+plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack` and `gradient`, like `keyword`, need
+`captions.emphasis`. Every preset was rendered on all five canvases and stays inside the safe
+zone (`packages/render/test/mural-preset-stills.test.ts`, run with `RENDER_STILLS_DIR`).
 
 Second line (`translation` block, a stand-in like the presets): every preset draws it. Base block
 (`classic`, `word-pop`, `reveal`, `keyword`): 62 px, line height 1.2, 12 px gap, up to 2 lines,
@@ -139,7 +164,8 @@ Contrast (WCAG 2.2, text or accent against the plate; `style:check` asks for 4.5
 `palette: "captions"` swaps the caption highlight into the default palette's `accent` (`box`) or
 `plate` (`pills`). With `classic`, `word-pop` and `reveal` (`#FFE14D`) that is 14.5 : 1 on both
 presets. With `karaoke-box` (`#B3122E`, 2.7 : 1) or `keyword` (`#111111`, 1 : 1) it is
-unreadable, so the guide tells agents not to combine them.
+unreadable, so the guide tells agents not to combine them; the same goes for `marker-sweep` and
+`word-boxes` (`#111111`) and for `soft-build`, `blur-in` and `minimal` (white).
 
 Known limits of the stand-ins:
 
@@ -159,6 +185,21 @@ Known limits of the stand-ins:
 
 SHA-256 of the TTF: `a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab`. It is the
 same file as render's bundled `library/anton`.
+
+Caption preset fonts, each the exact file render's font library (`packages/render/assets/fonts/
+library/index.json`) pins, checked against its SHA-256:
+
+| File                         | Source (as pinned in the library index)                                                | Licence                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `fonts/Montserrat-Black.ttf` | `google/fonts` `ofl/montserrat`, commit `160c7fe8`; bundled `library/montserrat`       | SIL OFL 1.1 (`fonts/OFL-Montserrat.txt`) |
+| `fonts/Poppins-Bold.ttf`     | `google/fonts` `ofl/poppins`, commit `4662aa00`; bundled `library/poppins`             | SIL OFL 1.1 (`fonts/OFL-Poppins.txt`)    |
+| `fonts/Inter-SemiBold.ttf`   | `rsms/inter` release v4.1; bundled `library/inter`                                     | SIL OFL 1.1 (`fonts/OFL-Inter.txt`)      |
+| `fonts/Caveat-Bold.ttf`      | `googlefonts/caveat`, commit `fc2a58c4`; installed with `install_assets` `font:caveat` | SIL OFL 1.1 (`fonts/OFL-Caveat.txt`)     |
+
+SHA-256: Montserrat-Black `da0b09317f1ceffb9767876579b15dc4dc9f75784e678404aa80632b6771207d`, Poppins-Bold
+`983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c`, Inter-SemiBold
+`78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3`, Caveat-Bold
+`29e5cf4177d79af56c256c24f687fd6a74c3d04c3c4660ccca87b0a6d1fa3452`.
 A Devanagari featured word is drawn with the bundled Noto Sans Devanagari Bold, because the
 Lottie player has no font fallback of its own.
 

@@ -65,7 +65,7 @@ function plan(broll: BrollItem[], options: { style?: string; canvases?: Canvas[]
   };
 }
 
-function picture(id: string, width = 1600, height = 1200): BrollMediaMap {
+function picture(id: string, width = 2400, height = 1800): BrollMediaMap {
   return { [id]: { kind: 'image', path: `/pics/${id}.jpg`, width, height } };
 }
 
@@ -117,7 +117,30 @@ describe('validateBroll', () => {
     expect(codes(wideOnly)).toEqual([['BROLL_SPLIT_FALLBACK', 'broll']]);
   });
 
-  it('BROLL_LOW_RES for 400×300 full on 9:16; none for 1600×1200', async () => {
+  it('BROLL_UPSCALED past 1.3x (1600×1200 full on 9:16 is 1.6x); none for a sequence', async () => {
+    const mid = await validate(plan([item('a')]), fixtureAnalysis, picture('a', 1600, 1200));
+    expect(codes(mid)).toEqual([['BROLL_UPSCALED', 'broll[0].path']]);
+    expect(mid[0]?.message).toContain('1.60x');
+    const run = { ...item('a'), layout: 'sequence' as const, extraPaths: ['/pics/b.jpg'] };
+    const media = { ...picture('a', 1600, 1200), ...picture('a#1', 1600, 1200) };
+    expect(await validate(plan([run]), fixtureAnalysis, media)).toEqual([]);
+  });
+
+  it('BROLL_VIDEO_IN_RUN for a video clip anywhere in a run; a lone clip is fine', async () => {
+    const run = { ...item('a'), layout: 'sequence' as const, extraPaths: ['/pics/b.mov'] };
+    const video = (path: string) => ({ kind: 'video' as const, path, width: 1920, height: 1080 });
+    const lateClip = { ...picture('a'), 'a#1': video('/pics/b.mov') };
+    const late = await validate(plan([run]), fixtureAnalysis, lateClip);
+    expect(codes(late)).toEqual([['BROLL_VIDEO_IN_RUN', 'broll[0].extraPaths[0]']]);
+    expect(late[0]?.severity).toBe('error');
+    const firstClip = { a: video('/pics/a.mov'), ...picture('a#1') };
+    const first = await validate(plan([run]), fixtureAnalysis, firstClip);
+    expect(codes(first).filter(([code]) => code === 'BROLL_VIDEO_IN_RUN')).toEqual([
+      ['BROLL_VIDEO_IN_RUN', 'broll[0].path'],
+    ]);
+  });
+
+  it('BROLL_LOW_RES for 400×300 full on 9:16; none for 2400×1800', async () => {
     const small = await validate(plan([item('a')]), fixtureAnalysis, picture('a', 400, 300));
     expect(codes(small)).toEqual([['BROLL_LOW_RES', 'broll[0].path']]);
     expect(small[0]?.message).toContain('9:16');
@@ -142,7 +165,7 @@ describe('validateBroll', () => {
     const windowMs = (range?.endMs ?? 0) - (range?.startMs ?? 0);
     const seconds = (ms: number) => (ms / 1000).toFixed(1);
     const clip = (extra: Partial<BrollMedia>): BrollMediaMap => ({
-      a: { kind: 'video', path: '/pics/a.mov', width: 1920, height: 1080, ...extra },
+      a: { kind: 'video', path: '/pics/a.mov', width: 1080, height: 1920, ...extra },
     });
     const run = (extra: Partial<BrollMedia>, item1: Partial<BrollItem> = {}) =>
       validate(plan([item('a', item1)]), fixtureAnalysis, clip(extra));

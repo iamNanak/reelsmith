@@ -11,7 +11,7 @@ import { languageTag, markFillers } from '../domain/fillers.js';
 import { dropHallucinations } from '../domain/hallucinations.js';
 import { findModel } from '../domain/model-catalog.js';
 import { normalizeWords } from '../domain/normalize-words.js';
-import { tokensToWords } from '../domain/tokens-to-words.js';
+import { tokensToWords, type RawWord } from '../domain/tokens-to-words.js';
 import type { ModelStore } from '../ports/model-store.port.js';
 import type { RawTranscript, TranscribeRequest } from '../ports/speech.port.js';
 import type { AnalyzeDeps, AnalyzeSettings } from './analyze-deps.js';
@@ -76,7 +76,8 @@ export function withSignal(signal: AbortSignal | undefined): { signal?: AbortSig
   return signal === undefined ? {} : { signal };
 }
 
-function transcribeRequest(input: SpeechInput): TranscribeRequest {
+/** Whisper's request for one WAV: English-only models get 'en', DTW and prompt from settings. */
+export function transcribeRequest(input: SpeechInput): TranscribeRequest {
   const { settings, whisper } = input;
   const entry = findModel(whisper.id);
   const language = entry?.englishOnly === true ? 'en' : input.language;
@@ -101,13 +102,28 @@ interface Assemble {
 function toSpeechResult({ raw, speech, input }: Assemble): SpeechResult {
   const timing = input.settings.dtw ? 'dtw' : 'offsets';
   const spoken = dropHallucinations(tokensToWords(raw.tokens, { timing }), { speech });
-  const normalized = normalizeWords(spoken, { durationMs: input.durationMs });
-  const tag = languageTag(
-    raw.language,
-    normalized.map((word) => word.text),
-  );
   return {
-    transcript: { language: tag, model: input.whisper.id, words: markFillers(normalized, tag) },
+    transcript: transcriptOf({
+      words: spoken,
+      language: raw.language,
+      model: input.whisper.id,
+      durationMs: input.durationMs,
+    }),
     speech,
   };
+}
+
+/** Cleaned whisper words → the analysis transcript: normalised, language-tagged, fillers marked. */
+export function transcriptOf(input: {
+  readonly words: readonly RawWord[];
+  readonly language: string;
+  readonly model: string;
+  readonly durationMs: number;
+}): Analysis['transcript'] {
+  const normalized = normalizeWords(input.words, { durationMs: input.durationMs });
+  const tag = languageTag(
+    input.language,
+    normalized.map((word) => word.text),
+  );
+  return { language: tag, model: input.model, words: markFillers(normalized, tag) };
 }

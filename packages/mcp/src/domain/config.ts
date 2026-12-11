@@ -10,6 +10,10 @@ export interface ServerConfig {
   readonly fake: boolean;
   /** REELSMITH_FAKE_STEP_MS: pause per fake progress step (20 steps per fake render). */
   readonly fakeStepMs: number;
+  /** REELSMITH_BROLL_DIR: the user's own B-roll pictures; default `<home>/B-roll`. */
+  readonly brollDir: string;
+  /** REELSMITH_BROLL_WEB=0 turns off CC0 picture search on the web (Openverse). */
+  readonly brollWeb: boolean;
   /** Problems found while reading the environment; logged, never fatal. */
   readonly warnings: readonly string[];
 }
@@ -29,8 +33,9 @@ type Env = Readonly<Record<string, string | undefined>>;
  */
 export function readConfig(env: Env, homeDir: string, platform = 'darwin'): ServerConfig {
   const warnings: string[] = [];
+  const home = readHome({ value: env['REELSMITH_HOME'], homeDir, platform }, warnings);
   return {
-    home: readHome({ value: env['REELSMITH_HOME'], homeDir, platform }, warnings),
+    home,
     waitMs: readMs(
       { name: 'REELSMITH_WAIT_MS', env, fallback: DEFAULT_WAIT_MS, max: MAX_WAIT_MS },
       warnings,
@@ -45,7 +50,25 @@ export function readConfig(env: Env, homeDir: string, platform = 'darwin'): Serv
       },
       warnings,
     ),
+    ...readBroll(env, { home, homeDir }, warnings),
     warnings,
+  };
+}
+
+function readBroll(env: Env, at: { home: string; homeDir: string }, warnings: string[]) {
+  const fallback = joinPath(at.home, 'B-roll');
+  const value = env['REELSMITH_BROLL_DIR'];
+  const resolved =
+    value === undefined || value.trim() === '' ? undefined : resolveUserPath(value, at.homeDir);
+  if (resolved !== undefined && !resolved.ok) {
+    warnings.push(
+      `REELSMITH_BROLL_DIR "${String(value)}" ignored (${resolved.error.message}); using ${fallback}`,
+    );
+  }
+  const web = (env['REELSMITH_BROLL_WEB'] ?? '').trim().toLowerCase();
+  return {
+    brollDir: resolved?.ok === true ? resolved.value : fallback,
+    brollWeb: web !== '0' && web !== 'false' && web !== 'off',
   };
 }
 

@@ -1,0 +1,97 @@
+/* Design tokens: dark OLED pro tool. Muted #9A9AA6 on #0A0A0D is ~7:1; on #1B1C23 ~5.9:1. */
+:root {
+  --bg: #0a0a0d;
+  --surface: #131318;
+  --raised: #1b1c23;
+  --raised-2: #24252e;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #f4f4f6;
+  --muted: #9a9aa6;
+  --primary: #ec4899;
+  --primary-soft: rgba(236, 72, 153, 0.16);
+  --selection: #2563eb;
+  --selection-soft: rgba(37, 99, 235, 0.28);
+  --danger: #dc2626;
+  --warning: #f59e0b;
+
+  --t-words: #3f3f46;
+  --t-cuts: #f43f5e;
+  --t-captions: #ffd23f;
+  --t-featured: #b6ff3b;
+  --t-hook: #f472b6;
+  --t-camera: #22d3ee;
+  --t-grade: #a78bfa;
+  --t-visuals: #60a5fa;
+  --t-music: #34d399;
+  --t-sfx: #fb923c;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+
+  --font: system-ui, -apple-system, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  --glass: rgba(19, 19, 24, 0.72);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--font);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+.mono,
+.timecode,
+code {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+  }
+}

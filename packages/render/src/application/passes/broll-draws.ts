@@ -1,7 +1,9 @@
 import { containRect, coverSource, moved } from '../../domain/broll-layout.js';
+import { fullWidthRect, letterboxTrim } from '../../domain/broll-run.js';
+import { BROLL_MAX_UPSCALE } from '@reelsmith/schema';
 import type { BrollMotionValues } from '../../domain/broll-style-types.js';
 import { parseHexColor } from '../../domain/display-color.js';
-import type { Size } from '../../domain/geometry.js';
+import type { Rect, Size } from '../../domain/geometry.js';
 import type { ImageDraw, RgbaImage } from '../../ports/surface.port.js';
 import type { BrollArt } from '../broll-art.js';
 import type { PlacedBroll } from '../broll-place.js';
@@ -20,15 +22,18 @@ function pixel(rgba: readonly [number, number, number, number]): RgbaImage {
 /** The 1×1 fills one pass draws, each made once so the surface uploads each once. */
 export interface BrollFills {
   readonly black: RgbaImage;
+  readonly white: RgbaImage;
   /** A fill of `color` (`#rrggbb`); black for a colour it cannot read. */
   of(color: string): RgbaImage;
 }
 
 export function createBrollFills(): BrollFills {
   const black = pixel([0, 0, 0, 255]);
+  const white = pixel([255, 255, 255, 255]);
   const made = new Map<string, RgbaImage>();
   return {
     black,
+    white,
     of(color) {
       const hit = made.get(color);
       if (hit !== undefined) return hit;
@@ -77,12 +82,27 @@ function backdropDraw(input: BrollDrawInput): ImageDraw | undefined {
     const dest = frameRect(input.frame);
     return { image: art.backdrop, dest, opacity: motion.opacity, ...reuse(input, ':backdrop') };
   }
+  // The sequence's white page always covers the frame: a trimmed picture leaves bands round it.
+  if (placed.backdrop === 'white') {
+    return { image: input.fills.white, dest: frameRect(input.frame), opacity: motion.opacity };
+  }
   if (placed.backdrop === 'none' || !art.picture.hasAlpha) return undefined;
   const { fills } = input;
   const image =
     placed.backdrop === 'card' ? fills.of(placed.border?.color ?? '#000000') : fills.black;
   const dest = moved(placed.box, motion);
   return { image, dest, opacity: motion.opacity, ...shape(placed) };
+}
+
+const trims = new WeakMap<RgbaImage, Rect>();
+
+/** The letterbox trim, worked out once per decoded picture. */
+function trimOf(image: RgbaImage): Rect {
+  const hit = trims.get(image);
+  if (hit !== undefined) return hit;
+  const trim = letterboxTrim(image);
+  trims.set(image, trim);
+  return trim;
 }
 
 function pictureDraw(input: BrollDrawInput): ImageDraw {
@@ -92,6 +112,10 @@ function pictureDraw(input: BrollDrawInput): ImageDraw {
   const border = placed.border === undefined ? {} : { border: placed.border };
   const common = { image, opacity: motion.opacity, ...shape(placed), ...border, ...reuse(input) };
   if (placed.mode === 'contain') return { ...common, dest: containRect(image, at) };
+  if (placed.mode === 'full-width') {
+    const src = trimOf(image);
+    return { ...common, src, dest: fullWidthRect(at, src, BROLL_MAX_UPSCALE) };
+  }
   const src = coverSource(image, placed.box, placed.item.focus);
   return { ...common, src, dest: at };
 }

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "SCAFFOLD: the designer adds template.json (the featured word) and hooks/<preset>.json (hook cards); see README.md and docs/styles/hook-pack-brief.md. Until then the style does not load.",
+  "title": "Golden (scaffold, awaiting designer files)",
+  "description": "Editorial and warm: one serif word behind the speaker on each thought, a serif hook card, warm captions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["featured"],
+  "properties": {
+    "featured": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "One word or a short phrase set in a large serif behind the speaker, one cue per entry, while those words are spoken. Anchor one word, or a few short ones (16 characters at most). One cue per thought, about every 5–8 s.",
+      "x-reelsmith": {
+        "binder": "anchored-text",
+        "textLayer": "hero",
+        "fitWidthPx": 820,
+        "minSizePx": 77,
+        "placement": {
+          "to": "head",
+          "overlapPx": 40
+        }
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "anchor"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,40}$"
+          },
+          "anchor": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startWord", "endWord"],
+            "properties": {
+              "startWord": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "endWord": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Optional. One word or a short phrase (at most 16 characters), shown instead of the spoken words, e.g. '100' for 'hundred'."
+          }
+        }
+      }
+    },
+    "hook": {
+      "type": "object",
+      "description": "Optional hook card: a bold title over the first 2–4 seconds that tells a scrolling viewer why to stay. Write one sentence that promises the payoff, 8 words or fewer where you can, numbers as digits, no emoji, not a copy of the first spoken sentence (e.g. '3 mistakes I made as a new runner'). Set untilWord to the last word of the spoken opening line. Leave it out for no hook card.",
+      "x-reelsmith": {
+        "binder": "hook"
+      },
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The words on the card as they should read (at most 60 characters, 3 lines). The engine breaks the lines; '\\n' forces a break."
+        },
+        "preset": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "A hook preset of this style (list_assets lists them, the guide says when to use each); default: serif-title."
+        },
+        "palette": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "A colour set of the preset, or 'captions' to match the caption highlight colour; default: the preset's default."
+        },
+        "position": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+          "description": "A named position of the preset (upper, middle, top) or 'auto' (the default: the first one clear of the face)."
+        },
+        "untilWord": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Transcript word index: the card holds until this word ends, then plays its exit. Default: the preset's default length (3 s)."
+        },
+        "captions": {
+          "enum": ["hide", "show"],
+          "description": "Hide captions while the card shows (the default) or show both."
+        }
+      }
+    }
+  }
+}

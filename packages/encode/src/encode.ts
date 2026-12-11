@@ -4,6 +4,7 @@ import {
   type ShareCopyResult,
 } from './application/encode-share-copy.js';
 import { ok, type EngineError, type Result } from '@reelsmith/schema';
+import { cutSpan, type CutSpanRequest, type CutSpanResult } from './application/cut-span.js';
 import { createFfprobeSourceProbe } from './adapters/ffprobe-source-probe.adapter.js';
 import { createFolderAssetLibrary } from './adapters/folder-asset-library.adapter.js';
 import { createNodeFileHead } from './adapters/node-file-head.adapter.js';
@@ -25,6 +26,12 @@ import {
   type BackdropResult,
 } from './application/make-backdrop.js';
 import { probeBroll, type BrollProbeRequest } from './application/probe-broll.js';
+import {
+  openOverlayEncoder,
+  type OverlayEncoderRequest,
+} from './application/open-overlay-encoder.js';
+import { inspectClip, type ClipInfo, type InspectClipRequest } from './application/inspect-clip.js';
+import { openClipFrames, type ClipFrames } from './application/open-clip-frames.js';
 import { openBrollClip, type BrollClipFrames } from './application/open-broll-clip.js';
 import type { BrollClipRequest } from './domain/broll-clip-command.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
@@ -62,16 +69,27 @@ export interface Encode {
   openSourceFrames(req: SourceFramesRequest): Result<FrameSource, EngineError>;
   /** Rendered RGBA frames in → verified MP4 out (written as `.part`, renamed on close). */
   openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
+  /** Transparent RGBA frames in → verified ProRes 4444 `.mov` with alpha out (no sound). */
+  openOverlayEncoder(req: OverlayEncoderRequest): Result<FrameSink, EngineError>;
   /** Clip + cuts → finished reel without a render pass (also the fallback path). */
   encodeSourceReel(req: SourceReelRequest): Promise<Result<SourceReelResult, EngineError>>;
   /** Up to 8 JPEG stills (≤ 400 KB each) of a clip or reel, in request order. */
   grabFrames(req: GrabFramesRequest): Promise<Result<GrabbedFrame[], EngineError>>;
   /** Story mode: a no-footage clip (turning gradient + silence or the user's voiceover). */
   makeBackdrop(req: BackdropRequest): Promise<Result<BackdropResult, EngineError>>;
+  /**
+   * Video B-roll frames for one render (muted, decoded frame by frame, cropped to each box);
+   * close it when the render ends.
+   */
+  openClipFrames(signal?: AbortSignal): ClipFrames;
+  /** A B-roll clip's length and shape, and the start of its liveliest stretch. */
+  inspectClip(req: InspectClipRequest): Promise<Result<ClipInfo, EngineError>>;
   /** A copy under 28 MB of a finished reel, only when the reel is bigger (warnings, never errors). */
   makeShareCopy(req: ShareCopyRequest): Promise<Result<ShareCopyResult, EngineError>>;
   /** One B-roll file: image or video facts; a HEIC is converted to a cached PNG on macOS. */
   probeBroll(req: BrollProbeRequest): Promise<Result<BrollMediaFacts, EngineError>>;
+  /** One span of a long source as its own MP4: stream copy from a near keyframe, else re-encode. */
+  cutSpan(req: CutSpanRequest): Promise<Result<CutSpanResult, EngineError>>;
   /** One B-roll clip window as RGBA frames on the reel's grid, fitted to the box, muted. */
   openBrollClip(req: BrollClipRequest): Promise<Result<BrollClipFrames, EngineError>>;
 }
@@ -103,44 +121,50 @@ function brollProber(deps: EncodeDeps, probe: SourceProbe): Encode['probeBroll']
   return (req) => probeBroll({ runner: deps.runner, probe, fileHead, os }, req);
 }
 
+function reelDepsOf(deps: EncodeDeps) {
+  return {
+    ...deps,
+    probe: createFfprobeSourceProbe(deps),
+    assets: deps.assets ?? createFolderAssetLibrary(),
+    faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
+  };
+}
+
+type ReelDeps = ReturnType<typeof reelDepsOf>;
+
+/** A use case that needs the output encoders, run once the toolchain check found them. */
+function withEncoders<R, T>(
+  bound: { readonly toolchain: ToolchainCheck; readonly reelDeps: ReelDeps },
+  run: (deps: ReelDeps & { encoders: OutputEncoders }, req: R) => Promise<Result<T, EngineError>>,
+): (req: R) => Promise<Result<T, EngineError>> {
+  return async (req) => {
+    const encoders = await encodersFrom(bound.toolchain);
+    return encoders.ok ? run({ ...bound.reelDeps, encoders: encoders.value }, req) : encoders;
+  };
+}
+
 /**
  * Binds encode's use cases to their dependencies. Called once by the mcp composition root
  * with platform's ProcessRunner, binary paths from findBinary, and an OutputFs. The encoders
  * come from the first toolchain check (VideoToolbox, Media Foundation or OpenH264 by OS).
  */
 export function createEncode(deps: EncodeDeps): Encode {
-  const reelDeps = {
-    ...deps,
-    probe: createFfprobeSourceProbe(deps),
-    assets: deps.assets ?? createFolderAssetLibrary(),
-    faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
-  };
+  const reelDeps = reelDepsOf(deps);
   const toolchain = onceToolchain(deps);
+  const bound = { toolchain, reelDeps };
   return {
     checkToolchain: toolchain,
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),
-    openReelEncoder: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok
-        ? openReelEncoder({ ...reelDeps, encoders: encoders.value }, req)
-        : encoders;
-    },
-    encodeSourceReel: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok
-        ? encodeSourceReel({ ...reelDeps, encoders: encoders.value }, req)
-        : encoders;
-    },
+    openReelEncoder: withEncoders(bound, openReelEncoder),
+    openOverlayEncoder: (req) => openOverlayEncoder(reelDeps, req),
+    encodeSourceReel: withEncoders(bound, encodeSourceReel),
     grabFrames: (req) => grabFrames(reelDeps, req),
     probeBroll: brollProber(deps, reelDeps.probe),
     openBrollClip: (req) => openBrollClip(reelDeps, req),
-    makeBackdrop: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok ? makeBackdrop({ ...reelDeps, encoders: encoders.value }, req) : encoders;
-    },
-    makeShareCopy: async (req) => {
-      const encoders = await encodersFrom(toolchain);
-      return encoders.ok ? makeShareCopy({ ...reelDeps, encoders: encoders.value }, req) : encoders;
-    },
+    openClipFrames: (signal) => openClipFrames(reelDeps, signal),
+    inspectClip: (req) => inspectClip(reelDeps, req),
+    makeBackdrop: withEncoders(bound, makeBackdrop),
+    makeShareCopy: withEncoders(bound, makeShareCopy),
+    cutSpan: withEncoders(bound, cutSpan),
   };
 }

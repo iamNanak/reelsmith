@@ -7,12 +7,13 @@ import { fixtureAnalysis, fixturePlan, STYLES_DIR } from '../render-harness.js';
 
 /**
  * A style without captions.json must render exactly as before per-style caption looks and
- * Lottie text fit existed. The hash below was captured on main (fc3f3b8) before that work.
+ * Lottie text fit existed. The hash was captured on main (fc3f3b8) before that work, then
+ * re-pinned for smart captions (auto highlight, clause and cut page breaks, adaptive scrim).
  * Pixels from the native compositor can differ between CPU architectures, so the pin is kept
  * per platform; CI's integration job runs on macos-15 (arm64).
  */
 const PINNED: Readonly<Record<string, string>> = {
-  'darwin-arm64': '4248dde19e0d9637325e031e234715715746b25ed4ab03b9d481504120989d3d',
+  'darwin-arm64': '967347d2debe2e6d75ef9381bda85a22d0375252fecce15aa5070a48d5078d8d',
 };
 
 const platform = `${process.platform}-${process.arch}`;

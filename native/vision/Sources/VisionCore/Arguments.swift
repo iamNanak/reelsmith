@@ -46,6 +46,8 @@ public struct SegmentOptions: Equatable, Sendable {
 
 public enum Command: Equatable, Sendable {
   case segment(SegmentOptions)
+  /// Finds text in BGRA frames of `FrameSize` read from stdin; one JSON line out per frame.
+  case text(FrameSize)
   case version
 }
 
@@ -63,8 +65,9 @@ public enum ArgumentError: Error, Equatable, Sendable {
 
   public var message: String {
     switch self {
-    case .missingCommand: return "missing command: expected 'segment' or 'version'"
-    case .unknownCommand(let c): return "unknown command '\(c)': expected 'segment' or 'version'"
+    case .missingCommand: return "missing command: expected 'segment', 'text' or 'version'"
+    case .unknownCommand(let c):
+      return "unknown command '\(c)': expected 'segment', 'text' or 'version'"
     case .unexpectedArgument(let a): return "unexpected argument '\(a)'"
     case .unknownFlag(let f): return "unknown flag '\(f)'"
     case .duplicateFlag(let f): return "flag '\(f)' given more than once"
@@ -81,6 +84,7 @@ public enum ArgumentError: Error, Equatable, Sendable {
 /// Parses the CLI arguments (without the program name) into a `Command`.
 public enum ArgumentParser {
   static let segmentFlags: Set<String> = ["--in-size", "--out-size", "--quality", "--ema"]
+  static let textFlags: Set<String> = ["--in-size"]
 
   public static func parse(_ args: [String]) throws(ArgumentError) -> Command {
     guard let first = args.first else { throw .missingCommand }
@@ -91,17 +95,22 @@ public enum ArgumentParser {
       return .version
     case "segment":
       return .segment(try parseSegment(flags: try collectFlags(rest)))
+    case "text":
+      let flags = try collectFlags(rest, allowed: textFlags)
+      return .text(try size(flags, "--in-size"))
     default:
       throw .unknownCommand(first)
     }
   }
 
-  static func collectFlags(_ args: [String]) throws(ArgumentError) -> [String: String] {
+  static func collectFlags(
+    _ args: [String], allowed: Set<String> = segmentFlags
+  ) throws(ArgumentError) -> [String: String] {
     var flags: [String: String] = [:]
     var index = 0
     while index < args.count {
       let flag = args[index]
-      guard segmentFlags.contains(flag) else { throw .unknownFlag(flag) }
+      guard allowed.contains(flag) else { throw .unknownFlag(flag) }
       guard index + 1 < args.count else { throw .missingValue(flag) }
       guard flags[flag] == nil else { throw .duplicateFlag(flag) }
       flags[flag] = args[index + 1]

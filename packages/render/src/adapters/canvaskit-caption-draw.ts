@@ -1,4 +1,4 @@
-import type { Canvas } from 'canvaskit-wasm';
+import type { Canvas, ImageFilter } from 'canvaskit-wasm';
 import type { Plate } from '../domain/caption-plates.js';
 import type { CaptionPaint, CaptionShadow, CaptionStroke } from '../domain/caption-paint.js';
 import type { TextRun } from '../domain/caption-runs.js';
@@ -25,6 +25,14 @@ const SHADOWS = {
 /** The paragraph text-style shadows for one shadow kind; `none` has none. */
 export function captionShadows(stage: CkStage, kind: CaptionShadow) {
   if (kind === 'none') return [];
+  if (typeof kind === 'object') {
+    // A wide halo and a tight core, so the glow reads as light rather than as a shadow.
+    const color = hexColor(stage, kind.glow);
+    return [
+      { color, offset: [0, 0], blurRadius: kind.blurPx },
+      { color, offset: [0, 0], blurRadius: Math.max(1, kind.blurPx / 3) },
+    ];
+  }
   const { alpha, offset, blurRadius } = SHADOWS[kind];
   return [{ color: stage.ck.Color(0, 0, 0, alpha), offset: [...offset], blurRadius }];
 }
@@ -58,7 +66,9 @@ export interface RunLayer {
 export function runLayers(paint: CaptionPaint): RunLayer[] {
   const { stroke } = paint;
   const layers = (runs: readonly TextRun[]): RunLayer[] => {
-    const outlines = stroke === undefined ? [] : runs.map((run) => ({ ...run, stroke }));
+    // Text on a pill has no outline: a dark stroke under dark text merges the letters.
+    const outlined = runs.filter((run) => run.onPill !== true);
+    const outlines = stroke === undefined ? [] : outlined.map((run) => ({ ...run, stroke }));
     const fills = runs.map((run) => ({ ...run, stroke: undefined }));
     return [...outlines, ...fills].map((run) => {
       const lowest = stroke === undefined || run.stroke !== undefined;
@@ -72,17 +82,54 @@ export function runLayers(paint: CaptionPaint): RunLayer[] {
   return [...layers(still), ...layers(popped)];
 }
 
-/** Calls `draw` with the canvas scaled about the run's pivot when it pops; else as it is. */
-export function drawScaled(canvas: Canvas, run: TextRun, draw: () => void): void {
-  const { pop } = run;
-  if (pop === undefined || pop.scale === 1) {
+function moves(run: TextRun): boolean {
+  const scaled = run.pop !== undefined && run.pop.scale !== 1;
+  return scaled || run.tilt !== undefined || run.enter !== undefined;
+}
+
+/** The run's own transform: its entrance drop, its wobble, then its pop about its pivot. */
+function transform(canvas: Canvas, run: TextRun): void {
+  const { pop, tilt, enter } = run;
+  if (enter !== undefined) canvas.translate(0, enter.dy);
+  if (tilt !== undefined) {
+    canvas.translate(0, tilt.dy);
+    canvas.rotate(tilt.deg, tilt.pivotX, tilt.pivotY);
+  }
+  if (pop === undefined || pop.scale === 1) return;
+  canvas.translate(pop.pivotX, pop.pivotY);
+  canvas.scale(pop.scale, pop.scale);
+  canvas.translate(-pop.pivotX, -pop.pivotY);
+}
+
+/** A blur-in word's remaining blur as a Gaussian with `px` as its sigma (CSS blur()); none at 0. */
+function blurFilter(stage: CkStage, px: number): ImageFilter | undefined {
+  if (px <= 0) return undefined;
+  return stage.ck.ImageFilter.MakeBlur(px, px, stage.ck.TileMode.Decal, null);
+}
+
+/** Draws the run moved as it moves (entrance, wobble, pop), in a layer while it fades in. */
+export function drawMoved(
+  { stage, canvas }: { readonly stage: CkStage; readonly canvas: Canvas },
+  run: TextRun,
+  draw: () => void,
+): void {
+  if (!moves(run)) {
     draw();
     return;
   }
   canvas.save();
-  canvas.translate(pop.pivotX, pop.pivotY);
-  canvas.scale(pop.scale, pop.scale);
-  canvas.translate(-pop.pivotX, -pop.pivotY);
+  transform(canvas, run);
+  const alpha = run.enter?.alpha ?? 1;
+  if (alpha < 1) {
+    const paint = new stage.ck.Paint();
+    paint.setAlphaf(alpha);
+    const blur = blurFilter(stage, run.enter?.blurPx ?? 0);
+    if (blur !== undefined) paint.setImageFilter(blur);
+    canvas.saveLayer(paint);
+    paint.delete();
+    blur?.delete();
+  }
   draw();
+  if (alpha < 1) canvas.restore();
   canvas.restore();
 }

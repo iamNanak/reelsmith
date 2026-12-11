@@ -1,4 +1,6 @@
 import {
+  BROLL_SPLIT_FIRST_CHANGE_MS,
+  brollSources,
   canvasSize,
   splitRow,
   type BrollLayout,
@@ -6,6 +8,7 @@ import {
   type PlanIssue,
 } from '@reelsmith/schema';
 import { cardBox, overlayBoxes, pickOverlayBox, splitBoxes } from '../domain/broll-layout.js';
+import { runTiming, type RunTiming } from '../domain/broll-run.js';
 import type { ScheduledBroll } from '../domain/broll-schedule.js';
 import type { BrollStyle } from '../domain/broll-style.js';
 import { scaled, type FrameLayout } from '../domain/frame-layout.js';
@@ -19,15 +22,18 @@ export interface PlacedBroll extends ScheduledBroll {
   readonly layout: BrollLayout;
   /** Where the picture rests, in frame pixels. */
   readonly box: Rect;
-  readonly mode: 'cover' | 'contain';
+  /** full-width: as wide as the box, letterbox trimmed, never past BROLL_MAX_UPSCALE. */
+  readonly mode: 'cover' | 'contain' | 'full-width';
   readonly clip?: Rect;
   readonly radiusPx?: number;
   readonly border?: { readonly color: string; readonly widthPx: number };
   /** Card only: how dark the footage around it goes. */
   readonly dimOpacity?: number;
   /** What fills the box under a picture with see-through parts. */
-  readonly backdrop: 'black' | 'blur' | 'card' | 'none';
+  readonly backdrop: 'black' | 'blur' | 'card' | 'white' | 'none';
   readonly speakerHalf?: 'top' | 'bottom';
+  /** A run (extraPaths): the art keys (brollSources) shown one at a time, and their holds. */
+  readonly run?: { readonly sources: readonly string[]; readonly timing: RunTiming };
 }
 
 /** How one layout sits on the canvas, without its timing. */
@@ -97,6 +103,36 @@ export function wholeFramePlacement(
   return { box, mode: 'cover', backdrop: 'black' };
 }
 
+/** The area a sequence picture sits in: the frame above the captions when they sit low. */
+function sequenceArea(input: PlacementInput): Rect {
+  const whole = frameRect(input.layout);
+  const top = input.captionBox?.y;
+  if (top === undefined || top < whole.height / 2) return whole;
+  return { ...whole, height: top };
+}
+
+/** A sequence: one picture at a time, full width on white, above the captions (R31). */
+export function sequencePlacement(input: PlacementInput): BrollPlacement {
+  return { box: sequenceArea(input), mode: 'full-width', backdrop: 'white' };
+}
+
+/** The pictures of an item with extraPaths, taking turns over its window. */
+export function runOf(
+  s: Pick<ScheduledBroll, 'item' | 'startMs' | 'endMs'>,
+  layout: BrollLayout,
+): PlacedBroll['run'] {
+  const sources = brollSources(s.item).map((source) => source.key);
+  if (sources.length < 2) return undefined;
+  const timing = runTiming({
+    count: sources.length,
+    windowMs: s.endMs - s.startMs,
+    ...(s.item.holdMs === undefined ? {} : { holdMs: s.item.holdMs }),
+    // The opening split changes its top picture by 2 s, so the hook never reads as a still.
+    ...(layout === 'split-top' ? { firstMaxMs: BROLL_SPLIT_FIRST_CHANGE_MS } : {}),
+  });
+  return { sources, timing };
+}
+
 function splitFallback(s: ScheduledBroll): PlanIssue {
   return {
     severity: 'warning',
@@ -131,11 +167,14 @@ function placeSplit(
   };
   // Splits cut in and out hard, like split visuals: the footage band has no fade, so a picture
   // fading in over the empty half would show black (final review I4). The entry sound stays.
-  return { placed: { ...s, entryMs: 0, exitMs: 0, layout, ...where }, split };
+  const run = runOf(s, layout);
+  const placed = { ...s, entryMs: 0, exitMs: 0, layout, ...where };
+  return { placed: run === undefined ? placed : { ...placed, run }, split };
 }
 
 function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollSceneSetup }): Placed {
-  const { layout, id, position } = s.item;
+  const { id, position } = s.item;
+  const layout = s.item.layout;
   switch (layout) {
     case 'card':
       return { placed: { ...s, layout, ...cardPlacement(input) } };
@@ -149,11 +188,15 @@ function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollScene
       const aim = input.scene.aims.get(id) ?? { x: 0.5, y: 0.5 };
       return placeSplit(s, { ...input, aim }, layout);
     }
+    case 'sequence': {
+      const run = runOf(s, layout);
+      const placed = { ...s, layout, ...sequencePlacement(input) };
+      return { placed: run === undefined ? placed : { ...placed, run } };
+    }
     default:
       return { placed: { ...s, layout, ...wholeFramePlacement(input, layout) } };
   }
 }
-
 /**
  * Lays out every scheduled B-roll on this canvas once the captions are known (decision 0014).
  * Splits become split windows for the footage passes, or a card with BROLL_SPLIT_FALLBACK

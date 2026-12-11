@@ -7,6 +7,8 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import type { Job } from '../domain/job.js';
+import { hasRenderOptions, renderJobKey, type RenderOptions } from '../domain/render-options.js';
+import { activeLook, checkLook, renderKey, type RenderLook } from '../domain/render-look.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
 import type { FileInspector, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { checkClipFresh } from './clip-freshness.js';
@@ -33,16 +35,26 @@ function requiredFreeBytes(clipBytes: number, canvases: number): number {
 }
 
 /**
- * Queues a render of a stored plan. The same planId returns the same job (queued, running or
- * done) unless `force` is set. Checks run before queueing so the agent hears about a changed
+ * Queues a render of a stored plan. The same planId and options return the same job (queued,
+ * running or done) unless `force` is set. Checks run before queueing so the agent hears about a changed
  * clip or a full disk at once instead of after waiting in the queue.
  */
 export async function submitRender(
   deps: RenderDeps,
-  req: { planId: string; force?: boolean | undefined },
+  req: {
+    planId: string;
+    force?: boolean | undefined;
+    options?: RenderOptions | undefined;
+    look?: RenderLook | undefined;
+  },
 ): Promise<Result<Job, EngineError>> {
   const force = req.force === true;
-  const existing = force ? undefined : await deps.queue.findReusable(req.planId);
+  const checked = checkLook(req.look ?? {});
+  if (!checked.ok) return checked;
+  const options = req.options ?? {};
+  const look = activeLook(checked.value);
+  const key = renderKey(renderJobKey(req.planId, options), look);
+  const existing = force ? undefined : await deps.queue.findReusable(key);
   if (existing !== undefined) {
     return ok(existing);
   }
@@ -57,11 +69,23 @@ export async function submitRender(
   return ok(
     await deps.queue.submit({
       kind: 'render',
-      key: req.planId,
-      input: { planId: req.planId },
+      key,
+      input: renderInput(req.planId, { options, look }),
       force,
     }),
   );
+}
+
+/** The job's input: sound options and look only when they change the render. */
+function renderInput(
+  planId: string,
+  extra: { options: RenderOptions; look: RenderLook },
+): Job['input'] {
+  return {
+    planId,
+    ...(hasRenderOptions(extra.options) ? { render: extra.options } : {}),
+    ...(Object.keys(extra.look).length === 0 ? {} : { look: extra.look }),
+  };
 }
 
 export async function loadPlanAndAnalysis(

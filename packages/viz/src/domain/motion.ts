@@ -1,14 +1,16 @@
 import { splitActiveRange, type TimeRange, type TimelineWord } from '@reelsmith/schema';
-import { easeCubicIn, easeCubicOut } from 'd3-ease';
+import { ease } from './easing.js';
+import { motionTiming, type MotionIntensity, type OverlayTiming } from './motion-timing.js';
 
-/** Entry length: inside the 300–500 ms the design rules allow, eased out. */
-export const ENTRY_MS = 400;
-/** Fade-out length; the fade ends before the next visual starts. */
-export const EXIT_MS = 300;
+const NORMAL = motionTiming('overlay-graphic');
+/** Entry length at normal intensity (the shared motion table's overlay-graphic row). */
+export const ENTRY_MS = NORMAL.inMs;
+/** Fade-out length at normal intensity; the fade ends before the next visual starts. */
+export const EXIT_MS = NORMAL.outMs;
 /** The visual starts entering this long before its first word, so it is in place on time. */
-export const LEAD_MS = 200;
+export const LEAD_MS = NORMAL.leadMs;
 /** How long the visual stays after its last word when nothing follows it. */
-export const HOLD_MS = 800;
+export const HOLD_MS = NORMAL.holdMs;
 
 /** When a visual is on screen, in output ms. */
 export interface MotionTiming {
@@ -20,15 +22,29 @@ export interface MotionTiming {
   readonly exitByMs?: number;
   /** True for a split visual: hard cuts on its words, no lead, hold, fade or rise. */
   readonly hardCut?: boolean;
+  /** The shared motion table's intensity; normal when absent. */
+  readonly intensity?: MotionIntensity;
+}
+
+function rowOf(timing: MotionTiming): OverlayTiming {
+  return motionTiming('overlay-graphic', timing.intensity);
 }
 
 /** Output ms during which the visual draws anything. */
 export function visualActiveRange(timing: MotionTiming): TimeRange {
   if (timing.hardCut === true) return splitActiveRange(timing.window, timing.exitByMs);
-  const startMs = Math.max(0, timing.window.startMs - LEAD_MS);
-  const holdEnd = timing.window.endMs + HOLD_MS;
+  const row = rowOf(timing);
+  const startMs = Math.max(0, timing.window.startMs - row.leadMs);
+  const holdEnd = timing.window.endMs + row.holdMs;
   const endMs = Math.min(holdEnd, timing.exitByMs ?? holdEnd);
   return { startMs, endMs: Math.max(startMs, endMs) };
+}
+
+/** A word as it is heard: its text and when it starts and ends, in ms from the visual's start. */
+export interface SpokenWord {
+  readonly text: string;
+  readonly startMs: number;
+  readonly endMs: number;
 }
 
 /** Where one frame sits in a visual's life. Times are ms from the visual's start. */
@@ -45,6 +61,23 @@ export interface Motion {
   readonly opacity: number;
   /** Data progress 0..1 (counter, bar length, line draw), eased out, 1 from settleMs on. */
   readonly value: number;
+  /** The shared motion table's overlay row this visual moves by (stagger, item entrances). */
+  readonly timing: OverlayTiming;
+  /** The anchored words in the order spoken; missing when the timing has none. */
+  readonly spoken?: readonly SpokenWord[];
+}
+
+/** The words heard on screen, in local ms; a word joined to another shows under that one. */
+function spokenWords(timing: MotionTiming, startMs: number): { spoken?: readonly SpokenWord[] } {
+  if (timing.words === undefined) return {};
+  const spoken = timing.words
+    .filter((word) => word.joinedTo === undefined)
+    .map((word) => ({
+      text: word.text,
+      startMs: word.output.startMs - startMs,
+      endMs: word.output.endMs - startMs,
+    }));
+  return { spoken };
 }
 
 /** The word values settle on: the emphasised one, else the first with a digit, else the last. */
@@ -63,13 +96,13 @@ function clamp01(value: number): number {
 /** Eased-out progress of `localMs` from `fromMs` to `toMs`: 0 before, 1 after. */
 export function easedProgress(localMs: number, fromMs: number, toMs: number): number {
   if (toMs <= fromMs) return localMs >= toMs ? 1 : 0;
-  return easeCubicOut(clamp01((localMs - fromMs) / (toMs - fromMs)));
+  return ease(NORMAL.enter, clamp01((localMs - fromMs) / (toMs - fromMs)));
 }
 
 function settleTime(timing: MotionTiming, startMs: number, exitStartMs: number): number {
   const word = stressedWord(timing.words ?? []);
   const absolute = word?.output.endMs ?? timing.window.endMs;
-  return Math.max(ENTRY_MS, Math.min(absolute - startMs, exitStartMs));
+  return Math.max(rowOf(timing).inMs, Math.min(absolute - startMs, exitStartMs));
 }
 
 /** Motion for the frame at output time `atMs`, or undefined when the visual is off screen. */
@@ -78,11 +111,12 @@ export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined
   if (atMs < range.startMs || atMs >= range.endMs) return undefined;
   const localMs = atMs - range.startMs;
   const durationMs = range.endMs - range.startMs;
-  const exitStartMs = Math.max(0, durationMs - EXIT_MS);
+  const row = rowOf(timing);
+  const exitStartMs = Math.max(0, durationMs - row.outMs);
   if (timing.hardCut === true) return hardCutMotion(timing, range, localMs);
   const settleMs = settleTime(timing, range.startMs, exitStartMs);
-  const entry = easedProgress(localMs, 0, ENTRY_MS);
-  const exit = 1 - easeCubicIn(clamp01((localMs - exitStartMs) / EXIT_MS));
+  const entry = ease(row.enter, clamp01(localMs / row.inMs));
+  const exit = 1 - ease(row.exit, clamp01((localMs - exitStartMs) / row.outMs));
   return {
     localMs,
     durationMs,
@@ -91,6 +125,8 @@ export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined
     entry,
     opacity: Math.min(entry, exit),
     value: easedProgress(localMs, 0, settleMs),
+    timing: row,
+    ...spokenWords(timing, range.startMs),
   };
 }
 
@@ -106,5 +142,7 @@ function hardCutMotion(timing: MotionTiming, range: TimeRange, localMs: number):
     entry: 1,
     opacity: 1,
     value: easedProgress(localMs, 0, settleMs),
+    timing: rowOf(timing),
+    ...spokenWords(timing, range.startMs),
   };
 }

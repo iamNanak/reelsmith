@@ -1,14 +1,18 @@
+import type { RenderLook } from './render-look.js';
 import {
   err,
   ok,
   type Canvas,
   type EngineError,
+  type FrameRate,
   type PlanIssue,
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
+import type { RenderOptions, VoiceSummary } from './render-options.js';
 
-export type JobKind = 'analyze' | 'render' | 'clone' | 'story' | 'install';
+export type JobKind =
+  'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export' | 'shots' | 'cut';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -17,6 +21,10 @@ export interface JobInput {
   readonly language?: string;
   /** render: the stored plan to render. */
   readonly planId?: string;
+  /** render: voice clean-up and censoring asked for on top of the plan. */
+  readonly render?: RenderOptions;
+  /** render: emoji pops, transitions and auto colour on top of the plan; absent adds none. */
+  readonly look?: RenderLook;
   /** clone: the resolved, real reel paths, the profile name and id. */
   readonly files?: readonly string[];
   readonly name?: string;
@@ -25,6 +33,34 @@ export interface JobInput {
   readonly story?: StoryJobInput;
   /** install: the asset ids to download (only ones not installed when it was asked). */
   readonly assetIds?: readonly string[];
+  /** shots: the analysis whose clip (clipPath) is scanned for shots and keyframes. */
+  readonly analysisId?: string;
+  /** cut: the clip of a long source (analysisId) to cut out and analyse on its own. */
+  readonly clipId?: string;
+  /** export: the finished reel to build the editor project from. */
+  readonly project?: ProjectJobInput;
+}
+
+/** The render a project export is built from: its plan and first reel (export_project). */
+export interface ProjectJobInput {
+  readonly renderJobId: string;
+  readonly reelPath: string;
+  readonly canvas: Canvas;
+  readonly frameRate: FrameRate;
+  readonly durationMs: number;
+  /** Also render the graphics overlay (ProRes 4444 with alpha). */
+  readonly overlay: boolean;
+  /** The render's social look: its emoji pops and flashes go on the overlay too. */
+  readonly look?: RenderLook;
+}
+
+/** Files a project export wrote beside the reel. */
+export interface ProjectFilesResult {
+  readonly fcpxmlPath: string;
+  readonly xmemlPath: string;
+  readonly overlayPath?: string;
+  /** The spoken-word SRT the editors can import as captions; absent when nothing is said. */
+  readonly subtitlePath?: string;
 }
 
 /** A story to turn into a backdrop clip plus an analysis (the story tool). */
@@ -65,11 +101,25 @@ export interface JobResult {
   readonly shareOutputPath?: string;
   /** render: every canvas, in plan order. */
   readonly outputs?: readonly ReelOutput[];
+  /** render: what was done to the voice (clean-up level, censored words). */
+  readonly voice?: VoiceSummary;
   /** clone: the saved StyleProfile's id. */
   readonly profileId?: string;
   /** install: the asset ids now on disk, and the bytes this job downloaded. */
   readonly installed?: readonly string[];
   readonly downloadedBytes?: number;
+  /** export: the editor project files. */
+  readonly project?: ProjectFilesResult;
+  /** shots: how many shots the clip has. */
+  readonly shotCount?: number;
+  /** render of a clip plan: the cover image beside the reel. */
+  readonly coverPath?: string;
+  /** cut: the clip's own file; analysisId is then that file's analysis. */
+  readonly cut?: {
+    readonly path: string;
+    readonly offsetMs: number;
+    readonly mode: 'copy' | 'encode';
+  };
   /** Things that did not stop the job but the agent should hear about (missing models…). */
   readonly warnings?: readonly PlanIssue[];
 }
@@ -163,6 +213,9 @@ const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
   clone: 'cj',
   story: 'sj',
   install: 'ij',
+  export: 'ej',
+  shots: 'hj',
+  cut: 'xj',
 };
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */

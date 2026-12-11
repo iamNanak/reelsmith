@@ -1,6 +1,6 @@
 import type { FrameRate } from '@reelsmith/schema';
 import { frameIndexAtMs } from './frame-clock.js';
-import type { Rect, Size } from './geometry.js';
+import type { FrameView, Rect, Size } from './geometry.js';
 
 /**
  * The camera's view: the part of the frame that fills the canvas. Footage reaches render
@@ -95,5 +95,33 @@ export function cameraView(
     y: clamp(zoom.target.y - height / 2, 0, frame.height - height),
     width,
     height,
+  };
+}
+
+interface Zoom {
+  readonly scale: number;
+  readonly target: { x: number; y: number };
+}
+
+/**
+ * The camera on a blur-filled clip: it pushes in inside the sharp `picture` (canvas pixels),
+ * which keeps its place, instead of scaling the whole canvas so the picture box grows. The
+ * returned view is the full-surface rect that draws the zoomed picture over itself; `clip`
+ * keeps the backdrop around it still.
+ */
+export function pictureView(frame: Size, picture: Rect, zoom: Zoom): FrameView | undefined {
+  const covers = picture.x <= 0 && picture.y <= 0;
+  if (covers && picture.width >= frame.width && picture.height >= frame.height) {
+    return cameraView(frame, zoom);
+  }
+  const target = { x: zoom.target.x - picture.x, y: zoom.target.y - picture.y };
+  const inner = cameraView(picture, { scale: zoom.scale, target });
+  if (inner === undefined) return undefined;
+  return {
+    x: picture.x + inner.x - picture.x / zoom.scale,
+    y: picture.y + inner.y - picture.y / zoom.scale,
+    width: frame.width / zoom.scale,
+    height: frame.height / zoom.scale,
+    clip: picture,
   };
 }

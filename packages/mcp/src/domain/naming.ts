@@ -20,6 +20,15 @@ export function reelFileNames(clipPath: string, canvases: readonly Canvas[]): st
   );
 }
 
+/** The path reels of one clip are named after: "/x/talk.mov", "c12-87" → "/x/talk c12-87.mov". */
+export function clipNamePath(sourcePath: string, clipId: string): string {
+  const dot = sourcePath.lastIndexOf('.');
+  const slash = Math.max(sourcePath.lastIndexOf('/'), sourcePath.lastIndexOf('\\'));
+  return dot > slash + 1
+    ? `${sourcePath.slice(0, dot)} ${clipId}${sourcePath.slice(dot)}`
+    : `${sourcePath} ${clipId}`;
+}
+
 /** "take1.mp4", 3 → "take1 (3).mp4"; copy 1 is the name itself. */
 export function withCopyNumber(fileName: string, copy: number): string {
   if (copy <= 1) {
@@ -48,6 +57,14 @@ export function sharePathFor(reelPath: string): string {
   return `${stem}${SHARE_SUFFIX}`;
 }
 
+const COVER_SUFFIX = ' cover.jpg';
+
+/** The cover image beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2) cover.jpg". */
+export function coverPathFor(reelPath: string): string {
+  const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
+  return `${stem}${COVER_SUFFIX}`;
+}
+
 /**
  * The subtitle file beside a reel: "/r/take1 (2).mp4" → "/r/take1 (2).srt", and with a
  * translation language (`captions.translation.lang`, verbatim) "/r/take1 (2).en.srt".
@@ -55,6 +72,24 @@ export function sharePathFor(reelPath: string): string {
 export function subtitlePathFor(reelPath: string, ext: 'srt' | 'vtt', lang?: string): string {
   const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
   return lang === undefined ? `${stem}.${ext}` : `${stem}.${lang}.${ext}`;
+}
+
+/** The project export's files beside a reel: "/r/take1.mp4" → "/r/take1.fcpxml" and so on. */
+export interface ProjectPaths {
+  /** FCPXML 1.10 for Final Cut Pro and DaVinci Resolve. */
+  readonly fcpxml: string;
+  /** Premiere Pro XML (xmeml 4). */
+  readonly xmeml: string;
+  /** The graphics layer: ProRes 4444 with alpha. */
+  readonly overlay: string;
+}
+
+const PROJECT_SUFFIXES = ['.fcpxml', ' premiere.xml', ' overlay.mov'] as const;
+
+export function projectPathsFor(reelPath: string): ProjectPaths {
+  const stem = reelPath.endsWith('.mp4') ? reelPath.slice(0, -'.mp4'.length) : reelPath;
+  const [fcpxml, xmeml, overlay] = PROJECT_SUFFIXES.map((suffix) => `${stem}${suffix}`);
+  return { fcpxml: fcpxml ?? '', xmeml: xmeml ?? '', overlay: overlay ?? '' };
 }
 
 /**
@@ -66,7 +101,7 @@ const SUBTITLE_EXT = /^(.+)\.(?:srt|vtt)$/;
 
 /**
  * Names in the reels folder that a new reel must not take: every file, every `.part` under its
- * final name, and for a share copy or a subtitle file its reel's name too, so a new reel never
+ * final name, and for a share copy, a cover or a subtitle file its reel's name too, so a new reel never
  * lands beside an old share copy ("take1.mp4" next to someone else's "take1 share.mp4").
  */
 export function takenReelNames(listing: readonly string[]): Set<string> {
@@ -78,10 +113,14 @@ export function takenReelNames(listing: readonly string[]): Set<string> {
   );
 }
 
-/** The reel a share copy or a subtitle file belongs to ("take1 share.mp4" → "take1.mp4"). */
+/** The reel a share copy, subtitle or project file belongs to ("take1 share.mp4" → "take1.mp4"). */
 function reelNameOf(final: string): string[] {
-  if (final.endsWith(SHARE_SUFFIX)) {
-    return [`${final.slice(0, -SHARE_SUFFIX.length)}.mp4`];
+  const suffix = [SHARE_SUFFIX, ...PROJECT_SUFFIXES].find((end) => final.endsWith(end));
+  if (suffix !== undefined) {
+    return [`${final.slice(0, -suffix.length)}.mp4`];
+  }
+  if (final.endsWith(COVER_SUFFIX)) {
+    return [`${final.slice(0, -COVER_SUFFIX.length)}.mp4`];
   }
   // "x.cut.srt" belongs to "x.cut.mp4", or to "x.mp4" when ".cut" is a language code.
   const whole = SUBTITLE_EXT.exec(final)?.[1];

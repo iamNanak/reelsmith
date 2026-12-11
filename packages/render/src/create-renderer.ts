@@ -4,9 +4,11 @@ import { createAjvSlotValidator } from './adapters/ajv-slot-validator.adapter.js
 import { createCanvasKitPainter } from './adapters/canvaskit-painter.adapter.js';
 import { createFsFaceTrackSource } from './adapters/fs-face-track-source.adapter.js';
 import { createFsFontProvider } from './adapters/fs-font-provider.adapter.js';
+import { createFsImageSource } from './adapters/fs-image-source.adapter.js';
 import { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 import { napiCompositing } from './adapters/napi-blend-probe.js';
 import { createNapiImageDecoder } from './adapters/napi-image-decoder.adapter.js';
+import { createNapiGraphicsSurface } from './adapters/napi-graphics-surface.adapter.js';
 import { createNapiSurface } from './adapters/napi-surface.adapter.js';
 import { createBrollSounds, type BrollSounds } from './application/broll-sounds-for.js';
 import { createRenderJob, type RenderFn } from './application/render-job.js';
@@ -19,6 +21,8 @@ import type { BrollClipSource } from './ports/broll-clip.port.js';
 import type { ImageSource } from './ports/display-list-painter.port.js';
 import type { ImageDecoder } from './ports/image-decoder.port.js';
 import type { VisualFrameFn } from './ports/visual-frames.port.js';
+import type { EmojiFrameFn } from './ports/emoji-frames.port.js';
+import { createFsEmojiImages } from './adapters/fs-emoji-images.adapter.js';
 
 export interface RendererDeps {
   /** Folder of style folders (`<stylesDir>/<id>/template.json`, `slots.schema.json`). */
@@ -29,10 +33,18 @@ export interface RendererDeps {
   readonly installedFontsDir?: string;
   /** @reelsmith/viz's frame function; without it plan.visuals are skipped with a warning. */
   readonly visualFrames?: VisualFrameFn;
-  /** Images that display lists refer to; none by default. */
+  /** Images that display lists refer to; by default pictures on disk by absolute path. */
   readonly images?: ImageSource;
   /** Decodes B-roll pictures; defaults to the napi adapter (createNapiImageDecoder). */
   readonly imageDecoder?: ImageDecoder;
+  /** Emoji pops: viz's template and where the emoji pack's files are; without it pops are skipped. */
+  readonly emojis?: {
+    readonly frames: EmojiFrameFn;
+    /** The asset store's emoji folder. */
+    readonly dir: string;
+    /** Code → file under `dir` (viz's emojiFileName). */
+    readonly fileFor: (code: string) => string;
+  };
   /**
    * Reads B-roll clips (video, animated GIF/WebP) as frames; mcp adapts encode's openBrollClip.
    * Without it a plan with a clip fails with BROLL_CLIPS_MISSING before frame 0.
@@ -85,12 +97,16 @@ export function createRenderer(deps: RendererDeps): Renderer {
     fonts: createFsFontProvider(deps),
     createPainter: createCanvasKitPainter,
     createSurface: (size) => createNapiSurface(size, { bands: compositing.bands }),
+    createGraphicsSurface: createNapiGraphicsSurface,
     skipSpeakerOverOwnFootage: compositing.skipSpeakerOverOwnFootage,
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: createFsFaceTrackSource(),
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),
-    ...(deps.images === undefined ? {} : { images: deps.images }),
+    images: deps.images ?? createFsImageSource(),
     imageDecoder: deps.imageDecoder ?? createNapiImageDecoder(),
+    ...(deps.emojis === undefined
+      ? {}
+      : { emojiFrames: deps.emojis.frames, emojiImages: createFsEmojiImages(deps.emojis) }),
     ...(deps.brollClips === undefined ? {} : { brollClips: deps.brollClips }),
     now: () => performance.now(),
   });

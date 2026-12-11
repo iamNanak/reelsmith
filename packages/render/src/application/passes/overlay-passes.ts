@@ -3,14 +3,17 @@ import { captionAt, type CaptionState } from '../../domain/caption-frame.js';
 import { captionHiddenAt, type CaptionHiddenRanges } from '../../domain/caption-hidden.js';
 import type { CaptionLayout } from '../../domain/caption-layout.js';
 import type { CaptionPage } from '../../domain/caption-pages.js';
+import { motionKey } from '../../domain/caption-motion.js';
 import { captionPaintAt, pageMarks, type CaptionLook } from '../../domain/caption-paint.js';
-import { popScaleFor } from '../../domain/caption-pop.js';
+import { popScaleFor, type PopClock } from '../../domain/caption-pop.js';
 import type { CaptionUnit } from '../../domain/caption-units.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
 import type { CueLayer } from '../../domain/hook-cue.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
+import { CaptionPills } from './caption-pills.js';
+import { CaptionScrims } from './caption-scrims.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
 /** One cue ready to draw. */
@@ -28,6 +31,14 @@ export interface PassCue {
  * half covers it). The front layer (the hook card, decision 0013) draws after the visuals and
  * keeps drawing during a split: the hook wins the opening seconds.
  */
+/**
+ * The split's visual half, or a covering B-roll, covers where back cues draw (they are also left
+ * out of cueEvents); a stage's white is the card's room, where a cue word reads as a second card.
+ */
+function backHidden(ctx: PassContext): boolean {
+  return ctx.split !== undefined || ctx.broll?.hidesBackCues === true || ctx.stage !== undefined;
+}
+
 export class CuePass implements LayerPass {
   private readonly groups = new Map<string, PassCue[]>();
 
@@ -44,9 +55,7 @@ export class CuePass implements LayerPass {
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
     const back = this.layer === 'back';
-    // The split's visual half, or a covering B-roll, covers where back cues draw; they are also
-    // left out of cueEvents.
-    if (back && (ctx.split !== undefined || ctx.broll?.hidesBackCues === true)) return;
+    if (back && backHidden(ctx)) return;
     for (const group of this.groups.values()) {
       const active = cueAt(
         group.map((cue) => cue.schedule),
@@ -72,6 +81,10 @@ export interface CaptionPassInput {
   readonly rate: FrameRate;
   /** Output ms where no caption draws (the hook card); absent or empty hides nothing. */
   readonly hiddenRanges?: CaptionHiddenRanges;
+  /** A soft backing under pages whose footage is busy or bright (on unless false). */
+  readonly scrim?: boolean;
+  /** Output ms where a wide picture stands on white: pages there go on a dark pill. */
+  readonly whiteRanges?: readonly { readonly startMs: number; readonly endMs: number }[];
 }
 
 interface Painted {
@@ -80,15 +93,17 @@ interface Painted {
   readonly scaleKey: number;
   /** A reveal look's drawn unit count; undefined for every other look. */
   readonly shown: number | undefined;
+  /** A timed highlight's wipe or entrances (motionKey); undefined for every other look. */
+  readonly motion: string | undefined;
   readonly region: RgbaRegion | undefined;
 }
 
-type Moment = CaptionState & { readonly scaleKey: number; readonly shown: number | undefined };
+type Moment = CaptionState & Pick<Painted, 'scaleKey' | 'shown' | 'motion'>;
 
-/** How many units a reveal look draws on this frame; undefined (no work) for other looks. */
-function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & { atMs: number }) {
-  if (look.highlight.kind !== 'reveal') return undefined;
-  return pageMarks(layout, look, { unit: at.unit, popScale: 1, atMs: at.atMs }).shown;
+/** A reveal look's drawn unit count and a timed look's motion on this frame. */
+function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & PopClock) {
+  const marks = pageMarks(layout, look, { unit: at.unit, popScale: 1, atMs: at.atMs });
+  return { shown: marks.shown, motion: motionKey(look.highlight, marks, at) };
 }
 
 /**
@@ -99,26 +114,64 @@ function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & { 
  */
 export class CaptionPass implements LayerPass {
   private last: Painted | undefined;
+  private readonly scrims: CaptionScrims | undefined;
+  private readonly pills: CaptionPills;
 
-  constructor(private readonly input: CaptionPassInput) {}
+  constructor(private readonly input: CaptionPassInput) {
+    this.scrims = input.scrim === false ? undefined : new CaptionScrims(input.look);
+    this.pills = new CaptionPills(input.look);
+  }
 
-  render(_frame: RgbaFrame, ctx: PassContext): void {
+  render(frame: RgbaFrame, ctx: PassContext): void {
     const { input } = this;
     const at = this.captionAt(ctx.atMs);
     if (at === undefined) return;
     const { state, layout } = at;
+    const dy = this.drawBacking(state.pageIndex, layout, { frame, ctx });
     const clock = { rate: input.rate, atMs: ctx.atMs };
     const scaleKey = Math.round(popScaleFor(input.look.highlight, state.unit, clock) * 1000);
-    const shown = shownAt(input.look, layout, { ...state, atMs: ctx.atMs });
+    const { shown, motion } = shownAt(input.look, layout, { ...state, ...clock });
     const { last } = this;
     const same =
       last?.page === state.pageIndex &&
       last.unit === state.unit &&
       last.scaleKey === scaleKey &&
-      last.shown === shown;
-    const painted = same ? last : this.paint(layout, { ...state, scaleKey, shown }, ctx.atMs);
+      last.shown === shown &&
+      last.motion === motion;
+    const moment = { ...state, scaleKey, shown, motion };
+    const painted = same ? last : this.paint(layout, moment, ctx.atMs);
     // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
-    if (painted.region !== undefined) input.surface.drawLayer(painted.region);
+    if (painted.region !== undefined) input.surface.drawLayer(this.pills.lift(painted.region, dy));
+  }
+
+  /** A dark pill on white (lifted over a shrunk speaker), else the adaptive scrim; the lift. */
+  private drawBacking(
+    page: number,
+    layout: CaptionLayout,
+    at: { frame: RgbaFrame; ctx: PassContext },
+  ) {
+    const { stage, atMs } = at.ctx;
+    const white = (this.input.whiteRanges ?? []).some((r) => r.startMs <= atMs && atMs < r.endMs);
+    if (stage === undefined && !white) {
+      this.drawScrim(page, layout, at);
+      return 0;
+    }
+    const dy = this.pills.liftFor(layout, stage?.headTopY);
+    const pill = this.pills.pillFor(page, layout, dy);
+    if (pill !== undefined) this.input.surface.drawLayer(pill);
+    return dy;
+  }
+
+  /** The page's adaptive scrim, under its text, when the footage there needs one. */
+  private drawScrim(
+    page: number,
+    layout: CaptionLayout,
+    at: { frame: RgbaFrame; ctx: PassContext },
+  ) {
+    const { view } = at.ctx;
+    const where = view === undefined ? { frame: at.frame } : { frame: at.frame, view };
+    const scrim = this.scrims?.regionFor(page, layout, where);
+    if (scrim !== undefined) this.input.surface.drawLayer(scrim);
   }
 
   /** The page and layout to draw at `atMs`; undefined when none shows or it is hidden. */
@@ -131,10 +184,11 @@ export class CaptionPass implements LayerPass {
   }
 
   private paint(layout: CaptionLayout, at: Moment, atMs: number): Painted {
-    const moment = { unit: at.unit, popScale: at.scaleKey / 1000, atMs };
-    const region = this.input.painter.paintCaption(captionPaintAt(layout, this.input.look, moment));
-    const { pageIndex: page, unit, scaleKey, shown } = at;
-    this.last = { page, unit, scaleKey, shown, region };
+    const { look, painter, rate } = this.input;
+    const moment = { unit: at.unit, popScale: at.scaleKey / 1000, atMs, rate };
+    const region = painter.paintCaption(captionPaintAt(layout, look, moment));
+    const { pageIndex: page, unit, scaleKey, shown, motion } = at;
+    this.last = { page, unit, scaleKey, shown, motion, region };
     return this.last;
   }
 }

@@ -13,6 +13,8 @@ export interface CraftFacts {
   readonly analysis: Analysis;
   /** The style has a `featured` slot (big words), so its density is worth checking. */
   readonly featuredSlot: boolean;
+  /** The user's brand vocabulary: its words are spelled as the user wants, never misheard. */
+  readonly brandTerms?: readonly string[];
 }
 
 const LONG_REEL_MS = 30_000;
@@ -43,7 +45,7 @@ export function craftIssues(facts: CraftFacts): PlanIssue[] {
       ? featuredIssues({ plan, words: analysis.transcript.words, beats, keptMs })
       : []),
     ...longReelIssues(plan, keptMs),
-    ...misheardIssues(plan, words),
+    ...misheardIssues(plan, words, facts.brandTerms ?? []),
   ];
 }
 
@@ -98,7 +100,7 @@ function emphasisIssues(
     return [
       warn(
         { code: 'EMPHASIS_EMPTY', path: 'captions.emphasis' },
-        'No caption emphasis: nothing in the captions stands out.',
+        'No caption emphasis: render picks one word per page by rule (a number, then a name, then a contrast word), which may miss the hook.',
         `Add the hook word, numbers, names and the CTA keyword to captions.emphasis${better === '' ? '' : `, e.g. ${better}`}.`,
       ),
     ];
@@ -190,17 +192,20 @@ function longReelIssues(plan: EditPlan, keptMs: number): PlanIssue[] {
       warn(
         { code: 'CAMERA_MISSING', path: 'camera.moves' },
         `No camera moves on a ${seconds} s reel; a static frame this long loses attention.`,
-        'Add a punch-in (target face, scale 1.1) on the hook and one on the twist, plus up to three punch/hit accents on stressed words.',
+        'Add a punch-in (target face, scale 1.1) on the hook and one on the twist, plus at most one punch/hit accent on the biggest stressed word (three in all; more reads as a zoom on every cut).',
       ),
     );
   }
   return issues;
 }
 
-function misheardIssues(plan: EditPlan, words: readonly TranscriptWord[]): PlanIssue[] {
-  const fixed = new Set(
-    plan.captions.replace.flatMap((rule) => rule.from.split(/\s+/u).map(bareWord)),
-  );
+function misheardIssues(
+  plan: EditPlan,
+  words: readonly TranscriptWord[],
+  brandTerms: readonly string[],
+): PlanIssue[] {
+  const spelled = [...plan.captions.replace.map((rule) => rule.from), ...brandTerms];
+  const fixed = new Set(spelled.flatMap((text) => text.split(/\s+/u).map(bareWord)));
   const overridden = new Set(plan.captions.overrides.map((o) => o.word));
   const open = misheardHints(words).filter(
     (hint) =>

@@ -6,6 +6,7 @@ import { CanvasSchema } from './canvas.js';
 import { CaptionsSchema } from './caption.js';
 import { CutSchema } from './cut.js';
 import { GradeSchema } from './grade.js';
+import { STAGE_MAX_ITEMS, StageSchema } from './stage.js';
 import { StyleSchema } from './style.js';
 import { AbsolutePathSchema } from './text.js';
 import { VisualSchema } from './visual.js';
@@ -36,6 +37,8 @@ export const EditPlanSchema = z.strictObject({
   visuals: z.array(VisualSchema).optional(),
   /** The user's own pictures over spoken words, optional within v1. See decision 0014. */
   broll: z.array(BrollItemSchema).max(BROLL_MAX_ITEMS).optional(),
+  /** Stages: the speaker cut out over a blurred backdrop, optional within v1. */
+  stages: z.array(StageSchema).max(STAGE_MAX_ITEMS).optional(),
   camera: CameraSchema.optional(),
   grade: GradeSchema.optional(),
   /**

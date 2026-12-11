@@ -8,7 +8,8 @@ import {
 } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { findDeadAir } from './gaps.js';
-import { suggestCuts } from './suggest-cuts.js';
+import { findBestTakes } from './best-takes.js';
+import { suggestCuts, tightTakeCuts } from './suggest-cuts.js';
 
 type Spec = [string, number, number, boolean?];
 
@@ -81,6 +82,110 @@ describe('suggestCuts', () => {
     expect(cutsFor(words([['Hi', 100, 300]]), 1900)).toEqual([]);
   });
 
+  it('cuts the earlier take of a retake, padded to the words around it', () => {
+    const retake = words([
+      ['So', 0, 300],
+      ['today', 350, 700],
+      ['I', 900, 1000],
+      ['want', 1050, 1300],
+      ['to', 1350, 1450],
+      ['show,', 1500, 1800],
+      ['I', 2300, 2400],
+      ['want', 2450, 2700],
+      ['to', 2750, 2850],
+      ['show', 2900, 3200],
+      ['you', 3250, 3500],
+    ]);
+    expect(cutsFor(retake, 4000)).toEqual([
+      { id: 'cut-1', range: { startMs: 850, endMs: 2150 }, reason: 'retake' },
+      { id: 'cut-2', range: { startMs: 3650, endMs: 4000 }, reason: 'dead-air' },
+    ]);
+  });
+
+  it('sees a retake through a filler between the takes and cuts both as one', () => {
+    const retake = words([
+      ['Hi', 0, 300],
+      ['I', 500, 600],
+      ['want', 650, 900],
+      ['um', 1100, 1300, true],
+      ['I', 1500, 1600],
+      ['want', 1650, 1900],
+      ['it', 1950, 2200],
+    ]);
+    expect(cutsFor(retake, 2500)).toEqual([
+      { id: 'cut-1', range: { startMs: 450, endMs: 1350 }, reason: 'retake' },
+    ]);
+  });
+
+  it('finds Hinglish and Devanagari retakes and leaves stutters alone', () => {
+    const hinglish = words([
+      ['Aaj', 0, 300],
+      ['hum,', 350, 600],
+      ['aaj', 1000, 1300],
+      ['hum', 1350, 1600],
+      ['baat', 1650, 1900],
+      ['karenge', 1950, 2400],
+    ]);
+    const hindi = words([
+      ['मैं', 0, 300],
+      ['कहना,', 350, 700],
+      ['मैं', 1100, 1400],
+      ['कहना', 1450, 1800],
+      ['चाहता', 1850, 2200],
+      ['हूँ।', 2250, 2500],
+    ]);
+    const stutter = words([
+      ['no', 0, 200],
+      ['no', 250, 450],
+      ['no', 500, 700],
+      ['way', 750, 2400],
+    ]);
+    expect(cutsFor(hinglish, 2400).map((cut) => cut.reason)).toEqual(['retake']);
+    expect(cutsFor(hindi, 2500).map((cut) => cut.reason)).toEqual(['retake']);
+    expect(cutsFor(stutter, 2400)).toEqual([]);
+  });
+
+  it('cuts the weaker take of a sentence said again later, not only right away', () => {
+    const takes = words([
+      ['Three', 0, 300],
+      ['um', 400, 600, true],
+      ['tricks', 700, 1000],
+      ['for', 1050, 1200],
+      ['sleep.', 1250, 1600],
+      ['Here', 1900, 2000],
+      ['we', 2050, 2100],
+      ['go.', 2150, 2400],
+      ['Three', 2500, 2800],
+      ['tricks', 2850, 3100],
+      ['for', 3150, 3300],
+      ['sleep.', 3350, 3700],
+    ]);
+    expect(cutsFor(takes, 3700)).toEqual([
+      { id: 'cut-1', range: { startMs: 0, endMs: 1750 }, reason: 'retake' },
+    ]);
+  });
+
+  it('pads no cut onto a take whisper butts against the next word; the voice pass cuts it midway', () => {
+    const takes = words([
+      ['Three', 0, 300],
+      ['tricks', 350, 700],
+      ['for', 750, 900],
+      ['sleep.', 950, 1500],
+      ['Here', 1510, 1700],
+      ['we', 1750, 1900],
+      ['go.', 1950, 2200],
+      ['Three', 2500, 2800],
+      ['tricks', 2850, 3100],
+      ['for', 3150, 3300],
+      ['sleep,', 3350, 3700],
+      ['now.', 3750, 4000],
+    ]);
+    expect(cutsFor(takes, 4000)).toEqual([]);
+    expect(tightTakeCuts(takes, findBestTakes(takes))).toEqual([
+      { range: { startMs: 0, endMs: 1505 }, reason: 'retake' },
+    ]);
+  });
+
   it('drops dead-air cuts that would be shorter than 200 ms after padding', () => {
     const short = words([
       ['a', 0, 1000],
@@ -100,14 +205,19 @@ function random(seed: number): () => number {
   };
 }
 
-function randomClip(seed: number) {
+/** With a vocabulary, words repeat often enough to make retakes. */
+function randomClip(seed: number, vocabulary?: readonly string[]) {
   const next = random(seed);
   const specs: Spec[] = [];
   let at = Math.round(next() * 1500);
   const count = 5 + Math.floor(next() * 60);
   for (let k = 0; k < count; k++) {
     const length = 40 + Math.round(next() * 500);
-    specs.push([`w${String(k)}`, at, at + length, next() < 0.15]);
+    const text =
+      vocabulary === undefined
+        ? `w${String(k)}`
+        : (vocabulary[Math.floor(next() * vocabulary.length)] ?? '');
+    specs.push([text, at, at + length, next() < 0.15]);
     at += length + Math.round(next() < 0.2 ? next() * 3000 : next() * 300);
   }
   const durationMs = at + Math.round(next() * 2000) + 1;
@@ -151,9 +261,19 @@ function analysisFor({ list, durationMs, speech }: ReturnType<typeof randomClip>
   });
 }
 
+const SEEDS = Array.from({ length: 300 }, (_, k) => k + 1);
+const VOCABULARY = ['ek', 'do', 'तीन'];
+
+interface PropertyCase {
+  readonly seed: number;
+  readonly vocabulary?: readonly string[];
+}
+
+const CASES: PropertyCase[] = SEEDS.flatMap((seed) => [{ seed }, { seed, vocabulary: VOCABULARY }]);
+
 describe('suggestCuts property: a plan of the suggested cuts passes the schema checks', () => {
-  it.each(Array.from({ length: 300 }, (_, k) => k + 1))('seed %i', (seed) => {
-    const analysis = analysisFor(randomClip(seed));
+  it.each(CASES)('seed $seed $vocabulary', ({ seed, vocabulary }: PropertyCase) => {
+    const analysis = analysisFor(randomClip(seed, vocabulary));
     const plan = EditPlanSchema.parse({
       version: 1,
       source: { kind: 'clip', path: analysis.media.path, analysisId: analysis.id },
@@ -167,11 +287,15 @@ describe('suggestCuts property: a plan of the suggested cuts passes the schema c
     expect(issues).toEqual([]);
   });
 
-  it('inputs exercise both kinds of cut (the property is not vacuous)', () => {
+  it('inputs exercise every kind of cut (the property is not vacuous)', () => {
     const cuts = Array.from({ length: 300 }, (_, k) => analysisFor(randomClip(k + 1))).flatMap(
       (analysis) => analysis.suggestedCuts,
     );
     expect(cuts.filter((cut) => cut.reason === 'filler').length).toBeGreaterThan(100);
     expect(cuts.filter((cut) => cut.reason === 'dead-air').length).toBeGreaterThan(100);
+    const repeating = SEEDS.flatMap(
+      (seed) => analysisFor(randomClip(seed, VOCABULARY)).suggestedCuts,
+    );
+    expect(repeating.filter((cut) => cut.reason === 'retake').length).toBeGreaterThan(100);
   });
 });

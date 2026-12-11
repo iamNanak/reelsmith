@@ -1,4 +1,5 @@
 import type { CanvasSize, FrameRate } from '@reelsmith/schema';
+import type { ColourCorrection } from './auto-colour.js';
 import type { ColourWarning, HdrStrategy } from './colour-steps.js';
 import { coverFitFilters } from './cover-fit.js';
 import type { CropPath } from './crop-path.js';
@@ -27,6 +28,8 @@ export interface SourceFramesSpec {
   readonly hdr?: HdrStrategy;
   /** Colour look on the footage (before alphamerge; the mask is never graded). */
   readonly grade?: LutGrade;
+  /** Auto colour correction (auto-colour.ts), before the grade. */
+  readonly correction?: ColourCorrection;
   /** Grid frames to hold the last picture for when the audio outlasts the video (holdFrames). */
   readonly holdFrames?: number;
   /** Auto-reframe path: the video AND the mask crop follow it, frame for frame. */
@@ -82,6 +85,7 @@ export function sourceFramesCommand(spec: SourceFramesSpec): SourceFramesCommand
     pixelFormat: 'rgba',
     ...(spec.hdr === undefined ? {} : { hdr: spec.hdr }),
     ...(spec.grade === undefined ? {} : { grade: spec.grade }),
+    ...(spec.correction === undefined ? {} : { correction: spec.correction }),
     ...(spec.holdFrames === undefined ? {} : { holdFrames: spec.holdFrames }),
     ...(spec.reframe === undefined ? {} : { reframe: spec.reframe }),
     ...(spec.fill === undefined ? {} : { fill: spec.fill }),

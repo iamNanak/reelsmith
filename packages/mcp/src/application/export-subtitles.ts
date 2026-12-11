@@ -5,16 +5,16 @@ import {
   type Analysis,
   type EditPlan,
   type EngineError,
-  type FrameRate,
   type PlanIssue,
-  type RenderReport,
   type Result,
 } from '@reelsmith/schema';
-import type { Job, JobResult } from '../domain/job.js';
+import type { Job } from '../domain/job.js';
 import { subtitlePathFor } from '../domain/naming.js';
 import type { SubtitleFile, SubtitleFormat, SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
+import { firstOutput } from './finished-render.js';
 import type { JobQueue } from './job-queue.js';
+import { applyRenderOptions } from '../domain/render-options.js';
 
 export interface ExportSubtitlesDeps {
   readonly queue: JobQueue;
@@ -43,13 +43,6 @@ export interface ExportSubtitlesRequest {
   readonly translation?: boolean;
 }
 
-/** The first rendered canvas: its file name names the subtitles, its report times them. */
-interface FirstOutput {
-  readonly outputPath: string;
-  readonly frameRate: FrameRate;
-  readonly durationMs: number;
-}
-
 /**
  * Subtitle files for a finished render, written beside its first reel ("take1.mp4" →
  * "take1.srt", with `translation` also "take1.<lang>.srt"). Pure text work from the saved plan
@@ -65,11 +58,11 @@ export async function exportSubtitles(
     return err(unavailable());
   }
   const job = await deps.queue.get(req.jobId);
-  const first = firstOutput(job, req.jobId);
+  const first = firstOutput(job, { jobId: req.jobId, tool: 'export_subtitles' });
   if (!first.ok) {
     return first;
   }
-  const saved = await loadPlanAndAnalysis(deps.work, job?.input.planId ?? '');
+  const saved = await loadPlanAndAnalysis(deps.work, job);
   if (!saved.ok) {
     return saved;
   }
@@ -95,16 +88,22 @@ function unavailable(): EngineError {
   );
 }
 
+/** The render's plan as drawn: words its censor option hid are masked here too. */
 async function loadPlanAndAnalysis(
   work: WorkStore,
-  planId: string,
+  job: Job | undefined,
 ): Promise<Result<{ plan: EditPlan; analysis: Analysis }, EngineError>> {
-  const plan = await work.loadPlan(planId);
+  const plan = await work.loadPlan(job?.input.planId ?? '');
   if (!plan.ok) {
     return plan;
   }
   const stored = await work.loadAnalysis(plan.value.source.analysisId);
-  return stored.ok ? ok({ plan: plan.value, analysis: stored.value.analysis }) : stored;
+  if (!stored.ok) {
+    return stored;
+  }
+  const { analysis } = stored.value;
+  const options = job?.input.render ?? {};
+  return ok({ plan: applyRenderOptions({ plan: plan.value, analysis, options }).plan, analysis });
 }
 
 async function writeFiles(
@@ -123,67 +122,4 @@ async function writeFiles(
     written.push({ format: file.format, path, ...lang });
   }
   return ok(written);
-}
-
-/** The first canvas of a finished render job, or why there is none. */
-function firstOutput(job: Job | undefined, jobId: string): Result<FirstOutput, EngineError> {
-  if (job === undefined) {
-    return err(
-      engineError(
-        'JOB_NOT_FOUND',
-        `There is no job "${jobId}".`,
-        'Use the jobId returned by render.',
-      ),
-    );
-  }
-  if (job.kind !== 'render') {
-    return err(
-      engineError(
-        'JOB_NOT_RENDER',
-        `Job "${jobId}" is a ${job.kind} job, not a render.`,
-        'Pass the jobId returned by render.',
-      ),
-    );
-  }
-  const first = job.state === 'succeeded' ? firstOfResult(job.result) : undefined;
-  if (first === undefined) {
-    return err(
-      engineError(
-        'JOB_NOT_FINISHED',
-        notFinishedMessage(jobId, job.state),
-        waiting(job.state)
-          ? 'Wait for it with job_status, then call export_subtitles again.'
-          : 'Render the plan again, then call export_subtitles with the new jobId.',
-      ),
-    );
-  }
-  return ok({
-    outputPath: first.outputPath,
-    frameRate: first.report.frameRate,
-    durationMs: first.report.durationMs,
-  });
-}
-
-/** `outputs[0]`, or the single `outputPath` + `report` of a result without `outputs`. */
-function firstOfResult(
-  result: JobResult | undefined,
-): { outputPath: string; report: RenderReport } | undefined {
-  const first = result?.outputs?.[0];
-  if (first !== undefined) {
-    return first;
-  }
-  if (result?.outputPath === undefined || result.report === undefined) {
-    return undefined;
-  }
-  return { outputPath: result.outputPath, report: result.report };
-}
-
-function notFinishedMessage(jobId: string, state: Job['state']): string {
-  if (waiting(state)) return `Render "${jobId}" has not finished yet (${state}).`;
-  if (state === 'succeeded') return `Render "${jobId}" succeeded but has no reel report to read.`;
-  return `Render "${jobId}" did not finish (${state}).`;
-}
-
-function waiting(state: Job['state']): boolean {
-  return state === 'queued' || state === 'running';
 }

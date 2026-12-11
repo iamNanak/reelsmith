@@ -13,6 +13,7 @@ import {
   type Result,
   type Timeline,
 } from '@reelsmith/schema';
+import { DEFAULT_COLOUR_STRENGTH, type RenderLook } from '../../domain/render-look.js';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { ReelRenderer, RenderRequest } from '../../ports/reel-renderer.port.js';
 import type { BrollMediaMap } from '../../ports/broll-probe.port.js';
@@ -24,6 +25,13 @@ import {
   type ResolvedMusic,
   type SourceWarning,
 } from './real-reel-encoder.js';
+
+/** One emoji pop, in viz's and render's shape. */
+interface EmojiPop {
+  readonly word: number;
+  readonly atMs: number;
+  readonly emoji: string;
+}
 
 /** The minimum mcp needs from a frame sink: abort it on any failure. */
 interface AbortableSink {
@@ -45,6 +53,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> extends BrollSo
     faceTrackPath?: string;
     /** The plan's `reframe`; `center` keeps the centre crop. Absent → `face`. */
     reframe?: NonNullable<EditPlan['reframe']>;
+    /** Auto colour correction from the clip's key frames, before the grade. */
+    autoColour?: { strength: number };
     onWarning?: (warning: SourceWarning) => void;
     signal?: AbortSignal;
   }): Result<Source, EngineError>;
@@ -60,9 +70,16 @@ export interface ReelEngines<Source, Sink extends AbortableSink> extends BrollSo
     faceTrackPath?: string;
     /** Probed B-roll files by id; absent for a plan without B-roll. */
     broll?: BrollMediaMap;
+    transitions?: NonNullable<RenderLook['transitions']>;
+    emojis?: readonly EmojiPop[];
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<RenderReport, EngineError>>;
+  /** viz's pickEmojiPops on the kept words, with the agent's overrides. */
+  emojiPops(
+    words: Timeline['words'],
+    overrides: NonNullable<RenderLook['emojiOverrides']>,
+  ): EmojiPop[];
   /** Render's slot checks; run first so a bad style fails before the loudness pass. */
   validateStyleSlots(plan: EditPlan, analysis: Analysis): Promise<PlanIssue[]>;
   /** analyze's `personMaskPath(analysis, workDir)`. */
@@ -131,7 +148,9 @@ async function renderReel<Source, Sink extends AbortableSink>(
   if (!sink.ok) {
     return sink;
   }
-  const run = { req: { ...req, ...shape }, source: source.value, sink: sink.value, ...broll.value };
+  const look = lookOptions(engines, req.look, timeline);
+  const parts = { source: source.value, sink: sink.value, look, ...broll.value };
+  const run = { req: { ...req, ...shape }, ...parts };
   const drawn = await drawInto(engines, run);
   return drawn.ok ? ok(withWarnings(drawn.value, warnings)) : drawn;
 }
@@ -171,6 +190,7 @@ function openSource<Source, Sink extends AbortableSink>(
       grade: req.plan.grade,
       faceTrackPath: engines.faceTrackPath(req.analysis),
       reframe: req.plan.reframe,
+      autoColour: autoColourOf(req.look),
     }),
     ...open.shape,
     onWarning: open.onWarning,
@@ -185,6 +205,25 @@ function withOptional<T extends Record<string, unknown>>(
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as {
     [K in keyof T]?: Exclude<T[K], undefined>;
   };
+}
+
+function autoColourOf(look: RenderLook | undefined): { strength: number } | undefined {
+  if (look?.autoColour !== 'on') return undefined;
+  return { strength: look.colourStrength ?? DEFAULT_COLOUR_STRENGTH };
+}
+
+/** The look's render options: transitions, and the pops picked on the kept words. */
+function lookOptions<Source, Sink extends AbortableSink>(
+  engines: Pick<ReelEngines<Source, Sink>, 'emojiPops'>,
+  look: RenderLook | undefined,
+  timeline: Timeline,
+) {
+  const emojis =
+    look?.emojis === 'auto' ? engines.emojiPops(timeline.words, look.emojiOverrides ?? []) : [];
+  return withOptional({
+    transitions: look?.transitions,
+    emojis: emojis.length === 0 ? undefined : emojis,
+  });
 }
 
 const ASSET_HINT =
@@ -227,7 +266,13 @@ function issueError(issue: PlanIssue): EngineError {
 /** render aborts the sink itself on failure; this also covers a thrown bug. */
 async function drawInto<Source, Sink extends AbortableSink>(
   engines: ReelEngines<Source, Sink>,
-  run: { req: RenderRequest; source: Source; sink: Sink; broll?: BrollMediaMap },
+  run: {
+    req: RenderRequest;
+    source: Source;
+    sink: Sink;
+    look: ReturnType<typeof lookOptions>;
+    broll?: BrollMediaMap;
+  },
 ): Promise<Result<RenderReport, EngineError>> {
   const { req, source, sink } = run;
   try {
@@ -238,6 +283,7 @@ async function drawInto<Source, Sink extends AbortableSink>(
       sink,
       ...(run.broll === undefined ? {} : { broll: run.broll }),
       ...withOptional({ canvas: req.canvas, faceTrackPath: engines.faceTrackPath(req.analysis) }),
+      ...run.look,
       ...optional(req),
     });
     if (!result.ok) {

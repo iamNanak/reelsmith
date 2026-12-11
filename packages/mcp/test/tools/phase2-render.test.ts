@@ -151,7 +151,7 @@ describe('plan_edit with Phase 2 fields', () => {
     const result = await h.call('plan_edit', { plan });
     const codes = (result.structured['issues'] as { code: string }[]).map((issue) => issue.code);
     expect(codes).toContain('STYLE_PROFILE_NOT_FOUND');
-    expect(codes).toContain('VISUAL_IMAGE_NOT_YET');
+    expect(codes).toContain('VISUAL_IMAGE_MISSING');
   });
 });
 
@@ -193,13 +193,15 @@ describe('list_assets and find_visual_moments', () => {
     });
     const templates = result.structured['templates'] as { id: string }[];
     expect(templates.map((t) => t.id)).toContain('stat-counter');
-    expect(result.text).toContain('sound effects (audio.sfx[].trackId): whoosh');
+    expect(result.text).toContain('sound effects (audio.sfx[].trackId), real CC0');
+    expect(result.text).toContain('  whoosh: whoosh-1, whoosh-2');
+    expect(result.text).toContain('older ids: whoosh = whoosh-1');
     expect(result.structured['musicTracks']).toMatchObject([
-      { id: 'lofi-warm-01', installed: true, sizeBytes: 2e6 },
+      { id: 'lofi-warm-01', installed: true, sizeBytes: 2e6, firstBeatMs: 240 },
       { id: 'trailer-01', installed: false, sizeBytes: 4e6 },
     ]);
     expect(result.text).toContain(
-      'trailer-01 (Big trailer (fake); cinematic; 100 bpm; 60 s; not installed, 4.0 MB download)',
+      'trailer-01 (Big trailer (fake); cinematic; 100 bpm, first beat 0 ms; 60 s; not installed, 4.0 MB download)',
     );
     expect(result.text).toContain('install_assets {"ids":["music:<id>"]}');
   });

@@ -65,12 +65,22 @@ const MusicTrackSchema = z.strictObject({
   title: z.string().min(1),
   author: z.string().min(1),
   moods: z.array(z.enum(MUSIC_MOODS)).min(1),
-  /** Measured with @reelsmith/clone's tempo estimate on the processed section. */
+  /** clone's tempo estimate on the processed section, refined by `scripts/measure-beats.ts`. */
   bpm: z.number().min(40).max(220),
   /** Set when the beat could just as well be felt at half or double this tempo. */
   bpmAlternatives: z.array(z.number().min(20).max(400)).default([]),
   /** clone's periodicity, 0–1: under 0.3 there is no clear beat and `bpm` is a guess. */
   tempoConfidence: z.number().min(0).max(1),
+  /**
+   * First beat in the processed file, under one beat long: with `bpm` it places every beat
+   * (`musicBeatTimes`). Measured by `scripts/measure-beats.ts` (clone's `measureBeatGrid`).
+   */
+  firstBeatMs: MsSchema.max(5000),
+  /**
+   * How clearly the grid stands out (comb score over the mean onset, same script); under
+   * CLEAR_BEAT_STRENGTH the beats are a guess and accents do not snap to them.
+   */
+  beatStrength: z.number().min(0).max(20).optional(),
   energy: z.enum(['low', 'medium', 'high']),
   vocals: z.boolean(),
   /** Length of the processed file. */

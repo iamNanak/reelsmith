@@ -8,6 +8,7 @@
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createNodeLoudnessScanner, createNodeShotScanner } from '@reelsmith/analyze';
 import { createCloner, createNodeCloneDeps } from '@reelsmith/clone';
 import {
   BUNDLED_ASSETS_DIR,
@@ -25,16 +26,22 @@ import {
 } from '@reelsmith/platform';
 import { builtInBrollTransitions, createRenderer, type Renderer } from '@reelsmith/render';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { visualFrame } from '@reelsmith/viz';
+import { emojiFileName, emojiPopFrame, pickEmojiPops, visualFrame } from '@reelsmith/viz';
 import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
 import { createEncodeBrollClips } from './adapters/real/encode-broll-clips.adapter.js';
 import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
+import { createEncodeClipInspector } from './adapters/real/encode-clip-inspector.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
 import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
+import { createRealProjectExporter } from './adapters/real/real-project-exporter.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
+import { createRealClipCutter } from './adapters/real/real-clip-cutter.adapter.js';
+import { createRealShotScanner } from './adapters/real/real-shot-scanner.adapter.js';
+import { createRealLoudnessScanner } from './adapters/real/real-loudness-scanner.adapter.js';
+import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
 import { createRenderSubtitleMaker } from './adapters/real/render-subtitle-maker.adapter.js';
 import { createRealSlotValidator } from './adapters/real/real-slot-validator.adapter.js';
 import { createRealStyleCatalog } from './adapters/real/real-style-catalog.adapter.js';
@@ -42,7 +49,12 @@ import { createRealStyleLearner } from './adapters/real/real-style-learner.adapt
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { brollMediaForRender } from './application/broll-media.js';
 import { assetDirsFor } from './container-assets.js';
-import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
+import {
+  createRealAnalyzer,
+  faceTrackPathIn,
+  maskPathIn,
+  shotChangesIn,
+} from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type { BrollProbe } from './ports/broll-probe.port.js';
 import type {
@@ -53,12 +65,19 @@ import type {
   VisualCatalog,
 } from './ports/catalog.port.js';
 import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
+import type { ClipInspector } from './ports/clip-inspector.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { ReelRenderer } from './ports/reel-renderer.port.js';
+import type { ProjectExporter } from './ports/project-exporter.port.js';
 import type { ShareCopier } from './ports/share-copier.port.js';
+import type { ClipCutter } from './ports/clip-cutter.port.js';
+import type { ShotScanner } from './ports/shot-scanner.port.js';
+import type { FaceTrackReader, LoudnessScanner } from './ports/clip-signals.port.js';
 import type { SubtitleMaker } from './ports/subtitle-maker.port.js';
 import type { StyleLearner } from './ports/style-learner.port.js';
+
+const BUILT_IN_BROLL = builtInBrollTransitions();
 
 /** The engine ports; fake and real mode each provide all of them. */
 export interface EngineAdapters {
@@ -79,6 +98,18 @@ export interface EngineAdapters {
   readonly shareCopier?: ShareCopier;
   /** SRT/VTT text from a plan (render's subtitlesFor); none → no subtitle export. */
   readonly subtitleMaker?: SubtitleMaker;
+  /** Editor timelines and the graphics overlay (export_project); none → no project export. */
+  readonly projectExporter?: ProjectExporter;
+  /** Shots and keyframes (analyze's scdet scanner); none → clips have no scenes. */
+  readonly shotScanner?: ShotScanner;
+  /** Loudness per 50 ms (analyze's scanner); none → find_clips scores no Energy. */
+  readonly loudness?: LoudnessScanner;
+  /** face-track.json of an analysis; none → find_clips treats faces as unknown. */
+  readonly faceTracks?: FaceTrackReader;
+  /** Cuts a long source's clip into its own file (encode's cutSpan); none → no long sources. */
+  readonly cutter?: ClipCutter;
+  /** Video B-roll facts (encode's inspectClip); none → clips play from their start. */
+  readonly clipInspector?: ClipInspector;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -112,7 +143,7 @@ export async function createRealEngine(
   }
   const stylesDir = stylesDirFrom(options.env);
   options.logger.info('real engine ready', { ffmpeg: toolchain.value.ffmpegVersion, stylesDir });
-  const renderer = createRealRenderer(options, encode.value, stylesDir);
+  const renderer = rendererFor(options, encode.value, stylesDir);
   // CC0 music is installed on demand (install_assets) into the asset store's music folder.
   const music = createFolderMusicLibrary({
     musicDir: assetDirsFor(options.env, options.homeDir).music,
@@ -124,7 +155,7 @@ export async function createRealEngine(
     renderer: reelRenderer(parts),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
-    styles: createRealStyleCatalog(renderer, builtInBrollTransitions()),
+    styles: createRealStyleCatalog(renderer, { builtIn: BUILT_IN_BROLL, logger: options.logger }),
     music: createEncodeMusicLibrary(music),
     assets: createFolderAssetCatalog(BUNDLED_ASSETS_DIR),
     visuals: createVizVisualCatalog({ captionBox: renderer.captionBox }),
@@ -133,19 +164,38 @@ export async function createRealEngine(
     brollProbe,
     shareCopier: createRealShareCopier(encode.value),
     subtitleMaker: createRenderSubtitleMaker(),
+    ...(await clipAdapters(encode.value, options.workDir)),
+    projectExporter: projectExporter(parts),
   });
 }
 
+/** Video B-roll facts, and the shots, loudness, face tracks and cuts of long sources' clips. */
+async function clipAdapters(encode: Encode, workDir: string) {
+  return {
+    clipInspector: createEncodeClipInspector(encode),
+    shotScanner: createRealShotScanner(await createNodeShotScanner(), workDir),
+    loudness: createRealLoudnessScanner(await createNodeLoudnessScanner(), workDir),
+    faceTracks: createFsFaceTrackReader(workDir),
+    cutter: createRealClipCutter(encode),
+  };
+}
+
+/**
+ * viz's frame functions are pure; render paints the display lists they return (0007). Font
+ * families and the emoji pack downloaded with install_assets are read from the asset store.
+ */
 /**
  * viz's frame function is pure; render paints the display lists it returns (0007). Font
- * families downloaded with install_assets are read from the asset store's folder; B-roll
- * video clips are read by encode.
+ * families and the emoji pack downloaded with install_assets are read from the asset store's
+ * folders; B-roll video clips are read by encode.
  */
-function createRealRenderer(options: RealEngineOptions, encode: Encode, stylesDir: string) {
+function rendererFor(options: RealEngineOptions, encode: Encode, stylesDir: string): Renderer {
+  const dirs = assetDirsFor(options.env, options.homeDir);
   return createRenderer({
     stylesDir,
     visualFrames: visualFrame,
-    installedFontsDir: assetDirsFor(options.env, options.homeDir).fonts,
+    installedFontsDir: dirs.fonts,
+    emojis: { frames: emojiPopFrame, dir: dirs.emoji, fileFor: emojiFileName },
     brollClips: createEncodeBrollClips(encode),
   });
 }
@@ -189,7 +239,7 @@ function reelRenderer(parts: {
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
     musicPath: (trackId) => music.trackPath(trackId),
-    render: (req) => renderer.render(req),
+    render: renderWithClips(encode, renderer, workDir),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
     brollSounds: async (plan, analysis) => {
       const ids = (await sounds.listSounds()).map((sound) => sound.id);
@@ -198,6 +248,39 @@ function reelRenderer(parts: {
     probeBroll: (plan, signal) => brollMediaForRender(broll, plan, signal),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
+    emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
+    exists: (path) => fs.exists(path),
+    remove: (path) => fs.remove(path),
+  });
+}
+
+/** Video B-roll decoders live for one render and stop with it; caption pages break at shots. */
+function renderWithClips(encode: Encode, renderer: Renderer, workDir: string): Renderer['render'] {
+  return async (req) => {
+    const shots = await shotChangesIn(req.analysis, workDir);
+    const clips = encode.openClipFrames(req.signal);
+    try {
+      return await renderer.render({ ...req, ...shots, clips });
+    } finally {
+      await clips.close();
+    }
+  };
+}
+
+function projectExporter(parts: {
+  encode: Encode;
+  renderer: Renderer;
+  fs: WorkFs;
+  workDir: string;
+}): ProjectExporter {
+  const { encode, renderer, fs, workDir } = parts;
+  return createRealProjectExporter({
+    openSourceFrames: (req) => encode.openSourceFrames(req),
+    openOverlayEncoder: (req) => encode.openOverlayEncoder(req),
+    render: renderWithClips(encode, renderer, workDir),
+    maskPath: (analysis) => maskPathIn(analysis, workDir),
+    faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
+    emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
     exists: (path) => fs.exists(path),
     remove: (path) => fs.remove(path),
   });

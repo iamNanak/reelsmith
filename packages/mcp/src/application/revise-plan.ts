@@ -8,6 +8,8 @@ import {
   type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
+import { fitAutoMovesToVisuals } from '../domain/auto-motion-fit.js';
+import { autoMotionStep } from '../domain/auto-motion-step.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { swapStyleStep } from '../domain/hook-fallback.js';
 import { expandRevisionPaths } from '../domain/revise-paths.js';
@@ -61,13 +63,14 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
   const loaded = await loadWithAnalysis(deps, req.planId);
   if (!loaded.ok) return loaded;
   const { plan, analysis } = loaded.value;
-  const { steps, warnings } = await revisionSteps(deps, expanded.value);
+  const { steps, warnings } = await revisionSteps(deps, { commands: expanded.value, analysis });
   const edit = req.description === undefined ? { steps } : { steps, description: req.description };
   const command = buildComposite(plan, edit);
   if (!command.ok) return command;
   const applied = new EditHistory(plan, { analysis }).apply(command.value);
   if (!applied.ok) return applied;
-  const saved = await planEdit(deps, applied.value.plan);
+  const revised = withAutoMovesFitted(plan, applied.value.plan, analysis);
+  const saved = await planEdit(deps, revised);
   if (!saved.ok) return err(saved.issues);
   const analysisId = plan.source.analysisId;
   const log = recordRevision(await deps.work.loadRevisions(analysisId), {
@@ -80,10 +83,16 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
     planId: saved.planId,
     previousPlanId: req.planId,
     description: applied.value.description,
-    changes: planDiff(plan, applied.value.plan),
+    changes: planDiff(plan, revised),
     warnings: sortIssues([...warnings, ...saved.warnings]),
     history: historyLines(log),
   });
+}
+
+/** A revise that changes the visuals also moves auto_motion's camera moves out of them. */
+function withAutoMovesFitted(before: EditPlan, after: EditPlan, analysis: Analysis): EditPlan {
+  const same = JSON.stringify(before.visuals ?? []) === JSON.stringify(after.visuals ?? []);
+  return same ? after : fitAutoMovesToVisuals(after, analysis);
 }
 
 /**
@@ -92,12 +101,20 @@ export async function revisePlan(deps: PlanEditDeps, req: ReviseRequest): Promis
  */
 async function revisionSteps(
   deps: PlanEditDeps,
-  commands: readonly RevisionCommand[],
+  req: { readonly commands: readonly RevisionCommand[]; readonly analysis: Analysis },
 ): Promise<{ steps: EditStep[]; warnings: PlanIssue[] }> {
+  const { commands, analysis } = req;
   const warnings: PlanIssue[] = [];
-  const swaps = commands.some((command) => command.op === 'swap_style');
-  const styles = swaps ? await deps.styles.listStyles() : [];
+  const uses = (op: RevisionCommand['op']) => commands.some((command) => command.op === op);
+  const styles = uses('swap_style') ? await deps.styles.listStyles() : [];
+  const motion = uses('auto_motion');
+  const [sounds, tracks] = motion
+    ? await Promise.all([deps.assets.listSounds(), deps.music.listTracks()])
+    : [[], []];
   const steps = commands.map((command) => {
+    if (command.op === 'auto_motion') {
+      return autoMotionStep(command.intensity, { analysis, sounds, tracks });
+    }
     if (command.op !== 'swap_style') return revisionStep(command);
     const presets = styles.find((style) => style.id === command.id)?.hookPresets ?? [];
     return swapStyleStep(command, presets, warnings);

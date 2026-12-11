@@ -1,5 +1,13 @@
-import type { CanvasSize, EngineError, FrameRate, Result, TimeRange } from '@reelsmith/schema';
+import {
+  ok,
+  type CanvasSize,
+  type EngineError,
+  type FrameRate,
+  type Result,
+  type TimeRange,
+} from '@reelsmith/schema';
 import { captionBoxFor } from '../domain/caption-box.js';
+import { captionPaintFor } from '../domain/caption-paint.js';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import type { CaptionLayout } from '../domain/caption-layout.js';
 import type { CaptionPage } from '../domain/caption-pages.js';
@@ -7,6 +15,7 @@ import type { CaptionLook } from '../domain/caption-paint.js';
 import { frameStartMs } from '../domain/frame-clock.js';
 import type { Rect, Size } from '../domain/geometry.js';
 import { splitAt, splitBand, type SplitWindow } from '../domain/split-band.js';
+import type { ClipFrames } from '../ports/clip-frames.port.js';
 import type { DisplayListPainter, ImageSource } from '../ports/display-list-painter.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
@@ -21,18 +30,26 @@ import {
   brollCoverRanges,
   type BrollArtLookup,
 } from './passes/broll-pass.js';
+import type { TransitionRig } from './transition-setup.js';
+import type { ScheduledEmoji } from './emoji-setup.js';
+import { EmojiPass } from './passes/emoji-pass.js';
+import type { EmojiFrameFn } from '../ports/emoji-frames.port.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass, PassContext } from './passes/layer-pass.js';
 import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
 import { InFrontPass, VisualPass } from './passes/visual-pass.js';
 import { settleFallbacks, type VisualFallback } from './visual-fallbacks.js';
 import type { ScheduledVisual } from './visual-setup.js';
+import { withStage, type PassStages } from './stage-context.js';
 
 export type { PassCue } from './passes/overlay-passes.js';
+export type { PassStages } from './stage-context.js';
 
 export interface PassVisuals {
   readonly frames: VisualFrameFn;
   readonly images: ImageSource;
+  /** Video B-roll frames (encode's FFmpeg decoders); absent reports clips as missing. */
+  readonly clips?: ClipFrames;
   readonly size: CanvasSize;
   readonly scheduled: readonly ScheduledVisual[];
 }
@@ -48,6 +65,8 @@ export interface PassInput {
     readonly layouts: readonly CaptionLayout[];
     /** Output ms where no caption draws (the hook card); absent hides nothing. */
     readonly hiddenRanges?: CaptionHiddenRanges;
+    /** Output ms where a wide picture stands on white: captions go on a dark pill. */
+    readonly whiteRanges?: readonly { readonly startMs: number; readonly endMs: number }[];
   };
   readonly look: CaptionLook;
   /** False skips the masked speaker pass for the whole render. */
@@ -70,6 +89,18 @@ export interface PassInput {
     /** Decodes and lets go of pictures before each frame (BrollArtStore.prepare). */
     readonly prepare?: (atMs: number) => Promise<Result<true, EngineError>>;
   };
+  /** Cut transitions (transition-setup.ts); absent keeps every cut plain. */
+  readonly transitions?: TransitionRig;
+  /** Emoji pops (emoji-setup.ts); absent draws none. */
+  readonly emojis?: PassEmojis;
+  /** Stages (stage-setup.ts), drawn only when the person mask is ready; absent draws none. */
+  readonly stages?: PassStages;
+}
+
+export interface PassEmojis {
+  readonly frames: EmojiFrameFn;
+  readonly images: ImageSource;
+  readonly scheduled: readonly ScheduledEmoji[];
 }
 
 export interface FramePasses {
@@ -83,8 +114,8 @@ export interface FramePasses {
    */
   draw(frame: RgbaFrame, index: number): void;
   /**
-   * B-roll only: awaited before draw(frame, index), in frame order; its error stops the render.
-   * Absent without B-roll, so such a render runs exactly as before.
+   * B-roll only (the plan's list and video visuals): awaited before draw(frame, index), in frame
+   * order; its error stops the render. Absent without B-roll, so such a render runs as before.
    */
   readonly beforeDraw?: (index: number) => Promise<Result<true, EngineError>>;
   /** Frames where a mask was expected but the source frame had none. */
@@ -101,6 +132,8 @@ export interface FramePasses {
   readonly splitRanges: readonly TimeRange[];
   /** Output ms covering B-roll (full, fit, split, cutout) is on; back cues are hidden there. */
   readonly brollCoverRanges: readonly TimeRange[];
+  /** Words whose emoji pop found no spot clear of the face, so it was not drawn. */
+  readonly emojiNoRoom: readonly number[];
 }
 
 function visualPasses(
@@ -115,6 +148,7 @@ function visualPasses(
       painter: input.painter,
       frames: visuals.frames,
       images: visuals.images,
+      ...(visuals.clips === undefined ? {} : { clips: visuals.clips }),
       size: visuals.size,
       visuals: visuals.scheduled.filter(
         (item) => (item.visual.layout === 'behind-speaker') === behind,
@@ -140,11 +174,12 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
     const band = splitBand(split, frame.crop === undefined ? at : { ...at, crop: frame.crop });
     return { index, atMs, view: undefined, split: band, marks };
   };
+  const staged = withStage(input, base);
   // Without B-roll the context is exactly as before (no `broll` key at all).
-  if (broll === undefined) return base;
+  if (broll === undefined) return staged;
   const brollAt = brollContextFor(broll.placed);
   return (frame: RgbaFrame, index: number): PassContext => {
-    const ctx = base(frame, index);
+    const ctx = staged(frame, index);
     return { ...ctx, broll: brollAt(ctx.atMs) };
   };
 }
@@ -166,9 +201,10 @@ function brollPasses(input: PassInput): { behind: LayerPass[]; front: LayerPass[
 function passList(
   input: PassInput,
   speaker: SpeakerPass,
-  visuals: ReturnType<typeof visualPasses>,
+  extras: { visuals: ReturnType<typeof visualPasses>; emojis: EmojiPass | undefined },
 ): LayerPass[] {
-  const { pages, layouts, hiddenRanges } = input.captions;
+  const { visuals, emojis } = extras;
+  const { pages, layouts, hiddenRanges, whiteRanges } = input.captions;
   const broll = brollPasses(input);
   return [
     new FootagePass(input.surface),
@@ -180,6 +216,7 @@ function passList(
     ...(visuals === undefined ? [] : [visuals.front]),
     ...broll.front,
     new CuePass(input.surface, input.cues, 'front'),
+    ...(emojis === undefined ? [] : [emojis]),
     new CaptionPass({
       surface: input.surface,
       painter: input.painter,
@@ -188,6 +225,7 @@ function passList(
       look: input.look,
       rate: input.rate,
       ...(hiddenRanges === undefined ? {} : { hiddenRanges }),
+      ...(whiteRanges === undefined ? {} : { whiteRanges }),
     }),
   ];
 }
@@ -206,10 +244,84 @@ function settled(input: PassInput, captionBox: Rect | undefined) {
   };
 }
 
-function beforeDrawOf(input: PassInput): Pick<FramePasses, 'beforeDraw'> {
+/** Decodes every video B-roll frame both visual passes draw at output frame `index`. */
+async function loadClips(
+  input: PassInput,
+  visuals: ReturnType<typeof visualPasses>,
+  index: number,
+): Promise<void> {
+  const clips = input.visuals?.clips;
+  if (visuals === undefined || clips === undefined) return;
+  const atMs = frameStartMs(input.rate, index);
+  const requests = [...visuals.behind.clipRequests(atMs), ...visuals.front.clipRequests(atMs)];
+  await clips.load(requests, input.rate);
+}
+
+function beforeDrawOf(
+  input: PassInput,
+  visuals: ReturnType<typeof visualPasses>,
+): Pick<FramePasses, 'beforeDraw'> {
   const prepare = input.broll?.prepare;
-  if (prepare === undefined) return {};
-  return { beforeDraw: (index) => prepare(frameStartMs(input.rate, index)) };
+  const clips = input.visuals?.clips !== undefined && visuals !== undefined;
+  const stages = input.stages?.backdrops;
+  if (prepare === undefined && !clips && stages === undefined) return {};
+  return {
+    beforeDraw: async (index) => {
+      await loadClips(input, visuals, index);
+      const atMs = frameStartMs(input.rate, index);
+      await stages?.prepare(atMs);
+      return prepare === undefined ? ok(true) : prepare(atMs);
+    },
+  };
+}
+
+/** Each pop sits by the caption page on screen when it pops, else by the whole caption band. */
+function besidePages(input: PassInput, scheduled: readonly ScheduledEmoji[]): ScheduledEmoji[] {
+  const { pages, layouts } = input.captions;
+  return scheduled.map((item) => {
+    const at = pages.findIndex((p) => p.startMs <= item.pop.atMs && item.pop.atMs < p.endMs);
+    const layout = layouts[at];
+    if (layout === undefined) return item;
+    return { ...item, captionBox: captionPaintFor(layout, undefined, input.look).box };
+  });
+}
+
+function emojiPass(input: PassInput, captionBox: Rect | undefined): EmojiPass | undefined {
+  const { emojis } = input;
+  if (emojis === undefined || emojis.scheduled.length === 0) return undefined;
+  return new EmojiPass({
+    surface: input.surface,
+    painter: input.painter,
+    frames: emojis.frames,
+    images: emojis.images,
+    size: { width: input.surface.width, height: input.surface.height },
+    emojis: besidePages(input, emojis.scheduled),
+    ...(captionBox === undefined ? {} : { captionBox }),
+  });
+}
+
+function missingImagesOf(
+  visuals: ReturnType<typeof visualPasses>,
+  emojis: EmojiPass | undefined,
+): string[] {
+  const visual =
+    visuals === undefined ? [] : [...visuals.behind.missingImages, ...visuals.front.missingImages];
+  return [...new Set([...visual, ...(emojis?.missingImages ?? [])])].sort();
+}
+
+/** One frame: the transition first, then every pass, then an overlay render's flash wash. */
+function drawer(
+  input: PassInput,
+  context: ReturnType<typeof contextFor>,
+  passes: readonly LayerPass[],
+): FramePasses['draw'] {
+  return (frame, index) => {
+    const plain = context(frame, index);
+    const shown = input.transitions?.apply(frame, plain) ?? { frame, ctx: plain };
+    for (const pass of passes) pass.render(shown.frame, shown.ctx);
+    const wash = input.transitions?.wash?.(shown.ctx);
+    if (wash !== undefined) input.surface.drawWash?.(wash);
+  };
 }
 
 export function createPasses(passInput: PassInput): FramePasses {
@@ -223,14 +335,17 @@ export function createPasses(passInput: PassInput): FramePasses {
   const size = { width: input.surface.width, height: input.surface.height };
   const windows = splitWindows(candidates, size, captionBox);
   const context = contextFor(input, windows);
-  const passes = passList(input, speaker, visuals);
+  const emojis = emojiPass(input, captionBox);
+  const passes = passList(input, speaker, { visuals, emojis });
   return {
+    get emojiNoRoom() {
+      return emojis?.noRoom ?? [];
+    },
     get maskMisses() {
       return speaker.maskMisses;
     },
     get missingImages() {
-      if (visuals === undefined) return [];
-      return [...new Set([...visuals.behind.missingImages, ...visuals.front.missingImages])].sort();
+      return missingImagesOf(visuals, emojis);
     },
     get visualsInFront() {
       return visuals?.behind.inFront ?? [];
@@ -241,10 +356,7 @@ export function createPasses(passInput: PassInput): FramePasses {
     get emptySplitFrames() {
       return visuals?.front.emptySplitFrames ?? 0;
     },
-    draw(frame, index) {
-      const ctx = context(frame, index);
-      for (const pass of passes) pass.render(frame, ctx);
-    },
-    ...beforeDrawOf(input),
+    draw: drawer(input, context, passes),
+    ...beforeDrawOf(input, visuals),
   };
 }

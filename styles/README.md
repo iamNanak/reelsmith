@@ -17,6 +17,9 @@ styles/<name>/
   GUIDE.md            # optional planning guide; the MCP server sends it to agents as a must-follow
 ```
 
+A half-made style (waiting for the designer's files) lives in `styles/_drafts/<name>/`; the
+engine ignores that folder, and the style moves up to `styles/<name>/` once `pnpm style:check` passes.
+
 Planned for v1.0 (first three proposed: Billboard, Layercut, Aurora). See `.claude/skills/add-style`.
 
 Captions are drawn by the engine, not the template. `captions.json` sets the caption look and may

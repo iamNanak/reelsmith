@@ -27,6 +27,8 @@ function darkened(image: RgbaImage, darken: number): Rgba {
 export interface FakeDecoderOptions {
   /** Every picture is this solid colour (alpha under 255: hasAlpha); white by default. */
   readonly colour?: Rgba;
+  /** A colour per path, over `colour`: tells pictures apart in multi-picture layouts. */
+  readonly colours?: Readonly<Record<string, Rgba>>;
 }
 
 /**
@@ -53,7 +55,7 @@ export function createFakeImageDecoder(
             width: Math.max(1, Math.round(own.width * scale)),
             height: Math.max(1, Math.round(own.height * scale)),
           },
-          colour,
+          options.colours?.[path] ?? colour,
         ),
         hasAlpha: colour !== undefined && colour[3] < 255,
       };

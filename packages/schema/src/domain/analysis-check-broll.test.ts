@@ -199,4 +199,47 @@ describe('brollIssues', () => {
     });
     expect(issues).toEqual([]);
   });
+
+  it('BROLL_PICTURE_COUNT (error) when a sequence or split-top has the wrong number of pictures', () => {
+    expect(run({ broll: [item({ layout: 'sequence' })] })).toEqual([
+      expect.objectContaining({ code: 'BROLL_PICTURE_COUNT', path: 'broll[0].extraPaths' }),
+    ]);
+    expect(run({ broll: [item({ layout: 'sequence', extraPaths: ['/p/b.jpg'] })] })).toEqual([]);
+    const five = item({
+      layout: 'split-top',
+      extraPaths: ['/b.jpg', '/c.jpg', '/d.jpg', '/e.jpg'],
+    });
+    expect(run({ broll: [five] })[0]).toMatchObject({
+      severity: 'error',
+      code: 'BROLL_PICTURE_COUNT',
+    });
+    expect(run({ broll: [item({ layout: 'split-top', extraPaths: ['/b.jpg'] })] })).toEqual([]);
+  });
+
+  it('BROLL_RUN_TOO_SHORT (warning) when the window gives a picture under 600 ms', () => {
+    // Words 1..3: 2500 ms; four pictures fit at 625 ms each, five do not.
+    const four = ['/b.jpg', '/c.jpg', '/d.jpg'];
+    expect(run({ broll: [item({ layout: 'sequence', extraPaths: four })] })).toEqual([]);
+    const five = run({ broll: [item({ layout: 'sequence', extraPaths: [...four, '/e.jpg'] })] });
+    expect(five).toEqual([
+      expect.objectContaining({ severity: 'warning', code: 'BROLL_RUN_TOO_SHORT' }),
+    ]);
+    const held = run({
+      broll: [item({ layout: 'sequence', extraPaths: ['/b.jpg'], holdMs: 2000 })],
+    });
+    expect(held[0]?.message).toContain('only 1 fit');
+  });
+
+  it('BROLL_IGNORED_FIELD (warning) for extraPaths or holdMs where nothing reads them', () => {
+    const issues = run({
+      broll: [
+        item({ extraPaths: ['/p/b.jpg'] }),
+        item({ id: 'b2', anchor: { startWord: 5, endWord: 7 }, holdMs: 800 }),
+      ],
+    });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['BROLL_IGNORED_FIELD', 'broll[0].extraPaths'],
+      ['BROLL_IGNORED_FIELD', 'broll[1].holdMs'],
+    ]);
+  });
 });

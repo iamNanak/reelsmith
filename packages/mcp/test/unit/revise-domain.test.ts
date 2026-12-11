@@ -1,7 +1,6 @@
 import { buildComposite } from '@reelsmith/edit';
 import type { Canvas, PlanIssue, Visual } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { fitHookToStyle, swapStyleStep } from '../../src/domain/hook-fallback.js';
 import { planDiff } from '../../src/domain/plan-diff.js';
 import { profileIdFromName } from '../../src/domain/profile-id.js';
 import {
@@ -9,13 +8,21 @@ import {
   REVISION_OPS,
   revisionStep,
 } from '../../src/domain/revise-commands.js';
-import { visualImageIssues, visualIssues } from '../../src/domain/visual-issues.js';
-import { FAKE_HOOK_PRESET } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import { visualImageIssues, visualImages, visualIssues } from '../../src/domain/visual-issues.js';
 import { examplePlan } from '../fixtures.js';
 
 describe('revision commands', () => {
   it('knows one op per @reelsmith/edit command', () => {
-    expect(REVISION_OPS).toHaveLength(35);
+    expect(REVISION_OPS).toHaveLength(38);
+  });
+
+  it('parses auto_motion with normal as its intensity, and leaves its step to revise', () => {
+    const commands = parseRevisionCommands([{ op: 'auto_motion' }]);
+    if (!commands.ok) throw new Error(JSON.stringify(commands.error));
+    expect(commands.value).toEqual([{ op: 'auto_motion', intensity: 'normal' }]);
+    const step = commands.value.map(revisionStep)[0];
+    const prepared = step?.(examplePlan());
+    expect(prepared?.ok === false && prepared.error[0]?.code).toBe('INVALID_COMMAND');
   });
 
   it('turns every command into an edit step that applies to the plan', () => {
@@ -238,12 +245,19 @@ describe('visual checks', () => {
     expect(both).toEqual([{ ...tooLong, path: 'visuals[0].data.label' }]);
   });
 
-  it('finds image references inside visual data', () => {
-    const data = { before: { image: '/x.png' }, after: { value: 2 } };
+  it('finds image references inside visual data, and flags missing or relative ones', () => {
+    const data = { before: { image: '/x.png' }, after: { label: 'b', image: 'y.png' } };
     const plan = examplePlan({ visuals: [{ ...visual, template: 'before-after', data }] });
-    expect(visualImageIssues(plan).map((issue) => issue.path)).toEqual([
-      'visuals[0].data.before.image',
+    expect(visualImages(plan)).toEqual([
+      { path: 'visuals[0].data.before.image', file: '/x.png' },
+      { path: 'visuals[0].data.after.image', file: 'y.png' },
     ]);
+    expect(visualImageIssues(plan, new Set()).map((i) => [i.code, i.path])).toEqual([
+      ['VISUAL_IMAGE_PATH', 'visuals[0].data.after.image'],
+    ]);
+    const missing = visualImageIssues(plan, new Set(['/x.png']));
+    expect(missing[0]).toMatchObject({ code: 'VISUAL_IMAGE_MISSING', severity: 'error' });
+    expect(visualImageIssues(examplePlan({}), new Set())).toEqual([]);
   });
 });
 
@@ -253,59 +267,5 @@ describe('profileIdFromName', () => {
     expect(profileIdFromName('   ')).toBe('style');
     expect(profileIdFromName('x'.repeat(60))).toHaveLength(40);
     expect(profileIdFromName('Café')).toBe('cafe');
-  });
-});
-
-describe('hook card after swap_style (HOOK_PRESET_FALLBACK)', () => {
-  const box = {
-    ...FAKE_HOOK_PRESET,
-    id: 'box',
-    palettes: ['dark', 'lime'],
-    positions: ['middle'],
-  };
-  const mural = { id: 'mural', hookPresets: [box] };
-  const hook = { text: '3 mistakes', preset: 'pills', palette: 'lime', position: 'upper' };
-
-  it('drops the preset and position the new style lacks, keeps a palette it has', () => {
-    const fitted = fitHookToStyle({ featured: [], hook }, mural);
-    expect(fitted.slots).toEqual({ featured: [], hook: { text: '3 mistakes', palette: 'lime' } });
-    expect(fitted.warnings).toHaveLength(1);
-    expect(fitted.warnings[0]).toMatchObject({
-      severity: 'warning',
-      code: 'HOOK_PRESET_FALLBACK',
-      path: 'style.slots.hook',
-    });
-    expect(fitted.warnings[0]?.message).toContain('preset "pills" → "box"');
-    expect(fitted.warnings[0]?.message).toContain('position "upper" → "auto"');
-  });
-
-  it("checks the palette against the hook's own preset, and keeps auto and captions", () => {
-    const own = fitHookToStyle({ hook: { text: 'x', preset: 'box', palette: 'white' } }, mural);
-    expect(own.slots).toEqual({ hook: { text: 'x', preset: 'box' } });
-    expect(own.warnings[0]?.message).toContain('palette "white" → "dark"');
-    const kept = { text: 'x', palette: 'captions', position: 'auto' };
-    expect(fitHookToStyle({ hook: kept }, mural)).toEqual({ slots: { hook: kept }, warnings: [] });
-  });
-
-  it('leaves the slots alone without a hook, or when the new style has no hook presets', () => {
-    const slots = { hook };
-    expect(fitHookToStyle({ featured: [] }, mural).warnings).toEqual([]);
-    expect(fitHookToStyle(slots, { id: 'plain', hookPresets: [] }).slots).toBe(slots);
-  });
-
-  it('fits only kept slots: slots the agent passes to swap_style are used as given', () => {
-    const plan = { ...examplePlan(), style: { id: 'billboard', slots: { hook } } };
-    const warnings: PlanIssue[] = [];
-    const given = swapStyleStep({ id: 'mural', slots: { hook } }, [box], warnings)(plan);
-    const applied = given.ok ? given.value.apply(plan) : given;
-    expect(applied.ok && applied.value.style.slots).toEqual({ hook });
-    expect(warnings).toEqual([]);
-    const kept = swapStyleStep({ id: 'mural' }, [box], warnings)(plan);
-    const next = kept.ok ? kept.value.apply(plan) : kept;
-    expect(next.ok && next.value.style.slots['hook']).toEqual({
-      text: '3 mistakes',
-      palette: 'lime',
-    });
-    expect(warnings.map((w) => w.code)).toEqual(['HOOK_PRESET_FALLBACK']);
   });
 });

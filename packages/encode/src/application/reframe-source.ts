@@ -83,6 +83,13 @@ export interface FrameCrop {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /** Blur-fill only: the sharp picture's rect on the canvas, where the camera stays. */
+  readonly picture?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
 }
 
 /** How the footage is framed: a moving crop (auto-reframe), a blur-fill, or neither. */

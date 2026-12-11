@@ -12,6 +12,15 @@ ffmpeg -i clip.mp4 -vf fps=30,scale=1080:1920 -pix_fmt bgra -f rawvideo - \
   | ffmpeg -f rawvideo -pix_fmt gray -s 1080x1920 -r 30 -i - -c:v ffv1 mask.mkv
 ```
 
+The `text` command reads BGRA frames the same way and writes one JSON line per frame with
+the text lines Vision found (`{"boxes":[{"x","y","w","h","text","confidence"}]}`, 0–1 units,
+origin top left). Footage mining uses it to keep burned-in subtitles and captions out of B-roll.
+
+```
+ffmpeg -ss 12 -i clip.mp4 -frames:v 1 -f rawvideo -pix_fmt bgra - \
+  | reelsmith-vision text --in-size 480x848
+```
+
 ## Contract
 
 The CLI contract lives in `docs/decisions/0003-package-apis.md` ("Native helper").

@@ -1,0 +1,62 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCanvas } from '@napi-rs/canvas';
+import { describe, expect, it } from 'vitest';
+import { createFsImageSource } from './fs-image-source.adapter.js';
+
+const dir = mkdtempSync(join(tmpdir(), 'rs-images-'));
+
+function picture(name: string, width: number, height: number): string {
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ff0000';
+  ctx.fillRect(0, 0, width, height);
+  const path = join(dir, name);
+  writeFileSync(
+    path,
+    name.endsWith('.png') ? canvas.toBuffer('image/png') : canvas.toBuffer('image/jpeg'),
+  );
+  return path;
+}
+
+describe('createFsImageSource', () => {
+  it('decodes a PNG or JPEG by absolute path into unpremultiplied RGBA', () => {
+    const images = createFsImageSource();
+    for (const path of [picture('red.png', 6, 4), picture('red.jpg', 6, 4)]) {
+      const image = images.image(path);
+      expect(image).toMatchObject({ width: 6, height: 4 });
+      expect(image?.data.length).toBe(6 * 4 * 4);
+      expect(image?.data[0]).toBeGreaterThan(240);
+      expect(image?.data[3]).toBe(255);
+    }
+  });
+
+  it('scales a big picture down to the longest side it keeps', () => {
+    const image = createFsImageSource({ maxSide: 50 }).image(picture('big.png', 200, 100));
+    expect(image).toMatchObject({ width: 50, height: 25 });
+  });
+
+  it('knows nothing of relative paths, other files, missing or broken pictures', () => {
+    const images = createFsImageSource();
+    const broken = join(dir, 'broken.jpg');
+    writeFileSync(broken, 'not a jpeg');
+    const text = join(dir, 'notes.txt');
+    writeFileSync(text, 'hello');
+    expect(images.image('red.png')).toBeUndefined();
+    expect(images.image(text)).toBeUndefined();
+    expect(images.image(join(dir, 'gone.png'))).toBeUndefined();
+    expect(images.image(broken)).toBeUndefined();
+    expect(createFsImageSource({ maxBytes: 10 }).image(picture('small.png', 4, 4))).toBeUndefined();
+  });
+
+  it('decodes each picture once while it stays in the cache', () => {
+    const images = createFsImageSource({ maxCached: 1 });
+    const a = picture('a.png', 2, 2);
+    const b = picture('b.png', 2, 2);
+    const first = images.image(a);
+    expect(images.image(a)).toBe(first);
+    images.image(b);
+    expect(images.image(a)).not.toBe(first);
+  });
+});

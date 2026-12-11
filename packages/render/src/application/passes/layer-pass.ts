@@ -1,6 +1,6 @@
-import type { Rect } from '../../domain/geometry.js';
+import type { FrameView } from '../../domain/geometry.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
-import type { FrameBand } from '../../ports/surface.port.js';
+import type { BlurLook, FrameBand, RgbaImage } from '../../ports/surface.port.js';
 
 /** What passes note about the frame while drawing it, read by later passes. */
 interface FrameMarks {
@@ -18,7 +18,7 @@ export interface PassContext {
   /** Output time of the frame start, ms. */
   readonly atMs: number;
   /** The camera's view of the footage; undefined shows the whole frame. */
-  readonly view: Rect | undefined;
+  readonly view: FrameView | undefined;
   /**
    * Set while a split visual is on screen: the footage rows the speaker half shows. The camera
    * holds still, and the cue and the speaker cut-out are not drawn (the visual half covers them).
@@ -34,6 +34,19 @@ export interface PassContext {
     readonly hidesBackCues: boolean;
     readonly coversFrame: boolean;
     readonly split: boolean;
+  };
+  /**
+   * Set while a stage is on screen (and the person mask is ready): the speaker is drawn through
+   * `view`, shrunk and placed, over plain white, or (opt-in `blur`) over `backdrop` (a blurred
+   * picture) or their own frame blurred.
+   */
+  readonly stage?: {
+    readonly view: FrameView;
+    readonly blur: boolean;
+    readonly backdrop: RgbaImage | undefined;
+    readonly look: BlurLook;
+    /** The top of the shrunk speaker's head, frame pixels; captions go above it. */
+    readonly headTopY?: number;
   };
   /** Fresh for each frame. */
   readonly marks: FrameMarks;

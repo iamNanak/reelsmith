@@ -2,6 +2,7 @@ import * as edit from '@reelsmith/edit';
 import type { EditStep } from '@reelsmith/edit';
 import {
   BrollItemSchema,
+  StageSchema,
   CameraMoveSchema,
   CaptionTranslationSchema,
   CaptionTweaksSchema,
@@ -21,14 +22,17 @@ import {
   type Result,
 } from '@reelsmith/schema';
 import { z } from 'zod';
+import { MOTION_INTENSITIES } from './auto-motion-profile.js';
 
 const id = z.object({ id: IdSchema });
 
 /** B-roll paths arrive as the user typed them (`~/…`, `file://…`); expandRevisionPaths fixes them. */
-const BrollInputSchema = BrollItemSchema.extend({ path: z.string().min(1) });
-const BrollChangesSchema = BrollItemSchema.omit({ id: true })
-  .extend({ path: z.string().min(1) })
-  .partial();
+const typedPaths = {
+  path: z.string().min(1),
+  extraPaths: z.array(z.string().min(1)).min(1).max(11).optional(),
+};
+const BrollInputSchema = BrollItemSchema.extend(typedPaths);
+const BrollChangesSchema = BrollItemSchema.omit({ id: true }).extend(typedPaths).partial();
 const word = z.object({ word: WordIndexSchema });
 
 /**
@@ -76,6 +80,8 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_broll'), broll: BrollInputSchema }),
   id.extend({ op: z.literal('remove_broll') }),
   id.extend({ op: z.literal('update_broll'), changes: BrollChangesSchema }),
+  z.object({ op: z.literal('add_stage'), stage: StageSchema }),
+  id.extend({ op: z.literal('remove_stage') }),
   z.object({ op: z.literal('add_camera_move'), move: CameraMoveSchema }),
   id.extend({ op: z.literal('remove_camera_move') }),
   z.object({ op: z.literal('set_music'), music: MusicSchema }),
@@ -85,6 +91,10 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_grade'), grade: GradeSchema }),
   z.object({ op: z.literal('clear_grade') }),
   z.object({ op: z.literal('set_canvases'), canvases: z.array(CanvasSchema).min(1) }),
+  z.object({
+    op: z.literal('auto_motion'),
+    intensity: z.enum(MOTION_INTENSITIES).default('normal'),
+  }),
 ]);
 
 export type RevisionCommand = z.infer<typeof RevisionCommandSchema>;
@@ -110,8 +120,10 @@ export function parseRevisionCommands(
   );
 }
 
-type Op = RevisionCommand['op'];
-type StepFor<K extends Op> = (command: Extract<RevisionCommand, { op: K }>) => EditStep;
+/** auto_motion needs the analysis and the sound list, so revise-plan builds its step. */
+type PlainCommand = Exclude<RevisionCommand, { op: 'auto_motion' }>;
+type Op = PlainCommand['op'];
+type StepFor<K extends Op> = (command: Extract<PlainCommand, { op: K }>) => EditStep;
 
 const STEPS: { readonly [K in Op]: StepFor<K> } = {
   add_cut: (c) => (plan) => edit.addCut(plan, { cut: c.cut }),
@@ -158,6 +170,8 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
   remove_broll: (c) => (plan) => edit.removeBroll(plan, { id: c.id }),
   update_broll: (c) => (plan) =>
     edit.updateBroll(plan, { id: c.id, changes: definedOnly(c.changes) }),
+  add_stage: (c) => (plan) => edit.addStage(plan, { stage: c.stage }),
+  remove_stage: (c) => (plan) => edit.removeStage(plan, { id: c.id }),
   add_camera_move: (c) => (plan) => edit.addCameraMove(plan, { move: c.move }),
   remove_camera_move: (c) => (plan) => edit.removeCameraMove(plan, { id: c.id }),
   set_music: (c) => (plan) => edit.setMusic(plan, { music: c.music }),
@@ -171,8 +185,20 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
 
 /** The @reelsmith/edit step for one command, prepared against whatever plan it is given. */
 export function revisionStep(command: RevisionCommand): EditStep {
-  const make = STEPS[command.op] as (command: RevisionCommand) => EditStep;
+  if (command.op === 'auto_motion') return () => err([needsAnalysis()]);
+  const make = STEPS[command.op] as (command: PlainCommand) => EditStep;
   return make(command);
+}
+
+/** revise builds auto_motion with autoMotionStep; reaching here is a wiring mistake. */
+function needsAnalysis(): PlanIssue {
+  return {
+    severity: 'error',
+    code: 'INVALID_COMMAND',
+    path: 'commands',
+    message: 'auto_motion needs the clip analysis; run it through revise.',
+    hint: 'Call revise { planId, commands: [{ op: "auto_motion" }] }.',
+  };
 }
 
 function definedOnly<T extends object>(value: T): { [K in keyof T]?: Exclude<T[K], undefined> } {

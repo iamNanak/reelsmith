@@ -1,5 +1,5 @@
 import { imageBox, planComposite, type DrawStep } from '../domain/composite-plan.js';
-import type { Rect, Size } from '../domain/geometry.js';
+import type { FrameView, Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import type { FrameBand, ImageDraw, RgbaRegion, Surface } from '../ports/surface.port.js';
 import { createBandPath } from './napi-band-path.js';
@@ -56,6 +56,12 @@ const finite = (rect: Rect) =>
 
 const whole = (rect: Rect) => [rect.x, rect.y, rect.width, rect.height].every(Number.isInteger);
 
+function checkView(view: FrameView | undefined): void {
+  if (view?.clip !== undefined && !(finite(view.clip) && whole(view.clip))) {
+    throw new Error(`camera clip ${JSON.stringify(view.clip)} is not whole pixels`);
+  }
+}
+
 /** The image's bytes match its size, and `src` (when given) lies inside it. */
 function imageFits(draw: ImageDraw): boolean {
   const { image, src } = draw;
@@ -91,6 +97,8 @@ export interface NapiSurfaceOptions {
 }
 
 function drawStep(step: Step): DrawStep {
+  // A blurred backdrop covers every pixel: like a clear, it keeps the whole-frame path.
+  if (step.kind === 'blurred') return { kind: 'clear' };
   if (step.kind === 'layer') return { kind: 'layer', box: step.region.box };
   if (step.kind === 'image') return { kind: 'image', box: step.box };
   if (step.kind === 'frame' || step.kind === 'masked') {
@@ -163,6 +171,17 @@ function createCompositor(size: Size, options: NapiSurfaceOptions) {
   return { steps, read, release: imageCanvas.release };
 }
 
+/** A stage backdrop overwrites every pixel, so nothing recorded before it matters. */
+function blurredFrame(
+  steps: ReturnType<typeof createStepLog>,
+  size: Size,
+): NonNullable<Surface['drawBlurredFrame']> {
+  return (frame, look) => {
+    checkFrame(frame, size);
+    steps.overwrite({ kind: 'blurred', frame, look });
+  };
+}
+
 /**
  * Drawing is recorded and checked at once (same throws as before), and composited at read().
  * Callers must not change a frame's or region's bytes between drawing it and the next read.
@@ -177,11 +196,15 @@ export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}):
     },
     drawFrame(frame, view) {
       checkFrame(frame, size);
-      if (view === undefined) steps.overwrite({ kind: 'frame', frame, view });
+      checkView(view);
+      // A clipped view puts the frame's own bytes around its clip, so it covers every pixel.
+      if (view === undefined || view.clip !== undefined)
+        steps.overwrite({ kind: 'frame', frame, view });
       else steps.camera({ kind: 'frame', frame, view });
     },
     drawMasked(frame, view) {
       checkFrame(frame, size);
+      checkView(view);
       steps.add({ kind: 'masked', frame, view });
     },
     drawFrameBand(frame, band) {
@@ -189,6 +212,7 @@ export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}):
       checkBand(band, size);
       steps.add({ kind: 'band', frame, band });
     },
+    drawBlurredFrame: blurredFrame(steps, size),
     drawLayer(layer) {
       checkRegion(layer, size);
       steps.add({ kind: 'layer', region: layer });

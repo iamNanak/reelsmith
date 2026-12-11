@@ -1,8 +1,10 @@
 import { SPLIT_SEAM_PX, splitRow, type VizSpec } from '@reelsmith/schema';
+import { isBleedPicture } from '../domain/bleed.js';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
 import { motionAt, type Motion } from '../domain/motion.js';
 import { boxesOverlap, layoutOn, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
+import { stageBackdrop } from '../domain/stage.js';
 import type { VisualTemplate } from '../domain/template.js';
 import { frameContext, type VisualFrameRequest } from './frame-context.js';
 import { speakerPlacement, type SpeakerPlacement } from './speaker-placement.js';
@@ -24,10 +26,15 @@ function splitBackdrop(request: VisualFrameRequest): DisplayItem[] {
   ];
 }
 
-function backdrop(request: VisualFrameRequest, movedPlate?: Box): DisplayItem[] {
+function backdrop(
+  request: VisualFrameRequest,
+  at: { template: VisualTemplate; movedPlate: Box | undefined },
+): DisplayItem[] {
   const { size, captionBox } = request;
   const { layout } = request.visual;
+  const movedPlate = at.movedPlate;
   if (layout === 'split') return splitBackdrop(request);
+  if (layout === 'full-screen' && at.template.stage === true) return stageBackdrop(size);
   if (layout === 'full-screen') {
     return [
       { kind: 'rect', x: 0, y: 0, width: size.width, height: size.height, fill: 'background' },
@@ -54,9 +61,12 @@ function onCanvas(request: VisualFrameRequest): VisualFrameRequest {
 }
 
 /** True when a template item reaches into the captions (it did not fit beside them). */
-function reachesCaptions(items: readonly DisplayItem[], captionBox: Box | undefined): boolean {
+function reachesCaptions(items: readonly DisplayItem[], request: VisualFrameRequest): boolean {
+  const { captionBox, size } = request;
   if (captionBox === undefined) return false;
   return items.some((item) => {
+    // A full-bleed picture covers the frame on purpose, like the card's backdrop.
+    if (isBleedPicture(item, request.visual.layout, size)) return false;
     const box = itemBox(item, 1.25);
     return box !== undefined && boxesOverlap(box, captionBox);
   });
@@ -98,9 +108,9 @@ function placed({ request, template, motion, placement }: Placed): DisplayList {
   if (content.length === 0) return EMPTY;
   // A split's content sits in the top half; the captions sit on the speaker below it.
   const split = request.visual.layout === 'split';
-  if (!split && reachesCaptions(content, request.captionBox)) return EMPTY;
-  const items = [...backdrop(request, placement?.plate), ...content].map((item) =>
-    fadeItem(item, motion.opacity),
+  if (!split && reachesCaptions(content, request)) return EMPTY;
+  const items = [...backdrop(request, { template, movedPlate: placement?.plate }), ...content].map(
+    (item) => fadeItem(item, motion.opacity),
   );
   return placement?.inFront === true ? { items, inFront: true } : { items };
 }

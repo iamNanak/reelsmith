@@ -154,7 +154,7 @@ describe('plan_edit with broll', () => {
       plan: s.planWith([{ path: await s.picture('a.jpg'), sound: 'wosh' }]),
     });
     expect(result.isError).toBe(false);
-    expect(issues(result.structured, 'warnings')).toEqual([['SFX_UNKNOWN', 'broll[0].sound']]);
+    expect(issues(result.structured, 'warnings')).toContainEqual(['SFX_UNKNOWN', 'broll[0].sound']);
     expect(result.text).toContain('Did you mean "whoosh"?');
   });
 

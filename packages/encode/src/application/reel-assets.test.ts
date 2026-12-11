@@ -9,8 +9,8 @@ const assets: AssetLibrary = {
     id === 'warm'
       ? ok('/a/luts/warm.cube')
       : err({ code: 'LUT_UNKNOWN', message: `There is no colour look (LUT) "${id}".` }),
-  soundPath: (id) => {
-    if (id === 'whoosh') return ok('/a/sfx/whoosh.wav');
+  sound: (id) => {
+    if (id === 'whoosh') return ok({ path: '/a/sfx/whoosh.wav' });
     if (id === 'gone') return err({ code: 'SFX_MISSING', message: 'file is missing.' });
     return err({ code: 'SFX_UNKNOWN', message: `There is no sound effect "${id}".` });
   },
@@ -120,7 +120,7 @@ describe('prepareSounds', () => {
       rate,
     });
     expect(result.sounds).toEqual([
-      { id: 's1', path: '/a/sfx/whoosh.wav', startSample: 72_000, gainDb: -6 },
+      { id: 's1', path: '/a/sfx/whoosh.wav', startSample: 72_000, gainDb: -6, sourceMs: 2500 },
     ]);
     expect(result.warnings.map((w) => w.code)).toEqual(['SFX_UNKNOWN', 'SFX_MISSING', 'SFX_CUT']);
     expect(result.warnings[0]?.message).toBe(

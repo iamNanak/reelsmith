@@ -48,6 +48,16 @@ export interface DisplayFont {
   readonly sizePx: number;
 }
 
+/**
+ * A marker box behind chars [from, to) of a text line (UTF-16 offsets). A fractional `to` ends
+ * inside that char, so a box can grow across a word as it is read.
+ */
+export interface TextHighlight {
+  readonly from: number;
+  readonly to: number;
+  readonly fill: DisplayColor;
+}
+
 export interface DisplayText extends ItemBase {
   readonly kind: 'text';
   /** One line; viz wraps text itself. */
@@ -58,6 +68,20 @@ export interface DisplayText extends ItemBase {
   readonly font: DisplayFont;
   readonly align: 'left' | 'center' | 'right';
   readonly color: DisplayColor;
+  /** Boxes drawn behind parts of the line, measured on the real font. */
+  readonly highlights?: readonly TextHighlight[];
+}
+
+/**
+ * Fill the box with the picture's middle, cropped to the box's shape (CSS `object-fit: cover`),
+ * then crop further by `zoom`. `x` and `y` place that crop in the room left over: 0 is the
+ * left (top) edge, 0.5 the middle, 1 the right (bottom) edge, so a pan never leaves the picture.
+ */
+export interface ImageCover {
+  /** 1 or more: 1.15 shows the middle 87% of the cover crop. */
+  readonly zoom: number;
+  readonly x: number;
+  readonly y: number;
 }
 
 export interface DisplayImage extends ItemBase {
@@ -68,6 +92,10 @@ export interface DisplayImage extends ItemBase {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /** Crop to fill the box instead of stretching the whole picture into it. */
+  readonly cover?: ImageCover;
+  /** `ref` is a video: show its frame at this time, in ms from the clip's start. */
+  readonly frameMs?: number;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;

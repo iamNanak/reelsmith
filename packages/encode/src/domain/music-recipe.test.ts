@@ -29,6 +29,7 @@ function track(cut: Partial<MusicTrack['cut']> = {}): MusicTrack {
     bpm: 90,
     bpmAlternatives: [],
     tempoConfidence: 0.5,
+    firstBeatMs: 0,
     energy: 'low',
     vocals: false,
     durationMs: 60_000,

@@ -45,6 +45,7 @@ export type { BrollSounds } from './application/broll-sounds-for.js';
 export type { ProgressFn } from './application/render-timeline.js';
 export type { FrameCrop, FrameSink, FrameSource, RgbaFrame } from './ports/frame.port.js';
 export type { ImageSource, RgbaImage } from './ports/display-list-painter.port.js';
+export type { ClipFrameRequest, ClipFrames } from './ports/clip-frames.port.js';
 export type {
   DisplayColor,
   DisplayFont,
@@ -55,6 +56,7 @@ export type {
   DisplayRect,
   DisplayStroke,
   DisplayText,
+  TextHighlight,
   Theme,
   ThemeFont,
   ThemeToken,
@@ -74,3 +76,9 @@ export { formatSrt, formatVtt } from './domain/subtitle-format.js';
 export type { SubtitleCue } from './domain/subtitle-cues.js';
 export { drawsTranslation } from './domain/caption-segments.js';
 export { checkPlanSlotAnchors } from './domain/anchored-slots.js';
+export {
+  TRANSITION_KINDS,
+  type TransitionKind,
+  type TransitionMode,
+} from './domain/transition-schedule.js';
+export type { EmojiFrameFn, EmojiFrameRequest, EmojiPopSpec } from './ports/emoji-frames.port.js';

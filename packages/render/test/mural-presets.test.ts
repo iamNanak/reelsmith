@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { createFsStyleSource } from '../src/adapters/fs-style-source.adapter.js';
+import { createStyleCaptionBand } from '../src/application/style-caption-band.js';
+import { DEFAULT_CAPTION_DESIGN } from '../src/domain/caption-paint.js';
 
 const STYLES = fileURLToPath(new URL('../../../styles', import.meta.url));
 
@@ -20,6 +22,11 @@ const BEFORE = {
   bottomY: 1480,
   uppercase: true,
 };
+
+/** Classic's baseline, raised from 1480 so its band clears the apps' bottom UI. */
+const CLASSIC_BOTTOM_Y = 1468;
+/** TikTok, Reels and Shorts cover the bottom 22 % of a 9:16 frame (mcp's safe-zones.ts). */
+const APP_UI_TOP = Math.floor(0.78 * 1920);
 
 async function captionsOf(stylesDir: string) {
   const style = await createFsStyleSource({ stylesDir }).readStyle('mural');
@@ -38,6 +45,17 @@ describe("Mural's caption presets", () => {
       'word-pop',
       'reveal',
       'keyword',
+      'word-cut',
+      'marker-sweep',
+      'karaoke-fill',
+      'soft-build',
+      'handwritten',
+      'minimal',
+      'bold-stack',
+      'neon',
+      'word-boxes',
+      'gradient',
+      'blur-in',
     ]);
   });
 
@@ -52,9 +70,12 @@ describe("Mural's caption presets", () => {
     const now = await captionsOf(STYLES);
 
     expect(old.defaultId).toBe('default');
-    // The second-line (translation) look is new; every other field is unchanged.
+    // The second-line (translation) look is new and bottomY moved up clear of the apps' UI;
+    // every other field is unchanged.
     const classic = { ...now.presets.get('classic')?.design, translation: undefined };
-    expect(classic).toEqual({ ...old.presets.get('default')?.design, translation: undefined });
+    const was = old.presets.get('default')?.design;
+    const raised = (was?.bottomInsetPx ?? 0) + BEFORE.bottomY - CLASSIC_BOTTOM_Y;
+    expect(classic).toEqual({ ...was, bottomInsetPx: raised, translation: undefined });
   });
 
   it('every preset draws a second line; karaoke-box has dark text for its yellow plate', async () => {
@@ -93,5 +114,14 @@ describe("Mural's caption presets", () => {
       highlightColor: '#111111',
       highlight: { kind: 'keyword', style: 'pill', color: '#FFE14D' },
     });
+  });
+
+  it("the default preset's caption band clears the apps' bottom UI, with or without a second line", async () => {
+    const styles = createFsStyleSource({ stylesDir: STYLES });
+    const band = createStyleCaptionBand({ styles, fallback: DEFAULT_CAPTION_DESIGN });
+    for (const bilingual of [false, true]) {
+      const box = await band('mural', '9:16', { bilingual });
+      expect((box?.y ?? 0) + (box?.height ?? 0), String(bilingual)).toBeLessThanOrEqual(APP_UI_TOP);
+    }
   });
 });

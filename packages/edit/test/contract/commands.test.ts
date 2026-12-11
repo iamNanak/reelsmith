@@ -10,6 +10,7 @@ const visual = {
   layout: 'full-screen' as const,
   data: { labels: ['a', 'b'], values: [1, 2] },
 };
+const stage = { id: 'stage-1', anchor: { startWord: 2, endWord: 4 } };
 const broll = {
   id: 'pic-new',
   path: '/pics/new.png',
@@ -122,6 +123,11 @@ const CASES: Record<string, EditCommandSubject> = {
   updateBroll: {
     plan: brollPlan,
     step: (p) => edit.updateBroll(p, { id: 'pic-1', changes: { layout: 'fit' } }),
+  },
+  addStage: { plan: barePlan, step: (p) => edit.addStage(p, { stage }) },
+  removeStage: {
+    plan: () => ({ ...barePlan(), stages: [stage] }),
+    step: (p) => edit.removeStage(p, { id: stage.id }),
   },
   addCameraMove: { plan: barePlan, step: (p) => edit.addCameraMove(p, { move }) },
   removeCameraMove: { plan: richPlan, step: (p) => edit.removeCameraMove(p, { id: 'cam-hook' }) },

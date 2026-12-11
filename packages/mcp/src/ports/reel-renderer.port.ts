@@ -6,6 +6,8 @@ import type {
   RenderReport,
   Result,
 } from '@reelsmith/schema';
+import type { VoiceRequest } from '../domain/render-options.js';
+import type { RenderLook } from '../domain/render-look.js';
 import type { ProgressFn } from './clip-analyzer.port.js';
 
 export interface RenderRequest {
@@ -15,6 +17,10 @@ export interface RenderRequest {
   readonly outPath: string;
   /** Which of the plan's canvases this file is; the plan's first when absent. */
   readonly canvas?: Canvas;
+  /** Voice clean-up and censored words for encode's speech chain. */
+  readonly voice?: VoiceRequest;
+  /** Emoji pops, cut transitions and auto colour (render-look.ts); absent adds none. */
+  readonly look?: RenderLook;
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }

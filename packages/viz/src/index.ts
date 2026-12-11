@@ -9,6 +9,7 @@ export type {
   DisplayRect,
   DisplayStroke,
   DisplayText,
+  TextHighlight,
   ThemeToken,
 } from './domain/display-list.js';
 export { isDisplayColor } from './domain/display-list.js';
@@ -21,6 +22,25 @@ export {
   visualActiveRange,
   type MotionTiming,
 } from './domain/motion.js';
+export { cubicBezier, ease, type Bezier, type Easing } from './domain/easing.js';
+export {
+  DEFAULT_MOTION_INTENSITY,
+  EASINGS,
+  MAX_TRAVEL_SHARE,
+  MOTION_INTENSITIES,
+  MOTION_TIMING,
+  STAGGER_CAP_MS,
+  motionTiming,
+  staggerOffset,
+  type BrollEntranceTiming,
+  type CaptionWordTiming,
+  type ElementTiming,
+  type EmojiPopTiming,
+  type MotionElement,
+  type MotionIntensity,
+  type MotionTable,
+  type OverlayTiming,
+} from './domain/motion-timing.js';
 export { safeBox, type Box } from './domain/safe-area.js';
 export { formatForSpeech } from './domain/number-format.js';
 export type { VisualTemplate, VizIssue } from './domain/template.js';
@@ -29,3 +49,27 @@ export { validateVisual, type ValidateVisualOptions } from './application/valida
 export { listTemplates } from './application/templates.js';
 export { findVisualMoments, type MomentWord } from './application/find-visual-moments.js';
 export type { MomentKind, VisualMoment } from './domain/visual-moment.js';
+export { EMOJI_TABLE, tableEmojis, type EmojiRow } from './domain/emoji-keywords.js';
+export {
+  EMOJI_MIN_GAP_MS,
+  emojiCode,
+  emojiRowFor,
+  pickEmojiPops,
+  type EmojiOverride,
+  type EmojiPickOptions,
+  type EmojiPop,
+  type EmojiWord,
+} from './domain/emoji-moments.js';
+export {
+  EMOJI_KIND,
+  EMOJI_PACK_ID,
+  emojiAssetManifest,
+  emojiFileName,
+  packEmojis,
+} from './domain/emoji-assets.js';
+export {
+  EMOJI_POP_MS,
+  emojiPopFrame,
+  emojiPopRange,
+  type EmojiFrameRequest,
+} from './application/emoji-pop.js';

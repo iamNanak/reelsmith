@@ -2,6 +2,7 @@ import type { GeoProjection } from 'd3-geo';
 import { closestKey } from '@reelsmith/schema';
 import type { DisplayItem } from '../../domain/display-list.js';
 import { easedProgress } from '../../domain/motion.js';
+import { staggerOffset } from '../../domain/motion-timing.js';
 import { checkOneHighlight, highlightIndex } from '../../domain/slots.js';
 import { defineTemplate, type FrameContext, type VizIssue } from '../../domain/template.js';
 import { estimateTextWidth } from '../../domain/text-fit.js';
@@ -103,7 +104,11 @@ function frame(data: MapHighlightData, ctx: FrameContext): DisplayItem[] {
   const projection = fitProjection(places, titled.body, ctx.minTextPx * 1.5);
   const accent = highlightIndex(data.places, places.length - 1);
   const shownAt = (i: number): number =>
-    easedProgress(ctx.motion.localMs, i * 150, ctx.motion.settleMs);
+    easedProgress(
+      ctx.motion.localMs,
+      staggerOffset(ctx.motion.timing, i, places.length),
+      ctx.motion.settleMs,
+    );
   const markers = places.map((place, i): Marker => ({
     place,
     accent: i === accent,

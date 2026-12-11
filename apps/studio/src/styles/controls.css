@@ -1,0 +1,269 @@
+/* Buttons, inputs, inspector sections, lists, tooltips. */
+.icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: 500 12px var(--font);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.render-btn {
+  padding: 0 14px 0 10px;
+  margin-left: var(--s2);
+  background: var(--primary);
+  color: white;
+  font-weight: 650;
+  box-shadow: 0 4px 18px rgba(236, 72, 153, 0.35);
+}
+
+.render-btn:hover {
+  background: #f05ca8;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  background: #000;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font: 500 11px var(--font);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.topbar [data-tip]:hover::after,
+.topbar [data-tip]:focus-visible::after {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.tab[data-tip]:hover::after {
+  display: none;
+}
+
+.btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  color: var(--text);
+  font: 500 12px var(--font);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--raised-2);
+}
+
+.btn.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: white;
+}
+
+.btn.primary:hover {
+  background: #f05ca8;
+}
+
+.btn.danger {
+  color: #fca5a5;
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.insp-section {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.insp-section h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s1) var(--s2);
+}
+
+.field label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.field .hint {
+  grid-column: 2;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.selection-note {
+  margin: 0;
+  padding: 6px var(--s2);
+  border-radius: var(--r-sm);
+  background: var(--selection-soft);
+  font-size: 12px;
+}
+
+.input {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: 12px var(--font);
+}
+
+.input:focus {
+  border-color: var(--selection);
+  outline: none;
+}
+
+.input.code {
+  font-family: var(--mono);
+  resize: vertical;
+}
+
+input[type='range'].input {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--primary);
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.slider output {
+  min-width: 36px;
+  text-align: right;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+  margin-left: 120px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+}
+
+.check {
+  accent-color: var(--primary);
+}
+
+.check-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+}
+
+.list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: 6px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+}
+
+.list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s2);
+}
+
+.list-main .input {
+  flex: 1 1 140px;
+}
+
+.list-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.path {
+  word-break: break-all;
+  font-size: 11px;
+}
+
+.stills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s1);
+}
+
+.stills img {
+  width: 100%;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+}
+
+.downloads summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}

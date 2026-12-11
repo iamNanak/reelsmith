@@ -23,7 +23,7 @@ export function registerInstallAssetsTool(server: McpServer, services: Services)
           .max(100)
           .optional()
           .describe('Asset ids from list_assets, e.g. ["font:mukta", "model:whisper-base"]'),
-        kind: z.string().min(1).optional().describe('font, model or music (with all: true)'),
+        kind: z.string().min(1).optional().describe('font, model, music or emoji (with all: true)'),
         all: z.boolean().optional().describe('Every asset of `kind`, or of every kind'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },

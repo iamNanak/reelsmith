@@ -10,6 +10,14 @@ export interface Rect {
   readonly height: number;
 }
 
+/**
+ * A camera view: the frame rect drawn scaled to fill the surface. With `clip` (whole pixels)
+ * it lands only inside that rect, and the frame is drawn as it is around it.
+ */
+export interface FrameView extends Rect {
+  readonly clip?: Rect;
+}
+
 export interface Size {
   readonly width: number;
   readonly height: number;

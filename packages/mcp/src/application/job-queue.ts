@@ -34,9 +34,28 @@ export interface JobQueueDeps {
   readonly logger: Logger;
   readonly hasher: Hasher;
   readonly processInfo: ProcessInfo;
-  readonly workers: Readonly<Record<JobKind, JobWorker>>;
+  /** A worker per kind; `export` may be missing (that build answers with WORKER_MISSING). */
+  readonly workers: Readonly<Record<Exclude<JobKind, OptionalJobKind>, JobWorker>> &
+    Readonly<Partial<Record<OptionalJobKind, JobWorker>>>;
   /** How often to retry the machine lock while another process holds it. */
   readonly lockRetryMs?: number;
+}
+
+/** Kinds a composition root may leave out: their tools say so instead of queueing. */
+type OptionalJobKind = 'export';
+
+/** Fails every job of a kind the composition root gave no worker. */
+function missingWorker(kind: JobKind): JobWorker {
+  const error = engineError(
+    'WORKER_MISSING',
+    `This Reelsmith server cannot run ${kind} jobs.`,
+    'Update Reelsmith, or restart the server.',
+  );
+  return {
+    prepare: () => Promise.resolve(err(error)),
+    run: () => Promise.resolve(err(error)),
+    cleanup: () => Promise.resolve(),
+  };
 }
 
 export interface SubmitRequest {
@@ -58,7 +77,16 @@ export class JobQueue {
   private submitting: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: JobQueueDeps) {
-    deps.book.onOrphan = (job) => deps.workers[job.kind].cleanup(job);
+    deps.book.onOrphan = (job) => this.worker(job.kind).cleanup(job);
+  }
+
+  /** Whether this server has a worker for `kind` (an optional kind may have none). */
+  canRun(kind: JobKind): boolean {
+    return this.deps.workers[kind] !== undefined;
+  }
+
+  private worker(kind: JobKind): JobWorker {
+    return this.deps.workers[kind] ?? missingWorker(kind);
   }
 
   /** Serialised, so two quick calls with the same key cannot create two jobs. */
@@ -190,7 +218,7 @@ export class JobQueue {
     if (queued === undefined) {
       return;
     }
-    const worker = this.deps.workers[queued.kind];
+    const worker = this.worker(queued.kind);
     const prepared = await worker.prepare(queued);
     if (!prepared.ok) {
       await book.apply(jobId, { type: 'fail', error: prepared.error });
@@ -211,14 +239,14 @@ export class JobQueue {
     result: Result<JobResult, EngineError>;
     signal: AbortSignal;
   }): Promise<void> {
-    const { book, workers, logger } = this.deps;
+    const { book, logger } = this.deps;
     const { job, result, signal } = req;
     if (result.ok && !signal.aborted) {
       await book.apply(job.id, { type: 'succeed', result: result.value });
       logger.info('job succeeded', { jobId: job.id, kind: job.kind });
       return;
     }
-    await workers[job.kind].cleanup(job);
+    await this.worker(job.kind).cleanup(job);
     if (signal.aborted) {
       await book.apply(job.id, { type: 'cancel' });
       logger.info('job cancelled', { jobId: job.id });

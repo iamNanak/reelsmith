@@ -60,12 +60,19 @@ function unknownStyle(id: string, known: readonly string[]): PlanIssue {
   };
 }
 
-function keywordWithoutEmphasis(): PlanIssue {
+/** What a preset does with emphasis words alone; undefined when it reads well without any. */
+function emphasisLook(design: CaptionDesign): string | undefined {
+  if (design.highlight.kind === 'keyword') return 'highlights keywords';
+  if (design.emphasisGradient !== undefined) return 'fills emphasis words with a gradient';
+  return design.emphasisScale === undefined ? undefined : 'draws emphasis words bigger';
+}
+
+function keywordWithoutEmphasis(look: string): PlanIssue {
   return {
     severity: 'warning',
     code: 'CAPTION_KEYWORD_NO_EMPHASIS',
     path: 'captions.emphasis',
-    message: 'The caption preset highlights keywords, but captions.emphasis marks none.',
+    message: `The caption preset ${look}, but captions.emphasis marks none.`,
     hint: 'Add the word indexes to highlight to captions.emphasis, or pick another preset.',
   };
 }
@@ -77,9 +84,9 @@ function captionIssues(plan: EditPlan, style: StyleFiles, fallback: CaptionDesig
   const bilingual = drawsTranslation(captions);
   const resolved = resolveStyleCaptionDesign(style, fallback, { ...captions, bilingual });
   const { design } = resolved;
-  const keyword = design.highlight.kind === 'keyword' && captions.emphasis.length === 0;
+  const look = captions.emphasis.length === 0 ? emphasisLook(design) : undefined;
   const translation = bilingual ? drawnTranslationIssues({ captions, style, design }) : [];
-  return [...resolved.issues, ...(keyword ? [keywordWithoutEmphasis()] : []), ...translation];
+  return [...resolved.issues, ...(look ? [keywordWithoutEmphasis(look)] : []), ...translation];
 }
 
 /** Shape problems (slots.schema.json), with a hook on a style without one as SLOT_INVALID. */

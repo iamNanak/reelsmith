@@ -1,4 +1,6 @@
 import {
+  BROLL_MAX_UPSCALE,
+  brollSources,
   canvasSize,
   buildTimeline,
   closestKey,
@@ -21,6 +23,7 @@ import { createIndexedBrollSounds } from './broll-sounds-for.js';
 import {
   cardPlacement,
   overlayPlacement,
+  sequencePlacement,
   splitPlacement,
   wholeFramePlacement,
   type BrollPlacement,
@@ -109,6 +112,7 @@ function placementOn(item: BrollItem, input: PlacementInput): BrollPlacement {
     const row = splitRow(canvasSize(input.canvas));
     return row === undefined ? cardPlacement(input) : splitPlacement(input, { row, layout });
   }
+  if (layout === 'sequence') return sequencePlacement(input);
   return wholeFramePlacement(input, layout);
 }
 
@@ -119,21 +123,42 @@ interface MediaCheck {
   readonly places: readonly PlacementInput[];
 }
 
+/** How far each canvas blows the picture up; a full-width sequence caps itself when drawn. */
+function enlargements(check: MediaCheck): { canvas: string; times: number }[] {
+  return check.places.flatMap((input) => {
+    const { box, mode } = placementOn(check.item, input);
+    if (mode === 'full-width') return [];
+    return [{ canvas: input.canvas, times: enlargement(check.media, box, mode) }];
+  });
+}
+
 function lowRes(check: MediaCheck): PlanIssue[] {
   const { item, media } = check;
-  const soft = check.places.filter((input) => {
-    const { box, mode } = placementOn(item, input);
-    return enlargement(media, box, mode) > LOW_RES_FACTOR;
-  });
-  if (soft.length === 0) return [];
+  const all = enlargements(check);
+  const soft = all.filter((one) => one.times > LOW_RES_FACTOR);
   const size = `${String(media.width)}×${String(media.height)}`;
+  const path = `broll[${String(check.at)}].path`;
+  if (soft.length > 0) {
+    return [
+      {
+        severity: 'warning',
+        code: 'BROLL_LOW_RES',
+        path,
+        message: `B-roll "${item.id}" is ${size}, under half its box on ${soft.map((p) => p.canvas).join(', ')}, so it will look soft.`,
+        hint: 'Use a larger picture, or a smaller layout such as card or overlay.',
+      },
+    ];
+  }
+  const blown = all.filter((one) => one.times > BROLL_MAX_UPSCALE);
+  if (blown.length === 0) return [];
+  const most = Math.max(...blown.map((one) => one.times)).toFixed(2);
   return [
     {
       severity: 'warning',
-      code: 'BROLL_LOW_RES',
-      path: `broll[${String(check.at)}].path`,
-      message: `B-roll "${item.id}" is ${size}, under half its box on ${soft.map((p) => p.canvas).join(', ')}, so it will look soft.`,
-      hint: 'Use a larger picture, or a smaller layout such as card or overlay.',
+      code: 'BROLL_UPSCALED',
+      path,
+      message: `B-roll "${item.id}" (${size}) is blown up ${most}x on ${blown.map((p) => p.canvas).join(', ')}; past ${String(BROLL_MAX_UPSCALE)}x it starts to look soft.`,
+      hint: 'Use a larger picture, a card or overlay, or a sequence (it never scales past 1.3x).',
     },
   ];
 }
@@ -229,6 +254,28 @@ function mediaIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue
 }
 
 /**
+ * A run (split-top or sequence with extraPaths) shows still pictures in turn: a video clip is
+ * drawn only as a B-roll's single path, so one anywhere in a run is an error.
+ */
+function runVideos(item: BrollItem, at: number, media: BrollMediaMap): PlanIssue[] {
+  if ((item.extraPaths ?? []).length === 0) return [];
+  return brollSources(item).flatMap((source, n) => {
+    const found = Object.hasOwn(media, source.key) ? media[source.key] : undefined;
+    if (found?.kind !== 'video') return [];
+    const where = n === 0 ? 'path' : `extraPaths[${String(n - 1)}]`;
+    return [
+      {
+        severity: 'error' as const,
+        code: 'BROLL_VIDEO_IN_RUN',
+        path: `broll[${String(at)}].${where}`,
+        message: `B-roll "${item.id}" picture ${String(n + 1)} is a video clip; pictures that take turns (extraPaths) must all be still pictures.`,
+        hint: 'Use a still from the clip, or give the clip its own B-roll item without extraPaths.',
+      },
+    ];
+  });
+}
+
+/**
  * The item's words in output time, clamped to the reel's end. An estimate of the drawn window:
  * unlike the schedule (broll-schedule.ts) it ignores the hook shift, which starts a covering
  * layout later, and the back-to-back hold, which draws it until the next B-roll starts.
@@ -284,6 +331,7 @@ export function createValidateBroll(deps: { styles: StyleSource }): ValidateBrol
         ...unknownTransition(item, at, style),
         ...splitTransition(item, at, plan),
         ...fileIssues,
+        ...runVideos(item, at, media),
       ];
     });
     const defaults = files.value.broll === undefined ? [styleDefaults(plan.style.id)] : [];

@@ -120,6 +120,7 @@ describe('render re-probes B-roll pictures (Review Focus: file changed after pla
       musicPath: (trackId) => ok(`/m/${trackId}.flac`),
       maskPath: () => undefined,
       faceTrackPath: () => undefined,
+      emojiPops: () => [],
       exists: () => Promise.resolve(true),
       remove: () => Promise.resolve(),
     };

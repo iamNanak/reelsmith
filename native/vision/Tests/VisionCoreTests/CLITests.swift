@@ -15,9 +15,19 @@ final class FakeSegmenter: Segmenting {
   }
 }
 
+/// Returns one fixed box per frame instead of calling Vision.
+final class FakeTextFinder: TextFinding {
+  var calls = 0
+  func find(_ frame: CVPixelBuffer) throws -> [TextBox] {
+    calls += 1
+    return [TextBox(x: 0.1, y: 0.58, width: 0.5, height: 0.04, text: "hi", confidence: 1)]
+  }
+}
+
 final class Harness {
   let output = MemorySink()
   let segmenter = FakeSegmenter()
+  let finder = FakeTextFinder()
   var stderr: [String] = []
   var os = OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 1)
 
@@ -25,7 +35,7 @@ final class Harness {
     let env = CLIEnvironment(
       input: MemorySource(input, chunk: 1000), output: output,
       writeError: { self.stderr.append($0) }, clock: { 0 }, os: os,
-      makeSegmenter: { _ in self.segmenter })
+      makeSegmenter: { _ in self.segmenter }, makeTextFinder: { self.finder })
     return CLI.run(arguments: args, environment: env)
   }
 
@@ -43,6 +53,24 @@ final class Harness {
     #expect(harness.run(["version"]) == .ok)
     let object = try JSONSerialization.jsonObject(with: Data(harness.output.bytes)) as! [String: String]
     #expect(object == ["name": "reelsmith-vision", "version": VersionInfo.version, "macos": "27.2.1"])
+  }
+
+  @Test func textWritesOneJsonLinePerFrame() throws {
+    let harness = Harness()
+    let frames = [UInt8](repeating: 0, count: 2 * 2 * 4 * 2)
+    #expect(harness.run(["text", "--in-size", "2x2"], input: frames) == .ok)
+    let lines = String(decoding: harness.output.bytes, as: UTF8.self).split(separator: "\n")
+    #expect(lines.count == 2)
+    #expect(harness.finder.calls == 2)
+    let first = try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as! [String: Any]
+    let box = (first["boxes"] as! [[String: Any]])[0]
+    #expect(box["text"] as? String == "hi")
+    #expect((box["y"] as? NSNumber)?.doubleValue == 0.58)
+  }
+
+  @Test func textReportsATruncatedFrame() {
+    let harness = Harness()
+    #expect(harness.run(["text", "--in-size", "2x2"], input: [1, 2, 3]) == .truncatedFrame)
   }
 
   @Test func badArgumentsExitTwo() {

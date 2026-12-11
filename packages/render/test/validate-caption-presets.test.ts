@@ -17,11 +17,16 @@ const keyword: CaptionDesign = {
   ...DEFAULT_CAPTION_DESIGN,
   highlight: { kind: 'keyword', style: 'colour' },
 };
+const gradient: CaptionDesign = {
+  ...DEFAULT_CAPTION_DESIGN,
+  emphasisGradient: { from: '#FF4FB3', to: '#FFB13B' },
+};
 const presets: CaptionPresetSet = {
   defaultId: 'word-pop',
   presets: new Map([
     ['word-pop', { label: 'Word pop', design: DEFAULT_CAPTION_DESIGN }],
     ['keywords', { label: 'Keywords', design: keyword }],
+    ['gradient', { label: 'Gradient', design: gradient }],
   ]),
 };
 
@@ -104,6 +109,18 @@ describe('validateStyleSlots: caption presets and tweaks', () => {
     ]);
     const marked = planFor('with-presets', { preset: 'keywords', emphasis: [3] });
     expect(await captionIssues(marked)).toEqual([]);
+  });
+
+  it('an emphasis-gradient preset without emphasis warns the same way', async () => {
+    const issues = await captionIssues(
+      planFor('with-presets', { preset: 'gradient', emphasis: [] }),
+    );
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: 'CAPTION_KEYWORD_NO_EMPHASIS',
+        message: expect.stringContaining('gradient') as unknown,
+      }),
+    ]);
   });
 
   it('disabled captions skip preset checks', async () => {

@@ -1,22 +1,26 @@
 # @reelsmith/viz
 
-Data visuals for reels: counters, bars, lines, rings, before/after, steps, timelines and maps.
+Data visuals for reels: counters, bars, lines, rings, before/after, steps, timelines and maps,
+plus B-roll graphics (key words, short lists, process diagrams, comparisons and receipt cards).
 The agent fills a `VizSpec` (template id, word anchor, layout, `data`); viz computes layout and
 motion with D3 and hands render a **display list** per frame. Viz never draws pixels, and render
 depends on viz, never the other way round (decision 0007).
 
 ## Public API
 
-| Export                        | What it does                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| `visualFrame(request)`        | One frame of one visual as a `DisplayList`. Pure; never throws                   |
-| `visualActiveRange(timing)`   | Output ms during which a visual draws anything (skip frames cheaply)             |
-| `validateVisual(visual, opt)` | Typed `PlanIssue`s for the agent: template, layout, slot data, readability       |
-| `listTemplates()`             | Every template: `id`, `summary`, `layouts`, zod `slots`, an `example` `data`     |
-| `findVisualMoments(words)`    | Candidate spans in a transcript, with word indexes and a suggested template      |
-| `formatForSpeech(n, unit)`    | Numbers as they are read: `3.2M`, `$2,000`, `68%`                                |
-| `safeBox(size)`               | The part of a frame visuals may use                                              |
-| Types                         | `DisplayList`, `DisplayItem`, `DisplayColor`, `VizTheme`, `VisualFrameRequest` … |
+| Export                        | What it does                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `visualFrame(request)`        | One frame of one visual as a `DisplayList`. Pure; never throws                                     |
+| `visualActiveRange(timing)`   | Output ms during which a visual draws anything (skip frames cheaply)                               |
+| `validateVisual(visual, opt)` | Typed `PlanIssue`s for the agent: template, layout, slot data, readability                         |
+| `listTemplates()`             | Every template: `id`, `summary`, `layouts`, zod `slots`, an `example` `data`                       |
+| `findVisualMoments(words)`    | Candidate spans in a transcript, with word indexes and a suggested template                        |
+| `formatForSpeech(n, unit)`    | Numbers as they are read: `3.2M`, `$2,000`, `68%`                                                  |
+| `safeBox(size)`               | The part of a frame visuals may use                                                                |
+| `pickEmojiPops(words, opts)`  | Emoji pops on emotional and key words (curated English/Hinglish table), ≥ 5 s apart; overrides win |
+| `emojiPopFrame(request)`      | One frame of an emoji pop: overshoot in, hold, fade; above the captions, off the face, or `noRoom` |
+| `emojiAssetManifest()`        | The Noto Emoji PNG pack (googlefonts/noto-emoji, Apache-2.0) for the asset store                   |
+| Types                         | `DisplayList`, `DisplayItem`, `DisplayColor`, `VizTheme`, `VisualFrameRequest` …                   |
 
 ### `visualFrame` request
 
@@ -39,12 +43,12 @@ a time outside the active range all give `{ items: [] }`. Call `validateVisual` 
 
 Painted in order. All coordinates are output-canvas pixels for `request.size`.
 
-| Item    | Fields                                                                                                     |
-| ------- | ---------------------------------------------------------------------------------------------------------- |
-| `rect`  | `x, y, width, height, fill, radius?`                                                                       |
-| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length) |
-| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`      |
-| `image` | `ref` (from the visual's data), `x, y, width, height`                                                      |
+| Item    | Fields                                                                                                                       |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `rect`  | `x, y, width, height, fill, radius?`                                                                                         |
+| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length)                   |
+| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`                        |
+| `image` | `ref` (from the visual's data), `x, y, width, height`, `cover?: { zoom, x, y }` (fill the box with a crop; x/y 0–1 place it) |
 
 Every item may carry `opacity` (0–1, multiplied into the paint alpha). Colours are theme tokens
 (`accent`, `neutral`, `text`, `background`), resolved by render from the reel style, or literal
@@ -60,7 +64,7 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
   the visual holds `HOLD_MS` (800) after its last word and fades out over `EXIT_MS` (300), ending
   by `exitByMs`. Nothing overshoots, bounces or wiggles.
 - **Readability**: no text under 4% of the frame height (77 px at 9:16); labels go 30% larger on
-  wide frames. At most 5 bars, 6 steps or milestones, 5 places. Numbers are rounded for speech.
+  wide frames. At most 5 bars, 6 steps or milestones, 5 places, 4 list items, 5 process nodes, 4 chat messages. Numbers are rounded for speech.
 - **Safe area**: a 9:16 frame keeps clear of the bottom 20% and right 12% (captions and app
   buttons), and 8% top / 6% left; 4:5 and 1:1 and the wide canvases use smaller margins that scale
   with the frame. Lower-plate uses the bottom 42% of the safe box, behind-speaker the top 62%.
@@ -69,16 +73,24 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
 
 ## Templates
 
-| id                | Layouts                                  | Data                                                        |
-| ----------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| `stat-counter`    | full-screen, lower-plate, behind-speaker | `value, unit?, label, from?`                                |
-| `comparison-bars` | full-screen, behind-speaker              | `title?, unit?, items[2–5]{label, value, highlight?}`       |
-| `line-reveal`     | full-screen, behind-speaker              | `title?, unit?, points[2–24]{x, y}`                         |
-| `progress-ring`   | full-screen, lower-plate, behind-speaker | `value, max? (100), label`                                  |
-| `before-after`    | full-screen, lower-plate, behind-speaker | `title?, unit?, before/after{label, value? , image?}`       |
-| `steps-list`      | full-screen, behind-speaker              | `title?, steps[2–6]`                                        |
-| `timeline`        | full-screen, behind-speaker              | `title?, items[2–6]{date, label, highlight?}`               |
-| `map-highlight`   | full-screen, behind-speaker              | `title?, places[1–5]{name, highlight?, lon?, lat?}, route?` |
+| id                | Layouts                                         | Data                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stat-counter`    | full-screen, lower-plate, behind-speaker        | `value, unit?, label, from?`                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `comparison-bars` | full-screen, behind-speaker                     | `title?, unit?, items[2–5]{label, value, highlight?}`                                                                                                                                                                                                                                                                                                                                                                                     |
+| `line-reveal`     | full-screen, behind-speaker                     | `title?, unit?, points[2–24]{x, y}`                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `progress-ring`   | full-screen, lower-plate, behind-speaker        | `value, max? (100), label`                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `before-after`    | full-screen, lower-plate, behind-speaker        | `title?, unit?, before/after{label, value? , image?}`                                                                                                                                                                                                                                                                                                                                                                                     |
+| `steps-list`      | full-screen, behind-speaker                     | `title?, steps[2–6]`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `timeline`        | full-screen, behind-speaker                     | `title?, items[2–6]{date, label, highlight?}`                                                                                                                                                                                                                                                                                                                                                                                             |
+| `map-highlight`   | full-screen, behind-speaker                     | `title?, places[1–5]{name, highlight?, lon?, lat?}, route?`                                                                                                                                                                                                                                                                                                                                                                               |
+| `photo`           | full-screen, split                              | `image` (a .jpg/.png/.webp path), `caption?`, `move?` (push-in, pull-out, pan-left, pan-right): picture B-roll, full-bleed, slow Ken Burns                                                                                                                                                                                                                                                                                                |
+| `video`           | full-screen, split                              | `video` (a .mp4/.mov/.m4v path), `startMs?`, `caption?`: muted video B-roll, full-bleed, played from `startMs` (image item with `frameMs`)                                                                                                                                                                                                                                                                                                |
+| `key-word`        | lower-plate, behind-speaker, split, full-screen | `word` (≤ 24), `sub?` (≤ 48): one spoken key word, big in accent, landing on the stressed word                                                                                                                                                                                                                                                                                                                                            |
+| `short-list`      | lower-plate, behind-speaker, split, full-screen | `title?, items[2–4]` (≤ 28 each): bullets building in one by one, newest in accent                                                                                                                                                                                                                                                                                                                                                        |
+| `process-flow`    | full-screen, split, behind-speaker              | `title?, nodes[2–5]{label (≤ 24), highlight?}`: boxes joined by arrows that draw on; a column on tall frames, a row on wide                                                                                                                                                                                                                                                                                                               |
+| `versus`          | full-screen, split                              | `title?, left/right{label (≤ 24), points?[≤ 3] (≤ 32)}, highlight? (left, right; default right)`: stacked on tall frames, side by side on wide                                                                                                                                                                                                                                                                                            |
+| `receipt-card`    | full-screen, split                              | `kind` (post, headline, chat), `source` (≤ 30), `author?`, `text` (post, headline; ≤ 200), `messages[1–4]{author?, text}` (chat), `date?`, `excerpt?` (post, headline; ≤ 200, word for word from the page), `url` (one line): our own plain card for a real public post, headline or chat; with an excerpt it reads source · date, headline, then the quote beside a rule, and the words the speaker reads get a marker that follows them |
+| `math-stage`      | full-screen, behind-speaker, split              | `lines[2–4]` (one idea a line, the result last; each line enters on its first spoken word; full-screen is dark type on white, the result marked yellow)                                                                                                                                                                                                                                                                                   |
 
 Each template lives in `src/templates/<id>/` and registers itself; see
 `.claude/skills/add-visual-template/SKILL.md` to add one.

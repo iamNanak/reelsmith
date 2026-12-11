@@ -111,8 +111,9 @@ Choices (leave them out for the defaults):
   `box` (one dark box behind the block, first line in an accent colour; news and bold claims).
   Both are engineering stand-ins until the designer's presets land; `list_assets` lists them.
 - `palette`: `pills`: `white` (default), `lime`, `ink`. `box`: `ink` (default), `paper`,
-  `night`. Use `"captions"` to match the caption highlight, but only with the `classic`,
-  `word-pop` or `reveal` caption presets: with `karaoke-box` or `keyword` it reads badly.
+  `night`. Use `"captions"` to match the caption highlight, but only with a caption preset whose
+  spoken word is a bright colour (`classic`, `word-pop`, `word-cut`, `reveal`, `handwritten`,
+  `bold-stack`, `gradient`, `karaoke-fill`, `neon`): with the others it reads badly.
 - `position`: `auto` (default: the first of `upper`, `middle`, `top` that is clear of the face),
   or one of those names.
 - `captions`: `hide` (default) hides the captions while the card shows; `show` keeps both.
@@ -157,6 +158,26 @@ You can't change what was said, but you can cut it so the beats land.
   the user which output times to listen to, because you cannot hear them.
 - **Cut any summary after the CTA.** The last line should land, then the reel ends.
 - **Keep the sceptical beat.** It reads as honest and keeps news reels credible.
+- **Give hard endings room.** Whisper tends to end a word early when it finishes on a stop
+  sound (t, d, k, p, b, g): "date" can come out as "day" if the cut sits on the transcript's
+  word end. After such a word, keep 150 ms or more before the cut edge, and list those cuts
+  for the user to listen to.
+- **Start on speech and end on the last line.** `plan_edit` warns `LATE_FIRST_WORD` when the
+  first word comes after 0.6 s and `TRAILING_SILENCE` when the reel runs 1.5 s past the last
+  word; each hint gives the exact `add_cut` range.
+
+### Pacing the checks look for
+
+`plan_edit` counts a "change" as anything the viewer sees move: a jump cut, a featured cue, a
+visual coming or going, a camera move or accent, a look change or the hook card leaving.
+
+- **Move by 2 s** (`HOOK_STILL`). The first change lands by 2 s of the finished reel, unless a
+  hook card holds the opening. A punch accent or the hook cue on the first strong word is
+  enough.
+- **Never still for more than 6 s** (`STATIC_STRETCH`). Aim for a change every 2–3 s; the hint
+  names words inside the still stretch to land a cue or accent on.
+- **No flashes** (`FLASH_PIECE`). A kept piece shorter than 300 ms between two cuts reads as a
+  glitch, not a shot. Join the cuts or keep more.
 
 ## 4. Supporting the beats with the rest of the plan
 
@@ -165,29 +186,58 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Caption emphasis:** add the hook word, the numbers and the CTA keyword to
   `captions.emphasis`.
 - **Caption preset:** leave `captions.preset` out for the classic look (two lines, the spoken word
-  in yellow); it suits most reels. Pick another only when it fits the reel or the user asks:
-  - `karaoke-box`: one line on a yellow plate, the spoken word in red. Busy or bright
-    footage where white captions get lost, and fast, punchy talk.
-  - `word-pop`: one big word at a time that pops. Short, high-energy reels; not for tutorials
-    with tool names to read.
-  - `reveal`: outlined words that appear as they are said. Story-telling, suspense, slower talk.
-  - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill. Needs
-    `captions.emphasis` (the hook word, numbers, the CTA keyword), else `plan_edit` warns
-    `CAPTION_KEYWORD_NO_EMPHASIS` and nothing stands out.
+  in yellow); it suits most reels. Pick another only when it fits the reel or the user asks.
+  One preset per reel; `list_assets` lists them all.
+  - **Fast, punchy talk:**
+    - `word-pop`: one big word at a time that pops. Short, high-energy reels; not for tutorials
+      with tool names to read.
+    - `word-cut`: one big word at a time that lands big and settles, a hard cut between words.
+      Even punchier than `word-pop`; same limits.
+    - `bold-stack`: two huge stacked lines of a word or two each; emphasis words jump bigger.
+      Bold claims and hooks-all-the-way reels. Needs `captions.emphasis`.
+  - **Tutorials, lists and talk with things to read:**
+    - `marker-sweep`: a yellow highlighter bar sweeps behind each word as it is said, its text
+      turning dark. Steps, lists, "the three things…".
+    - `karaoke-box`: one line on a yellow plate, the spoken word in red. Busy or bright footage
+      where white captions get lost.
+    - `word-boxes`: every word on its own dark box, the spoken word's box yellow. Busy or bright
+      footage, and when white text alone does not read.
+  - **Story-telling and calm talk:**
+    - `reveal`: outlined words that appear as they are said. Suspense, slower talk.
+    - `soft-build`: sentence case; words fade and rise in as they are said. Calm explainers.
+    - `blur-in`: sentence case; each word fades in and sharpens out of a soft blur as it is
+      said. Calm, premium or reflective talk; quieter than `soft-build`.
+    - `handwritten`: handwriting, each word at its own slight tilt. Personal stories, diaries,
+      "a note to my younger self". Not for numbers-heavy talk.
+    - `minimal`: small sentence case, no outline; the spoken word bright, the rest dimmed. Dark or
+      mid-tone footage only: on white clothes, walls or sky the dimmed words disappear.
+      Interviews, podcasts, calm or premium footage.
+  - **Rhythm and mood:**
+    - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
+      energetic talk.
+    - `neon`: pink-glowing sentence case, the spoken word in cyan. Night, music and lifestyle on
+      dark footage; avoid on bright daylight footage, where the glow washes out.
+  - **Keywords only:**
+    - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill.
+    - `gradient`: the classic two lines with emphasis words filled pink to orange.
+
+  `keyword`, `gradient` and `bold-stack` need `captions.emphasis` (the hook word, numbers, the
+  CTA keyword), else `plan_edit` warns `CAPTION_KEYWORD_NO_EMPHASIS` and nothing stands out.
 
   Write `captions.tweaks` (`lines`, `sizePx`, `bottomY`, `uppercase`, `pop`) **only when the user
   asks** for a change such as "bigger captions" or "one line"; colours and fonts cannot be
-  tweaked. Pop presets also accept `pop: { spacing: "full" }` for a bigger pop on full lines
+  tweaked. Pop presets (`word-pop`, `word-cut`) also accept `pop: { spacing: "full" }` for a bigger pop on full lines
   (each word gets room for its full pop, so lines wrap sooner). Use `revise` with
   `set_caption_preset`, `set_caption_tweaks` or `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
   preset with `look`.
 
 - **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
-  the spoken words. It is static, mixed case (never upper-cased) and drawn in Anton, the caption
+  the spoken words. It is static, mixed case (never upper-cased) and drawn in the preset's caption
   font (Devanagari and emoji fall back to the bundled Noto fonts): 62 px, line height 1.2, 12 px
   under the main caption, up to 2 lines, white. It is an engineering stand-in until the motion
   designer's look replaces it. `karaoke-box` differs: its
-  second line is dark `#111111` (14 px gap) so it reads on the yellow plate. Keep each segment
+  second line is dark `#111111` (14 px gap) so it reads on the yellow plate; `word-boxes` puts it
+  on a dark plate 18 px under the word boxes. Keep each segment
   short (about one caption page, never over 120 characters). After rendering, `look` at one frame
   of a two-line translation and check that it does not crowd the main caption or the bottom
   safe zone. `show: false` still keeps the translation for a subtitle file without drawing it.
@@ -206,6 +256,16 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
+- **Open on a person, not a chart.** A full-screen visual in the first seconds reads like an
+  ad and viewers scroll. If the hook needs the number on screen, use the split layout so the
+  speaker stays in the bottom half.
+- **Visuals that read:** one idea per visual, a number or a short label in large type, and one
+  highlight. Hold a comparison about 1.5 s and each list item at least 1 s; a visual under
+  0.6 s is gone before it is read (`VISUAL_TOO_SHORT`). Never the same visual twice
+  (`VISUAL_DUPLICATE`), and not the same template twice in a row (`VISUAL_REPEAT`).
+- **Sharp footage:** keep the footage at 1.3× or less of its own size (`FOOTAGE_UPSCALED`). A
+  punch-in of 1.1–1.15 with the default accents stays under it on a full-HD clip; landscape
+  footage on 9:16 is already about 1.8× before any move.
 - **Split screen:** at most one visual with `layout: "split"`, for the hook number, anchored to
   2–5 s of words. With a hook card, anchor it after the card ends (it is moved there anyway,
   with `HOOK_OVERLAPS_SPLIT`). The visual fills the top half and the speaker the bottom half, with hard cuts
@@ -324,7 +384,7 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |
 | `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`            | Anchor the range to kept words; leave 1 s between ranges or join them                                       |
 | `CAPTION_KEYWORD_NO_EMPHASIS`                        | Add the key words to `captions.emphasis`, or use another caption preset                                     |
-| `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (`classic`, `karaoke-box`, `word-pop`, `reveal`, `keyword`)   |
+| `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (section 4 has all 15)                                        |
 | `CAPTION_TWEAK_INVALID`                              | Keep the tweak inside the range the message names, or drop it                                               |
 | `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`         | Shorten the hook text: 8 words or fewer, shorter words                                                      |
 | `HOOK_TEXT_UNSUPPORTED`                              | Remove the emoji or symbol from the hook text                                                               |
@@ -336,3 +396,10 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `MUSIC_MISSING` or `CAMERA_MISSING` (reel over 30 s) | Add ducked CC0 music; a punch-in on the hook and the twist, up to three accents (section 4)                 |
 | `LIKELY_MISHEARD`                                    | Look up the real spelling, then `captions.replace`; leave it if the words are right                         |
 | `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |
+| `HOOK_STILL`                                         | Put a featured cue or a punch accent on a word inside the first 2 s, or add a hook card                     |
+| `STATIC_STRETCH`                                     | Land a cue, an accent or a jump cut on one of the words the hint names                                      |
+| `FLASH_PIECE`                                        | Join the two cuts around the piece, or keep 300 ms or more between them                                     |
+| `LATE_FIRST_WORD` or `TRAILING_SILENCE`              | Add the `add_cut` the hint gives (reason `dead-air`)                                                        |
+| `VISUAL_TOO_SHORT`                                   | Anchor the visual to more words; 0.6 s at least, 1.5 s for a comparison                                     |
+| `VISUAL_DUPLICATE` or `VISUAL_REPEAT`                | Drop the repeat, or show it with another template or another number                                         |
+| `FOOTAGE_UPSCALED`                                   | Lower the camera scales the message names; for a small or landscape clip, add 16:9 or use a sharper file    |

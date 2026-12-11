@@ -27,6 +27,15 @@ import Testing
     #expect(options.ema == 0.6)
   }
 
+  @Test func parsesText() throws {
+    let command = try ArgumentParser.parse(["text", "--in-size", "480x848"])
+    #expect(command == .text(FrameSize(width: 480, height: 848)))
+    #expect(throws: ArgumentError.unknownFlag("--quality")) {
+      try ArgumentParser.parse(["text", "--in-size", "8x8", "--quality", "fast"])
+    }
+    #expect(throws: ArgumentError.missingFlag("--in-size")) { try ArgumentParser.parse(["text"]) }
+  }
+
   @Test func parsesVersion() throws {
     #expect(try ArgumentParser.parse(["version"]) == .version)
   }

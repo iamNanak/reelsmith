@@ -5,6 +5,8 @@ import {
   type HdrStrategy,
   type SourceColour,
 } from './colour-steps.js';
+import type { ColourCorrection } from './auto-colour.js';
+import { correctionFilters } from './auto-colour-chain.js';
 import { coverFitFilters } from './cover-fit.js';
 import type { CropPath } from './crop-path.js';
 import { buildFillChain } from './fill-chain.js';
@@ -59,6 +61,8 @@ export interface VideoChainSpec {
   readonly hdr?: HdrStrategy;
   /** Colour look on the footage only (render's captions and graphics are never graded). */
   readonly grade?: LutGrade;
+  /** Auto colour correction, in RGB before the grade; neutral or absent adds no filter. */
+  readonly correction?: ColourCorrection;
   /** Grid frames to hold at the end when the video is shorter than the kept range. */
   readonly holdFrames?: number;
   /** Auto-reframe: the crop follows this path instead of the centre (reframePath). */
@@ -90,9 +94,11 @@ export function buildVideoChain(
     ...colour.filters,
   ];
   const parts = shapedParts(graph, { spec, head });
-  const label = isVisibleGrade(spec.grade)
-    ? gradedChain(graph, { ...parts, grade: spec.grade })
-    : plainChain(graph, parts);
+  const corrected = correctionFilters(spec.correction);
+  const label =
+    isVisibleGrade(spec.grade) || corrected.length > 0
+      ? gradedChain(graph, { ...parts, grade: spec.grade, corrected })
+      : plainChain(graph, parts);
   return { label, warnings: colour.warnings };
 }
 
@@ -131,14 +137,24 @@ function plainChain(graph: FilterGraphBuilder, { spec, input, shaped }: ChainPar
   return label;
 }
 
-/** shaped → RGB → grade → output format, as separate chains joined by pad labels. */
+interface GradeParts {
+  readonly grade: LutGrade | undefined;
+  /** Correction filters run on the RGB pad before the grade. */
+  readonly corrected: readonly Filter[];
+}
+
+/** shaped → RGB → correction → grade → output format, as separate chains joined by pad labels. */
 function gradedChain(
   graph: FilterGraphBuilder,
-  { spec, input, shaped, grade }: ChainParts & { readonly grade: LutGrade },
+  { spec, input, shaped, grade, corrected }: ChainParts & GradeParts,
 ): string {
   const rgb = graph.label('rgb');
-  graph.chain({ inputs: [input], filters: [...shaped, ...yuvToRgbFilters()], outputs: [rgb] });
-  const graded = buildGrade(graph, rgb, grade);
+  graph.chain({
+    inputs: [input],
+    filters: [...shaped, ...yuvToRgbFilters(), ...corrected],
+    outputs: [rgb],
+  });
+  const graded = isVisibleGrade(grade) ? buildGrade(graph, rgb, grade) : rgb;
   const label = graph.label('video');
   graph.chain({
     inputs: [graded],

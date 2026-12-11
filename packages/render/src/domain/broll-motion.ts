@@ -1,45 +1,5 @@
+import { cubicBezier } from '@reelsmith/viz';
 import type { BrollMotionValues, BrollTransition } from './broll-style-types.js';
-
-type Bezier = readonly [number, number, number, number];
-
-function axis(a: number, b: number, t: number): number {
-  const u = 1 - t;
-  return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t;
-}
-
-function slope(a: number, b: number, t: number): number {
-  const u = 1 - t;
-  return 3 * u * u * a + 6 * u * t * (b - a) + 3 * t * t * (1 - b);
-}
-
-function solveT(points: Bezier, x: number): number {
-  let t = x;
-  for (let i = 0; i < 8; i += 1) {
-    const error = axis(points[0], points[2], t) - x;
-    if (Math.abs(error) < 1e-7) return t;
-    const d = slope(points[0], points[2], t);
-    if (Math.abs(d) < 1e-6) break;
-    t -= error / d;
-  }
-  let low = 0;
-  let high = 1;
-  t = x;
-  for (let i = 0; i < 40; i += 1) {
-    const value = axis(points[0], points[2], t);
-    if (Math.abs(value - x) < 1e-7) break;
-    if (value < x) low = t;
-    else high = t;
-    t = (low + high) / 2;
-  }
-  return t;
-}
-
-/** CSS-style cubic-bezier easing: y for an x in 0..1 (clamped), exact at both ends. */
-export function cubicBezier(points: Bezier, x: number): number {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  return axis(points[1], points[3], solveT(points, x));
-}
 
 function mix(from: number, to: number, p: number): number {
   return from + (to - from) * p;

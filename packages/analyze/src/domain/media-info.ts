@@ -12,8 +12,15 @@ import type { ProbeFacts } from './probe.js';
 import { isVariableRate } from './variable-rate.js';
 
 const MIN_CLIP_MS = 1000;
-/** Longest clip (and story) the engine accepts. */
+/** Longest clip a reel is edited from (plan_edit, story): a reel is short (0003). */
 export const MAX_CLIP_MS = 180_000;
+/** Longest source analyze takes; past MAX_CLIP_MS it is cut into clips (find_clips). */
+export const MAX_SOURCE_MS = 3 * 3_600_000;
+
+/** A source too long to edit as one reel: analysed in chunks, edited only as clips. */
+export function isLongSource(durationMs: number): boolean {
+  return durationMs > MAX_CLIP_MS;
+}
 
 type MediaInfo = Analysis['media'];
 
@@ -34,12 +41,12 @@ export function buildMediaInfo({ path, facts, file }: MediaInput): Result<MediaI
       ),
     );
   }
-  if (durationMs > MAX_CLIP_MS) {
+  if (durationMs > MAX_SOURCE_MS) {
     return err(
       engineError(
         'CLIP_TOO_LONG',
-        `The clip is ${String(Math.round(durationMs / 1000))} s; the limit is 180 s.`,
-        'Trim the clip to 3 minutes or less.',
+        `The video is ${(durationMs / 3_600_000).toFixed(1)} h; the limit is 3 h.`,
+        'Split the video into parts of 3 hours or less.',
       ),
     );
   }

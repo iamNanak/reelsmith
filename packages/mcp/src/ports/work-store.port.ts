@@ -1,4 +1,7 @@
-import type { Analysis, EditPlan, EngineError, Result } from '@reelsmith/schema';
+import type { CutNotes } from '@reelsmith/analyze';
+import type { Analysis, EditPlan, EngineError, FaceTrack, Result } from '@reelsmith/schema';
+import type { BrandTerm } from '../domain/brand-terms.js';
+import type { StoredBrollPlan } from '../domain/broll-plan-record.js';
 import type { RevisionLog } from '../domain/revision-log.js';
 import type { LearnedStyleResult } from './style-learner.port.js';
 
@@ -44,6 +47,13 @@ export interface WorkStore {
   /** A clip's edit history (`.work/<analysisId>/revisions.json`); undefined when none. */
   loadRevisions(analysisId: string): Promise<RevisionLog | undefined>;
   saveRevisions(analysisId: string, log: RevisionLog): Promise<void>;
+  /** The user's brand vocabulary (`.work/brand-vocabulary.json`); empty when none. */
+  loadBrandTerms(): Promise<BrandTerm[]>;
+  saveBrandTerms(terms: readonly BrandTerm[]): Promise<void>;
+  /** Saved as `.work/broll-plans/<id>.json` (plan_broll). */
+  saveBrollPlan(plan: StoredBrollPlan): Promise<void>;
+  /** BROLL_PLAN_NOT_FOUND when unknown or unreadable. */
+  loadBrollPlan(id: string): Promise<Result<StoredBrollPlan, EngineError>>;
   /**
    * Writes a text file (a subtitle file) atomically as UTF-8 without a BOM, replacing any file
    * of that name. PATH_OUTSIDE_HOME (nothing written) when the path is outside REELSMITH_HOME.
@@ -51,6 +61,10 @@ export interface WorkStore {
   writeReelText(path: string, text: string): Promise<Result<void, EngineError>>;
   /** Removes a file if it exists; paths outside REELSMITH_HOME are ignored. */
   removeFile(path: string): Promise<void>;
+  /** Why analyze suggested its cuts (`.work/<analysisId>/cut-notes.json`); undefined when none. */
+  loadCutNotes(analysisId: string): Promise<CutNotes | undefined>;
+  /** The face track analyze wrote (`.work/<analysisId>/face-track.json`); undefined when none. */
+  loadFaceTrack(analysisId: string): Promise<FaceTrack | undefined>;
 }
 
 export interface FileFacts {

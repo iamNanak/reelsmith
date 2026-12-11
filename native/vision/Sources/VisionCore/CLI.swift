@@ -8,11 +8,13 @@ public struct CLIEnvironment {
   public var clock: () -> Double
   public var os: OperatingSystemVersion
   public var makeSegmenter: (SegmentQuality) -> Segmenting
+  public var makeTextFinder: () -> TextFinding
 
   public init(
     input: ByteSource, output: ByteSink, writeError: @escaping (String) -> Void,
     clock: @escaping () -> Double, os: OperatingSystemVersion,
-    makeSegmenter: @escaping (SegmentQuality) -> Segmenting
+    makeSegmenter: @escaping (SegmentQuality) -> Segmenting,
+    makeTextFinder: @escaping () -> TextFinding = { VisionTextFinder() }
   ) {
     self.input = input
     self.output = output
@@ -20,6 +22,7 @@ public struct CLIEnvironment {
     self.clock = clock
     self.os = os
     self.makeSegmenter = makeSegmenter
+    self.makeTextFinder = makeTextFinder
   }
 
   /// The real process: stdin, stdout, stderr, the wall clock and Apple Vision.
@@ -55,8 +58,14 @@ public enum CLI {
         message: "needs macOS \(VersionInfo.minimumMacOSMajor) or newer, found \(found)")
       return .unsupportedOS
     }
-    guard case .segment(let options) = command else { return .badArguments }
-    return SegmentRun(options: options, environment: environment, diagnostics: diagnostics).run()
+    switch command {
+    case .segment(let options):
+      return SegmentRun(options: options, environment: environment, diagnostics: diagnostics).run()
+    case .text(let size):
+      return TextRun(size: size, environment: environment, diagnostics: diagnostics).run()
+    case .version:
+      return writeVersion(environment)
+    }
   }
 
   static func writeVersion(_ environment: CLIEnvironment) -> ExitCode {
@@ -71,6 +80,7 @@ public enum CLI {
 
   public static let usage = """
     usage: reelsmith-vision segment --in-size WxH --out-size WxH --quality fast|balanced|accurate [--ema A]
+           reelsmith-vision text --in-size WxH
            reelsmith-vision version
     """
 }

@@ -38,6 +38,19 @@ function pixel(region: RgbaRegion | undefined, x: number, y: number): number[] {
   return Array.from(region.data.subarray(at, at + 4));
 }
 
+/** First and last x of pure yellow on row y (-1 when none). */
+function yellowSpan(region: RgbaRegion | undefined, y: number): { first: number; last: number } {
+  const box = region?.box ?? { x: 0, width: 0 };
+  let first = -1;
+  let last = -1;
+  for (let x = box.x; x < box.x + box.width; x += 1) {
+    if (pixel(region, x, y).join() !== '255,255,0,255') continue;
+    if (first < 0) first = x;
+    last = x;
+  }
+  return { first, last };
+}
+
 function span(region: RgbaRegion | undefined): { start: number; end: number } {
   if (region === undefined) throw new Error('expected a region');
   return { start: region.box.x, end: region.box.x + region.box.width };
@@ -112,5 +125,57 @@ describe('canvaskit display lists', { timeout: 30_000 }, () => {
     expect(Math.abs((center.start + center.end) / 2 - 960)).toBeLessThan(4);
     const again = paint(painter, [text('center')]).region;
     expect(again?.data).toEqual(paint(painter, [text('center')]).region?.data);
+  });
+
+  it('draws a highlight box behind just the marked chars, growing with a fractional end', async () => {
+    const painter = await real();
+    const line: DisplayItem = {
+      kind: 'text',
+      text: 'earned just 1.41 million yuan',
+      x: 100,
+      y: 300,
+      font: { family: 'Inter', weight: 400, sizePx: 64 },
+      align: 'left',
+      color: '#00000000',
+    };
+    const yellowAt = (to: number) => {
+      const marked = { ...line, highlights: [{ from: 12, to, fill: '#ffff00ff' as const }] };
+      return yellowSpan(paint(painter, [marked]).region, 330);
+    };
+    const whole = yellowAt(16);
+    const half = yellowAt(14);
+    const growing = yellowAt(15.5);
+    // "earned just " is about 12 chars of a 64 px font: the box starts well right of x.
+    expect(whole.first).toBeGreaterThan(300);
+    expect(half.first).toBe(whole.first);
+    expect(half.last).toBeLessThan(whole.last);
+    expect(growing.last).toBeGreaterThan(half.last);
+    expect(growing.last).toBeLessThan(whole.last);
+    expect(yellowAt(12).last).toBe(-1);
+  });
+
+  it('fills an image box with a cover crop, placed by x', async () => {
+    const painter = await real();
+    // 8x2: the left half red, the right half blue.
+    const data = new Uint8Array(8 * 2 * 4);
+    for (let i = 0; i < 16; i += 1)
+      data.set(i % 8 < 4 ? [255, 0, 0, 255] : [0, 0, 255, 255], i * 4);
+    const images: ImageSource = { image: () => ({ width: 8, height: 2, data }) };
+    const box = { kind: 'image', ref: 'stripes', x: 100, y: 100, width: 40, height: 40 } as const;
+    const tint = (x: number) => {
+      const region = paint(painter, [{ ...box, cover: { zoom: 1, x, y: 0.5 } }], images).region;
+      const px = region?.data ?? new Uint8Array();
+      let red = 0;
+      let blue = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        red += px[i] ?? 0;
+        blue += px[i + 2] ?? 0;
+      }
+      return { red, blue };
+    };
+    const left = tint(0);
+    const right = tint(1);
+    expect(left.red).toBeGreaterThan(left.blue * 20);
+    expect(right.blue).toBeGreaterThan(right.red * 20);
   });
 });

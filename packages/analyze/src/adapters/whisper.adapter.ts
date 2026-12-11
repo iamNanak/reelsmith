@@ -35,7 +35,7 @@ async function precheck(
     : err(engineError('MODEL_MISSING', `No model file at ${modelPath}.`));
 }
 
-function whisperArgs(req: TranscribeRequest, outBase: string): string[] {
+export function whisperArgs(req: TranscribeRequest, outBase: string): string[] {
   const args = [
     '-m',
     req.modelPath,
@@ -54,6 +54,9 @@ function whisperArgs(req: TranscribeRequest, outBase: string): string[] {
   }
   if (req.prompt !== undefined) {
     args.push('--prompt', req.prompt);
+  }
+  if (req.maxContext !== undefined) {
+    args.push('-mc', String(req.maxContext));
   }
   return args;
 }

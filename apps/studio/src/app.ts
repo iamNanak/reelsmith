@@ -1,0 +1,213 @@
+// Composes the studio: top bar, problems, preview, inspector, timeline and tool bar, and wires
+// them to the store. Each region re-renders only when its slice of the state changes.
+import { applyEdit, openClip, replacePlan, step } from './actions.js';
+import { api } from './api.js';
+import { cutAtEdit } from './commands.js';
+import type { InspectorCtx } from './inspector/context.js';
+import { TABS, createInspector, createToolbar } from './inspector/tabs.js';
+import { bindKeys } from './keyboard.js';
+import { syncPlayer } from './player-sync.js';
+import { createPlayer, type Player } from './player/player.js';
+import { createRenderProgress } from './player/render-progress.js';
+import { createProblems } from './problems.js';
+import { cancelRender, startRender } from './render-actions.js';
+import { loadRenderOptions } from './render-options.js';
+import { createEmptyState, createTopbar, type ShellHooks } from './shell.js';
+import { createStore, watch, type Store } from './store.js';
+import { onItemClick, pickIssue, retime } from './timeline-hooks.js';
+import { createTimeline, type TimelineView } from './timeline/timeline-view.js';
+import { h } from './ui/dom.js';
+import { createToast } from './ui/toast.js';
+import { commentOnSelection } from './producer/comment-box.js';
+import { joinForm } from './producer/join-form.js';
+import { afterOpen } from './producer/producer-actions.js';
+
+function shellHooks(store: Store): ShellHooks {
+  return {
+    undo: () => void step(store, 'undo'),
+    redo: () => void step(store, 'redo'),
+    render: () => void startRender(store),
+    open: (path) => void openClip(store, () => api.open(path)).then(() => afterOpen(store)),
+    story: (req) =>
+      void openClip(store, () => api.story(req.title === '' ? { script: req.script } : req)),
+  };
+}
+
+function previewWithProgress(store: Store): { player: Player } {
+  const player = createPlayer();
+  const strip = h('div', { class: 'film-strip', hidden: true, 'aria-hidden': 'true' });
+  player.element.insertBefore(strip, player.element.lastChild);
+  const progress = createRenderProgress({
+    frame: player.frame,
+    strip,
+    onCancel: () => void cancelRender(store),
+  });
+  syncPlayer({ store, player, progress });
+  return { player };
+}
+
+function timelineFor(store: Store, player: Player): TimelineView {
+  const timeline = createTimeline({
+    seek: (ms) => {
+      player.seekSource(ms);
+    },
+    commit: (item, range) => retime(store, item, range),
+    itemClick: (item, event, node) => {
+      onItemClick({ store, player, item, event, node });
+    },
+    comment: () => {
+      commentOnSelection(store, player.sourceMs());
+    },
+  });
+  player.onTime((ms) => {
+    timeline.setPlayhead(ms);
+  });
+  watch(
+    store,
+    (s) => [s.plan, s.issues, s.selection, s.selectedItem, s.analysis, s.segments, s.assets],
+    () => {
+      timeline.render(store.get());
+    },
+  );
+  return timeline;
+}
+
+function inspectorCtx(store: Store, req: { player: Player; hooks: ShellHooks }): InspectorCtx {
+  return {
+    state: store.get(),
+    store,
+    edit: (edit) => applyEdit(store, edit),
+    replace: (change, label) => replacePlan(store, change, label),
+    playheadMs: () => req.player.sourceMs(),
+    startRender: req.hooks.render,
+  };
+}
+
+const inspected = (s: ReturnType<Store['get']>) => [
+  s.plan,
+  s.tab,
+  s.assets,
+  s.selection,
+  s.render.status,
+  s.previewCanvas,
+  s.lastChanges,
+  s.comments,
+  s.versions,
+  s.brandKit,
+  s.learned,
+  s.planId,
+  s.panelTick,
+  s.renderOptions,
+  s.render.jobId,
+  s.issues,
+];
+
+function editorRegions(store: Store, req: { player: Player; hooks: ShellHooks }) {
+  const inspector = createInspector();
+  const toolbar = createToolbar((tab) => {
+    store.set({ tab });
+  });
+  const problems = createProblems((issue) => {
+    pickIssue(store, issue);
+  });
+  watch(
+    store,
+    (s) => s.analysis?.id,
+    () => void loadRenderOptions(store),
+  );
+  watch(store, inspected, () => {
+    inspector.render(store.get(), inspectorCtx(store, req));
+  });
+  watch(
+    store,
+    (s) => [s.issues, s.history, s.lastChanges, s.render.warnings],
+    () => {
+      problems.render(store.get());
+    },
+  );
+  watch(
+    store,
+    (s) => s.tab,
+    (tab) => {
+      requestAnimationFrame(() => {
+        toolbar.select(tab);
+      });
+    },
+  );
+  return { inspector, toolbar, problems };
+}
+
+function bindStudioKeys(
+  store: Store,
+  req: { player: Player; timeline: TimelineView; hooks: ShellHooks },
+): void {
+  const { player, hooks } = req;
+  const cutAtPlayhead = () => {
+    const { plan, analysis } = store.get();
+    if (plan === undefined || analysis === undefined) return;
+    void applyEdit(store, cutAtEdit(plan, analysis.transcript.words, player.sourceMs()));
+  };
+  bindKeys({
+    toggle: () => {
+      player.toggle();
+    },
+    shuttle: (rate) => {
+      player.setRate(rate);
+    },
+    step: (n) => {
+      player.stepFrames(n);
+    },
+    cutAtPlayhead,
+    comment: () => {
+      commentOnSelection(store, player.sourceMs());
+    },
+    undo: hooks.undo,
+    redo: hooks.redo,
+    render: hooks.render,
+    tab: (i) => {
+      const tab = TABS[i];
+      if (tab !== undefined) store.set({ tab: tab.id });
+    },
+    zoom: (f) => {
+      req.timeline.zoom(f);
+    },
+  });
+}
+
+export function mountStudio(root: HTMLElement): Store {
+  const store = createStore();
+  const hooks = shellHooks(store);
+  const { player } = previewWithProgress(store);
+  const timeline = timelineFor(store, player);
+  const { inspector, toolbar, problems } = editorRegions(store, { player, hooks });
+  const topbar = createTopbar(hooks);
+  const joinMany = h('details', { class: 'story' }, [
+    h('summary', { text: 'Or join several clips into one edit' }),
+    joinForm(store),
+  ]);
+  const empty = createEmptyState(hooks, joinMany);
+  const stage = h('div', { class: 'stage' }, [
+    problems.element,
+    h('main', { class: 'preview' }, [player.element]),
+    inspector.element,
+  ]);
+  const editor = h('div', { class: 'editor', hidden: true }, [
+    stage,
+    timeline.element,
+    toolbar.element,
+  ]);
+  root.replaceChildren(
+    h('div', { class: 'studio' }, [topbar.element, editor, empty.element, createToast(store)]),
+  );
+  watch(
+    store,
+    (s) => s,
+    (s) => {
+      topbar.render(s);
+      empty.render(s);
+      editor.hidden = s.phase !== 'ready';
+    },
+  );
+  bindStudioKeys(store, { player, timeline, hooks });
+  return store;
+}

@@ -1,0 +1,148 @@
+// What the UI does: open a clip, edit through revise, undo/redo, change the plan directly.
+// Rendering lives in render-actions.ts.
+import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
+import { api, errorText, followJob, jobView, type PlanAnswer, type ToolAnswer } from './api.js';
+import { historyState, type Edit } from './commands.js';
+import { localIssues, mergeIssues, starterPlan, starterStyleId } from './plan-model.js';
+import type { Store } from './store.js';
+
+export function toast(store: Store, text: string, kind: 'info' | 'error' = 'info'): void {
+  store.set({ toast: { text, kind } });
+}
+
+/** Runs an analyze-like job: the first answer, or wait for its job and ask again (instant). */
+async function untilAnalysed(store: Store, ask: () => Promise<ToolAnswer>): Promise<string> {
+  const first = await ask();
+  if (typeof first['analysisId'] === 'string') return first['analysisId'];
+  if (!first.ok || typeof first['jobId'] !== 'string') throw new Error(errorText(first));
+  store.set({ analyzeJob: jobView(first) });
+  const done = await followJob(first['jobId'], (job) => {
+    store.set({ analyzeJob: job });
+  });
+  if (done['state'] !== 'succeeded') throw new Error(errorText(done as ToolAnswer));
+  const again = await ask();
+  if (typeof again['analysisId'] !== 'string') throw new Error(errorText(again));
+  return again['analysisId'];
+}
+
+export async function openClip(store: Store, ask: () => Promise<ToolAnswer>): Promise<void> {
+  store.set({ phase: 'analyzing', busy: 'Analysing the clip', analyzeJob: undefined });
+  try {
+    const analysisId = await untilAnalysed(store, ask);
+    const [{ analysis }, assets] = await Promise.all([api.analysis(analysisId), api.assets()]);
+    store.set({ analysis, assets, render: { status: 'idle', outputs: [], warnings: [] } });
+    const answer = await firstPlan(analysisId, {
+      analysis,
+      styleId: starterStyleId(assets.styles),
+    });
+    if (!applyAnswer(store, answer, 'Opened the clip')) throw new Error(errorText(answer));
+    store.set({ phase: 'ready', busy: undefined });
+  } catch (error) {
+    store.set({ phase: 'empty', busy: undefined });
+    toast(store, error instanceof Error ? error.message : String(error), 'error');
+  }
+}
+
+/** Resumes the clip's current plan from its saved history, else starts a plain one. */
+async function firstPlan(
+  analysisId: string,
+  req: { analysis: Analysis; styleId: string },
+): Promise<PlanAnswer> {
+  const log = await api.history(analysisId);
+  const current = log.entries[log.cursor];
+  if (current === undefined)
+    return api.planEdit(analysisId, starterPlan(req.analysis, req.styleId));
+  const history = log.entries.map(
+    (e, i) =>
+      `  ${String(i)}. ${e.description} (${e.planId})${i === log.cursor ? '  ← current' : ''}`,
+  );
+  const saved = await api.plan(analysisId, current.planId);
+  return { ...saved, history, changes: [`Resumed: ${current.description}`] };
+}
+
+function rejectAnswer(store: Store, answer: PlanAnswer): void {
+  const issues = answer.issues ?? [];
+  store.set({ issues: mergeIssues(issues, store.get().issues), busy: undefined });
+  toast(store, issues[0]?.message ?? errorText(answer), 'error');
+}
+
+/** Puts a plan answer into the state; false (with the issues shown) when the edit was rejected. */
+export function applyAnswer(store: Store, answer: PlanAnswer, fallback: string): boolean {
+  const { analysis } = store.get();
+  const { plan, planId } = answer;
+  if (!answer.ok || plan === undefined || planId === undefined || analysis === undefined) {
+    rejectAnswer(store, answer);
+    return false;
+  }
+  const history = answer.history ?? store.get().history.lines;
+  store.set({
+    plan,
+    planId,
+    issues: mergeIssues(answer.warnings ?? [], localIssues(plan, analysis)),
+    history: { ...historyState(history), lines: history },
+    lastChanges: answer.changes ?? [fallback],
+    busy: undefined,
+  });
+  return true;
+}
+
+export function ids(store: Store): { analysisId: string; planId: string } | undefined {
+  const { analysis, planId } = store.get();
+  return analysis === undefined || planId === undefined
+    ? undefined
+    : { analysisId: analysis.id, planId };
+}
+
+export async function applyEdit(store: Store, edit: Edit | undefined): Promise<boolean> {
+  const current = ids(store);
+  if (edit === undefined || current === undefined || edit.commands.length === 0) return false;
+  store.set({ busy: edit.description });
+  try {
+    const answer = await api.revise({
+      ...current,
+      commands: edit.commands,
+      description: edit.description.slice(0, 120),
+    });
+    const applied = applyAnswer(store, answer, edit.description);
+    if (applied) toast(store, edit.description);
+    return applied;
+  } catch (error) {
+    store.set({ busy: undefined });
+    toast(store, error instanceof Error ? error.message : String(error), 'error');
+    return false;
+  }
+}
+
+export async function step(store: Store, direction: 'undo' | 'redo'): Promise<void> {
+  const current = ids(store);
+  const { history } = store.get();
+  const allowed = direction === 'undo' ? history.canUndo : history.canRedo;
+  if (current === undefined || !allowed) return;
+  store.set({ busy: direction === 'undo' ? 'Undoing' : 'Redoing' });
+  const answer = await (direction === 'undo' ? api.undo : api.redo)(
+    current.analysisId,
+    current.planId,
+  );
+  if (applyAnswer(store, answer, direction))
+    toast(store, typeof answer['description'] === 'string' ? answer['description'] : direction);
+}
+
+/**
+ * Edits with no revise op (reframe, style profile) go through plan_edit with the whole plan.
+ * That saves a new plan outside the revise history, so undo starts again from it.
+ */
+export async function replacePlan(
+  store: Store,
+  change: (plan: EditPlan) => EditPlan,
+  label: string,
+) {
+  const { plan, analysis } = store.get();
+  if (plan === undefined || analysis === undefined) return;
+  store.set({ busy: label });
+  const answer = await api.planEdit(analysis.id, change(plan));
+  if (applyAnswer(store, { ...answer, history: [] }, label)) toast(store, label);
+}
+
+export function rejectedIssues(store: Store): readonly PlanIssue[] {
+  return store.get().issues.filter((i) => i.severity === 'error');
+}

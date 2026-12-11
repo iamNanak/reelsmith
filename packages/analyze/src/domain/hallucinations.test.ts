@@ -36,6 +36,25 @@ describe('dropHallucinations', () => {
     expect(texts(dropHallucinations(loop, { speech: allSpeech }))).toEqual(phrase);
   });
 
+  it('collapses a whole sentence repeated three or more times (measured on a long source)', () => {
+    const sentence = 'I am going to show you how to make a video.'.split(' ');
+    const loop = Array.from({ length: sentence.length * 7 }, (_, k) =>
+      raw(sentence[k % sentence.length] ?? '', k * 250),
+    );
+    const words = [...loop, raw('How', 30_000), raw('has', 30_250)];
+    expect(texts(dropHallucinations(words, { speech: allSpeech }))).toEqual([
+      ...sentence,
+      'How',
+      'has',
+    ]);
+  });
+
+  it('keeps a long phrase said twice', () => {
+    const phrase = 'we will fight on the beaches'.split(' ');
+    const words = [...phrase, ...phrase].map((t, k) => raw(t, k * 250));
+    expect(dropHallucinations(words, { speech: allSpeech })).toHaveLength(12);
+  });
+
   it('keeps a real stutter of three repeats', () => {
     const words = [raw('what,', 0), raw('what,', 300), raw('what', 600), raw('happened', 900)];
     expect(texts(dropHallucinations(words, { speech: allSpeech }))).toEqual([

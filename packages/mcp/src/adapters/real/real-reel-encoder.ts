@@ -5,8 +5,11 @@ import type {
   EngineError,
   Result,
   Sfx,
+  TimeRange,
   Timeline,
 } from '@reelsmith/schema';
+import { heldPictureRanges } from '../../domain/held-pictures.js';
+import type { VoiceRequest } from '../../domain/render-options.js';
 import type { ProgressFn } from '../../ports/clip-analyzer.port.js';
 import type { RenderRequest } from '../../ports/reel-renderer.port.js';
 import { brollEncoderSfx, type BrollSoundEngine } from './real-reel-broll.js';
@@ -36,7 +39,9 @@ export interface EncoderRequest {
   canvas?: Canvas;
   music?: ResolvedMusic;
   sfx?: readonly Sfx[];
+  voice?: VoiceRequest;
   onWarning?: (warning: SourceWarning) => void;
+  heldRanges?: readonly TimeRange[];
   onProgress?: ProgressFn;
   signal?: AbortSignal;
 }
@@ -87,7 +92,9 @@ export async function openEncoder<Sink>(
     ...shape,
     ...(sfx.value === undefined ? {} : { sfx: sfx.value }),
     ...(music === undefined ? {} : { music }),
+    ...(req.voice === undefined ? {} : { voice: req.voice }),
     onWarning,
+    heldRanges: heldPictureRanges(req.plan, timeline),
     ...encoderOptions(req),
   });
 }

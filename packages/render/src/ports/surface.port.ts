@@ -1,4 +1,4 @@
-import type { Rect } from '../domain/geometry.js';
+import type { FrameView, Rect } from '../domain/geometry.js';
 import type { RgbaFrame } from './frame.port.js';
 
 /** Unpremultiplied RGBA pixels for `box` (box.width × box.height × 4 bytes), placed at box.x/y. */
@@ -20,6 +20,12 @@ export interface FrameBand {
   readonly srcY: number;
   readonly destY: number;
   readonly height: number;
+}
+
+/** How hard a stage backdrop is blurred (px at this surface's size) and darkened (0..1). */
+export interface BlurLook {
+  readonly blurPx: number;
+  readonly darken: number;
 }
 
 /** A picture (a B-roll photo or video frame) drawn scaled into a rect of the surface. */
@@ -62,14 +68,20 @@ export interface Surface {
   clear(): void;
   /**
    * The footage, fully opaque: the frame's alpha (the mask) is ignored. With a camera `view`
-   * (a rect of the frame) only that part is drawn, scaled up to fill the surface.
+   * (a rect of the frame) only that part is drawn, scaled up to fill the surface; a view with
+   * a `clip` lands only inside it, and the frame is drawn unscaled around it.
    */
-  drawFrame(frame: RgbaFrame, view?: Rect): void;
+  drawFrame(frame: RgbaFrame, view?: FrameView): void;
   /**
    * The footage blended by its alpha, so only the masked person lands on the surface. Pass the
    * same `view` as drawFrame so the cut-out moves with the footage.
    */
-  drawMasked(frame: RgbaFrame, view?: Rect): void;
+  drawMasked(frame: RgbaFrame, view?: FrameView): void;
+  /**
+   * A stage backdrop: the footage, opaque, blurred by `blurPx` and darkened by `darken` (0..1),
+   * over every pixel. Optional: without it the backdrop stays black.
+   */
+  drawBlurredFrame?(frame: RgbaFrame, look: BlurLook): void;
   /**
    * A band of footage rows, fully opaque and unscaled (exact bytes): the speaker's half of a
    * split screen. The rest of the surface is left as it is.
@@ -79,6 +91,11 @@ export interface Surface {
   drawLayer(layer: RgbaRegion): void;
   /** Blends a picture source-over, resampled with high-quality smoothing. */
   drawImage(draw: ImageDraw): void;
+  /**
+   * Graphics-only surfaces: a flat colour at `amount` opacity under everything drawn so far,
+   * where the footage would be (a cut's flash on the overlay track).
+   */
+  drawWash?(wash: { colour: readonly [number, number, number]; amount: number }): void;
   /**
    * The caller is done with this picture (a B-roll past its window): the adapter may drop its
    * upload, and any keyed canvas holding it. Drawing it again later still works.
