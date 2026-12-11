@@ -89,6 +89,12 @@ function fileCount(run: InstallRun, answer: Record<string, unknown>): number {
   return run.selection.ids?.length ?? 1;
 }
 
+function isAborted(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ABORTED'
+  );
+}
+
 async function finishRun(
   store: Store,
   at: { run: InstallRun; io: InstallIo },
@@ -101,7 +107,7 @@ async function finishRun(
     await refreshAssets(store, io);
     const n = fileCount(run, answer);
     toast(store, `Installed ${String(n)} file${n === 1 ? '' : 's'}`);
-  } else if (state === 'cancelled') {
+  } else if (state === 'cancelled' || isAborted(answer['error'])) {
     removeRun(store, run.key, io);
     toast(store, 'Download cancelled — Install again resumes it');
   } else {
@@ -136,6 +142,7 @@ export async function startInstall(
   }
   const jobId = answer['jobId'];
   if (typeof jobId !== 'string') {
+    if (answer.ok) removeRun(store, key, io);
     if (answer.ok) await refreshAssets(store, io);
     toast(store, answer.ok ? 'Installed' : errorText(answer), answer.ok ? 'info' : 'error');
     return;

@@ -85,6 +85,36 @@ describe('startInstall', () => {
   });
 });
 
+describe('install outcomes', () => {
+  it('an installed answer clears an errored run and its saved copy', async () => {
+    const store = createStore();
+    const { io, data } = fakeIo({
+      follow: vi.fn().mockRejectedValue(new Error('lost')),
+    });
+    await startInstall(store, sel, io);
+    expect(store.get().installs[0]?.error).toBeDefined();
+    (io.install as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      installed: ['music:a'],
+    });
+    await startInstall(store, sel, io);
+    expect(store.get().installs).toEqual([]);
+    expect(data.get(INSTALLS_STORAGE_KEY)).toBe('[]');
+  });
+
+  it.each([
+    ['cancelled', { state: 'cancelled' }],
+    ['failed with ABORTED', { state: 'failed', error: { code: 'ABORTED' } }],
+  ])('%s removes the run', async (_name, result) => {
+    const store = createStore();
+    const { io, data } = fakeIo({ follow: vi.fn().mockResolvedValue(result) });
+    await startInstall(store, sel, io);
+    expect(store.get().installs).toEqual([]);
+    expect(data.get(INSTALLS_STORAGE_KEY)).toBe('[]');
+    expect(store.get().toast?.text).toBe('Download cancelled — Install again resumes it');
+  });
+});
+
 describe('resumeInstalls and cancelInstall', () => {
   it('resumeInstalls follows saved jobs', () => {
     const store = createStore();
