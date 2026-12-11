@@ -30,7 +30,11 @@ export interface FrameCrop {
 export interface FrameSource {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
-  frames(): AsyncIterable<RgbaFrame>;
+  /**
+   * The frames in order. With `only` (ascending output frame numbers): just those frames,
+   * byte-equal to the same frames of the full run (a draft window).
+   */
+  frames(only?: readonly number[]): AsyncIterable<RgbaFrame>;
   /**
    * Every output frame's crop, index for index, before any frame streams: the same numbers
    * each frame's `crop` carries. Render places the captions and cues from the face before

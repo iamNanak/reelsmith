@@ -5,12 +5,15 @@ import type { LutRange } from './grade-ranges.js';
 import { renderExprOn, selectExpr } from './select-expr.js';
 
 /**
- * A draft window: decode only a few seconds of the source and hand over only chosen output
- * frames, numbered and graded exactly as the full render numbers and grades them.
+ * A draft window: decode from just before the window instead of from the start of the clip,
+ * and hand over only chosen output frames, numbered and graded exactly as the full render
+ * numbers and grades them.
  *
- * The source is seeked to just before the window, its grid frames are kept by `pts` (which
+ * Each input is seeked to just before the window, its grid frames are kept by `pts` (which
  * survives the seek, unlike `n`), renumbered from the window's first frame, and a final
- * `select` (deliverExpr) drops the frames in between the chosen ones.
+ * `select` (deliverExpr) drops the frames in between the chosen ones. The command itself has
+ * no end bound (ffmpeg would decode on to the end of the file): the reader stops ffmpeg once
+ * the last chosen frame has arrived (open-source-frames.ts).
  */
 
 /** Output frames [from, to) where a grade range fades in or out. */
@@ -20,7 +23,7 @@ export interface FadeSpan {
 }
 
 export interface WindowRequest {
-  /** Ascending, unique output frames to deliver. */
+  /** Ascending, unique output frames to deliver (onlyProblem checks them). */
   readonly only: readonly number[];
   readonly rate: FrameRate;
   /** Grid pts of the video's first frame: the full render's n = pts − offset. */
@@ -40,8 +43,8 @@ export interface FrameWindow {
   /** The plan's spans clipped to the window; outputStartFrame counts from firstFrame. */
   readonly spans: readonly WindowSpan[];
   /**
-   * Where ffmpeg seeks the input: PRE_ROLL_SEC before the first kept source frame, ≥ 0.
-   * Exact; the command prints it with 6 decimals (well inside the pre-roll).
+   * Where ffmpeg seeks the video: inputSeek with the request's offset and no clamp. Exact; the
+   * command prints each input's inputSeek with 6 decimals (well inside the pre-roll).
    */
   readonly seekSec: number;
   /** The chosen frames, counted from firstFrame. */
@@ -51,12 +54,52 @@ export interface FrameWindow {
 /** Seconds decoded before the window, so the grid's first kept frame is never cut off. */
 export const PRE_ROLL_SEC = 0.5;
 
-/** The window start: the first chosen frame, or the start of a grade fade under way there. */
+/**
+ * The window start: the first chosen frame, pulled back to the start of a grade fade under way
+ * there, again and again while another fade is still under way at the new start (a fade-out
+ * overlapping the next range's fade-in).
+ */
 function firstFrameOf(first: number, fades: readonly FadeSpan[]): number {
-  return fades.reduce(
-    (at, f) => (f.from < first && first < f.to ? Math.min(at, f.from) : at),
-    first,
-  );
+  let at = first;
+  for (let inside = fades.find((f) => f.from < at && at < f.to); inside !== undefined;) {
+    at = inside.from;
+    inside = fades.find((f) => f.from < at && at < f.to);
+  }
+  return at;
+}
+
+/** Why `only` cannot be a window of a reel of `frameCount` frames; undefined when it can. */
+export function onlyProblem(only: readonly number[], frameCount: number): string | undefined {
+  if (only.length === 0) return 'a window needs at least one frame';
+  if (!only.every(Number.isInteger)) return 'window frames must be whole frame numbers';
+  if (only.some((frame, k) => k > 0 && frame <= (only[k - 1] ?? frame)))
+    return 'window frames must be strictly ascending';
+  const last = only.at(-1) ?? 0;
+  if ((only[0] ?? 0) < 0 || last >= frameCount)
+    return `window frames must be in 0–${String(frameCount - 1)}`;
+  return undefined;
+}
+
+/** One input of the window's command, on the shared grid. */
+export interface InputGrid {
+  /** Grid pts of the input's first frame. */
+  readonly offset: number;
+  /**
+   * Grid frames the input holds (estimate). The seek never passes its last one, so a window
+   * in the held tail (tpad) still decodes the frames tpad repeats.
+   */
+  readonly frames?: number;
+}
+
+/** Where ffmpeg seeks one input: PRE_ROLL_SEC before the window's first kept frame, ≥ 0. */
+export function inputSeek(
+  win: Pick<FrameWindow, 'spans'>,
+  rate: FrameRate,
+  input: InputGrid,
+): number {
+  const first = win.spans[0]?.startFrame ?? 0;
+  const from = input.frames === undefined ? first : Math.min(first, input.frames - 1);
+  return Math.max(0, ((from + input.offset) * rate.den) / rate.num - PRE_ROLL_SEC);
 }
 
 function clipSpans(plan: FrameSpanPlan, from: number, to: number): WindowSpan[] {
@@ -79,13 +122,11 @@ export function windowPlan(plan: FrameSpanPlan, req: WindowRequest): FrameWindow
     throw new Error('a window needs at least one frame');
   const firstFrame = firstFrameOf(first, req.fades ?? []);
   const spans = clipSpans(plan, firstFrame, last);
-  const sourceFirst = (spans[0]?.startFrame ?? 0) + req.offset;
-  const seek = Math.max(0, (sourceFirst * req.rate.den) / req.rate.num - PRE_ROLL_SEC);
   return {
     firstFrame,
     lastFrame: last,
     spans,
-    seekSec: seek,
+    seekSec: inputSeek({ spans }, req.rate, { offset: req.offset }),
     deliver: req.only.map((frame) => frame - firstFrame),
   };
 }

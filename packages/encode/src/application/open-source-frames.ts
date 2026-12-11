@@ -13,7 +13,7 @@ import {
 } from '@reelsmith/schema';
 import type { HdrStrategy } from '../domain/colour-steps.js';
 import { reelSize, rgbaFrameBytes } from '../domain/canvas.js';
-import { sourceFramesCommand } from '../domain/frame-mode.js';
+import { sourceFramesCommand, type SourceFramesSpec } from '../domain/frame-mode.js';
 import { frameSpans, type FrameSpanPlan } from '../domain/frame-spans.js';
 import type { LutGrade } from '../domain/grade-chain.js';
 import type { VideoFacts } from '../domain/probe-facts.js';
@@ -26,7 +26,9 @@ import { nothingKept, type ReelDeps } from './output-checks.js';
 import { resolveGrade } from './reel-assets.js';
 import { frameCrop, frameCrops, type FrameCrop, type ReframeMode } from './reframe-source.js';
 import { resolveFraming } from './source-framing.js';
-import { resolveMask } from './source-mask.js';
+import { resolveMask, type ResolvedMask } from './source-mask.js';
+import { createSourceMemo, type SourceMemo } from './source-memo.js';
+import { windowFor } from './source-window.js';
 
 /* Structurally identical to render's frame ports (0003); encode never imports render. */
 export interface RgbaFrame {
@@ -40,7 +42,12 @@ export interface RgbaFrame {
 export interface FrameSource {
   readonly frameRate: FrameRate;
   readonly frameCount: number;
-  frames(): AsyncIterable<RgbaFrame>;
+  /**
+   * The kept frames in order. With `only` (ascending output frame numbers): just those
+   * frames, byte-equal to the same frames of the full run, decoded from just before the
+   * first; each carries the crop of its own frame number. A bad `only` throws INTERNAL.
+   */
+  frames(only?: readonly number[]): AsyncIterable<RgbaFrame>;
   /**
    * Every output frame's `crop`, index for index, before any frame streams (render places
    * captions and cues from the face up front). Undefined for the centre crop.
@@ -111,9 +118,16 @@ interface StreamContext {
   readonly grade: LutGrade | undefined;
 }
 
+/** The source's probe, through deps.memo when there is one (keyed by path and sha256). */
+function probeSource(deps: ReelDeps, req: SourceFramesRequest) {
+  const { path, sha256 } = req.analysis.media;
+  const probe = () => deps.probe.probe(path, req.signal);
+  return deps.memo?.once(`probe|${path}|${sha256}`, probe) ?? probe();
+}
+
 /** The probed video stream and the reframe path: worked out once per source, then shared. */
 async function framingFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamContext) {
-  const probed = await deps.probe.probe(req.analysis.media.path, req.signal);
+  const probed = await probeSource(deps, req);
   if (!probed.ok) throw new EncodeFailure(probed.error);
   const { video } = probed.value;
   if (video === undefined) {
@@ -133,34 +147,79 @@ async function framingFor(deps: ReelDeps, req: SourceFramesRequest, ctx: StreamC
 
 type Framing = Awaited<ReturnType<typeof framingFor>>;
 
-async function commandFor(
-  deps: ReelDeps,
-  req: SourceFramesRequest,
-  ctx: StreamContext & { readonly framed: () => Promise<Framing> },
-) {
-  const { video, framing } = await ctx.framed();
-  const videoFrames = videoFramesOnGrid(video, ctx.rate);
-  const mask = await resolveMask(deps.probe, {
-    ...req,
-    ...ctx,
-    ...(videoFrames === undefined ? {} : { videoFrames }),
-  });
+interface FramesContext extends StreamContext {
+  readonly framed: () => Promise<Framing>;
+  /** Keeps the first-frame offsets a window needs (deps.memo, or one per source). */
+  readonly memo: SourceMemo;
+  /** frames(only): the output frames to deliver. */
+  readonly only?: readonly number[];
+}
+
+interface SpecParts {
+  readonly source: Framing;
+  readonly videoFrames: number | undefined;
+  readonly mask: ResolvedMask;
+}
+
+/** The full render's command spec, exactly as before windows existed. */
+async function specFor(deps: ReelDeps, req: SourceFramesRequest, ctx: FramesContext & SpecParts) {
+  const { video, framing } = ctx.source;
   const { path: reframe, fill } = framing;
   const correction = await correctionFor(deps, req, video);
-  const command = sourceFramesCommand({
+  const spec: SourceFramesSpec = {
     sourcePath: req.analysis.media.path,
     video,
     plan: ctx.plan,
     rate: ctx.rate,
     size: ctx.size,
-    holdFrames: holdFrames(ctx.plan, videoFrames),
-    ...(mask.input === undefined ? {} : { mask: mask.input }),
+    holdFrames: holdFrames(ctx.plan, ctx.videoFrames),
+    ...(ctx.mask.input === undefined ? {} : { mask: ctx.mask.input }),
     ...(req.hdr === undefined ? {} : { hdr: req.hdr }),
     ...(ctx.grade === undefined ? {} : { grade: ctx.grade }),
     ...(correction === undefined ? {} : { correction }),
     ...(reframe === undefined ? {} : { reframe }),
     ...(fill === undefined ? {} : { fill }),
+  };
+  return spec;
+}
+
+/** frames(only): the spec plus its window; without `only`, the spec unchanged. */
+async function windowedSpec(
+  deps: ReelDeps,
+  req: SourceFramesRequest,
+  ctx: FramesContext & SpecParts & { readonly spec: SourceFramesSpec },
+): Promise<SourceFramesSpec> {
+  if (ctx.only === undefined) return ctx.spec;
+  const { videoFrames, mask } = ctx;
+  const window = await windowFor(
+    { ...deps, memo: ctx.memo },
+    {
+      analysis: req.analysis,
+      plan: ctx.plan,
+      grade: ctx.grade,
+      only: ctx.only,
+      rate: ctx.rate,
+      ...(req.signal === undefined ? {} : { signal: req.signal }),
+      ...(mask.input === undefined ? {} : { maskPath: mask.input.path }),
+      ...(videoFrames === undefined ? {} : { videoFrames }),
+      ...(mask.frames === undefined ? {} : { maskFrames: mask.frames }),
+    },
+  );
+  return { ...ctx.spec, window };
+}
+
+async function commandFor(deps: ReelDeps, req: SourceFramesRequest, ctx: FramesContext) {
+  const source = await ctx.framed();
+  const videoFrames = videoFramesOnGrid(source.video, ctx.rate);
+  const mask = await resolveMask(deps.probe, {
+    ...req,
+    ...ctx,
+    ...(videoFrames === undefined ? {} : { videoFrames }),
   });
+  const parts = { ...ctx, source, videoFrames, mask };
+  const spec = await specFor(deps, req, parts);
+  const command = sourceFramesCommand(await windowedSpec(deps, req, { ...parts, spec }));
+  const { framing } = source;
   const colour = command.warnings.map((code) => ({ code, message: SOURCE_WARNING_TEXT[code] }));
   const reframeWarnings = framing.warning === undefined ? [] : [framing.warning];
   return {
@@ -173,20 +232,53 @@ async function commandFor(
 /** The clip's auto colour correction when asked for; a failed sample stops the render. */
 async function correctionFor(deps: ReelDeps, req: SourceFramesRequest, video: VideoFacts) {
   if (req.autoColour === undefined) return undefined;
-  const measured = await measureColour(deps, {
-    sourcePath: req.analysis.media.path,
-    video,
-    strength: req.autoColour.strength,
-    ...(req.signal === undefined ? {} : { signal: req.signal }),
-  });
+  const { path, sha256 } = req.analysis.media;
+  const { strength } = req.autoColour;
+  const measure = () =>
+    measureColour(deps, {
+      sourcePath: path,
+      video,
+      strength,
+      ...(req.signal === undefined ? {} : { signal: req.signal }),
+    });
+  const key = `colour|${path}|${sha256}|${String(strength)}`;
+  const measured = await (deps.memo?.once(key, measure) ?? measure());
   if (!measured.ok) throw new EncodeFailure(measured.error);
   return measured.value;
+}
+
+/** The full render's frame number of the k-th frame streamed (`only[k]` for a window). */
+function cropIndexOf(only: readonly number[] | undefined, k: number): number {
+  return only === undefined ? k : (only[k] ?? k);
+}
+
+interface Tail {
+  last: Uint8Array | undefined;
+  count: number;
+  readonly wanted: number;
+}
+
+/**
+ * After ffmpeg ran out: ending at most SHORT_FRAME_TOLERANCE frames early is a rounding edge
+ * at the clip's end, so the last frame repeats (fresh copies); anything shorter is corrupt.
+ */
+function* shortTail(
+  tail: Tail,
+  frame: (data: Uint8Array, k: number) => RgbaFrame,
+): Generator<RgbaFrame> {
+  const missing = tail.wanted - tail.count;
+  if (missing > SHORT_FRAME_TOLERANCE || tail.last === undefined) {
+    throw new EncodeFailure(
+      engineError('INPUT_CORRUPT', `The clip ended ${String(missing)} frames early.`),
+    );
+  }
+  for (let k = tail.count; k < tail.wanted; k += 1) yield frame(tail.last.slice(), k);
 }
 
 async function* streamFrames(
   deps: ReelDeps,
   req: SourceFramesRequest,
-  ctx: StreamContext & { readonly framed: () => Promise<Framing> },
+  ctx: FramesContext,
 ): AsyncGenerator<RgbaFrame> {
   const { args, warnings, framing } = await commandFor(deps, req, ctx);
   for (const warning of warnings) req.onWarning?.(warning);
@@ -196,19 +288,20 @@ async function* streamFrames(
     { file: deps.ffmpegPath, args },
     { signal: stop.signal, frameBytes, ahead: READ_AHEAD_FRAMES },
   );
-  let count = 0;
-  const frame = (data: Uint8Array): RgbaFrame => {
-    const crop = frameCrop(framing, count);
+  const frame = (data: Uint8Array, k: number): RgbaFrame => {
+    const crop = frameCrop(framing, cropIndexOf(ctx.only, k));
     return crop === undefined ? { ...ctx.size, data } : { ...ctx.size, data, crop };
   };
-  let last: Uint8Array | undefined;
+  const tail: Tail = { last: undefined, count: 0, wanted: ctx.only?.length ?? ctx.plan.frameCount };
+  // A window's ffmpeg has no end bound: it is stopped as soon as the last chosen frame is in.
+  const windowDone = () => ctx.only !== undefined && tail.count === tail.wanted;
   let drained = false;
   try {
     for await (const data of reading.frames()) {
-      last = data;
-      const next = frame(data);
-      count += 1;
-      yield next;
+      [tail.last, tail.count] = [data, tail.count + 1];
+      if (windowDone()) stop.abort();
+      yield frame(data, tail.count - 1);
+      if (windowDone()) break;
     }
     drained = true;
   } finally {
@@ -216,14 +309,10 @@ async function* streamFrames(
     // must not be aborted here, or its exit reads as ABORTED instead of INPUT_CORRUPT below.
     if (!drained) stop.abort();
   }
-  await checkExit(reading);
-  const missing = ctx.plan.frameCount - count;
-  if (missing > SHORT_FRAME_TOLERANCE || last === undefined) {
-    throw new EncodeFailure(
-      engineError('INPUT_CORRUPT', `The clip ended ${String(missing)} frames early.`),
-    );
-  }
-  for (let i = 0; i < missing; i += 1, count += 1) yield frame(last.slice());
+  if (windowDone())
+    await reading.done(); // our own stop: its 'aborted' exit is no error
+  else await checkExit(reading);
+  yield* shortTail(tail, frame);
 }
 
 /**
@@ -246,11 +335,12 @@ export function openSourceFrames(
   if (!grade.ok) return grade;
   const base = { plan, rate: rate.value, size: reelSize(req.canvas), grade: grade.value };
   let framing: Promise<Framing> | undefined;
-  const ctx = { ...base, framed: () => (framing ??= framingFor(deps, req, base)) };
+  const framed = () => (framing ??= framingFor(deps, req, base));
+  const ctx: FramesContext = { ...base, framed, memo: deps.memo ?? createSourceMemo() };
   return ok({
     frameRate: rate.value,
     frameCount: plan.frameCount,
-    frames: () => streamFrames(deps, req, ctx),
+    frames: (only) => streamFrames(deps, req, only === undefined ? ctx : { ...ctx, only }),
     crops: async () => frameCrops((await ctx.framed()).framing, plan.frameCount),
   });
 }

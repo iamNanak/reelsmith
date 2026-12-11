@@ -8,7 +8,13 @@ import { fillMaskFilters } from './fill-chain.js';
 import type { Fill } from './fill-frame.js';
 import { filter, FilterGraphBuilder, type Filter } from './filter-graph.js';
 import type { FrameSpanPlan } from './frame-spans.js';
-import { deliverExpr, windowGridFilters, type FrameWindow } from './frame-window.js';
+import {
+  deliverExpr,
+  inputSeek,
+  windowGridFilters,
+  type FrameWindow,
+  type InputGrid,
+} from './frame-window.js';
 import type { LutGrade } from './grade-chain.js';
 import { shiftLutRanges } from './grade-ranges.js';
 import { loudnormPass2, type LoudnormMeasurement } from './loudnorm.js';
@@ -48,6 +54,10 @@ interface SourceWindow {
   readonly offset: number;
   /** Grid pts of the mask's first frame. */
   readonly maskOffset: number;
+  /** Grid frames the clip's video holds (videoFramesOnGrid); clamps its seek (inputSeek). */
+  readonly videoFrames?: number;
+  /** Grid frames the mask file holds; clamps its seek. */
+  readonly maskFrames?: number;
 }
 
 export interface MaskInput {
@@ -124,23 +134,45 @@ function windowedSpec(spec: SourceFramesSpec, win: SourceWindow): SourceFramesSp
   };
 }
 
-/** `-i` for the clip and the mask; a window seeks each just before its first kept frame. */
-function windowedArgs(spec: SourceFramesSpec): string[] {
+/** `-ss … -copyts -start_at_zero` for one input of a window; nothing without one. */
+function seekArgs(spec: SourceFramesSpec, input: (win: SourceWindow) => InputGrid): string[] {
   const win = spec.window;
-  const seek =
-    win === undefined ? [] : ['-ss', win.frame.seekSec.toFixed(6), '-copyts', '-start_at_zero'];
+  if (win === undefined) return [];
+  const seek = inputSeek(win.frame, spec.rate, input(win));
+  return ['-ss', seek.toFixed(6), '-copyts', '-start_at_zero'];
+}
+
+const grid = (offset: number, frames: number | undefined): InputGrid =>
+  frames === undefined ? { offset } : { offset, frames };
+
+/**
+ * `-i` for the clip and the mask; a window seeks each by its own first-frame offset, just
+ * before its first kept frame (and never past the input's last frame).
+ */
+function windowedArgs(spec: SourceFramesSpec): string[] {
+  const video = seekArgs(spec, (win) => grid(win.offset, win.videoFrames));
+  const mask = seekArgs(spec, (win) => grid(win.maskOffset, win.maskFrames));
   return [
-    ...[...seek, '-i', spec.sourcePath],
-    ...(spec.mask === undefined ? [] : [...seek, '-i', spec.mask.path]),
+    ...[...video, '-i', spec.sourcePath],
+    ...(spec.mask === undefined ? [] : [...mask, '-i', spec.mask.path]),
   ];
 }
 
-/** Keeps only the window's chosen frames out of the decoded run. */
-function deliverChain(graph: FilterGraphBuilder, input: string, win: FrameWindow): string {
+/**
+ * Keeps only the window's chosen frames out of the decoded run, renumbered back to back. The
+ * rawvideo pipe runs at a constant frame rate: a gap in the timestamps would make ffmpeg
+ * repeat the frame before it to fill the gap.
+ */
+function deliverChain(graph: FilterGraphBuilder, input: string, spec: SourceFramesSpec): string {
   const out = graph.label('delivered');
+  const { num, den } = spec.rate;
+  const deliver = spec.window?.frame.deliver ?? [];
   graph.chain({
     inputs: [input],
-    filters: [filter('select', [deliverExpr(win.deliver)])],
+    filters: [
+      filter('select', [deliverExpr(deliver)]),
+      filter('setpts', [`N*${String(den)}/${String(num)}/TB`]),
+    ],
     outputs: [out],
   });
   return out;
@@ -155,7 +187,7 @@ function deliverChain(graph: FilterGraphBuilder, input: string, win: FrameWindow
  * scaling it to the display size makes it pixel-for-pixel the auto-rotated picture; it is
  * scaled after `select` (same result, fewer frames to scale). Pinned by mask-alignment test.
  *
- * With a `window`, both inputs seek to just before it and only its chosen frames come out,
+ * With a `window`, each input seeks to just before it and only its chosen frames come out,
  * each byte-equal to the same frame of the full command (frame-window.ts).
  */
 export function sourceFramesCommand(full: SourceFramesSpec): SourceFramesCommand {
@@ -169,7 +201,7 @@ export function sourceFramesCommand(full: SourceFramesSpec): SourceFramesCommand
     out = graph.label('frames');
     graph.chain({ inputs: [chain.label, mask], filters: [filter('alphamerge')], outputs: [out] });
   }
-  if (spec.window !== undefined) out = deliverChain(graph, out, spec.window.frame);
+  if (spec.window !== undefined) out = deliverChain(graph, out, spec);
   const args = [
     ...['-hide_banner', '-nostdin', '-nostats', '-v', 'error', ...windowedArgs(spec)],
     ...['-filter_complex', graph.build(), '-map', `[${out}]`, '-an'],

@@ -14,6 +14,7 @@ import type { FaceTrackReader } from '../ports/face-track-reader.port.js';
 import type { OutputFs } from '../ports/output-fs.port.js';
 import type { SourceProbe } from '../ports/source-probe.port.js';
 import type { ToolDeps } from './run-tool.js';
+import type { SourceMemo } from './source-memo.js';
 
 export interface ProgressInfo {
   readonly stage: string;
@@ -30,6 +31,8 @@ export interface ReelDeps extends ToolDeps {
   readonly assets: AssetLibrary;
   /** Reads face-track.json for auto-reframe; absent → never reframe (centre crop). */
   readonly faceTracks?: FaceTrackReader;
+  /** Per-clip probe, auto colour and first-frame offset, kept across renders and drafts. */
+  readonly memo?: SourceMemo;
 }
 
 /** The use cases that write an MP4 also need the machine's encoders (from checkToolchain). */

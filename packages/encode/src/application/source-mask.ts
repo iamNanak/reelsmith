@@ -18,6 +18,8 @@ export interface MaskRequest {
 export interface ResolvedMask {
   /** Absent: render without a mask (alpha 255). */
   readonly input?: MaskInput;
+  /** Grid frames the mask file holds (framesInFile); set with `input`. */
+  readonly frames?: number;
   readonly warnings: readonly SourceWarning[];
 }
 
@@ -59,6 +61,7 @@ export async function resolveMask(probe: SourceProbe, req: MaskRequest): Promise
   });
   return {
     input: { path, padFrames: fit.padFrames },
+    frames: maskFrames,
     warnings: fit.warning === undefined ? [] : [fit.warning],
   };
 }

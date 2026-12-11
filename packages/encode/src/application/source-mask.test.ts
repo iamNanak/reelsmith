@@ -39,7 +39,11 @@ describe('resolveMask', () => {
 
   it('uses a full-length mask with no padding and no warning', async () => {
     const resolved = await resolveMask(probeOf(ok(mask)), req);
-    expect(resolved).toEqual({ input: { path: '/w/person-mask.mkv', padFrames: 0 }, warnings: [] });
+    expect(resolved).toEqual({
+      input: { path: '/w/person-mask.mkv', padFrames: 0 },
+      frames: 60,
+      warnings: [],
+    });
   });
 
   it('does not warn when the cut keeps a tail past the video that the mask matches', async () => {
@@ -53,6 +57,7 @@ describe('resolveMask', () => {
     const resolved = await resolveMask(probeOf(ok(mask)), { ...req, plan: tail, videoFrames: 60 });
     expect(resolved).toEqual({
       input: { path: '/w/person-mask.mkv', padFrames: 32 },
+      frames: 60,
       warnings: [],
     });
     const unknown = await resolveMask(probeOf(ok(mask)), { ...req, plan: tail });

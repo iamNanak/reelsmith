@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { FrameSpanPlan } from './frame-spans.js';
 import {
   deliverExpr,
+  inputSeek,
   lutFades,
+  onlyProblem,
   PRE_ROLL_SEC,
   windowGridFilters,
   windowPlan,
@@ -58,8 +60,59 @@ describe('windowPlan', () => {
     expect(windowPlan(plan, { only: [100], rate, offset: 0, fades }).firstFrame).toBe(100);
   });
 
+  it('keeps pulling back while a fade still runs at the new start (adjacent fades)', () => {
+    const fades = [
+      { from: 100, to: 115 },
+      { from: 110, to: 120 },
+    ];
+    expect(windowPlan(plan, { only: [118], rate, offset: 0, fades }).firstFrame).toBe(100);
+    expect(windowPlan(plan, { only: [118], rate, offset: 0, fades }).deliver).toEqual([18]);
+    const reversed = [...fades].reverse();
+    expect(windowPlan(plan, { only: [118], rate, offset: 0, fades: reversed }).firstFrame).toBe(
+      100,
+    );
+  });
+
   it('rejects an empty frame list', () => {
     expect(() => windowPlan(plan, { only: [], rate, offset: 0 })).toThrow(/frame/);
+  });
+});
+
+describe('inputSeek', () => {
+  const win = windowPlan(plan, { only, rate, offset: 0 });
+
+  it("seeks each input by its own offset, PRE_ROLL_SEC before the window's first kept frame", () => {
+    expect(inputSeek(win, rate, { offset: 0 })).toBeCloseTo(win.seekSec, 12);
+    expect(inputSeek(win, rate, { offset: 0 })).toBeCloseTo(280 / 30 - 0.5, 9);
+    expect(inputSeek(win, rate, { offset: 30 })).toBeCloseTo(310 / 30 - 0.5, 9);
+  });
+
+  it('never seeks past the last frame an input holds (a window in the held tail)', () => {
+    const tail = windowPlan(plan, { only: [590, 592], rate, offset: 0 });
+    expect(tail.spans[0]?.startFrame).toBe(690);
+    expect(inputSeek(tail, rate, { offset: 0, frames: 600 })).toBeCloseTo(599 / 30 - 0.5, 9);
+    expect(inputSeek(tail, rate, { offset: 3, frames: 600 })).toBeCloseTo(602 / 30 - 0.5, 9);
+    expect(inputSeek(tail, rate, { offset: 0, frames: 800 })).toBeCloseTo(690 / 30 - 0.5, 9);
+  });
+
+  it('is never below 0', () => {
+    const start = windowPlan(plan, { only: [1], rate, offset: 0 });
+    expect(inputSeek(start, rate, { offset: 0, frames: 0 })).toBe(0);
+  });
+});
+
+describe('onlyProblem', () => {
+  it('accepts unique ascending frames inside the reel', () => {
+    expect(onlyProblem([0, 5, 599], 600)).toBeUndefined();
+  });
+
+  it('names what is wrong with any other list', () => {
+    expect(onlyProblem([], 600)).toMatch(/at least one/);
+    expect(onlyProblem([5, 3], 600)).toMatch(/ascending/);
+    expect(onlyProblem([5, 5], 600)).toMatch(/ascending/);
+    expect(onlyProblem([-1, 3], 600)).toMatch(/0–599/);
+    expect(onlyProblem([3, 600], 600)).toMatch(/0–599/);
+    expect(onlyProblem([1.5], 600)).toMatch(/whole/);
   });
 });
 

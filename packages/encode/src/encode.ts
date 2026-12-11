@@ -41,6 +41,7 @@ import {
   type SourceFramesRequest,
 } from './application/open-source-frames.js';
 import type { FrameSink } from './application/reel-sink.js';
+import { createSourceMemo } from './application/source-memo.js';
 import type { ToolDeps } from './application/run-tool.js';
 import type { OutputEncoders } from './domain/encoder-args.js';
 import { hostOs, type HostOs, type ToolchainInfo } from './domain/toolchain.js';
@@ -127,6 +128,7 @@ function reelDepsOf(deps: EncodeDeps) {
     probe: createFfprobeSourceProbe(deps),
     assets: deps.assets ?? createFolderAssetLibrary(),
     faceTracks: deps.faceTracks ?? createFsFaceTrackReader(),
+    memo: createSourceMemo(),
   };
 }
 

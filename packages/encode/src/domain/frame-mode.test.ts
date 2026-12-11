@@ -224,7 +224,9 @@ describe('sourceFramesCommand with a window', () => {
   it('delivers only the chosen frames from the last chain', () => {
     const graph = graphOf(args);
     const last = graph.split(';').at(-1);
-    expect(last).toBe('[frames2]select=between(n\\,0\\,38)*not(mod(n-0\\,2))[delivered3]');
+    expect(last).toBe(
+      '[frames2]select=between(n\\,0\\,38)*not(mod(n-0\\,2)),setpts=N*1/30/TB[delivered3]',
+    );
     expect(args).toContain('[delivered3]');
   });
 
