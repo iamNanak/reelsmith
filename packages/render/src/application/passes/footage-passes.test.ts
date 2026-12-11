@@ -91,14 +91,24 @@ describe('a stage', () => {
   const view = { x: -4, y: -4, width: 16, height: 8 };
   const picture = { width: 2, height: 2, data: new Uint8Array(16).fill(200) };
 
-  it('blurs the speaker’s own frame behind them and draws them through the stage view', () => {
+  it('stands the speaker on plain white by default', () => {
+    const { surface } = setup();
+    new FootagePass(surface).render(
+      masked(),
+      ctx({ stage: { view, blur: false, backdrop: undefined, look } }),
+    );
+    expect(surface.calls).toEqual(['clear', 'image']);
+    expect([...surface.read().subarray(0, 4)]).toEqual([255, 255, 255, 255]);
+  });
+
+  it('blurs (opt-in) the speaker’s own frame behind them and draws them through the stage view', () => {
     const { surface, speaker } = setup(true, true);
     const blurred: unknown[] = [];
     const withBlur = {
       ...surface,
       drawBlurredFrame: (_: RgbaFrame, l: unknown) => blurred.push(l),
     };
-    const onStage = ctx({ stage: { view, backdrop: undefined, look } });
+    const onStage = ctx({ stage: { view, blur: true, backdrop: undefined, look } });
     new FootagePass(withBlur).render(masked(), onStage);
     speaker.render(masked(), onStage);
     expect(blurred).toEqual([look]);
@@ -108,19 +118,25 @@ describe('a stage', () => {
 
   it('draws a blurred picture over the whole frame when the stage has one', () => {
     const { surface } = setup();
-    new FootagePass(surface).render(masked(), ctx({ stage: { view, backdrop: picture, look } }));
+    new FootagePass(surface).render(
+      masked(),
+      ctx({ stage: { view, blur: true, backdrop: picture, look } }),
+    );
     expect(surface.calls).toEqual(['clear', 'image']);
   });
 
   it('leaves the backdrop black on a surface that cannot blur', () => {
     const { surface } = setup();
-    new FootagePass(surface).render(masked(), ctx({ stage: { view, backdrop: undefined, look } }));
+    new FootagePass(surface).render(
+      masked(),
+      ctx({ stage: { view, blur: true, backdrop: undefined, look } }),
+    );
     expect(surface.calls).toEqual(['clear']);
   });
 
   it('gives way to a split', () => {
     const { surface, speaker } = setup();
-    const stage = { view, backdrop: picture, look };
+    const stage = { view, blur: true, backdrop: picture, look };
     const split = ctx({ stage, split: { srcY: 0, destY: 0, height: 2 } });
     new FootagePass(surface).render(masked(), split);
     speaker.render(masked(), split);

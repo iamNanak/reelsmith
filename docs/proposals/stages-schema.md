@@ -7,8 +7,8 @@ branch `claude/doc-stage` so the render and the director can be built and tried 
 
 Documentary-style explainer reels keep the plain camera frame on screen for only a few short
 gaps. Most of the time is either full-screen footage or a **stage**: the speaker cut out with the
-person mask, standing over a dark, heavily blurred backdrop (the nearest B-roll picture, or the
-speaker's own frame), smaller than in the camera frame and placed differently from beat to beat
+person mask, standing on a plain white backdrop (a later review of the reference ruled out
+blurred backdrops anywhere), smaller than in the camera frame and placed differently from beat to beat
 (bottom centre at ~60 % of the frame width, bottom right at ~45 %), with a card, a number and the
 captions in the space above.
 
@@ -32,8 +32,11 @@ export const StageSchema = z.strictObject({
       scale: z.number().min(0.3).max(1),
     })
     .optional(),
-  /** `broll` (or absent): the nearest B-roll picture, else the speaker's own frame. */
-  backdrop: z.enum(['broll', 'speaker']).optional(),
+  /**
+   * `white` (or absent): plain white. Opt-in blurs: `broll`, the nearest B-roll picture blurred
+   * and darkened (else the speaker's own frame); `speaker`, the speaker's own frame blurred.
+   */
+  backdrop: z.enum(['white', 'broll', 'speaker']).optional(),
 });
 
 // EditPlanSchema
@@ -54,9 +57,10 @@ stages: z.array(StageSchema).max(80).optional(),
 
 ## What uses it
 
-- **render:** while a stage is on screen the footage pass draws the backdrop (the nearest picture
-  of `broll` or of a `photo` visual, decoded through the B-roll art store with the fit backdrop's
-  blur and a 40 % darken; else the speaker's own frame blurred and darkened), and the speaker pass
+- **render:** while a stage is on screen the footage pass draws the backdrop (white by default;
+  with the opt-in `broll`, the nearest picture of `broll` or of a `photo` visual, decoded through
+  the B-roll art store with the fit backdrop's blur and a 40 % darken, else the speaker's own frame
+  blurred and darkened), and the speaker pass
   draws the masked speaker through a view that shrinks and places the whole frame. Behind-speaker
   and lower-plate visuals on a stage are laid out clear of the moved speaker.
 - **mcp:** `plan_broll` with the new `documentary` cadence gives each beat a stage (cards above the

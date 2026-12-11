@@ -37,10 +37,12 @@ export interface PassContext {
   };
   /**
    * Set while a stage is on screen (and the person mask is ready): the speaker is drawn through
-   * `view`, shrunk and placed, over `backdrop` (a blurred picture) or their own frame blurred.
+   * `view`, shrunk and placed, over plain white, or (opt-in `blur`) over `backdrop` (a blurred
+   * picture) or their own frame blurred.
    */
   readonly stage?: {
     readonly view: FrameView;
+    readonly blur: boolean;
     readonly backdrop: RgbaImage | undefined;
     readonly look: BlurLook;
   };

@@ -23,7 +23,9 @@ export function withStage(
     const ctx = base(frame, index);
     const on = stageAt(stages.scheduled, ctx.atMs);
     if (on === undefined) return ctx;
-    const stage = { view: on.view, backdrop: stages.backdrops.get(on.id), look: stages.look };
+    const blur = on.backdrop !== 'white';
+    const backdrop = blur ? stages.backdrops.get(on.id) : undefined;
+    const stage = { view: on.view, blur, backdrop, look: stages.look };
     return { ...ctx, stage };
   };
 }

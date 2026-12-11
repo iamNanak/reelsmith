@@ -3,6 +3,9 @@ import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { Surface } from '../../ports/surface.port.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
+/** One white pixel, stretched over the frame: the default stage backdrop. */
+const WHITE = { width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) };
+
 /**
  * The footage, opaque, through the camera view. During a split only the speaker half is
  * footage; the top half is cleared first so no earlier frame can ever show through it.
@@ -30,10 +33,10 @@ export class FootagePass implements LayerPass {
 
   private drawBackdrop(frame: RgbaFrame, stage: NonNullable<PassContext['stage']>): void {
     const { width, height } = this.surface;
-    if (stage.backdrop !== undefined) {
+    const dest = { x: 0, y: 0, width, height };
+    if (!stage.blur || stage.backdrop !== undefined) {
       this.surface.clear();
-      const dest = { x: 0, y: 0, width, height };
-      this.surface.drawImage({ image: stage.backdrop, dest, opacity: 1 });
+      this.surface.drawImage({ image: stage.backdrop ?? WHITE, dest, opacity: 1 });
       return;
     }
     if (this.surface.drawBlurredFrame === undefined) this.surface.clear();

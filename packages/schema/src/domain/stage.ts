@@ -15,17 +15,20 @@ const StageSpeakerSchema = z.strictObject({
 });
 
 /**
- * A stage over chosen spoken words: the speaker cut out (person mask) over a dark, heavily
- * blurred backdrop, with room above for a visual and the captions. Optional fields are never
- * defaulted here, so a plan id does not change; absent lets the engine choose.
+ * A stage over chosen spoken words: the speaker cut out (person mask) over a plain backdrop,
+ * with room above for a visual and the captions. Optional fields are never defaulted here, so
+ * a plan id does not change; absent lets the engine choose.
  */
 export const StageSchema = z.strictObject({
   id: IdSchema,
   anchor: WordAnchorSchema,
   /** Absent: the engine varies it from stage to stage. */
   speaker: StageSpeakerSchema.optional(),
-  /** `broll` (or absent): the nearest B-roll picture, else the speaker's own frame. */
-  backdrop: z.enum(['broll', 'speaker']).optional(),
+  /**
+   * `white` (or absent): plain white. Opt-in blurs: `broll`, the nearest B-roll picture blurred
+   * and darkened (else the speaker's own frame); `speaker`, the speaker's own frame blurred.
+   */
+  backdrop: z.enum(['white', 'broll', 'speaker']).optional(),
 });
 
 export type Stage = z.infer<typeof StageSchema>;

@@ -67,8 +67,14 @@ async function render(plan: EditPlan) {
 }
 
 describe('render job: stages', { timeout: 300_000 }, () => {
-  it('blurs the nearest picture behind the speaker, darkened 40 %', async () => {
+  it('stands the speaker on plain white by default, decoding nothing', async () => {
     const run = await render(withStage());
+    expect(run.pixel(540, 100)).toEqual([255, 255, 255]);
+    expect(run.decoder.backdrops).toHaveLength(0);
+  });
+
+  it('blurs (opt-in) the nearest picture behind the speaker, darkened 40 %', async () => {
+    const run = await render(withStage({ backdrop: 'broll' }));
     const dark = PICTURE.slice(0, 3).map((v) => Math.round(v * 0.6));
     expect(run.pixel(540, 100)).toEqual(dark);
     expect(run.decoder.backdrops[0]).toMatchObject({ size: SIZE, blurPx: 60, darken: 0.4 });

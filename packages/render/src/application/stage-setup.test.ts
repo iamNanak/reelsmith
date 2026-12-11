@@ -27,8 +27,8 @@ describe('setUpStages', () => {
     const p = plan({ stages: [stage('late', 13, 15), stage('early', 1, 3)] });
     const stages = setUpStages(p, buildTimeline(p, fixtureAnalysis), SIZE);
     expect(stages.map((s) => [s.id, s.place.position, s.backdrop])).toEqual([
-      ['early', 'center', 'broll'],
-      ['late', 'right', 'broll'],
+      ['early', 'center', 'white'],
+      ['late', 'right', 'white'],
     ]);
     expect(stageAt(stages, 1_000)?.id).toBe('early');
     expect(stageAt(stages, 5_500)).toBeUndefined();
@@ -63,9 +63,10 @@ describe('stage pictures', () => {
         },
       ],
       stages: [
-        stage('s1', 1, 3),
-        stage('s2', 17, 19),
+        { ...stage('s1', 1, 3), backdrop: 'broll' },
+        { ...stage('s2', 17, 19), backdrop: 'broll' },
         { ...stage('s3', 9, 10), backdrop: 'speaker' },
+        stage('s4', 11, 12),
       ],
     });
     const timeline = buildTimeline(p, fixtureAnalysis);

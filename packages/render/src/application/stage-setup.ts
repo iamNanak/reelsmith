@@ -24,8 +24,8 @@ export interface ScheduledStage {
   readonly window: TimeRange;
   readonly place: StagePlace;
   readonly view: FrameView;
-  /** `speaker`: always the speaker's own frame behind them. */
-  readonly backdrop: 'broll' | 'speaker';
+  /** `white` (default): plain white; `broll` and `speaker` are the opt-in blurs. */
+  readonly backdrop: 'white' | 'broll' | 'speaker';
 }
 
 /** The plan's stages whose words are kept, in time order, each with its place and view. */
@@ -43,7 +43,7 @@ export function setUpStages(plan: EditPlan, timeline: Timeline, size: Size): Sch
       window: windows[k] ?? { startMs: 0, endMs: 0 },
       place,
       view: stageView(place, size),
-      backdrop: stage.backdrop ?? 'broll',
+      backdrop: stage.backdrop ?? 'white',
     };
   });
 }
