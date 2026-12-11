@@ -127,7 +127,7 @@ export const receiptCardTemplate = defineTemplate({
   id: 'receipt-card',
   summary:
     'A receipt: our own card showing a real public post, news headline or chat the agent fetched, with its source and url; it fills a 9:16 cover. Chat senders stay anonymous unless named. Data: kind ("post" | "headline" | "chat"), source (site or platform), author?, text (post, headline; ≤ 200), messages[1–4]{author?, text} (chat), date?, url (short enough for one line), image? (post, headline: the lead picture, og:image, as an image path on disk; drawn big at the top), logo? (the site icon as an image path on disk; drawn left of the source)',
-  layouts: ['full-screen', 'split'],
+  layouts: ['full-screen', 'split', 'behind-speaker'],
   slots: ReceiptCardSlots,
   example: {
     kind: 'post',

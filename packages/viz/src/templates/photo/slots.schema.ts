@@ -13,6 +13,11 @@ export const PhotoSlots = z.strictObject({
   caption: slotText(28).optional(),
   /** Default push-in. */
   move: z.enum(PHOTO_MOVES).optional(),
+  /**
+   * `fill` (default) fills the frame; `wide` keeps a landscape picture landscape: a 4:3 crop the
+   * frame's full width, a little above centre, on plain white, held still (no zoom past 1x).
+   */
+  frame: z.enum(['fill', 'wide']).optional(),
 });
 
 export type PhotoData = z.output<typeof PhotoSlots>;
