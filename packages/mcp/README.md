@@ -288,7 +288,11 @@ what most shots hold) and gives each a shot (tags from the file and folder names
 no shot used twice in a reel, pieces with none left stay on the speaker), started mid-shot clear
 of its cuts, as a muted `video` visual. The first link in a video's notes file is its original
 URL; a render that uses footage writes `<reel> credits.txt` beside the reel (source file, moment
-used, link or "original URL unknown"). Shots carry no content tags and the subject is not tracked:
+used, link or "original URL unknown"). Before a window is used, Apple Vision
+(`reelsmith-vision text`, macOS) reads its first, middle and last frames at full size: text
+inside the picture moves or tightens the crop (55% height and the upscale limit kept), or the
+window is dropped and the next shot tried; a title card keeps its text. Off macOS or without the
+helper the text is not checked, and `source_broll` says so. Shots carry no content tags and the subject is not tracked:
 no on-device image tagger ships, so centring is the crop's job only.
 
 Web pictures come only from Openverse (`api.openverse.org`, anonymous, at most one call every

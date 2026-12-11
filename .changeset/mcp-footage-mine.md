@@ -1,6 +1,6 @@
 ---
 '@reelsmith/mcp': minor
-'@reelsmith/analyze': patch
+'@reelsmith/analyze': minor
 '@reelsmith/studio': minor
 '@reelsmith/viz': minor
 ---
@@ -16,3 +16,5 @@ Shots are cropped of letterbox bars, burned-in bottom text and corner logos, wid
 a 4:3 window on white, shots blown up past 1.3x are never used, no shot repeats in a reel, and a
 render with footage writes a credits file. viz's `video` template takes `crop`, `onWhite` and
 `sourceUrl`, and a full-width picture inside the frame is exempt from the safe-area check.
+analyze adds a `TextFinder` port with an Apple Vision adapter (`reelsmith-vision text`) and a
+no-op off macOS; picked footage windows with burned-in text are re-cropped or dropped.

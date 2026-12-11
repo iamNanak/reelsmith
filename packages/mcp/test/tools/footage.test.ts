@@ -94,6 +94,58 @@ describe('source_broll with footage in the folder', () => {
   });
 });
 
+/** Footage whose even shots carry a caption at 60% height, like a subtitled news clip. */
+function withCaptions(seen: number[][]): BrollLibrary {
+  return {
+    ...withFootage(8),
+    findText: (req) => {
+      seen.push([...req.atMs]);
+      const shot = Math.floor((req.atMs[0] ?? 0) / 5000);
+      const caption = {
+        x: 0.3,
+        y: 0.585,
+        width: 0.4,
+        height: 0.03,
+        text: 'so let’s do',
+        confidence: 1,
+      };
+      return Promise.resolve(req.atMs.map(() => (shot % 2 === 0 ? [caption] : [])));
+    },
+  };
+}
+
+describe('source_broll keeps burned-in text out', () => {
+  it('checks each window’s first, middle and last frames and drops windows with captions', async () => {
+    const seen: number[][] = [];
+    h = await startHarness({ overrides: { broll: withCaptions(seen) } });
+    const { analysisId } = await analyzedAndPlanned(h);
+    const plan = await h.call('plan_broll', { analysisId });
+    const result = await h.call('source_broll', {
+      planBrollId: String(plan.structured['planBrollId']),
+      approve: [{ id: 'b1', alt: 1 }],
+    });
+    const commands = result.structured['commands'] as Command[];
+    expect(commands.length).toBeGreaterThan(0);
+    for (const { visual } of commands) expect(Math.floor(visual.data.startMs / 5000) % 2).toBe(1);
+    expect(seen[0]).toHaveLength(3);
+    const [first, middle, last] = seen[0] ?? [];
+    expect((first ?? 0) < (middle ?? 0) && (middle ?? 0) < (last ?? 0)).toBe(true);
+    expect(result.text).toContain('dropped for burned-in text');
+  });
+
+  it('says so when the text could not be checked', async () => {
+    const broll = { ...withFootage(8), findText: () => Promise.resolve(undefined) };
+    h = await startHarness({ overrides: { broll } });
+    const { analysisId } = await analyzedAndPlanned(h);
+    const plan = await h.call('plan_broll', { analysisId });
+    const result = await h.call('source_broll', {
+      planBrollId: String(plan.structured['planBrollId']),
+      approve: [{ id: 'b1', alt: 1 }],
+    });
+    expect(result.text).toContain('burned-in text not checked');
+  });
+});
+
 describe('footage credits', () => {
   it('writes the source file, moment and original URL beside the reel', async () => {
     let trailer = PATH;

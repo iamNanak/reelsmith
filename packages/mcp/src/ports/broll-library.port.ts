@@ -134,4 +134,24 @@ export interface BrollLibrary {
     readonly waitMs: number;
     readonly signal?: AbortSignal | undefined;
   }): Promise<FootageReport>;
+  /**
+   * Text lines burned into a footage file at a few moments (decoded at full size), per moment;
+   * undefined when it cannot look (not macOS, or the Vision helper is missing).
+   */
+  findText?(req: {
+    readonly path: string;
+    readonly atMs: readonly number[];
+    readonly size: { readonly width: number; readonly height: number };
+    readonly signal?: AbortSignal | undefined;
+  }): Promise<(readonly SeenTextLine[])[] | undefined>;
+}
+
+/** A line of text seen in a frame, in 0–1 frame units from the top left. */
+export interface SeenTextLine {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly text: string;
+  readonly confidence: number;
 }

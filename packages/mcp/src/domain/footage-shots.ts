@@ -54,7 +54,7 @@ const STATIC_MOTION = 0.004;
 /** A sample this different from the one before is a cut scdet missed (a soft cut). */
 const CUT_MOTION = 0.3;
 /** At least this much of the picture's height must be left after the crop. */
-const MIN_KEPT_HEIGHT = 0.55;
+export const MIN_KEPT_HEIGHT = 0.55;
 const MOVING = 0.01;
 /** The first sample after a cut compares across it, so its motion is ignored. */
 const AFTER_CUT_MS = 300;

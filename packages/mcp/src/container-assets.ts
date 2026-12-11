@@ -6,7 +6,14 @@
  * REELSMITH_MODELS_DIR when it is set, where analyze already looks.
  */
 import { join } from 'node:path';
-import { MODEL_KIND, modelAssetManifest } from '@reelsmith/analyze';
+import {
+  createAppleVisionTextFinder,
+  createNoopTextFinder,
+  findVisionHelper,
+  MODEL_KIND,
+  modelAssetManifest,
+  type TextFinder,
+} from '@reelsmith/analyze';
 import {
   createMusicFinisher,
   findMusicTools,
@@ -142,6 +149,19 @@ function footageFor(options: BrollOptions): FootageIndex {
   });
 }
 
+/** Apple Vision text in footage frames; ffmpeg and the helper are found on first use. */
+function textFinderFor(options: BrollOptions): TextFinder {
+  const env = { ...options.env };
+  let finder: Promise<TextFinder> | undefined;
+  const make = async (): Promise<TextFinder> => {
+    const ffmpeg = await findBinary('ffmpeg', env);
+    const helper = await findVisionHelper({ env });
+    if (ffmpeg === undefined) return createNoopTextFinder();
+    return createAppleVisionTextFinder({ runner: createNodeProcessRunner(), ffmpeg, helper });
+  };
+  return { find: async (req) => (await (finder ??= make())).find(req) };
+}
+
 /**
  * B-roll pictures: the user's folder (REELSMITH_BROLL_DIR) and its videos cut into shots, then
  * CC0 web pictures cached in `<assets>/broll` unless REELSMITH_BROLL_WEB=0; fakes in fake mode.
@@ -150,10 +170,12 @@ export function createBrollFor(options: BrollOptions): BrollLibrary {
   if (!options.real) return createFakeBrollLibrary();
   const folder = createFolderSource({ dir: options.config.brollDir });
   const footage = footageFor(options);
-  if (!options.config.brollWeb) return createBrollLibrary({ folder, footage });
+  const text = textFinderFor(options);
+  if (!options.config.brollWeb) return createBrollLibrary({ folder, footage, text });
   const http = createNodeHttpClient({ env: options.env });
   const cacheDir = join(assetDirsFor(options.env, options.homeDir).root, 'broll');
-  return createBrollLibrary({ folder, footage, web: createOpenverseSource({ http, cacheDir }) });
+  const web = createOpenverseSource({ http, cacheDir });
+  return createBrollLibrary({ folder, footage, text, web });
 }
 
 /**

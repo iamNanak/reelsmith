@@ -1,3 +1,4 @@
+import type { TextFinder } from '@reelsmith/analyze';
 import { engineError, err, ok } from '@reelsmith/schema';
 import type { BrollLibrary } from '../../ports/broll-library.port.js';
 import type { FootageIndex } from './footage-index.adapter.js';
@@ -10,6 +11,8 @@ export interface BrollSources {
   readonly web?: OpenverseSource;
   /** The folder's long videos cut into shots; absent without a folder. */
   readonly footage?: FootageIndex;
+  /** Burned-in text in footage frames (Apple Vision); absent off macOS. */
+  readonly text?: TextFinder;
 }
 
 function split(id: string): { source: string; key: string } {
@@ -17,11 +20,23 @@ function split(id: string): { source: string; key: string } {
   return at < 0 ? { source: '', key: id } : { source: id.slice(0, at), key: id.slice(at + 1) };
 }
 
+/** The port's text lookup on analyze's Vision text finder. */
+function textLookup(text: TextFinder): NonNullable<BrollLibrary['findText']> {
+  return (req) =>
+    text.find({
+      input: req.path,
+      atMs: req.atMs,
+      size: req.size,
+      ...(req.signal ? { signal: req.signal } : {}),
+    });
+}
+
 /** The user's own pictures first, then CC0 / public-domain ones from the web. */
 export function createBrollLibrary(sources: BrollSources): BrollLibrary {
-  const { folder, web, footage } = sources;
+  const { folder, web, footage, text } = sources;
   return {
     ...(footage === undefined ? {} : { footage: (options) => footage.report(options) }),
+    ...(text === undefined ? {} : { findText: textLookup(text) }),
     async search(query, options) {
       const own = (await folder?.search(query, options.limit)) ?? [];
       const room = options.limit - own.length;
