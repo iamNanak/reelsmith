@@ -85,16 +85,41 @@ class Scheduler<R> implements DraftScheduler {
     void this.attempt(run, RETRIES);
   }
 
+  /** Fetches with one retry; the callbacks run outside the try, once, and never throw out. */
   private async attempt(run: Run, retriesLeft: number): Promise<void> {
+    let result: R;
     try {
-      const result = await this.deps.fetch(run.job, run.controller.signal);
-      if (!this.current(run)) return;
-      this.deps.onReady(run.job, result);
-      this.finish(run);
+      result = await this.deps.fetch(run.job, run.controller.signal);
     } catch (error) {
       if (!this.current(run) || this.isAbort(error) || run.controller.signal.aborted) return;
       if (retriesLeft > 0) return this.attempt(run, retriesLeft - 1);
-      this.deps.onFailed(run.job, asError(error));
+      this.settle(run, () => {
+        this.deps.onFailed(run.job, asError(error));
+      });
+      return;
+    }
+    if (!this.current(run)) return;
+    this.settle(run, () => {
+      this.deliver(run.job, result);
+    });
+  }
+
+  /** A throwing onReady (say, an append) is reported once as a failure, never retried. */
+  private deliver(job: DraftJob, result: R): void {
+    try {
+      this.deps.onReady(job, result);
+    } catch (error) {
+      this.deps.onFailed(job, asError(error));
+    }
+  }
+
+  /** Runs the callback, then moves on to the next job whatever it did. */
+  private settle(run: Run, callback: () => void): void {
+    try {
+      callback();
+    } catch {
+      // A broken failure handler must not stall the queue or leak an unhandled rejection.
+    } finally {
       this.finish(run);
     }
   }

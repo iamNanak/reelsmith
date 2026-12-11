@@ -171,4 +171,49 @@ describe('draft scheduler', () => {
     await settle();
     expect(failed).not.toHaveBeenCalled();
   });
+
+  describe('callbacks that throw', () => {
+    it('a throwing onReady is not retried, runs once and reports the failure once', async () => {
+      const fetch = vi.fn((job: DraftJob) => Promise.resolve(job.key.toUpperCase()));
+      const onReady = vi.fn(() => {
+        throw new Error('append failed');
+      });
+      const failed: [DraftJob, Error][] = [];
+      const scheduler = createDraftScheduler<string>({
+        fetch,
+        onReady,
+        onFailed: (job, error) => failed.push([job, error]),
+      });
+      scheduler.want([a, b]);
+      await settle();
+      expect(fetch.mock.calls.map(([job]) => job.key)).toEqual(['a', 'b']);
+      expect(onReady).toHaveBeenCalledTimes(2);
+      expect(failed.map(([job, error]) => [job.key, error.message])).toEqual([
+        ['a', 'append failed'],
+        ['b', 'append failed'],
+      ]);
+      expect(scheduler.busy).toBe(false);
+    });
+
+    it('a throwing onFailed does not reject and the next job still runs', async () => {
+      const rejections: unknown[] = [];
+      const record = (reason: unknown) => rejections.push(reason);
+      process.on('unhandledRejection', record);
+      const fetch = vi.fn((job: DraftJob) =>
+        job.key === 'a' ? Promise.reject(new Error('engine down')) : Promise.resolve('B'),
+      );
+      const onReady = vi.fn();
+      const onFailed = vi.fn(() => {
+        throw new Error('badge broke');
+      });
+      const scheduler = createDraftScheduler<string>({ fetch, onReady, onFailed });
+      scheduler.want([a, b]);
+      await settle();
+      await settle();
+      process.off('unhandledRejection', record);
+      expect(onFailed).toHaveBeenCalledTimes(1);
+      expect(onReady).toHaveBeenCalledWith(b, 'B');
+      expect(rejections).toEqual([]);
+    });
+  });
 });
