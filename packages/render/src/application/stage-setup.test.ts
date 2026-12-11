@@ -45,6 +45,8 @@ describe('stagedToFrame', () => {
     const toFrame = stagedToFrame((pt) => pt, { stages, timeline, size: SIZE });
     expect(toFrame({ x: 540, y: 0 }, 1_000)).toEqual({ x: 540, y: 960 });
     expect(toFrame({ x: 540, y: 0 }, 6_000)).toEqual({ x: 540, y: 0 });
+    const window = stages[0]?.window ?? { startMs: 0, endMs: 0 };
+    expect(toFrame({ x: 540, y: 0 }, window.endMs + 500)).toBeUndefined();
   });
 });
 

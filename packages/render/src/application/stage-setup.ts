@@ -72,9 +72,18 @@ export function stageAt(
   return stages.find((s) => s.window.startMs <= atMs && atMs < s.window.endMs);
 }
 
+/** Speaker placement reads the face this far around a visual's words (speaker-setup.ts). */
+const NEAR_STAGE_MS = 1_000;
+
+const nearStage = (stages: readonly ScheduledStage[], atMs: number) =>
+  stages.some(
+    (s) => s.window.startMs - NEAR_STAGE_MS <= atMs && atMs < s.window.endMs + NEAR_STAGE_MS,
+  );
+
 /**
  * Face-track points → frame pixels with the speaker moved onto the stage on screen, so visuals
- * on a stage are laid out clear of where the speaker really is.
+ * on a stage are laid out clear of where the speaker really is. Points just outside a stage are
+ * left out (undefined): the full-size face there would leave a stage card no room.
  */
 export function stagedToFrame(
   toFrame: SourceToFrameAt,
@@ -84,10 +93,10 @@ export function stagedToFrame(
   return (point, sourceMs) => {
     const p = toFrame(point, sourceMs);
     const out = toOutputMs(at.timeline, sourceMs);
-    const stage = out === undefined ? undefined : stageAt(at.stages, out);
-    return p === undefined || stage === undefined
-      ? p
-      : stagePoint({ dest: stage.dest, size: at.size }, p);
+    if (p === undefined || out === undefined) return p;
+    const stage = stageAt(at.stages, out);
+    if (stage === undefined) return nearStage(at.stages, out) ? undefined : p;
+    return stagePoint({ dest: stage.dest, size: at.size }, p);
   };
 }
 
