@@ -28,11 +28,11 @@ export interface OutputEncoders {
 const GOP_SECONDS = 2;
 
 /**
- * What every encoder shares: a keyframe every 2 s, constant frame rate on the exact
- * fractional grid, 4:2:0 and BT.709 limited-range tags.
+ * What every encoder shares: a keyframe every 2 s (drafts: every `gopSeconds`), constant
+ * frame rate on the exact fractional grid, 4:2:0 and BT.709 limited-range tags.
  */
-function gridAndColourArgs(rate: FrameRate): string[] {
-  const gop = Math.round((GOP_SECONDS * rate.num) / rate.den);
+function gridAndColourArgs(rate: FrameRate, gopSeconds = GOP_SECONDS): string[] {
+  const gop = Math.round((gopSeconds * rate.num) / rate.den);
   return [
     ...['-g', String(gop), '-r', `${String(rate.num)}/${String(rate.den)}`, '-fps_mode', 'cfr'],
     ...['-pix_fmt', 'yuv420p', '-color_range', 'tv'],
@@ -100,9 +100,59 @@ export function videoEncoderArgs(encoder: EncoderId, rate: FrameRate, kbps?: num
   return ['-c:v', encoder, ...bitrateArgs(kbps), ...gridAndColourArgs(rate)];
 }
 
+/** Drafts: 4 Mb/s average with no peak cap, a keyframe each second (one MSE append point). */
+const DRAFT_BITRATE_ARGS = ['-b:v', '4M'];
+const DRAFT_GOP_SECONDS = 1;
+
+function draftRateControl(encoder: EncoderId): string[] {
+  if (encoder === 'h264_videotoolbox') {
+    return [
+      ...['-c:v', encoder, '-allow_sw', '0', '-realtime', '1'],
+      ...['-profile:v', 'high', '-level', '4.2', '-bf', '0', ...DRAFT_BITRATE_ARGS],
+    ];
+  }
+  if (encoder === 'h264_mf') {
+    return ['-c:v', encoder, '-rate_control', 'u_vbr', '-bf', '0', ...DRAFT_BITRATE_ARGS];
+  }
+  if (encoder === 'libopenh264') {
+    return [
+      ...['-c:v', encoder, '-rc_mode', 'bitrate', '-allow_skip_frames', '0'],
+      ...DRAFT_BITRATE_ARGS,
+    ];
+  }
+  return ['-c:v', encoder, '-profile:v', 'high', '-bf', '0', ...DRAFT_BITRATE_ARGS];
+}
+
+/**
+ * A fast low-res draft window: the reel's encoder without B-frames (VideoToolbox in real-time
+ * mode), 4 Mb/s, a keyframe every second, the same grid and colour tags as the reel.
+ */
+export function draftVideoArgs(encoder: EncoderId, rate: FrameRate): string[] {
+  return [...draftRateControl(encoder), ...gridAndColourArgs(rate, DRAFT_GOP_SECONDS)];
+}
+
+/**
+ * The draft's MediaSource type, at level 4.2 (enough for 1080×1920 at 60 fps, the largest
+ * draft). VideoToolbox is pinned to High 4.2; NVENC and QSV are asked for High. Media
+ * Foundation writes Baseline when no profile is set (FFmpeg mfenc.c) and OpenH264
+ * Constrained Baseline; neither is pinned to a level, so 4.2 is the upper bound they pick.
+ */
+export function draftMime(encoder: EncoderId): string {
+  const baseline = encoder === 'libopenh264' || encoder === 'h264_mf';
+  return `video/mp4; codecs="${baseline ? 'avc1.42E02A' : 'avc1.64002A'}"`;
+}
+
 /** AAC at 192k, 48 kHz stereo: Apple AudioToolbox (better quality) or FFmpeg's own. */
 export function aacArgs(encoder: AudioEncoderId = 'aac_at'): string[] {
   return ['-c:a', encoder, '-b:a', '192k', '-ar', String(SAMPLE_RATE), '-ac', '2'];
+}
+
+/**
+ * Silent samples each AAC encoder puts before the first real one (its encoder delay).
+ * A normal MP4 hides them with an edit list; a fragmented one cannot, so its player must.
+ */
+export function aacPrimingSamples(encoder: AudioEncoderId): number {
+  return encoder === 'aac_at' ? 2112 : 1024;
 }
 
 /** MP4 with the index (moov) at the front, so phones and browsers start playing at once. */
