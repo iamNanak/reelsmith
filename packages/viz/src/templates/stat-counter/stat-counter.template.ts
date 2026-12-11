@@ -41,7 +41,7 @@ function frame(data: StatCounterData, ctx: FrameContext): DisplayItem[] {
   const shown = ctx.motion.value >= 1 ? final : formatLike(current, data.value, data.unit);
   const numbers = number.items.map((item) => ({ ...item, text: shown, y: top }));
   return [
-    ...(onPaper(ctx.theme) ? highlightBoxed(numbers) : numbers),
+    ...(onPaper(ctx.theme) ? highlightBoxed(numbers, box) : numbers),
     ...label.items.map((item) => ({ ...item, y: item.y + top + number.height + gap })),
   ];
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { validateVisual } from '../application/validate-visual.js';
 import { visualFrame } from '../application/visual-frame.js';
 import { canvasSize } from '@reelsmith/schema';
 import { visualOf, WINDOW, WORDS } from '../../test/support/frames.js';
@@ -20,6 +21,12 @@ describe('paper theme', () => {
     const inks = items.flatMap((i) => (i.kind === 'text' ? [i.color] : []));
     expect(boxes.length).toBe(inks.length);
     expect(new Set(inks)).toEqual(new Set(['text']));
+  });
+
+  it('keeps every box inside the safe area, even for a full-width phrase', () => {
+    const visual = { ...visualOf('key-word', { word: 'No digital replicas' }, 'behind-speaker') };
+    const errors = validateVisual({ ...visual, theme: 'paper' });
+    expect(errors.filter((e) => e.severity === 'error')).toEqual([]);
   });
 
   it('boxes a counter’s number but not its label', () => {

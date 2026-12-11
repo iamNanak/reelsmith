@@ -46,7 +46,7 @@ function fittedWord(ctx: FrameContext, word: string, room: number): TextBlock {
 
 /** On a white stage the word is dark on one yellow box, never yellow ink on white. */
 function inked(ctx: FrameContext, items: DisplayItem[]): DisplayItem[] {
-  return onPaper(ctx.theme) ? highlightBoxed(items) : items;
+  return onPaper(ctx.theme) ? highlightBoxed(items, ctx.box) : items;
 }
 
 function frame(data: KeyWordData, ctx: FrameContext): DisplayItem[] {
