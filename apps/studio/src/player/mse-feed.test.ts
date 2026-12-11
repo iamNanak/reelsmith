@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMseFeed, type BufferLike } from './mse-feed.js';
+import { createMseFeed, windowStartSec, type BufferLike } from './mse-feed.js';
 
 interface Call {
   readonly op: 'append' | 'remove';
@@ -139,5 +139,19 @@ describe('createMseFeed', () => {
     await feed.removeRange(5, 5);
     await feed.removeRange(6, 12);
     expect(b.video.calls.map((c) => c.range)).toEqual([[6, 12]]);
+  });
+});
+
+describe('windowStartSec', () => {
+  it('places a window at its first output frame, not its asked start', () => {
+    // Stride rounding can start the window a frame after startMs: 181 / 30 s, not 6.000 s.
+    expect(windowStartSec({ firstFrame: 181, fps: 30, startMs: 6000 })).toBeCloseTo(181 / 30, 9);
+    expect(windowStartSec({ firstFrame: 300, fps: 30000 / 1001 })).toBeCloseTo(10.01, 9);
+  });
+
+  it('falls back to startMs when the reply has no frame position', () => {
+    expect(windowStartSec({ startMs: 12_000 })).toBe(12);
+    expect(windowStartSec({ firstFrame: 10, fps: 0, startMs: 500 })).toBe(0.5);
+    expect(windowStartSec({})).toBe(0);
   });
 });

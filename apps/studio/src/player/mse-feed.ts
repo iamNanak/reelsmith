@@ -30,6 +30,20 @@ export interface FeedClock {
 export const EVICT_BEHIND_SEC = 30;
 export const EVICT_AHEAD_SEC = 60;
 
+/**
+ * Where a draft window starts on the output timeline: its first output frame over the frame
+ * rate (the encoder may round a window's start to the frame grid), else the asked startMs.
+ */
+export function windowStartSec(reply: {
+  readonly firstFrame?: number | undefined;
+  readonly fps?: number | undefined;
+  readonly startMs?: number | undefined;
+}): number {
+  const { firstFrame, fps } = reply;
+  if (firstFrame !== undefined && fps !== undefined && fps > 0) return firstFrame / fps;
+  return (reply.startMs ?? 0) / 1000;
+}
+
 /** Runs `op` on the buffer and resolves on its `updateend` (rejects on `error`). */
 function update(buffer: BufferLike, op: () => void): Promise<void> {
   return new Promise<void>((resolve, reject) => {
