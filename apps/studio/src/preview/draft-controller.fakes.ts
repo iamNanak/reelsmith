@@ -47,7 +47,7 @@ function fakeVideo() {
   return video;
 }
 
-export function fakePlayer() {
+function fakePlayer() {
   const at = { sourceMs: 1000 };
   const actions: ({ label: string; run(): void } | undefined)[] = [];
   const sources: { source: PlayerSource | undefined; autoplay: boolean }[] = [];
@@ -76,7 +76,7 @@ export function fakePlayer() {
   return { player, video, at, sources, seeks, tick, fire, actions };
 }
 
-export function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
+function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
   const log: string[] = [];
   const closed: string[] = [];
   const ensured: number[] = [];
@@ -131,7 +131,7 @@ export function reply(a: DraftAsk): DraftReply {
   };
 }
 
-export function fakePage(hidden = false) {
+function fakePage(hidden = false) {
   const listeners: (() => void)[] = [];
   const state = { hidden };
   const page: PageVisibility = {

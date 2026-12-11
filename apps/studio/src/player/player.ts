@@ -40,7 +40,7 @@ export interface Player {
   onWaiting(listener: () => void): void;
 }
 
-export interface BadgeAction {
+interface BadgeAction {
   readonly label: string;
   run(): void;
 }

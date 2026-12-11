@@ -17,7 +17,7 @@ import {
 
 export type { BufferLike } from './mse-ops.js';
 
-export interface AudioMaster {
+interface AudioMaster {
   readonly bytes: ArrayBuffer;
   /** Encoder priming at the file's start (AAC: 1024 or 2112 samples); trimmed off. */
   readonly primingSec?: number;
@@ -52,8 +52,8 @@ export interface FeedClock {
   durationSec(): number;
 }
 
-export const EVICT_BEHIND_SEC = 30;
-export const EVICT_AHEAD_SEC = 60;
+const EVICT_BEHIND_SEC = 30;
+const EVICT_AHEAD_SEC = 60;
 
 /**
  * Where a draft window starts on the output timeline: its first output frame over the frame

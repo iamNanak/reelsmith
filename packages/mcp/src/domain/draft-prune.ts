@@ -1,5 +1,5 @@
 /** The draft cache's limits: a draft is cheap to make again, so the cache stays small. */
-export const DRAFT_CACHE_MAX_BYTES = 512 * 1024 ** 2;
+const DRAFT_CACHE_MAX_BYTES = 512 * 1024 ** 2;
 export const DRAFT_CACHE_MAX_FILES = 300;
 export const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 

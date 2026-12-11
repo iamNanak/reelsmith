@@ -72,7 +72,7 @@ export function withOptional<T extends Record<string, unknown>>(
   };
 }
 
-export function autoColourOf(look: RenderLook | undefined): { strength: number } | undefined {
+function autoColourOf(look: RenderLook | undefined): { strength: number } | undefined {
   if (look?.autoColour !== 'on') return undefined;
   return { strength: look.colourStrength ?? DEFAULT_COLOUR_STRENGTH };
 }
@@ -123,7 +123,7 @@ export async function preflight(
   return first === undefined ? ok(undefined) : err(issueError(first));
 }
 
-export function issueError(issue: PlanIssue): EngineError {
+function issueError(issue: PlanIssue): EngineError {
   const where = issue.path === '' ? '' : ` at ${issue.path}`;
   return engineError(issue.code, `${issue.message}${where}`, issue.hint);
 }

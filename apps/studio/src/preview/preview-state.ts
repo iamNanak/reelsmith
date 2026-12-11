@@ -1,10 +1,10 @@
 // What the preview is doing, as one small state machine the Studio shows as a badge.
 
 export type PreviewMode = 'draft' | 'final' | 'raw';
-export type PreviewStatus =
+type PreviewStatus =
   'off' | 'blocked' | 'stale' | 'drafting' | 'ready' | 'starved' | 'failed' | 'suspended';
 
-export type SuspendReason = 'render' | 'hidden';
+type SuspendReason = 'render' | 'hidden';
 
 export interface PreviewState {
   readonly status: PreviewStatus;

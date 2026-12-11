@@ -6,7 +6,7 @@ import { outcomeBody, type ToolOutcome } from './tool-port.js';
 import { BridgeError } from './work-files.js';
 
 /** The window and shape of a draft; the sound and look options ride along as in render. */
-export const DRAFT_ARG_KEYS = ['startMs', 'endMs', 'canvas', 'scale', 'stride', 'audio'] as const;
+const DRAFT_ARG_KEYS = ['startMs', 'endMs', 'canvas', 'scale', 'stride', 'audio'] as const;
 
 const NO_TOOL = /render_draft.*not found|unknown tool/iu;
 

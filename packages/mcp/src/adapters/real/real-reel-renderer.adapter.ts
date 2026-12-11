@@ -23,7 +23,7 @@ import {
   withOptional,
 } from './real-reel-parts.js';
 
-export type { AbortableSink, EmojiPop, ReelEngines } from './real-reel-engines.js';
+export type { AbortableSink, ReelEngines } from './real-reel-engines.js';
 
 /**
  * ReelRenderer on the real engine: plan → timeline → encode's source frames (person mask,

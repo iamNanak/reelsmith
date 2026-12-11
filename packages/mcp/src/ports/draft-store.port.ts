@@ -1,7 +1,7 @@
 import type { DraftFile } from '../domain/draft-prune.js';
 import type { StoredMeta } from '../domain/draft-meta.js';
 
-export type { AudioMeta, DraftMeta, StoredMeta } from '../domain/draft-meta.js';
+export type { StoredMeta } from '../domain/draft-meta.js';
 
 /**
  * The draft cache folder (under REELSMITH_HOME, so the Studio's media route serves it): draft

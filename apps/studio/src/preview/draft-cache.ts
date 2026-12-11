@@ -8,7 +8,7 @@ export interface CachedDraft {
   readonly bytes: ArrayBuffer;
 }
 
-export const DRAFT_CACHE_BYTES = 96 * 1024 ** 2;
+const DRAFT_CACHE_BYTES = 96 * 1024 ** 2;
 const KEEP_PLANS = 3;
 
 export interface DraftCache {

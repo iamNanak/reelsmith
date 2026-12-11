@@ -9,8 +9,6 @@ import {
 } from './install-text.js';
 import type { Store } from './store.js';
 
-export type { InstallRun } from './install-text.js';
-
 export interface InstallIo {
   install: typeof api.install;
   assets: typeof api.assets;

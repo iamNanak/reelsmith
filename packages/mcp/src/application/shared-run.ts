@@ -1,7 +1,7 @@
 import { engineError, err, type EngineError, type Result } from '@reelsmith/schema';
 
 export const DRAFT_CANCELLED = engineError('ABORTED', 'The draft was cancelled.');
-export const DRAFT_REPLACED = engineError('ABORTED', 'A newer draft replaced this one.');
+const DRAFT_REPLACED = engineError('ABORTED', 'A newer draft replaced this one.');
 export const DRAFT_STOPPED = engineError('ABORTED', 'The server is stopping; drafts have ended.');
 
 /**

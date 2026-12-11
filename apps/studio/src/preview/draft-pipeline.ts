@@ -9,8 +9,8 @@ import { createDraftScheduler, type DraftJob } from './draft-scheduler.js';
 
 /** Quiet time after an edit before the draft is asked for. */
 export const DEBOUNCE_MS = 800;
-export const DRAFT_SCALE = 0.5;
-export const DRAFT_STRIDE = 'auto';
+const DRAFT_SCALE = 0.5;
+const DRAFT_STRIDE = 'auto';
 const VIDEO_MIME = 'video/mp4; codecs="avc1.42E01E"';
 const AUDIO_MIME = 'audio/mp4; codecs="mp4a.40.2"';
 const UNAVAILABLE = 'DRAFT_UNAVAILABLE';

@@ -8,7 +8,7 @@ import {
 } from '@reelsmith/schema';
 
 /** The longest draft window the Studio may ask for. */
-export const MAX_DRAFT_MS = 10_000;
+const MAX_DRAFT_MS = 10_000;
 
 /** Draw every frame (1), every second frame (2), or 2 from 25 fps up ('auto'). */
 export type DraftStride = 1 | 2 | 'auto';
