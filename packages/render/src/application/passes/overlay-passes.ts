@@ -106,6 +106,12 @@ function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & Po
   return { shown: marks.shown, motion: motionKey(look.highlight, marks, at) };
 }
 
+/** The frame a scrim is measured on, seen through the camera's view (if any). */
+function whereOf(at: { frame: RgbaFrame; ctx: PassContext }) {
+  const { view } = at.ctx;
+  return view === undefined ? { frame: at.frame } : { frame: at.frame, view };
+}
+
 /**
  * Word-by-word captions, fixed on the canvas; repainted only when the lit word, its pop scale
  * or (reveal) the drawn word count changes. The scale is rounded to 1/1000 and painted at that
@@ -144,15 +150,31 @@ export class CaptionPass implements LayerPass {
     if (painted.region !== undefined) input.surface.drawLayer(this.pills.lift(painted.region, dy));
   }
 
+  /**
+   * A draft range's warm frame: measures the scrim of the page on screen exactly as render
+   * would on this frame (decided once per page, on its first scrim frame), and draws nothing.
+   */
+  warmScrim(frame: RgbaFrame, ctx: PassContext): void {
+    const at = this.captionAt(ctx.atMs);
+    if (at === undefined || !this.scrimOn(ctx)) return;
+    this.scrims?.regionFor(at.state.pageIndex, at.layout, whereOf({ frame, ctx }));
+  }
+
+  /** The scrim goes under the page unless a stage is on or a wide picture stands on white. */
+  private scrimOn(ctx: PassContext): boolean {
+    const { stage, atMs } = ctx;
+    const white = (this.input.whiteRanges ?? []).some((r) => r.startMs <= atMs && atMs < r.endMs);
+    return stage === undefined && !white;
+  }
+
   /** A dark pill on white (lifted over a shrunk speaker), else the adaptive scrim; the lift. */
   private drawBacking(
     page: number,
     layout: CaptionLayout,
     at: { frame: RgbaFrame; ctx: PassContext },
   ) {
-    const { stage, atMs } = at.ctx;
-    const white = (this.input.whiteRanges ?? []).some((r) => r.startMs <= atMs && atMs < r.endMs);
-    if (stage === undefined && !white) {
+    const { stage } = at.ctx;
+    if (this.scrimOn(at.ctx)) {
       this.drawScrim(page, layout, at);
       return 0;
     }
@@ -168,9 +190,7 @@ export class CaptionPass implements LayerPass {
     layout: CaptionLayout,
     at: { frame: RgbaFrame; ctx: PassContext },
   ) {
-    const { view } = at.ctx;
-    const where = view === undefined ? { frame: at.frame } : { frame: at.frame, view };
-    const scrim = this.scrims?.regionFor(page, layout, where);
+    const scrim = this.scrims?.regionFor(page, layout, whereOf(at));
     if (scrim !== undefined) this.input.surface.drawLayer(scrim);
   }
 

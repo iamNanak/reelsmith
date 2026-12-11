@@ -4,6 +4,7 @@ import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { ImageDecoder } from '../ports/image-decoder.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
 import type { ArtPlan } from './broll-art.js';
+import { frameStartMs } from '../domain/frame-clock.js';
 import { ClipArt, firstImageOf } from './broll-clip-art.js';
 
 const IMAGES = 10;
@@ -99,5 +100,9 @@ describe('firstImageOf', () => {
   it('is 0 on the frame grid and 1 between frames', () => {
     expect(firstImageOf(2000, 1010, RATE)).toBe(0);
     expect(firstImageOf(3010, 1010, RATE)).toBe(1);
+  });
+
+  it('is 1 for a start a hair above a grid point: the store skips that frame (atMs < start)', () => {
+    expect(firstImageOf(frameStartMs(RATE, 60) + 1e-9, 1010, RATE)).toBe(1);
   });
 });
