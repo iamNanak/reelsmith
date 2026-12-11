@@ -58,6 +58,29 @@ describe('revise with B-roll', () => {
     expect((await brollOf(s.harness, updated.structured['planId']))?.[0]?.path).toBe(second);
   });
 
+  it('expands ~ in add_broll extraPaths; a bad one is an issue at its index', async () => {
+    const s = await start();
+    const first = await s.picture('top.jpg');
+    const second = await s.picture('below.jpg');
+    const broll = { id: 'pic-1', path: first, anchor, layout: 'sandwich' };
+    const added = await s.harness.call('revise', {
+      planId: s.planId,
+      commands: [{ op: 'add_broll', broll: { ...broll, extraPaths: ['~/Pictures/below.jpg'] } }],
+    });
+    expect(added.isError).toBe(false);
+    expect((await brollOf(s.harness, added.structured['planId']))?.[0]?.extraPaths).toEqual([
+      second,
+    ]);
+    const bad = await s.harness.call('revise', {
+      planId: s.planId,
+      commands: [{ op: 'add_broll', broll: { ...broll, extraPaths: ['rel/x.jpg'] } }],
+    });
+    const issues = bad.structured['issues'] as { code: string; path: string }[];
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['PATH_RELATIVE', 'commands[0].broll.extraPaths[0]'],
+    ]);
+  });
+
   it('a bad path is an issue at commands[i].broll.path', async () => {
     const s = await start();
     const result = await s.harness.call('revise', {
