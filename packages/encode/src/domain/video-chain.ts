@@ -69,6 +69,8 @@ export interface VideoChainSpec {
   readonly reframe?: CropPath;
   /** Barred source: blur-fill instead of the cover fit (`reframe` is then unused). */
   readonly fill?: Fill;
+  /** A draft window's grid (windowGridFilters); replaces frameGridFilters in the head. */
+  readonly grid?: readonly Filter[];
 }
 
 /**
@@ -90,7 +92,7 @@ export function buildVideoChain(
   );
   const head = [
     // The tail hold sits in the shared part, so every canvas and grade path gets it.
-    ...frameGridFilters(spec.plan, spec.rate, spec.holdFrames),
+    ...(spec.grid ?? frameGridFilters(spec.plan, spec.rate, spec.holdFrames)),
     ...colour.filters,
   ];
   const parts = shapedParts(graph, { spec, head });

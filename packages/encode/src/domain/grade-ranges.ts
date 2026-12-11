@@ -56,13 +56,34 @@ export function lutRangeOf(
 const window = (range: LutRange): string =>
   `between(n,${String(range.fadeInFrom)},${String(range.endBefore - 1)})`;
 
+/**
+ * FFmpeg's `fade` rejects a negative start, so a fade that began before a window (a range
+ * shifted by shiftLutRanges) is left out; windowPlan starts the window at any fade under way,
+ * so only finished fades are ever negative. Full-render ranges are never negative.
+ */
 function fades(range: LutRange): Filter[] {
-  const fadeIn = range.fullFrom - range.fadeInFrom;
-  const fadeOut = range.endBefore - range.fullTo;
+  const fadeIn = range.fadeInFrom >= 0 ? range.fullFrom - range.fadeInFrom : 0;
+  const fadeOut = range.fullTo >= 0 ? range.endBefore - range.fullTo : 0;
   return [
     ...(fadeIn > 0 ? [filter('fade', { t: 'in', s: range.fadeInFrom, n: fadeIn, alpha: 1 })] : []),
     ...(fadeOut > 0 ? [filter('fade', { t: 'out', s: range.fullTo, n: fadeOut, alpha: 1 })] : []),
   ];
+}
+
+/**
+ * The ranges seen from output frame `by` on (a window's first frame): every frame number
+ * moves back by `by`, and ranges that end at or before the window's first frame are dropped.
+ */
+export function shiftLutRanges(ranges: readonly LutRange[], by: number): LutRange[] {
+  return ranges
+    .filter((range) => range.endBefore - by > 0)
+    .map((range) => ({
+      ...range,
+      fadeInFrom: range.fadeInFrom - by,
+      fullFrom: range.fullFrom - by,
+      fullTo: range.fullTo - by,
+      endBefore: range.endBefore - by,
+    }));
 }
 
 /**

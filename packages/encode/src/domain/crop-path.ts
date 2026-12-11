@@ -57,7 +57,9 @@ function termExpr(move: CropMove, delta: number): string {
   const s = String(move.startFrame);
   const d = delta < 0 ? `(${String(delta)})` : String(delta);
   if (move.frames === 0) return `${d}*gte(n,${s})`;
-  const p = `clip((n-${s})/${String(move.frames)},0,1)`;
+  // A move that began before a window starts at a negative frame: `n+K`, never `n--K`.
+  const since = move.startFrame < 0 ? `n+${String(-move.startFrame)}` : `n-${s}`;
+  const p = `clip((${since})/${String(move.frames)},0,1)`;
   return `${d}*${p}*${p}*(3-2*${p})`;
 }
 
@@ -72,4 +74,16 @@ export function cropExpr(path: CropPath, axis: Axis): string {
   const start = String(path.start[axis]);
   if (terms.length === 0) return start;
   return `2*floor((${[start, ...terms].join('+')})/2)`;
+}
+
+/**
+ * The same path seen from output frame `by` on: frame n of the result is frame n + by of
+ * `path`. Moves already under way (or done) get negative start frames, which `cropExpr`
+ * prints as `n+K` / `gte(n,-K)`.
+ */
+export function shiftCropPath(path: CropPath, by: number): CropPath {
+  return {
+    ...path,
+    moves: path.moves.map((move) => ({ ...move, startFrame: move.startFrame - by })),
+  };
 }

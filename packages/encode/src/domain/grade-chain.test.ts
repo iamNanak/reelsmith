@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { escapeGraphText, escapeOptionValue, FilterGraphBuilder } from './filter-graph.js';
 import { buildGrade, isVisibleGrade, rgbToOutputFilters, yuvToRgbFilters } from './grade-chain.js';
+import { shiftLutRanges } from './grade-ranges.js';
 
 const render = (filters: ReturnType<typeof yuvToRgbFilters>): string =>
   new FilterGraphBuilder().chain({ filters }).build();
@@ -96,5 +97,37 @@ describe('grade chain', () => {
     });
     expect(graph.build()).toMatch(/^\[rgb\]split=2/);
     expect(graph.build()).not.toContain('fade=');
+  });
+});
+
+describe('shiftLutRanges', () => {
+  const range = {
+    lutPath: '/l.cube',
+    strength: 0.8,
+    fadeInFrom: 100,
+    fullFrom: 110,
+    fullTo: 200,
+    endBefore: 215,
+  };
+
+  it('moves every frame back and keeps a range still showing', () => {
+    expect(shiftLutRanges([range], 150)).toEqual([
+      { ...range, fadeInFrom: -50, fullFrom: -40, fullTo: 50, endBefore: 65 },
+    ]);
+  });
+
+  it('a range whose fade-in is behind the window emits only its fade-out', () => {
+    const graph = new FilterGraphBuilder();
+    buildGrade(graph, 'rgb', {
+      lutPath: '/l/n.cube',
+      strength: 0,
+      ranges: shiftLutRanges([range], 150),
+    });
+    const fades = graph.build().match(/fade=[^,[]*/g);
+    expect(fades).toEqual(['fade=t=out:s=50:n=15:alpha=1']);
+  });
+
+  it('drops a range that ended before the window', () => {
+    expect(shiftLutRanges([range], 215)).toEqual([]);
   });
 });

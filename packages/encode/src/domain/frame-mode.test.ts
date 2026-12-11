@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { canvasSize } from '@reelsmith/schema';
 import { rgbaFrameBytes } from './canvas.js';
-import { reelEncoderCommand, sourceFramesCommand } from './frame-mode.js';
+import { reelEncoderCommand, sourceFramesCommand, type SourceFramesSpec } from './frame-mode.js';
 import type { FrameSpanPlan } from './frame-spans.js';
+import { windowPlan } from './frame-window.js';
+import { cropExpr, shiftCropPath } from './crop-path.js';
 import type { VideoFacts } from './probe-facts.js';
 
 const ntsc = { num: 30000, den: 1001 };
@@ -140,6 +142,97 @@ describe('sourceFramesCommand', () => {
       size,
     });
     expect(command.warnings).toEqual(['HDR_APPROXIMATE']);
+  });
+});
+
+const fullSpec: SourceFramesSpec = {
+  sourcePath: '/c.mov',
+  video,
+  plan,
+  rate: ntsc,
+  size,
+  mask: { path: '/w/person-mask.mkv', padFrames: 3 },
+  reframe: {
+    scaled: { width: 3414, height: 1920 },
+    start: { x: 920, y: 0 },
+    moves: [{ startFrame: 20, frames: 15, dx: 248, dy: 0 }],
+  },
+  grade: {
+    lutPath: '/l/warm.cube',
+    strength: 0.5,
+    ranges: [
+      {
+        lutPath: '/l/c.cube',
+        strength: 0.8,
+        fadeInFrom: 5,
+        fullFrom: 10,
+        fullTo: 40,
+        endBefore: 50,
+      },
+    ],
+  },
+  holdFrames: 2,
+};
+
+describe('sourceFramesCommand without a window', () => {
+  it('no window: args unchanged', () => {
+    expect(sourceFramesCommand(fullSpec).args).toMatchSnapshot();
+  });
+});
+
+describe('sourceFramesCommand with a window', () => {
+  const rate = { num: 30, den: 1 };
+  const cutPlan: FrameSpanPlan = {
+    spans: [
+      { startFrame: 0, endFrame: 300, outputStartFrame: 0, sourceStartSample: 0, sampleCount: 0 },
+      {
+        startFrame: 400,
+        endFrame: 700,
+        outputStartFrame: 300,
+        sourceStartSample: 0,
+        sampleCount: 0,
+      },
+    ],
+    frameCount: 600,
+    sampleCount: 0,
+  };
+  const only = Array.from({ length: 20 }, (_, k) => 280 + 2 * k);
+  const reframe = {
+    scaled: { width: 3414, height: 1920 },
+    start: { x: 920, y: 0 },
+    moves: [{ startFrame: 270, frames: 30, dx: 248, dy: 0 }],
+  };
+  const { args } = sourceFramesCommand({
+    sourcePath: '/c.mov',
+    video,
+    plan: cutPlan,
+    rate,
+    size,
+    mask: { path: '/w/person-mask.mkv', padFrames: 0 },
+    reframe,
+    window: { frame: windowPlan(cutPlan, { only, rate, offset: 0 }), offset: 0, maskOffset: 0 },
+  });
+  const seek = ['-ss', '8.833333', '-copyts', '-start_at_zero', '-i'];
+
+  it('seeks both inputs with copyts', () => {
+    const source = args.indexOf('/c.mov');
+    const mask = args.indexOf('/w/person-mask.mkv');
+    expect(args.slice(source - 5, source + 1)).toEqual([...seek, '/c.mov']);
+    expect(args.slice(mask - 5, mask + 1)).toEqual([...seek, '/w/person-mask.mkv']);
+  });
+
+  it('delivers only the chosen frames from the last chain', () => {
+    const graph = graphOf(args);
+    const last = graph.split(';').at(-1);
+    expect(last).toBe('[frames2]select=between(n\\,0\\,38)*not(mod(n-0\\,2))[delivered3]');
+    expect(args).toContain('[delivered3]');
+  });
+
+  it('crops along the path shifted to the window start', () => {
+    const graph = graphOf(args);
+    const shifted = cropExpr(shiftCropPath(reframe, 280), 'x').replaceAll(',', '\\,');
+    expect(graph.split(shifted)).toHaveLength(3); // video and mask
+    expect(graph).toContain('(n+10)');
   });
 });
 
