@@ -13,6 +13,7 @@ export const BROLL_LAYOUTS = [
   'split-top',
   'split-bottom',
   'cutout',
+  'sequence',
 ] as const;
 
 export const BrollLayoutSchema = z.enum(BROLL_LAYOUTS);
@@ -31,7 +32,35 @@ export const BROLL_COVERING_LAYOUTS: readonly BrollLayout[] = [
   'split-top',
   'split-bottom',
   'cutout',
+  'sequence',
 ];
+
+/** Covering layouts that may run in the hook time: the opening split keeps the speaker in view. */
+export const BROLL_HOOK_LAYOUTS: readonly BrollLayout[] = ['split-top'];
+
+/** True when the layout waits until the hook card ends (decision 0014). */
+export function brollWaitsForHook(layout: BrollLayout): boolean {
+  return BROLL_COVERING_LAYOUTS.includes(layout) && !BROLL_HOOK_LAYOUTS.includes(layout);
+}
+
+/**
+ * Pictures a layout takes in all (`path` plus `extraPaths`); absent means exactly one. A
+ * split-top with more than one changes its top picture in turn (the opening split); a sequence
+ * shows its pictures one at a time, full width.
+ */
+export const BROLL_PICTURE_COUNTS: Partial<Record<BrollLayout, { min: number; max: number }>> = {
+  'split-top': { min: 1, max: 4 },
+  sequence: { min: 2, max: 12 },
+};
+
+/** The shortest hold of one picture in a run: under it a picture cannot be read. */
+export const BROLL_MIN_HOLD_MS = 600;
+
+/** A split-top's first picture changes by this time, so the opening moves within 2 s. */
+export const BROLL_SPLIT_FIRST_CHANGE_MS = 2_000;
+
+/** The most a B-roll picture may be blown up before it looks soft. */
+export const BROLL_MAX_UPSCALE = 1.3;
 
 const FocusSchema = z.strictObject({
   x: z.number().min(0).max(1),
@@ -59,6 +88,25 @@ export const BrollItemSchema = z.strictObject({
   transition: IdSchema.optional(),
   /** An SFX id, or "none"; absent means the style default. */
   sound: IdSchema.optional(),
+  /** split-top and sequence: the pictures after `path`, shown in turn. */
+  extraPaths: z.array(AbsolutePathSchema).min(1).max(11).optional(),
+  /** With extraPaths: ms each picture holds, 600–5000; absent splits the window evenly. */
+  holdMs: z.number().int().min(600).max(5_000).optional(),
 });
 
 export type BrollItem = z.infer<typeof BrollItemSchema>;
+
+/** One picture of an item and the key its media facts and decoded art are filed under. */
+export interface BrollSource {
+  readonly key: string;
+  readonly path: string;
+}
+
+/** Every picture of an item: `path` under the item id, then each extra path under `id#n`. */
+export function brollSources(item: Pick<BrollItem, 'id' | 'path' | 'extraPaths'>): BrollSource[] {
+  const extra = (item.extraPaths ?? []).map((path, n) => ({
+    key: `${item.id}#${String(n + 1)}`,
+    path,
+  }));
+  return [{ key: item.id, path: item.path }, ...extra];
+}

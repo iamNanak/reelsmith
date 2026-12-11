@@ -89,6 +89,26 @@ describe('brollMediaFor', () => {
     expect(Object.keys(result.media)).toEqual(['pic-0', 'pic-1']);
   });
 
+  it("files a run's extra pictures under id#n, a missing one at its extraPaths entry", async () => {
+    const { files } = inspector({ '/p/a.jpg': facts('/p/a.jpg'), '/p/b.jpg': facts('/p/b.jpg') });
+    const plan = examplePlan({
+      broll: [
+        {
+          id: 'g',
+          path: '/p/a.jpg',
+          extraPaths: ['/p/b.jpg', '/p/gone.jpg'],
+          anchor: { startWord: 0, endWord: 3 },
+          layout: 'sequence',
+        },
+      ],
+    });
+    const result = await brollMediaFor({ files, probe: createFakeBrollProbe() }, plan);
+    expect(Object.keys(result.media)).toEqual(['g', 'g#1']);
+    expect(result.issues.map((i) => [i.code, i.path])).toEqual([
+      ['BROLL_FILE_NOT_FOUND', 'broll[0].extraPaths[1]'],
+    ]);
+  });
+
   it('a missing picture → BROLL_FILE_NOT_FOUND at every item using that path', async () => {
     const { files } = inspector({});
     const result = await brollMediaFor(

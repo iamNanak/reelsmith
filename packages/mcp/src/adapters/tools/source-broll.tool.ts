@@ -68,10 +68,14 @@ export function registerSourceBrollTool(server: McpServer, services: Services): 
 }
 
 function pickOf(beat: SourcedBeat) {
-  const first = beat.candidates?.[0];
-  if (beat.status !== 'pick' || first === undefined) return [];
+  if (beat.status !== 'pick') return [];
+  // A run needs all its pictures on disk; add_broll then takes their paths.
+  const count = beat.idea.broll?.pictures ?? 1;
   const layout = beat.idea.treatment === 'cover' ? 'full-screen' : 'split';
-  return [{ id: first.id, startWord: beat.idea.startWord, endWord: beat.idea.endWord, layout }];
+  const { startWord, endWord } = beat.idea;
+  return (beat.candidates ?? [])
+    .slice(0, count)
+    .map((c) => ({ id: c.id, startWord, endWord, layout }));
 }
 
 function images(beats: readonly SourcedBeat[]): CallToolResult['content'] {

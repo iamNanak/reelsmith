@@ -62,13 +62,16 @@ export async function checkBroll(
 function wantedArt(
   placed: PlacedBroll,
   look: { readonly fit: BrollFitLook; readonly layout: FrameLayout; readonly range: TimeRange },
-): WantedArt {
+): WantedArt[] {
   const { fit, layout, range } = look;
   const box = { width: placed.box.width, height: placed.box.height };
-  const base = { id: placed.item.id, box, mode: placed.mode, range };
-  if (placed.backdrop !== 'blur') return base;
+  // A full-width picture is never cropped: it decodes like a contain.
+  const mode = placed.mode === 'full-width' ? 'contain' : placed.mode;
+  if (placed.run !== undefined) return placed.run.sources.map((id) => ({ id, box, mode, range }));
+  const base = { id: placed.item.id, box, mode, range };
+  if (placed.backdrop !== 'blur') return [base];
   const blurPx = scaled(layout, fit.blurPx);
-  return { ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } };
+  return [{ ...base, backdrop: { size: layout.size, blurPx, darken: fit.darken } }];
 }
 
 function noDecoder(): EngineError {
@@ -100,7 +103,7 @@ export async function prepareBrollPasses(
   const where = { layout: scene.layout, canvas: scene.canvas, style, scene: scene.broll };
   const laid = placeBroll(captionBox === undefined ? where : { ...where, captionBox });
   const ranges = brollDrawRanges(laid.placed);
-  const wanted = laid.placed.map((placed) => {
+  const wanted = laid.placed.flatMap((placed) => {
     const range = ranges.get(placed.item.id) ?? { startMs: placed.startMs, endMs: placed.endMs };
     return wantedArt(placed, { fit: style.fit, layout: scene.layout, range });
   });

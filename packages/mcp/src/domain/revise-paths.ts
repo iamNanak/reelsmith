@@ -21,22 +21,46 @@ export function expandRevisionPaths(
   return issues.length > 0 ? err(issues) : ok(expanded);
 }
 
+interface Typed {
+  readonly path?: string | undefined;
+  readonly extraPaths?: readonly string[] | undefined;
+}
+
+/** `path` and every `extraPaths` entry of one B-roll (or its changes), at `at.path`. */
+function expandTyped<T extends Typed>(
+  typed: T,
+  where: { homeDir: string; at: string },
+): Result<T, PlanIssue> {
+  const path =
+    typed.path === undefined
+      ? ok(undefined)
+      : expandPath(typed.path, { ...where, at: `${where.at}.path` });
+  if (!path.ok) return path;
+  const extras: string[] = [];
+  for (const [n, extra] of (typed.extraPaths ?? []).entries()) {
+    const one = expandPath(extra, { ...where, at: `${where.at}.extraPaths[${String(n)}]` });
+    if (!one.ok) return one;
+    extras.push(String(one.value));
+  }
+  return ok({
+    ...typed,
+    ...(typeof path.value === 'string' ? { path: path.value } : {}),
+    ...(typed.extraPaths === undefined ? {} : { extraPaths: extras }),
+  });
+}
+
 function expandOne(
   command: RevisionCommand,
   where: { homeDir: string; index: number },
 ): Result<RevisionCommand, PlanIssue> {
-  const at = (field: string): string => `commands[${String(where.index)}].${field}.path`;
+  const at = (field: string): string => `commands[${String(where.index)}].${field}`;
   if (command.op === 'add_broll') {
-    const path = expandPath(command.broll.path, { homeDir: where.homeDir, at: at('broll') });
-    return path.ok
-      ? ok({ ...command, broll: { ...command.broll, path: String(path.value) } })
-      : path;
+    const broll = expandTyped(command.broll, { homeDir: where.homeDir, at: at('broll') });
+    return broll.ok ? ok({ ...command, broll: broll.value }) : broll;
   }
-  if (command.op === 'update_broll' && command.changes.path !== undefined) {
-    const path = expandPath(command.changes.path, { homeDir: where.homeDir, at: at('changes') });
-    return path.ok
-      ? ok({ ...command, changes: { ...command.changes, path: String(path.value) } })
-      : path;
+  if (command.op === 'update_broll') {
+    const changes = expandTyped(command.changes, { homeDir: where.homeDir, at: at('changes') });
+    return changes.ok ? ok({ ...command, changes: changes.value }) : changes;
   }
   return ok(command);
 }

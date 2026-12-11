@@ -26,10 +26,12 @@ import { MOTION_INTENSITIES } from './auto-motion-profile.js';
 const id = z.object({ id: IdSchema });
 
 /** B-roll paths arrive as the user typed them (`~/…`, `file://…`); expandRevisionPaths fixes them. */
-const BrollInputSchema = BrollItemSchema.extend({ path: z.string().min(1) });
-const BrollChangesSchema = BrollItemSchema.omit({ id: true })
-  .extend({ path: z.string().min(1) })
-  .partial();
+const typedPaths = {
+  path: z.string().min(1),
+  extraPaths: z.array(z.string().min(1)).min(1).max(11).optional(),
+};
+const BrollInputSchema = BrollItemSchema.extend(typedPaths);
+const BrollChangesSchema = BrollItemSchema.omit({ id: true }).extend(typedPaths).partial();
 const word = z.object({ word: WordIndexSchema });
 
 /**

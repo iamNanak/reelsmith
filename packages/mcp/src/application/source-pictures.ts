@@ -65,3 +65,24 @@ export async function pictureBeat(
     ...(note === undefined ? {} : { message: note }),
   };
 }
+
+/** How to place a split-top run or a sequence once its pictures are picked: add_broll in revise. */
+export function layoutPlaceHint(idea: BeatIdea): string {
+  const anchor = `anchor: { startWord: ${String(idea.startWord)}, endWord: ${String(idea.endWord)} }`;
+  const fetch = 'fetch the picks with get_broll and use their file paths (not its photo visuals); ';
+  if (idea.broll?.layout === 'split-top') {
+    return `${fetch}place with revise add_broll { layout: "split-top", path: <most striking picture>, extraPaths: [<the next one>], ${anchor} } (the top changes by 2 s)`;
+  }
+  return `${fetch}place with revise add_broll { layout: "sequence", path: <first picture>, extraPaths: [<1–11 more>], ${anchor} } (each holds 0.6 s or more)`;
+}
+
+/** A split-top run or sequence beat: picture candidates (perBeat covers its pictures) and how to place them. */
+export async function layoutPictureBeat(
+  broll: BrollLibrary,
+  req: PictureRequest,
+): Promise<PictureSourced> {
+  const found = await pictureBeat(broll, req);
+  if (found.status !== 'pick') return found;
+  const hint = layoutPlaceHint(req.idea);
+  return { ...found, message: found.message === undefined ? hint : `${found.message}; ${hint}` };
+}

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parsedPlan, planInput } from '../../test/fixtures.js';
-import { BrollItemSchema, BROLL_LAYOUTS, BROLL_MAX_ITEMS } from './broll.js';
+import {
+  BrollItemSchema,
+  BROLL_LAYOUTS,
+  BROLL_MAX_ITEMS,
+  brollSources,
+  brollWaitsForHook,
+} from './broll.js';
 import { EditPlanSchema } from './edit-plan.js';
 import { checkPlanShape } from './plan-shape-rules.js';
 import { parseEditPlan } from './parse-edit-plan.js';
@@ -81,5 +87,30 @@ describe('broll plan field', () => {
     const issues = checkPlanShape(plan).filter((issue) => issue.code === 'DUPLICATE_ID');
     expect(issues.map((issue) => issue.path)).toEqual(['broll[0].id']);
     expect(issues[0]?.hint).toContain('B-roll');
+  });
+
+  it('reads extra pictures and a hold time, within their ranges', () => {
+    const run = { ...item, layout: 'sequence', extraPaths: ['/p/b.jpg'], holdMs: 600 };
+    expect(BrollItemSchema.parse(run)).toEqual(run);
+    expect(BrollItemSchema.safeParse({ ...run, holdMs: 599 }).success).toBe(false);
+    expect(BrollItemSchema.safeParse({ ...run, holdMs: 5001 }).success).toBe(false);
+    expect(BrollItemSchema.safeParse({ ...run, extraPaths: [] }).success).toBe(false);
+    const twelve = Array.from({ length: 12 }, (_, n) => `/p/${String(n)}.jpg`);
+    expect(BrollItemSchema.safeParse({ ...run, extraPaths: twelve }).success).toBe(false);
+  });
+
+  it('files each picture under the item id, extras under id#n', () => {
+    expect(brollSources({ id: 'g', path: '/a.jpg', extraPaths: ['/b.jpg', '/c.jpg'] })).toEqual([
+      { key: 'g', path: '/a.jpg' },
+      { key: 'g#1', path: '/b.jpg' },
+      { key: 'g#2', path: '/c.jpg' },
+    ]);
+  });
+
+  it('lets only the opening split run in the hook time', () => {
+    expect(brollWaitsForHook('split-top')).toBe(false);
+    expect(brollWaitsForHook('split-bottom')).toBe(true);
+    expect(brollWaitsForHook('sequence')).toBe(true);
+    expect(brollWaitsForHook('card')).toBe(false);
   });
 });

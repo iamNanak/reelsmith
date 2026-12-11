@@ -70,11 +70,31 @@ function expandBrollPaths(plan: unknown, homeDir: string): Result<unknown, PlanI
   const broll = plan['broll'].map((item: unknown, i) => {
     if (!isRecord(item)) return item;
     const path = expandPath(item['path'], { homeDir, at: `broll[${String(i)}].path` });
-    if (path.ok) return { ...item, path: path.value };
-    issues.push(path.error);
-    return item;
+    if (!path.ok) issues.push(path.error);
+    const extras = expandExtras(item['extraPaths'], { homeDir, at: `broll[${String(i)}]` });
+    if (!extras.ok) issues.push(extras.error);
+    return {
+      ...item,
+      ...(path.ok ? { path: path.value } : {}),
+      ...(extras.ok && extras.value !== undefined ? { extraPaths: extras.value } : {}),
+    };
   });
   return issues.length > 0 ? err(issues) : ok({ ...plan, broll });
+}
+
+/** A run's extra pictures, like `path`; anything but an array is left to the schema. */
+function expandExtras(
+  raw: unknown,
+  where: { homeDir: string; at: string },
+): Result<unknown[] | undefined, PlanIssue> {
+  if (!Array.isArray(raw)) return ok(undefined);
+  const out: unknown[] = [];
+  for (const [n, extra] of raw.entries()) {
+    const one = expandPath(extra, { ...where, at: `${where.at}.extraPaths[${String(n)}]` });
+    if (!one.ok) return one;
+    out.push(one.value);
+  }
+  return ok(out);
 }
 
 /** A path that is not a string is left for the schema to report. */

@@ -38,6 +38,8 @@ export interface BeatIdea {
   /** The viz template and layout, for graphics and pictures. */
   readonly template: string;
   readonly layout: 'full-screen' | 'lower-plate' | 'split';
+  /** A B-roll layout of the user's pictures instead of a viz visual (`template` names it). */
+  readonly broll?: { readonly layout: 'split-top' | 'sequence'; readonly pictures: number };
   /** Transcript word indexes the visual is anchored to. */
   readonly startWord: number;
   readonly endWord: number;

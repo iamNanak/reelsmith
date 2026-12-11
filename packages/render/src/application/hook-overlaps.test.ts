@@ -26,11 +26,16 @@ function plan(broll: BrollItem[]): EditPlan {
 }
 
 describe('hookBrollIssues', () => {
+  it('lets the opening split-top run in the hook, only noting it shares the card', () => {
+    const issues = hookBrollIssues(plan([item('open', 'split-top', [0, 1])]), timeline, 2500);
+    expect(issues.map((issue) => issue.code)).toEqual(['BROLL_HOOK_OVERLAP']);
+  });
+
   it('full in the hook → BROLL_HOOK_DELAYED "starts after the hook"; ends before → "is not shown"', () => {
     const issues = hookBrollIssues(
       plan([
         item('late', 'full', [1, 4]),
-        item('gone', 'split-top', [0, 1]),
+        item('gone', 'split-bottom', [0, 1]),
         item('ok', 'fit', [6, 7]),
       ]),
       timeline,

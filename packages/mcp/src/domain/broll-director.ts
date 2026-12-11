@@ -3,7 +3,8 @@ import { picturePhrases } from './broll-moments.js';
 import { rhythmIssues, rhythmShares, type RhythmIssue, type RhythmScene } from './broll-rhythm.js';
 import type { Cadence } from './director-cadence.js';
 import { spokenDigits, type GraphicMoment } from './director-graphics.js';
-import { lineIdeas, type LinePicture } from './director-ideas.js';
+import { lineIdeas, pictureQuery, type LinePicture } from './director-ideas.js';
+import { openerIdea } from './director-layouts.js';
 import { directorLines, type DirectorLine } from './director-lines.js';
 import { ideaWindow, scheduleBeats, type ScheduleInput } from './director-schedule.js';
 import type { BeatIdea, BrollRoute, DirectorBeat } from './director-types.js';
@@ -46,7 +47,8 @@ function picturesIn(input: DirectorInput, line: DirectorLine): LinePicture[] {
     .filter((p) => p.startWord >= line.startWord && p.endWord <= line.endWord);
 }
 
-function ideasFor(input: DirectorInput, line: DirectorLine): BeatIdea[] {
+/** `opens`: the reel's first line, inside the hook: only the opening split may show there. */
+function ideasFor(input: DirectorInput, line: DirectorLine, opens: boolean): BeatIdea[] {
   const words = input.words.filter((w) => w.i >= line.startWord && w.i <= line.endWord);
   const found = input.moments.filter(
     (m) => m.startWord >= line.startWord && m.endWord <= line.endWord,
@@ -65,7 +67,10 @@ function ideasFor(input: DirectorInput, line: DirectorLine): BeatIdea[] {
   };
   const free = (idea: BeatIdea) =>
     !(input.avoid ?? []).some((a) => idea.startWord <= a.endWord && a.startWord <= idea.endWord);
-  return lineIdeas(ideaInput, input.routes).filter(free);
+  const opener = opens ? openerIdea(ideaInput, pictureQuery(ideaInput)) : undefined;
+  const split = opener !== undefined && input.routes.has(opener.route) ? [opener] : [];
+  // Last, so the line's other ideas keep their alternative numbers.
+  return [...lineIdeas(ideaInput, input.routes), ...split].filter(free);
 }
 
 /** The beats under B-roll as rhythm scenes, in output ms. */
@@ -81,6 +86,7 @@ function beatScenes(schedule: ScheduleInput, beats: readonly DirectorBeat[]): Rh
         ...(speech.from === undefined ? {} : { speechFromMs: speech.from.startMs }),
         ...(speech.to === undefined ? {} : { speechToMs: speech.to.endMs }),
         label: `${beat.id} ${idea.template}`,
+        ...(idea.broll?.layout === 'split-top' ? { opener: true } : {}),
       },
     ];
   });
@@ -101,7 +107,12 @@ export function directBroll(input: DirectorInput): DirectorResult {
   const byIndex = new Map(input.words.map((w) => [w.i, w.range] as const));
   const schedule: ScheduleInput = {
     lines,
-    ideas: new Map(lines.map((line) => [line.id, ideasFor(input, line)])),
+    ideas: new Map(
+      lines.map((line, k) => [
+        line.id,
+        ideasFor(input, line, k === 0 && line.startMs < input.cadence.hookMs),
+      ]),
+    ),
     wordAt: (i) => {
       const range = byIndex.get(i);
       return range === undefined ? undefined : { startMs: range.startMs, endMs: range.endMs };

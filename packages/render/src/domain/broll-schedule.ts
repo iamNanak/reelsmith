@@ -1,6 +1,6 @@
 import {
-  BROLL_COVERING_LAYOUTS,
   BROLL_MIN_MS,
+  brollWaitsForHook,
   resolveAnchor,
   type BrollItem,
   type TimeRange,
@@ -60,7 +60,7 @@ function windowFor(
     endMs: Math.min(full.endMs, options.timeline.durationMs),
   };
   const { hookEndMs } = options;
-  if (hookEndMs === undefined || !BROLL_COVERING_LAYOUTS.includes(item.layout)) {
+  if (hookEndMs === undefined || !brollWaitsForHook(item.layout)) {
     return { window, delayed: false };
   }
   const after = windowAfterHook(window, hookEndMs);

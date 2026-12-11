@@ -90,6 +90,18 @@ describe('normalizePlanInput broll paths', () => {
     ]);
   });
 
+  it("expands a run's extraPaths, reporting a bad one at its index", () => {
+    const grid = { ...item('/a.jpg'), extraPaths: ['~/b.jpg', 'file:///Users/me/c.png'] };
+    const result = normalizePlanInput({ broll: [grid] }, HOME);
+    expect(
+      result.ok && (result.value as { broll: { extraPaths: string[] }[] }).broll[0]?.extraPaths,
+    ).toEqual(['/Users/me/b.jpg', '/Users/me/c.png']);
+    const bad = normalizePlanInput({ broll: [{ ...grid, extraPaths: ['/b.jpg', 'c.png'] }] }, HOME);
+    expect(bad.ok ? [] : bad.error.map((i) => [i.code, i.path])).toEqual([
+      ['PATH_RELATIVE', 'broll[0].extraPaths[1]'],
+    ]);
+  });
+
   it('leaves a plan without broll, and non-string paths, untouched', () => {
     const plan = { version: 1, broll: [{ id: 'x', path: 3 }] };
     expect(normalizePlanInput(plan, HOME)).toEqual({ ok: true, value: plan });
