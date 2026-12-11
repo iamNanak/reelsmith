@@ -1,6 +1,6 @@
 import type { EditPlan, TranscriptWord } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { brollContext, photoVisual, shortTitle } from './broll-plan.js';
+import { brollContext, photoVisual, shortTitle, wideUpscale } from './broll-plan.js';
 
 const words: TranscriptWord[] = [0, 1, 2, 3, 4].map((i) => ({
   i,
@@ -74,5 +74,22 @@ describe('shortTitle', () => {
     const long = shortTitle('x'.repeat(200));
     expect(long).toHaveLength(68);
     expect(long.endsWith('…')).toBe(true);
+  });
+});
+
+describe('wide pictures (documentary)', () => {
+  const pick = { id: 'p', startWord: 1, endWord: 2, frame: 'wide' as const };
+
+  it('stays full-screen and still, framed wide on white', () => {
+    const v = photoVisual(pick, { path: '/a.jpg', width: 1920, height: 1080 }, 0);
+    expect(v).toMatchObject({ layout: 'full-screen', data: { image: '/a.jpg', frame: 'wide' } });
+    expect(v.data).not.toHaveProperty('move');
+  });
+
+  it('measures how far the 4:3 crop is enlarged to fill 1080 px', () => {
+    expect(wideUpscale({ width: 1920, height: 1080 }, 1080)).toBeCloseTo(0.75, 2);
+    expect(wideUpscale({ width: 1280, height: 720 }, 1080)).toBeCloseTo(1.125, 2);
+    expect(wideUpscale({ width: 640, height: 360 }, 1080)).toBeCloseTo(2.25, 2);
+    expect(wideUpscale({}, 1080)).toBeUndefined();
   });
 });

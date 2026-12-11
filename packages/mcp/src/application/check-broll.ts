@@ -84,8 +84,33 @@ function planScenes(
       },
     ];
   });
-  const sorted = scenes.sort((a, b) => a.fromMs - b.fromMs);
+  const stages = stageScenes(plan, words);
+  // A visual on a stage is part of it, not a scene of its own.
+  const free = scenes.filter(
+    (x) =>
+      !stages.some(
+        (st) => (x.speechFromMs ?? -1) >= st.fromMs && (x.speechToMs ?? Infinity) <= st.toMs,
+      ),
+  );
+  const sorted = [...free, ...stages].sort((a, b) => a.fromMs - b.fromMs);
   return sorted.map((s, k) => ({ ...s, toMs: Math.min(s.toMs, sorted[k + 1]?.fromMs ?? s.toMs) }));
+}
+
+/** The plan's stages as scenes over their words. */
+function stageScenes(
+  plan: EditPlan,
+  words: readonly TranscriptWord[],
+): (RhythmScene & { speechFromMs: number; speechToMs: number })[] {
+  return (plan.stages ?? []).flatMap((stage) => {
+    const kept = words.filter((w) => w.i >= stage.anchor.startWord && w.i <= stage.anchor.endWord);
+    const from = kept[0]?.range;
+    const to = kept.at(-1)?.range;
+    if (from === undefined || to === undefined) return [];
+    const speech = { speechFromMs: from.startMs, speechToMs: to.endMs };
+    return [
+      { kind: 'stage' as const, fromMs: from.startMs, toMs: to.endMs, ...speech, label: stage.id },
+    ];
+  });
 }
 
 /** A full-screen card on a see-through theme lets the speaker show through: not a cover. */
@@ -179,7 +204,10 @@ export async function checkBroll(
       scenes,
       durationMs,
       words: rhythmWords,
-      cadence: resolveCadence(req.cadence),
+      // A plan with stages is a documentary: its pictures and stages meet back to back.
+      cadence: resolveCadence(
+        req.cadence ?? (plan.value.stages?.length ? 'documentary' : undefined),
+      ),
     }),
   ];
   const base = { issues, scenes, shares: rhythmShares(scenes, durationMs), durationMs, sheet: [] };

@@ -72,6 +72,28 @@ describe('plan_broll', () => {
   });
 });
 
+describe('plan_broll documentary', () => {
+  it('puts the beats after the opening on stages or pictures and lists the stages to add', async () => {
+    h = await startHarness();
+    const { analysisId, planId } = await analyzedAndPlanned(h);
+    const result = await h.call('plan_broll', { analysisId, planId, cadence: 'documentary' });
+    expect(result.isError).toBe(false);
+    expect(result.text).toMatch(/\| b1 \|[^\n]*\| speaker \|[^\n]*the opening/u);
+    expect(result.text).toMatch(/\| stage \|/u);
+    expect(result.text).toMatch(/stages \(\d+\): /u);
+    const stages = result.structured['stages'] as { id: string }[];
+    expect(stages.length).toBeGreaterThan(0);
+    const revised = await h.call('revise', {
+      planId,
+      commands: stages.map((stage) => ({ op: 'add_stage', stage })),
+    });
+    expect(revised.isError).toBe(false);
+    const checked = await h.call('check_broll', { planId: String(revised.structured['planId']) });
+    expect(checked.text).toContain(stages[0]?.id ?? '-');
+    expect(checked.text).not.toContain('COVERS_BACK_TO_BACK');
+  });
+});
+
 describe('source_broll', () => {
   it('searches for one picture beat at a time', async () => {
     let running = 0;

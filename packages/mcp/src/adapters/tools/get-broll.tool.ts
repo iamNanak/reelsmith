@@ -28,6 +28,12 @@ const PickSchema = z.strictObject({
     .enum(['push-in', 'pull-out', 'pan-left', 'pan-right'])
     .optional()
     .describe('Ken Burns move (default: they take turns)'),
+  frame: z
+    .enum(['fill', 'wide'])
+    .optional()
+    .describe(
+      'wide (documentary): a landscape picture stays landscape, a 4:3 crop at full width on white, still; refused when that would enlarge it past 1.3x',
+    ),
 });
 
 const DEADLINE_MS = 38_000;

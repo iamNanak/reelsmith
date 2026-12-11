@@ -9,7 +9,7 @@ import type { Cadence } from './director-cadence.js';
 
 /** A stretch of the reel under B-roll, in output ms. */
 export interface RhythmScene {
-  readonly kind: 'overlay' | 'split' | 'cover';
+  readonly kind: 'overlay' | 'split' | 'cover' | 'stage';
   readonly fromMs: number;
   readonly toMs: number;
   /** Where the speech it belongs to starts and ends (the graphic may lead it). */
@@ -134,7 +134,7 @@ function coverWarnings({ st, next }: StretchAt, cadence: Cadence): RhythmIssue[]
         `${st.label} (${span(st)}) lasts ${s(len)}: a cover runs about ${s(cadence.coverMinMs)}–${s(cadence.coverMaxMs)}`,
       ),
     );
-  if (next?.kind === 'cover')
+  if (next?.kind === 'cover' && cadence.stages !== true)
     out.push(
       warning(
         'COVERS_BACK_TO_BACK',
@@ -188,9 +188,11 @@ export function rhythmShares(scenes: readonly RhythmScene[], durationMs: number)
     scenes.filter((x) => x.kind === kind).reduce((n, x) => n + x.toMs - x.fromMs, 0);
   const overlay = total('overlay') + total('split');
   const cover = total('cover');
+  const stage = total('stage');
   return {
-    speakerMs: Math.max(0, durationMs - overlay - cover),
+    speakerMs: Math.max(0, durationMs - overlay - cover - stage),
     overlayMs: overlay,
     coverMs: cover,
+    stageMs: stage,
   };
 }

@@ -58,7 +58,7 @@ export function registerSourceBrollTool(server: McpServer, services: Services): 
       description: DESCRIPTION,
       inputSchema: {
         planBrollId: z.string().min(1).describe('planBrollId returned by plan_broll'),
-        approve: z.array(ChoiceSchema).min(1).max(12).describe('The beats the user approved'),
+        approve: z.array(ChoiceSchema).min(1).max(40).describe('The beats the user approved'),
         perBeat: z.number().int().min(1).max(5).default(3).describe('Pictures per picture beat'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -67,11 +67,24 @@ export function registerSourceBrollTool(server: McpServer, services: Services): 
   );
 }
 
-function pickOf(beat: SourcedBeat) {
-  const first = beat.candidates?.[0];
-  if (beat.status !== 'pick' || first === undefined) return [];
-  const layout = beat.idea.treatment === 'cover' ? 'full-screen' : 'split';
-  return [{ id: first.id, startWord: beat.idea.startWord, endWord: beat.idea.endWord, layout }];
+/**
+ * The first candidate per picture beat not already picked for another beat (no shot twice in a
+ * reel); documentary pictures stay landscape on white (frame wide).
+ */
+export function picksOf(beats: readonly SourcedBeat[], documentary: boolean) {
+  const used = new Set<string>();
+  return beats.flatMap((beat) => {
+    const first = (beat.candidates ?? []).find((c) => !used.has(c.id));
+    if (beat.status !== 'pick' || first === undefined) return [];
+    used.add(first.id);
+    const layout = beat.idea.treatment === 'cover' ? 'full-screen' : 'split';
+    const at = { id: first.id, startWord: beat.idea.startWord, endWord: beat.idea.endWord };
+    return [
+      documentary && layout === 'full-screen'
+        ? { ...at, layout, frame: 'wide' }
+        : { ...at, layout },
+    ];
+  });
 }
 
 function images(beats: readonly SourcedBeat[]): CallToolResult['content'] {
@@ -104,7 +117,7 @@ async function run(services: Services, args: Args, extra: ToolExtra): Promise<Ca
   const { plan, beats } = sourced.value;
   const visuals = beats.flatMap((b) => (b.visual === undefined ? [] : [b.visual]));
   const commands = visuals.map((visual) => ({ op: 'add_visual', visual }));
-  const picks = beats.flatMap(pickOf);
+  const picks = picksOf(beats, plan.cadence.stages === true);
   const planId = plan.planId === undefined ? '<planId>' : plan.planId;
   const lines = [
     `planBrollId: ${plan.id}`,
