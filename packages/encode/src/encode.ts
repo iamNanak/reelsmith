@@ -36,6 +36,11 @@ import { openBrollClip, type BrollClipFrames } from './application/open-broll-cl
 import type { BrollClipRequest } from './domain/broll-clip-command.js';
 import { openReelEncoder, type ReelEncoderRequest } from './application/open-reel-encoder.js';
 import {
+  openDraftEncoder,
+  type DraftEncoderRequest,
+  type DraftSink,
+} from './application/open-draft-encoder.js';
+import {
   openSourceFrames,
   type FrameSource,
   type SourceFramesRequest,
@@ -69,6 +74,8 @@ export interface Encode {
   openSourceFrames(req: SourceFramesRequest): Result<FrameSource, EngineError>;
   /** Rendered RGBA frames in → verified MP4 out (written as `.part`, renamed on close). */
   openReelEncoder(req: ReelEncoderRequest): Promise<Result<FrameSink, EngineError>>;
+  /** Draft window: RGBA frames in → silent, downscaled, fragmented MP4 out, with its MIME type. */
+  openDraftEncoder(req: DraftEncoderRequest): Promise<Result<DraftSink, EngineError>>;
   /** Transparent RGBA frames in → verified ProRes 4444 `.mov` with alpha out (no sound). */
   openOverlayEncoder(req: OverlayEncoderRequest): Result<FrameSink, EngineError>;
   /** Clip + cuts → finished reel without a render pass (also the fallback path). */
@@ -156,6 +163,7 @@ export function createEncode(deps: EncodeDeps): Encode {
     checkToolchain: toolchain,
     openSourceFrames: (req) => openSourceFrames(reelDeps, req),
     openReelEncoder: withEncoders(bound, openReelEncoder),
+    openDraftEncoder: withEncoders(bound, openDraftEncoder),
     openOverlayEncoder: (req) => openOverlayEncoder(reelDeps, req),
     encodeSourceReel: withEncoders(bound, encodeSourceReel),
     grabFrames: (req) => grabFrames(reelDeps, req),

@@ -28,11 +28,11 @@ export interface OutputEncoders {
 const GOP_SECONDS = 2;
 
 /**
- * What every encoder shares: a keyframe every 2 s, constant frame rate on the exact
- * fractional grid, 4:2:0 and BT.709 limited-range tags.
+ * What every encoder shares: a keyframe every 2 s (drafts: every `gopSeconds`), constant
+ * frame rate on the exact fractional grid, 4:2:0 and BT.709 limited-range tags.
  */
-function gridAndColourArgs(rate: FrameRate): string[] {
-  const gop = Math.round((GOP_SECONDS * rate.num) / rate.den);
+function gridAndColourArgs(rate: FrameRate, gopSeconds = GOP_SECONDS): string[] {
+  const gop = Math.round((gopSeconds * rate.num) / rate.den);
   return [
     ...['-g', String(gop), '-r', `${String(rate.num)}/${String(rate.den)}`, '-fps_mode', 'cfr'],
     ...['-pix_fmt', 'yuv420p', '-color_range', 'tv'],
@@ -98,6 +98,46 @@ export function videoEncoderArgs(encoder: EncoderId, rate: FrameRate, kbps?: num
   if (encoder === 'h264_mf') return mediaFoundationH264(rate, kbps);
   if (encoder === 'libopenh264') return openH264(rate, kbps);
   return ['-c:v', encoder, ...bitrateArgs(kbps), ...gridAndColourArgs(rate)];
+}
+
+/** Drafts: 4 Mb/s average with no peak cap, a keyframe each second (one MSE append point). */
+const DRAFT_BITRATE_ARGS = ['-b:v', '4M'];
+const DRAFT_GOP_SECONDS = 1;
+
+function draftRateControl(encoder: EncoderId): string[] {
+  if (encoder === 'h264_videotoolbox') {
+    return [
+      ...['-c:v', encoder, '-allow_sw', '0', '-realtime', '1', '-profile:v', 'high', '-bf', '0'],
+      ...DRAFT_BITRATE_ARGS,
+    ];
+  }
+  if (encoder === 'h264_mf') {
+    return ['-c:v', encoder, '-rate_control', 'u_vbr', '-bf', '0', ...DRAFT_BITRATE_ARGS];
+  }
+  if (encoder === 'libopenh264') {
+    return [
+      ...['-c:v', encoder, '-rc_mode', 'bitrate', '-allow_skip_frames', '0'],
+      ...DRAFT_BITRATE_ARGS,
+    ];
+  }
+  return ['-c:v', encoder, '-bf', '0', ...DRAFT_BITRATE_ARGS];
+}
+
+/**
+ * A fast low-res draft window: the reel's encoder without B-frames (VideoToolbox in real-time
+ * mode), 4 Mb/s, a keyframe every second, the same grid and colour tags as the reel.
+ */
+export function draftVideoArgs(encoder: EncoderId, rate: FrameRate): string[] {
+  return [...draftRateControl(encoder), ...gridAndColourArgs(rate, DRAFT_GOP_SECONDS)];
+}
+
+/**
+ * The draft's MediaSource type: OpenH264 writes Constrained Baseline 3.1, every other
+ * encoder High (named at level 4.0; a lower real level still plays).
+ */
+export function draftMime(encoder: EncoderId): string {
+  const codec = encoder === 'libopenh264' ? 'avc1.42E01F' : 'avc1.640028';
+  return `video/mp4; codecs="${codec}"`;
 }
 
 /** AAC at 192k, 48 kHz stereo: Apple AudioToolbox (better quality) or FFmpeg's own. */

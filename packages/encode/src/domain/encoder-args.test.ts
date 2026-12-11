@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   aacArgs,
+  draftMime,
+  draftVideoArgs,
   ENCODER_IDS,
   mediaFoundationH264,
   mp4Args,
@@ -118,5 +120,41 @@ describe('licence guard: no GPL encoders', () => {
         expect(outputArgs(rate, { video, audio: 'aac' }).join(' ')).not.toMatch(GPL_ENCODERS);
       }
     }
+  });
+});
+
+describe('draftVideoArgs', () => {
+  it('encodes VideoToolbox drafts in real time, no B-frames, 4 Mb/s, a keyframe each second', () => {
+    expect(draftVideoArgs('h264_videotoolbox', { num: 15, den: 1 })).toEqual([
+      ...['-c:v', 'h264_videotoolbox', '-allow_sw', '0', '-realtime', '1'],
+      ...['-profile:v', 'high', '-bf', '0', '-b:v', '4M', '-g', '15', '-r', '15/1'],
+      ...['-fps_mode', 'cfr', '-pix_fmt', 'yuv420p', '-color_range', 'tv'],
+      ...['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'],
+    ]);
+  });
+
+  it('keeps each encoder its own rate control', () => {
+    expect(draftVideoArgs('libopenh264', ntsc).slice(0, 8)).toEqual([
+      ...['-c:v', 'libopenh264', '-rc_mode', 'bitrate', '-allow_skip_frames', '0'],
+      ...['-b:v', '4M'],
+    ]);
+    expect(draftVideoArgs('h264_mf', { num: 15, den: 1 }).slice(0, 6)).toEqual([
+      ...['-c:v', 'h264_mf', '-rate_control', 'u_vbr', '-bf', '0'],
+    ]);
+  });
+
+  it('rounds the one-second keyframe interval on fractional rates and caps no peak', () => {
+    for (const id of ENCODER_IDS) {
+      const args = draftVideoArgs(id, ntsc);
+      expect(valueAfter(args, '-g')).toBe('30');
+      expect(args).not.toContain('-maxrate');
+    }
+  });
+});
+
+describe('draftMime', () => {
+  it('names the H.264 profile each encoder writes', () => {
+    expect(draftMime('h264_videotoolbox')).toBe('video/mp4; codecs="avc1.640028"');
+    expect(draftMime('libopenh264')).toBe('video/mp4; codecs="avc1.42E01F"');
   });
 });
