@@ -30,7 +30,10 @@ export class StarveResume {
     if (!this.waiting) return;
     this.waiting = false;
     this.ours.play += 1;
-    void this.video.play().catch(() => undefined);
+    // A refused play (autoplay policy, a newer pause) fires no 'play': do not wait for it.
+    void this.video.play().catch(() => {
+      if (this.ours.play > 0) this.ours.play -= 1;
+    });
   }
 
   cancel(): void {

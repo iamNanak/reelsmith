@@ -15,7 +15,7 @@ if (!parsed.ok) throw new Error('example plan does not parse');
 /** Cuts 2.9–3.45 s and 5.15–6.65 s of a 9 s clip: the reel is 6.95 s, windows 0 and 1. */
 export const plan: EditPlan = parsed.value;
 
-/** The video's buffered ranges, as [start, end] seconds; the fake feed adds and removes them. */
+/** The VIDEO SourceBuffer's ranges, as [start, end] seconds; the fake feed adds and removes them. */
 export type Ranges = [number, number][];
 
 function timeRanges(ranges: Ranges): TimeRanges {
@@ -26,7 +26,7 @@ function timeRanges(ranges: Ranges): TimeRanges {
   };
 }
 
-function fakeVideo(ranges: Ranges) {
+function fakeVideo() {
   const video = Object.assign(new EventTarget(), {
     currentTime: 1,
     paused: true,
@@ -41,17 +41,19 @@ function fakeVideo(ranges: Ranges) {
       video.dispatchEvent(new Event('pause'));
     }),
   });
-  Object.defineProperty(video, 'buffered', { get: () => timeRanges(ranges) });
+  // The element's buffered is audio ∩ video; here the audio is missing, so it is always empty:
+  // the controller must judge windows by the video SourceBuffer (feed.videoSpans).
+  Object.defineProperty(video, 'buffered', { get: () => timeRanges([]) });
   return video;
 }
 
-export function fakePlayer(ranges: Ranges = []) {
+export function fakePlayer() {
   const at = { sourceMs: 1000 };
   const actions: ({ label: string; run(): void } | undefined)[] = [];
   const sources: { source: PlayerSource | undefined; autoplay: boolean }[] = [];
   const seeks: number[] = [];
   const ticks: ((ms: number) => void)[] = [];
-  const video = fakeVideo(ranges);
+  const video = fakeVideo();
   const on = (type: string) => (listener: () => void) => {
     video.addEventListener(type, listener);
   };
@@ -88,6 +90,7 @@ export function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
       ranges.push([w.startSec, Math.min(w.startSec + 6, durationSec)]);
       return Promise.resolve();
     }),
+    videoSpans: (start: number, end: number) => ranges.some(([a, b]) => a <= start && b >= end),
     removeRange: vi.fn((start: number, end: number) => {
       log.push(`remove ${String(start)}-${String(end)}`);
       const kept = ranges.filter(([a]) => a < start || a >= end);
@@ -165,7 +168,7 @@ export function setup(
     ...req.patch,
   });
   const ranges: Ranges = [];
-  const fake = fakePlayer(ranges);
+  const fake = fakePlayer();
   const media = fakeMedia(ranges, req.durationSec);
   const page = fakePage();
   const draft = vi.fn(req.draft ?? ((a: DraftAsk) => Promise.resolve(reply(a))));

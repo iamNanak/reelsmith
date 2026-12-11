@@ -4,6 +4,7 @@ import type { TimelineSegment } from '@reelsmith/schema';
 import { mediaUrl } from '../api.js';
 import { h, on } from '../ui/dom.js';
 import { icon, textButton } from '../ui/icons.js';
+import { keepFocus, type Focusable } from './badge-focus.js';
 import { createFillPreview, type FillPreview } from './fill-preview.js';
 import { buildControls } from './player-controls.js';
 import { outputToSource, sourceToOutput } from './time-map.js';
@@ -58,14 +59,14 @@ function togglePlay(video: HTMLVideoElement): void {
 export function createPlayer(opts: { controlsExtra?: HTMLElement } = {}): Player {
   const video = previewVideo();
   const fill = createFillPreview(video);
-  const badge = playerBadge();
-  const frame = playerFrame(fill, badge.element);
   const state: PlayerState = { source: undefined, fps: 30, listeners: [] };
   const sourceMs = (): number => toSource(state, video.currentTime * 1000);
   const stepFrames = (count: number): void => {
     stepBy(video, count / state.fps);
   };
   const controls = buildControls({ video, stepFrames, extra: opts.controlsExtra });
+  const badge = playerBadge(() => controls.play);
+  const frame = playerFrame(fill, badge.element);
   watchTime(video, () => {
     fill.draw();
     const ms = sourceMs();
@@ -106,7 +107,7 @@ function videoEvents(video: HTMLVideoElement): Pick<Player, 'toggle' | 'onSeekin
   };
 }
 
-function playerBadge() {
+function playerBadge(fallback: () => Focusable | undefined) {
   let action: BadgeAction | undefined;
   const label = h('span', { class: 'player-badge-text' });
   const button = textButton('', () => action?.run(), 'player-badge-action');
@@ -115,14 +116,24 @@ function playerBadge() {
     label,
     button,
   ]);
+  // Retry hides itself once pressed: focus moves to the play button instead of <body>.
+  const change = (apply: () => void): void => {
+    const wasActive = document.activeElement === button;
+    apply();
+    keepFocus({ wasActive, stillShown: !button.hidden && !element.hidden, fallback: fallback() });
+  };
   const set = (text: string | undefined): void => {
-    label.textContent = text ?? '';
-    element.hidden = text === undefined || text === '';
+    change(() => {
+      label.textContent = text ?? '';
+      element.hidden = text === undefined || text === '';
+    });
   };
   const setAction = (next: BadgeAction | undefined): void => {
-    action = next;
-    button.textContent = next?.label ?? '';
-    button.hidden = next === undefined;
+    change(() => {
+      action = next;
+      button.textContent = next?.label ?? '';
+      button.hidden = next === undefined;
+    });
   };
   return { element, set, setAction };
 }

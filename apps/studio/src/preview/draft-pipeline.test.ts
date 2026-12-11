@@ -196,6 +196,38 @@ describe('draft pipeline', () => {
     expect(deps.draft.mock.calls.map(([a]) => a.startMs)).toEqual([0, 6000, 0]);
   });
 
+  it('a window that failed ahead is asked again once the playhead reaches it', async () => {
+    const { deps, pipeline } = setup((a) =>
+      Promise.resolve(
+        a.startMs === 6000 ? { ok: false, error: { code: 'X', message: 'broken' } } : reply(a),
+      ),
+    );
+    pipeline.ask(ask, [0, 1], 0);
+    await settle();
+    pipeline.ask(ask, [1], 0); // play: only window 1 is missing, the playhead is still in 0
+    await settle();
+    expect(deps.draft.mock.calls.map(([a]) => a.startMs)).toEqual([0, 6000]);
+    pipeline.ask(ask, [1], 1); // the playhead crosses into window 1
+    await settle();
+    expect(deps.draft.mock.calls.map(([a]) => a.startMs)).toEqual([0, 6000, 6000]);
+    expect(deps.onFailed).toHaveBeenLastCalledWith('broken', 1);
+  });
+
+  it('a held-back playhead window reports its failure again, without a request', async () => {
+    const { deps, pipeline } = setup(() =>
+      Promise.resolve({ ok: false, error: { code: 'X', message: 'broken' } }),
+    );
+    pipeline.ask(ask, [0], 0);
+    await settle();
+    pipeline.ask(ask, [0], 0);
+    await settle();
+    expect(deps.draft).toHaveBeenCalledTimes(1);
+    expect(deps.onFailed.mock.calls).toEqual([
+      ['broken', 0],
+      ['broken', 0],
+    ]);
+  });
+
   it('a network failure is retried once, then reported', async () => {
     const { deps, pipeline } = setup(() => Promise.reject(new Error('Failed to fetch')));
     pipeline.ask(ask, [0]);

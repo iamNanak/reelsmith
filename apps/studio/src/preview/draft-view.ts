@@ -3,6 +3,7 @@
 // controller decides WHEN; this module only knows HOW to put drafted bytes in front of the player.
 import type { TimelineSegment } from '@reelsmith/schema';
 import type { DraftMedia, DraftMediaRequest, OpenedDraft } from '../player/draft-media.js';
+import type { MseFeed } from '../player/mse-feed.js';
 import type { Player } from '../player/player.js';
 import { swapSource } from '../player/swap-source.js';
 import type { DraftedAudio, DraftedWindow } from './draft-pipeline.js';
@@ -26,6 +27,8 @@ export interface DraftShape {
 interface Live {
   readonly media: DraftMedia;
   readonly key: string;
+  /** Set once the media opened (always before any window is appended to it). */
+  feed?: MseFeed;
 }
 
 const windowStart = (window: number) => (window * WINDOW_MS) / 1000;
@@ -119,15 +122,11 @@ export class DraftView {
     this.fed.clear();
   }
 
-  /** One buffered range of the video element spans the window (a little slack at both ends). */
+  /** One range of the VIDEO SourceBuffer spans the window (a little slack at both ends). */
   private buffered(window: number): boolean {
     const start = windowStart(window) + SLACK_SEC;
     const end = Math.min(windowStart(window + 1), this.durationSec) - SLACK_SEC;
-    const ranges = this.deps.player.video.buffered;
-    for (let i = 0; i < ranges.length; i += 1) {
-      if (ranges.start(i) <= start && ranges.end(i) >= end) return true;
-    }
-    return false;
+    return this.live?.feed?.videoSpans(start, end) ?? false;
   }
 
   private ensureLive(videoMime: string, shape: DraftShape): Live | undefined {
@@ -143,11 +142,18 @@ export class DraftView {
       clock: { playheadSec: () => player.video.currentTime, durationSec: () => this.durationSec },
     });
     if (media === undefined) return undefined;
-    this.live = { media, key };
+    const live: Live = { media, key };
+    this.live = live;
+    void media.opened.then(
+      (opened) => {
+        live.feed = opened.feed;
+      },
+      () => undefined,
+    );
     swapSource(player, { url: media.url, aspect: shape.aspect, segments: shape.segments });
     const audio = this.audio;
     if (audio !== undefined) this.setAudio(audio);
-    return this.live;
+    return live;
   }
 
   /** Runs `op` on the open media; a closed or failed media just skips it. */

@@ -105,6 +105,68 @@ describe('draft controller: failures', () => {
   });
 });
 
+describe('draft controller: a window that failed ahead', () => {
+  it('play, then crossing into it, asks again and ends failed with Retry', async () => {
+    const bad = failing(1);
+    const { store, draft, video, at, tick, fire, actions } = setup({ draft: bad.draft });
+    await flush();
+    video.paused = false;
+    fire('play');
+    await flush();
+    expect(asked(draft)).toEqual(['p1@0', 'p1@6000']);
+    at.sourceMs = 8100; // window 1
+    tick();
+    await flush();
+    expect(asked(draft)).toEqual(['p1@0', 'p1@6000', 'p1@6000']);
+    expect(store.get().draft).toEqual({ status: 'failed', error: 'broken' });
+    expect(actions.at(-1)?.label).toBe('Retry');
+  });
+
+  it('running dry in it is never a silent stall: it ends failed', async () => {
+    const bad = failing(1);
+    const { store, video, at, fire } = setup({ draft: bad.draft });
+    await flush();
+    video.paused = false;
+    fire('play');
+    await flush();
+    at.sourceMs = 8100; // no frame tick: the video just stalls in window 1
+    fire('waiting');
+    await flush();
+    expect(store.get().draft).toEqual({ status: 'failed', error: 'broken' });
+  });
+});
+
+describe('draft controller: an edit during an append', () => {
+  it('does not flip stale to ready', async () => {
+    let finish: () => void = () => undefined;
+    const { store, media } = setup();
+    media.feed.appendWindow.mockImplementationOnce(
+      () =>
+        new Promise<void>((done) => {
+          finish = done;
+        }),
+    );
+    await flush();
+    store.set({ planId: 'p2', plan: { ...plan } });
+    finish();
+    await flush();
+    expect(store.get().draft).toEqual({ status: 'stale', message: 'Updating preview…' });
+  });
+});
+
+describe('draft controller: which buffer counts', () => {
+  it("judges windows by the video SourceBuffer, not the element's buffered", async () => {
+    const { store, video, fire, media } = setup(); // the fake element.buffered is always empty
+    await flush();
+    video.paused = false;
+    fire('waiting');
+    expect(store.get().draft).toEqual({ status: 'ready' });
+    expect(video.pause).not.toHaveBeenCalled();
+    await flush();
+    expect(media.ensured).toEqual([1]);
+  });
+});
+
 describe('draft controller: eviction', () => {
   it('a window the browser evicted is not trusted: waiting starves, re-appends, resumes', async () => {
     const { store, media, ranges, video, fire } = setup();

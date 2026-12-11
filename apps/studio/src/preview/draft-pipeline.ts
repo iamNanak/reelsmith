@@ -54,8 +54,12 @@ export interface PipelineDeps {
 }
 
 export interface DraftPipeline {
-  /** The windows wanted now, the playhead's first. Cached ones are delivered at once. */
-  ask(ask: PipelineAsk, windows: readonly number[]): void;
+  /**
+   * The windows wanted now, most urgent first; cached ones are delivered at once. Held-back
+   * failures are forgotten when `playheadWindow` (default: the first window) or the plan
+   * changes, and a held-back playhead window reports its failure again instead of going quiet.
+   */
+  ask(ask: PipelineAsk, windows: readonly number[], playheadWindow?: number): void;
   stop(): void;
   /** Forgets the held-back failed windows, so the next ask tries them again. */
   retry(): void;
@@ -121,7 +125,8 @@ class Pipeline implements DraftPipeline {
   private readonly audios = new Map<string, DraftedAudio>();
   private readonly scheduler;
   private asks = new Map<string, PipelineAsk>();
-  private readonly failed = new Set<string>();
+  /** Held-back failed windows: key → error. */
+  private readonly failed = new Map<string, string>();
   private focus = '';
   private sentAudio: string | undefined;
   private unavailable = false;
@@ -138,17 +143,21 @@ class Pipeline implements DraftPipeline {
     });
   }
 
-  ask(ask: PipelineAsk, windows: readonly number[]): void {
+  ask(ask: PipelineAsk, windows: readonly number[], playheadWindow = windows[0] ?? -1): void {
     if (this.unavailable) return;
     const jobs = windows.map((window) => ({ key: windowKey(ask, window), window }));
-    const focus = jobs[0]?.key ?? '';
     // A failed window waits until the playhead's window or the plan changes.
+    const focus = windowKey(ask, playheadWindow);
     if (focus !== this.focus) this.failed.clear();
     this.focus = focus;
     this.asks = new Map(jobs.map((job) => [job.key, ask]));
     const wanted: DraftJob[] = [];
     for (const job of jobs) {
-      if (this.failed.has(job.key)) continue;
+      const held = this.failed.get(job.key);
+      if (held !== undefined) {
+        if (job.window === playheadWindow) this.deps.onFailed(held, job.window);
+        continue;
+      }
       const ready = this.fromMemory(job.key);
       if (ready === undefined) wanted.push(job);
       else this.deliver(ready);
@@ -246,7 +255,7 @@ class Pipeline implements DraftPipeline {
       this.deps.onUnavailable();
       return;
     }
-    this.failed.add(job.key);
+    this.failed.set(job.key, outcome.error);
     this.deps.onFailed(outcome.error, job.window);
   }
 

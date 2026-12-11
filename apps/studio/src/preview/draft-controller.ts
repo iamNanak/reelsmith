@@ -8,7 +8,13 @@ import type { Player } from '../player/player.js';
 import { draftFallsBack } from '../player-sync.js';
 import { follow, type Store, type StudioState } from '../store.js';
 import { on } from '../ui/dom.js';
-import { CurrentAsk, documentPage, firstError, type PageVisibility } from './draft-context.js';
+import {
+  CurrentAsk,
+  documentPage,
+  firstError,
+  type Current,
+  type PageVisibility,
+} from './draft-context.js';
 import { wantedWindows } from './draft-grid.js';
 import {
   createDraftPipeline,
@@ -246,7 +252,7 @@ class DraftController {
     }).filter((w) => !this.view.has(w, windowKey(ask, w)));
     const there = !windows.includes(focus);
     this.dispatch(there ? { type: 'windowReady', atPlayhead: true } : { type: 'drafting' });
-    this.pipeline.ask(ask, windows);
+    this.pipeline.ask(ask, windows, focus);
   }
 
   /** A new plan, canvas or options keeps only the playhead window; the duration follows. */
@@ -257,11 +263,16 @@ class DraftController {
     this.view.setDuration(ask.durationMs / 1000);
   }
 
-  private async onWindow(w: DraftedWindow): Promise<void> {
+  /** The current ask when `w` belongs to it: an older plan's answer must never reach the picture. */
+  private currentFor(w: DraftedWindow): Current | undefined {
     const current = this.now.get();
-    if (!this.canAsk() || current === undefined) return;
-    // An answer for an older plan (in flight during an edit) must never reach the picture.
-    if (w.key !== windowKey(current.ask, w.window)) return;
+    if (!this.canAsk() || current === undefined) return undefined;
+    return w.key === windowKey(current.ask, w.window) ? current : undefined;
+  }
+
+  private async onWindow(w: DraftedWindow): Promise<void> {
+    const current = this.currentFor(w);
+    if (current === undefined) return;
     const shape = { aspect: current.ask.canvas, segments: current.segments };
     let result: Awaited<ReturnType<DraftView['append']>>;
     try {
@@ -271,7 +282,8 @@ class DraftController {
       return;
     }
     if (result === 'no-mse') this.markUnavailable();
-    if (result !== 'ok' || this.stopped) return;
+    // An edit during the append: the window is in, but it is not this plan's preview.
+    if (result !== 'ok' || this.currentFor(w) === undefined) return;
     const atPlayhead = w.window === this.now.playheadWindow(current);
     this.dispatch({ type: 'windowReady', atPlayhead });
     if (atPlayhead) this.starve.resume();
