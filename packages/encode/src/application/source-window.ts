@@ -30,11 +30,10 @@ export interface WindowRequest {
 
 /** Grid pts of a file's first video frame, probed once per file through the memo. */
 async function offsetOf(deps: WindowDeps, req: WindowRequest, path: string): Promise<number> {
-  const options = req.signal === undefined ? {} : { options: { signal: req.signal } };
   const key = `offset|${path}|${req.analysis.media.sha256}`;
-  const probed = await deps.memo.once(key, () =>
-    runTool(deps, { tool: 'ffprobe', args: firstFrameArgs(path), ...options }),
-  );
+  const probe = (signal: AbortSignal) =>
+    runTool(deps, { tool: 'ffprobe', args: firstFrameArgs(path), options: { signal } });
+  const probed = await deps.memo.once(key, probe, req.signal);
   if (!probed.ok) throw new EncodeFailure(probed.error);
   return gridOffset(stdoutText(probed.value), req.rate);
 }

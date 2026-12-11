@@ -1,4 +1,4 @@
-import { engineError, err, ok } from '@reelsmith/schema';
+import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { createSourceMemo } from './source-memo.js';
 
@@ -64,5 +64,61 @@ describe('createSourceMemo', () => {
     await memo.once('c', counting(2).make);
     await memo.once('a', first.make);
     expect(first.calls()).toBe(1);
+  });
+
+  it("one caller's abort answers only that caller; the run goes on for the others", async () => {
+    const memo = createSourceMemo();
+    let runSignal: AbortSignal | undefined;
+    let finish: (value: number) => void = () => undefined;
+    const make = (signal: AbortSignal) => {
+      runSignal = signal;
+      return new Promise<Result<number, EngineError>>((resolve) => {
+        finish = (value) => {
+          resolve(ok(value));
+        };
+      });
+    };
+    const draft = new AbortController();
+    const a = memo.once('k', make, draft.signal);
+    const b = memo.once('k', make);
+    draft.abort();
+    expect(await a).toEqual(err(engineError('ABORTED', 'The encode was cancelled.')));
+    expect(runSignal?.aborted).toBe(false);
+    finish(5);
+    expect(await b).toEqual(ok(5));
+    expect(await memo.once('k', make)).toEqual(ok(5)); // kept: make ran once
+  });
+
+  it('stops the run when every caller gave up, and does not keep it', async () => {
+    const memo = createSourceMemo();
+    const signals: AbortSignal[] = [];
+    const make = (signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<Result<number, EngineError>>((resolve) => {
+        signal.addEventListener('abort', () => {
+          resolve(err(engineError('ABORTED', 'killed')));
+        });
+      });
+    };
+    const [one, two] = [new AbortController(), new AbortController()];
+    const a = memo.once('k', make, one.signal);
+    const b = memo.once('k', make, two.signal);
+    one.abort();
+    expect(signals[0]?.aborted).toBe(false);
+    two.abort();
+    expect((await a).ok).toBe(false);
+    expect((await b).ok).toBe(false);
+    expect(signals[0]?.aborted).toBe(true);
+    void memo.once('k', make);
+    expect(signals).toHaveLength(2);
+    expect(signals[1]?.aborted).toBe(false);
+  });
+
+  it('answers an already aborted caller at once without keeping its run', async () => {
+    const memo = createSourceMemo();
+    const made = counting(3);
+    expect((await memo.once('k', made.make, AbortSignal.abort())).ok).toBe(false);
+    expect(await memo.once('k', made.make)).toEqual(ok(3));
+    expect(made.calls()).toBe(2);
   });
 });

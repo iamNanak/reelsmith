@@ -121,8 +121,8 @@ interface StreamContext {
 /** The source's probe, through deps.memo when there is one (keyed by path and sha256). */
 function probeSource(deps: ReelDeps, req: SourceFramesRequest) {
   const { path, sha256 } = req.analysis.media;
-  const probe = () => deps.probe.probe(path, req.signal);
-  return deps.memo?.once(`probe|${path}|${sha256}`, probe) ?? probe();
+  const probe = (signal?: AbortSignal) => deps.probe.probe(path, signal);
+  return deps.memo?.once(`probe|${path}|${sha256}`, probe, req.signal) ?? probe(req.signal);
 }
 
 /** The probed video stream and the reframe path: worked out once per source, then shared. */
@@ -234,15 +234,15 @@ async function correctionFor(deps: ReelDeps, req: SourceFramesRequest, video: Vi
   if (req.autoColour === undefined) return undefined;
   const { path, sha256 } = req.analysis.media;
   const { strength } = req.autoColour;
-  const measure = () =>
+  const measure = (signal?: AbortSignal) =>
     measureColour(deps, {
       sourcePath: path,
       video,
       strength,
-      ...(req.signal === undefined ? {} : { signal: req.signal }),
+      ...(signal === undefined ? {} : { signal }),
     });
   const key = `colour|${path}|${sha256}|${String(strength)}`;
-  const measured = await (deps.memo?.once(key, measure) ?? measure());
+  const measured = await (deps.memo?.once(key, measure, req.signal) ?? measure(req.signal));
   if (!measured.ok) throw new EncodeFailure(measured.error);
   return measured.value;
 }
@@ -272,6 +272,7 @@ function* shortTail(
       engineError('INPUT_CORRUPT', `The clip ended ${String(missing)} frames early.`),
     );
   }
+  // A strided window repeats its last delivered frame, not the full run's frame N−2.
   for (let k = tail.count; k < tail.wanted; k += 1) yield frame(tail.last.slice(), k);
 }
 
