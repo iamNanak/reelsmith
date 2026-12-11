@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   aacArgs,
+  aacPrimingSamples,
   draftMime,
   draftVideoArgs,
   ENCODER_IDS,
@@ -127,7 +128,8 @@ describe('draftVideoArgs', () => {
   it('encodes VideoToolbox drafts in real time, no B-frames, 4 Mb/s, a keyframe each second', () => {
     expect(draftVideoArgs('h264_videotoolbox', { num: 15, den: 1 })).toEqual([
       ...['-c:v', 'h264_videotoolbox', '-allow_sw', '0', '-realtime', '1'],
-      ...['-profile:v', 'high', '-bf', '0', '-b:v', '4M', '-g', '15', '-r', '15/1'],
+      ...['-profile:v', 'high', '-level', '4.2', '-bf', '0', '-b:v', '4M'],
+      ...['-g', '15', '-r', '15/1'],
       ...['-fps_mode', 'cfr', '-pix_fmt', 'yuv420p', '-color_range', 'tv'],
       ...['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'],
     ]);
@@ -141,6 +143,8 @@ describe('draftVideoArgs', () => {
     expect(draftVideoArgs('h264_mf', { num: 15, den: 1 }).slice(0, 6)).toEqual([
       ...['-c:v', 'h264_mf', '-rate_control', 'u_vbr', '-bf', '0'],
     ]);
+    // h264_mf takes no level option and writes Baseline unless asked (FFmpeg mfenc.c).
+    expect(draftVideoArgs('h264_mf', { num: 15, den: 1 })).not.toContain('-profile:v');
   });
 
   it('rounds the one-second keyframe interval on fractional rates and caps no peak', () => {
@@ -153,8 +157,16 @@ describe('draftVideoArgs', () => {
 });
 
 describe('draftMime', () => {
-  it('names the H.264 profile each encoder writes', () => {
-    expect(draftMime('h264_videotoolbox')).toBe('video/mp4; codecs="avc1.640028"');
-    expect(draftMime('libopenh264')).toBe('video/mp4; codecs="avc1.42E01F"');
+  it('names the profile each encoder writes, at a level covering 1080×1920 at 60 fps', () => {
+    expect(draftMime('h264_videotoolbox')).toBe('video/mp4; codecs="avc1.64002A"');
+    expect(draftMime('h264_mf')).toBe('video/mp4; codecs="avc1.42E02A"');
+    expect(draftMime('libopenh264')).toBe('video/mp4; codecs="avc1.42E02A"');
+  });
+});
+
+describe('aacPrimingSamples', () => {
+  it('is the encoder delay each AAC encoder puts before the first sample', () => {
+    expect(aacPrimingSamples('aac_at')).toBe(2112);
+    expect(aacPrimingSamples('aac')).toBe(1024);
   });
 });

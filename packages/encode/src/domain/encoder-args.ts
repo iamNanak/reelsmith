@@ -107,8 +107,8 @@ const DRAFT_GOP_SECONDS = 1;
 function draftRateControl(encoder: EncoderId): string[] {
   if (encoder === 'h264_videotoolbox') {
     return [
-      ...['-c:v', encoder, '-allow_sw', '0', '-realtime', '1', '-profile:v', 'high', '-bf', '0'],
-      ...DRAFT_BITRATE_ARGS,
+      ...['-c:v', encoder, '-allow_sw', '0', '-realtime', '1'],
+      ...['-profile:v', 'high', '-level', '4.2', '-bf', '0', ...DRAFT_BITRATE_ARGS],
     ];
   }
   if (encoder === 'h264_mf') {
@@ -120,7 +120,7 @@ function draftRateControl(encoder: EncoderId): string[] {
       ...DRAFT_BITRATE_ARGS,
     ];
   }
-  return ['-c:v', encoder, '-bf', '0', ...DRAFT_BITRATE_ARGS];
+  return ['-c:v', encoder, '-profile:v', 'high', '-bf', '0', ...DRAFT_BITRATE_ARGS];
 }
 
 /**
@@ -132,17 +132,27 @@ export function draftVideoArgs(encoder: EncoderId, rate: FrameRate): string[] {
 }
 
 /**
- * The draft's MediaSource type: OpenH264 writes Constrained Baseline 3.1, every other
- * encoder High (named at level 4.0; a lower real level still plays).
+ * The draft's MediaSource type, at level 4.2 (enough for 1080×1920 at 60 fps, the largest
+ * draft). VideoToolbox is pinned to High 4.2; NVENC and QSV are asked for High. Media
+ * Foundation writes Baseline when no profile is set (FFmpeg mfenc.c) and OpenH264
+ * Constrained Baseline; neither is pinned to a level, so 4.2 is the upper bound they pick.
  */
 export function draftMime(encoder: EncoderId): string {
-  const codec = encoder === 'libopenh264' ? 'avc1.42E01F' : 'avc1.640028';
-  return `video/mp4; codecs="${codec}"`;
+  const baseline = encoder === 'libopenh264' || encoder === 'h264_mf';
+  return `video/mp4; codecs="${baseline ? 'avc1.42E02A' : 'avc1.64002A'}"`;
 }
 
 /** AAC at 192k, 48 kHz stereo: Apple AudioToolbox (better quality) or FFmpeg's own. */
 export function aacArgs(encoder: AudioEncoderId = 'aac_at'): string[] {
   return ['-c:a', encoder, '-b:a', '192k', '-ar', String(SAMPLE_RATE), '-ac', '2'];
+}
+
+/**
+ * Silent samples each AAC encoder puts before the first real one (its encoder delay).
+ * A normal MP4 hides them with an edit list; a fragmented one cannot, so its player must.
+ */
+export function aacPrimingSamples(encoder: AudioEncoderId): number {
+  return encoder === 'aac_at' ? 2112 : 1024;
 }
 
 /** MP4 with the index (moov) at the front, so phones and browsers start playing at once. */

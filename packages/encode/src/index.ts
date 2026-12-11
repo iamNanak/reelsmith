@@ -21,7 +21,11 @@ export type { OverlayEncoderRequest } from './application/open-overlay-encoder.j
 export type { DraftEncoderRequest, DraftSink } from './application/open-draft-encoder.js';
 export { draftSize, type DraftScale } from './domain/draft-command.js';
 export { draftMime } from './domain/encoder-args.js';
-export { AUDIO_MASTER_MIME, type ReelAudioRequest } from './application/render-reel-audio.js';
+export {
+  AUDIO_MASTER_MIME,
+  type ReelAudioMaster,
+  type ReelAudioRequest,
+} from './application/render-reel-audio.js';
 /** The reel's cut as editor timelines (FCPXML 1.10, Premiere xmeml 4): pure text. */
 export { projectFiles, type ProjectFiles } from './domain/interchange/project-files.js';
 export type {
