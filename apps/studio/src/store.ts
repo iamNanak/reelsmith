@@ -1,6 +1,7 @@
 // The studio's state: one object, replaced by `set`, with subscribers called after each change.
 import type { Analysis, Canvas, EditPlan, PlanIssue, StyleProfile } from '@reelsmith/schema';
 import type { AssetsInfo, JobView, RenderOutput } from './api.js';
+import type { InstallRun } from './install-text.js';
 import type { RenderOptions } from './render-options.js';
 import type { Anchor } from './plan-slots.js';
 import type { BrandKitView, Segment, VersionView } from './producer/producer-api.js';
@@ -82,6 +83,8 @@ export interface StudioState {
   readonly renderOptions: RenderOptions;
   /** Bumped when a panel's own async state changes, so the inspector draws it again. */
   readonly panelTick: number;
+  /** Music and asset downloads that follow a background job. */
+  readonly installs: readonly InstallRun[];
 }
 
 export const initialState: StudioState = {
@@ -97,6 +100,7 @@ export const initialState: StudioState = {
   segments: [],
   renderOptions: {},
   panelTick: 0,
+  installs: [],
 };
 
 type Listener = (state: StudioState, previous: StudioState) => void;

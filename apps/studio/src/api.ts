@@ -72,6 +72,7 @@ export interface AssetsInfo {
     bpm: number;
     firstBeatMs: number;
     durationMs: number;
+    sizeBytes: number;
     beatStrength?: number;
   }[];
   readonly profiles: readonly string[];
@@ -82,6 +83,7 @@ export interface AssetsInfo {
     title: string;
     state: string;
     licence: string;
+    downloadBytes: number;
   }[];
 }
 
@@ -138,7 +140,7 @@ export const api = {
     canvas?: string;
   }) => request<ToolAnswer & { images: string[] }>('/api/look', body),
   assets: () => request<ToolAnswer & AssetsInfo>('/api/assets'),
-  install: (body: { ids?: string[]; kind?: string; all?: boolean }) =>
+  install: (body: { ids?: readonly string[]; kind?: string; all?: boolean }) =>
     request<ToolAnswer>('/api/assets/install', body),
   subtitles: (body: { jobId: string; formats: string[]; translation: boolean }) =>
     request<ToolAnswer>('/api/subtitles', body),

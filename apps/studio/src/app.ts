@@ -13,6 +13,7 @@ import { createProblems } from './problems.js';
 import { cancelRender, startRender } from './render-actions.js';
 import { loadRenderOptions } from './render-options.js';
 import { createEmptyState, createTopbar, type ShellHooks } from './shell.js';
+import { resumeInstalls } from './install-jobs.js';
 import { createStore, watch, type Store } from './store.js';
 import { onItemClick, pickIssue, retime } from './timeline-hooks.js';
 import { createTimeline, type TimelineView } from './timeline/timeline-view.js';
@@ -177,6 +178,7 @@ function bindStudioKeys(
 
 export function mountStudio(root: HTMLElement): Store {
   const store = createStore();
+  resumeInstalls(store);
   const hooks = shellHooks(store);
   const { player } = previewWithProgress(store);
   const timeline = timelineFor(store, player);
