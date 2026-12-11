@@ -63,14 +63,23 @@ function readSaved(io: InstallIo): Saved[] {
   }
 }
 
+/** Bumping panelTick makes the open inspector tab redraw its install buttons. */
+function setInstalls(store: Store, installs: readonly InstallRun[]): void {
+  store.set({ installs, panelTick: store.get().panelTick + 1 });
+}
+
 function patchRun(store: Store, key: string, patch: Partial<InstallRun>): void {
-  store.set({
-    installs: store.get().installs.map((r) => (r.key === key ? { ...r, ...patch } : r)),
-  });
+  setInstalls(
+    store,
+    store.get().installs.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+  );
 }
 
 function removeRun(store: Store, key: string, io: InstallIo): void {
-  store.set({ installs: store.get().installs.filter((r) => r.key !== key) });
+  setInstalls(
+    store,
+    store.get().installs.filter((r) => r.key !== key),
+  );
   persist(store, io);
 }
 
@@ -148,7 +157,7 @@ export async function startInstall(
     return;
   }
   const run: InstallRun = { key, selection: sel, jobId, percent: 0, stage: 'queued' };
-  store.set({ installs: [...store.get().installs.filter((r) => r.key !== key), run] });
+  setInstalls(store, [...store.get().installs.filter((r) => r.key !== key), run]);
   persist(store, io);
   await follow(store, run, io);
 }
@@ -157,7 +166,7 @@ export async function startInstall(
 export function resumeInstalls(store: Store, io: InstallIo = defaultIo()): void {
   const runs: InstallRun[] = readSaved(io).map((s) => ({ ...s, percent: 0, stage: 'queued' }));
   if (runs.length === 0) return;
-  store.set({ installs: runs });
+  setInstalls(store, runs);
   for (const run of runs) void follow(store, run, io);
 }
 

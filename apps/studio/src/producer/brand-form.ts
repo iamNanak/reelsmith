@@ -1,4 +1,5 @@
 // The brand kit form: its controls, and reading them back into a kit.
+import { trackLabel } from '../install-text.js';
 import type { InspectorCtx } from '../inspector/context.js';
 import { h, input, select } from '../ui/dom.js';
 import type { BrandKitView } from './producer-api.js';
@@ -37,7 +38,7 @@ function optionsOf(ctx: InspectorCtx) {
       none,
       ...(assets?.musicTracks ?? []).map((t) => ({
         value: t.id,
-        label: `${t.title}${t.installed ? '' : ' (not installed)'}`,
+        label: trackLabel(t),
       })),
     ],
     presets: [none, ...(style?.captionPresets ?? []).map((p) => ({ value: p.id, label: p.label }))],

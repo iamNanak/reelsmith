@@ -1,12 +1,13 @@
 // Music & SFX: the music bed (track, gain, ducking, fit, fade), installing tracks, and sound
 // effects at the playhead.
 import type { Sfx } from '@reelsmith/schema';
-import { toast } from '../actions.js';
-import { api } from '../api.js';
+import { startInstall } from '../install-jobs.js';
+import { trackLabel } from '../install-text.js';
 import { field, h, input, section, select } from '../ui/dom.js';
 import { iconButton, textButton } from '../ui/icons.js';
 import { emptyNote, listRow, numberValue, one, type InspectorCtx } from './context.js';
 import { cleanAudioSection } from './audio-clean.js';
+import { installAllMusic, musicInstallControls } from './music-install.js';
 import { soundKit } from './sound-kit.js';
 
 export function audioTab(ctx: InspectorCtx): HTMLElement[] {
@@ -26,11 +27,9 @@ const MUSIC_DEFAULTS = { trackId: '', gainDb: -6, duckDb: 12, fit: 'loop', fadeO
 function musicForm(ctx: InspectorCtx): MusicForm {
   const m = { ...MUSIC_DEFAULTS, ...ctx.state.plan?.audio.music };
   const tracks = ctx.state.assets?.musicTracks ?? [];
-  const label = (t: (typeof tracks)[number]) =>
-    `${t.title}${t.installed ? '' : ' (not installed)'}`;
   return {
     track: select(
-      tracks.map((t) => ({ value: t.id, label: label(t) })),
+      tracks.map((t) => ({ value: t.id, label: trackLabel(t) })),
       m.trackId,
     ),
     gain: input({ type: 'number', min: -30, max: 0, step: 1, value: m.gainDb }),
@@ -62,10 +61,12 @@ function saveMusic(ctx: InspectorCtx, f: MusicForm): void {
 function musicSection(ctx: InspectorCtx): HTMLElement {
   const music = ctx.state.plan?.audio.music;
   const f = musicForm(ctx);
-  const installTrack = () => {
-    const t = ctx.state.assets?.musicTracks.find((x) => x.id === f.track.value);
-    if (t !== undefined && !t.installed) void install(ctx, `music:${t.id}`);
+  const slot = h('div', { class: 'install-slot' });
+  const showInstall = () => {
+    slot.replaceChildren(musicInstallControls(ctx, f.track.value));
   };
+  f.track.addEventListener('change', showInstall);
+  showInstall();
   const remove = () => void ctx.edit(one('clear_music', {}, 'Remove the music'));
   return section('Music', [
     f.track.options.length === 0 ? emptyNote('No music tracks in the catalogue.') : null,
@@ -83,19 +84,11 @@ function musicSection(ctx: InspectorCtx): HTMLElement {
         'primary',
       ),
       music === undefined ? null : textButton('Remove music', remove, 'danger'),
-      textButton('Install track', installTrack),
     ]),
+    slot,
+    installAllMusic(ctx),
     downloads(ctx),
   ]);
-}
-
-async function install(ctx: InspectorCtx, id: string): Promise<void> {
-  ctx.store.set({ busy: `Installing ${id}` });
-  const answer = await api.install({ ids: [id] });
-  const assets = await api.assets();
-  ctx.store.set({ assets, busy: undefined });
-  const text = answer.ok ? `Installed ${id}` : (answer.text ?? `Could not install ${id}`);
-  toast(ctx.store, text, answer.ok ? 'info' : 'error');
 }
 
 function downloads(ctx: InspectorCtx): HTMLElement | null {
@@ -111,7 +104,7 @@ function downloads(ctx: InspectorCtx): HTMLElement | null {
         iconButton({
           icon: 'download',
           label: `Install ${d.id}`,
-          onClick: () => void install(ctx, d.id),
+          onClick: () => void startInstall(ctx.store, { ids: [d.id] }),
         }),
       ],
     );

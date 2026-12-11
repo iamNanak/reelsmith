@@ -20,6 +20,17 @@ async function harness(stepMs = 0): Promise<Harness> {
   return h;
 }
 
+describe('install_assets description', () => {
+  it('describes fonts, models, music and emoji', async () => {
+    const t = await harness();
+    const tool = (await t.client.listTools()).tools.find((x) => x.name === 'install_assets');
+    expect(tool?.description).toMatch(/music:<id>/u);
+    expect(tool?.description).toMatch(/kind "music", all: true/u);
+    expect(tool?.description).toMatch(/emoji/u);
+    expect(tool?.title).toBe('Download fonts, models, music and emoji');
+  });
+});
+
 describe('list_assets downloads', () => {
   it('shows fonts and models as bundled, installed or available, with size and licence', async () => {
     const t = await harness();
