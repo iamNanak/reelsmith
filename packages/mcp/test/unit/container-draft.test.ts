@@ -103,16 +103,21 @@ describe('createDraftInputs', () => {
     expect(await inputs.soundsStamp({})).not.toBe(base);
   });
 
-  it('a file that cannot be read mid-walk is skipped, never an error', async () => {
-    const stylesDir = join(root, 'styles');
-    await mkdir(join(stylesDir, 'mural'), { recursive: true });
-    await writeFile(join(stylesDir, 'mural', 'captions.json'), '{}');
-    const dir = await pkg('@reelsmith/render', '1.0.0');
-    // Listable but not searchable: readdir names the file, stat on it fails (EACCES).
-    await chmod(join(stylesDir, 'mural'), 0o444);
-    await chmod(join(dir, 'src'), 0o444);
-    const inputs = await createDraftInputs({ workDir: root, stylesDir, packageDirs: [dir] });
-    expect(inputs.engine.startsWith('1|@reelsmith/render@1.0.0:')).toBe(true);
-    await expect(inputs.styleStamp('mural')).resolves.toBe('none');
-  });
+  // chmod cannot make a file unreadable on Windows (and root ignores it), so this runs on POSIX only.
+  const posixUser = process.platform !== 'win32' && process.getuid?.() !== 0;
+  it.skipIf(!posixUser)(
+    'a file that cannot be read mid-walk is skipped, never an error',
+    async () => {
+      const stylesDir = join(root, 'styles');
+      await mkdir(join(stylesDir, 'mural'), { recursive: true });
+      await writeFile(join(stylesDir, 'mural', 'captions.json'), '{}');
+      const dir = await pkg('@reelsmith/render', '1.0.0');
+      // Listable but not searchable: readdir names the file, stat on it fails (EACCES).
+      await chmod(join(stylesDir, 'mural'), 0o444);
+      await chmod(join(dir, 'src'), 0o444);
+      const inputs = await createDraftInputs({ workDir: root, stylesDir, packageDirs: [dir] });
+      expect(inputs.engine.startsWith('1|@reelsmith/render@1.0.0:')).toBe(true);
+      await expect(inputs.styleStamp('mural')).resolves.toBe('none');
+    },
+  );
 });
