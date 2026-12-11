@@ -16,7 +16,8 @@ import {
   createFolderMusicLibrary,
   createNodeOutputFs,
   type Encode,
-  type MusicLibrary as EncodeMusicLibrary,
+  type FrameSink,
+  type FrameSource,
 } from '@reelsmith/encode';
 import {
   createNodeProcessRunner,
@@ -35,7 +36,10 @@ import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.a
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import { createRealFrameGrabber } from './adapters/real/real-frame-grabber.adapter.js';
-import { createRealReelRenderer } from './adapters/real/real-reel-renderer.adapter.js';
+import {
+  createRealReelRenderer,
+  type ReelEngines,
+} from './adapters/real/real-reel-renderer.adapter.js';
 import { createRealProjectExporter } from './adapters/real/real-project-exporter.adapter.js';
 import { createRealShareCopier } from './adapters/real/real-share-copier.adapter.js';
 import { createRealClipCutter } from './adapters/real/real-clip-cutter.adapter.js';
@@ -49,12 +53,8 @@ import { createRealStyleLearner } from './adapters/real/real-style-learner.adapt
 import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { brollMediaForRender } from './application/broll-media.js';
 import { assetDirsFor } from './container-assets.js';
-import {
-  createRealAnalyzer,
-  faceTrackPathIn,
-  maskPathIn,
-  shotChangesIn,
-} from './container-real-analyze.js';
+import { renderWithClips, type ReelParts } from './container-clips.js';
+import { createRealAnalyzer, faceTrackPathIn, maskPathIn } from './container-real-analyze.js';
 import type { BackdropMaker } from './ports/backdrop-maker.port.js';
 import type { BrollProbe } from './ports/broll-probe.port.js';
 import type {
@@ -149,10 +149,11 @@ export async function createRealEngine(
     musicDir: assetDirsFor(options.env, options.homeDir).music,
   });
   const brollProbe = createEncodeBrollProbe(encode.value, options.workDir);
-  const parts = { encode: encode.value, renderer, music, fs, workDir: options.workDir, brollProbe };
+  const { workDir } = options;
+  const parts = { encode: encode.value, renderer, music, fs, workDir, brollProbe };
   return ok({
     analyzer: await createRealAnalyzer(options),
-    renderer: reelRenderer(parts),
+    renderer: createRealReelRenderer(reelEngines(parts)),
     grabber: createRealFrameGrabber(encode.value),
     validator: createRealSlotValidator(renderer),
     styles: createRealStyleCatalog(renderer, { builtIn: BUILT_IN_BROLL, logger: options.logger }),
@@ -222,24 +223,18 @@ async function openEncode(
   return ok(createEncode({ runner, ffmpegPath, ffprobePath, fs: createNodeOutputFs(fs) }));
 }
 
-function reelRenderer(parts: {
-  encode: Encode;
-  renderer: Renderer;
-  music: EncodeMusicLibrary;
-  fs: WorkFs;
-  workDir: string;
-  brollProbe: BrollProbe;
-}): ReelRenderer {
+/** The engine calls the reel renderer joins; the draft renderer reuses them. */
+export function reelEngines(parts: ReelParts): ReelEngines<FrameSource, FrameSink> {
   const { encode, renderer, music, fs, workDir } = parts;
   // B-roll files are inspected and probed again at render: one deleted or changed since
   // plan_edit fails the render with its code, or is drawn as it is now.
   const broll = { files: createNodeFileInspector(), probe: parts.brollProbe };
   const sounds = createFolderAssetCatalog(BUNDLED_ASSETS_DIR);
-  return createRealReelRenderer({
+  return {
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openReelEncoder: (req) => encode.openReelEncoder(req),
     musicPath: (trackId) => music.trackPath(trackId),
-    render: renderWithClips(encode, renderer, workDir),
+    render: renderWithClips(encode, renderer, { workDir }),
     validateStyleSlots: (plan, analysis) => renderer.validateStyleSlots(plan, analysis),
     brollSounds: async (plan, analysis) => {
       const ids = (await sounds.listSounds()).map((sound) => sound.id);
@@ -251,19 +246,6 @@ function reelRenderer(parts: {
     emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
     exists: (path) => fs.exists(path),
     remove: (path) => fs.remove(path),
-  });
-}
-
-/** Video B-roll decoders live for one render and stop with it; caption pages break at shots. */
-function renderWithClips(encode: Encode, renderer: Renderer, workDir: string): Renderer['render'] {
-  return async (req) => {
-    const shots = await shotChangesIn(req.analysis, workDir);
-    const clips = encode.openClipFrames(req.signal);
-    try {
-      return await renderer.render({ ...req, ...shots, clips });
-    } finally {
-      await clips.close();
-    }
   };
 }
 
@@ -277,7 +259,7 @@ function projectExporter(parts: {
   return createRealProjectExporter({
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openOverlayEncoder: (req) => encode.openOverlayEncoder(req),
-    render: renderWithClips(encode, renderer, workDir),
+    render: renderWithClips(encode, renderer, { workDir }),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),
