@@ -171,3 +171,38 @@ describe('napi surface: images', () => {
     }
   });
 });
+
+describe('napi surface: stage backdrop', () => {
+  function flat(colour: readonly [number, number, number], alpha: number): RgbaFrame {
+    const data = new Uint8Array(SIZE.width * SIZE.height * 4);
+    for (let i = 0; i < data.length; i += 4) data.set([...colour, alpha], i);
+    return { ...SIZE, data };
+  }
+
+  it('covers every pixel with the opaque frame, darkened, whatever the mask', () => {
+    const surface = createNapiSurface(SIZE);
+    surface.drawFrame(noise(1), undefined);
+    surface.drawBlurredFrame?.(flat([200, 100, 40], 0), { blurPx: 16, darken: 0.4 });
+    const out = surface.read();
+    for (const at of [0, SIZE.width * 4 * 96 + 200, out.length - 4]) {
+      expect(out[at]).toBeGreaterThanOrEqual(118);
+      expect(out[at]).toBeLessThanOrEqual(122);
+      expect(out[at + 3]).toBe(255);
+    }
+  });
+
+  it('blurs: a hard edge turns into a ramp', () => {
+    const half = flat([0, 0, 0], 255);
+    for (let y = 0; y < SIZE.height; y++)
+      for (let x = SIZE.width / 2; x < SIZE.width; x++)
+        half.data.fill(255, (y * SIZE.width + x) * 4, (y * SIZE.width + x) * 4 + 3);
+    const surface = createNapiSurface(SIZE);
+    surface.drawBlurredFrame?.(half, { blurPx: 24, darken: 0 });
+    const out = surface.read();
+    const row = SIZE.width * 4 * 96;
+    const at = (x: number) => out[row + x * 4] ?? 0;
+    expect(at(SIZE.width / 2 - 2)).toBeGreaterThan(40);
+    expect(at(SIZE.width / 2 + 1)).toBeLessThan(215);
+    expect(at(2)).toBeLessThan(at(SIZE.width - 3));
+  });
+});

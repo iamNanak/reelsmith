@@ -33,6 +33,14 @@ function washUnder(ctx: SKRSContext2D, size: Size): NonNullable<Surface['drawWas
   };
 }
 
+/** The footage (plain or a blurred stage backdrop) is the editor's video track: transparent here. */
+function clearsFootage(clearAll: () => void, size: Size): (frame: RgbaFrame) => void {
+  return (frame) => {
+    checkSize(frame, size);
+    clearAll();
+  };
+}
+
 /**
  * The graphics-only compositor for the project export's overlay: the same passes draw onto a
  * transparent canvas. Footage clears to transparent instead of drawing, and the speaker cut-out
@@ -47,14 +55,12 @@ export function createNapiGraphicsSurface(size: Size): Surface {
   const clearAll = () => {
     ctx.clearRect(0, 0, size.width, size.height);
   };
+  const footageClears = clearsFootage(clearAll, size);
   return {
     width: size.width,
     height: size.height,
     clear: clearAll,
-    drawFrame(frame) {
-      checkSize(frame, size);
-      clearAll();
-    },
+    drawFrame: footageClears,
     drawMasked(frame, view) {
       checkSize(frame, size);
       speaker.getContext('2d').putImageData(new ImageData(clamped(frame.data), frame.width), 0, 0);
@@ -63,6 +69,7 @@ export function createNapiGraphicsSurface(size: Size): Surface {
       drawThrough(ctx, speaker, view);
       ctx.restore();
     },
+    drawBlurredFrame: footageClears,
     drawFrameBand(frame, band) {
       checkSize(frame, size);
       ctx.clearRect(0, band.destY, size.width, band.height);

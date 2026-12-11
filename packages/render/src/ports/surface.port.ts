@@ -22,6 +22,12 @@ export interface FrameBand {
   readonly height: number;
 }
 
+/** How hard a stage backdrop is blurred (px at this surface's size) and darkened (0..1). */
+export interface BlurLook {
+  readonly blurPx: number;
+  readonly darken: number;
+}
+
 /** A picture (a B-roll photo or video frame) drawn scaled into a rect of the surface. */
 export interface ImageDraw {
   /** Passing the same object again lets the adapter reuse its upload: never mutate its bytes. */
@@ -69,6 +75,11 @@ export interface Surface {
    * same `view` as drawFrame so the cut-out moves with the footage.
    */
   drawMasked(frame: RgbaFrame, view?: FrameView): void;
+  /**
+   * A stage backdrop: the footage, opaque, blurred by `blurPx` and darkened by `darken` (0..1),
+   * over every pixel. Optional: without it the backdrop stays black.
+   */
+  drawBlurredFrame?(frame: RgbaFrame, look: BlurLook): void;
   /**
    * A band of footage rows, fully opaque and unscaled (exact bytes): the speaker's half of a
    * split screen. The rest of the surface is left as it is.

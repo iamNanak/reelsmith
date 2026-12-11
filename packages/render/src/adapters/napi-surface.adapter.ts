@@ -97,6 +97,8 @@ export interface NapiSurfaceOptions {
 }
 
 function drawStep(step: Step): DrawStep {
+  // A blurred backdrop covers every pixel: like a clear, it keeps the whole-frame path.
+  if (step.kind === 'blurred') return { kind: 'clear' };
   if (step.kind === 'layer') return { kind: 'layer', box: step.region.box };
   if (step.kind === 'image') return { kind: 'image', box: step.box };
   if (step.kind === 'frame' || step.kind === 'masked') {
@@ -169,6 +171,17 @@ function createCompositor(size: Size, options: NapiSurfaceOptions) {
   return { steps, read };
 }
 
+/** A stage backdrop overwrites every pixel, so nothing recorded before it matters. */
+function blurredFrame(
+  steps: ReturnType<typeof createStepLog>,
+  size: Size,
+): NonNullable<Surface['drawBlurredFrame']> {
+  return (frame, look) => {
+    checkFrame(frame, size);
+    steps.overwrite({ kind: 'blurred', frame, look });
+  };
+}
+
 /**
  * Drawing is recorded and checked at once (same throws as before), and composited at read().
  * Callers must not change a frame's or region's bytes between drawing it and the next read.
@@ -199,6 +212,7 @@ export function createNapiSurface(size: Size, options: NapiSurfaceOptions = {}):
       checkBand(band, size);
       steps.add({ kind: 'band', frame, band });
     },
+    drawBlurredFrame: blurredFrame(steps, size),
     drawLayer(layer) {
       checkRegion(layer, size);
       steps.add({ kind: 'layer', region: layer });

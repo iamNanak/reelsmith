@@ -31,6 +31,7 @@ import { hookEndOf } from './hook-overlaps.js';
 import { setUpHookScene, type HookPlacer } from './hook-scene.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
+import { setUpStages, stagedToFrame, type ScheduledStage } from './stage-setup.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
 import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
 import { setUpEmojis, type ScheduledEmoji } from './emoji-setup.js';
@@ -61,6 +62,8 @@ export interface RenderScene {
   readonly broll: BrollSceneSetup;
   /** Emoji pops on the timeline with the face boxes they keep clear of; empty draws none. */
   readonly emojis: readonly ScheduledEmoji[];
+  /** The plan's stages on the output timeline; empty draws none. */
+  readonly stages: readonly ScheduledStage[];
   readonly issues: readonly PlanIssue[];
 }
 
@@ -263,6 +266,32 @@ async function sceneEmojis(
   });
 }
 
+function sceneCamera(
+  deps: SceneDeps,
+  req: SceneRequest,
+  at: { prepared: PreparedRender; size: Size },
+) {
+  return setUpCamera({
+    plan: req.plan,
+    analysis: req.analysis,
+    timeline: at.prepared.timeline,
+    frame: at.size,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+}
+
+/** The stages, and face points moved onto them for the visuals laid out clear of the speaker. */
+function stageScene(
+  plan: EditPlan,
+  prepared: PreparedRender,
+  at: { size: Size; toFrame: SourceToFrameAt },
+) {
+  const stages = setUpStages(plan, prepared.timeline, at.size);
+  const timeline = prepared.timeline;
+  return { stages, onStage: stagedToFrame(at.toFrame, { stages, timeline, size: at.size }) };
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -270,16 +299,10 @@ export async function setUpScene(
 ): Promise<RenderScene> {
   const size = canvasSize(req.canvas);
   const layout = frameLayout(size, prepared.designSize);
-  const camera = await setUpCamera({
-    plan: req.plan,
-    analysis: req.analysis,
-    timeline: prepared.timeline,
-    frame: size,
-    faceTracks: deps.faceTracks,
-    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
-  });
+  const camera = await sceneCamera(deps, req, { prepared, size });
   const toFrame = faceToFrame(req, prepared, size);
-  const visuals = await sceneVisuals(deps, req, { prepared, size, toFrame });
+  const { stages, onStage } = stageScene(req.plan, prepared, { size, toFrame });
+  const visuals = await sceneVisuals(deps, req, { prepared, size, toFrame: onStage });
   const face = await captionFace(deps, req, toFrame);
   const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
   const anchors = await placeCues(deps, req, { prepared, layout, look, toFrame });
@@ -299,6 +322,7 @@ export async function setUpScene(
     hookPlacer: hook.placer,
     broll,
     emojis: emojis.emojis,
+    stages,
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues, ...emojis.issues],
   };
 }
