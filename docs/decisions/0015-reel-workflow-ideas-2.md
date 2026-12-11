@@ -1,10 +1,10 @@
-# 0015: More ideas from the Mirage SOP
+# 0015: More ideas from a friend's reel workflow
 
-**Status:** proposed on 2026-12-10 (branch `claude/mirage-2`), for the Phase 1 lead.
+**Status:** proposed on 2026-12-10, for the Phase 1 lead.
 
 ## Context
 
-Decision 0010 took Steps 0–6 from a friend's reel workflow (the Mirage SOP). Its kit also has a
+Decision 0010 took Steps 0–6 from a friend's reel workflow. Its kit also has a
 lessons file: review rules learned from real reviews of finished reels, plus the maker's own
 checks before showing a cut. This record goes through what 0010 left: which rules became plan
 checks, which became lessons for the agent, which need a plan field (proposed to the lead, not
