@@ -4,6 +4,7 @@ import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-
 import { itemBox } from '../domain/item-box.js';
 import { motionAt, type Motion } from '../domain/motion.js';
 import { boxesOverlap, layoutOn, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
+import { stageBackdrop } from '../domain/stage.js';
 import type { VisualTemplate } from '../domain/template.js';
 import { frameContext, type VisualFrameRequest } from './frame-context.js';
 import { speakerPlacement, type SpeakerPlacement } from './speaker-placement.js';
@@ -25,10 +26,15 @@ function splitBackdrop(request: VisualFrameRequest): DisplayItem[] {
   ];
 }
 
-function backdrop(request: VisualFrameRequest, movedPlate?: Box): DisplayItem[] {
+function backdrop(
+  request: VisualFrameRequest,
+  at: { template: VisualTemplate; movedPlate: Box | undefined },
+): DisplayItem[] {
   const { size, captionBox } = request;
   const { layout } = request.visual;
+  const movedPlate = at.movedPlate;
   if (layout === 'split') return splitBackdrop(request);
+  if (layout === 'full-screen' && at.template.stage === true) return stageBackdrop(size);
   if (layout === 'full-screen') {
     return [
       { kind: 'rect', x: 0, y: 0, width: size.width, height: size.height, fill: 'background' },
@@ -103,8 +109,8 @@ function placed({ request, template, motion, placement }: Placed): DisplayList {
   // A split's content sits in the top half; the captions sit on the speaker below it.
   const split = request.visual.layout === 'split';
   if (!split && reachesCaptions(content, request)) return EMPTY;
-  const items = [...backdrop(request, placement?.plate), ...content].map((item) =>
-    fadeItem(item, motion.opacity),
+  const items = [...backdrop(request, { template, movedPlate: placement?.plate }), ...content].map(
+    (item) => fadeItem(item, motion.opacity),
   );
   return placement?.inFront === true ? { items, inFront: true } : { items };
 }

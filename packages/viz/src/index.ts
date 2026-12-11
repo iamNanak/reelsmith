@@ -41,6 +41,7 @@ export {
   type OverlayTiming,
 } from './domain/motion-timing.js';
 export { safeBox, type Box } from './domain/safe-area.js';
+export { STAGE_BACKDROP_REF } from './domain/stage.js';
 export { formatForSpeech } from './domain/number-format.js';
 export type { VisualTemplate, VizIssue } from './domain/template.js';
 export { visualFrame, type VisualFrameRequest } from './application/visual-frame.js';

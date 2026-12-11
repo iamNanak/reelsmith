@@ -41,6 +41,8 @@ export interface TemplateSpec<D> {
   readonly check?: (data: D) => VizIssue[];
   /** Display items for one frame. Pure: same input, same output. */
   readonly frame: (data: D, ctx: FrameContext) => DisplayItem[];
+  /** Full-screen over the blurred speaker frame (domain/stage.ts) instead of a solid fill. */
+  readonly stage?: boolean;
 }
 
 /** A registered template with its data type erased; data is parsed on every call. */
@@ -50,6 +52,7 @@ export interface VisualTemplate {
   readonly layouts: readonly VizLayout[];
   readonly slots: z.ZodType;
   readonly example: Readonly<Record<string, unknown>>;
+  readonly stage?: boolean;
   /** Slot-schema and template checks; empty when the data is usable. */
   readonly validate: (data: unknown) => VizIssue[];
   /** Display items for one frame; empty when the data does not parse. */
@@ -75,6 +78,7 @@ export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
     layouts: spec.layouts,
     slots: spec.slots,
     example: spec.example,
+    ...(spec.stage === true ? { stage: true } : {}),
     validate(data) {
       const parsed = spec.slots.safeParse(data);
       if (!parsed.success) return slotIssues(parsed.error);

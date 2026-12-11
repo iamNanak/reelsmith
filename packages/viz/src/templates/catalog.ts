@@ -5,6 +5,7 @@ import './comparison-bars/index.js';
 import './key-word/index.js';
 import './line-reveal/index.js';
 import './map-highlight/index.js';
+import './math-stage/index.js';
 import './photo/index.js';
 import './process-flow/index.js';
 import './progress-ring/index.js';

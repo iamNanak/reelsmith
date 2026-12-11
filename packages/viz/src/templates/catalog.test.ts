@@ -28,6 +28,7 @@ describe('template catalog', () => {
       'key-word',
       'line-reveal',
       'map-highlight',
+      'math-stage',
       'photo',
       'process-flow',
       'progress-ring',
