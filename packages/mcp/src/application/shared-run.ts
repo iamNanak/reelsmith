@@ -27,6 +27,9 @@ export class SharedRun<T> {
       this.replace = resolve;
     });
     this.outcome = Promise.race([done, replaced]);
+    // A replaced run's work may still throw after every waiter has gone: never unhandled.
+    this.outcome.catch(() => undefined);
+    done.catch(() => undefined);
   }
 
   /** Whether the work has finished (ok or not). */

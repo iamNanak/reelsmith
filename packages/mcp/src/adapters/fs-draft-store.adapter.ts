@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DraftFile } from '../domain/draft-prune.js';
 import type { DraftStore } from '../ports/draft-store.port.js';
@@ -51,6 +51,7 @@ export function createFsDraftStore(dir: string): DraftStore {
       await touchFile(join(dir, name));
       await touchFile(join(dir, metaName(name)));
     },
+    rename: (from, to) => rename(join(dir, from), join(dir, to)),
     remove: (name) => rm(join(dir, name), { force: true }),
   };
 }

@@ -1,41 +1,19 @@
-import {
-  buildTimeline,
-  ok,
-  type Analysis,
-  type Canvas,
-  type EditPlan,
-  type EngineError,
-  type Result,
-} from '@reelsmith/schema';
-import { audioKeyText, draftName, videoKeyText } from '../domain/draft-key.js';
+import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { audioMetaOf, videoMetaOf, type AudioMeta, type DraftMeta } from '../domain/draft-meta.js';
 import { draftsToPrune, staleDrafts } from '../domain/draft-prune.js';
-import { activeLook, checkLook, type RenderLook } from '../domain/render-look.js';
-import {
-  applyRenderOptions,
-  type RenderOptions,
-  type VoiceRequest,
-} from '../domain/render-options.js';
 import type { Clock } from '../ports/clock.port.js';
-import type { DraftRenderer, DraftScale, DraftStride } from '../ports/draft-renderer.port.js';
+import type { DraftRenderer } from '../ports/draft-renderer.port.js';
 import type { DraftStore } from '../ports/draft-store.port.js';
 import type { Logger } from '../ports/logger.port.js';
-import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
-import { loadPlanAndAnalysis } from './render-reel.js';
-import { SharedRun } from './shared-run.js';
+import {
+  prepareDraft,
+  type DraftRequest,
+  type PrepareDeps,
+  type Prepared,
+} from './draft-prepare.js';
+import { DRAFT_CANCELLED, SharedRun } from './shared-run.js';
 
-export interface DraftRequest {
-  readonly planId: string;
-  readonly startMs: number;
-  readonly endMs: number;
-  readonly canvas?: Canvas;
-  readonly scale: DraftScale;
-  readonly stride: DraftStride;
-  readonly options: RenderOptions;
-  readonly look: RenderLook;
-  /** Also answer with the reel's audio master (built in parallel with the window). */
-  readonly audio: boolean;
-}
+export type { DraftRequest } from './draft-prepare.js';
 
 export interface DraftAnswer extends DraftMeta {
   readonly videoPath: string;
@@ -43,31 +21,17 @@ export interface DraftAnswer extends DraftMeta {
   readonly audioMime?: string;
   /** The audio master's AAC priming: the player sets `timestampOffset = -audioPrimingSec`. */
   readonly audioPrimingSec?: number;
+  /** Why the audio master is missing when the window itself was drawn. */
+  readonly audioError?: EngineError;
   /** The window came from the cache (the audio may still have been built). */
   readonly cached: boolean;
 }
 
-export interface DraftDeps {
+export interface DraftDeps extends PrepareDeps {
   readonly renderer: DraftRenderer;
   readonly store: DraftStore;
-  readonly work: WorkStore;
-  readonly files: FileInspector;
-  readonly hasher: Hasher;
   readonly clock: Clock;
   readonly logger: Logger;
-  /** DRAFT_FORMAT plus the MCP build's file time: an engine change never serves old drafts. */
-  readonly engine: string;
-}
-
-/** One draft call, worked out: the plan as render draws it, and the two file names. */
-interface Prepared {
-  readonly plan: EditPlan;
-  readonly analysis: Analysis;
-  readonly canvas: Canvas;
-  readonly look: RenderLook;
-  readonly voice?: VoiceRequest;
-  readonly video: string;
-  readonly audio: string;
 }
 
 type Audio = { readonly path: string } & AudioMeta;
@@ -77,18 +41,32 @@ function live<T>(run: SharedRun<T> | undefined, name: string): SharedRun<T> | un
   return run !== undefined && run.name === name && !run.finished ? run : undefined;
 }
 
+const cancelled = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;
+
+function audioFields(sound: Result<Audio, EngineError> | undefined): Partial<DraftAnswer> {
+  if (sound === undefined) return {};
+  if (!sound.ok) return { audioError: sound.error };
+  const { path, mime, primingSec } = sound.value;
+  return { audioPath: path, audioMime: mime, audioPrimingSec: primingSec };
+}
+
 /**
  * Draft windows for the Studio preview, cached on disk by what their pixels depend on. One
  * window is drawn at a time: a request for another window replaces the running one (latest
  * wins), the same window joins it. The audio master is built at most once per audio key, in
- * parallel with the window, and a new window never stops it; a caller who wants the window
- * without waiting for the audio asks with `audio: false` (the same window joins). Drafts are
- * not job-queue work and take no engine lock: they are short and the Studio pauses them during
- * a render.
+ * parallel with the window and independent of it: a new window never stops it, a caller whose
+ * window was replaced keeps waiting on it (so it finishes into the cache), and only a new audio
+ * key replaces it. A caller who wants the window without waiting for the audio asks with
+ * `audio: false` (the same window joins). Drafts are not job-queue work and take no engine
+ * lock: they are short and the Studio pauses them during a render. Await `start()` once
+ * before the first draft.
  */
 export class DraftService {
   private videoRun: SharedRun<DraftMeta> | undefined;
   private audioRun: SharedRun<AudioMeta> | undefined;
+  /** Each run writes `<name>.<runId>` (and its `.part`), so no run touches another's files. */
+  private readonly writing = new Set<string>();
+  private runs = 0;
 
   constructor(private readonly deps: DraftDeps) {}
 
@@ -100,76 +78,25 @@ export class DraftService {
   }
 
   async draft(req: DraftRequest, signal?: AbortSignal): Promise<Result<DraftAnswer, EngineError>> {
-    const prepared = await this.prepare(req);
+    if (cancelled(signal)) return err(DRAFT_CANCELLED);
+    const prepared = await prepareDraft(this.deps, req);
     if (!prepared.ok) return prepared;
-    const call = new AbortController();
-    const stop = (): void => {
-      call.abort();
-    };
-    signal?.addEventListener('abort', stop, { once: true });
-    if (signal?.aborted === true) call.abort();
-    try {
-      return await this.both(req, prepared.value, call.signal);
-    } finally {
-      signal?.removeEventListener('abort', stop);
-      call.abort(); // Leaves every run this call still waits on.
-    }
-  }
-
-  /** The audio is joined first, so a window that replaces another never leaves it unwaited. */
-  private async both(
-    req: DraftRequest,
-    p: Prepared,
-    signal: AbortSignal,
-  ): Promise<Result<DraftAnswer, EngineError>> {
-    const audio = req.audio ? this.audioOf(p, signal) : undefined;
-    const video = await this.videoOf(req, p, signal);
+    // Checked again after the awaits, before any running draft is joined or replaced.
+    if (cancelled(signal)) return err(DRAFT_CANCELLED);
+    // A call without a signal never leaves a run; with one, only its own abort does.
+    const own = signal ?? new AbortController().signal;
+    const p = prepared.value;
+    const audio = req.audio ? this.safeAudio(p, own) : undefined;
+    const video = await this.videoOf(req, p, own);
     if (!video.ok) return video;
-    const sound = audio === undefined ? undefined : await audio;
-    if (sound?.ok === false) return sound;
-    const master = sound?.value;
-    return ok({
-      ...video.value,
-      ...(master === undefined
-        ? {}
-        : { audioPath: master.path, audioMime: master.mime, audioPrimingSec: master.primingSec }),
-    });
+    return ok({ ...video.value, ...audioFields(audio === undefined ? undefined : await audio) });
   }
 
-  private async prepare(req: DraftRequest): Promise<Result<Prepared, EngineError>> {
-    const look = checkLook(req.look);
-    if (!look.ok) return look;
-    const loaded = await loadPlanAndAnalysis(this.deps, req.planId);
-    if (!loaded.ok) return loaded;
-    const { plan } = loaded.value;
-    const { analysis } = loaded.value.stored;
-    const applied = applyRenderOptions({ plan, analysis, options: req.options });
-    const canvas = req.canvas ?? plan.canvases[0] ?? '9:16';
-    const active = activeLook(look.value);
-    const { engine } = this.deps;
-    const clipSha = analysis.media.sha256;
-    const { options, startMs, endMs, stride, scale } = req;
-    const window = { options, startMs, endMs, stride, scale };
-    const videoKey = videoKeyText({ ...window, plan, canvas, look: active, engine, clipSha });
-    const audioKey = audioKeyText({
-      segments: buildTimeline(plan, analysis).segments,
-      audio: plan.audio,
-      broll: plan.broll,
-      styleId: plan.style.id,
-      voice: applied.voice,
-      engine,
-      clipSha,
-    });
-    const { hasher } = this.deps;
-    return ok({
-      plan: applied.plan,
-      analysis,
-      canvas,
-      look: active,
-      ...(applied.voice === undefined ? {} : { voice: applied.voice }),
-      video: draftName.video(hasher.sha256Hex(videoKey)),
-      audio: draftName.audio(hasher.sha256Hex(audioKey)),
-    });
+  /** The audio join never rejects, so a caller that returns early leaves no stray rejection. */
+  private safeAudio(p: Prepared, signal: AbortSignal): Promise<Result<Audio, EngineError>> {
+    return this.audioOf(p, signal).catch((cause: unknown) =>
+      err(engineError('INTERNAL', `The draft audio failed: ${String(cause)}`)),
+    );
   }
 
   private async videoOf(
@@ -194,29 +121,14 @@ export class DraftService {
   /** Latest wins: the running window stops and this one starts. */
   private replaceVideo(req: DraftRequest, p: Prepared): SharedRun<DraftMeta> {
     this.videoRun?.supersede();
-    this.videoRun = this.newVideoRun(req, p);
-    return this.videoRun;
-  }
-
-  private newVideoRun(req: DraftRequest, p: Prepared): SharedRun<DraftMeta> {
-    const { renderer, store } = this.deps;
+    const { renderer } = this.deps;
     const { startMs, endMs, stride, scale } = req;
     const window = { plan: p.plan, analysis: p.analysis, canvas: p.canvas, look: p.look };
-    return new SharedRun(p.video, p.video, async (signal) => {
-      await store.ready();
-      const outPath = store.pathOf(p.video);
-      const drawn = await renderer.video({
-        ...window,
-        startMs,
-        endMs,
-        stride,
-        scale,
-        outPath,
-        signal,
-      });
-      if (drawn.ok) await this.saved(p.video, drawn.value);
-      return drawn;
-    });
+    const ask = { ...window, startMs, endMs, stride, scale };
+    this.videoRun = this.newRun(p.video, (outPath, signal) =>
+      renderer.video({ ...ask, outPath, signal }),
+    );
+    return this.videoRun;
   }
 
   /** The audio master: cached, joined, or built (a new audio key replaces the old build). */
@@ -237,25 +149,40 @@ export class DraftService {
   /** A new audio key stops the old build (only another audio key does). */
   private replaceAudio(p: Prepared): SharedRun<AudioMeta> {
     this.audioRun?.supersede();
-    this.audioRun = this.newAudioRun(p);
+    const { renderer } = this.deps;
+    const ask = {
+      plan: p.plan,
+      analysis: p.analysis,
+      ...(p.voice === undefined ? {} : { voice: p.voice }),
+    };
+    this.audioRun = this.newRun(p.audio, (outPath, signal) =>
+      renderer.audio({ ...ask, outPath, signal }),
+    );
     return this.audioRun;
   }
 
-  private newAudioRun(p: Prepared): SharedRun<AudioMeta> {
-    const { renderer, store } = this.deps;
-    const voice = p.voice === undefined ? {} : { voice: p.voice };
-    return new SharedRun(p.audio, p.audio, async (signal) => {
-      await store.ready();
-      const outPath = store.pathOf(p.audio);
-      const built = await renderer.audio({
-        plan: p.plan,
-        analysis: p.analysis,
-        ...voice,
-        outPath,
-        signal,
-      });
-      if (built.ok) await this.saved(p.audio, built.value);
-      return built;
+  /**
+   * A run that renders into its own `<name>.<runId>` and moves it into place when done. A
+   * replaced run still unwinding only ever removes its own files, never a newer run's.
+   */
+  private newRun<T extends DraftMeta | AudioMeta>(
+    name: string,
+    render: (outPath: string, signal: AbortSignal) => Promise<Result<T, EngineError>>,
+  ): SharedRun<T> {
+    const { store, clock } = this.deps;
+    this.runs += 1;
+    const own = `${name}.r${clock.now().toString(36)}${String(this.runs)}`;
+    return new SharedRun(name, name, async (signal) => {
+      this.writing.add(own);
+      try {
+        await store.ready();
+        const made = await render(store.pathOf(own), signal);
+        if (made.ok) await this.saved({ own, name }, made.value);
+        return made;
+      } finally {
+        this.writing.delete(own);
+        await Promise.all([store.remove(own), store.remove(`${own}.part`)]);
+      }
     });
   }
 
@@ -265,14 +192,15 @@ export class DraftService {
     return (await store.exists(name)) ? store.readMeta(name) : undefined;
   }
 
-  /** Saves a finished draft's meta, then prunes the cache, keeping every file in use. */
-  private async saved(name: string, meta: DraftMeta | AudioMeta): Promise<void> {
+  /** Moves a finished draft into place, saves its meta, then prunes, keeping files in use. */
+  private async saved(file: { own: string; name: string }, meta: DraftMeta | AudioMeta) {
     const { store, logger } = this.deps;
-    await store.writeMeta(name, meta);
-    const inUse = [name, this.videoRun?.name, this.audioRun?.name].filter(
+    await store.rename(file.own, file.name);
+    await store.writeMeta(file.name, meta);
+    const inUse = [file.name, this.videoRun?.name, this.audioRun?.name].filter(
       (used): used is string => used !== undefined,
     );
-    const keep = new Set(inUse.flatMap((used) => [used, `${used}.json`]));
+    const keep = new Set([...this.writing, ...inUse.flatMap((used) => [used, `${used}.json`])]);
     try {
       const prune = draftsToPrune(await store.list(), keep);
       await Promise.all(prune.map((gone) => store.remove(gone)));

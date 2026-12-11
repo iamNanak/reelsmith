@@ -7,6 +7,14 @@ interface Entry {
   meta?: StoredMeta;
 }
 
+function moveEntry(files: Map<string, Entry>, from: string, to: string): Promise<void> {
+  const entry = files.get(from);
+  if (entry === undefined) return Promise.reject(new Error(`no draft file ${from}`));
+  files.delete(from);
+  files.set(to, entry);
+  return Promise.resolve();
+}
+
 /**
  * The draft cache in memory, for tests. Every write or touch is strictly later than the one
  * before (the wall clock, nudged forward), so least-recently-used order is exact. `write` stands in for a
@@ -42,6 +50,7 @@ export function createMemoryDraftStore(
       }
       return Promise.resolve();
     },
+    rename: (from, to) => moveEntry(files, from, to),
     remove: (name) => {
       files.delete(name);
       return Promise.resolve();

@@ -7,6 +7,16 @@ import type { RenderOptions, VoiceRequest } from './render-options.js';
 /** Bump when the draft files' format changes, so old drafts are never served. */
 export const DRAFT_FORMAT = 1;
 
+/** Stamps of the files a window's pixels read besides the clip (DraftInputs, FileInspector). */
+export interface DraftFiles {
+  /** The style folder's template files. */
+  readonly style: string;
+  /** The analysis's shots.json: caption pages break at shots. */
+  readonly shots: string;
+  /** Each B-roll file as `<path> <size>:<mtime>` (or `<path> missing`). */
+  readonly broll: readonly string[];
+}
+
 /**
  * Everything a draft window's pixels depend on. `engine` is DRAFT_FORMAT plus the MCP build's
  * file time, so an engine change never serves an old draft; `clipSha` is the analysed clip.
@@ -22,10 +32,12 @@ export function videoKeyText(k: {
   scale: DraftScale;
   engine: string;
   clipSha: string;
+  files: DraftFiles;
 }): string {
   // Named fields only: a caller's object may carry more (planId, audio) that must not count.
-  const { plan, canvas, look, options, startMs, endMs, stride, scale, engine, clipSha } = k;
-  const fields = { plan, canvas, look, options, startMs, endMs, stride, scale, engine, clipSha };
+  const { plan, canvas, look, options, startMs, endMs, stride, scale, engine, clipSha, files } = k;
+  const window = { options, startMs, endMs, stride, scale };
+  const fields = { plan, canvas, look, ...window, engine, clipSha, files };
   return canonicalJson({ kind: 'draft-video', format: DRAFT_FORMAT, ...fields });
 }
 
@@ -39,12 +51,14 @@ export function audioKeyText(k: {
   audio: EditPlan['audio'];
   broll: EditPlan['broll'];
   styleId: string;
+  /** The B-roll files' stamps: their entry sounds are part of the mix. */
+  brollFiles: readonly string[];
   voice: VoiceRequest | undefined;
   engine: string;
   clipSha: string;
 }): string {
-  const { segments, audio, broll, styleId, voice, engine, clipSha } = k;
-  const fields = { segments, audio, broll, styleId, voice, engine, clipSha };
+  const { segments, audio, broll, styleId, brollFiles, voice, engine, clipSha } = k;
+  const fields = { segments, audio, broll, styleId, brollFiles, voice, engine, clipSha };
   return canonicalJson({ kind: 'draft-audio', format: DRAFT_FORMAT, ...fields });
 }
 

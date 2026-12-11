@@ -20,6 +20,8 @@ export interface DraftStore {
   writeMeta(name: string, meta: StoredMeta): Promise<void>;
   /** Marks a draft (and its meta) used now, for least-recently-used pruning. */
   touch(name: string): Promise<void>;
+  /** Renames a finished draft file into place (replacing one of that name). */
+  rename(from: string, to: string): Promise<void>;
   /** Deletes a file; a missing one is fine. */
   remove(name: string): Promise<void>;
 }

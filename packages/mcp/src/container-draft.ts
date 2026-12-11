@@ -1,10 +1,17 @@
 /**
- * Composition root, draft half: the real draft renderer's engines. Imports only the leaf
- * container-clips.ts (never container-real.ts or container.ts), so there is no import cycle.
+ * Composition root, draft half: the real draft renderer's engines and the stamps of what a
+ * draft depends on besides its plan. Imports only the leaf container-clips.ts (never
+ * container-real.ts or container.ts), so there is no import cycle.
  */
+import { createHash } from 'node:crypto';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { DraftSink, FrameSource } from '@reelsmith/encode';
 import type { DraftEngines } from './adapters/real/real-draft-renderer.adapter.js';
 import { renderWithClips, sharedEngines, type ReelParts } from './container-clips.js';
+import { DRAFT_FORMAT } from './domain/draft-key.js';
+import type { DraftInputs } from './ports/draft-inputs.port.js';
 
 /**
  * The reel's engines with encode's draft encoder and audio master instead of the reel encoder.
@@ -19,5 +26,80 @@ export function draftEngines(parts: ReelParts): DraftEngines<FrameSource, DraftS
     render: renderWithClips(encode, renderer, { workDir, clipOptions }),
     openDraftEncoder: (req) => encode.openDraftEncoder(req),
     renderReelAudio: (req) => encode.renderReelAudio(req),
+  };
+}
+
+/** The packages whose code draws a draft's pixels and samples (in src/ or dist/ alike). */
+export const ENGINE_PACKAGE_DIRS: readonly string[] = ['render', 'encode', 'viz'].map((name) =>
+  fileURLToPath(new URL(`../../${name}/`, import.meta.url)),
+);
+
+const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+
+/** Every file under `dir` as `<relative path> <size>:<mtime>`, sorted; [] when it is absent. */
+async function fileLines(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
+  const files = entries.filter((entry) => entry.isFile());
+  const lines = await Promise.all(
+    files.map(async (entry) => {
+      const path = join(entry.parentPath, entry.name);
+      const facts = await stat(path);
+      return `${relative(dir, path)} ${String(facts.size)}:${String(facts.mtimeMs)}`;
+    }),
+  );
+  return lines.sort();
+}
+
+const digest = (lines: readonly string[]): string =>
+  createHash('sha256').update(lines.join('\n'), 'utf8').digest('hex').slice(0, 24);
+
+/** One package as `<name>@<version>:<hash of its src/ and dist/ files>`. */
+async function packageStamp(dir: string): Promise<string> {
+  const json = await readFile(join(dir, 'package.json'), 'utf8').catch(() => '{}');
+  const meta = JSON.parse(json) as { name?: unknown; version?: unknown };
+  const [src, dist] = await Promise.all([
+    fileLines(join(dir, 'src')),
+    fileLines(join(dir, 'dist')),
+  ]);
+  const lines = [...src.map((l) => `src/${l}`), ...dist.map((l) => `dist/${l}`)];
+  const name = typeof meta.name === 'string' ? meta.name : dir;
+  const version = typeof meta.version === 'string' ? meta.version : '0';
+  return `${name}@${version}:${digest(lines)}`;
+}
+
+/**
+ * The draft key's engine version: DRAFT_FORMAT, and each engine package's version and the
+ * sizes and times of its built and source files. SERVER_VERSION is fixed, so it cannot be used;
+ * a rebuilt or edited engine changes this and never serves an old draft.
+ */
+export async function draftEngineVersion(packageDirs: readonly string[]): Promise<string> {
+  const stamps = await Promise.all(packageDirs.map(packageStamp));
+  return [String(DRAFT_FORMAT), ...stamps].join('|');
+}
+
+/** A style folder's template files, hashed; 'none' for a missing folder or an unsafe id. */
+async function styleStamp(stylesDir: string, styleId: string): Promise<string> {
+  if (!SAFE_NAME.test(styleId) || styleId.startsWith('.')) return 'none';
+  const lines = await fileLines(join(stylesDir, styleId));
+  return lines.length === 0 ? 'none' : digest(lines);
+}
+
+/** `<workDir>/<analysisId>/shots.json` as `<size>:<mtime>`, or 'none'. */
+async function shotsStamp(workDir: string, analysisId: string): Promise<string> {
+  if (!SAFE_NAME.test(analysisId)) return 'none';
+  const facts = await stat(join(workDir, analysisId, 'shots.json')).catch(() => undefined);
+  return facts === undefined ? 'none' : `${String(facts.size)}:${String(facts.mtimeMs)}`;
+}
+
+/** The draft inputs on disk; the engine version is read once, here. */
+export async function createDraftInputs(dirs: {
+  readonly workDir: string;
+  readonly stylesDir: string;
+  readonly packageDirs?: readonly string[];
+}): Promise<DraftInputs> {
+  return {
+    engine: await draftEngineVersion(dirs.packageDirs ?? ENGINE_PACKAGE_DIRS),
+    styleStamp: (styleId) => styleStamp(dirs.stylesDir, styleId),
+    shotsStamp: (analysisId) => shotsStamp(dirs.workDir, analysisId),
   };
 }

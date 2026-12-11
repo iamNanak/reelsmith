@@ -17,12 +17,14 @@ function videoKey(over: Partial<Parameters<typeof videoKeyText>[0]> = {}): strin
     scale: 0.5,
     engine: '1:100',
     clipSha: 'a'.repeat(64),
+    files: { style: 'style-1', shots: 'none', broll: [] },
     ...over,
   });
 }
 
-function audioKey(plan: EditPlan): string {
+function audioKey(plan: EditPlan, brollFiles: readonly string[] = []): string {
   return audioKeyText({
+    brollFiles,
     segments: buildTimeline(plan, analysis).segments,
     audio: plan.audio,
     broll: plan.broll,
@@ -50,11 +52,31 @@ describe('videoKeyText', () => {
     expect(videoKey({ engine: '1:200' })).not.toBe(base);
     expect(videoKey({ plan: withCaptionOverride(examplePlan()) })).not.toBe(base);
   });
+
+  it('changes with the style files, the shot list and a B-roll file', () => {
+    const base = videoKey();
+    expect(videoKey({ files: { style: 'style-2', shots: 'none', broll: [] } })).not.toBe(base);
+    expect(videoKey({ files: { style: 'style-1', shots: '10:5', broll: [] } })).not.toBe(base);
+    expect(
+      videoKey({ files: { style: 'style-1', shots: 'none', broll: ['/a.jpg 1:2'] } }),
+    ).not.toBe(base);
+  });
+
+  it('ignores fields it does not name', () => {
+    const extra = { audio: true, planId: 'pl-1' } as unknown as Partial<
+      Parameters<typeof videoKeyText>[0]
+    >;
+    expect(videoKey(extra)).toBe(videoKey());
+  });
 });
 
 describe('audioKeyText', () => {
   it('ignores a caption edit', () => {
     expect(audioKey(withCaptionOverride(examplePlan()))).toBe(audioKey(examplePlan()));
+  });
+
+  it('changes with a B-roll file (its entry sound)', () => {
+    expect(audioKey(examplePlan(), ['/a.mp4 1:2'])).not.toBe(audioKey(examplePlan()));
   });
 
   it('changes with the music gain', () => {
