@@ -6,6 +6,7 @@ import {
   type GraphicMoment,
   type LineInput,
 } from './director-graphics.js';
+import { gridIdea, mathIdea } from './director-layouts.js';
 import type { BeatIdea, BrollRoute } from './director-types.js';
 import { bareWord } from './word-kinds.js';
 
@@ -100,11 +101,19 @@ function nameCard(line: IdeaInput): BeatIdea | undefined {
   };
 }
 
+/** What a picture of the line would show: its latest concrete thing, else its latest name. */
+export function pictureQuery(line: IdeaInput): string | undefined {
+  const latest = [...line.pictures].reverse();
+  return (latest.find((p) => p.kind === 'thing') ?? latest[0])?.query;
+}
+
 /** Every way the line could be shown, best first; empty when nothing in it can be shown. */
 export function lineIdeas(line: IdeaInput, allowed: ReadonlySet<BrollRoute>): BeatIdea[] {
   const ideas = [
     receiptIdea(line),
     listIdea(line),
+    mathIdea(line),
+    gridIdea(line, pictureQuery(line)),
     ...momentIdeas(line, line.moments),
     // Latest first: a line's new information comes last ("in cinemas"), and ties keep this order.
     ...(opinion(line) ? [] : [...line.pictures].reverse().map((p) => pictureIdea(line, p))),

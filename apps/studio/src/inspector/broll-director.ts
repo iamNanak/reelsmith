@@ -22,7 +22,11 @@ const count = (n: number, noun: string) => `${String(n)} ${noun}${n === 1 ? '' :
 const CADENCES: readonly { value: Cadence; label: string; hint: string }[] = [
   { value: 'calm', label: 'Calm', hint: 'About a quarter of the reel' },
   { value: 'reel', label: 'Reel', hint: 'Up to 40 %, at most 3 scenes (default)' },
-  { value: 'dense', label: 'Dense', hint: 'About half; past the talking-head limits' },
+  {
+    value: 'dense',
+    label: 'Dense',
+    hint: 'About half; past the talking-head limits; opens on pictures above and below you',
+  },
 ];
 
 const ROUTE_WORDS: Readonly<Record<string, string>> = {

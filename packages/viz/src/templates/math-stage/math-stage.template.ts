@@ -63,7 +63,7 @@ export const mathStageTemplate = defineTemplate({
   id: 'math-stage',
   summary:
     'A sum built line by line as it is said, the result in the accent colour, over the blurred speaker. Data: lines[2–4], result last',
-  layouts: ['full-screen', 'behind-speaker'],
+  layouts: ['full-screen', 'behind-speaker', 'split'],
   slots: MathStageSlots,
   stage: true,
   example: {

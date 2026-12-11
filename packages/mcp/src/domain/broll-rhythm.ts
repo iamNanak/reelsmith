@@ -16,6 +16,8 @@ export interface RhythmScene {
   readonly speechFromMs?: number;
   readonly speechToMs?: number;
   readonly label: string;
+  /** The opening sandwich: the speaker stays in view, so it may open the reel. */
+  readonly opener?: boolean;
 }
 
 export interface RhythmWord {
@@ -165,7 +167,7 @@ export function rhythmIssues(req: {
   const stretches = stretchesOf(scenes, req.durationMs);
   const out = [...planProblems(scenes, req.durationMs), ...anchorProblems(scenes, req.words)];
   const first = scenes[0];
-  if (first !== undefined && first.fromMs < req.cadence.hookMs)
+  if (first !== undefined && first.fromMs < req.cadence.hookMs && first.opener !== true)
     out.push(
       warning(
         'NOT_OPENING_ON_SPEAKER',

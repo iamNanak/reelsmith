@@ -185,9 +185,19 @@ function bestScore(input: ScheduleInput, line: DirectorLine): number {
   return input.ideas.get(line.id)?.[0]?.score ?? 0;
 }
 
+/** The opening line's sandwich, the one scene allowed in the hook (the speaker stays in view). */
+function openerScene(input: ScheduleInput): Scene | undefined {
+  const first = input.lines[0];
+  if (!input.cadence.openerSandwich) return undefined;
+  if (first === undefined || first.startMs >= input.cadence.hookMs) return undefined;
+  const idea = (input.ideas.get(first.id) ?? []).find((x) => x.broll?.layout === 'sandwich');
+  if (idea === undefined || input.cadence.maxScenes < 1) return undefined;
+  return { lineId: first.id, idea, ...ideaWindow(input, idea) };
+}
+
 /** Strongest lines first until the cadence's coverage is reached. */
-function mainPass(input: ScheduleInput, lines: readonly DirectorLine[]): Scene[] {
-  const taken: Scene[] = [];
+function mainPass(input: ScheduleInput, lines: readonly DirectorLine[], opener: Scene[]): Scene[] {
+  const taken: Scene[] = [...opener];
   const order = [...lines].sort(
     (a, b) => bestScore(input, b) - bestScore(input, a) || a.startMs - b.startMs,
   );
@@ -255,9 +265,12 @@ function beatOf(
     text: line.text,
   };
   const own = ctx.scenes.find((x) => x.lineId === line.id);
-  const others = (input.ideas.get(line.id) ?? [])
-    .filter((x) => x.template !== own?.idea.template || x.startWord !== own.idea.startWord)
-    .slice(0, 3);
+  const rest = (input.ideas.get(line.id) ?? []).filter(
+    (x) => x.template !== own?.idea.template || x.startWord !== own.idea.startWord,
+  );
+  // The opener's sandwich stays offered after the usual three, which keep their numbers.
+  const isSandwich = (x: BeatIdea) => x.broll?.layout === 'sandwich';
+  const others = [...rest.filter((x) => !isSandwich(x)).slice(0, 3), ...rest.filter(isSandwich)];
   const alts = others.length === 0 ? {} : { alternatives: others };
   if (own !== undefined)
     return { ...base, treatment: own.idea.treatment, idea: own.idea, why: own.idea.why, ...alts };
@@ -276,7 +289,8 @@ function beatOf(
  */
 export function scheduleBeats(input: ScheduleInput): DirectorBeat[] {
   const lines = openLines(input);
-  const picked = mainPass(input, lines);
+  const opener = openerScene(input);
+  const picked = mainPass(input, lines, opener === undefined ? [] : [opener]);
   fillPass(input, lines, picked);
   const scenes = joinClose(input, picked);
   const open = new Set(lines.map((l) => l.id));

@@ -17,7 +17,7 @@ import type { VisualCatalog, VisualFrameCheck } from '../ports/catalog.port.js';
 import type { PastedChat, ReceiptSource } from '../ports/receipt-source.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { visualFrames } from './plan-edit.js';
-import { pictureBeat } from './source-pictures.js';
+import { layoutPictureBeat, pictureBeat } from './source-pictures.js';
 
 export interface SourceDeps {
   readonly work: WorkStore;
@@ -214,7 +214,13 @@ async function sourceOne(
     case 'generate':
       return generated(deps, ctx);
     default:
-      return pictureBeat(deps.broll, { ...ctx, query: at.choice.query, perBeat: at.req.perBeat });
+      return idea.broll === undefined
+        ? pictureBeat(deps.broll, { ...ctx, query: at.choice.query, perBeat: at.req.perBeat })
+        : layoutPictureBeat(deps.broll, {
+            ...ctx,
+            query: at.choice.query,
+            perBeat: Math.max(at.req.perBeat, idea.broll.pictures),
+          });
   }
 }
 

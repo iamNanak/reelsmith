@@ -65,3 +65,24 @@ export async function pictureBeat(
     ...(note === undefined ? {} : { message: note }),
   };
 }
+
+/** How to place a sandwich or grid once its pictures are picked: add_broll in revise. */
+export function layoutPlaceHint(idea: BeatIdea): string {
+  const anchor = `anchor: { startWord: ${String(idea.startWord)}, endWord: ${String(idea.endWord)} }`;
+  const fetch = 'fetch the picks with get_broll and use their file paths (not its photo visuals); ';
+  if (idea.broll?.layout === 'sandwich') {
+    return `${fetch}place with revise add_broll { layout: "sandwich", path: <picture above>, extraPaths: [<picture below>], ${anchor} }`;
+  }
+  return `${fetch}place with revise add_broll { layout: "grid", path: <first shot>, extraPaths: [<3–11 more shots>], ${anchor} } (swapMs 150–350, cells 4 or 2)`;
+}
+
+/** A sandwich or grid beat: picture candidates (perBeat covers its pictures) and how to place them. */
+export async function layoutPictureBeat(
+  broll: BrollLibrary,
+  req: PictureRequest,
+): Promise<PictureSourced> {
+  const found = await pictureBeat(broll, req);
+  if (found.status !== 'pick') return found;
+  const hint = layoutPlaceHint(req.idea);
+  return { ...found, message: found.message === undefined ? hint : `${found.message}; ${hint}` };
+}
