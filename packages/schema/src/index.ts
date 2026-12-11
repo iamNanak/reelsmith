@@ -50,6 +50,14 @@ export {
   type BrollLayout,
 } from './domain/broll.js';
 export { brollIssues, type BrollCheckInput } from './domain/analysis-check-broll.js';
+export {
+  STAGE_MAX_ITEMS,
+  STAGE_POSITIONS,
+  StageSchema,
+  type Stage,
+  type StagePosition,
+} from './domain/stage.js';
+export { stageIssues, type StageCheckInput } from './domain/analysis-check-stage.js';
 export { SPLIT_SEAM_PX, splitActiveRange, splitRow } from './domain/split-layout.js';
 export {
   ACCENT_KINDS,

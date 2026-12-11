@@ -3,6 +3,7 @@ import { checkCaptionWords } from './analysis-check-captions.js';
 import { brollIssues } from './analysis-check-broll.js';
 import { gradeRangeIssues } from './analysis-check-grade.js';
 import { splitIssues } from './analysis-check-split.js';
+import { stageIssues } from './analysis-check-stage.js';
 import { checkPlanExtras } from './analysis-check-extras.js';
 import { checkCutsAgainstWords } from './analysis-check-cuts.js';
 import { checkCutRanges } from './analysis-check-ranges.js';
@@ -42,6 +43,7 @@ export function checkPlanAgainstAnalysis(plan: EditPlan, analysis: Analysis): Pl
     ...gradeRangeIssues({ grade: plan.grade, timeline, wordCount: words.length }),
     ...splitIssues({ plan, timeline }),
     ...brollIssues({ plan, timeline, masks: analysis.masks, wordCount: words.length }),
+    ...stageIssues({ plan, timeline, masks: analysis.masks, wordCount: words.length }),
   ];
 }
 
