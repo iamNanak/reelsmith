@@ -25,7 +25,8 @@ export function withStage(
     if (on === undefined) return ctx;
     const blur = on.backdrop !== 'white';
     const backdrop = blur ? stages.backdrops.get(on.id) : undefined;
-    const stage = { view: on.view, blur, backdrop, look: stages.look };
+    const head = on.headTopY === undefined ? {} : { headTopY: on.headTopY };
+    const stage = { view: on.view, blur, backdrop, look: stages.look, ...head };
     return { ...ctx, stage };
   };
 }

@@ -4,7 +4,7 @@ import type { FrameView, Rect, Size } from './geometry.js';
 type Point = { readonly x: number; readonly y: number };
 
 /**
- * A stage: the speaker cut out, shrunk and placed at the bottom of the frame over a blurred
+ * A stage: the speaker cut out, shrunk and placed at the bottom of the frame over a plain
  * backdrop. The whole camera frame is drawn into `dest`, so the speaker keeps their framing.
  */
 export interface StagePlace {
@@ -24,28 +24,54 @@ export function stagePlace(asked: StagePlace | undefined, index: number): StageP
   return asked ?? TURNS[index % TURNS.length] ?? { position: 'center', scale: 0.6 };
 }
 
-/** Where the whole frame lands: `scale` of its size, standing on the bottom edge. */
-export function stageDest(place: StagePlace, size: Size): Rect {
+/** The speaker's face on the camera frame, frame pixels: its centre across, its top and bottom. */
+export interface StageFace {
+  readonly cx: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Where the face's centre lands across the frame, per position. */
+const FACE_X: Readonly<Record<StagePosition, number>> = { center: 0.5, right: 0.72, left: 0.28 };
+
+/**
+ * Where the whole frame lands: `scale` of its size, standing on the bottom edge; with the face
+ * known, moved across so the face sits on its position's line.
+ */
+export function stageDest(place: StagePlace, size: Size, face?: StageFace): Rect {
   const width = size.width * place.scale;
   const height = size.height * place.scale;
   const left = { center: (size.width - width) / 2, right: size.width - width, left: 0 };
-  return { x: left[place.position], y: size.height - height, width, height };
+  const x =
+    face === undefined
+      ? left[place.position]
+      : size.width * FACE_X[place.position] - face.cx * place.scale;
+  return { x, y: size.height - height, width, height };
 }
 
 /**
  * The view that draws the whole frame into `dest`: a source rect larger than the frame, which
  * the canvas clips to the frame and maps onto `dest`.
  */
-export function stageView(place: StagePlace, size: Size): FrameView {
-  const dest = stageDest(place, size);
-  const s = place.scale;
+export function stageView(dest: Rect, size: Size): FrameView {
+  const s = dest.width / size.width;
   return { x: -dest.x / s, y: -dest.y / s, width: size.width / s, height: size.height / s };
 }
 
-/** A frame point moved the way the stage moves the speaker. */
-export function stagePoint(place: StagePlace, size: Size, point: Point): Point {
-  const dest = stageDest(place, size);
-  return { x: dest.x + point.x * place.scale, y: dest.y + point.y * place.scale };
+/** A frame point moved the way the stage moves the speaker into `dest`. */
+export function stagePoint(at: { dest: Rect; size: Size }, point: Point): Point {
+  const s = at.dest.width / at.size.width;
+  return { x: at.dest.x + point.x * s, y: at.dest.y + point.y * s };
+}
+
+/** Hair above the face box, as a share of the face's height. */
+const HAIR = 0.45;
+
+/** The top of the speaker's head on the stage, frame pixels; undefined without a face. */
+export function stageHeadTop(dest: Rect, size: Size, face: StageFace | undefined) {
+  if (face === undefined) return undefined;
+  const s = dest.width / size.width;
+  return dest.y + (face.top - HAIR * (face.bottom - face.top)) * s;
 }
 
 /** A stage starts this early, or right after the stage before it. */

@@ -25,7 +25,7 @@ const stage = (id: string, startWord: number, endWord: number) => ({
 describe('setUpStages', () => {
   it('schedules kept stages in time order, alternating the speaker’s place', () => {
     const p = plan({ stages: [stage('late', 13, 15), stage('early', 1, 3)] });
-    const stages = setUpStages(p, buildTimeline(p, fixtureAnalysis), SIZE);
+    const stages = setUpStages(p, buildTimeline(p, fixtureAnalysis), { size: SIZE });
     expect(stages.map((s) => [s.id, s.place.position, s.backdrop])).toEqual([
       ['early', 'center', 'white'],
       ['late', 'right', 'white'],
@@ -41,7 +41,7 @@ describe('stagedToFrame', () => {
       stages: [{ ...stage('s', 1, 3), speaker: { position: 'center', scale: 0.5 } }],
     });
     const timeline = buildTimeline(p, fixtureAnalysis);
-    const stages = setUpStages(p, timeline, SIZE);
+    const stages = setUpStages(p, timeline, { size: SIZE });
     const toFrame = stagedToFrame((pt) => pt, { stages, timeline, size: SIZE });
     expect(toFrame({ x: 540, y: 0 }, 1_000)).toEqual({ x: 540, y: 960 });
     expect(toFrame({ x: 540, y: 0 }, 6_000)).toEqual({ x: 540, y: 0 });
@@ -73,7 +73,7 @@ describe('stage pictures', () => {
     const media = { b: { kind: 'image' as const, path: '/real/b.jpg', width: 10, height: 10 } };
     const pictures = stagePictures(p, timeline, media);
     expect(pictures.map((x) => x.path)).toEqual(['/real/b.jpg', '/v.jpg']);
-    const paths = stagePicturePaths(setUpStages(p, timeline, SIZE), pictures);
+    const paths = stagePicturePaths(setUpStages(p, timeline, { size: SIZE }), pictures);
     expect([...paths]).toEqual([
       ['s1', '/v.jpg'],
       ['s2', '/real/b.jpg'],

@@ -269,3 +269,53 @@ describe('CaptionPass scrim', () => {
     expect(calls(footage(240), false)).toEqual(['layer', 'layer']);
   });
 });
+
+describe('CaptionPass on white', () => {
+  const look = captionLookFor(frameLayout(NINE_SIXTEEN, NINE_SIXTEEN), DEFAULT_CAPTION_DESIGN);
+  const dark: RgbaFrame = {
+    ...NINE_SIXTEEN,
+    data: new Uint8Array(NINE_SIXTEEN.width * NINE_SIXTEEN.height * 4).fill(20),
+  };
+
+  function layers(at: { white?: boolean; headTopY?: number }): RgbaRegion[] {
+    const surface = createFakeSurface(NINE_SIXTEEN);
+    const drawn: RgbaRegion[] = [];
+    const spy = { ...surface, drawLayer: (r: RgbaRegion) => drawn.push(r) };
+    const pass = new CaptionPass({
+      surface: spy,
+      painter: createFakePainter(NINE_SIXTEEN),
+      pages: [page],
+      layouts: [layout],
+      look,
+      rate: { num: 30, den: 1 },
+      ...(at.white === true ? { whiteRanges: [{ startMs: 0, endMs: 1000 }] } : {}),
+    });
+    const stage =
+      at.headTopY === undefined
+        ? {}
+        : {
+            stage: {
+              view: { x: 0, y: 0, width: 1, height: 1 },
+              blur: false,
+              backdrop: undefined,
+              look: { blurPx: 0, darken: 0 },
+              headTopY: at.headTopY,
+            },
+          };
+    pass.render(dark, { ...ctx(0), ...stage });
+    return drawn;
+  }
+
+  it('puts a page over a wide picture on a solid #1E1D1C pill, in place', () => {
+    const [pill, text] = layers({ white: true });
+    const mid = Math.floor((pill?.box.height ?? 0) / 2) * (pill?.box.width ?? 0) * 4 + 4 * 20;
+    expect([...(pill?.data.subarray(mid, mid + 4) ?? [])]).toEqual([0x1e, 0x1d, 0x1c, 255]);
+    expect(text?.box.y).toBe(layers({})[0]?.box.y);
+  });
+
+  it('lifts the page and its pill above a shrunk speaker’s head', () => {
+    const [pill, text] = layers({ headTopY: 900 });
+    expect((pill?.box.y ?? 0) + (pill?.box.height ?? 0)).toBeLessThanOrEqual(900);
+    expect(text?.box.y ?? 0).toBeLessThan(layers({})[0]?.box.y ?? 0);
+  });
+});

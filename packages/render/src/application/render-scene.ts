@@ -11,6 +11,7 @@ import {
   type FrameRate,
   type PlanIssue,
   type Result,
+  type TimeRange,
 } from '@reelsmith/schema';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import { sourceToFrameAt, type SourceToFrameAt } from '../domain/camera-view.js';
@@ -31,7 +32,8 @@ import { hookEndOf } from './hook-overlaps.js';
 import { setUpHookScene, type HookPlacer } from './hook-scene.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
-import { setUpStages, stagedToFrame, type ScheduledStage } from './stage-setup.js';
+import { setUpStages, stagedToFrame, wideWindows, type ScheduledStage } from './stage-setup.js';
+import { stageFace } from '../domain/stage-face.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
 import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
 import { setUpEmojis, type ScheduledEmoji } from './emoji-setup.js';
@@ -64,6 +66,8 @@ export interface RenderScene {
   readonly emojis: readonly ScheduledEmoji[];
   /** The plan's stages on the output timeline; empty draws none. */
   readonly stages: readonly ScheduledStage[];
+  /** Output ms where a wide picture stands on white: captions there go on a dark pill. */
+  readonly whiteWindows: readonly TimeRange[];
   readonly issues: readonly PlanIssue[];
 }
 
@@ -282,14 +286,20 @@ function sceneCamera(
 }
 
 /** The stages, and face points moved onto them for the visuals laid out clear of the speaker. */
-function stageScene(
-  plan: EditPlan,
-  prepared: PreparedRender,
-  at: { size: Size; toFrame: SourceToFrameAt },
+async function stageScene(
+  deps: SceneDeps,
+  req: SceneRequest,
+  at: { prepared: PreparedRender; size: Size; toFrame: SourceToFrameAt },
 ) {
-  const stages = setUpStages(plan, prepared.timeline, at.size);
-  const timeline = prepared.timeline;
-  return { stages, onStage: stagedToFrame(at.toFrame, { stages, timeline, size: at.size }) };
+  const { plan } = req;
+  const timeline = at.prepared.timeline;
+  const white = wideWindows(plan, timeline);
+  if ((plan.stages ?? []).length === 0) return { stages: [], onStage: at.toFrame, white };
+  const track = await readFaceSamples(deps.faceTracks, req.faceTrackPath);
+  const face = 'problem' in track ? undefined : stageFace(track.samples, at.toFrame);
+  const stages = setUpStages(plan, timeline, { size: at.size, face });
+  const onStage = stagedToFrame(at.toFrame, { stages, timeline, size: at.size });
+  return { stages, onStage, white };
 }
 
 export async function setUpScene(
@@ -301,7 +311,7 @@ export async function setUpScene(
   const layout = frameLayout(size, prepared.designSize);
   const camera = await sceneCamera(deps, req, { prepared, size });
   const toFrame = faceToFrame(req, prepared, size);
-  const { stages, onStage } = stageScene(req.plan, prepared, { size, toFrame });
+  const { stages, onStage, white } = await stageScene(deps, req, { prepared, size, toFrame });
   const visuals = await sceneVisuals(deps, req, { prepared, size, toFrame: onStage });
   const face = await captionFace(deps, req, toFrame);
   const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
@@ -323,6 +333,7 @@ export async function setUpScene(
     broll,
     emojis: emojis.emojis,
     stages,
+    whiteWindows: white,
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues, ...emojis.issues],
   };
 }

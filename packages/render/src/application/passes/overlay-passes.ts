@@ -12,6 +12,7 @@ import type { CueLayer } from '../../domain/hook-cue.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
+import { CaptionPills } from './caption-pills.js';
 import { CaptionScrims } from './caption-scrims.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
@@ -76,6 +77,8 @@ export interface CaptionPassInput {
   readonly hiddenRanges?: CaptionHiddenRanges;
   /** A soft backing under pages whose footage is busy or bright (on unless false). */
   readonly scrim?: boolean;
+  /** Output ms where a wide picture stands on white: pages there go on a dark pill. */
+  readonly whiteRanges?: readonly { readonly startMs: number; readonly endMs: number }[];
 }
 
 interface Painted {
@@ -106,9 +109,11 @@ function shownAt(look: CaptionLook, layout: CaptionLayout, at: CaptionState & Po
 export class CaptionPass implements LayerPass {
   private last: Painted | undefined;
   private readonly scrims: CaptionScrims | undefined;
+  private readonly pills: CaptionPills;
 
   constructor(private readonly input: CaptionPassInput) {
     this.scrims = input.scrim === false ? undefined : new CaptionScrims(input.look);
+    this.pills = new CaptionPills(input.look);
   }
 
   render(frame: RgbaFrame, ctx: PassContext): void {
@@ -116,7 +121,7 @@ export class CaptionPass implements LayerPass {
     const at = this.captionAt(ctx.atMs);
     if (at === undefined) return;
     const { state, layout } = at;
-    this.drawScrim(state.pageIndex, layout, { frame, ctx });
+    const dy = this.drawBacking(state.pageIndex, layout, { frame, ctx });
     const clock = { rate: input.rate, atMs: ctx.atMs };
     const scaleKey = Math.round(popScaleFor(input.look.highlight, state.unit, clock) * 1000);
     const { shown, motion } = shownAt(input.look, layout, { ...state, ...clock });
@@ -130,7 +135,25 @@ export class CaptionPass implements LayerPass {
     const moment = { ...state, scaleKey, shown, motion };
     const painted = same ? last : this.paint(layout, moment, ctx.atMs);
     // The same region object again lets the surface reuse its upload (0006 tuned hybrid).
-    if (painted.region !== undefined) input.surface.drawLayer(painted.region);
+    if (painted.region !== undefined) input.surface.drawLayer(this.pills.lift(painted.region, dy));
+  }
+
+  /** A dark pill on white (lifted over a shrunk speaker), else the adaptive scrim; the lift. */
+  private drawBacking(
+    page: number,
+    layout: CaptionLayout,
+    at: { frame: RgbaFrame; ctx: PassContext },
+  ) {
+    const { stage, atMs } = at.ctx;
+    const white = (this.input.whiteRanges ?? []).some((r) => r.startMs <= atMs && atMs < r.endMs);
+    if (stage === undefined && !white) {
+      this.drawScrim(page, layout, at);
+      return 0;
+    }
+    const dy = this.pills.liftFor(layout, stage?.headTopY);
+    const pill = this.pills.pillFor(page, layout, dy);
+    if (pill !== undefined) this.input.surface.drawLayer(pill);
+    return dy;
   }
 
   /** The page's adaptive scrim, under its text, when the footage there needs one. */

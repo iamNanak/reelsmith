@@ -235,7 +235,11 @@ async function framePasses(
     surface,
     painter,
     cues: context.cues,
-    captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
+    captions: {
+      ...captions,
+      hiddenRanges: scene.captionHiddenRanges,
+      whiteRanges: scene.whiteWindows,
+    },
     maskReady: prepared.maskReady,
     skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
     ...(emojis.emojis === undefined ? {} : { emojis: emojis.emojis }),

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   nearestPicture,
   stageDest,
+  stageHeadTop,
   stagePlace,
   stagePoint,
   stageView,
@@ -35,8 +36,8 @@ describe('stageDest and stageView', () => {
 
   it('gives a view whose frame corners land on the dest corners', () => {
     const place = { position: 'right' as const, scale: 0.45 };
-    const view = stageView(place, size);
     const dest = stageDest(place, size);
+    const view = stageView(dest, size);
     // drawImage maps view → (0,0,W,H): frame point p lands at (p - view) * W / view.width.
     const land = (x: number, y: number) => ({
       x: ((x - view.x) * size.width) / view.width,
@@ -50,7 +51,19 @@ describe('stageDest and stageView', () => {
 
   it('moves a frame point with the speaker', () => {
     const place = { position: 'center' as const, scale: 0.6 };
-    expect(stagePoint(place, size, { x: 540, y: 0 })).toEqual({ x: 540, y: 768 });
+    const dest = stageDest(place, size);
+    expect(stagePoint({ dest, size }, { x: 540, y: 0 })).toEqual({ x: 540, y: 768 });
+  });
+
+  it('puts the face on its position line, and finds the head top above it', () => {
+    const face = { cx: 400, top: 500, bottom: 700 };
+    const centre = stageDest({ position: 'center', scale: 0.6 }, size, face);
+    expect(centre.x + 400 * 0.6).toBeCloseTo(540);
+    const right = stageDest({ position: 'right', scale: 0.45 }, size, face);
+    expect(right.x + 400 * 0.45).toBeCloseTo(1080 * 0.72);
+    // Face top 500, less 45 % of its 200 px height for hair, at 0.6 below y 768.
+    expect(stageHeadTop(centre, size, face)).toBeCloseTo(768 + 410 * 0.6);
+    expect(stageHeadTop(centre, size, undefined)).toBeUndefined();
   });
 });
 

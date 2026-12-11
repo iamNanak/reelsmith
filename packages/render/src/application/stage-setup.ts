@@ -7,12 +7,15 @@ import {
 } from '@reelsmith/schema';
 import type { BrollMediaMap } from '../domain/broll-media.js';
 import type { SourceToFrameAt } from '../domain/camera-view.js';
-import type { FrameView, Size } from '../domain/geometry.js';
+import type { FrameView, Rect, Size } from '../domain/geometry.js';
 import {
   nearestPicture,
+  stageDest,
+  stageHeadTop,
   stagePlace,
   stagePoint,
   stageView,
+  type StageFace,
   stageWindows,
   type StagePicture,
   type StagePlace,
@@ -23,13 +26,22 @@ export interface ScheduledStage {
   readonly id: string;
   readonly window: TimeRange;
   readonly place: StagePlace;
+  /** Where the whole camera frame lands on the canvas. */
+  readonly dest: Rect;
   readonly view: FrameView;
+  /** The top of the speaker's head, frame pixels: captions go above it. Unknown without a face. */
+  readonly headTopY?: number;
   /** `white` (default): plain white; `broll` and `speaker` are the opt-in blurs. */
   readonly backdrop: 'white' | 'broll' | 'speaker';
 }
 
 /** The plan's stages whose words are kept, in time order, each with its place and view. */
-export function setUpStages(plan: EditPlan, timeline: Timeline, size: Size): ScheduledStage[] {
+export function setUpStages(
+  plan: EditPlan,
+  timeline: Timeline,
+  at: { readonly size: Size; readonly face?: StageFace | undefined },
+): ScheduledStage[] {
+  const { size, face } = at;
   const kept = (plan.stages ?? []).flatMap((stage) => {
     const words = resolveAnchor(timeline, stage.anchor);
     return words === undefined ? [] : [{ stage, words }];
@@ -38,11 +50,15 @@ export function setUpStages(plan: EditPlan, timeline: Timeline, size: Size): Sch
   const windows = stageWindows(kept.map((k) => k.words));
   return kept.map(({ stage }, k) => {
     const place = stagePlace(stage.speaker, k);
+    const dest = stageDest(place, size, face);
+    const headTopY = stageHeadTop(dest, size, face);
     return {
       id: stage.id,
       window: windows[k] ?? { startMs: 0, endMs: 0 },
       place,
-      view: stageView(place, size),
+      dest,
+      view: stageView(dest, size),
+      ...(headTopY === undefined ? {} : { headTopY }),
       backdrop: stage.backdrop ?? 'white',
     };
   });
@@ -69,7 +85,9 @@ export function stagedToFrame(
     const p = toFrame(point, sourceMs);
     const out = toOutputMs(at.timeline, sourceMs);
     const stage = out === undefined ? undefined : stageAt(at.stages, out);
-    return p === undefined || stage === undefined ? p : stagePoint(stage.place, at.size, p);
+    return p === undefined || stage === undefined
+      ? p
+      : stagePoint({ dest: stage.dest, size: at.size }, p);
   };
 }
 
@@ -107,4 +125,19 @@ export function stagePicturePaths(
     if (path !== undefined) out.set(stage.id, path);
   }
   return out;
+}
+
+/** viz motion: a visual enters this early and holds this long after its last word. */
+const VISUAL_LEAD_MS = 200;
+const VISUAL_HOLD_MS = 800;
+
+/** Output windows of the wide pictures standing on white (photo, frame wide). */
+export function wideWindows(plan: EditPlan, timeline: Timeline): TimeRange[] {
+  return (plan.visuals ?? []).flatMap((visual) => {
+    if (visual.template !== 'photo' || visual.data['frame'] !== 'wide') return [];
+    const words = resolveAnchor(timeline, visual.anchor);
+    if (words === undefined) return [];
+    const startMs = Math.max(0, words.startMs - VISUAL_LEAD_MS);
+    return [{ startMs, endMs: words.endMs + VISUAL_HOLD_MS }];
+  });
 }

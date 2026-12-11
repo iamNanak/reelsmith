@@ -45,6 +45,8 @@ export interface PassContext {
     readonly blur: boolean;
     readonly backdrop: RgbaImage | undefined;
     readonly look: BlurLook;
+    /** The top of the shrunk speaker's head, frame pixels; captions go above it. */
+    readonly headTopY?: number;
   };
   /** Fresh for each frame. */
   readonly marks: FrameMarks;

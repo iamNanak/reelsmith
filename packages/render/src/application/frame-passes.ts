@@ -65,6 +65,8 @@ export interface PassInput {
     readonly layouts: readonly CaptionLayout[];
     /** Output ms where no caption draws (the hook card); absent hides nothing. */
     readonly hiddenRanges?: CaptionHiddenRanges;
+    /** Output ms where a wide picture stands on white: captions go on a dark pill. */
+    readonly whiteRanges?: readonly { readonly startMs: number; readonly endMs: number }[];
   };
   readonly look: CaptionLook;
   /** False skips the masked speaker pass for the whole render. */
@@ -202,7 +204,7 @@ function passList(
   extras: { visuals: ReturnType<typeof visualPasses>; emojis: EmojiPass | undefined },
 ): LayerPass[] {
   const { visuals, emojis } = extras;
-  const { pages, layouts, hiddenRanges } = input.captions;
+  const { pages, layouts, hiddenRanges, whiteRanges } = input.captions;
   const broll = brollPasses(input);
   return [
     new FootagePass(input.surface),
@@ -223,6 +225,7 @@ function passList(
       look: input.look,
       rate: input.rate,
       ...(hiddenRanges === undefined ? {} : { hiddenRanges }),
+      ...(whiteRanges === undefined ? {} : { whiteRanges }),
     }),
   ];
 }

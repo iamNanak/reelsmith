@@ -64,6 +64,8 @@ export interface ScrimShape {
   readonly alpha: number;
   /** The ink is light: the scrim is black; under dark ink it is white. */
   readonly lightInk: boolean;
+  /** A solid colour instead (a caption pill), with this soft edge in pixels. */
+  readonly solid?: { readonly rgb: readonly [number, number, number]; readonly edgePx: number };
 }
 
 /** Distance from a point to a rounded rect's edge: negative inside. */
@@ -87,7 +89,7 @@ export function scrimRegion(shape: ScrimShape): { box: Rect; data: Uint8Array } 
   const { text, fontPx } = shape;
   const padX = Math.round(0.55 * fontPx);
   const padY = Math.round(0.3 * fontPx);
-  const feather = Math.max(1, Math.round(0.4 * fontPx));
+  const feather = shape.solid?.edgePx ?? Math.max(1, Math.round(0.4 * fontPx));
   const core = {
     x: text.x - padX,
     y: text.y - padY,
@@ -100,13 +102,16 @@ export function scrimRegion(shape: ScrimShape): { box: Rect; data: Uint8Array } 
   const box = clampBox({ ...outer, ...size }, shape.frame);
   if (box.width === 0 || box.height === 0) return undefined;
   const data = new Uint8Array(box.width * box.height * 4);
-  const ink = shape.lightInk ? 0 : 255;
+  const grey = shape.lightInk ? 0 : 255;
+  const [r, g, b] = shape.solid?.rgb ?? [grey, grey, grey];
   for (let row = 0; row < box.height; row += 1) {
     for (let col = 0; col < box.width; col += 1) {
       const distance = roundedDistance(box.x + col + 0.5, box.y + row + 0.5, core);
       const t = Math.min(1, Math.max(0, distance / feather));
       const at = (row * box.width + col) * 4;
-      data.fill(ink, at, at + 3);
+      data[at] = r;
+      data[at + 1] = g;
+      data[at + 2] = b;
       data[at + 3] = Math.round(255 * shape.alpha * (1 - t * t * (3 - 2 * t)));
     }
   }
