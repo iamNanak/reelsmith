@@ -118,6 +118,8 @@ export interface DraftReply extends ToolAnswer {
   readonly videoPath?: string;
   readonly audioPath?: string;
   readonly audioMime?: string;
+  /** AAC encoder priming at the audio master's start, in seconds (absent: 0). */
+  readonly audioPrimingSec?: number;
   readonly firstFrame?: number;
   readonly frameCount?: number;
   readonly fps?: number;

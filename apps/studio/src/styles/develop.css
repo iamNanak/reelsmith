@@ -320,6 +320,18 @@
   display: none;
 }
 
+/* The draft's Retry inside the badge: the badge ignores the pointer, its button does not. */
+.player-badge-action {
+  margin-left: var(--s2);
+  padding: 0 8px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.player-badge-action[hidden] {
+  display: none;
+}
+
 .preview-mode {
   flex: none;
 }

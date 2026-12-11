@@ -82,5 +82,5 @@ export function buildControls(req: {
     readout,
     req.extra,
   ]);
-  return { element, update };
+  return { element, update, play };
 }

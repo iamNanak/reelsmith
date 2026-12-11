@@ -4,6 +4,7 @@ import type { AssetsInfo, JobView, RenderOutput } from './api.js';
 import type { InstallRun } from './install-text.js';
 import type { RenderOptions } from './render-options.js';
 import type { Anchor } from './plan-slots.js';
+import { INITIAL_PREVIEW, type PreviewMode, type PreviewState } from './preview/preview-state.js';
 import type { BrandKitView, Segment, VersionView } from './producer/producer-api.js';
 
 export type TabId =
@@ -33,20 +34,7 @@ export interface CommentEntry {
   readonly source?: string | undefined;
 }
 
-/** What the centre preview plays: live draft windows, the latest render, or the raw clip. */
-export type PreviewMode = 'draft' | 'final' | 'raw';
-
-/**
- * The draft preview's state (same shape as `PreviewState` in preview/preview-state.ts, which
- * owns the transitions); the badge shows `message ?? error`.
- */
-export interface DraftPreview {
-  readonly status:
-    'off' | 'blocked' | 'stale' | 'drafting' | 'ready' | 'starved' | 'failed' | 'suspended';
-  readonly message?: string;
-  readonly error?: string;
-  readonly suspendedBy?: 'render' | 'hidden';
-}
+export type { PreviewMode } from './preview/preview-state.js';
 
 export type RenderStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
 
@@ -102,8 +90,8 @@ export interface StudioState {
   readonly installs: readonly InstallRun[];
   /** Draft / Final / Raw switch under the preview (saved in localStorage). */
   readonly previewMode: PreviewMode;
-  /** The draft preview's status, set by the draft controller. */
-  readonly draft: DraftPreview;
+  /** The draft preview's status, set by the draft controller; the badge shows message ?? error. */
+  readonly draft: PreviewState;
 }
 
 export const initialState: StudioState = {
@@ -121,7 +109,7 @@ export const initialState: StudioState = {
   panelTick: 0,
   installs: [],
   previewMode: 'draft',
-  draft: { status: 'off' },
+  draft: INITIAL_PREVIEW,
 };
 
 type Listener = (state: StudioState, previous: StudioState) => void;
@@ -161,4 +149,24 @@ export function watch<T>(store: Store, pickSlice: (s: StudioState) => T, run: (v
 function sameSlice(a: unknown, b: unknown): boolean {
   if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
   return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+/**
+ * Runs `run` when one of the picked values changes (by identity), compared with what THIS
+ * follower saw last, never with the listener's `previous`: a store.set made inside another
+ * listener re-notifies the outer set's later listeners with a stale `previous`, which would run
+ * a `watch` twice. Does not run at once. Returns the unsubscribe.
+ */
+export function follow(
+  store: Store,
+  pick: (s: StudioState) => readonly unknown[],
+  run: () => void,
+): () => void {
+  let last = pick(store.get());
+  return store.subscribe((state) => {
+    const next = pick(state);
+    if (next.length === last.length && next.every((value, i) => value === last[i])) return;
+    last = next;
+    run();
+  });
 }

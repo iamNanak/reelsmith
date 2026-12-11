@@ -60,6 +60,15 @@ export function covers(buffer: BufferLike, sec: number): boolean {
   return false;
 }
 
+/** True when one buffered range holds all of [start, end]. */
+export function spans(buffer: BufferLike, range: { start: number; end: number }): boolean {
+  const { buffered } = buffer;
+  for (let i = 0; i < buffered.length; i += 1) {
+    if (buffered.start(i) <= range.start && buffered.end(i) >= range.end) return true;
+  }
+  return false;
+}
+
 /** One operation at a time, in call order; a failed one does not block the next. */
 export function serial() {
   let tail: Promise<unknown> = Promise.resolve();

@@ -20,7 +20,7 @@ function chosenOutput(state: StudioState) {
 }
 
 /** In draft mode the clip shows only while there is no draft to show. */
-function draftFallsBack(state: StudioState): boolean {
+export function draftFallsBack(state: StudioState): boolean {
   const { status } = state.draft;
   return status === 'off' || status === 'blocked' || status === 'failed';
 }

@@ -5,7 +5,15 @@
 // playhead and retry the append once. The browser may also drop audio on its own (memory
 // pressure), so the last audio master is kept and appended again when it no longer covers
 // the playhead.
-import { covers, lastBufferedEnd, removeIn, serial, update, type BufferLike } from './mse-ops.js';
+import {
+  covers,
+  lastBufferedEnd,
+  removeIn,
+  serial,
+  spans,
+  update,
+  type BufferLike,
+} from './mse-ops.js';
 
 export type { BufferLike } from './mse-ops.js';
 
@@ -24,6 +32,11 @@ export interface MseFeed {
   /** Appends the kept master again when audio no longer holds `sec`; true when it did. */
   ensureAudio(sec: number): Promise<boolean>;
   appendWindow(w: { startSec: number; bytes: ArrayBuffer }): Promise<void>;
+  /**
+   * True when the VIDEO buffer alone holds all of [startSec, endSec] (the element's buffered is
+   * audio ∩ video, so it cannot tell a dropped window from missing audio).
+   */
+  videoSpans(startSec: number, endSec: number): boolean;
   removeRange(startSec: number, endSec: number): Promise<void>;
   /** Keeps −30 s … +60 s of video around the playhead; drops the rest. */
   evictAround(playheadSec: number, durationSec: number): Promise<void>;
@@ -148,6 +161,8 @@ function videoPart(video: BufferLike, req: { queue: Queue; clock: FeedClock }) {
         video.timestampOffset = w.startSec;
         return appendWithRetry(video, w.bytes, clock);
       }),
+    videoSpans: (startSec: number, endSec: number) =>
+      spans(video, { start: startSec, end: endSec }),
     removeRange: (startSec: number, endSec: number) =>
       queue(() => removeIn(video, { start: startSec, end: endSec })),
     // Only video is evicted: audio is one small master, kept whole.
