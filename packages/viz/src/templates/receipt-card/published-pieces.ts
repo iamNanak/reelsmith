@@ -7,7 +7,7 @@ import { linePiece, sourceLine, sourcePiece, urlPiece, type CardParts } from './
 import type { ReceiptCardData } from './slots.schema.js';
 
 /** The post's avatar and author, sized up with the card. */
-function headerPiece(ctx: FrameContext, column: Column, author: string | undefined): Piece {
+export function headerPiece(ctx: FrameContext, column: Column, author: string | undefined): Piece {
   const size = Math.round(Math.max(ctx.minTextPx * 1.4, ctx.bodyPx * 1.8));
   const gap = Math.round(ctx.minTextPx * 0.3);
   const name =

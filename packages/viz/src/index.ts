@@ -9,6 +9,7 @@ export type {
   DisplayRect,
   DisplayStroke,
   DisplayText,
+  TextHighlight,
   ThemeToken,
 } from './domain/display-list.js';
 export { isDisplayColor } from './domain/display-list.js';

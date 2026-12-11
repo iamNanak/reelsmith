@@ -22,7 +22,7 @@ function colorsOf(item: DisplayItem): string[] {
     case 'rect':
       return [item.fill];
     case 'text':
-      return [item.color];
+      return [item.color, ...(item.highlights ?? []).map((h) => h.fill)];
     case 'path':
       return [item.fill, item.stroke?.color].filter(
         (c): c is NonNullable<typeof c> => c !== undefined,

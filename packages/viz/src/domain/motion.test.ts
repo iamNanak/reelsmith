@@ -89,10 +89,10 @@ describe('motionAt', () => {
     const joined = [...words.slice(0, 4), { ...word(4, 'year'), joinedTo: 3 }];
     const motion = motionAt({ window, words: joined }, 1500);
     expect(motion?.spoken).toEqual([
-      { text: 'revenue', startMs: LEAD_MS },
-      { text: 'grew', startMs: LEAD_MS + 300 },
-      { text: '3x', startMs: LEAD_MS + 600 },
-      { text: 'this', startMs: LEAD_MS + 900 },
+      { text: 'revenue', startMs: LEAD_MS, endMs: LEAD_MS + 250 },
+      { text: 'grew', startMs: LEAD_MS + 300, endMs: LEAD_MS + 550 },
+      { text: '3x', startMs: LEAD_MS + 600, endMs: LEAD_MS + 850 },
+      { text: 'this', startMs: LEAD_MS + 900, endMs: LEAD_MS + 1150 },
     ]);
     expect(motionAt({ window }, 1500)?.spoken).toBeUndefined();
   });
@@ -107,7 +107,7 @@ describe('hard-cut motion (split)', () => {
     expect(first).toMatchObject({ entry: 1, opacity: 1, value: 0 });
     const last = motionAt({ window, words, hardCut: true }, window.endMs - 1);
     expect(last).toMatchObject({ entry: 1, opacity: 1 });
-    expect(last?.spoken?.[1]).toEqual({ text: 'grew', startMs: 300 });
+    expect(last?.spoken?.[1]).toEqual({ text: 'grew', startMs: 300, endMs: 550 });
   });
 
   it('settles its values by the end and stops at the next visual', () => {

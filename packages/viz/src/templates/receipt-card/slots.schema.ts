@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { imagePathSlot, slotText } from '../../domain/slots.js';
 
 const RECEIPT_KINDS = ['post', 'headline', 'chat'] as const;
+/** About four lines of the card at the 4% text floor on 9:16. */
+export const EXCERPT_CHARS = 200;
 
 const ChatMessage = z.strictObject({
   /** The sender's name or @handle. Leave it out to keep them anonymous (the default for chats). */
@@ -25,6 +27,12 @@ const ReceiptFields = z.strictObject({
     .min(1, { error: 'a chat needs at least 1 message' })
     .max(4, { error: 'at most 4 messages stay readable' })
     .optional(),
+  /**
+   * A passage copied word for word from the article or post (its lead paragraph, or the
+   * sentence the speaker reads), shown in quotes under the headline. Words the speaker reads
+   * aloud get a highlight that follows the speech. Post and headline only.
+   */
+  excerpt: slotText(EXCERPT_CHARS).optional(),
   /** When it was published, as written on the page, e.g. "12 Mar 2026". */
   date: slotText(24).optional(),
   /** Where the agent found it, shortened, e.g. "x.com/naval/status/1234". */
@@ -60,6 +68,7 @@ function chatIssues(data: Fields): Issue[] {
     issues.push(['author', "a chat has no author; put each sender's name on their message"]);
   }
   if (data.image !== undefined) issues.push(['image', 'a chat has no lead picture; drop image']);
+  if (data.excerpt !== undefined) issues.push(['excerpt', 'a chat has no excerpt; drop excerpt']);
   return issues;
 }
 

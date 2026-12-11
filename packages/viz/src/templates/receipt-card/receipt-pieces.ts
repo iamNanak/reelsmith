@@ -82,6 +82,8 @@ export interface BodyOptions {
   readonly preferredPx: number;
   /** Lines it may never exceed, however much room is left. */
   readonly maxLines: number;
+  /** Where the text came from, for issues; `data.text` by default. */
+  readonly path?: string;
 }
 
 interface BodyFit {
@@ -119,6 +121,8 @@ export interface CardParts {
   readonly before: readonly Piece[];
   readonly body: BodyOptions;
   readonly after: readonly Piece[];
+  /** Wraps the fitted main text (the spoken-word highlight). */
+  readonly mark?: (main: Piece) => Piece;
 }
 
 /** Room the main text has once the other parts take theirs. */
@@ -138,7 +142,7 @@ export function cardPieces(ctx: FrameContext, column: Column, parts: CardParts):
   const fit = bodyFit(ctx, column, { ...body, room: bodyRoom(ctx, column, parts) });
   const main = linePiece(ctx, column, {
     ...{ text: body.text, font: body.font, preferredPx: fit.px },
-    ...{ path: 'data.text', maxLines: fit.lines, color: 'text' },
+    ...{ path: body.path ?? 'data.text', maxLines: fit.lines, color: 'text' },
   });
-  return [...parts.before, main, ...parts.after];
+  return [...parts.before, parts.mark?.(main) ?? main, ...parts.after];
 }

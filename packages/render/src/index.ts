@@ -51,6 +51,7 @@ export type {
   DisplayRect,
   DisplayStroke,
   DisplayText,
+  TextHighlight,
   Theme,
   ThemeFont,
   ThemeToken,

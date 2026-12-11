@@ -52,6 +52,16 @@ export interface DisplayFont {
   readonly sizePx: number;
 }
 
+/**
+ * A marker box behind chars [from, to) of a text line (UTF-16 offsets). A fractional `to` ends
+ * inside that char, so a box can grow across a word as it is read.
+ */
+export interface TextHighlight {
+  readonly from: number;
+  readonly to: number;
+  readonly fill: DisplayColor;
+}
+
 export interface DisplayText extends Fades {
   readonly kind: 'text';
   readonly text: string;
@@ -62,6 +72,8 @@ export interface DisplayText extends Fades {
   readonly font: DisplayFont;
   readonly align: 'left' | 'center' | 'right';
   readonly color: DisplayColor;
+  /** Boxes drawn behind parts of the line, measured on the real font. */
+  readonly highlights?: readonly TextHighlight[];
 }
 
 /** Fill the box with a crop of the picture (`image-cover.ts`); without it the picture is stretched. */

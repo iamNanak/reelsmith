@@ -14,6 +14,7 @@ import type {
 } from '../ports/visual-frames.port.js';
 import { BUNDLED_FAMILIES, ckFontWeight } from './canvaskit-text.adapter.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
+import { textHighlights } from './canvaskit-text-highlights.adapter.js';
 
 /**
  * One display-list item made ready to draw with CanvasKit: its bounds (for the layer region)
@@ -145,12 +146,17 @@ function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined
   const width = paragraph.getMaxIntrinsicWidth();
   const shift = { left: 0, center: width / 2, right: width }[item.align];
   const bounds = { x: item.x - shift, y: item.y, width, height: paragraph.getHeight() };
+  const marks = textHighlights(ctx.stage, { ...item, theme: ctx.theme, paragraph });
+  // Marker boxes reach a little past the glyphs, so the layer region grows with them.
+  const pad = marks === undefined ? 0 : item.font.sizePx * 0.15;
   return {
-    bounds,
+    bounds: { ...bounds, x: bounds.x - pad, width: bounds.width + 2 * pad },
     draw: (canvas) => {
+      marks?.draw(canvas, bounds);
       canvas.drawParagraph(paragraph, bounds.x, bounds.y);
     },
     dispose: () => {
+      marks?.dispose();
       paragraph.delete();
     },
   };

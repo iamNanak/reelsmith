@@ -40,10 +40,11 @@ export function visualActiveRange(timing: MotionTiming): TimeRange {
   return { startMs, endMs: Math.max(startMs, endMs) };
 }
 
-/** A word as it is heard: its text and when it starts, in ms from the visual's start. */
+/** A word as it is heard: its text and when it starts and ends, in ms from the visual's start. */
 export interface SpokenWord {
   readonly text: string;
   readonly startMs: number;
+  readonly endMs: number;
 }
 
 /** Where one frame sits in a visual's life. Times are ms from the visual's start. */
@@ -71,7 +72,11 @@ function spokenWords(timing: MotionTiming, startMs: number): { spoken?: readonly
   if (timing.words === undefined) return {};
   const spoken = timing.words
     .filter((word) => word.joinedTo === undefined)
-    .map((word) => ({ text: word.text, startMs: word.output.startMs - startMs }));
+    .map((word) => ({
+      text: word.text,
+      startMs: word.output.startMs - startMs,
+      endMs: word.output.endMs - startMs,
+    }));
   return { spoken };
 }
 

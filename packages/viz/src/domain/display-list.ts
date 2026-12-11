@@ -48,6 +48,16 @@ export interface DisplayFont {
   readonly sizePx: number;
 }
 
+/**
+ * A marker box behind chars [from, to) of a text line (UTF-16 offsets). A fractional `to` ends
+ * inside that char, so a box can grow across a word as it is read.
+ */
+export interface TextHighlight {
+  readonly from: number;
+  readonly to: number;
+  readonly fill: DisplayColor;
+}
+
 export interface DisplayText extends ItemBase {
   readonly kind: 'text';
   /** One line; viz wraps text itself. */
@@ -58,6 +68,8 @@ export interface DisplayText extends ItemBase {
   readonly font: DisplayFont;
   readonly align: 'left' | 'center' | 'right';
   readonly color: DisplayColor;
+  /** Boxes drawn behind parts of the line, measured on the real font. */
+  readonly highlights?: readonly TextHighlight[];
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spokenStarts } from './reveal.js';
 
 const heard = (text: string) =>
-  text.split(' ').map((word, i) => ({ text: word, startMs: 100 * i }));
+  text.split(' ').map((word, i) => ({ text: word, startMs: 100 * i, endMs: 100 * i + 80 }));
 
 describe('spokenStarts', () => {
   it('times each item by its first word, ignoring case and punctuation', () => {
