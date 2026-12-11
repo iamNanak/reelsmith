@@ -23,6 +23,11 @@ const CADENCES: readonly { value: Cadence; label: string; hint: string }[] = [
   { value: 'calm', label: 'Calm', hint: 'About a quarter of the reel' },
   { value: 'reel', label: 'Reel', hint: 'Up to 40 %, at most 3 scenes (default)' },
   { value: 'dense', label: 'Dense', hint: 'About half; past the talking-head limits' },
+  {
+    value: 'documentary',
+    label: 'Documentary',
+    hint: 'Most of the reel: a new picture every 1.5–3 s, the speaker small on white under cards',
+  },
 ];
 
 const ROUTE_WORDS: Readonly<Record<string, string>> = {
@@ -36,6 +41,7 @@ const ROUTE_WORDS: Readonly<Record<string, string>> = {
 const TREATMENT_WORDS: Readonly<Record<string, string>> = {
   speaker: 'Speaker',
   overlay: 'Overlay',
+  stage: 'Stage',
   split: 'Split',
   cover: 'Cover',
 };

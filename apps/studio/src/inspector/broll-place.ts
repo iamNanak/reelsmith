@@ -10,6 +10,7 @@ import { emptyNote, type InspectorCtx } from './context.js';
 import {
   approvals,
   chosenPicks,
+  stageCommands,
   directorFor,
   parseSourceLabel,
   type DirectorState,
@@ -145,6 +146,7 @@ async function place(ctx: InspectorCtx, s: DirectorState, sourced: Sourced): Pro
   if (fetched === undefined) return;
   if (!fetched.ok) toast(ctx.store, `Pictures: ${errorText(fetched)}`, 'error');
   const commands: Command[] = [
+    ...stageCommands(s),
     ...sourced.commands,
     ...(fetched.ok ? (fetched.commands ?? []) : []),
   ];

@@ -7,6 +7,7 @@ import {
   defaultDecisions,
   parseChat,
   parseSourceLabel,
+  stageCommands,
   type DirectorPlan,
   type DirectorState,
 } from './broll-state.js';
@@ -133,6 +134,19 @@ describe('B-roll director', () => {
     expect(parseSourceLabel('b10a. openverse:abc')).toEqual({ beat: 'b10', id: 'openverse:abc' });
     expect(parseSourceLabel('1a. Mask (openverse:x)')).toBeUndefined();
     expect(parseChat('\n\n')).toEqual([]);
+  });
+
+  it('adds the documentary stages of beats not skipped', () => {
+    const stage = (beat: string) => ({
+      id: `stage-${beat}`,
+      anchor: { startWord: 1, endWord: 2 },
+    });
+    const s = {
+      ...state(),
+      plan: { ...directorPlan, stages: [stage('b2'), stage('b3'), stage('b7')] },
+    };
+    expect(stageCommands(s).map((c) => c.stage.id)).toEqual(['stage-b2', 'stage-b7']);
+    expect(stageCommands(state())).toEqual([]);
   });
 
   it('swaps the picked picture into source_broll picks', () => {
