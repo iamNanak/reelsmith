@@ -228,7 +228,11 @@ async function fittedPicks(
   if (!stored.ok) return stored;
   const words = stored.value.analysis.transcript.words;
   const room = roomOf(words, plan.value);
-  return ok({ picks: room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks), words });
+  const fitted = room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks);
+  const picks = fitted.map((pick, k) =>
+    req.picks[k]?.pin === true ? (req.picks[k] ?? pick) : pick,
+  );
+  return ok({ picks, words });
 }
 
 /** A line's time on screen when the words' times are not known. */

@@ -114,6 +114,18 @@ describe('get_broll', () => {
     expect(result.text).toContain('BROLL_TOO_SMALL');
   });
 
+  it('keeps a pinned pick on its words, featured word or not', async () => {
+    h = await startHarness();
+    const { planId } = await analyzedAndPlanned(h);
+    const result = await h.call('get_broll', {
+      planId,
+      picks: [{ id: 'openverse:fake-store-1', startWord: 12, endWord: 14, pin: true }],
+    });
+    expect(result.structured['commands']).toMatchObject([
+      { op: 'add_visual', visual: { anchor: { startWord: 12, endWord: 14 } } },
+    ]);
+  });
+
   it('slides a pick off a featured word of the plan, and says so', async () => {
     h = await startHarness();
     const { planId } = await analyzedAndPlanned(h);

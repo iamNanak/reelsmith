@@ -79,11 +79,9 @@ export function picksOf(beats: readonly SourcedBeat[], documentary: boolean) {
     used.add(first.id);
     const layout = beat.idea.treatment === 'cover' ? 'full-screen' : 'split';
     const at = { id: first.id, startWord: beat.idea.startWord, endWord: beat.idea.endWord };
-    return [
-      documentary && layout === 'full-screen'
-        ? { ...at, layout, frame: 'wide' }
-        : { ...at, layout },
-    ];
+    if (!documentary) return [{ ...at, layout }];
+    // The documentary hook is a split from the first word; pictures after it stay wide on white.
+    return [layout === 'split' ? { ...at, layout, pin: true } : { ...at, layout, frame: 'wide' }];
   });
 }
 

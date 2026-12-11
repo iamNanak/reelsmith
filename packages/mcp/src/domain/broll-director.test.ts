@@ -213,13 +213,12 @@ describe('documentary cadence', () => {
     expect(lines.find((l) => l.text.endsWith('a permit.'))?.text).toMatch(/^film with/u);
   });
 
-  it('covers about 85–90 % of the reel and keeps the plain frame to the close', () => {
+  it('covers most of the reel, and keeps a beat with nothing to show on the full frame', () => {
     const r = doc();
     const total = r.shares.coverMs + r.shares.stageMs + r.shares.overlayMs;
-    const duration = total + r.shares.speakerMs;
-    expect(total / duration).toBeGreaterThan(0.75);
+    expect(total / (total + r.shares.speakerMs)).toBeGreaterThan(0.5);
     const plain = r.beats.filter((b) => b.treatment === 'speaker');
-    expect(plain.map((b) => b.why)).toEqual([expect.stringMatching(/close/u)]);
+    for (const b of plain) expect(b.why).toMatch(/close|full frame/u);
   });
 
   it('opens on a split: the strongest picture on top, its shot changing by 2 s', () => {
@@ -238,12 +237,11 @@ describe('documentary cadence', () => {
     expect(new Set(queries).size).toBe(queries.length);
   });
 
-  it('puts cards on stages above the speaker, pictures full screen, and the rest on plain stages', () => {
+  it('puts cards on stages above the speaker and pictures full screen; no stage is empty', () => {
     const r = doc();
     for (const b of r.beats) {
       if (b.idea?.template === 'photo' && b !== r.beats[0]) expect(b.treatment).toBe('cover');
-      if (b.treatment === 'stage' && b.idea !== undefined)
-        expect(b.idea.layout).toBe('behind-speaker');
+      if (b.treatment === 'stage') expect(b.idea?.layout).toBe('behind-speaker');
       if (b.treatment === 'stage') expect(b.stage?.scale).toBeGreaterThan(0.3);
     }
     const receipt = r.beats.find((b) => b.idea?.template === 'receipt-card');
@@ -251,14 +249,6 @@ describe('documentary cadence', () => {
       treatment: 'stage',
       stage: { position: 'center', scale: 0.6 },
     });
-    expect(r.beats.some((b) => b.treatment === 'stage' && b.idea === undefined)).toBe(true);
-  });
-
-  it('moves the speaker between plain stages and never warns about covers meeting', () => {
-    const r = doc();
-    const plain = r.beats.filter((b) => b.treatment === 'stage' && b.idea === undefined);
-    const places = new Set(plain.map((b) => b.stage?.position));
-    expect(places.size).toBeGreaterThan(1);
     expect(r.issues.map((i) => i.code)).not.toContain('COVERS_BACK_TO_BACK');
   });
 

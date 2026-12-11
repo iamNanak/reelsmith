@@ -48,8 +48,6 @@ const overlaps = (line: DirectorLine, span: { startWord: number; endWord: number
 interface Ctx {
   readonly input: ScheduleInput;
   readonly avoid: readonly { startWord: number; endWord: number }[];
-  /** Plain stages so far, so the speaker changes place from one to the next. */
-  plain: number;
   /** The previous beat was a full-screen picture. */
   afterCover: boolean;
   /** Picture searches already given a beat: no shot twice in a reel. */
@@ -103,7 +101,7 @@ const MIN_CARD_SCORE = 2;
 /** A stock picture right after another picture gives way to a stage: pictures and stages alternate. */
 const STRONG_PICTURE = 3;
 
-/** The idea the beat shows, or undefined for a plain stage. */
+/** The idea the beat shows, or undefined for the plain speaker frame. */
 function shownIdea(ctx: Ctx, idea: BeatIdea | undefined): BeatIdea | undefined {
   if (idea === undefined) return undefined;
   if (idea.treatment === 'stage') return idea.score >= MIN_CARD_SCORE ? idea : undefined;
@@ -120,16 +118,15 @@ function speakerReason(ctx: Ctx, line: DirectorLine, last: boolean): string | un
   return undefined;
 }
 
-function plainStage(ctx: Ctx, line: DirectorLine, ideas: readonly BeatIdea[]): DirectorBeat {
-  ctx.plain += 1;
+/** A beat with nothing to show stays on the full camera frame: no empty stage. */
+function plainSpeaker(ctx: Ctx, line: DirectorLine, ideas: readonly BeatIdea[]): DirectorBeat {
   ctx.afterCover = false;
-  const stage = ctx.plain % 2 === 1 ? SMALL : UNDER_CARD;
   const why =
     ideas.length === 0
-      ? 'nothing to show without guessing: the speaker on a stage, between pictures'
-      : 'the speaker on a stage between pictures (swap in an alternative for a picture or card)';
+      ? 'nothing to show without guessing: the speaker, full frame'
+      : 'the speaker, full frame, between pictures (swap in an alternative for a picture or card)';
   const alts = ideas.length === 0 ? {} : { alternatives: ideas.slice(0, 3) };
-  return { ...base(line), treatment: 'stage', stage, why, ...alts };
+  return { ...base(line), treatment: 'speaker', why, ...alts };
 }
 
 function beatFor(ctx: Ctx, line: DirectorLine, last: boolean): DirectorBeat {
@@ -143,7 +140,7 @@ function beatFor(ctx: Ctx, line: DirectorLine, last: boolean): DirectorBeat {
     return { ...base(line), treatment: 'speaker', why: reason, ...alts };
   }
   const idea = shownIdea(ctx, ideas[0]);
-  if (idea === undefined) return plainStage(ctx, line, ideas);
+  if (idea === undefined) return plainSpeaker(ctx, line, ideas);
   const rest = ideas.slice(1, 4);
   const alts = rest.length === 0 ? {} : { alternatives: rest };
   ctx.afterCover = idea.treatment !== 'stage';
@@ -155,14 +152,13 @@ function beatFor(ctx: Ctx, line: DirectorLine, last: boolean): DirectorBeat {
 }
 
 /**
- * The documentary schedule: every short beat after the hook gets a picture (full screen) or a
- * stage (the speaker cut out on plain white, a card above them when the beat has
- * one), so the plain camera frame shows only at the opening, the close and where the plan
- * already has a visual. Beats meet back to back; the speaker's place changes stage to stage.
+ * The documentary schedule: it opens on a split, then each short beat gets a picture (full
+ * width on white) or, for a card, a stage (the speaker cut out small on white under it). A beat
+ * with nothing to show keeps the full camera frame; a stage is never empty.
  */
 export function scheduleStaged(input: ScheduleInput): DirectorBeat[] {
   const ctx: Ctx = {
-    ...{ input, avoid: input.avoid ?? [], plain: 0, afterCover: false },
+    ...{ input, avoid: input.avoid ?? [], afterCover: false },
     shown: new Set<string>(),
   };
   return input.lines.map((line, k) => beatFor(ctx, line, k === input.lines.length - 1));

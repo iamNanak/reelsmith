@@ -28,6 +28,10 @@ const PickSchema = z.strictObject({
     .enum(['push-in', 'pull-out', 'pan-left', 'pan-right'])
     .optional()
     .describe('Ken Burns move (default: they take turns)'),
+  pin: z
+    .boolean()
+    .optional()
+    .describe('Keep these words even over a featured cue (the documentary hook, from word one)'),
   frame: z
     .enum(['fill', 'wide'])
     .optional()

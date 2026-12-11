@@ -89,19 +89,24 @@ export interface SourcedBeat {
 /** Card text lengths tried, longest first, until the card fits the frame. */
 const CARD_TEXT = [200, 150, 110, 80, 55];
 
+/** A stage card sits on white: dark ink, its key word on a yellow box (paper). */
+export function themeFor(idea: Pick<BeatIdea, 'treatment' | 'template'>): string {
+  if (idea.treatment === 'stage') return 'paper';
+  return idea.treatment === 'cover' && idea.template !== 'photo' ? 'cover' : 'style-default';
+}
+
 function visualFor(
   beat: DirectorBeat,
   idea: BeatIdea,
   data: Readonly<Record<string, unknown>>,
 ): Visual {
-  const opaque = idea.treatment === 'cover' && idea.template !== 'photo';
   return {
     id: `broll-${beat.id}`,
     template: idea.template,
     anchor: { startWord: idea.startWord, endWord: idea.endWord },
     layout: idea.layout,
     data: { ...data },
-    theme: opaque ? 'cover' : 'style-default',
+    theme: themeFor(idea),
   };
 }
 

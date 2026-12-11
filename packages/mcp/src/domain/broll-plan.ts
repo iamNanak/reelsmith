@@ -66,6 +66,8 @@ export interface BrollPick {
   readonly move?: 'push-in' | 'pull-out' | 'pan-left' | 'pan-right' | undefined;
   /** `wide`: full-screen as a 4:3 crop at full width on white, still (documentary). */
   readonly frame?: 'fill' | 'wide' | undefined;
+  /** Keep these words even over a featured cue (the documentary hook starts on word one). */
+  readonly pin?: boolean | undefined;
 }
 
 /** A picture is never enlarged past this: it turns soft. */
