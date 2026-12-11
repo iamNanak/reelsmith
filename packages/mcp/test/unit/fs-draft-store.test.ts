@@ -26,6 +26,13 @@ describe('fs DraftStore', () => {
     expect((await store.list()).map((f) => f.name)).toEqual(['a-1.m4a.json']);
   });
 
+  it('makes the folder when asked, so a renderer can write into it', async () => {
+    const store = createFsDraftStore(join(root, 'drafts'));
+    await store.ready();
+    await writeFile(store.pathOf('v-2.mp4.part'), 'x');
+    expect((await store.list()).map((f) => f.name)).toEqual(['v-2.mp4.part']);
+  });
+
   it('touches a draft and its meta, and removes files', async () => {
     const store = createFsDraftStore(root);
     await writeFile(store.pathOf('v-1.mp4'), 'x');

@@ -19,6 +19,7 @@ export function createMemoryDraftStore(
   let last = 0;
   const later = (): number => (last = Math.max(Date.now(), last + 1));
   return {
+    ready: () => Promise.resolve(),
     pathOf: (name) => `${dir}/${name}`,
     exists: (name) => Promise.resolve(files.has(name)),
     list: () =>

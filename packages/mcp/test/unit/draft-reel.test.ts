@@ -173,6 +173,18 @@ describe('DraftService', () => {
     expect(a.ok && b.ok && a.value.videoPath === b.value.videoPath).toBe(true);
   });
 
+  it('the same window with and without audio is one draft', async () => {
+    const s = service();
+    const fast = s.drafts.draft(ask());
+    const full = s.drafts.draft(ask({ audio: true }));
+    await settle();
+    s.videos[0]?.finish();
+    s.audios[0]?.finish();
+    expect(await fast).toMatchObject({ ok: true });
+    expect(await full).toMatchObject({ ok: true, value: { audioMime: AUDIO.mime } });
+    expect(s.videos).toHaveLength(1);
+  });
+
   it('a caller abort with no other waiter aborts the work', async () => {
     const s = service();
     const caller = new AbortController();

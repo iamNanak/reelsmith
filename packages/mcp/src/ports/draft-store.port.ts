@@ -8,6 +8,8 @@ export type { AudioMeta, DraftMeta, StoredMeta } from '../domain/draft-meta.js';
  * files by name, each with its meta saved as `<name>.json`.
  */
 export interface DraftStore {
+  /** Makes the folder, so a renderer can write a draft file into it. */
+  ready(): Promise<void>;
   /** Absolute path of a draft file in the folder. */
   pathOf(name: string): string;
   exists(name: string): Promise<boolean>;

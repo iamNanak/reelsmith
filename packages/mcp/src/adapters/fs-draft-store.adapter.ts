@@ -33,9 +33,12 @@ async function touchFile(path: string): Promise<void> {
   await utimes(path, now, now).catch(() => undefined);
 }
 
-/** The draft cache on disk; the folder is made on the first write. */
+/** The draft cache on disk; the folder is made by `ready` or the first meta write. */
 export function createFsDraftStore(dir: string): DraftStore {
   return {
+    ready: async () => {
+      await mkdir(dir, { recursive: true });
+    },
     pathOf: (name) => join(dir, name),
     exists: async (name) => (await fileOf(dir, name)) !== undefined,
     list: () => listDir(dir),

@@ -23,7 +23,10 @@ export function videoKeyText(k: {
   engine: string;
   clipSha: string;
 }): string {
-  return canonicalJson({ kind: 'draft-video', ...k });
+  // Named fields only: a caller's object may carry more (planId, audio) that must not count.
+  const { plan, canvas, look, options, startMs, endMs, stride, scale, engine, clipSha } = k;
+  const fields = { plan, canvas, look, options, startMs, endMs, stride, scale, engine, clipSha };
+  return canonicalJson({ kind: 'draft-video', format: DRAFT_FORMAT, ...fields });
 }
 
 /**
@@ -40,7 +43,9 @@ export function audioKeyText(k: {
   engine: string;
   clipSha: string;
 }): string {
-  return canonicalJson({ kind: 'draft-audio', ...k });
+  const { segments, audio, broll, styleId, voice, engine, clipSha } = k;
+  const fields = { segments, audio, broll, styleId, voice, engine, clipSha };
+  return canonicalJson({ kind: 'draft-audio', format: DRAFT_FORMAT, ...fields });
 }
 
 export const draftName = {

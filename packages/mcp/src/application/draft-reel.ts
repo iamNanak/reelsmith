@@ -148,7 +148,9 @@ export class DraftService {
     const active = activeLook(look.value);
     const { engine } = this.deps;
     const clipSha = analysis.media.sha256;
-    const videoKey = videoKeyText({ ...req, plan, canvas, look: active, engine, clipSha });
+    const { options, startMs, endMs, stride, scale } = req;
+    const window = { options, startMs, endMs, stride, scale };
+    const videoKey = videoKeyText({ ...window, plan, canvas, look: active, engine, clipSha });
     const audioKey = audioKeyText({
       segments: buildTimeline(plan, analysis).segments,
       audio: plan.audio,
@@ -201,6 +203,7 @@ export class DraftService {
     const { startMs, endMs, stride, scale } = req;
     const window = { plan: p.plan, analysis: p.analysis, canvas: p.canvas, look: p.look };
     return new SharedRun(p.video, p.video, async (signal) => {
+      await store.ready();
       const outPath = store.pathOf(p.video);
       const drawn = await renderer.video({
         ...window,
@@ -242,6 +245,7 @@ export class DraftService {
     const { renderer, store } = this.deps;
     const voice = p.voice === undefined ? {} : { voice: p.voice };
     return new SharedRun(p.audio, p.audio, async (signal) => {
+      await store.ready();
       const outPath = store.pathOf(p.audio);
       const built = await renderer.audio({
         plan: p.plan,
