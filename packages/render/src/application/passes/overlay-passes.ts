@@ -31,6 +31,14 @@ export interface PassCue {
  * half covers it). The front layer (the hook card, decision 0013) draws after the visuals and
  * keeps drawing during a split: the hook wins the opening seconds.
  */
+/**
+ * The split's visual half, or a covering B-roll, covers where back cues draw (they are also left
+ * out of cueEvents); a stage's white is the card's room, where a cue word reads as a second card.
+ */
+function backHidden(ctx: PassContext): boolean {
+  return ctx.split !== undefined || ctx.broll?.hidesBackCues === true || ctx.stage !== undefined;
+}
+
 export class CuePass implements LayerPass {
   private readonly groups = new Map<string, PassCue[]>();
 
@@ -47,9 +55,7 @@ export class CuePass implements LayerPass {
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
     const back = this.layer === 'back';
-    // The split's visual half, or a covering B-roll, covers where back cues draw; they are also
-    // left out of cueEvents.
-    if (back && (ctx.split !== undefined || ctx.broll?.hidesBackCues === true)) return;
+    if (back && backHidden(ctx)) return;
     for (const group of this.groups.values()) {
       const active = cueAt(
         group.map((cue) => cue.schedule),

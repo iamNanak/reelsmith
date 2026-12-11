@@ -73,6 +73,22 @@ describe('CuePass', () => {
     expect(split.marks.drawnUnderSpeaker).toBe(false);
   });
 
+  it('hides back cues on a stage; front cues still draw', () => {
+    const stage = {
+      ...ctx(500),
+      stage: {
+        view: { x: 0, y: 0, width: 8, height: 4 },
+        blur: false,
+        backdrop: undefined,
+        look: { blurPx: 0, darken: 0 },
+      },
+    };
+    const surface = createFakeSurface(SIZE);
+    new CuePass(surface, [cue(red, 'back')]).render(FRAME, stage);
+    new CuePass(surface, [cue(red, 'front')], 'front').render(FRAME, stage);
+    expect(surface.calls).toEqual(['layer']);
+  });
+
   it('hides back cues while a covering B-roll is on; front cues still draw', () => {
     const covered = {
       ...ctx(500),
