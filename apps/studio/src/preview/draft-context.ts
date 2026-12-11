@@ -3,7 +3,10 @@
 import type { TimelineSegment } from '@reelsmith/schema';
 import { timelineOf } from '../plan-model.js';
 import { withoutDefaults } from '../render-options.js';
-import type { StudioState } from '../store.js';
+import type { Player } from '../player/player.js';
+import { sourceToOutput } from '../player/time-map.js';
+import type { Store, StudioState } from '../store.js';
+import { windowOf } from './draft-grid.js';
 import type { PipelineAsk } from './draft-pipeline.js';
 
 export interface PageVisibility {
@@ -24,8 +27,8 @@ export function documentPage(): PageVisibility {
   };
 }
 
-export /** What the controller asks for now: the plan as drafted, and its cuts. */
-interface Current {
+/** What the controller asks for now: the plan as drafted, and its cuts. */
+export interface Current {
   readonly ask: PipelineAsk;
   readonly segments: readonly TimelineSegment[];
   readonly frameMs: number;
@@ -33,7 +36,7 @@ interface Current {
 
 export const firstError = (s: StudioState) => s.issues.find((i) => i.severity === 'error')?.message;
 
-export function currentOf(s: StudioState): Current | undefined {
+function currentOf(s: StudioState): Current | undefined {
   const timeline = timelineOf(s.plan, s.analysis);
   if (s.planId === undefined || timeline === undefined || timeline.durationMs <= 0)
     return undefined;
@@ -45,4 +48,34 @@ export function currentOf(s: StudioState): Current | undefined {
   };
   const fps = s.analysis?.media.fps ?? 30;
   return { ask, segments: timeline.segments, frameMs: 1000 / (fps > 0 ? fps : 30) };
+}
+
+/** The current ask (worked out again only when the plan, analysis or options change) and the playhead. */
+export class CurrentAsk {
+  private memo: { key: readonly unknown[]; at: Current | undefined } | undefined;
+
+  constructor(
+    private readonly store: Store,
+    private readonly player: Player,
+  ) {}
+
+  get(): Current | undefined {
+    const s = this.store.get();
+    const key = [s.plan, s.analysis, s.planId, s.previewCanvas, s.renderOptions];
+    const memo = this.memo;
+    if (memo === undefined || key.some((value, i) => value !== memo.key[i])) {
+      this.memo = { key, at: currentOf(s) };
+    }
+    return this.memo?.at;
+  }
+
+  /** The playhead on the reel's (output) clock, whatever the player shows now. */
+  outputMs(current: Current): number {
+    return sourceToOutput(current.segments, this.player.sourceMs());
+  }
+
+  /** The playhead's window; the very end counts as the last window. */
+  playheadWindow(current: Current): number {
+    return windowOf(Math.min(this.outputMs(current), current.ask.durationMs - 1));
+  }
 }

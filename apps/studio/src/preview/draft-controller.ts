@@ -5,17 +5,11 @@
 import { api } from '../api.js';
 import { createDraftMedia } from '../player/draft-media.js';
 import type { Player } from '../player/player.js';
-import { sourceToOutput } from '../player/time-map.js';
 import { draftFallsBack } from '../player-sync.js';
 import { follow, type Store, type StudioState } from '../store.js';
-import {
-  currentOf,
-  documentPage,
-  firstError,
-  type Current,
-  type PageVisibility,
-} from './draft-context.js';
-import { wantedWindows, windowOf } from './draft-grid.js';
+import { on } from '../ui/dom.js';
+import { CurrentAsk, documentPage, firstError, type PageVisibility } from './draft-context.js';
+import { wantedWindows } from './draft-grid.js';
 import {
   createDraftPipeline,
   DEBOUNCE_MS,
@@ -26,10 +20,12 @@ import {
   type PipelineAsk,
   type PipelineDeps,
 } from './draft-pipeline.js';
+import { StarveResume } from './draft-resume.js';
+import { followRetry } from './draft-retry.js';
 import { DraftView, type ViewDeps } from './draft-view.js';
+import { nextPreview, type PreviewEvent, type PreviewState } from './preview-state.js';
 
 export type { PageVisibility } from './draft-context.js';
-import { nextPreview, type PreviewEvent, type PreviewState } from './preview-state.js';
 
 export interface ControllerOptions {
   readonly draft?: PipelineDeps['draft'];
@@ -40,16 +36,17 @@ export interface ControllerOptions {
 
 const LIVE: readonly PreviewState['status'][] = ['stale', 'drafting', 'ready', 'starved'];
 const same = (a: PreviewState, b: PreviewState) => JSON.stringify(a) === JSON.stringify(b);
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 class DraftController {
   private readonly pipeline: DraftPipeline;
   private readonly view: DraftView;
   private readonly page: PageVisibility;
+  private readonly now: CurrentAsk;
+  private readonly starve: StarveResume;
   private readonly offs: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private memo: { key: readonly unknown[]; at: Current | undefined } | undefined;
   private unavailable = false;
-  private resumeOnReady = false;
   private stopped = false;
   /** The playhead window and the plan identity of the last ask. */
   private focus: number | undefined;
@@ -62,6 +59,8 @@ class DraftController {
   ) {
     this.view = new DraftView({ player, createMedia: options.createMedia ?? createDraftMedia });
     this.page = options.page ?? documentPage();
+    this.now = new CurrentAsk(store, player);
+    this.starve = new StarveResume(player.video);
     this.pipeline = createDraftPipeline({
       draft: options.draft ?? api.draft,
       bytes: options.bytes ?? fetchBytes,
@@ -69,30 +68,38 @@ class DraftController {
       onAudio: (a) => {
         this.view.setAudio(a);
       },
-      onFailed: (error) => {
-        this.dispatch({ type: 'failed', error });
-      },
-      onUnavailable: () => {
-        this.markUnavailable();
-      },
+      onFailed: this.onWindowFailed.bind(this),
+      onUnavailable: this.markUnavailable.bind(this),
     });
   }
 
   start(): void {
+    // Edits before the mode: a plan that just arrived asks at once instead of after the quiet.
     const follows: [(s: StudioState) => readonly unknown[], () => void][] = [
-      [(s) => [s.previewMode, s.planId === undefined], this.onMode.bind(this)],
       [
         (s) => [s.planId, s.plan, s.issues, s.renderOptions, s.previewCanvas, s.analysis],
         this.onEdit.bind(this),
       ],
+      [(s) => [s.previewMode, s.planId === undefined], this.onMode.bind(this)],
       [(s) => [s.render.status === 'running'], this.onRender.bind(this)],
       [(s) => [s.previewMode === 'draft' && !draftFallsBack(s)], this.onShown.bind(this)],
     ];
     for (const [pick, run] of follows) this.offs.push(follow(this.store, pick, run));
-    this.offs.push(this.page.onChange(this.onVisible.bind(this)));
-    this.player.onSeeking(this.onSeeking.bind(this));
-    this.player.onWaiting(this.onWaiting.bind(this));
-    this.player.onTime(this.onTime.bind(this));
+    const { store, player } = this;
+    const retry = { retry: this.retry.bind(this), canRetry: () => !this.unavailable };
+    this.offs.push(
+      ...followRetry({ store, player, ...retry }),
+      this.page.onChange(this.onVisible.bind(this)),
+    );
+    player.onSeeking(this.onSeeking.bind(this));
+    player.onWaiting(this.onWaiting.bind(this));
+    player.onTime(() => {
+      this.onTime(false);
+    });
+    for (const type of ['play', 'ratechange'] as const)
+      on(player.video, type, () => {
+        this.onTime(true);
+      });
     this.onMode(); // a Studio opened with a plan leaves 'off' at once
   }
 
@@ -104,6 +111,7 @@ class DraftController {
   }
 
   private dispatch(event: PreviewEvent): void {
+    if (this.stopped) return;
     const now = this.store.get().draft;
     const next = nextPreview(now, event);
     if (!same(now, next)) this.store.set({ draft: next });
@@ -128,22 +136,35 @@ class DraftController {
       this.dispatch({ type: 'unavailable' });
       return;
     }
-    const error = firstError(this.store.get());
-    this.dispatch(error === undefined ? { type: 'plan' } : { type: 'plan', firstError: error });
+    this.dispatchPlan();
     if (this.store.get().render.status === 'running')
       this.dispatch({ type: 'render', running: true });
     if (this.page.hidden()) this.dispatch({ type: 'visible', visible: false });
   }
 
-  private onEdit(): void {
-    if (this.unavailable || this.stopped) return;
+  private dispatchPlan(): void {
     const error = firstError(this.store.get());
     this.dispatch(error === undefined ? { type: 'plan' } : { type: 'plan', firstError: error });
+  }
+
+  /** An edit: the old plan's answers are no use now; ask again after the quiet time. */
+  private onEdit(): void {
+    if (this.unavailable || this.stopped) return;
+    this.dispatchPlan();
     this.dispatch({ type: 'edited' });
+    this.pipeline.stop();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.ask();
     }, DEBOUNCE_MS);
+  }
+
+  /** Retry (the badge button, or new assets while failed): the failed windows are asked again. */
+  private retry(): void {
+    if (this.unavailable || this.stopped) return;
+    this.pipeline.retry();
+    this.dispatch({ type: 'edited' });
+    this.ask();
   }
 
   private onRender(): void {
@@ -165,7 +186,7 @@ class DraftController {
     const s = this.store.get();
     if (s.previewMode === 'draft' && !draftFallsBack(s)) return;
     this.view.close();
-    this.resumeOnReady = false;
+    this.starve.cancel();
   }
 
   /** A seek asks at once (last focus wins), unless an edit's quiet time is still running. */
@@ -175,11 +196,12 @@ class DraftController {
     if (this.timer === undefined) this.ask();
   }
 
-  private onTime(): void {
-    const current = this.current();
+  /** Each frame asks when the playhead's window changed; play and rate changes always ask. */
+  private onTime(always: boolean): void {
+    const current = this.now.get();
     if (current === undefined || this.timer !== undefined) return;
     if (this.store.get().previewMode !== 'draft') return;
-    if (this.playheadWindow(current) !== this.focus) this.ask();
+    if (always || this.now.playheadWindow(current) !== this.focus) this.ask();
   }
 
   /** Stalled while playing: refill the audio; a missing playhead window starves the video. */
@@ -187,17 +209,14 @@ class DraftController {
     const { video } = this.player;
     if (this.store.get().previewMode !== 'draft' || video.paused || !this.view.open) return;
     this.view.ensureAudio(video.currentTime);
-    const current = this.current();
+    const current = this.now.get();
     if (current === undefined) return;
     // The last frame: playback ran out of reel, not of draft.
-    if (this.outputMs(current) >= current.ask.durationMs - current.frameMs) return;
-    const window = this.playheadWindow(current);
+    if (this.now.outputMs(current) >= current.ask.durationMs - current.frameMs) return;
+    const window = this.now.playheadWindow(current);
     if (this.view.has(window, windowKey(current.ask, window))) return;
     this.dispatch({ type: 'starved' });
-    if (this.store.get().draft.status === 'starved') {
-      video.pause();
-      this.resumeOnReady = true;
-    }
+    if (this.store.get().draft.status === 'starved') this.starve.pause();
     this.ask();
   }
 
@@ -212,20 +231,20 @@ class DraftController {
   private ask(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
-    const current = this.current();
+    const current = this.now.get();
     if (!this.canAsk() || current === undefined) return;
     const { ask } = current;
-    const focus = this.playheadWindow(current);
+    const focus = this.now.playheadWindow(current);
     this.prepare(ask, focus);
     this.focus = focus;
     const { video } = this.player;
     const windows = wantedWindows({
-      playheadMs: Math.min(this.outputMs(current), ask.durationMs - 1),
+      playheadMs: Math.min(this.now.outputMs(current), ask.durationMs - 1),
       durationMs: ask.durationMs,
       playing: !video.paused,
       rate: video.playbackRate > 0 ? video.playbackRate : 1,
     }).filter((w) => !this.view.has(w, windowKey(ask, w)));
-    const there = this.view.has(focus, windowKey(ask, focus));
+    const there = !windows.includes(focus);
     this.dispatch(there ? { type: 'windowReady', atPlayhead: true } : { type: 'drafting' });
     this.pipeline.ask(ask, windows);
   }
@@ -239,27 +258,30 @@ class DraftController {
   }
 
   private async onWindow(w: DraftedWindow): Promise<void> {
-    const current = this.current();
+    const current = this.now.get();
     if (!this.canAsk() || current === undefined) return;
+    // An answer for an older plan (in flight during an edit) must never reach the picture.
+    if (w.key !== windowKey(current.ask, w.window)) return;
     const shape = { aspect: current.ask.canvas, segments: current.segments };
+    let result: Awaited<ReturnType<DraftView['append']>>;
     try {
-      if (!(await this.view.append(w, shape))) {
-        this.markUnavailable();
-        return;
-      }
+      result = await this.view.append(w, shape);
     } catch (error) {
-      this.dispatch({
-        type: 'failed',
-        error: error instanceof Error ? error.message : String(error),
-      });
+      this.onWindowFailed(message(error), w.window);
       return;
     }
-    const atPlayhead = w.window === this.playheadWindow(current);
+    if (result === 'no-mse') this.markUnavailable();
+    if (result !== 'ok' || this.stopped) return;
+    const atPlayhead = w.window === this.now.playheadWindow(current);
     this.dispatch({ type: 'windowReady', atPlayhead });
-    if (atPlayhead && this.resumeOnReady) {
-      this.resumeOnReady = false;
-      void this.player.video.play().catch(() => undefined);
-    }
+    if (atPlayhead) this.starve.resume();
+  }
+
+  /** Only the playhead's window fails the preview; a window ahead is just held back. */
+  private onWindowFailed(error: string, window: number): void {
+    const current = this.now.get();
+    if (this.stopped || current === undefined) return;
+    if (window === this.now.playheadWindow(current)) this.dispatch({ type: 'failed', error });
   }
 
   private markUnavailable(): void {
@@ -273,26 +295,6 @@ class DraftController {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.pipeline.stop();
-  }
-
-  /** The current ask, worked out again only when the plan, analysis or options change. */
-  private current(): Current | undefined {
-    const s = this.store.get();
-    const key = [s.plan, s.analysis, s.planId, s.previewCanvas, s.renderOptions];
-    const memo = this.memo;
-    if (memo === undefined || key.some((value, i) => value !== memo.key[i])) {
-      this.memo = { key, at: currentOf(s) };
-    }
-    return this.memo?.at;
-  }
-
-  /** The playhead on the reel's (output) clock, whatever the player shows now. */
-  private outputMs(current: Current): number {
-    return sourceToOutput(current.segments, this.player.sourceMs());
-  }
-
-  private playheadWindow(current: Current): number {
-    return windowOf(Math.min(this.outputMs(current), current.ask.durationMs - 1));
   }
 }
 

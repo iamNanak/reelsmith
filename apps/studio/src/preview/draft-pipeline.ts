@@ -15,6 +15,8 @@ const VIDEO_MIME = 'video/mp4; codecs="avc1.42E01E"';
 const AUDIO_MIME = 'audio/mp4; codecs="mp4a.40.2"';
 const UNAVAILABLE = 'DRAFT_UNAVAILABLE';
 const INSTALL_HINT = 'Install the track in Music & SFX';
+/** The plan names a track the library does not have: installing cannot help, picking can. */
+const PICK_HINT = 'Pick another track in Music & SFX';
 const KEEP_AUDIO = 2;
 
 export interface PipelineAsk {
@@ -46,7 +48,8 @@ export interface PipelineDeps {
   bytes(path: string, signal: AbortSignal): Promise<ArrayBuffer>;
   onWindow(w: DraftedWindow): void;
   onAudio(a: DraftedAudio): void;
-  onFailed(error: string): void;
+  /** A window failed (after its retry); it is held back until the playhead or plan moves. */
+  onFailed(error: string, window: number): void;
   onUnavailable(): void;
 }
 
@@ -54,6 +57,8 @@ export interface DraftPipeline {
   /** The windows wanted now, the playhead's first. Cached ones are delivered at once. */
   ask(ask: PipelineAsk, windows: readonly number[]): void;
   stop(): void;
+  /** Forgets the held-back failed windows, so the next ask tries them again. */
+  retry(): void;
 }
 
 /** A cache entry with what the Studio needs to play it again without asking. */
@@ -85,6 +90,7 @@ function refusal(reply: DraftReply): Outcome {
   const code = errorCode(reply);
   if (code === UNAVAILABLE) return { kind: 'unavailable' };
   if (code === 'ASSET_NOT_INSTALLED') return { kind: 'failed', error: INSTALL_HINT };
+  if (code === 'MUSIC_TRACK_NOT_FOUND') return { kind: 'failed', error: PICK_HINT };
   return { kind: 'failed', error: errorText(reply) };
 }
 
@@ -152,6 +158,10 @@ class Pipeline implements DraftPipeline {
 
   stop(): void {
     this.scheduler.stop();
+  }
+
+  retry(): void {
+    this.failed.clear();
   }
 
   /** A cached window whose audio is in memory too, so it plays without a request. */
@@ -237,7 +247,7 @@ class Pipeline implements DraftPipeline {
       return;
     }
     this.failed.add(job.key);
-    this.deps.onFailed(outcome.error);
+    this.deps.onFailed(outcome.error, job.window);
   }
 
   /** The audio master first (only when it is a new one), then the window. */

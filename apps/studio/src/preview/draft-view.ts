@@ -9,6 +9,8 @@ import type { DraftedAudio, DraftedWindow } from './draft-pipeline.js';
 import { WINDOW_MS } from './draft-grid.js';
 
 const AUDIO_MIME = 'audio/mp4; codecs="mp4a.40.2"';
+/** A window's first frame may sit a frame late (firstFrame / fps), its last end a frame early. */
+const SLACK_SEC = 0.1;
 
 export interface ViewDeps {
   readonly player: Player;
@@ -42,9 +44,15 @@ export class DraftView {
     return this.live !== undefined;
   }
 
-  /** True when `window` holds the draft with this key. */
+  /**
+   * True when `window` holds the draft with this key AND the video still has it buffered: the
+   * browser may evict video (quota, or ManagedMediaSource under memory pressure) on its own.
+   */
   has(window: number, key: string): boolean {
-    return this.fed.get(window) === key;
+    if (this.fed.get(window) !== key) return false;
+    if (this.buffered(window)) return true;
+    this.fed.delete(window);
+    return false;
   }
 
   /** A new master replaces the old one in the open media, and goes into any later one. */
@@ -57,15 +65,22 @@ export class DraftView {
 
   /**
    * Appends a window, first creating (and showing) the MediaSource when there is none or the
-   * shape changed. False when this browser cannot play the draft at all.
+   * shape changed. 'no-mse': this browser cannot play the draft at all; 'gone': the media was
+   * closed or replaced meanwhile (its errors, like "Draft media closed", mean nothing now).
    */
-  async append(w: DraftedWindow, shape: DraftShape): Promise<boolean> {
+  async append(w: DraftedWindow, shape: DraftShape): Promise<'ok' | 'no-mse' | 'gone'> {
     const live = this.ensureLive(w.mime, shape);
-    if (live === undefined) return false;
-    const opened = await live.media.opened;
-    await opened.feed.appendWindow({ startSec: w.startSec, bytes: w.bytes });
-    if (this.live === live) this.fed.set(w.window, w.key);
-    return true;
+    if (live === undefined) return 'no-mse';
+    try {
+      const opened = await live.media.opened;
+      await opened.feed.appendWindow({ startSec: w.startSec, bytes: w.bytes });
+    } catch (error) {
+      if (this.live !== live) return 'gone';
+      throw error;
+    }
+    if (this.live !== live) return 'gone';
+    this.fed.set(w.window, w.key);
+    return 'ok';
   }
 
   /**
@@ -102,6 +117,17 @@ export class DraftView {
     this.live?.media.close();
     this.live = undefined;
     this.fed.clear();
+  }
+
+  /** One buffered range of the video element spans the window (a little slack at both ends). */
+  private buffered(window: number): boolean {
+    const start = windowStart(window) + SLACK_SEC;
+    const end = Math.min(windowStart(window + 1), this.durationSec) - SLACK_SEC;
+    const ranges = this.deps.player.video.buffered;
+    for (let i = 0; i < ranges.length; i += 1) {
+      if (ranges.start(i) <= start && ranges.end(i) >= end) return true;
+    }
+    return false;
   }
 
   private ensureLive(videoMime: string, shape: DraftShape): Live | undefined {

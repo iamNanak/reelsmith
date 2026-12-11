@@ -15,23 +15,43 @@ if (!parsed.ok) throw new Error('example plan does not parse');
 /** Cuts 2.9–3.45 s and 5.15–6.65 s of a 9 s clip: the reel is 6.95 s, windows 0 and 1. */
 export const plan: EditPlan = parsed.value;
 
-export function fakePlayer() {
-  const at = { sourceMs: 1000 };
-  const sources: { source: PlayerSource | undefined; autoplay: boolean }[] = [];
-  const seeks: number[] = [];
-  const ticks: ((ms: number) => void)[] = [];
+/** The video's buffered ranges, as [start, end] seconds; the fake feed adds and removes them. */
+export type Ranges = [number, number][];
+
+function timeRanges(ranges: Ranges): TimeRanges {
+  return {
+    length: ranges.length,
+    start: (i: number) => ranges[i]?.[0] ?? 0,
+    end: (i: number) => ranges[i]?.[1] ?? 0,
+  };
+}
+
+function fakeVideo(ranges: Ranges) {
   const video = Object.assign(new EventTarget(), {
     currentTime: 1,
     paused: true,
     playbackRate: 1,
     play: vi.fn(() => {
       video.paused = false;
+      video.dispatchEvent(new Event('play'));
       return Promise.resolve();
     }),
     pause: vi.fn(() => {
       video.paused = true;
+      video.dispatchEvent(new Event('pause'));
     }),
   });
+  Object.defineProperty(video, 'buffered', { get: () => timeRanges(ranges) });
+  return video;
+}
+
+export function fakePlayer(ranges: Ranges = []) {
+  const at = { sourceMs: 1000 };
+  const actions: ({ label: string; run(): void } | undefined)[] = [];
+  const sources: { source: PlayerSource | undefined; autoplay: boolean }[] = [];
+  const seeks: number[] = [];
+  const ticks: ((ms: number) => void)[] = [];
+  const video = fakeVideo(ranges);
   const on = (type: string) => (listener: () => void) => {
     video.addEventListener(type, listener);
   };
@@ -45,15 +65,16 @@ export function fakePlayer() {
     onSeeking: on('seeking'),
     onWaiting: on('waiting'),
     onTime: (listener: (ms: number) => void) => ticks.push(listener),
+    setBadgeAction: (action: { label: string; run(): void } | undefined) => actions.push(action),
   } as unknown as Player;
   const tick = () => {
     for (const listener of ticks) listener(at.sourceMs);
   };
   const fire = (type: string) => video.dispatchEvent(new Event(type));
-  return { player, video, at, sources, seeks, tick, fire };
+  return { player, video, at, sources, seeks, tick, fire, actions };
 }
 
-export function fakeMedia() {
+export function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
   const log: string[] = [];
   const closed: string[] = [];
   const ensured: number[] = [];
@@ -64,10 +85,13 @@ export function fakeMedia() {
     }),
     appendWindow: vi.fn((w: { startSec: number }) => {
       log.push(`window ${String(w.startSec)}`);
+      ranges.push([w.startSec, Math.min(w.startSec + 6, durationSec)]);
       return Promise.resolve();
     }),
     removeRange: vi.fn((start: number, end: number) => {
       log.push(`remove ${String(start)}-${String(end)}`);
+      const kept = ranges.filter(([a]) => a < start || a >= end);
+      ranges.splice(0, ranges.length, ...kept);
       return Promise.resolve();
     }),
     ensureAudio: vi.fn((sec: number) => {
@@ -124,7 +148,12 @@ export function fakePage(hidden = false) {
 type DraftFn = (a: DraftAsk, signal?: AbortSignal) => Promise<DraftReply>;
 
 export function setup(
-  req: { patch?: Partial<StudioState>; draft?: DraftFn; noMse?: boolean } = {},
+  req: {
+    patch?: Partial<StudioState>;
+    draft?: DraftFn;
+    noMse?: boolean;
+    durationSec?: number;
+  } = {},
 ) {
   const store = createStore({
     ...initialState,
@@ -135,8 +164,9 @@ export function setup(
     previewMode: 'draft',
     ...req.patch,
   });
-  const fake = fakePlayer();
-  const media = fakeMedia();
+  const ranges: Ranges = [];
+  const fake = fakePlayer(ranges);
+  const media = fakeMedia(ranges, req.durationSec);
   const page = fakePage();
   const draft = vi.fn(req.draft ?? ((a: DraftAsk) => Promise.resolve(reply(a))));
   const bytes = vi.fn(() => Promise.resolve(new ArrayBuffer(8)));
@@ -146,7 +176,7 @@ export function setup(
     player: fake.player,
     options: { draft, bytes, createMedia, page: page.page },
   });
-  return { store, ...fake, media, page, draft, controller };
+  return { store, ...fake, media, page, draft, controller, ranges };
 }
 
 /** Lets the fake promises (draft, bytes, opened, appends) settle; moves fake time by 1 ms. */

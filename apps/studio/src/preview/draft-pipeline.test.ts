@@ -145,8 +145,29 @@ describe('draft pipeline', () => {
     );
     pipeline.ask(ask, [0]);
     await settle();
-    expect(deps.onFailed).toHaveBeenCalledWith('Install the track in Music & SFX');
+    expect(deps.onFailed).toHaveBeenCalledWith('Install the track in Music & SFX', 0);
     expect(deps.draft).toHaveBeenCalledTimes(1);
+  });
+
+  it('an unknown music track asks for another track', async () => {
+    const { deps, pipeline } = setup(() =>
+      Promise.resolve({ ok: false, error: { code: 'MUSIC_TRACK_NOT_FOUND', message: 'x' } }),
+    );
+    pipeline.ask(ask, [1]);
+    await settle();
+    expect(deps.onFailed).toHaveBeenCalledWith('Pick another track in Music & SFX', 1);
+  });
+
+  it('retry asks a held-back failed window again', async () => {
+    const { deps, pipeline } = setup(() =>
+      Promise.resolve({ ok: false, error: { code: 'X', message: 'broken' } }),
+    );
+    pipeline.ask(ask, [0]);
+    await settle();
+    pipeline.retry();
+    pipeline.ask(ask, [0]);
+    await settle();
+    expect(deps.draft).toHaveBeenCalledTimes(2);
   });
 
   it('other engine errors show their message', async () => {
@@ -155,7 +176,7 @@ describe('draft pipeline', () => {
     );
     pipeline.ask(ask, [0]);
     await settle();
-    expect(deps.onFailed).toHaveBeenCalledWith('Plan not found');
+    expect(deps.onFailed).toHaveBeenCalledWith('Plan not found', 0);
   });
 
   it('a failed window is not asked again until the playhead window or plan changes', async () => {
@@ -180,7 +201,7 @@ describe('draft pipeline', () => {
     pipeline.ask(ask, [0]);
     await settle();
     expect(deps.draft).toHaveBeenCalledTimes(2);
-    expect(deps.onFailed).toHaveBeenCalledWith('Failed to fetch');
+    expect(deps.onFailed).toHaveBeenCalledWith('Failed to fetch', 0);
   });
 
   it('stop aborts the running request and drops its answer', async () => {

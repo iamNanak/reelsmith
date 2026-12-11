@@ -1,7 +1,7 @@
 // The draft controller while the video plays, stalls, or the Studio pauses drafting.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DraftAsk, DraftReply } from '../api.js';
-import { asked, flush, plan, reply, setup } from './draft-controller.fakes.js';
+import { analysis, asked, flush, plan, reply, setup } from './draft-controller.fakes.js';
 import { DEBOUNCE_MS } from './draft-pipeline.js';
 
 beforeEach(() => {
@@ -128,5 +128,36 @@ describe('draft controller: pauses', () => {
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
     expect(draft).not.toHaveBeenCalled();
     expect(media.closed).toEqual(['blob:draft-0']);
+  });
+});
+
+describe('draft controller: viewer and rate', () => {
+  it('a play the viewer makes while starved cancels our resume', async () => {
+    const held = holdSecondWindow();
+    const { video, at, fire } = setup({ draft: held.draft });
+    await flush();
+    at.sourceMs = 8100;
+    video.paused = false;
+    fire('waiting');
+    expect(video.pause).toHaveBeenCalledTimes(1);
+    void video.play(); // the viewer presses play
+    held.release();
+    await flush();
+    expect(video.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('2x playback asks for more windows ahead', async () => {
+    const long = { ...analysis, media: { ...analysis.media, durationMs: 30_000 } };
+    const { draft, video, fire } = setup({
+      patch: { analysis: long, plan: { ...plan, cuts: [] } },
+      durationSec: 30,
+    });
+    await flush();
+    expect(asked(draft)).toEqual(['p1@0', 'p1@6000']);
+    video.paused = false;
+    video.playbackRate = 2;
+    fire('ratechange');
+    await flush();
+    expect(asked(draft)).toEqual(['p1@0', 'p1@6000', 'p1@12000', 'p1@18000', 'p1@24000']);
   });
 });

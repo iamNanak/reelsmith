@@ -3,7 +3,7 @@
 import type { TimelineSegment } from '@reelsmith/schema';
 import { mediaUrl } from '../api.js';
 import { h, on } from '../ui/dom.js';
-import { icon } from '../ui/icons.js';
+import { icon, textButton } from '../ui/icons.js';
 import { createFillPreview, type FillPreview } from './fill-preview.js';
 import { buildControls } from './player-controls.js';
 import { outputToSource, sourceToOutput } from './time-map.js';
@@ -31,10 +31,17 @@ export interface Player {
   setFps(fps: number): void;
   /** A small status pill over the picture ("Drafting…"); undefined hides it. */
   setBadge(text: string | undefined): void;
+  /** A button in the badge (the draft's Retry); undefined removes it. */
+  setBadgeAction(action: BadgeAction | undefined): void;
   /** The video started seeking (scrub, step, timeline click). */
   onSeeking(listener: () => void): void;
   /** Playback stalled for lack of data. */
   onWaiting(listener: () => void): void;
+}
+
+export interface BadgeAction {
+  readonly label: string;
+  run(): void;
 }
 
 interface PlayerState {
@@ -85,6 +92,7 @@ export function createPlayer(opts: { controlsExtra?: HTMLElement } = {}): Player
     setFps: (fps) => (state.fps = fps > 0 ? fps : 30),
     ...videoEvents(video),
     setBadge: badge.set,
+    setBadgeAction: badge.setAction,
   };
 }
 
@@ -98,13 +106,25 @@ function videoEvents(video: HTMLVideoElement): Pick<Player, 'toggle' | 'onSeekin
   };
 }
 
-function playerBadge(): { element: HTMLElement; set: (text: string | undefined) => void } {
-  const element = h('div', { class: 'player-badge', hidden: true, 'aria-live': 'polite' });
+function playerBadge() {
+  let action: BadgeAction | undefined;
+  const label = h('span', { class: 'player-badge-text' });
+  const button = textButton('', () => action?.run(), 'player-badge-action');
+  button.hidden = true;
+  const element = h('div', { class: 'player-badge', hidden: true, 'aria-live': 'polite' }, [
+    label,
+    button,
+  ]);
   const set = (text: string | undefined): void => {
-    element.textContent = text ?? '';
+    label.textContent = text ?? '';
     element.hidden = text === undefined || text === '';
   };
-  return { element, set };
+  const setAction = (next: BadgeAction | undefined): void => {
+    action = next;
+    button.textContent = next?.label ?? '';
+    button.hidden = next === undefined;
+  };
+  return { element, set, setAction };
 }
 
 function playerFrame(fill: FillPreview, badge: HTMLElement): HTMLElement {
