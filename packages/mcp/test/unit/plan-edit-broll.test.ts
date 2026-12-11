@@ -1,8 +1,13 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseEditPlan } from '@reelsmith/schema';
+import { fileURLToPath } from 'node:url';
+import { createRenderer } from '@reelsmith/render';
+import { ok, parseEditPlan } from '@reelsmith/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeBrollProbe } from '../../src/adapters/fakes/fake-broll-probe.js';
+import { createFakeSlotValidator } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import { createRealSlotValidator } from '../../src/adapters/real/real-slot-validator.adapter.js';
 import { createNodeFileInspector } from '../../src/adapters/node-file-inspector.adapter.js';
 import { createNodeHasher } from '../../src/adapters/system.adapter.js';
 import type { Adapters } from '../../src/container.js';
@@ -13,10 +18,13 @@ import type { FileInspector } from '../../src/ports/work-store.port.js';
 import { startHarness, type Harness } from '../harness.js';
 
 let h: Harness | undefined;
+let temp: string | undefined;
 
 afterEach(async () => {
   await h?.close();
   h = undefined;
+  if (temp !== undefined) await rm(temp, { recursive: true, force: true });
+  temp = undefined;
 });
 
 async function start(overrides: Partial<Adapters> = {}) {
@@ -101,6 +109,43 @@ describe('plan_edit with broll', () => {
     });
     expect(result.isError).toBe(true);
     expect(issues(result.structured)).toEqual([['BROLL_HEIC_UNSUPPORTED', 'broll[1].path']]);
+  });
+
+  it("video b-roll: render's real validateBroll issues reach plan_edit", async () => {
+    // The example plan's "billboard" style, served from render's fixture style.
+    const fixture = '../../../render/test/fixtures/static-style/billboard-fixture/';
+    temp = await mkdtemp(join(tmpdir(), 'reelsmith-styles-'));
+    const stylesDir = join(temp, 'styles');
+    await cp(fileURLToPath(new URL(fixture, import.meta.url)), join(stylesDir, 'billboard'), {
+      recursive: true,
+    });
+    const real = createRealSlotValidator(createRenderer({ stylesDir }));
+    const validator = {
+      ...createFakeSlotValidator(),
+      validateBroll: real.validateBroll.bind(real),
+    };
+    const fake = createFakeBrollProbe();
+    const brollProbe: BrollProbe = {
+      probe: async (req) => {
+        const found = await fake.probe(req);
+        if (!found.ok || !req.path.includes('hdr')) return found;
+        return ok({ ...found.value, hdr: true as const });
+      },
+    };
+    const s = await start({ validator, brollProbe });
+    // The fake probe's clips are 5 s at 30 fps: 10 ms left is under one frame, 50 ms is two.
+    const past = await s.harness.call('plan_edit', {
+      plan: s.planWith([{ path: await s.picture('clip.mp4'), trimStartMs: 4990 }]),
+    });
+    expect(past.isError).toBe(true);
+    expect(issues(past.structured)).toContainEqual(['BROLL_TRIM_PAST_END', 'broll[0].trimStartMs']);
+    const short = await s.harness.call('plan_edit', {
+      plan: s.planWith([{ path: await s.picture('hdr.mp4'), trimStartMs: 4950 }]),
+    });
+    expect(short.isError).toBe(false);
+    const warned = issues(short.structured, 'warnings');
+    expect(warned).toContainEqual(['BROLL_CLIP_SHORT', 'broll[0].path']);
+    expect(warned).toContainEqual(['BROLL_HDR_APPROXIMATE', 'broll[0].path']);
   });
 
   it('unknown sound "wosh" → SFX_UNKNOWN warning, did you mean "whoosh"', async () => {
