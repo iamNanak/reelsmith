@@ -46,9 +46,9 @@ export function shareLine(plan: Pick<StoredBrollPlan, 'shares' | 'durationMs'>):
 function stageLines(plan: StoredBrollPlan): string[] {
   const stages = planStages(plan.beats);
   if (stages.length === 0) return [];
-  const commands = stages.map((stage) => JSON.stringify({ op: 'add_stage', stage }));
+  const ids = stages.map((stage) => stage.id).join(', ');
   return [
-    `stages (${String(stages.length)}): the speaker cut out on plain white on these beats; once approved, add them with revise { planId, commands: [${commands.join(', ')}] }`,
+    `stages (${String(stages.length)}): ${ids}: the speaker cut out small on white under each card; source_broll returns their add_stage commands once the card is ready`,
   ];
 }
 

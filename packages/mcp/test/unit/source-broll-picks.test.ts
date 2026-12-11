@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { picksOf } from '../../src/adapters/tools/source-broll.tool.js';
+import { picksOf, stageCommands } from '../../src/adapters/tools/source-broll.tool.js';
 import { themeFor, type SourcedBeat } from '../../src/application/source-broll.js';
 
 const beat = (id: string, treatment: string, ids: string[]) =>
@@ -35,5 +35,33 @@ describe('themeFor', () => {
     expect(themeFor({ treatment: 'cover', template: 'short-list' })).toBe('cover');
     expect(themeFor({ treatment: 'cover', template: 'photo' })).toBe('style-default');
     expect(themeFor({ treatment: 'overlay', template: 'key-word' })).toBe('style-default');
+  });
+});
+
+describe('stageCommands', () => {
+  it('adds a stage only for a stage beat whose card is ready', () => {
+    const card = (id: string, visual: boolean) =>
+      ({
+        beat: {
+          id,
+          startWord: 4,
+          endWord: 6,
+          treatment: 'stage',
+          stage: { position: 'right', scale: 0.45 },
+        },
+        idea: { treatment: 'stage' },
+        status: visual ? 'ready' : 'needs',
+        ...(visual ? { visual: { id: `broll-${id}` } } : {}),
+      }) as unknown as SourcedBeat;
+    expect(stageCommands([card('b2', true), card('b3', false)])).toEqual([
+      {
+        op: 'add_stage',
+        stage: {
+          id: 'stage-b2',
+          anchor: { startWord: 4, endWord: 6 },
+          speaker: { position: 'right', scale: 0.45 },
+        },
+      },
+    ]);
   });
 });

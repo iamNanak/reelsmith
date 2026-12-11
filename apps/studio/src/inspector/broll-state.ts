@@ -28,17 +28,9 @@ export interface Beat {
   readonly alternatives?: readonly Idea[];
 }
 
-export interface PlannedStage {
-  readonly id: string;
-  readonly anchor: { readonly startWord: number; readonly endWord: number };
-  readonly speaker?: { readonly position: string; readonly scale: number };
-}
-
 export interface DirectorPlan {
   readonly planBrollId: string;
   readonly beats: readonly Beat[];
-  /** Documentary only: the stages plan_broll asks to add, one per stage beat. */
-  readonly stages?: readonly PlannedStage[];
   readonly issues: readonly { readonly message: string }[];
 }
 
@@ -125,13 +117,6 @@ export function defaultDecisions(plan: DirectorPlan): Map<string, 'approve' | 's
       .filter((b) => b.idea !== undefined)
       .map((b) => [b.id, b.idea?.needs === undefined ? 'approve' : 'skip'] as const),
   );
-}
-
-/** The add_stage commands for the stages whose beat is not skipped (plain stages always go). */
-export function stageCommands(s: DirectorState): { op: 'add_stage'; stage: PlannedStage }[] {
-  return (s.plan?.stages ?? [])
-    .filter((stage) => s.decision.get(stage.id.replace(/^stage-/u, '')) !== 'skip')
-    .map((stage) => ({ op: 'add_stage', stage }));
 }
 
 /** "b4a. openverse:123" → { beat: "b4", id: "openverse:123" }. */
