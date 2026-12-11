@@ -38,7 +38,7 @@ export function resolveMusic(
 
 /** encode's source frames for this canvas: person mask as alpha, colour grade applied. */
 export function openSource<Source, Sink extends AbortableSink>(
-  engines: ReelEngines<Source, Sink>,
+  engines: Pick<ReelEngines<Source, Sink>, 'openSourceFrames' | 'maskPath' | 'faceTrackPath'>,
   open: {
     req: Pick<RenderRequest, 'plan' | 'analysis' | 'look' | 'signal' | 'onProgress'>;
     timeline: Timeline;

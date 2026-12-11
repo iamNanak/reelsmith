@@ -11,8 +11,21 @@ const fake = process.env['REELSMITH_FAKE'] === '1' || process.env['REELSMITH_FAK
 const container = await createContainer({ mode: fake ? 'fake' : 'real' });
 
 if (container.ok) {
-  await container.value.start();
-  await createServer(container.value).connect(new StdioServerTransport());
+  const running = container.value;
+  await running.start();
+  const server = createServer(running);
+  // The host closing stdin ends running drafts only: a running render job still finishes and
+  // the process exits on its own. A signal ends the drafts (waiting at most 5 s), then exits.
+  server.server.onclose = () => {
+    void running.stop();
+  };
+  const onSignal = (code: number) => (): void => {
+    const bound = new Promise((resolve) => setTimeout(resolve, 5_000).unref());
+    void Promise.race([running.stop(), bound]).finally(() => process.exit(code));
+  };
+  process.once('SIGINT', onSignal(130));
+  process.once('SIGTERM', onSignal(143));
+  await server.connect(new StdioServerTransport());
 } else {
   await createUnavailableServer(container.error).connect(new StdioServerTransport());
 }

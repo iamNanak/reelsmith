@@ -56,6 +56,8 @@ export interface ReelEngines<Source, Sink extends AbortableSink> extends BrollSo
     broll?: BrollMediaMap;
     transitions?: NonNullable<RenderLook['transitions']>;
     emojis?: readonly EmojiPop[];
+    /** Draw only these output frames (ascending, unique, inside the reel): a draft window. */
+    frames?: { readonly indices: readonly number[] };
     onProgress?: ProgressFn;
     signal?: AbortSignal;
   }): Promise<Result<RenderReport, EngineError>>;

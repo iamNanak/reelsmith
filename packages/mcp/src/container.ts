@@ -54,6 +54,7 @@ import { createRenderWorker } from './application/render-worker.js';
 import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
 import { assetDirsFor, createBrollKit, createRealAssetInstaller } from './container-assets.js';
+import { draftServiceFor, fakeDraftAdapters } from './container-draft.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
 import type { JobKind } from './domain/job.js';
@@ -113,6 +114,8 @@ export interface Container {
   readonly services: Services;
   /** Recovers jobs left by a stopped server. Call once before serving. */
   start(): Promise<void>;
+  /** Server shutdown: ends running drafts so no ffmpeg outlives the server. */
+  stop(): Promise<void>;
 }
 
 /**
@@ -136,7 +139,7 @@ export async function createContainer(
   const engine =
     options.mode === 'real'
       ? await realEngine({ options, env, homeDir, infra })
-      : ok(await fakeAdapters({ config, options, infra }));
+      : ok({ ...(await fakeAdapters({ config, options, infra })), ...fakeDraftAdapters() });
   if (!engine.ok) {
     infra.logger.error('reelsmith mcp cannot start its engine', { ...engine.error });
     return err(engine.error);
@@ -298,18 +301,22 @@ function assemble(req: {
     pollMs,
   });
   const queue = new JobQueue({ book, workers: workersFor(a), lockRetryMs: pollMs, ...pick(a) });
-  const services: Services = { ...a, config, homeDir, queue };
+  const services: Services = { ...a, config, homeDir, queue, ...draftServiceFor(a) };
   return {
     serverName: SERVER_NAME,
     serverVersion: SERVER_VERSION,
     services,
     start: async () => {
       await queue.recover();
+      await services.drafts?.start();
       a.logger.info('reelsmith mcp ready', {
         home: config.home,
         waitMs: config.waitMs,
         fake: req.fake,
       });
+    },
+    stop: async () => {
+      await services.drafts?.stop();
     },
   };
 }

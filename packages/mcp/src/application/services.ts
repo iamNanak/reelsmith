@@ -25,6 +25,7 @@ import type { SubtitleMaker } from '../ports/subtitle-maker.port.js';
 import type { FileInspector, Hasher, WorkStore } from '../ports/work-store.port.js';
 import type { AnalyzeDeps } from './analyze-clip.js';
 import type { CloneDeps } from './clone-style.js';
+import type { DraftService } from './draft-reel.js';
 import type { JobQueue } from './job-queue.js';
 import type { PlanEditDeps } from './plan-edit.js';
 import type { RenderDeps } from './render-reel.js';
@@ -57,6 +58,8 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   readonly brollResearch?: BrollResearchKit;
   /** AI B-roll: off, a fake until approved. */
   readonly generator: BrollGenerator;
+  /** Draft preview windows (render_draft); absent → that tool answers DRAFT_UNAVAILABLE. */
+  readonly drafts?: DraftService;
   /** Subtitle text from a plan; both real and fake mode provide it. */
   readonly subtitleMaker?: SubtitleMaker;
   /** Editor timelines and the graphics overlay; real mode provides it (export_project). */
