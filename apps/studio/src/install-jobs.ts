@@ -63,15 +63,19 @@ function readSaved(io: InstallIo): Saved[] {
   }
 }
 
-/** Bumping panelTick makes the open inspector tab redraw its install buttons. */
-function setInstalls(store: Store, installs: readonly InstallRun[]): void {
-  store.set({ installs, panelTick: store.get().panelTick + 1 });
+/**
+ * Adding, removing or failing a run bumps panelTick so the open tab redraws its buttons.
+ * Progress ticks do not: the progress bar updates its own nodes instead of rebuilding the tab.
+ */
+function setInstalls(store: Store, installs: readonly InstallRun[], structural = true): void {
+  store.set(structural ? { installs, panelTick: store.get().panelTick + 1 } : { installs });
 }
 
 function patchRun(store: Store, key: string, patch: Partial<InstallRun>): void {
   setInstalls(
     store,
     store.get().installs.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    'error' in patch,
   );
 }
 
@@ -112,8 +116,8 @@ async function finishRun(
   const { run, io } = at;
   const state = answer['state'];
   if (state === 'succeeded') {
-    removeRun(store, run.key, io);
     await refreshAssets(store, io);
+    removeRun(store, run.key, io);
     const n = fileCount(run, answer);
     toast(store, `Installed ${String(n)} file${n === 1 ? '' : 's'}`);
   } else if (state === 'cancelled' || isAborted(answer['error'])) {
@@ -151,8 +155,8 @@ export async function startInstall(
   }
   const jobId = answer['jobId'];
   if (typeof jobId !== 'string') {
-    if (answer.ok) removeRun(store, key, io);
     if (answer.ok) await refreshAssets(store, io);
+    if (answer.ok) removeRun(store, key, io);
     toast(store, answer.ok ? 'Installed' : errorText(answer), answer.ok ? 'info' : 'error');
     return;
   }

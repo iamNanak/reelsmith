@@ -29,11 +29,32 @@ function runView(ctx: InspectorCtx, run: InstallRun): HTMLElement {
       textButton('Retry', () => void startInstall(ctx.store, sel)),
     ]);
   }
-  return h('div', { class: 'install-run' }, [
-    h('progress', { max: 100, value: run.percent }),
-    h('span', { class: 'muted', text: run.stage }),
+  const bar = h('progress', { max: 100, value: run.percent });
+  const stage = h('span', { class: 'muted', text: run.stage });
+  const box = h('div', { class: 'install-run' }, [
+    bar,
+    stage,
     textButton('Cancel', () => void cancelInstall(ctx.store, run.key)),
   ]);
+  followProgress(ctx, { key: run.key, box, bar, stage });
+  return box;
+}
+
+/** Percent and stage change often; patch these two nodes in place so the tab is not rebuilt. */
+function followProgress(
+  ctx: InspectorCtx,
+  n: { key: string; box: HTMLElement; bar: HTMLProgressElement; stage: HTMLElement },
+): void {
+  const off = ctx.store.subscribe((state) => {
+    if (!n.box.isConnected) {
+      off();
+      return;
+    }
+    const run = state.installs.find((r) => r.key === n.key);
+    if (run === undefined) return;
+    n.bar.value = run.percent;
+    n.stage.textContent = run.stage;
+  });
 }
 
 function controls(ctx: InspectorCtx, sel: InstallSelection, label: string): HTMLElement {
@@ -43,7 +64,7 @@ function controls(ctx: InspectorCtx, sel: InstallSelection, label: string): HTML
   return disabledButton(label, busy, () => void startInstall(ctx.store, sel));
 }
 
-/** Button, progress with Cancel, or error with Retry for one music track; null once installed. */
+/** Button, progress with Cancel, or error with Retry for one music track; empty once installed. */
 export function musicInstallControls(ctx: InspectorCtx, trackId: string): HTMLElement {
   const track = ctx.state.assets?.musicTracks.find((t) => t.id === trackId);
   const sel = { ids: [`music:${trackId}`] };

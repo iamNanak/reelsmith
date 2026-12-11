@@ -29,6 +29,31 @@ function fakeIo(over: Partial<InstallIo> = {}) {
 
 const sel = { ids: ['music:a'] };
 
+describe('panelTick', () => {
+  it('bumps on add, error and remove but not on progress', async () => {
+    const store = createStore();
+    const ticks: number[] = [];
+    const { io } = fakeIo({
+      follow: vi.fn((_id: string, onProgress: (j: JobView) => void) => {
+        ticks.push(store.get().panelTick);
+        onProgress(jobView({ jobId: 'ij-1', state: 'running', stage: 'download', percent: 40 }));
+        ticks.push(store.get().panelTick);
+        return Promise.resolve({ state: 'succeeded' });
+      }),
+    });
+    await startInstall(store, sel, io);
+    expect(ticks[0]).toBe(1);
+    expect(ticks[1]).toBe(ticks[0]);
+    expect(store.get().panelTick).toBeGreaterThan(ticks[1] ?? 0);
+    const failing = fakeIo({
+      follow: vi.fn().mockResolvedValue({ state: 'failed', error: { code: 'ASSET_CHECKSUM' } }),
+    });
+    const before = store.get().panelTick;
+    await startInstall(store, sel, failing.io);
+    expect(store.get().panelTick).toBe(before + 2);
+  });
+});
+
 describe('startInstall', () => {
   it('follows the job and refreshes assets', async () => {
     const store = createStore();
