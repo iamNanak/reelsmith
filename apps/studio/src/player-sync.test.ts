@@ -1,25 +1,40 @@
-import type { Analysis } from '@reelsmith/schema';
+import { AnalysisSchema, parseEditPlan, type Analysis } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
+import analysisJson from '../../../docs/examples/billboard-analysis.json';
+import planJson from '../../../docs/examples/billboard-plan.json';
 import type { RenderOutput } from './api.js';
 import type { Player, PlayerSource } from './player/player.js';
 import type { RenderProgressView } from './player/render-progress.js';
+import { sourceToOutput } from './player/time-map.js';
 import { syncPlayer } from './player-sync.js';
 import { createStore, initialState, type StudioState } from './store.js';
 
 const analysis = { media: { path: '/clip.mp4', fps: 30 } } as unknown as Analysis;
 const output = { canvas: '9:16', outputPath: '/out/reel.mp4' } as unknown as RenderOutput;
 
-function fakePlayer() {
+/** A player whose seekSource maps source → output through the current source's segments. */
+function fakePlayer(at: { sourceMs: number; paused?: boolean } = { sourceMs: 0 }) {
   const sources: { source: PlayerSource | undefined; autoplay: boolean }[] = [];
   const badges: (string | undefined)[] = [];
+  const seeks: { sourceMs: number; outputMs: number }[] = [];
+  const video = Object.assign(new EventTarget(), {
+    currentSrc: '',
+    readyState: 0,
+    paused: at.paused ?? true,
+  });
   const player = {
-    video: { currentSrc: '', readyState: 0 },
+    video,
     setSource: (source: PlayerSource | undefined, autoplay = false) =>
       sources.push({ source, autoplay }),
     setFps: () => undefined,
     setBadge: (text: string | undefined) => badges.push(text),
+    sourceMs: () => at.sourceMs,
+    seekSource: (ms: number) => {
+      const segments = sources.at(-1)?.source?.segments;
+      seeks.push({ sourceMs: ms, outputMs: segments ? sourceToOutput(segments, ms) : ms });
+    },
   } as unknown as Player;
-  return { player, sources, badges };
+  return { player, sources, badges, seeks, video };
 }
 
 const progress = {
@@ -28,9 +43,9 @@ const progress = {
   end: () => undefined,
 } as unknown as RenderProgressView;
 
-function setup(patch: Partial<StudioState>) {
+function setup(patch: Partial<StudioState>, at?: Parameters<typeof fakePlayer>[0]) {
   const store = createStore({ ...initialState, ...patch });
-  const fake = fakePlayer();
+  const fake = fakePlayer(at);
   syncPlayer({ store, player: fake.player, progress });
   return { store, ...fake };
 }
@@ -81,5 +96,37 @@ describe('syncPlayer by preview mode', () => {
     store.set({ draft: { status: 'starved', message: 'Drafting…' } });
     store.set({ previewMode: 'final' });
     expect(badges).toEqual([undefined, 'Drafting…', undefined]);
+  });
+});
+
+describe('switching modes keeps the place', () => {
+  const realAnalysis = AnalysisSchema.parse(analysisJson);
+  const parsed = parseEditPlan(planJson);
+  if (!parsed.ok) throw new Error('example plan must parse');
+  const rendered = { ...done, plan: parsed.value };
+
+  it('Raw at 3.5 s → Final seeks to the cut-mapped output time once the file loads', () => {
+    const { store, seeks, video } = setup(
+      { previewMode: 'raw', render: rendered },
+      { sourceMs: 3500 },
+    );
+    store.set({ analysis: realAnalysis });
+    store.set({ previewMode: 'final' });
+    expect(seeks).toEqual([]); // nothing to seek until the new file has metadata
+    video.dispatchEvent(new Event('loadedmetadata'));
+    // The plan cuts 2.9 s … 3.45 s of source, so 3.5 s of source is 2.95 s of output.
+    expect(seeks).toEqual([{ sourceMs: 3500, outputMs: 2950 }]);
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(seeks).toHaveLength(1);
+  });
+
+  it('a playing video keeps playing after the switch', () => {
+    const { store, sources } = setup(
+      { previewMode: 'raw', render: rendered },
+      { sourceMs: 3500, paused: false },
+    );
+    store.set({ analysis: realAnalysis });
+    store.set({ previewMode: 'final' });
+    expect(sources.map((s) => s.autoplay)).toEqual([true, true]);
   });
 });
