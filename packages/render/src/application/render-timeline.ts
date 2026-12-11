@@ -32,7 +32,10 @@ export function carriedError(cause: unknown): EngineError | undefined {
   return engineError(code, message, typeof hint === 'string' ? hint : undefined);
 }
 
-async function write(sink: FrameSink, frame: Uint8Array): Promise<Result<true, EngineError>> {
+export async function write(
+  sink: FrameSink,
+  frame: Uint8Array,
+): Promise<Result<true, EngineError>> {
   try {
     await sink.write(frame);
     return ok(true);
@@ -45,11 +48,11 @@ async function write(sink: FrameSink, frame: Uint8Array): Promise<Result<true, E
 }
 
 /** napi frees pixel buffers only when the event loop turns (0006 point 4), so turn it. */
-function turn(): Promise<void> {
+export function turn(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function progress(run: TimelineRun) {
+export function progress(run: TimelineRun) {
   let lastAt = run.now();
   return (written: number) => {
     const at = run.now();
@@ -73,7 +76,7 @@ function sourceShort(written: number, expected: number): EngineError {
 }
 
 /** encode must deliver frames at the canvas being rendered; anything else is a wiring error. */
-function sizeMismatch(frame: Size, surface: Size): EngineError {
+export function sizeMismatch(frame: Size, surface: Size): EngineError {
   const got = `${String(frame.width)}×${String(frame.height)}`;
   const want = `${String(surface.width)}×${String(surface.height)}`;
   return engineError(
@@ -84,7 +87,7 @@ function sizeMismatch(frame: Size, surface: Size): EngineError {
 }
 
 /** Pads a source that ended exactly one frame early (rounding) by repeating the last frame. */
-async function finish(run: TimelineRun, written: number, last: Uint8Array | undefined) {
+export async function finish(run: TimelineRun, written: number, last: Uint8Array | undefined) {
   const missing = run.frameCount - written;
   if (missing <= 0) return ok(written);
   if (missing > 1 || last === undefined) return err(sourceShort(written, run.frameCount));
@@ -93,7 +96,7 @@ async function finish(run: TimelineRun, written: number, last: Uint8Array | unde
 }
 
 /** Checks the frame's size, gets its B-roll ready (if any), draws it and reads it back. */
-async function drawOne(
+export async function drawOne(
   run: TimelineRun,
   frame: RgbaFrame,
   index: number,
