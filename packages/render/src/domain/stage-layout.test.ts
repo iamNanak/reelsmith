@@ -75,9 +75,9 @@ describe('stageWindows', () => {
       { startMs: 3_100, endMs: 4_000 },
     ]);
     expect(windows).toEqual([
-      { startMs: 4_800, endMs: 7_600 },
+      { startMs: 4_800, endMs: 7_800 },
       { startMs: 800, endMs: 3_100 },
-      { startMs: 3_100, endMs: 4_600 },
+      { startMs: 3_100, endMs: 4_800 },
     ]);
   });
 });

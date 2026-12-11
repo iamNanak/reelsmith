@@ -76,8 +76,11 @@ export function stageHeadTop(dest: Rect, size: Size, face: StageFace | undefined
 
 /** A stage starts this early, or right after the stage before it. */
 const LEAD_MS = 200;
-/** It holds this long after its last word, unless the next stage starts first. */
-const HOLD_MS = 600;
+/**
+ * It holds this long after its last word, unless the next stage starts first: as long as a viz
+ * card holds, so the card never outlasts its stage onto the camera frame.
+ */
+const HOLD_MS = 800;
 
 /** Words' output windows → stage windows: a little lead and hold, never into the next stage. */
 export function stageWindows(words: readonly TimeRange[]): TimeRange[] {
