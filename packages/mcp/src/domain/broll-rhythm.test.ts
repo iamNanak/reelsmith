@@ -83,4 +83,16 @@ describe('rhythmIssues (ported from talking-head-b-roll --check)', () => {
     expect(codes(doc)).not.toContain('COVERS_BACK_TO_BACK');
     expect(codes(resolveCadence('dense'))).toContain('COVERS_BACK_TO_BACK');
   });
+
+  it('takes a documentary opening on a split, never a cover', () => {
+    const codes = (kind: 'split' | 'cover') =>
+      rhythmIssues({
+        scenes: [scene(kind, 0, 2_000)],
+        durationMs: 8_000,
+        words: [],
+        cadence: resolveCadence('documentary'),
+      }).map((i) => i.code);
+    expect(codes('split')).not.toContain('NOT_OPENING_ON_SPEAKER');
+    expect(codes('cover')).toContain('NOT_OPENING_ON_SPEAKER');
+  });
 });

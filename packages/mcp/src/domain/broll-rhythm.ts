@@ -165,7 +165,9 @@ export function rhythmIssues(req: {
   const stretches = stretchesOf(scenes, req.durationMs);
   const out = [...planProblems(scenes, req.durationMs), ...anchorProblems(scenes, req.words)];
   const first = scenes[0];
-  if (first !== undefined && first.fromMs < req.cadence.hookMs)
+  // A documentary opens on a split: the speaker is in its lower half.
+  const split = req.cadence.stages === true && first?.kind === 'split';
+  if (first !== undefined && first.fromMs < req.cadence.hookMs && !split)
     out.push(
       warning(
         'NOT_OPENING_ON_SPEAKER',
