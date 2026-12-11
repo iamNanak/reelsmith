@@ -40,6 +40,25 @@ describe('video', () => {
     expect(clipAt(range.startMs + 40, video({ startMs: 2500 }))?.frameMs).toBe(2540);
   });
 
+  it('cuts bands off the top and bottom by zooming onto the kept band', () => {
+    const clip = clipAt(1500, video({ crop: { top: 0.1, bottom: 0.3 } }));
+    expect(clip?.cover?.zoom).toBeCloseTo(1 / 0.6, 6);
+    expect(clip?.cover?.y).toBeCloseTo(0.25, 6);
+  });
+
+  it('keeps a wide clip wide: a 4:3 window across a white frame', () => {
+    const list = frameAt(video({ onWhite: true }), 1500);
+    expect(ofKind(list, 'rect')[0]).toMatchObject({ x: 0, y: 0, width: 1080, height: 1920 });
+    expect(ofKind(list, 'image')[0]).toMatchObject({ x: 0, y: 555, width: 1080, height: 810 });
+  });
+
+  it('keeps the footage’s source link as data only', () => {
+    expect(validateVisual(video({ sourceUrl: 'https://example.org/trailer' }))).toEqual([]);
+    expect(validateVisual(video({ sourceUrl: 'not a link' })).map((i) => i.path)).toEqual([
+      'data.sourceUrl',
+    ]);
+  });
+
   it('draws a short caption on a plate', () => {
     expect(texts(frameAt(video({ caption: 'Mumbai, 2024' }), 2000))).toEqual(['Mumbai, 2024']);
   });

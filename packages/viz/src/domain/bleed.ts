@@ -12,11 +12,15 @@ export function bleedBox(layout: VizLayout, size: CanvasSize): Box {
   return { x: 0, y: 0, width: size.width, height: row - SPLIT_SEAM_PX / 2 };
 }
 
-/** True for a picture that fills exactly the bleed box: exempt from the safe-area check. */
+/**
+ * True for a picture or plain ground that fills the bleed box, or a picture spanning its full
+ * width inside it (a wide clip on white): exempt from the safe-area check.
+ */
 export function isBleedPicture(item: DisplayItem, layout: VizLayout, size: CanvasSize): boolean {
-  if (item.kind !== 'image') return false;
+  if (item.kind !== 'image' && item.kind !== 'rect') return false;
   const box = bleedBox(layout, size);
-  return (
-    item.x === box.x && item.y === box.y && item.width === box.width && item.height === box.height
-  );
+  const across = item.x === box.x && item.width === box.width;
+  const fills = across && item.y === box.y && item.height === box.height;
+  const inside = item.y >= box.y && item.y + item.height <= box.y + box.height;
+  return fills || (item.kind === 'image' && across && inside);
 }

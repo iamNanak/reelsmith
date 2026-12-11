@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { BrollCandidate, BrollFile, BrollThumbnail } from '../../ports/broll-library.port.js';
+import { wordsOf } from '../../domain/footage-words.js';
 import { pictureType } from './http-body.js';
 
 export interface FolderSourceOptions {
@@ -23,18 +24,6 @@ const MAX_DEPTH = 3;
 const MAX_THUMB_BYTES = 300_000;
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
 
-/** "Great-Wall_at dawn2.jpg" → ["great", "wall", "dawn"], plurals made singular. */
-export function wordsOf(text: string): string[] {
-  return text
-    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
-    .toLowerCase()
-    .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= 2)
-    .map((word) =>
-      word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word,
-    );
-}
-
 async function pictures(dir: string, depth: number, budget: { left: number }): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   const found: string[] = [];
@@ -49,6 +38,12 @@ async function pictures(dir: string, depth: number, budget: { left: number }): P
     }
   }
   return found;
+}
+
+/** Every MP4, MOV and M4V in the folder, three levels deep. */
+export async function folderVideos(dir: string, maxFiles = 2000): Promise<string[]> {
+  const files = await pictures(resolve(dir), 0, { left: maxFiles });
+  return files.filter((path) => VIDEO.test(path)).sort();
 }
 
 /** Words from the file's path and its optional notes file (`photo.jpg.txt` or `photo.txt`). */

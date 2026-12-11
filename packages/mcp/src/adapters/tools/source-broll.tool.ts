@@ -7,7 +7,7 @@ import { withDeadline } from '../broll/deadline.js';
 import { sourcedLines } from './broll-director-text.js';
 import { errorResult, textResult, type ToolExtra } from './tool-kit.js';
 
-const DESCRIPTION = `Source the B-roll beats the user approved from plan_broll. Graphics (own-graphic) become ready visuals from the speaker's own words; receipt beats fetch the real public post or headline at the url you pass (X, YouTube, Reddit, news and blogs, Threads, LinkedIn; Instagram needs a Meta token; Discord only from a chat the user pastes, names hidden) and become a receipt card with source, date and link, plus a provenance record; picture beats (entity, stock, user-folder) search the user's B-roll folder, then CC0 / public-domain photos, and send previews (a contact sheet per beat) to pick from.
+const DESCRIPTION = `Source the B-roll beats the user approved from plan_broll. Graphics (own-graphic) become ready visuals from the speaker's own words; receipt beats fetch the real public post or headline at the url you pass (X, YouTube, Reddit, news and blogs, Threads, LinkedIn; Instagram needs a Meta token; Discord only from a chat the user pastes, names hidden) and become a receipt card with source, date and link, plus a provenance record; picture beats (entity, stock, user-folder) take shots of the long videos in the user's B-roll folder when it has any (a trailer, news footage: cut at scene changes, black, fading, still and title frames left out), cut into 1.5–3 s pieces, a fresh shot each, muted under the voice; otherwise they search the folder's pictures, then CC0 / public-domain photos, and send previews (a contact sheet per beat) to pick from. find_footage lists the shots to swap one.
 Returns ready add_visual commands for revise and, for picture beats, picks for get_broll. A failed fetch means the text is unknown: ask the user or skip, never write it yourself. Takes up to about 40 s.`;
 
 const ChoiceSchema = z.strictObject({
@@ -74,6 +74,12 @@ function pickOf(beat: SourcedBeat) {
   return [{ id: first.id, startWord: beat.idea.startWord, endWord: beat.idea.endWord, layout }];
 }
 
+/** A beat's visual and, for footage, its later pieces. */
+const visualsOf = (b: SourcedBeat) => [
+  ...(b.visual === undefined ? [] : [b.visual]),
+  ...(b.more ?? []),
+];
+
 function images(beats: readonly SourcedBeat[]): CallToolResult['content'] {
   return beats.flatMap((beat) =>
     (beat.thumbnails ?? []).flatMap((thumb, k) => [
@@ -102,7 +108,7 @@ async function run(services: Services, args: Args, extra: ToolExtra): Promise<Ca
   );
   if (!sourced.ok) return errorResult(sourced.error);
   const { plan, beats } = sourced.value;
-  const visuals = beats.flatMap((b) => (b.visual === undefined ? [] : [b.visual]));
+  const visuals = beats.flatMap(visualsOf);
   const commands = visuals.map((visual) => ({ op: 'add_visual', visual }));
   const picks = beats.flatMap(pickOf);
   const planId = plan.planId === undefined ? '<planId>' : plan.planId;
@@ -129,6 +135,7 @@ async function run(services: Services, args: Args, extra: ToolExtra): Promise<Ca
       message: b.message,
       receipt: b.receipt,
       candidates: b.candidates,
+      shots: b.shots?.map((shot) => shot.id),
     })),
   };
   return textResult(lines.join('\n'), structured, images(beats));

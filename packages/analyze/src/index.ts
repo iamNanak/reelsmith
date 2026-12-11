@@ -50,8 +50,11 @@ export {
   type ShotScanner,
   type ShotScanRequest,
 } from './application/scan-shots.js';
+// scdet arguments and output parsing, for the mcp's footage miner (the user's own B-roll).
+export { sceneDetectArgs } from './domain/shot-args.js';
 export {
   KEYFRAMES_DIR,
+  parseSceneChanges,
   SHOTS_FILE,
   type Keyframe,
   type Shot,

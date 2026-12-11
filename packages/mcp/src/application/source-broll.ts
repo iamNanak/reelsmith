@@ -11,12 +11,18 @@ import type { BeatIdea, DirectorBeat } from '../domain/director-types.js';
 import { costLine, GENERATION_GATES, nextGate } from '../domain/generation-gate.js';
 import type { Receipt, ReceiptMessage } from '../domain/receipt.js';
 import { receiptCardData } from '../domain/receipt-card.js';
-import type { BrollCandidate, BrollLibrary, BrollThumbnail } from '../ports/broll-library.port.js';
+import type {
+  BrollCandidate,
+  BrollLibrary,
+  BrollThumbnail,
+  FootageShot,
+} from '../ports/broll-library.port.js';
 import type { BrollGenerator } from '../ports/broll-generator.port.js';
 import type { VisualCatalog, VisualFrameCheck } from '../ports/catalog.port.js';
 import type { PastedChat, ReceiptSource } from '../ports/receipt-source.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
 import { visualFrames } from './plan-edit.js';
+import { footageBeat, footagePool, type FootagePool } from './source-footage.js';
 import { pictureBeat } from './source-pictures.js';
 
 export interface SourceDeps {
@@ -27,6 +33,8 @@ export interface SourceDeps {
   readonly generator: BrollGenerator;
   /** The frames visuals are checked on; the plan's canvases and caption band when it has one. */
   readonly frames?: readonly VisualFrameCheck[];
+  /** Shots of the folder's videos: picture beats take these first. */
+  readonly footage?: FootagePool;
 }
 
 interface ChatChoice {
@@ -76,6 +84,9 @@ export interface SourcedBeat {
   readonly idea: BeatIdea;
   readonly status: SourcedStatus;
   readonly visual?: Visual;
+  /** A footage beat's later pieces, each a fresh shot. */
+  readonly more?: readonly Visual[];
+  readonly shots?: readonly FootageShot[];
   readonly candidates?: readonly BrollCandidate[];
   /** Per candidate: how many search words its title or tags name. */
   readonly matches?: readonly number[];
@@ -214,6 +225,8 @@ async function sourceOne(
     case 'generate':
       return generated(deps, ctx);
     default:
+      if (deps.footage !== undefined)
+        return footageBeat(deps.footage, { ...ctx, query: at.choice.query });
       return pictureBeat(deps.broll, { ...ctx, query: at.choice.query, perBeat: at.req.perBeat });
   }
 }
@@ -265,10 +278,12 @@ export async function sourceBroll(
   const bad = unknownBeats(plan.value, req.approve);
   if (bad !== undefined) return bad;
   const frames = await planFrames(deps, plan.value.planId);
+  const footage = await footagePool(deps, { ...plan.value, signal: req.signal });
   const paced = {
     ...deps,
     broll: oneSearchAtATime(deps.broll),
     ...(frames === undefined ? {} : { frames }),
+    ...(footage === undefined ? {} : { footage }),
   };
   const beats = await Promise.all(
     req.approve.map((choice) => {

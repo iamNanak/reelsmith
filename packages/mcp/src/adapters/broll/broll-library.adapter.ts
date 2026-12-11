@@ -1,5 +1,6 @@
 import { engineError, err, ok } from '@reelsmith/schema';
 import type { BrollLibrary } from '../../ports/broll-library.port.js';
+import type { FootageIndex } from './footage-index.adapter.js';
 import type { FolderSource } from './folder-broll.adapter.js';
 import type { OpenverseSource } from './openverse-broll.adapter.js';
 
@@ -7,6 +8,8 @@ export interface BrollSources {
   readonly folder?: FolderSource;
   /** Undefined when web search is switched off (REELSMITH_BROLL_WEB=0). */
   readonly web?: OpenverseSource;
+  /** The folder's long videos cut into shots; absent without a folder. */
+  readonly footage?: FootageIndex;
 }
 
 function split(id: string): { source: string; key: string } {
@@ -16,8 +19,9 @@ function split(id: string): { source: string; key: string } {
 
 /** The user's own pictures first, then CC0 / public-domain ones from the web. */
 export function createBrollLibrary(sources: BrollSources): BrollLibrary {
-  const { folder, web } = sources;
+  const { folder, web, footage } = sources;
   return {
+    ...(footage === undefined ? {} : { footage: (options) => footage.report(options) }),
     async search(query, options) {
       const own = (await folder?.search(query, options.limit)) ?? [];
       const room = options.limit - own.length;

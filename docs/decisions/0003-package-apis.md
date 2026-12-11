@@ -595,6 +595,14 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
   jobId?) → rhythm issues, `COVER_SHOWS_SPEAKER`, `OVERLAY_NEAR_FACE` (render's
   `VISUAL_LAYOUT_FALLBACK`), and a contact sheet through `FrameGrabber`. A `BrollGenerator`
   port exists with a fake only (off). Services gain `receipts` and `generator`.
+- Footage mining: `BrollLibrary.footage?` (waitMs) → `FootageReport` (files with `FootageShot`s,
+  pending, problems), the folder's videos cut into shots by `footage-index.adapter.ts` (cache in
+  `<assets>/footage`). `source_broll` gives picture beats fresh shots as muted `video` visuals
+  when there are any. `find_footage` (file?, lengthMs?, previews) lists them
+  (`FOOTAGE_OFF`, `FOOTAGE_UNKNOWN`). `@reelsmith/analyze` exports `sceneDetectArgs` and
+  `parseSceneChanges`. Shots carry `crop`, `onWhite`, `scale`, `soft` and `sourceUrl`; the viz
+  `video` template takes optional `crop {top, bottom}`, `onWhite` and `sourceUrl`; a render with
+  footage writes `<reel> credits.txt`.
 - `export_subtitles`: jobId of a finished render (+ `formats` `srt`/`vtt`, default `srt`) → the
   subtitle files beside the first output, via the optional `SubtitleMaker` port (render's
   `subtitlesFor`) and `WorkStore.writeReelText` (atomic, `PATH_OUTSIDE_HOME` outside the home).

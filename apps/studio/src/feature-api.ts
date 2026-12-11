@@ -2,6 +2,7 @@
 // options and the sound kit. Long calls take an AbortSignal; aborting cancels the tool.
 import type { PlanAnswer, ToolAnswer } from './api.js';
 import type { Command } from './commands.js';
+import type { FootageFileView } from './inspector/footage-model.js';
 import type { RenderOptions } from './render-options.js';
 
 export interface LabelledImage {
@@ -11,6 +12,11 @@ export interface LabelledImage {
 
 export interface ImageAnswer extends ToolAnswer {
   readonly images: readonly LabelledImage[];
+}
+
+export interface FootageAnswer extends ToolAnswer {
+  readonly files?: readonly FootageFileView[];
+  readonly pending?: readonly string[];
 }
 
 export interface PlacingAnswer extends ToolAnswer {
@@ -47,6 +53,8 @@ export const featureApi = {
   ) => call<ImageAnswer>('/api/broll/find', body, signal),
   brollCheck: (body: { planId: string; jobId?: string }) =>
     call<ImageAnswer>('/api/broll/check', body),
+  brollFootage: (body: { file?: string; lengthMs?: number }, signal?: AbortSignal) =>
+    call<FootageAnswer>('/api/broll/footage', body, signal),
   brollFolder: () =>
     call<{ dir: string; files: { id: string; path: string; name: string; video: boolean }[] }>(
       '/api/broll/folder',
