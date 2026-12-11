@@ -20,7 +20,6 @@ import type { BrollClipSource } from '../ports/broll-clip.port.js';
 import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
-import { readBinderConfigs } from '../domain/slot-binders.js';
 import type { TextFitRule } from '../domain/text-fit.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { StyleSource } from '../ports/style-source.port.js';
@@ -41,7 +40,9 @@ import {
   type SceneRequest,
 } from './render-scene.js';
 import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
-import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render-timeline.js';
+import { fitRules, themeFamilies } from './render-job-parts.js';
+import { drawFrames } from './render-range.js';
+import { ABORTED, carriedError, type ProgressFn } from './render-timeline.js';
 import type { SplitCandidate } from './split-setup.js';
 import type { ValidateBroll } from './validate-broll.js';
 import { setUpTransitions } from './transition-setup.js';
@@ -109,6 +110,8 @@ export interface RenderRequest {
   readonly clips?: ClipFrames;
   /** Source ms where a new shot starts (analyze's shots.json): no caption page crosses one. */
   readonly shotChangesMs?: readonly number[];
+  /** Draw only these output frames (ascending, unique), as the full render draws them. Absent → every frame. */
+  readonly frames?: { readonly indices: readonly number[] };
   readonly onProgress?: ProgressFn;
   readonly signal?: AbortSignal;
 }
@@ -120,15 +123,6 @@ interface Job extends PreparedRender {
   readonly captionDesign: CaptionDesign;
   /** Slot text layer → how it shrinks to fit (from the binders' x-reelsmith fit fields). */
   readonly fitRules: Readonly<Record<string, TextFitRule>>;
-}
-
-function fitRules(slotSchema: unknown): Record<string, TextFitRule> {
-  const configs = readBinderConfigs(slotSchema);
-  const rules: Record<string, TextFitRule> = {};
-  for (const config of configs.ok ? configs.value : []) {
-    if (config.fit !== undefined) rules[config.textLayer] = config.fit;
-  }
-  return rules;
 }
 
 async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job, EngineError>> {
@@ -151,14 +145,6 @@ async function prepare(deps: RenderDeps, req: RenderRequest): Promise<Result<Job
   });
   const job = { ...prepared.value, captionBreaksMs: breaks };
   return ok({ ...job, captionDesign: caption.design, fitRules: rules });
-}
-
-/** Families the visuals' themes name; each must be installed before anything is drawn. */
-function themeFamilies(scene: RenderScene): string[] {
-  const themes = (scene.visuals?.scheduled ?? []).map((visual) => visual.theme.fonts);
-  return themes.flatMap((fonts) =>
-    [fonts?.display?.family, fonts?.body?.family].filter((f): f is string => f !== undefined),
-  );
 }
 
 /** P2-9's named faces (style then library), and the caption and translation faces. */
@@ -281,7 +267,7 @@ async function draw(
     const { surface, passes, closeBroll } = made.value;
     const issues = [...cues.value.issues, ...made.value.issues];
     const run = { ...req, surface, passes, frameCount: req.source.frameCount, now: deps.now };
-    const frames = await renderTimeline(run).finally(closeBroll);
+    const frames = await drawFrames(run, req.frames).finally(closeBroll);
     return frames.ok ? ok({ frames: frames.value, passes, issues }) : frames;
   } finally {
     painter.dispose();
