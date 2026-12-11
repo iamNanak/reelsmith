@@ -7,6 +7,7 @@ interface Call {
   readonly whileUpdating: boolean;
   readonly range?: readonly [number, number];
   readonly size?: number;
+  readonly windowEnd?: number;
 }
 
 /** A SourceBuffer stand-in: one async update at a time, `updateend` on a microtask. */
@@ -14,11 +15,28 @@ class FakeBuffer extends EventTarget implements BufferLike {
   updating = false;
   mode: AppendMode = 'sequence';
   timestampOffset = 0;
-  appendWindowStart = 0;
+  private start = 0;
+  private end = Number.POSITIVE_INFINITY;
   readonly calls: Call[] = [];
   quotaOnce = false;
   /** What `buffered` reports; tests set it. */
   ranges: [number, number][] = [];
+
+  // Like a real SourceBuffer: start must stay below end, and neither changes mid-update.
+  get appendWindowStart(): number {
+    return this.start;
+  }
+  set appendWindowStart(value: number) {
+    if (this.updating || value >= this.end) throw new DOMException('', 'InvalidStateError');
+    this.start = value;
+  }
+  get appendWindowEnd(): number {
+    return this.end;
+  }
+  set appendWindowEnd(value: number) {
+    if (this.updating || value <= this.start) throw new DOMException('', 'InvalidStateError');
+    this.end = value;
+  }
 
   get buffered(): TimeRanges {
     const ranges = this.ranges;
@@ -35,6 +53,7 @@ class FakeBuffer extends EventTarget implements BufferLike {
       offset: this.timestampOffset,
       whileUpdating: this.updating,
       size: data.byteLength,
+      windowEnd: this.end,
     });
     if (this.quotaOnce) {
       this.quotaOnce = false;
@@ -69,6 +88,8 @@ function buffers() {
 
 const bytes = (size: number) => new ArrayBuffer(size);
 const CLOCK = { playheadSec: () => 0, durationSec: () => 0 };
+/** A 60 s reel. */
+const REEL = { playheadSec: () => 0, durationSec: () => 60 };
 
 describe('createMseFeed', () => {
   it('appends one at a time in call order', async () => {
@@ -195,9 +216,9 @@ describe('audio master', () => {
 
   it('appends the kept master again when the browser dropped audio at the playhead', async () => {
     const b = buffers();
-    const feed = createMseFeed(b, CLOCK);
-    await feed.appendAudio({ bytes: bytes(9), primingSec: 0.02 });
+    const feed = createMseFeed(b, REEL);
     b.audio.ranges = [[0, 40]];
+    await feed.appendAudio({ bytes: bytes(9), primingSec: 0.02 });
     expect(feed.audioCovers(12)).toBe(true);
     expect(await feed.ensureAudio(12)).toBe(false);
     b.audio.ranges = [[30, 40]]; // evicted 0…30
@@ -211,12 +232,59 @@ describe('audio master', () => {
 
   it('after clearAudio there is nothing to append again', async () => {
     const b = buffers();
-    const feed = createMseFeed(b, CLOCK);
-    await feed.appendAudio({ bytes: bytes(9) });
+    const feed = createMseFeed(b, REEL);
     b.audio.ranges = [[0, 40]];
+    await feed.appendAudio({ bytes: bytes(9) });
     await feed.clearAudio();
     b.audio.ranges = [];
     expect(await feed.ensureAudio(1)).toBe(false);
+  });
+});
+
+describe('audio after the reel gets shorter', () => {
+  async function shrunk() {
+    const b = buffers();
+    const feed = createMseFeed(b, REEL);
+    b.audio.ranges = [[0, 60]];
+    await feed.appendAudio({ bytes: bytes(9) });
+    await feed.setDuration(42, () => undefined);
+    b.audio.ranges = [[0, 42]]; // what the browser keeps after the remove
+    return { b, feed };
+  }
+
+  it('the first master is cut at the reel duration', async () => {
+    const { b } = await shrunk();
+    expect(b.audio.calls[0]?.windowEnd).toBe(60);
+  });
+
+  it('a playhead at the new end does not re-append the old master', async () => {
+    const { b, feed } = await shrunk();
+    expect(await feed.ensureAudio(42)).toBe(false);
+    expect(await feed.ensureAudio(50)).toBe(false);
+    expect(b.audio.calls.filter((c) => c.op === 'append')).toHaveLength(1);
+  });
+
+  it('a refill mid-reel appends only up to the current duration', async () => {
+    const { b, feed } = await shrunk();
+    b.audio.ranges = [[30, 42]]; // the browser dropped 0…30
+    expect(await feed.ensureAudio(12)).toBe(true);
+    const appends = b.audio.calls.filter((c) => c.op === 'append');
+    expect(appends.map((c) => c.windowEnd)).toEqual([60, 42]);
+    expect(b.audio.appendWindowStart).toBe(0);
+  });
+
+  it('no refill past the end of the master itself', async () => {
+    const b = buffers();
+    const feed = createMseFeed(b, { playheadSec: () => 0, durationSec: () => 90 });
+    b.audio.ranges = [[0, 60]];
+    await feed.appendAudio({ bytes: bytes(9) });
+    expect(await feed.ensureAudio(70)).toBe(false);
+  });
+
+  it('audio is in segments mode', () => {
+    const b = buffers();
+    createMseFeed(b, REEL);
+    expect(b.audio.mode).toBe('segments');
   });
 });
 

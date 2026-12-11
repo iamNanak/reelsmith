@@ -6,21 +6,36 @@ class FakeSourceBuffer extends EventTarget {
   mode: AppendMode = 'sequence';
   timestampOffset = 0;
   appendWindowStart = 0;
+  appendWindowEnd = Number.POSITIVE_INFINITY;
   readonly appended: number[] = [];
-  readonly buffered = { length: 0, start: () => 0, end: () => 0 } as unknown as TimeRanges;
+  readonly removed: [number, number][] = [];
+  ranges: [number, number][] = [];
   constructor(readonly mime: string) {
     super();
   }
+  get buffered(): TimeRanges {
+    const ranges = this.ranges;
+    return {
+      length: ranges.length,
+      start: (i: number) => ranges[i]?.[0] ?? 0,
+      end: (i: number) => ranges[i]?.[1] ?? 0,
+    };
+  }
   appendBuffer(data: ArrayBuffer): void {
     this.appended.push(data.byteLength);
+    this.finish();
+  }
+  remove(start: number, end: number): void {
+    this.removed.push([start, end]);
+    this.ranges = this.ranges.map(([a, b]) => [a, Math.min(b, start)]);
+    this.finish();
+  }
+  private finish(): void {
     this.updating = true;
     queueMicrotask(() => {
       this.updating = false;
       this.dispatchEvent(new Event('updateend'));
     });
-  }
-  remove(): void {
-    throw new Error('not expected');
   }
 }
 
@@ -112,16 +127,34 @@ describe('createDraftMedia', () => {
     await expect(media?.opened).rejects.toThrow('closed');
   });
 
-  it('audio bufferedchange appends the master again when the playhead lost it', async () => {
+  async function withMaster() {
     const media = createDraftMedia(REQ);
     source().open();
     const opened = await media?.opened;
-    await opened?.feed.appendAudio({ bytes: new ArrayBuffer(7) });
     const audio = source().buffers[0];
-    audio?.dispatchEvent(new Event('bufferedchange')); // buffered is empty: 12 s not covered
+    if (opened === undefined || audio === undefined) throw new Error('not opened');
+    audio.ranges = [[0, 30]];
+    await opened.feed.appendAudio({ bytes: new ArrayBuffer(7) });
+    return { opened, audio };
+  }
+
+  it('audio bufferedchange appends the master again when the playhead lost it', async () => {
+    const { audio } = await withMaster();
+    audio.ranges = [[20, 30]]; // the browser dropped 0…20; the playhead is at 12
+    audio.dispatchEvent(new Event('bufferedchange'));
     await vi.waitFor(() => {
-      expect(audio?.appended).toEqual([7, 7]);
+      expect(audio.appended).toEqual([7, 7]);
     });
+  });
+
+  it('a shorter reel: the bufferedchange of its remove does not regrow the duration', async () => {
+    const { opened, audio } = await withMaster();
+    await opened.setDurationSec(10); // playhead 12 is now past the end
+    audio.dispatchEvent(new Event('bufferedchange'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(audio.removed).toEqual([[10, 30]]);
+    expect(audio.appended).toEqual([7]);
+    expect(source().duration).toBe(10);
   });
 
   it('setDurationSec sets the MediaSource duration', async () => {

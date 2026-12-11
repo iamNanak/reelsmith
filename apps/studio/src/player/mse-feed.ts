@@ -85,25 +85,45 @@ async function appendWithRetry(buffer: BufferLike, bytes: ArrayBuffer, clock: Fe
   }
 }
 
-/** Shifts the master back by its priming and cuts what falls before 0, then appends it. */
-function appendMaster(audio: BufferLike, master: AudioMaster): Promise<void> {
-  const priming = audioPrimingSec({ audioPrimingSec: master.primingSec });
+/**
+ * Shifts the master back by its priming and keeps only [0, duration): a master longer than a
+ * reel that got shorter must not grow MediaSource.duration back. The buffer is idle here.
+ */
+function appendMaster(audio: BufferLike, req: { master: AudioMaster; durationSec: number }) {
+  const priming = audioPrimingSec({ audioPrimingSec: req.master.primingSec });
   audio.timestampOffset = priming === 0 ? 0 : -priming;
+  // Start must stay below end: open the end first, then set start, then close the end.
+  audio.appendWindowEnd = Number.POSITIVE_INFINITY;
   audio.appendWindowStart = 0;
+  const finite = Number.isFinite(req.durationSec) && req.durationSec > 0;
+  if (finite) audio.appendWindowEnd = req.durationSec;
   return update(audio, () => {
-    audio.appendBuffer(master.bytes);
+    audio.appendBuffer(req.master.bytes);
   });
 }
 
 type Queue = ReturnType<typeof serial>;
 
-function audioPart(audio: BufferLike, queue: Queue) {
-  let kept: AudioMaster | undefined;
+/** The kept master and where its audio ends once appended. */
+interface Kept {
+  readonly master: AudioMaster;
+  endSec: number;
+}
+
+function audioPart(audio: BufferLike, req: { queue: Queue; durationSec: () => number }) {
+  const { queue, durationSec } = req;
+  let kept: Kept | undefined;
+  const append = async (next: Kept) => {
+    await appendMaster(audio, { master: next.master, durationSec: durationSec() });
+    next.endSec = Math.max(next.endSec, lastBufferedEnd(audio));
+  };
+  // Nothing to refill at or past the end of the reel or of the master itself.
+  const past = (sec: number, k: Kept) => sec >= durationSec() || sec >= k.endSec;
   return {
     appendAudio: (master: AudioMaster) =>
       queue(() => {
-        kept = master;
-        return appendMaster(audio, master);
+        kept = { master, endSec: 0 };
+        return append(kept);
       }),
     clearAudio: () =>
       queue(() => {
@@ -113,8 +133,8 @@ function audioPart(audio: BufferLike, queue: Queue) {
     audioCovers: (sec: number) => covers(audio, sec),
     ensureAudio: (sec: number) =>
       queue(async () => {
-        if (kept === undefined || covers(audio, sec)) return false;
-        await appendMaster(audio, kept);
+        if (kept === undefined || covers(audio, sec) || past(sec, kept)) return false;
+        await append(kept);
         return true;
       }),
   };
@@ -143,10 +163,14 @@ export function createMseFeed(
   const { audio, video } = buffers;
   // Each window's own timestamps start at 0; segments mode + timestampOffset places it.
   video.mode = 'segments';
+  audio.mode = 'segments';
   const audioQueue = serial();
   const videoQueue = serial();
+  // The duration this feed last set; until then, the clock's.
+  let known: number | undefined;
+  const durationSec = () => known ?? clock.durationSec();
   return {
-    ...audioPart(audio, audioQueue),
+    ...audioPart(audio, { queue: audioQueue, durationSec }),
     ...videoPart(video, { queue: videoQueue, clock }),
     // Holds the video queue, then the audio queue: both idle while it runs.
     setDuration: (sec, apply) =>
@@ -154,6 +178,7 @@ export function createMseFeed(
         audioQueue(async () => {
           await removeIn(video, { start: sec, end: lastBufferedEnd(video) });
           await removeIn(audio, { start: sec, end: lastBufferedEnd(audio) });
+          known = sec;
           apply(sec);
         }),
       ),

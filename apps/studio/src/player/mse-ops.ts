@@ -6,6 +6,7 @@ export interface BufferLike extends EventTarget {
   mode: AppendMode;
   timestampOffset: number;
   appendWindowStart: number;
+  appendWindowEnd: number;
   readonly buffered: TimeRanges;
   appendBuffer(data: ArrayBuffer): void;
   remove(start: number, end: number): void;
