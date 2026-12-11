@@ -35,7 +35,11 @@ function failureOf(path: string, thrown: unknown): EngineError {
   return unsupported(path, `could not be read (${why})`);
 }
 
-/** True when any pixel is not fully opaque (an animated GIF/WebP with transparency). */
+/**
+ * True when any pixel is not fully opaque (an animated GIF/WebP with transparency). Checked on
+ * a looping clip's first frame only (see ClipArt.hasAlpha): scanning every pixel of every frame
+ * cost a full pass per output frame.
+ */
 function anyTransparent(image: RgbaImage): boolean {
   for (let i = 3; i < image.data.length; i += 4) if (image.data[i] !== 255) return true;
   return false;
@@ -55,6 +59,10 @@ export class ClipArt {
   private ended = false;
   private backdrop?: { readonly image: RgbaImage; readonly group: number };
   private closed = false;
+  /** The first images.next(), started in open() so FFmpeg starts during the prefetch. */
+  private first?: Promise<IteratorResult<RgbaImage>>;
+  /** Whether the clip's pictures have alpha, decided on its first image. */
+  private transparent?: boolean;
 
   constructor(
     private readonly deps: ClipDeps,
@@ -76,8 +84,7 @@ export class ClipArt {
     if (!opened.ok) return opened;
     const image = await this.advance(opened.value.images, k);
     if (!image.ok) return image;
-    const loop = this.plan.clip?.loop === true;
-    const picture = { image: image.value, hasAlpha: loop && anyTransparent(image.value) };
+    const picture = { image: image.value, hasAlpha: this.hasAlpha(image.value) };
     const backdrop = await this.backdropAt(image.value, k);
     if (!backdrop.ok) return backdrop;
     const art = { picture, clip: true as const };
@@ -130,7 +137,30 @@ export class ClipArt {
     }
     this.reader = reader.value;
     const images = reader.value.frames()[Symbol.asyncIterator]();
+    // Pull the first image now: the reader starts FFmpeg on its first next(), so the prefetch
+    // overlaps its start-up with earlier frames. advance() awaits this pending pull first.
+    this.first = images.next();
+    void this.first.catch(() => undefined);
     return ok({ reader: reader.value, images });
+  }
+
+  /**
+   * Video from FFmpeg is opaque, so only a looping (animated GIF/WebP) clip can have alpha, and
+   * that is decided once, on its first image: a GIF whose transparency starts after its first
+   * frame draws without the solid fill behind it. Pictures (the napi decoder) are not affected.
+   */
+  private hasAlpha(image: RgbaImage): boolean {
+    if (this.plan.clip?.loop !== true) return false;
+    this.transparent ??= anyTransparent(image);
+    return this.transparent;
+  }
+
+  /** The prefetched first pull once, then the reader's next image. */
+  private pull(images: AsyncIterator<RgbaImage>): Promise<IteratorResult<RgbaImage>> {
+    const { first } = this;
+    if (first === undefined) return images.next();
+    delete this.first;
+    return first;
   }
 
   /** Reads forward to image k, skipping frames prepare jumped over; holds the last at the end. */
@@ -140,7 +170,7 @@ export class ClipArt {
   ): Promise<Result<RgbaImage, EngineError>> {
     while (this.index < k && !this.ended) {
       try {
-        const next = await images.next();
+        const next = await this.pull(images);
         if (next.done === true) this.ended = true;
         else {
           this.image = next.value;

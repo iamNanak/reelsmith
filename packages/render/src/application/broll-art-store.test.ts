@@ -207,6 +207,62 @@ describe('BrollArtStore: clip frames', () => {
     expect(!after.ok && after.error.code).toBe('ABORTED');
   });
 
+  it('prefetch starts reading the clip (first frame pulled) before its window (M1)', async () => {
+    const { store, clips } = opened([want('v', [5000, 6000])]);
+    await store.prepare(5000 - PREFETCH_MS);
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    expect(clips.readers[0]?.reading).toBe(true);
+    expect((await store.prepare(5000)).ok).toBe(true);
+    expect(red(store.get('v')?.picture.image)).toBe(0);
+    await store.prepare(at(152));
+    expect(red(store.get('v')?.picture.image)).toBe(2);
+  });
+
+  it('a reader whose close() rejects: close, abort and window end never reject (M3)', async () => {
+    const abort = new AbortController();
+    const clips = createFakeBrollClips({ closeFails: true });
+    const { store } = opened([want('v', [0, 1000]), want('v2', [0, 2000])], {
+      clips,
+      signal: abort.signal,
+    });
+    await store.prepare(0);
+    expect((await store.prepare(1000)).ok).toBe(true);
+    abort.abort();
+    await expect(store.close()).resolves.toBeUndefined();
+    expect(clips.readers.map((r) => r.closed)).toEqual([true, true]);
+  });
+
+  it('a failed frame whose reader close() rejects still returns its own error (M3)', async () => {
+    const clips = createFakeBrollClips({ closeFails: true, imagesPerPath: { '/c/empty.mp4': 0 } });
+    const { store } = opened([want('empty', [0, 1000])], { clips });
+    const failed = await store.prepare(0);
+    expect(!failed.ok && failed.error.code).toBe('BROLL_UNSUPPORTED');
+  });
+
+  it('an animated clip decides hasAlpha from its first frame only (M4)', async () => {
+    const gif = {
+      kind: 'video',
+      path: '/c/a.gif',
+      width: 480,
+      height: 480,
+      durationMs: 1000,
+      animated: true,
+    } as const;
+    const clips = createFakeBrollClips({ alphaAt: (index) => (index === 0 ? 128 : 255) });
+    const made = createBrollArtStore(
+      { decoder: createFakeImageDecoder(), clips },
+      { wanted: [want('g', [0, 1000])], media: { g: gif }, rate: RATE },
+    );
+    if (!made.ok) throw new Error(made.error.message);
+    await made.value.prepare(0);
+    expect(made.value.get('g')?.picture.hasAlpha).toBe(true);
+    await made.value.prepare(at(3));
+    expect(made.value.get('g')?.picture.hasAlpha).toBe(true);
+    const video = opened([want('v', [0, 1000])], { clips: createFakeBrollClips({ alpha: 128 }) });
+    await video.store.prepare(0);
+    expect(video.store.get('v')?.picture.hasAlpha).toBe(false);
+  });
+
   it('close() removes the abort listener', async () => {
     const { signal } = new AbortController();
     const added = vi.spyOn(signal, 'addEventListener');

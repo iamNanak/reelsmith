@@ -126,10 +126,15 @@ class ArtStore implements BrollArtStore {
     return ok(true);
   }
 
+  /** Never rejects, so an abort listener or render-job's finally cannot replace the result. */
   async close(): Promise<void> {
     this.req.signal?.removeEventListener('abort', this.onAbort);
-    await Promise.all([...this.clips.values()].map((clip) => clip.close(this.release)));
+    await Promise.all([...this.clips.values()].map(this.closeClip));
   }
+
+  /** A reader that fails to stop is not a render failure: its frames are no longer needed. */
+  private readonly closeClip = (clip: ClipArt): Promise<void> =>
+    clip.close(this.release).catch(() => undefined);
 
   private readonly release = (image: RgbaImage): void => {
     this.deps.release?.(image);
@@ -188,7 +193,7 @@ class ArtStore implements BrollArtStore {
     const over = this.plans.filter((plan) => atMs >= plan.want.range.endMs);
     for (const plan of over) this.ready.delete(plan.want.id);
     const clips = over.flatMap((plan) => this.clips.get(plan.want.id) ?? []);
-    await Promise.all(clips.map((clip) => clip.close(this.release)));
+    await Promise.all(clips.map(this.closeClip));
     const { release } = this;
     for (const call of finished(this.pictures, atMs)) {
       const result = await call;

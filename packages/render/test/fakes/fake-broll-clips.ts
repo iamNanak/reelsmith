@@ -11,6 +11,8 @@ export interface FakeClipReader {
   readonly req: BrollClipRequest;
   yielded: number;
   closed: boolean;
+  /** True once frames() was first pulled (the real reader starts FFmpeg here). */
+  reading: boolean;
 }
 
 export interface FakeBrollClips extends BrollClipSource {
@@ -26,6 +28,10 @@ export interface FakeClipOptions {
   readonly imagesPerPath?: Readonly<Record<string, number>>;
   /** Alpha of every image; 255 by default. */
   readonly alpha?: number;
+  /** Alpha of image `index`, over `alpha`. */
+  readonly alphaAt?: (index: number) => number;
+  /** Every reader's close() rejects (after marking it closed). */
+  readonly closeFails?: true;
   /** open() resolves only when finishOpens() is called. */
   readonly holdOpen?: true;
 }
@@ -38,18 +44,22 @@ function frameImage(req: BrollClipRequest, index: number, alpha: number): RgbaIm
   return { width, height, data };
 }
 
-function readerFor(
-  reader: FakeClipReader,
-  count: number,
-  extra: { alpha: number; closeCalls: number[]; slot: number },
-): BrollClipFrames {
-  const { alpha, closeCalls, slot } = extra;
+interface ReaderExtra {
+  readonly alphaAt: (index: number) => number;
+  readonly closeCalls: number[];
+  readonly slot: number;
+  readonly closeFails: boolean;
+}
+
+function readerFor(reader: FakeClipReader, count: number, extra: ReaderExtra): BrollClipFrames {
+  const { alphaAt, closeCalls, slot } = extra;
   let started = false;
   async function* images(): AsyncGenerator<RgbaImage> {
+    reader.reading = true;
     for (let index = 0; index < count && !reader.closed; index += 1) {
       await Promise.resolve();
       reader.yielded += 1;
-      yield frameImage(reader.req, index, alpha);
+      yield frameImage(reader.req, index, alphaAt(index));
     }
   }
   return {
@@ -61,7 +71,7 @@ function readerFor(
     close: () => {
       closeCalls[slot] = (closeCalls[slot] ?? 0) + 1;
       reader.closed = true;
-      return Promise.resolve();
+      return extra.closeFails ? Promise.reject(new Error('close failed')) : Promise.resolve();
     },
   };
 }
@@ -75,12 +85,14 @@ export function createFakeBrollClips(options: FakeClipOptions = {}): FakeBrollCl
   const closeCalls: number[] = [];
   const waiting: (() => void)[] = [];
   const alpha = options.alpha ?? 255;
+  const alphaAt = options.alphaAt ?? (() => alpha);
+  const closeFails = options.closeFails === true;
   const opened = (req: BrollClipRequest) => {
-    const reader: FakeClipReader = { req, yielded: 0, closed: false };
+    const reader: FakeClipReader = { req, yielded: 0, closed: false, reading: false };
     const slot = readers.push(reader) - 1;
     closeCalls[slot] = 0;
     const count = options.imagesPerPath?.[req.path] ?? req.frames;
-    return ok(readerFor(reader, count, { alpha, closeCalls, slot }));
+    return ok(readerFor(reader, count, { alphaAt, closeCalls, slot, closeFails }));
   };
   return {
     readers,
