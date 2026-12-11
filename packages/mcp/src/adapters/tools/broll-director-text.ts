@@ -3,6 +3,7 @@ import type { RhythmIssue } from '../../domain/broll-rhythm.js';
 import type { StoredBrollPlan } from '../../domain/broll-plan-record.js';
 import type { BeatIdea, DirectorBeat } from '../../domain/director-types.js';
 import { shortTitle } from '../../domain/broll-plan.js';
+import { planStages } from '../../domain/director-stages.js';
 
 const s = (ms: number) => (ms / 1000).toFixed(1);
 const cell = (text: string) => text.replace(/\|/gu, '/').replace(/\s+/gu, ' ').trim();
@@ -36,7 +37,25 @@ export function issueLines(issues: readonly RhythmIssue[]): string[] {
 
 export function shareLine(plan: Pick<StoredBrollPlan, 'shares' | 'durationMs'>): string {
   const { speakerMs, overlayMs, coverMs } = plan.shares;
-  return `${s(plan.durationMs)} s: speaker alone ${s(speakerMs)} s, overlays/splits ${s(overlayMs)} s, covers ${s(coverMs)} s`;
+  const stageMs = plan.shares.stageMs ?? 0;
+  const stages = stageMs > 0 ? `, stages ${s(stageMs)} s` : '';
+  return `${s(plan.durationMs)} s: speaker alone ${s(speakerMs)} s, overlays/splits ${s(overlayMs)} s, covers ${s(coverMs)} s${stages}`;
+}
+
+/** Documentary: the stages to add once the table is approved. */
+function stageLines(plan: StoredBrollPlan): string[] {
+  const stages = planStages(plan.beats);
+  if (stages.length === 0) return [];
+  const ids = stages.map((stage) => stage.id).join(', ');
+  return [
+    `stages (${String(stages.length)}): ${ids}: the speaker cut out small on white under each card; source_broll returns their add_stage commands once the card is ready`,
+  ];
+}
+
+function rhythmOk(plan: StoredBrollPlan): string {
+  if (plan.cadence.stages === true)
+    return 'rhythm: opens and closes on the speaker, a new picture or stage every beat (1.5–3 s)';
+  return 'rhythm: opens and closes on the speaker, covers 2.5–7 s, nothing back to back';
 }
 
 /** The plan as a table for approval: time, words, treatment, route, what is on screen, timing, why. */
@@ -56,9 +75,8 @@ export function planLines(plan: StoredBrollPlan): string[] {
     ...(plan.planId === undefined ? [] : [`planId: ${plan.planId}`]),
     ...planTable(plan),
     shareLine(plan),
-    ...(plan.issues.length === 0
-      ? ['rhythm: opens and closes on the speaker, covers 2.5–7 s, nothing back to back']
-      : ['rhythm:', ...issueLines(plan.issues)]),
+    ...(plan.issues.length === 0 ? [rhythmOk(plan)] : ['rhythm:', ...issueLines(plan.issues)]),
+    ...stageLines(plan),
     ...(alts.length === 0 ? [] : ['alternatives (approve with { id, alt }):', ...alts]),
     'picture beats search the spoken words: in source_broll give each a stricter query (the setting and the thing, e.g. "cinema audience seats" for "the audience") and look at every preview before picking.',
     'generate (AI image or video B-roll): available later; off, never chosen.',

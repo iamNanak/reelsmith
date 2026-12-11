@@ -66,7 +66,7 @@ export interface CheckResult {
   readonly forPlan: string;
 }
 
-export type Cadence = 'calm' | 'reel' | 'dense';
+export type Cadence = 'calm' | 'reel' | 'dense' | 'documentary';
 
 export interface DirectorState {
   analysisId?: string;

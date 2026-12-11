@@ -73,6 +73,29 @@ describe('plan_broll', () => {
   });
 });
 
+describe('plan_broll documentary', () => {
+  it('opens on a split, and its stages go in with revise and show in check_broll', async () => {
+    h = await startHarness();
+    const { analysisId, planId } = await analyzedAndPlanned(h);
+    const result = await h.call('plan_broll', { analysisId, planId, cadence: 'documentary' });
+    expect(result.isError).toBe(false);
+    expect(result.text).toMatch(/\| b1 \|[^\n]*\| split \|[^\n]*the hook/u);
+    expect(result.text).not.toMatch(/\| stage \|[^\n]*\| the speaker \|/u);
+    const planned = (result.structured['stages'] ?? []) as { id: string }[];
+    // This short script has no card, so no stage: add one by hand to go through revise.
+    const stages =
+      planned.length > 0 ? planned : [{ id: 'stage-x', anchor: { startWord: 9, endWord: 12 } }];
+    const revised = await h.call('revise', {
+      planId,
+      commands: stages.map((stage) => ({ op: 'add_stage', stage })),
+    });
+    expect(revised.isError).toBe(false);
+    const checked = await h.call('check_broll', { planId: String(revised.structured['planId']) });
+    expect(checked.text).toContain(stages[0]?.id ?? '-');
+    expect(checked.text).not.toContain('COVERS_BACK_TO_BACK');
+  });
+});
+
 describe('source_broll', () => {
   it('searches for one picture beat at a time', async () => {
     let running = 0;

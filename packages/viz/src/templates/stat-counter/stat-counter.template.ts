@@ -2,7 +2,8 @@ import { interpolateNumber } from 'd3-interpolate';
 import type { DisplayItem } from '../../domain/display-list.js';
 import { formatForSpeech, formatLike } from '../../domain/number-format.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
-import { bodyFont, displayFont } from '../../domain/theme.js';
+import { bodyFont, displayFont, onPaper } from '../../domain/theme.js';
+import { highlightBoxed } from '../../layout/highlight-box.js';
 import { textBlock } from '../../layout/text-items.js';
 import { StatCounterSlots, type StatCounterData } from './slots.schema.js';
 
@@ -38,8 +39,9 @@ function frame(data: StatCounterData, ctx: FrameContext): DisplayItem[] {
   const gap = number.sizePx * 0.12;
   const top = box.y + Math.max(0, (box.height - number.height - gap - label.height) / 2);
   const shown = ctx.motion.value >= 1 ? final : formatLike(current, data.value, data.unit);
+  const numbers = number.items.map((item) => ({ ...item, text: shown, y: top }));
   return [
-    ...number.items.map((item) => ({ ...item, text: shown, y: top })),
+    ...(onPaper(ctx.theme) ? highlightBoxed(numbers, box) : numbers),
     ...label.items.map((item) => ({ ...item, y: item.y + top + number.height + gap })),
   ];
 }

@@ -89,4 +89,21 @@ describe('photo', () => {
     const issues = validateVisual(visualOf('photo', { image: '/a.png' }, 'lower-plate'));
     expect(issues.length).toBeGreaterThan(0);
   });
+
+  it('keeps a wide picture wide: 4:3 at full width, above centre, on white, still', () => {
+    const visual = photo({ frame: 'wide' });
+    const list = frameAt(visual, range.startMs + 1500);
+    expect(ofKind(list, 'rect').find((r) => r.fill === '#ffffff')).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 1080,
+      height: 1920,
+      fill: '#ffffff',
+    });
+    const picture = ofKind(list, 'image')[0];
+    expect(picture).toMatchObject({ x: 0, width: 1080, height: 810, cover: { zoom: 1 } });
+    expect((picture?.y ?? 0) + 405).toBeCloseTo(1920 * 0.42, -1);
+    const errors = validateVisual(visual).filter((i) => i.severity === 'error');
+    expect(errors).toEqual([]);
+  });
 });

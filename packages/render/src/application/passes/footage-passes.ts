@@ -3,6 +3,9 @@ import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { Surface } from '../../ports/surface.port.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
+/** One white pixel, stretched over the frame: the default stage backdrop. */
+const WHITE = { width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) };
+
 /**
  * The footage, opaque, through the camera view. During a split only the speaker half is
  * footage; the top half is cleared first so no earlier frame can ever show through it.
@@ -16,12 +19,28 @@ export class FootagePass implements LayerPass {
       this.surface.clear();
       return;
     }
+    if (ctx.split === undefined && ctx.stage !== undefined) {
+      this.drawBackdrop(frame, ctx.stage);
+      return;
+    }
     if (ctx.split === undefined) {
       this.surface.drawFrame(frame, ctx.view);
       return;
     }
     this.surface.clear();
     this.surface.drawFrameBand(frame, ctx.split);
+  }
+
+  private drawBackdrop(frame: RgbaFrame, stage: NonNullable<PassContext['stage']>): void {
+    const { width, height } = this.surface;
+    const dest = { x: 0, y: 0, width, height };
+    if (!stage.blur || stage.backdrop !== undefined) {
+      this.surface.clear();
+      this.surface.drawImage({ image: stage.backdrop ?? WHITE, dest, opacity: 1 });
+      return;
+    }
+    if (this.surface.drawBlurredFrame === undefined) this.surface.clear();
+    else this.surface.drawBlurredFrame(frame, stage.look);
   }
 }
 
@@ -60,6 +79,11 @@ export class SpeakerPass implements LayerPass {
     if (ctx.broll?.coversFrame === true) return;
     if (!hasTransparency(frame.data)) {
       this.misses += 1;
+      return;
+    }
+    // On a stage the speaker always moves off their own footage, so it is always drawn.
+    if (ctx.stage !== undefined) {
+      this.surface.drawMasked(frame, ctx.stage.view);
       return;
     }
     const overOwnFootage = ctx.view === undefined && !ctx.marks.drawnUnderSpeaker;

@@ -27,6 +27,11 @@ const CADENCES: readonly { value: Cadence; label: string; hint: string }[] = [
     label: 'Dense',
     hint: 'About half; past the talking-head limits; opens on a split, a picture above you',
   },
+  {
+    value: 'documentary',
+    label: 'Documentary',
+    hint: 'Most of the reel: a new picture every 1.5–3 s, the speaker small on white under cards',
+  },
 ];
 
 const ROUTE_WORDS: Readonly<Record<string, string>> = {
@@ -40,6 +45,7 @@ const ROUTE_WORDS: Readonly<Record<string, string>> = {
 const TREATMENT_WORDS: Readonly<Record<string, string>> = {
   speaker: 'Speaker',
   overlay: 'Overlay',
+  stage: 'Stage',
   split: 'Split',
   cover: 'Cover',
 };

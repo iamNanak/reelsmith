@@ -88,7 +88,10 @@ alone, so a designed stage can replace it.
 
 ## Not covered yet
 
-- The bottom half of the opening split is the camera frame, not the person cutout on white.
+(How this sits with the documentary `stages` and the dark caption pill: `stages-schema.md`.)
+
+- The bottom half of the opening split is the camera frame, not the person cutout on white (a
+  plan `stage` from `stages-schema.md` can do that over a split's words later).
 - Video shots in a run (B-roll video is not drawn yet).
 - The director opens on the split only on the `dense` cadence; `reel` and `calm` offer it as an
   alternative.

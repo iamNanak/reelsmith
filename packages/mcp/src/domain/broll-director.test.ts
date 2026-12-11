@@ -201,3 +201,69 @@ describe('directBroll', () => {
     expect(beat(r, 'The tool').idea?.query).toMatch(/^Vidu/u);
   });
 });
+
+describe('documentary cadence', () => {
+  const doc = () => direct({ cadence: resolveCadence('documentary') });
+
+  it('cuts lines into beats of about 3 s, a short sentence tail kept with its beat', () => {
+    const lines = directorLines(SCRIPT, { maxMs: 3_000 });
+    expect(lines.length).toBeGreaterThan(directorLines(SCRIPT).length);
+    for (const line of lines) expect(line.endMs - line.startMs).toBeLessThanOrEqual(4_000);
+    // "a permit." is under a second: it stays with "film with an AI cast to earn".
+    expect(lines.find((l) => l.text.endsWith('a permit.'))?.text).toMatch(/^film with/u);
+  });
+
+  it('covers most of the reel, and keeps a beat with nothing to show on the full frame', () => {
+    const r = doc();
+    const total = r.shares.coverMs + r.shares.stageMs + r.shares.overlayMs;
+    expect(total / (total + r.shares.speakerMs)).toBeGreaterThan(0.5);
+    const plain = r.beats.filter((b) => b.treatment === 'speaker');
+    for (const b of plain) expect(b.why).toMatch(/close|full frame/u);
+  });
+
+  it('opens on a split: the strongest picture on top, its shot changing by 2 s', () => {
+    const [first, second] = doc().beats;
+    expect(first).toMatchObject({
+      treatment: 'split',
+      idea: { template: 'photo', layout: 'split' },
+    });
+    expect(second?.startMs ?? Infinity).toBeLessThanOrEqual(2_000);
+  });
+
+  it('never shows the same picture twice', () => {
+    const queries = doc()
+      .beats.filter((b) => b.idea?.template === 'photo')
+      .map((b) => b.idea?.query ?? b.idea?.onScreen);
+    expect(new Set(queries).size).toBe(queries.length);
+  });
+
+  it('puts cards on stages above the speaker and pictures full screen; no stage is empty', () => {
+    const r = doc();
+    for (const b of r.beats) {
+      if (b.idea?.template === 'photo' && b !== r.beats[0]) expect(b.treatment).toBe('cover');
+      if (b.treatment === 'stage') expect(b.idea?.layout).toBe('behind-speaker');
+      if (b.treatment === 'stage') expect(b.stage?.scale).toBeGreaterThan(0.3);
+    }
+    const receipt = r.beats.find((b) => b.idea?.template === 'receipt-card');
+    expect(receipt).toMatchObject({
+      treatment: 'stage',
+      stage: { position: 'center', scale: 0.6 },
+    });
+    expect(r.issues.map((i) => i.code)).not.toContain('COVERS_BACK_TO_BACK');
+  });
+
+  it('keeps a line the plan already shows something on plain', () => {
+    const r = direct({
+      cadence: resolveCadence('documentary'),
+      avoid: [{ startWord: 30, endWord: 33 }],
+    });
+    const hit = r.beats.find((b) => b.startWord <= 33 && b.endWord >= 30);
+    expect(hit?.treatment).toBe('speaker');
+    expect(hit?.why).toMatch(/already/u);
+  });
+
+  it('leaves the other presets as they were', () => {
+    expect(resolveCadence('reel').stages).toBeUndefined();
+    expect(direct().beats.some((b) => b.treatment === 'stage')).toBe(false);
+  });
+});

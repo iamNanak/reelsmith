@@ -11,6 +11,7 @@ import {
   type FrameRate,
   type PlanIssue,
   type Result,
+  type TimeRange,
 } from '@reelsmith/schema';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import { sourceToFrameAt, type SourceToFrameAt } from '../domain/camera-view.js';
@@ -31,6 +32,14 @@ import { hookEndOf } from './hook-overlaps.js';
 import { setUpHookScene, type HookPlacer } from './hook-scene.js';
 import type { PreparedRender } from './prepare-render.js';
 import { placeSpeakers } from './speaker-setup.js';
+import {
+  sequenceWindows,
+  setUpStages,
+  stagedToFrame,
+  wideWindows,
+  type ScheduledStage,
+} from './stage-setup.js';
+import { stageFace } from '../domain/stage-face.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
 import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
 import { setUpEmojis, type ScheduledEmoji } from './emoji-setup.js';
@@ -61,6 +70,10 @@ export interface RenderScene {
   readonly broll: BrollSceneSetup;
   /** Emoji pops on the timeline with the face boxes they keep clear of; empty draws none. */
   readonly emojis: readonly ScheduledEmoji[];
+  /** The plan's stages on the output timeline; empty draws none. */
+  readonly stages: readonly ScheduledStage[];
+  /** Output ms where a wide picture stands on white: captions there go on a dark pill. */
+  readonly whiteWindows: readonly TimeRange[];
   readonly issues: readonly PlanIssue[];
 }
 
@@ -263,6 +276,38 @@ async function sceneEmojis(
   });
 }
 
+function sceneCamera(
+  deps: SceneDeps,
+  req: SceneRequest,
+  at: { prepared: PreparedRender; size: Size },
+) {
+  return setUpCamera({
+    plan: req.plan,
+    analysis: req.analysis,
+    timeline: at.prepared.timeline,
+    frame: at.size,
+    faceTracks: deps.faceTracks,
+    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
+  });
+}
+
+/** The stages, and face points moved onto them for the visuals laid out clear of the speaker. */
+async function stageScene(
+  deps: SceneDeps,
+  req: SceneRequest,
+  at: { prepared: PreparedRender; size: Size; toFrame: SourceToFrameAt },
+) {
+  const { plan } = req;
+  const timeline = at.prepared.timeline;
+  const white = wideWindows(plan, timeline);
+  if ((plan.stages ?? []).length === 0) return { stages: [], onStage: at.toFrame, white };
+  const track = await readFaceSamples(deps.faceTracks, req.faceTrackPath);
+  const face = 'problem' in track ? undefined : stageFace(track.samples, at.toFrame);
+  const stages = setUpStages(plan, timeline, { size: at.size, face });
+  const onStage = stagedToFrame(at.toFrame, { stages, timeline, size: at.size });
+  return { stages, onStage, white };
+}
+
 export async function setUpScene(
   deps: SceneDeps,
   req: SceneRequest & { readonly canvas: Canvas },
@@ -270,16 +315,10 @@ export async function setUpScene(
 ): Promise<RenderScene> {
   const size = canvasSize(req.canvas);
   const layout = frameLayout(size, prepared.designSize);
-  const camera = await setUpCamera({
-    plan: req.plan,
-    analysis: req.analysis,
-    timeline: prepared.timeline,
-    frame: size,
-    faceTracks: deps.faceTracks,
-    ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),
-  });
+  const camera = await sceneCamera(deps, req, { prepared, size });
   const toFrame = faceToFrame(req, prepared, size);
-  const visuals = await sceneVisuals(deps, req, { prepared, size, toFrame });
+  const { stages, onStage, white } = await stageScene(deps, req, { prepared, size, toFrame });
+  const visuals = await sceneVisuals(deps, req, { prepared, size, toFrame: onStage });
   const face = await captionFace(deps, req, toFrame);
   const look = keepCaptionsOffFace(captionLookFor(layout, deps.captionDesign), face);
   const anchors = await placeCues(deps, req, { prepared, layout, look, toFrame });
@@ -299,6 +338,8 @@ export async function setUpScene(
     hookPlacer: hook.placer,
     broll,
     emojis: emojis.emojis,
+    stages,
+    whiteWindows: [...white, ...sequenceWindows(broll.scheduled)],
     issues: [...camera.issues, ...visuals.issues, ...anchors.issues, ...emojis.issues],
   };
 }

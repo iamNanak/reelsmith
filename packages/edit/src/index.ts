@@ -42,6 +42,7 @@ export {
   updateBroll,
   type BrollChanges,
 } from './domain/commands/broll.command.js';
+export { addStage, removeStage } from './domain/commands/stage.command.js';
 export { addCameraMove, removeCameraMove } from './domain/commands/camera.command.js';
 export { addSfx, clearMusic, removeSfx, setMusic } from './domain/commands/audio.command.js';
 export { clearGrade, setCanvases, setGrade, setReframe } from './domain/commands/look.command.js';

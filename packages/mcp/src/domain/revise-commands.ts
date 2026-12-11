@@ -2,6 +2,7 @@ import * as edit from '@reelsmith/edit';
 import type { EditStep } from '@reelsmith/edit';
 import {
   BrollItemSchema,
+  StageSchema,
   CameraMoveSchema,
   CaptionTranslationSchema,
   CaptionTweaksSchema,
@@ -79,6 +80,8 @@ const RevisionCommandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_broll'), broll: BrollInputSchema }),
   id.extend({ op: z.literal('remove_broll') }),
   id.extend({ op: z.literal('update_broll'), changes: BrollChangesSchema }),
+  z.object({ op: z.literal('add_stage'), stage: StageSchema }),
+  id.extend({ op: z.literal('remove_stage') }),
   z.object({ op: z.literal('add_camera_move'), move: CameraMoveSchema }),
   id.extend({ op: z.literal('remove_camera_move') }),
   z.object({ op: z.literal('set_music'), music: MusicSchema }),
@@ -167,6 +170,8 @@ const STEPS: { readonly [K in Op]: StepFor<K> } = {
   remove_broll: (c) => (plan) => edit.removeBroll(plan, { id: c.id }),
   update_broll: (c) => (plan) =>
     edit.updateBroll(plan, { id: c.id, changes: definedOnly(c.changes) }),
+  add_stage: (c) => (plan) => edit.addStage(plan, { stage: c.stage }),
+  remove_stage: (c) => (plan) => edit.removeStage(plan, { id: c.id }),
   add_camera_move: (c) => (plan) => edit.addCameraMove(plan, { move: c.move }),
   remove_camera_move: (c) => (plan) => edit.removeCameraMove(plan, { id: c.id }),
   set_music: (c) => (plan) => edit.setMusic(plan, { music: c.music }),

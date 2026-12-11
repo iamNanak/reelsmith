@@ -64,6 +64,35 @@ describe('rhythmIssues (ported from talking-head-b-roll --check)', () => {
       speakerMs: 4_000,
       overlayMs: 2_000,
       coverMs: 4_000,
+      stageMs: 0,
     });
+  });
+
+  it('counts stages apart, and lets documentary covers meet back to back', () => {
+    const scenes = [
+      scene('cover', 0, 2_000),
+      scene('stage', 2_000, 4_000),
+      scene('cover', 4_000, 6_000),
+      scene('cover', 6_000, 8_000),
+    ];
+    expect(rhythmShares(scenes, 8_000)).toMatchObject({ speakerMs: 0, stageMs: 2_000 });
+    const words: never[] = [];
+    const doc = resolveCadence('documentary');
+    const codes = (cadence: typeof doc) =>
+      rhythmIssues({ scenes, durationMs: 8_000, words, cadence }).map((i) => i.code);
+    expect(codes(doc)).not.toContain('COVERS_BACK_TO_BACK');
+    expect(codes(resolveCadence('dense'))).toContain('COVERS_BACK_TO_BACK');
+  });
+
+  it('takes a documentary opening on a split, never a cover', () => {
+    const codes = (kind: 'split' | 'cover') =>
+      rhythmIssues({
+        scenes: [scene(kind, 0, 2_000)],
+        durationMs: 8_000,
+        words: [],
+        cadence: resolveCadence('documentary'),
+      }).map((i) => i.code);
+    expect(codes('split')).not.toContain('NOT_OPENING_ON_SPEAKER');
+    expect(codes('cover')).toContain('NOT_OPENING_ON_SPEAKER');
   });
 });

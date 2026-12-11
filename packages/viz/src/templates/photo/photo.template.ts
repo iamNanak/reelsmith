@@ -50,7 +50,31 @@ export function captionItems(caption: string, ctx: FrameContext): DisplayItem[] 
   return [plate, ...block.items];
 }
 
+/** A wide picture's height to width: a 4:3 crop of a 16:9 or 3:2 source. */
+const WIDE_ASPECT = 3 / 4;
+/** Where its centre sits, as a share of the frame height: a little above the middle. */
+const WIDE_CENTRE = 0.42;
+
+/** Plain white over the frame, then the picture full width at 4:3, still. */
+function wideItems(data: PhotoData, ctx: FrameContext): DisplayItem[] {
+  const bleed = bleedBox(ctx.layout, ctx.size);
+  const height = Math.round(bleed.width * WIDE_ASPECT);
+  const y = Math.round(bleed.y + bleed.height * WIDE_CENTRE - height / 2);
+  const white: DisplayItem = { kind: 'rect', ...bleed, fill: '#ffffff' };
+  const picture: DisplayItem = {
+    kind: 'image',
+    ref: data.image,
+    ...{ x: bleed.x, y: Math.max(bleed.y, y), width: bleed.width, height },
+    cover: { zoom: 1, x: 0.5, y: 0.5 },
+  };
+  return [white, picture];
+}
+
 function frame(data: PhotoData, ctx: FrameContext): DisplayItem[] {
+  if (data.frame === 'wide' && ctx.layout === 'full-screen') {
+    const items = wideItems(data, ctx);
+    return data.caption === undefined ? items : [...items, ...captionItems(data.caption, ctx)];
+  }
   const { motion } = ctx;
   const t = motion.durationMs > 0 ? motion.localMs / motion.durationMs : 1;
   const picture: DisplayItem = {
@@ -65,7 +89,7 @@ function frame(data: PhotoData, ctx: FrameContext): DisplayItem[] {
 export const photoTemplate = defineTemplate<PhotoData>({
   id: 'photo',
   summary:
-    'Picture B-roll: a photo filling the frame (full-screen) or the top half above the speaker (split), with a slow Ken Burns move. Needs data.image, an image path from find_broll; optional caption and move (push-in, pull-out, pan-left, pan-right).',
+    'Picture B-roll: a photo filling the frame (full-screen) or the top half above the speaker (split), with a slow Ken Burns move. Needs data.image, an image path from find_broll; optional caption, move (push-in, pull-out, pan-left, pan-right) and frame (fill, the default; wide keeps a landscape picture landscape: a 4:3 crop at full width on plain white, still).',
   layouts: ['full-screen', 'split'],
   slots: PhotoSlots,
   example: { image: '/pictures/cinema.jpg', move: 'push-in' },

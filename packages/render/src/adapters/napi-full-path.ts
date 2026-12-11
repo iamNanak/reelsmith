@@ -1,7 +1,7 @@
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { FrameView, Rect, Size } from '../domain/geometry.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import type { FrameBand, ImageDraw, RgbaRegion } from '../ports/surface.port.js';
+import type { BlurLook, FrameBand, ImageDraw, RgbaRegion } from '../ports/surface.port.js';
 import { createImageCache, drawImageOn, type ImageCanvas } from './napi-image-draw.js';
 
 /**
@@ -103,6 +103,38 @@ function drawFootage(target: Footage, frame: RgbaFrame, view: FrameView | undefi
   drawThrough(target.ctx, target.scratch, view);
 }
 
+/** Blurred at an eighth of the size: a blur this wide cannot show the difference. */
+const BLUR_SCALE = 8;
+
+function drawBlurred(target: Footage, frame: RgbaFrame, look: BlurLook): void {
+  const { width, height } = frame;
+  target.scratch.getContext('2d').putImageData(opaqueCopy(frame, target.opaque), 0, 0);
+  const radius = Math.max(1, Math.round(look.blurPx / BLUR_SCALE));
+  const margin = radius * 3;
+  const small = createCanvas(Math.ceil(width / BLUR_SCALE), Math.ceil(height / BLUR_SCALE));
+  const sctx = small.getContext('2d');
+  sctx.imageSmoothingQuality = 'high';
+  sctx.filter = `blur(${String(radius)}px)`;
+  // Drawn past the edges by three radii: the blur fades to transparent at the picture's edge.
+  sctx.drawImage(
+    target.scratch,
+    -margin,
+    -margin,
+    small.width + 2 * margin,
+    small.height + 2 * margin,
+  );
+  const { ctx } = target;
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, width, height);
+  ctx.fillStyle = `rgba(0,0,0,${String(Math.min(1, Math.max(0, look.darken)))})`;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
 /** The dirty-rect form of putImageData copies only the band's rows, exact bytes. */
 function drawBand(target: Footage, frame: RgbaFrame, band: FrameBand): void {
   const image = opaqueCopy(frame, target.opaque);
@@ -115,6 +147,7 @@ export interface FullPath {
   drawFrame(frame: RgbaFrame, view: FrameView | undefined): void;
   drawMasked(frame: RgbaFrame, view: FrameView | undefined): void;
   drawFrameBand(frame: RgbaFrame, band: FrameBand): void;
+  drawBlurredFrame(frame: RgbaFrame, look: BlurLook): void;
   drawLayer(layer: RgbaRegion): void;
   drawImage(draw: ImageDraw): void;
   read(): Uint8Array;
@@ -126,6 +159,7 @@ export type Step =
   | { readonly kind: 'frame'; readonly frame: RgbaFrame; readonly view: FrameView | undefined }
   | { readonly kind: 'masked'; readonly frame: RgbaFrame; readonly view: FrameView | undefined }
   | { readonly kind: 'band'; readonly frame: RgbaFrame; readonly band: FrameBand }
+  | { readonly kind: 'blurred'; readonly frame: RgbaFrame; readonly look: BlurLook }
   | { readonly kind: 'layer'; readonly region: RgbaRegion }
   /** `box`: the whole pixels the image can touch (composite-plan's imageBox). */
   | { readonly kind: 'image'; readonly draw: ImageDraw; readonly box: Rect };
@@ -135,8 +169,17 @@ export function replay(full: FullPath, step: Step): void {
   else if (step.kind === 'frame') full.drawFrame(step.frame, step.view);
   else if (step.kind === 'masked') full.drawMasked(step.frame, step.view);
   else if (step.kind === 'band') full.drawFrameBand(step.frame, step.band);
+  else if (step.kind === 'blurred') full.drawBlurredFrame(step.frame, step.look);
   else if (step.kind === 'layer') full.drawLayer(step.region);
   else full.drawImage(step.draw);
+}
+
+function footageOn(size: Size): Footage {
+  return {
+    ctx: createCanvas(size.width, size.height).getContext('2d'),
+    scratch: createCanvas(size.width, size.height),
+    opaque: new Uint8ClampedArray(size.width * size.height * 4),
+  };
 }
 
 export function createFullPath(
@@ -144,14 +187,9 @@ export function createFullPath(
   layerCanvas: LayerCanvas,
   imageCanvas: ImageCanvas = createImageCache(),
 ): FullPath {
-  const canvas = createCanvas(size.width, size.height);
-  const ctx = canvas.getContext('2d');
+  const footage = footageOn(size);
+  const { ctx } = footage;
   const speaker = createCanvas(size.width, size.height);
-  const footage: Footage = {
-    ctx,
-    scratch: createCanvas(size.width, size.height),
-    opaque: new Uint8ClampedArray(size.width * size.height * 4),
-  };
   return {
     clear() {
       ctx.fillStyle = '#000000';
@@ -165,6 +203,9 @@ export function createFullPath(
     },
     drawFrameBand(frame, band) {
       drawBand(footage, frame, band);
+    },
+    drawBlurredFrame(frame, look) {
+      drawBlurred(footage, frame, look);
     },
     drawLayer(layer) {
       ctx.drawImage(layerCanvas(layer), layer.box.x, layer.box.y);

@@ -12,7 +12,9 @@ import { featuredSpans, fitBrollSpans, type BrollRoom } from '../domain/broll-fi
 import { findBrollMoments, type BrollMoment } from '../domain/broll-moments.js';
 import {
   brollContext,
+  MAX_UPSCALE,
   photoVisual,
+  wideUpscale,
   shortTitle,
   videoVisual,
   type BrollPick,
@@ -226,7 +228,11 @@ async function fittedPicks(
   if (!stored.ok) return stored;
   const words = stored.value.analysis.transcript.words;
   const room = roomOf(words, plan.value);
-  return ok({ picks: room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks), words });
+  const fitted = room === undefined ? [...req.picks] : fitBrollSpans(room, req.picks);
+  const picks = fitted.map((pick, k) =>
+    req.picks[k]?.pin === true ? (req.picks[k] ?? pick) : pick,
+  );
+  return ok({ picks, words });
 }
 
 /** A line's time on screen when the words' times are not known. */
@@ -260,6 +266,17 @@ async function clipPick(
   return { pick, file, visual, note };
 }
 
+/** A 9:16 reel's width: what a wide frame fills. */
+const WIDE_FRAME_PX = 1080;
+
+function tooSmall(scale: number): EngineError {
+  return engineError(
+    'BROLL_TOO_SMALL',
+    `The picture would be enlarged ${scale.toFixed(2)}x to fill the width, past ${String(MAX_UPSCALE)}x: it would look soft.`,
+    'Pick a larger picture (at least 1080 px wide at 4:3), or another source.',
+  );
+}
+
 async function pickedOne(
   deps: BrollDeps,
   item: { pick: BrollPick; index: number; spanMs: number; signal: AbortSignal | undefined },
@@ -276,6 +293,8 @@ async function pickedOne(
     ...(width === undefined ? {} : { width }),
     ...(height === undefined ? {} : { height }),
   };
+  const scale = pick.frame === 'wide' ? wideUpscale(shape, WIDE_FRAME_PX) : undefined;
+  if (scale !== undefined && scale > MAX_UPSCALE) return { pick, problem: tooSmall(scale) };
   return { pick, file: file.value, visual: photoVisual(pick, shape, index) };
 }
 

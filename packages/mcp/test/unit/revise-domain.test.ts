@@ -13,7 +13,7 @@ import { examplePlan } from '../fixtures.js';
 
 describe('revision commands', () => {
   it('knows one op per @reelsmith/edit command', () => {
-    expect(REVISION_OPS).toHaveLength(36);
+    expect(REVISION_OPS).toHaveLength(38);
   });
 
   it('parses auto_motion with normal as its intensity, and leaves its step to revise', () => {

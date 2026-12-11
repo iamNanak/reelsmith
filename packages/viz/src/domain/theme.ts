@@ -32,3 +32,10 @@ export function displayFont(theme: VizTheme): ThemeFont {
 export function bodyFont(theme: VizTheme): ThemeFont {
   return theme.fonts?.body ?? DEFAULT_VIZ_FONTS.body;
 }
+
+/** The theme for cards on a white stage: dark text, the key word on a yellow box. */
+export const PAPER_THEME = 'paper';
+
+export function onPaper(theme: VizTheme): boolean {
+  return theme.id === PAPER_THEME;
+}

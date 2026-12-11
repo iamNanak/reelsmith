@@ -1,6 +1,9 @@
-import type { Cadence } from './director-cadence.js';
 import type { DirectorLine } from './director-lines.js';
+import type { ScheduleInput } from './director-schedule-input.js';
+import { scheduleStaged } from './director-stages.js';
 import type { BeatIdea, DirectorBeat } from './director-types.js';
+
+export type { ScheduleInput } from './director-schedule-input.js';
 
 /** A cue's entrance (about 370 ms) and exit, kept clear of a split or cover (as broll-fit.ts). */
 const CUE_CLEAR_MS = 600;
@@ -9,18 +12,6 @@ const LEAD_MS = 200;
 const HOLD_MS = 800;
 /** Templates that also work as a small overlay when a cover would crowd another cover. */
 const OVERLAY_TOO = new Set(['stat-counter', 'key-word', 'short-list']);
-
-export interface ScheduleInput {
-  readonly lines: readonly DirectorLine[];
-  /** Ideas per line id, best first. */
-  readonly ideas: ReadonlyMap<string, readonly BeatIdea[]>;
-  /** Output start and end of a transcript word; undefined for cut words. */
-  readonly wordAt: (i: number) => { readonly startMs: number; readonly endMs: number } | undefined;
-  readonly durationMs: number;
-  readonly cadence: Cadence;
-  /** Featured cue words, which a split or an overlay (it may become a split) would hide. */
-  readonly cues?: readonly { readonly startWord: number; readonly endWord: number }[];
-}
 
 interface Scene {
   readonly lineId: string;
@@ -288,6 +279,7 @@ function beatOf(
  * never back to back; then a key-word or number overlay in any speaker stretch that runs long.
  */
 export function scheduleBeats(input: ScheduleInput): DirectorBeat[] {
+  if (input.cadence.stages === true) return scheduleStaged(input);
   const lines = openLines(input);
   const opener = openerScene(input);
   const picked = mainPass(input, lines, opener === undefined ? [] : [opener]);

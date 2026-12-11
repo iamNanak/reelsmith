@@ -18,6 +18,8 @@ export interface StoredBrollPlan {
     readonly speakerMs: number;
     readonly overlayMs: number;
     readonly coverMs: number;
+    /** Documentary plans; absent in plans saved before stages. */
+    readonly stageMs?: number;
   };
 }
 

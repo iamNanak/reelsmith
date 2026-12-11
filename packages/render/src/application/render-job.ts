@@ -44,6 +44,7 @@ import { ABORTED, carriedError, renderTimeline, type ProgressFn } from './render
 import type { SplitCandidate } from './split-setup.js';
 import type { ValidateBroll } from './validate-broll.js';
 import { setUpTransitions } from './transition-setup.js';
+import { stagePasses } from './stage-passes.js';
 import { emojiPassInput } from './emoji-images.js';
 import type { EmojiImages, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 import type { TransitionMode } from '../domain/transition-schedule.js';
@@ -234,12 +235,17 @@ async function framePasses(
     surface,
     painter,
     cues: context.cues,
-    captions: { ...captions, hiddenRanges: scene.captionHiddenRanges },
+    captions: {
+      ...captions,
+      hiddenRanges: scene.captionHiddenRanges,
+      whiteRanges: scene.whiteWindows,
+    },
     maskReady: prepared.maskReady,
     skipSpeakerOverOwnFootage: deps.skipSpeakerOverOwnFootage,
     ...(emojis.emojis === undefined ? {} : { emojis: emojis.emojis }),
     ...sceneInput(req, scene, { prepared, brollSplits: splits }),
     ...(pass === undefined ? {} : { broll: pass }),
+    ...stagePasses(deps, { plan: req.plan, prepared, scene, media }),
   });
   const issues = [...captions.issues, ...broll.value.issues, ...emojis.issues];
   return ok({ surface, passes, issues });

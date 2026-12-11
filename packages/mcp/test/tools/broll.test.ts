@@ -101,6 +101,31 @@ describe('get_broll', () => {
     ]);
   });
 
+  it('frames a wide pick on white and refuses one it would enlarge past 1.3x', async () => {
+    h = await startHarness();
+    const picks = [
+      { id: 'openverse:fake-store-1', startWord: 7, endWord: 7, frame: 'wide' },
+      { id: 'openverse:fake-store-2', startWord: 12, endWord: 14, frame: 'wide' },
+    ];
+    const result = await h.call('get_broll', { picks });
+    expect(result.structured['commands']).toMatchObject([
+      { op: 'add_visual', visual: { layout: 'full-screen', data: { frame: 'wide' } } },
+    ]);
+    expect(result.text).toContain('BROLL_TOO_SMALL');
+  });
+
+  it('keeps a pinned pick on its words, featured word or not', async () => {
+    h = await startHarness();
+    const { planId } = await analyzedAndPlanned(h);
+    const result = await h.call('get_broll', {
+      planId,
+      picks: [{ id: 'openverse:fake-store-1', startWord: 12, endWord: 14, pin: true }],
+    });
+    expect(result.structured['commands']).toMatchObject([
+      { op: 'add_visual', visual: { anchor: { startWord: 12, endWord: 14 } } },
+    ]);
+  });
+
   it('slides a pick off a featured word of the plan, and says so', async () => {
     h = await startHarness();
     const { planId } = await analyzedAndPlanned(h);

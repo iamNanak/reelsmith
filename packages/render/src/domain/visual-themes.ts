@@ -39,7 +39,18 @@ const COVER: ThemePalette = {
   colors: { ...STYLE_DEFAULT.colors, background: '#0E1117FF' },
 };
 
-const PALETTES: readonly ThemePalette[] = [STYLE_DEFAULT, LIGHT, COVER];
+/** Cards on a white stage (R32 look): dark ink, the key word on a yellow box. */
+const PAPER: ThemePalette = {
+  id: 'paper',
+  colors: {
+    accent: '#FFD600FF',
+    neutral: '#6E7781FF',
+    text: '#1E1D1CFF',
+    background: '#FFFFFFFF',
+  },
+};
+
+const PALETTES: readonly ThemePalette[] = [STYLE_DEFAULT, LIGHT, COVER, PAPER];
 
 export function themeIds(): string[] {
   return PALETTES.map((palette) => palette.id);

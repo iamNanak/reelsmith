@@ -13,9 +13,16 @@ export const BROLL_ROUTES: readonly BrollRoute[] = [
 
 /**
  * What the viewer sees during a line: the speaker alone, a small graphic beside them, the top
- * half (split, speaker below) or a full-frame cover that hides them while the voice goes on.
+ * half (split, speaker below), a full-frame cover that hides them while the voice goes on, or
+ * (documentary) a stage: the speaker cut out on plain white, any card above them.
  */
-type Treatment = 'speaker' | 'overlay' | 'split' | 'cover';
+type Treatment = 'speaker' | 'overlay' | 'split' | 'cover' | 'stage';
+
+/** Where the speaker stands on a stage (the plan's `stages[].speaker`). */
+export interface StagePlace {
+  readonly position: 'center' | 'right' | 'left';
+  readonly scale: number;
+}
 
 /**
  * When a graphic's information lands: structure leads its words (the visual enters 200 ms,
@@ -37,7 +44,7 @@ export interface BeatIdea {
   readonly treatment: Exclude<Treatment, 'speaker'>;
   /** The viz template and layout, for graphics and pictures. */
   readonly template: string;
-  readonly layout: 'full-screen' | 'lower-plate' | 'split';
+  readonly layout: 'full-screen' | 'lower-plate' | 'split' | 'behind-speaker';
   /** A B-roll layout of the user's pictures instead of a viz visual (`template` names it). */
   readonly broll?: { readonly layout: 'split-top' | 'sequence'; readonly pictures: number };
   /** Transcript word indexes the visual is anchored to. */
@@ -70,6 +77,8 @@ export interface DirectorBeat {
   readonly idea?: BeatIdea;
   /** Why the speaker, or why this idea. */
   readonly why: string;
+  /** Stage beats: where the speaker stands. */
+  readonly stage?: StagePlace;
   /** Other ways to show the line, for the agent to swap in (`alt` in source_broll). */
   readonly alternatives?: readonly BeatIdea[];
 }

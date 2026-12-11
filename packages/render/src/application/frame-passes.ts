@@ -40,8 +40,10 @@ import { CaptionPass, CuePass, type PassCue } from './passes/overlay-passes.js';
 import { InFrontPass, VisualPass } from './passes/visual-pass.js';
 import { settleFallbacks, type VisualFallback } from './visual-fallbacks.js';
 import type { ScheduledVisual } from './visual-setup.js';
+import { withStage, type PassStages } from './stage-context.js';
 
 export type { PassCue } from './passes/overlay-passes.js';
+export type { PassStages } from './stage-context.js';
 
 export interface PassVisuals {
   readonly frames: VisualFrameFn;
@@ -63,6 +65,8 @@ export interface PassInput {
     readonly layouts: readonly CaptionLayout[];
     /** Output ms where no caption draws (the hook card); absent hides nothing. */
     readonly hiddenRanges?: CaptionHiddenRanges;
+    /** Output ms where a wide picture stands on white: captions go on a dark pill. */
+    readonly whiteRanges?: readonly { readonly startMs: number; readonly endMs: number }[];
   };
   readonly look: CaptionLook;
   /** False skips the masked speaker pass for the whole render. */
@@ -89,6 +93,8 @@ export interface PassInput {
   readonly transitions?: TransitionRig;
   /** Emoji pops (emoji-setup.ts); absent draws none. */
   readonly emojis?: PassEmojis;
+  /** Stages (stage-setup.ts), drawn only when the person mask is ready; absent draws none. */
+  readonly stages?: PassStages;
 }
 
 export interface PassEmojis {
@@ -168,11 +174,12 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
     const band = splitBand(split, frame.crop === undefined ? at : { ...at, crop: frame.crop });
     return { index, atMs, view: undefined, split: band, marks };
   };
+  const staged = withStage(input, base);
   // Without B-roll the context is exactly as before (no `broll` key at all).
-  if (broll === undefined) return base;
+  if (broll === undefined) return staged;
   const brollAt = brollContextFor(broll.placed);
   return (frame: RgbaFrame, index: number): PassContext => {
-    const ctx = base(frame, index);
+    const ctx = staged(frame, index);
     return { ...ctx, broll: brollAt(ctx.atMs) };
   };
 }
@@ -197,7 +204,7 @@ function passList(
   extras: { visuals: ReturnType<typeof visualPasses>; emojis: EmojiPass | undefined },
 ): LayerPass[] {
   const { visuals, emojis } = extras;
-  const { pages, layouts, hiddenRanges } = input.captions;
+  const { pages, layouts, hiddenRanges, whiteRanges } = input.captions;
   const broll = brollPasses(input);
   return [
     new FootagePass(input.surface),
@@ -218,6 +225,7 @@ function passList(
       look: input.look,
       rate: input.rate,
       ...(hiddenRanges === undefined ? {} : { hiddenRanges }),
+      ...(whiteRanges === undefined ? {} : { whiteRanges }),
     }),
   ];
 }
@@ -255,11 +263,14 @@ function beforeDrawOf(
 ): Pick<FramePasses, 'beforeDraw'> {
   const prepare = input.broll?.prepare;
   const clips = input.visuals?.clips !== undefined && visuals !== undefined;
-  if (prepare === undefined && !clips) return {};
+  const stages = input.stages?.backdrops;
+  if (prepare === undefined && !clips && stages === undefined) return {};
   return {
     beforeDraw: async (index) => {
       await loadClips(input, visuals, index);
-      return prepare === undefined ? ok(true) : prepare(frameStartMs(input.rate, index));
+      const atMs = frameStartMs(input.rate, index);
+      await stages?.prepare(atMs);
+      return prepare === undefined ? ok(true) : prepare(atMs);
     },
   };
 }

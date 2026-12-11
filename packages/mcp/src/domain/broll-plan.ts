@@ -1,4 +1,9 @@
-import type { EditPlan, TranscriptWord, Visual } from '@reelsmith/schema';
+import {
+  BROLL_MAX_UPSCALE,
+  type EditPlan,
+  type TranscriptWord,
+  type Visual,
+} from '@reelsmith/schema';
 import type { BrollMomentOptions } from './broll-moments.js';
 
 /** The plan's say in where pictures go: word times after its cuts, and words already taken. */
@@ -64,6 +69,26 @@ export interface BrollPick {
   readonly endWord: number;
   readonly layout?: 'full-screen' | 'split' | undefined;
   readonly move?: 'push-in' | 'pull-out' | 'pan-left' | 'pan-right' | undefined;
+  /** `wide`: full-screen as a 4:3 crop at full width on white, still (documentary). */
+  readonly frame?: 'fill' | 'wide' | undefined;
+  /** Keep these words even over a featured cue (the documentary hook starts on word one). */
+  readonly pin?: boolean | undefined;
+}
+
+/** A picture is never enlarged past this: it turns soft (the schema's run rule too). */
+export const MAX_UPSCALE = BROLL_MAX_UPSCALE;
+
+/**
+ * How much a wide frame enlarges the picture: the 4:3 crop of it drawn `frameWidth` wide.
+ * Undefined when its size is unknown.
+ */
+export function wideUpscale(
+  file: { readonly width?: number; readonly height?: number },
+  frameWidth: number,
+): number | undefined {
+  if (file.width === undefined || file.height === undefined) return undefined;
+  const cropWidth = Math.min(file.width, (file.height * 4) / 3);
+  return cropWidth > 0 ? frameWidth / cropWidth : undefined;
 }
 
 const MOVES = ['push-in', 'pan-right', 'pull-out', 'pan-left'] as const;
@@ -79,13 +104,18 @@ export function photoVisual(
   index: number,
 ): Visual {
   const tall = file.width !== undefined && file.height !== undefined && file.height > file.width;
-  return {
+  const base = {
     id: `broll-${String(pick.startWord)}`,
     template: 'photo',
     anchor: { startWord: pick.startWord, endWord: pick.endWord },
+    theme: 'style-default',
+  };
+  if (pick.frame === 'wide')
+    return { ...base, layout: 'full-screen', data: { image: file.path, frame: 'wide' } };
+  return {
+    ...base,
     layout: pick.layout ?? (tall ? 'full-screen' : 'split'),
     data: { image: file.path, move: pick.move ?? MOVES[index % MOVES.length] },
-    theme: 'style-default',
   };
 }
 

@@ -38,19 +38,27 @@ const inside = (clip: Rect | undefined, x: number, y: number) =>
 
 /**
  * The camera: `view` of the frame scaled to fill it, nearest pixel (the real one filters);
- * outside a view's clip the frame as it is.
+ * outside a view's clip the frame as it is, and where the view reaches past the frame nothing.
  */
 function viewed(frame: RgbaFrame, view: FrameView | undefined): Uint8Array {
   if (view === undefined) return frame.data;
   const { width, height } = frame;
   const out = frame.data.slice();
   for (let y = 0; y < height; y += 1) {
-    const sy = Math.min(height - 1, Math.floor(view.y + ((y + 0.5) * view.height) / height));
+    const ry = Math.floor(view.y + ((y + 0.5) * view.height) / height);
+    const sy = Math.min(height - 1, ry);
     for (let x = 0; x < width; x += 1) {
       if (!inside(view.clip, x, y)) continue;
-      const sx = Math.min(width - 1, Math.floor(view.x + ((x + 0.5) * view.width) / width));
+      const rx = Math.floor(view.x + ((x + 0.5) * view.width) / width);
+      const sx = Math.min(width - 1, rx);
+      const at = (y * width + x) * 4;
+      // A view past the frame (a stage) draws nothing there, as the canvas clips its source.
+      if (rx < 0 || ry < 0 || rx > width + 1 || ry > height + 1) {
+        out.fill(0, at, at + 4);
+        continue;
+      }
       const from = (sy * width + sx) * 4;
-      out.set(frame.data.subarray(from, from + 4), (y * width + x) * 4);
+      out.set(frame.data.subarray(from, from + 4), at);
     }
   }
   return out;

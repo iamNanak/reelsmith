@@ -77,12 +77,19 @@ function ideasFor(input: DirectorInput, line: DirectorLine, opens: boolean): Bea
 function beatScenes(schedule: ScheduleInput, beats: readonly DirectorBeat[]): RhythmScene[] {
   const scenes = beats.flatMap((beat): RhythmScene[] => {
     const idea = beat.idea;
+    if (beat.treatment === 'stage' && idea === undefined)
+      return [{ kind: 'stage', fromMs: beat.startMs, toMs: beat.endMs, label: `${beat.id} stage` }];
     if (idea === undefined || beat.treatment === 'speaker') return [];
     const speech = { from: schedule.wordAt(idea.startWord), to: schedule.wordAt(idea.endWord) };
+    // A stage spans its whole beat; the card on it keeps its own timing inside.
+    const window =
+      beat.treatment === 'stage'
+        ? { fromMs: beat.startMs, toMs: beat.endMs }
+        : ideaWindow(schedule, idea);
     return [
       {
         kind: beat.treatment,
-        ...ideaWindow(schedule, idea),
+        ...window,
         ...(speech.from === undefined ? {} : { speechFromMs: speech.from.startMs }),
         ...(speech.to === undefined ? {} : { speechToMs: speech.to.endMs }),
         label: `${beat.id} ${idea.template}`,
@@ -103,7 +110,7 @@ function beatScenes(schedule: ScheduleInput, beats: readonly DirectorBeat[]): Rh
  * per line under the cadence, and the rhythm checks on the result. Pure.
  */
 export function directBroll(input: DirectorInput): DirectorResult {
-  const lines = directorLines(input.words);
+  const lines = directorLines(input.words, { maxMs: input.cadence.beatMaxMs });
   const byIndex = new Map(input.words.map((w) => [w.i, w.range] as const));
   const schedule: ScheduleInput = {
     lines,
@@ -120,6 +127,7 @@ export function directBroll(input: DirectorInput): DirectorResult {
     durationMs: input.durationMs,
     cadence: input.cadence,
     cues: input.cues ?? [],
+    avoid: input.avoid ?? [],
   };
   const beats = scheduleBeats(schedule);
   const scenes = beatScenes(schedule, beats);
