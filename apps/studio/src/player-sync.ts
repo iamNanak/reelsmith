@@ -1,6 +1,7 @@
 // Keeps the player in step with the preview mode and the render state. Raw: the source clip.
-// Final: the latest render (the path the render returned), else the clip. Draft: the draft
-// controller owns the source; the clip stands in while the draft is off, blocked or failed.
+// Final: the latest render (the path the render returned), else the "Render to see the reel"
+// hint. Draft: the draft controller owns the source; the clip stands in while the draft is off,
+// blocked or failed.
 import type { Player } from './player/player.js';
 import { snapshot } from './player/frame-grab.js';
 import { choosePreviewMode } from './player/preview-mode.js';
@@ -32,8 +33,9 @@ function showClip(player: Player, state: StudioState): void {
 
 function showFinal(player: Player, state: StudioState, autoplay: boolean): void {
   const out = chosenOutput(state);
+  // No render yet: show nothing, so the player's "Render to see the reel here" hint shows.
   if (out === undefined) {
-    showClip(player, state);
+    swapSource(player, undefined);
     return;
   }
   const segments = timelineOf(state.render.plan, state.analysis)?.segments;
