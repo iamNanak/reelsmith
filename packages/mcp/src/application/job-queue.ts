@@ -8,6 +8,7 @@ import {
   type JobKind,
   type JobResult,
 } from '../domain/job.js';
+import { stackOf } from '../domain/error-stack.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { Clock } from '../ports/clock.port.js';
 import type { EngineLock, LockHandle, ProcessInfo } from '../ports/job-store.port.js';
@@ -188,7 +189,7 @@ export class JobQueue {
       try {
         await this.runOne(id);
       } catch (error) {
-        this.deps.logger.error('job crashed', { jobId: id, error: String(error) });
+        this.deps.logger.error('job crashed', { jobId: id, error: stackOf(error) });
         await this.deps.book.apply(id, { type: 'fail', error: internalError(error) });
       } finally {
         this.controllers.delete(id);

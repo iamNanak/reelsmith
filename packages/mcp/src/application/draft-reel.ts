@@ -1,6 +1,7 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { audioMetaOf, videoMetaOf, type AudioMeta, type DraftMeta } from '../domain/draft-meta.js';
 import { draftsToPrune, staleDrafts } from '../domain/draft-prune.js';
+import { stackOf } from '../domain/error-stack.js';
 import type { Clock } from '../ports/clock.port.js';
 import type { DraftRenderer } from '../ports/draft-renderer.port.js';
 import type { DraftStore } from '../ports/draft-store.port.js';
@@ -35,6 +36,12 @@ export interface DraftDeps extends PrepareDeps {
 }
 
 type Audio = { readonly path: string } & AudioMeta;
+
+const DRAFT_CRASHED = engineError(
+  'INTERNAL',
+  'The draft failed unexpectedly.',
+  'This is a bug; the server log has details.',
+);
 
 /** `run` when it is still making the file `name` (so a caller joins it). */
 function live<T>(run: SharedRun<T> | undefined, name: string): SharedRun<T> | undefined {
@@ -140,9 +147,10 @@ export class DraftService {
 
   /** The audio join never rejects, so a caller that returns early leaves no stray rejection. */
   private safeAudio(p: Prepared, signal: AbortSignal): Promise<Result<Audio, EngineError>> {
-    return this.audioOf(p, signal).catch((cause: unknown) =>
-      err(engineError('INTERNAL', `The draft audio failed: ${String(cause)}`)),
-    );
+    return this.audioOf(p, signal).catch((cause: unknown) => {
+      this.deps.logger.error('draft audio crashed', { name: p.audio, error: stackOf(cause) });
+      return err(engineError('INTERNAL', `The draft audio failed: ${String(cause)}`));
+    });
   }
 
   private async videoOf(
@@ -225,10 +233,12 @@ export class DraftService {
     return new SharedRun(name, name, async (signal) => {
       this.writing.add(own);
       try {
-        await store.ready();
-        const made = await render(store.pathOf(own), signal);
-        if (made.ok) await this.saved({ own, name }, made.value);
-        return made;
+        return await this.logged({ name, signal }, async () => {
+          await store.ready();
+          const made = await render(store.pathOf(own), signal);
+          if (made.ok) await this.saved({ own, name }, made.value);
+          return made;
+        });
       } finally {
         this.writing.delete(own);
         // Best effort: a temp file Windows still holds (EPERM) never fails a finished draft;
@@ -238,6 +248,29 @@ export class DraftService {
         );
       }
     });
+  }
+
+  /**
+   * Runs one draft's work and logs what went wrong: a throw is a bug (logged with its stack,
+   * answered INTERNAL); an engine error is logged only when the run was not stopped, since a
+   * replaced or cancelled run's killed ffmpeg is normal while the user scrubs.
+   */
+  private async logged<T>(
+    run: { name: string; signal: AbortSignal },
+    work: () => Promise<Result<T, EngineError>>,
+  ): Promise<Result<T, EngineError>> {
+    const { logger } = this.deps;
+    try {
+      const made = await work();
+      if (!made.ok && !run.signal.aborted) {
+        const { code, message } = made.error;
+        logger.warn('draft failed', { name: run.name, code, message });
+      }
+      return made;
+    } catch (cause) {
+      logger.error('draft crashed', { name: run.name, error: stackOf(cause) });
+      return err(DRAFT_CRASHED);
+    }
   }
 
   /** The saved meta of a finished draft file, or undefined when there is none. */

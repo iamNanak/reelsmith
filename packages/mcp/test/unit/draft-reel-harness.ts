@@ -23,13 +23,18 @@ import type {
   DraftVideo,
   DraftVideoRequest,
 } from '../../src/ports/draft-renderer.port.js';
+import type { Logger } from '../../src/ports/logger.port.js';
 import type { WorkStore } from '../../src/ports/work-store.port.js';
+
+type LogFn = Logger['error'];
 import { exampleAnalysis, examplePlan } from '../fixtures.js';
 
 interface Call<Req, T> {
   readonly req: Req;
   finish(value?: T): void;
   fail(error: EngineError): void;
+  /** The renderer throws (a bug in the engine), instead of answering a result. */
+  crash(cause: Error): void;
 }
 
 export const VIDEO: DraftVideo = {
@@ -51,7 +56,7 @@ function deferredRenderer(store: ReturnType<typeof createMemoryDraftStore>) {
     fallback: T,
   ) {
     return (req: Req): Promise<Result<T, EngineError>> =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         req.signal?.addEventListener('abort', () => {
           resolve(err(engineError('ABORTED', 'Render was cancelled.')));
         });
@@ -63,6 +68,9 @@ function deferredRenderer(store: ReturnType<typeof createMemoryDraftStore>) {
           },
           fail: (error) => {
             resolve(err(error));
+          },
+          crash: (cause) => {
+            reject(cause);
           },
         });
       });
@@ -114,11 +122,12 @@ export function useDraftHome(): void {
   });
 }
 
-export function service() {
+/** The service on the deferred renderer, or on `renderer` when a test needs its own. */
+export function service(over: { renderer?: DraftRenderer } = {}) {
   const stamps = { style: 'style-1', shots: 'none', sounds: 'sounds-1' };
   const store = createMemoryDraftStore();
   const fake = deferredRenderer(store);
-  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const logger = { info: vi.fn<LogFn>(), warn: vi.fn<LogFn>(), error: vi.fn<LogFn>() };
   const inputs = {
     engine: '1:test',
     styleStamp: vi.fn(() => Promise.resolve(stamps.style)),
@@ -126,7 +135,7 @@ export function service() {
     soundsStamp: vi.fn(() => Promise.resolve(stamps.sounds)),
   };
   const drafts = new DraftService({
-    renderer: fake.renderer,
+    renderer: over.renderer ?? fake.renderer,
     store,
     work,
     files: createNodeFileInspector(),
@@ -135,7 +144,7 @@ export function service() {
     logger,
     inputs,
   });
-  return { drafts, store, stamps, inputs, ...fake };
+  return { drafts, store, stamps, inputs, logger, ...fake };
 }
 
 export const ask = (over: Partial<DraftRequest> = {}): DraftRequest => ({
