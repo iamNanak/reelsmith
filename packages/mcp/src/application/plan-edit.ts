@@ -1,4 +1,3 @@
-import { MAX_CLIP_MS } from '@reelsmith/analyze';
 import {
   checkPlanAgainstAnalysis,
   hasErrors,
@@ -6,7 +5,6 @@ import {
   type Canvas,
   type Analysis,
   type EditPlan,
-  type EngineError,
   type PlanIssue,
 } from '@reelsmith/schema';
 import { brollSoundIssues } from '../domain/broll-issues.js';
@@ -39,7 +37,7 @@ import type {
 import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { brollMediaFor } from './broll-media.js';
-import { checkClipFresh } from './clip-freshness.js';
+import { loadFreshAnalysis } from './fresh-analysis.js';
 import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
 export interface PlanEditDeps {
@@ -82,30 +80,56 @@ export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<Plan
     return failed(parsed.error);
   }
   const sourced = await withRealSourcePath(deps.files, parsed.value);
-  const stored = await loadFreshAnalysis(deps, sourced);
-  if (!stored.ok) {
-    return stored;
+  const checked = await checkedPlan(deps, { plan: sourced, brandTerms: true });
+  if (!checked.ok) {
+    return failed(checked.issues);
   }
+  const { plan, issues, added } = checked;
+  const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
+  await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
+  return { ok: true, planId, warnings: sortIssues(issues), brandRules: added };
+}
+
+/**
+ * The problems plan_edit would give a plan already saved (undo, redo): the same checks, with no
+ * brand-vocabulary rewrite and no save, so the plan and its planId stay as they are. Errors
+ * (say the clip changed since) come back with the warnings.
+ */
+export async function savedPlanIssues(
+  deps: PlanEditDeps,
+  plan: EditPlan,
+): Promise<readonly PlanIssue[]> {
+  const checked = await checkedPlan(deps, { plan, brandTerms: false });
+  return sortIssues(checked.issues);
+}
+
+type Checked =
+  | { ok: true; plan: EditPlan; issues: PlanIssue[]; added: BrandRule[] }
+  | { ok: false; issues: readonly PlanIssue[] };
+
+/** Every check after the schema; with brandTerms, the vocabulary goes into captions.replace. */
+async function checkedPlan(
+  deps: PlanEditDeps,
+  req: { readonly plan: EditPlan; readonly brandTerms: boolean },
+): Promise<Checked> {
+  const stored = await loadFreshAnalysis(deps, req.plan);
+  if (!stored.ok) return stored;
   const { analysis } = stored.analysis;
-  const matchIssues = checkPlanAgainstAnalysis(sourced, analysis);
-  if (hasErrors(matchIssues)) {
-    return failed(matchIssues);
-  }
+  const matchIssues = checkPlanAgainstAnalysis(req.plan, analysis);
+  if (hasErrors(matchIssues)) return { ok: false, issues: matchIssues };
   const terms = await deps.work.loadBrandTerms();
-  const { plan, added } = withBrandTerms({ plan: sourced, analysis, terms });
+  const { plan, added } = req.brandTerms
+    ? withBrandTerms({ plan: req.plan, analysis, terms })
+    : { plan: req.plan, added: [] };
   const boxes = await captionBoxes(deps.visuals, { plan, canvases: bandCanvases(plan) });
   const engine = [
     ...matchIssues,
     ...(await engineIssues({ deps, plan, stored: stored.analysis, boxes, terms })),
   ];
-  if (hasErrors(engine)) {
-    return failed(engine);
-  }
+  if (hasErrors(engine)) return { ok: false, issues: engine };
   // Budgets only once the plan is valid, so they never bury an error.
   const issues = [...engine, ...(await talkingHeadCheck(deps.work, { plan, analysis, boxes }))];
-  const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
-  await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
-  return { ok: true, planId, warnings: sortIssues(issues), brandRules: added };
+  return { ok: true, plan, issues, added };
 }
 
 function failed(issues: readonly PlanIssue[]): PlanEditOutcome {
@@ -121,26 +145,6 @@ async function withRealSourcePath(files: FileInspector, plan: EditPlan): Promise
   return { ...plan, source: { ...plan.source, path: facts.value.realPath } };
 }
 
-async function loadFreshAnalysis(
-  deps: PlanEditDeps,
-  plan: EditPlan,
-): Promise<{ ok: true; analysis: StoredAnalysis } | { ok: false; issues: PlanIssue[] }> {
-  const stored = await deps.work.loadAnalysis(plan.source.analysisId);
-  if (!stored.ok) {
-    const hint = `Run analyze on ${plan.source.path} again and use the analysisId it returns.`;
-    return { ok: false, issues: [asIssue({ ...stored.error, hint }, 'source.analysisId')] };
-  }
-  const fresh = await checkClipFresh(deps.files, stored.value);
-  if (!fresh.ok) {
-    return { ok: false, issues: [asIssue(fresh.error, 'source.path')] };
-  }
-  const durationMs = stored.value.analysis.media.durationMs;
-  if (durationMs > MAX_CLIP_MS) {
-    return { ok: false, issues: [sourceTooLong(durationMs)] };
-  }
-  return { ok: true, analysis: stored.value };
-}
-
 /** Image files the plan's visuals name that cannot be read. */
 async function missingImages(files: FileInspector, plan: EditPlan): Promise<Set<string>> {
   const named = [...new Set(visualImages(plan).map((image) => image.file))];
@@ -148,18 +152,6 @@ async function missingImages(files: FileInspector, plan: EditPlan): Promise<Set<
     named.map(async (file) => ({ file, there: (await files.inspect(file)).ok })),
   );
   return new Set(checked.filter((c) => !c.there).map((c) => c.file));
-}
-
-/** A reel is edited from at most 3 minutes (0003); a longer source is cut into clips first. */
-function sourceTooLong(durationMs: number): PlanIssue {
-  const minutes = (durationMs / 60_000).toFixed(1);
-  return {
-    severity: 'error',
-    code: 'SOURCE_TOO_LONG',
-    path: 'source.analysisId',
-    message: `The video is ${minutes} min; a reel plan takes at most ${String(MAX_CLIP_MS / 60_000)} min of source.`,
-    hint: 'Call find_clips with this analysisId, then clip_to_plan with a clipId: it cuts the clip out and plans that.',
-  };
 }
 
 interface EngineCheck {
@@ -290,9 +282,4 @@ function framesFrom(
     const captionBox = withVisuals ? boxes.get(canvas) : undefined;
     return captionBox === undefined ? { canvas } : { canvas, captionBox };
   };
-}
-
-function asIssue(error: EngineError, path: string): PlanIssue {
-  const issue: PlanIssue = { severity: 'error', code: error.code, path, message: error.message };
-  return error.hint === undefined ? issue : { ...issue, hint: error.hint };
 }

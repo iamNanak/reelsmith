@@ -16,6 +16,10 @@ async function start(home?: string): Promise<Harness> {
   return h;
 }
 
+function issueCodes(warnings: unknown): string[] {
+  return (warnings as { code: string }[]).map((issue) => issue.code);
+}
+
 const warmer = [{ op: 'set_grade', grade: { lutId: 'warm', strength: 0.5 } }];
 
 describe('revise, undo, redo', () => {
@@ -99,6 +103,24 @@ describe('revise, undo, redo', () => {
     ) as { cursor: number; entries: unknown[] };
     expect(saved).toMatchObject({ cursor: 1 });
     expect(saved.entries).toHaveLength(3);
+  });
+
+  it("undo and redo return the plan's problems, as plan_edit gives them (B1)", async () => {
+    await start();
+    const { planId, clipPath, analysisId } = await analyzedAndPlanned(h);
+    const planned = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId) });
+    expect(planned.structured['planId']).toBe(planId);
+    const codes = issueCodes(planned.structured['warnings']);
+    expect(codes).toContain('CAPTIONS_UNDER_APP_UI');
+    const warm = String(
+      (await h.call('revise', { planId, commands: warmer })).structured['planId'],
+    );
+    const undone = await h.call('undo', { planId: warm });
+    expect(undone.structured['planId']).toBe(planId);
+    expect(issueCodes(undone.structured['warnings'])).toEqual(codes);
+    expect(undone.text).toContain('CAPTIONS_UNDER_APP_UI');
+    const redone = await h.call('redo', { planId });
+    expect(issueCodes(redone.structured['warnings'])).toContain('CAPTIONS_UNDER_APP_UI');
   });
 
   it('undo needs the current plan; a new revise drops what was undone', async () => {
