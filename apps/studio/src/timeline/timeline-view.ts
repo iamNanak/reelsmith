@@ -65,6 +65,8 @@ export function createTimeline(hooks: TimelineHooks): TimelineView {
     view.pxPerMs = next.pxPerMs;
     if (view.last !== undefined) render(view.last);
     parts.scroll.scrollLeft = next.scrollLeft;
+    // A paused player sends no new time, so the line moves to the new scale here.
+    placePlayhead(parts.playhead, view);
   };
   wireCanvas({ parts, view, hooks, zoom });
   return {
@@ -75,12 +77,16 @@ export function createTimeline(hooks: TimelineHooks): TimelineView {
     render,
     setPlayhead: (ms) => {
       view.playheadMs = ms;
-      parts.playhead.style.transform = `translateX(${String(msToPx(ms, view.pxPerMs))}px)`;
+      placePlayhead(parts.playhead, view);
     },
     zoom: (factor) => {
       zoom(factor);
     },
   };
+}
+
+function placePlayhead(playhead: HTMLElement, view: ViewState): void {
+  playhead.style.transform = `translateX(${String(msToPx(view.playheadMs, view.pxPerMs))}px)`;
 }
 
 function emptyView(): ViewState {
