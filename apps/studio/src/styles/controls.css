@@ -62,7 +62,9 @@
   top: calc(100% + 6px);
 }
 
-.tab[data-tip]:hover::after {
+/* Tabs show their label; the scrolling tool bar would also clip a tip drawn above it. */
+.tab[data-tip]:hover::after,
+.tab[data-tip]:focus-visible::after {
   display: none;
 }
 
