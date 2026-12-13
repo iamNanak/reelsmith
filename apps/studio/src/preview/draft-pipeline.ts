@@ -76,7 +76,7 @@ export interface DraftPipeline {
 }
 
 /** The playhead's window (a change forgets held failures), and the windows whose failure shows. */
-export interface AskFocus {
+interface AskFocus {
   readonly playhead: number;
   readonly report?: readonly number[];
 }

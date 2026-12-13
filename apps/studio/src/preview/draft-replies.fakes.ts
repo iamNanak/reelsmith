@@ -3,7 +3,7 @@
 // frames. Fakes that answered stride 1 at "30 fps" hid QA C1 (firstFrame / fps happened to work).
 import type { DraftAsk, DraftReply } from '../api.js';
 
-export const REEL_RATE = { num: 30000, den: 1001 };
+const REEL_RATE = { num: 30000, den: 1001 };
 const STRIDE = 2;
 
 /** The first reel frame that starts at or after `ms` (the engine's rule, with its float snap). */
@@ -14,7 +14,7 @@ function frameAtOrAfter(ms: number): number {
 }
 
 /** The video fields of the engine's reply to `ask` (stride 2 on the 29.97 fps grid). */
-export function realWindow(ask: Pick<DraftAsk, 'startMs' | 'endMs'>) {
+function realWindow(ask: Pick<DraftAsk, 'startMs' | 'endMs'>) {
   const first = Math.ceil(frameAtOrAfter(ask.startMs) / STRIDE) * STRIDE;
   const end = frameAtOrAfter(ask.endMs);
   const frameCount = Math.max(0, Math.ceil((end - first) / STRIDE));

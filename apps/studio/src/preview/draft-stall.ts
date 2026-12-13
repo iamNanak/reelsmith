@@ -7,7 +7,7 @@ import { windowRange } from './draft-grid.js';
 import { windowKey } from './draft-pipeline.js';
 
 /** How close to its window's end a stall counts as waiting for the next window. */
-export const EDGE_MS = 1000;
+const EDGE_MS = 1000;
 
 export interface StallFacts {
   /** The playhead on the reel's (output) clock. */
