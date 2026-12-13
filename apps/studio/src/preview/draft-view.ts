@@ -9,6 +9,7 @@ import { swapSource } from '../player/swap-source.js';
 import type { DraftedAudio, DraftedWindow } from './draft-pipeline.js';
 import { WINDOW_MS } from './draft-grid.js';
 import { windowSlackSec } from './draft-placement.js';
+import { draftTiming } from './draft-timing.js';
 
 const AUDIO_MIME = 'audio/mp4; codecs="mp4a.40.2"';
 
@@ -108,6 +109,7 @@ export class DraftView {
     if (this.live !== live) return 'gone';
     if (!this.buffered(w.window, w.fps)) return 'misplaced';
     this.fed.set(w.window, { key: w.key, fps: w.fps });
+    draftTiming.step('window appended', { window: w.window });
     this.endIfComplete();
     return 'ok';
   }

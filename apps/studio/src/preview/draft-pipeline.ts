@@ -7,6 +7,7 @@ import { createDraftCache, type CachedDraft } from './draft-cache.js';
 import { draftKey, windowRange } from './draft-grid.js';
 import { MISPLACED, placementOf, type Placement } from './draft-placement.js';
 import { createDraftScheduler, type DraftJob } from './draft-scheduler.js';
+import { draftTiming } from './draft-timing.js';
 
 /** Quiet time after an edit before the draft is asked for. */
 export const DEBOUNCE_MS = 800;
@@ -100,6 +101,8 @@ export async function fetchBytes(path: string, signal: AbortSignal): Promise<Arr
   if (!res.ok) throw new Error(`Could not load the draft (${String(res.status)})`);
   return res.arrayBuffer();
 }
+
+const since = (at: number) => Math.round(performance.now() - at);
 
 function errorCode(reply: DraftReply): string | undefined {
   const code = (reply.error as { code?: unknown } | undefined)?.code;
@@ -241,13 +244,15 @@ class Pipeline implements DraftPipeline {
     const { job, ask, signal } = req;
     const range = windowRange(job.window, ask.durationMs, ask.frameMs);
     if (range === undefined) return { kind: 'failed', error: 'Past the end of the reel' } as const;
-    const reply = await this.request({ ask, range, signal });
+    const reply = await this.request({ ask, window: job.window, range, signal });
     if (reply === undefined) return { kind: 'unavailable' } as const;
     if (!reply.ok || reply.videoPath === undefined) return refusal(reply);
     // Checked before it is cached or fetched: a window that does not fit is never played.
     const placed = placementOf(reply, range);
     if (placed === undefined) return { kind: 'failed', error: MISPLACED } as const;
+    const fetchedAt = performance.now();
     const bytes = await this.deps.bytes(reply.videoPath, signal);
+    draftTiming.step('window fetched', { window: job.window, tookMs: since(fetchedAt) });
     const win = drafted({ job, planId: ask.planId, reply, bytes, placed });
     this.cache.put(win);
     return win;
@@ -256,6 +261,7 @@ class Pipeline implements DraftPipeline {
   /** undefined: the bridge has no render_draft (an older engine answers 501). */
   private async request(req: {
     ask: PipelineAsk;
+    window: number;
     range: { startMs: number; endMs: number };
     signal: AbortSignal;
   }): Promise<DraftReply | undefined> {
@@ -269,8 +275,13 @@ class Pipeline implements DraftPipeline {
       audio: true,
       options: ask.options,
     } as const;
+    const { window } = req;
+    draftTiming.step('draft asked', { planId: ask.planId, window });
+    const askedAt = performance.now();
     try {
-      return await this.deps.draft(body, req.signal);
+      const reply = await this.deps.draft(body, req.signal);
+      draftTiming.step('draft replied', { window, ok: reply.ok, tookMs: since(askedAt) });
+      return reply;
     } catch (error) {
       if (error instanceof Error && error.message === UNAVAILABLE) return undefined;
       throw error;
@@ -280,7 +291,9 @@ class Pipeline implements DraftPipeline {
   private async audioOf(ref: NonNullable<Drafted['audio']>, signal: AbortSignal) {
     const known = this.audios.get(ref.path);
     if (known !== undefined) return known;
+    const fetchedAt = performance.now();
     const bytes = await this.deps.bytes(ref.path, signal);
+    draftTiming.step('audio fetched', { tookMs: since(fetchedAt) });
     const audio: DraftedAudio = {
       bytes,
       mime: ref.mime,
