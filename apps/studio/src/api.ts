@@ -236,9 +236,12 @@ export function followJob(
  * Studio wording for engine hints that are written for an agent ("drag the file into the
  * chat"). Used only where the engine sent a hint, so a hintless error stays hintless.
  */
+const PASTE_PATH =
+  'Check the path and paste the file’s full path here (on a Mac: hold ⌥ Option, right-click the file in Finder and choose “Copy … as Pathname”).';
+
 const STUDIO_HINTS: Readonly<Record<string, string>> = {
-  CLIP_NOT_FOUND:
-    'Check the path and paste the file’s full path here (on a Mac: hold ⌥ Option, right-click the file in Finder and choose “Copy … as Pathname”).',
+  CLIP_NOT_FOUND: PASTE_PATH,
+  BROLL_FILE_NOT_FOUND: PASTE_PATH,
   CLIP_NOT_READABLE:
     'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app you started Reelsmith Studio from (Terminal, iTerm, VS Code…) to read that folder, then try again. Or move the clip to ~/Movies.',
 };

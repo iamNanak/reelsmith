@@ -27,6 +27,15 @@ describe('errorText', () => {
     expect(text).toMatch(/paste/i);
   });
 
+  it('words the missing B-roll file hint for the Studio too', () => {
+    const error = {
+      code: 'BROLL_FILE_NOT_FOUND',
+      message: 'There is no B-roll file at /b.mov.',
+      hint: AGENT_NOT_FOUND,
+    };
+    expect(errorText({ ok: false, error })).not.toMatch(/chat/i);
+  });
+
   it('words the macOS privacy hint for the app that started the Studio', () => {
     const error = {
       code: 'CLIP_NOT_READABLE',
