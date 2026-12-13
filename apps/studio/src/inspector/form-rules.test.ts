@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { lutChoices, scrollAfter } from './form-rules.js';
+import { dataProblem, lutChoices, scrollAfter } from './form-rules.js';
+
+describe('dataProblem (visual data)', () => {
+  it('a JSON object is fine', () => {
+    expect(dataProblem('{"value": 42}')).toBeUndefined();
+    expect(dataProblem(' {} ')).toBeUndefined();
+  });
+
+  it('bad JSON says so, with the parser reason when it is short', () => {
+    const problem = dataProblem('{"value": 42,}');
+    expect(problem).toMatch(/^Data is not valid JSON: .+\.$/);
+    expect(problem).toContain('position 13');
+  });
+
+  it('empty data is not valid JSON either', () => {
+    expect(dataProblem('   ')).toMatch(/^Data is not valid JSON/);
+  });
+
+  it('a long parser reason is left out', () => {
+    expect(dataProblem(`"${'x'.repeat(30)}`, 20)).toBe('Data is not valid JSON.');
+  });
+
+  it('JSON that is not an object (a list, a number, null) asks for an object', () => {
+    for (const text of ['[1, 2]', '42', 'null', '"text"']) {
+      expect(dataProblem(text)).toBe('Data must be a JSON object, like {"value": 42}.');
+    }
+  });
+});
 
 describe('scrollAfter (inspector redraw)', () => {
   it('the same tab keeps its scroll position', () => {

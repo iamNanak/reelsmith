@@ -8,6 +8,24 @@ interface Choice {
 
 const NEUTRAL = 'neutral';
 
+/**
+ * What is wrong with a visual's data text, in a sentence; undefined when it is a JSON object.
+ * The parser's own reason is added when it is short enough to read.
+ */
+export function dataProblem(text: string, maxReason = 90): string | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text) as unknown;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.replace(/\.$/, '') : '';
+    return reason === '' || reason.length > maxReason
+      ? 'Data is not valid JSON.'
+      : `Data is not valid JSON: ${reason}.`;
+  }
+  const isObject = typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isObject ? undefined : 'Data must be a JSON object, like {"value": 42}.';
+}
+
 /** Where the inspector scrolls after a redraw: the same tab stays put, a new tab starts at 0. */
 export function scrollAfter(req: {
   from: string | undefined;
