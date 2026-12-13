@@ -93,7 +93,11 @@ export function ids(store: Store): { analysisId: string; planId: string } | unde
     : { analysisId: analysis.id, planId };
 }
 
-export async function applyEdit(store: Store, edit: Edit | undefined): Promise<boolean> {
+export function applyEdit(store: Store, edit: Edit | undefined): Promise<boolean> {
+  return queued(store, () => runEdit(store, edit));
+}
+
+async function runEdit(store: Store, edit: Edit | undefined): Promise<boolean> {
   const current = ids(store);
   if (edit === undefined || current === undefined || edit.commands.length === 0) return false;
   store.set({ busy: edit.description });
@@ -107,40 +111,85 @@ export async function applyEdit(store: Store, edit: Edit | undefined): Promise<b
     if (applied) toast(store, edit.description);
     return applied;
   } catch (error) {
-    store.set({ busy: undefined });
-    toast(store, error instanceof Error ? error.message : String(error), 'error');
+    failedCall(store, error);
     return false;
+  } finally {
+    store.set({ busy: undefined });
   }
 }
 
-export async function step(store: Store, direction: 'undo' | 'redo'): Promise<void> {
+/** Undo or redo, after any change still running; it starts from the plan that change left. */
+export function step(store: Store, direction: 'undo' | 'redo'): Promise<void> {
+  return queued(store, () => runStep(store, direction));
+}
+
+async function runStep(store: Store, direction: 'undo' | 'redo'): Promise<void> {
   const current = ids(store);
   const { history } = store.get();
   const allowed = direction === 'undo' ? history.canUndo : history.canRedo;
   if (current === undefined || !allowed) return;
   store.set({ busy: direction === 'undo' ? 'Undoing' : 'Redoing' });
-  const answer = await (direction === 'undo' ? api.undo : api.redo)(
-    current.analysisId,
-    current.planId,
-  );
-  if (applyAnswer(store, answer, direction))
-    toast(store, typeof answer['description'] === 'string' ? answer['description'] : direction);
+  try {
+    const answer = await (direction === 'undo' ? api.undo : api.redo)(
+      current.analysisId,
+      current.planId,
+    );
+    if (applyAnswer(store, answer, direction))
+      toast(store, typeof answer['description'] === 'string' ? answer['description'] : direction);
+  } catch (error) {
+    failedCall(store, error);
+  } finally {
+    store.set({ busy: undefined });
+  }
 }
 
 /**
  * Edits with no revise op (reframe, style profile) go through plan_edit with the whole plan.
  * That saves a new plan outside the revise history, so undo starts again from it.
  */
-export async function replacePlan(
+export function replacePlan(
   store: Store,
   change: (plan: EditPlan) => EditPlan,
   label: string,
-) {
+): Promise<void> {
+  return queued(store, () => runReplace(store, { change, label }));
+}
+
+async function runReplace(
+  store: Store,
+  req: { change: (plan: EditPlan) => EditPlan; label: string },
+): Promise<void> {
   const { plan, analysis } = store.get();
   if (plan === undefined || analysis === undefined) return;
-  store.set({ busy: label });
-  const answer = await api.planEdit(analysis.id, change(plan));
-  if (applyAnswer(store, { ...answer, history: [] }, label)) toast(store, label);
+  store.set({ busy: req.label });
+  try {
+    const answer = await api.planEdit(analysis.id, req.change(plan));
+    if (applyAnswer(store, { ...answer, history: [] }, req.label)) toast(store, req.label);
+  } catch (error) {
+    failedCall(store, error);
+  } finally {
+    store.set({ busy: undefined });
+  }
+}
+
+function failedCall(store: Store, error: unknown): void {
+  toast(store, error instanceof Error ? error.message : String(error), 'error');
+}
+
+/**
+ * Plan changes (revise, undo, redo, replace) run one at a time in the order asked, so fast
+ * presses never send a planId an earlier change has already moved past. Each store has its own
+ * line; a change that fails does not stop the ones after it.
+ */
+const lines = new WeakMap<Store, Promise<unknown>>();
+
+function queued<T>(store: Store, run: () => Promise<T>): Promise<T> {
+  const next = (lines.get(store) ?? Promise.resolve()).then(run);
+  lines.set(
+    store,
+    next.catch(() => undefined),
+  );
+  return next;
 }
 
 export function rejectedIssues(store: Store): readonly PlanIssue[] {
