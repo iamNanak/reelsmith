@@ -133,6 +133,20 @@ VideoToolbox output is not byte-deterministic at the file level but is at the pi
   a 12 000 ms ask starts at 12 012 ms), not the asked start; the Studio places the window there.
   `fps` is the unrounded num/den. Negative or non-finite starts are refused with
   `DRAFT_OUT_OF_RANGE`.
+- **Reply meanings (QA fix, 2026-12-13):** `firstFrame` counts FULL-RATE output frames; `fps` is
+  the window FILE's rate (reel rate ÷ stride, 14.985 at 29.97 fps); `startMs` is where the
+  file's timestamp 0 goes. The Studio had placed windows at `firstFrame / fps`, which is twice
+  the time at stride 2 (window 1 at 12.012 s), and then re-appended the misplaced window in a
+  loop. Real replies now live in `tests/contracts/render-draft-replies.json`: an mcp test keeps
+  the engine answering them and the Studio's tests play them. The Studio checks each reply fits
+  its 6 s grid window (start up to one draft frame late, end within one draft frame), checks the
+  video buffer after each append, and holds back a window that does not fit until Retry. A
+  tail shorter than two reel frames joins the last window (the engine has no frame to draw in
+  it).
+- **Memory (QA fix, 2026-12-13):** CanvasKit's `Surface.delete()` does not free a surface's
+  pixels; only `dispose()` does. Every render leaked its full-size stage into a WASM heap that
+  never shrinks, until `MakeSurface` failed for drafts and renders alike. All surfaces now go
+  through `makeRasterSurface`/`freeSurface`; a heap test and a real-engine draft soak test guard it.
 - **Draft service (T12, T13):** an audio failure no longer fails a drawn window (`audioError` in
   the reply); `DraftStore.ready()` creates the folder before the first write; the engine version
   covers render, encode and the styles; when the host closes the connection the server stops

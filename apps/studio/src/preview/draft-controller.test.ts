@@ -63,7 +63,7 @@ describe('draft controller: start and edits', () => {
     expect(sources.map((s) => s.source?.url)).toEqual(['blob:draft-0']);
     expect(sources[0]?.source?.aspect).toBe('9:16');
     expect(sources[0]?.source?.segments).toHaveLength(3);
-    expect(media.log).toEqual(['media 6.95', 'audio 0.02', 'window 0', 'window 6']);
+    expect(media.log).toEqual(['media 6.95', 'audio 0.02', 'window 0', 'window 6.006']);
   });
 
   it('the draft source keeps the playhead (swapSource seeks after metadata)', async () => {
@@ -96,7 +96,7 @@ describe('draft controller: start and edits', () => {
     store.set({ planId: 'p2', plan: { ...plan } });
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
     await flush();
-    expect(media.log).toEqual(['remove 6-Infinity', 'audio 0.02', 'window 0', 'window 6']);
+    expect(media.log).toEqual(['remove 6-Infinity', 'audio 0.02', 'window 0', 'window 6.006']);
     expect(media.feed.appendAudio).toHaveBeenCalledTimes(2);
     expect(media.create).toHaveBeenCalledTimes(1);
   });

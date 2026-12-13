@@ -8,6 +8,7 @@ import type { DraftMedia, DraftMediaRequest } from '../player/draft-media.js';
 import type { Player, PlayerSource } from '../player/player.js';
 import { createStore, initialState, type StudioState } from '../store.js';
 import { startDraftController, type PageVisibility } from './draft-controller.js';
+import { realReply } from './draft-replies.fakes.js';
 
 export const analysis: Analysis = AnalysisSchema.parse(analysisJson);
 const parsed = parseEditPlan(planJson);
@@ -76,6 +77,37 @@ function fakePlayer() {
   return { player, video, at, sources, seeks, tick, fire, actions };
 }
 
+/** Window bytes → how long the window plays (frameCount / fps of its reply), like the real file. */
+const lengths = new WeakMap<ArrayBuffer, number>();
+
+/** Adds [start, end] the way a SourceBuffer does: ranges closer than 1 ms join into one. */
+function addRange(ranges: Ranges, start: number, end: number): void {
+  let [a, b] = [start, end];
+  const rest = ranges.filter(([x, y]) => {
+    if (y < a - 0.001 || x > b + 0.001) return true;
+    [a, b] = [Math.min(a, x), Math.max(b, y)];
+    return false;
+  });
+  ranges.splice(
+    0,
+    ranges.length,
+    ...[...rest, [a, b] as [number, number]].sort((p, q) => p[0] - q[0]),
+  );
+}
+
+/** Removes [start, end) the way a SourceBuffer does: ranges are trimmed or split, not dropped whole. */
+function removeFrom(ranges: Ranges, start: number, end: number): void {
+  const kept: Ranges = [];
+  for (const [a, b] of ranges) {
+    if (b <= start || a >= end) kept.push([a, b]);
+    else {
+      if (a < start) kept.push([a, start]);
+      if (b > end) kept.push([end, b]);
+    }
+  }
+  ranges.splice(0, ranges.length, ...kept);
+}
+
 function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
   const log: string[] = [];
   const closed: string[] = [];
@@ -85,16 +117,16 @@ function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
       log.push(`audio ${String(m.primingSec)}`);
       return Promise.resolve();
     }),
-    appendWindow: vi.fn((w: { startSec: number }) => {
+    appendWindow: vi.fn((w: { startSec: number; bytes: ArrayBuffer }) => {
       log.push(`window ${String(w.startSec)}`);
-      ranges.push([w.startSec, Math.min(w.startSec + 6, durationSec)]);
+      const length = lengths.get(w.bytes) ?? 6;
+      addRange(ranges, w.startSec, Math.min(w.startSec + length, durationSec));
       return Promise.resolve();
     }),
     videoSpans: (start: number, end: number) => ranges.some(([a, b]) => a <= start && b >= end),
     removeRange: vi.fn((start: number, end: number) => {
       log.push(`remove ${String(start)}-${String(end)}`);
-      const kept = ranges.filter(([a]) => a < start || a >= end);
-      ranges.splice(0, ranges.length, ...kept);
+      removeFrom(ranges, start, end);
       return Promise.resolve();
     }),
     ensureAudio: vi.fn((sec: number) => {
@@ -116,19 +148,9 @@ function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
   return { create, feed, log, closed, ensured };
 }
 
+/** The real engine's reply (29.97 fps reel, stride 2); the plan's files named by window. */
 export function reply(a: DraftAsk): DraftReply {
-  return {
-    ok: true,
-    videoPath: `/w/${a.planId}-${String(a.startMs)}.mp4`,
-    audioPath: `/w/${a.planId}-audio.m4a`,
-    audioMime: 'audio/mp4; codecs="mp4a.40.2"',
-    audioPrimingSec: 0.02,
-    firstFrame: (a.startMs * 30) / 1000,
-    fps: 30,
-    startMs: a.startMs,
-    endMs: a.endMs,
-    mime: 'video/mp4; codecs="avc1.42E01E"',
-  };
+  return realReply(a);
 }
 
 function fakePage(hidden = false) {
@@ -149,6 +171,25 @@ function fakePage(hidden = false) {
 }
 
 type DraftFn = (a: DraftAsk, signal?: AbortSignal) => Promise<DraftReply>;
+
+/** render_draft and the file fetch: each served window plays for its reply's frameCount / fps. */
+function served(answer: DraftFn = (a) => Promise.resolve(reply(a))) {
+  const spans = new Map<string, number>();
+  const draft = vi.fn(async (a: DraftAsk, signal?: AbortSignal) => {
+    const got = await answer(a, signal);
+    const { videoPath, frameCount, fps } = got;
+    if (videoPath !== undefined && frameCount !== undefined && fps !== undefined && fps > 0)
+      spans.set(videoPath, frameCount / fps);
+    return got;
+  });
+  const bytes = vi.fn((path: string) => {
+    const file = new ArrayBuffer(8);
+    const span = spans.get(path);
+    if (span !== undefined) lengths.set(file, span);
+    return Promise.resolve(file);
+  });
+  return { draft, bytes };
+}
 
 export function setup(
   req: {
@@ -171,8 +212,7 @@ export function setup(
   const fake = fakePlayer();
   const media = fakeMedia(ranges, req.durationSec);
   const page = fakePage();
-  const draft = vi.fn(req.draft ?? ((a: DraftAsk) => Promise.resolve(reply(a))));
-  const bytes = vi.fn(() => Promise.resolve(new ArrayBuffer(8)));
+  const { draft, bytes } = served(req.draft);
   const createMedia = req.noMse === true ? () => undefined : media.create;
   const controller = startDraftController({
     store,

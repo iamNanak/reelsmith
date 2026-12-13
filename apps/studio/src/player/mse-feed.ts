@@ -55,20 +55,6 @@ export interface FeedClock {
 const EVICT_BEHIND_SEC = 30;
 const EVICT_AHEAD_SEC = 60;
 
-/**
- * Where a draft window starts on the output timeline: its first output frame over the frame
- * rate (the encoder may round a window's start to the frame grid), else the asked startMs.
- */
-export function windowStartSec(reply: {
-  readonly firstFrame?: number | undefined;
-  readonly fps?: number | undefined;
-  readonly startMs?: number | undefined;
-}): number {
-  const { firstFrame, fps } = reply;
-  if (firstFrame !== undefined && fps !== undefined && fps > 0) return firstFrame / fps;
-  return (reply.startMs ?? 0) / 1000;
-}
-
 /** The reply's `audioPrimingSec` (render_draft, Task 13), 0 when absent or nonsense. */
 export function audioPrimingSec(reply: { readonly audioPrimingSec?: number | undefined }) {
   const sec = reply.audioPrimingSec ?? 0;

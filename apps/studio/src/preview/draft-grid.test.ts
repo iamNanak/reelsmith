@@ -13,6 +13,22 @@ describe('draft grid', () => {
     expect(windowRange(-1, 4_000)).toBeUndefined();
   });
 
+  it('folds a tail shorter than two frames into the window before (36.03 s at 29.97 fps)', () => {
+    const frameMs = 1001 / 30;
+    const reel = { durationMs: 36_030, frameMs };
+    expect(windowRange(5, 36_030, frameMs)).toEqual({ startMs: 30_000, endMs: 36_030 });
+    expect(windowRange(6, 36_030, frameMs)).toBeUndefined();
+    expect(windowOf(36_029, reel)).toBe(5);
+    expect(wantedWindows({ playheadMs: 35_000, ...reel, playing: true, rate: 1 })).toEqual([5]);
+  });
+
+  it('keeps a tail of two frames or more as its own window (30.1 s and 6.95 s)', () => {
+    const frameMs = 1001 / 30;
+    expect(windowRange(5, 30_100, frameMs)).toEqual({ startMs: 30_000, endMs: 30_100 });
+    expect(windowRange(1, 6_950, 1000 / 30)).toEqual({ startMs: 6_000, endMs: 6_950 });
+    expect(windowOf(6_949, { durationMs: 6_950, frameMs: 1000 / 30 })).toBe(1);
+  });
+
   it('wants the playhead window and one ahead when paused', () => {
     const paused = { playheadMs: 13_000, durationMs: 66_000, playing: false, rate: 1 };
     expect(wantedWindows(paused)).toEqual([2, 3]);

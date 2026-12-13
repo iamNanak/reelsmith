@@ -40,14 +40,16 @@ function currentOf(s: StudioState): Current | undefined {
   const timeline = timelineOf(s.plan, s.analysis);
   if (s.planId === undefined || timeline === undefined || timeline.durationMs <= 0)
     return undefined;
+  const fps = s.analysis?.media.fps ?? 30;
+  const frameMs = 1000 / (fps > 0 ? fps : 30);
   const ask: PipelineAsk = {
     planId: s.planId,
     canvas: s.previewCanvas,
     options: withoutDefaults(s.renderOptions),
     durationMs: timeline.durationMs,
+    frameMs,
   };
-  const fps = s.analysis?.media.fps ?? 30;
-  return { ask, segments: timeline.segments, frameMs: 1000 / (fps > 0 ? fps : 30) };
+  return { ask, segments: timeline.segments, frameMs };
 }
 
 /** The current ask (worked out again only when the plan, analysis or options change) and the playhead. */
@@ -74,8 +76,9 @@ export class CurrentAsk {
     return sourceToOutput(current.segments, this.player.sourceMs());
   }
 
-  /** The playhead's window; the very end counts as the last window. */
+  /** The playhead's window; the very end (and a short tail) counts as the last window. */
   playheadWindow(current: Current): number {
-    return windowOf(Math.min(this.outputMs(current), current.ask.durationMs - 1));
+    const { durationMs } = current.ask;
+    return windowOf(Math.min(this.outputMs(current), durationMs - 1), current.ask);
   }
 }

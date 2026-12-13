@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDraftCache, windowStartSec, type CachedDraft } from './draft-cache.js';
+import { createDraftCache, type CachedDraft } from './draft-cache.js';
 
 const entry = (planId: string, key: string, size: number): CachedDraft => ({
   key,
@@ -51,8 +51,12 @@ describe('draft cache', () => {
     expect(cache.bytes).toBe(6);
   });
 
-  it('places a window at firstFrame / fps seconds', () => {
-    expect(windowStartSec({ firstFrame: 180, fps: 30 })).toBe(6);
-    expect(windowStartSec({ firstFrame: 181, fps: 30 })).toBeCloseTo(6.0333, 3);
+  it('forgets a deleted window and its bytes', () => {
+    const cache = createDraftCache({ maxBytes: 100 });
+    cache.put(entry('p1', 'k1', 10));
+    cache.delete('k1');
+    cache.delete('k-unknown');
+    expect(cache.get('k1')).toBeUndefined();
+    expect(cache.bytes).toBe(0);
   });
 });

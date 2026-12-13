@@ -1,25 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DraftAsk, DraftReply } from '../api.js';
 import { createDraftPipeline, type PipelineAsk, type PipelineDeps } from './draft-pipeline.js';
+import { realReply } from './draft-replies.fakes.js';
 
 const ask: PipelineAsk = { planId: 'p1', canvas: '9:16', options: {}, durationMs: 30_000 };
 
 function reply(a: DraftAsk, patch: Partial<DraftReply> = {}): DraftReply {
-  return {
-    ok: true,
+  return realReply(a, {
     videoPath: `/work/${a.planId}-${String(a.startMs)}.mp4`,
     audioPath: `/work/${a.planId}-audio.m4a`,
-    audioMime: 'audio/mp4; codecs="mp4a.40.2"',
     audioPrimingSec: 0.023,
-    firstFrame: (a.startMs / 1000) * 30,
-    frameCount: 180,
-    fps: 30,
-    startMs: a.startMs,
-    endMs: a.endMs,
-    mime: 'video/mp4; codecs="avc1.42E01E"',
-    cached: false,
     ...patch,
-  };
+  });
 }
 
 function setup(draft?: PipelineDeps['draft']) {
@@ -58,9 +50,65 @@ describe('draft pipeline', () => {
       expect.any(AbortSignal),
     );
     expect(deps.bytes).toHaveBeenCalledWith('/work/p1-12000.mp4', expect.any(AbortSignal));
+    // The engine's first frame of window 2 is full-rate frame 360 at 12.012 s (14.985 fps file).
     expect(deps.onWindow).toHaveBeenCalledWith(
-      expect.objectContaining({ window: 2, startSec: 12, mime: 'video/mp4; codecs="avc1.42E01E"' }),
+      expect.objectContaining({
+        window: 2,
+        startSec: 12.012,
+        fps: 15000 / 1001,
+        mime: 'video/mp4; codecs="avc1.42E01E"',
+      }),
     );
+  });
+
+  it('a reply that does not fit its window fails, is not fetched and is not cached', async () => {
+    const { deps, pipeline } = setup((a) => Promise.resolve(reply(a, { startMs: a.startMs * 2 })));
+    pipeline.ask(ask, [2]);
+    await settle();
+    expect(deps.bytes).not.toHaveBeenCalled();
+    expect(deps.onWindow).not.toHaveBeenCalled();
+    expect(deps.onFailed).toHaveBeenCalledWith(expect.stringContaining('did not line up'), 2);
+    pipeline.retry();
+    pipeline.ask(ask, [2]);
+    await settle();
+    expect(deps.draft).toHaveBeenCalledTimes(2);
+  });
+
+  it('a rejected window is held back across focus changes, until Retry or another plan', async () => {
+    const { deps, pipeline } = setup();
+    pipeline.ask(ask, [0]);
+    await settle();
+    const key = (deps.onWindow.mock.calls[0]?.[0] as { key: string }).key;
+    pipeline.reject(key, 0, 'did not line up');
+    expect(deps.onFailed).toHaveBeenLastCalledWith('did not line up', 0);
+    pipeline.ask(ask, [1, 0], { playhead: 1 });
+    await settle();
+    pipeline.ask(ask, [0], { playhead: 0 });
+    await settle();
+    expect(deps.onWindow).toHaveBeenCalledTimes(2); // window 1 only, never window 0 again
+    expect(deps.draft).toHaveBeenCalledTimes(2);
+    expect(deps.onFailed).toHaveBeenCalledTimes(2); // reported again at the playhead
+    pipeline.retry();
+    pipeline.ask(ask, [0], { playhead: 0 });
+    await settle();
+    expect(deps.draft).toHaveBeenCalledTimes(3); // dropped from the cache: asked afresh
+    pipeline.reject(key, 0, 'again');
+    pipeline.ask({ ...ask, planId: 'p2' }, [0], { playhead: 0 });
+    pipeline.ask(ask, [0], { playhead: 0 });
+    await settle();
+    expect(deps.draft).toHaveBeenCalledTimes(5);
+  });
+
+  it('reports a held failure for a window named in report, not only the playhead', async () => {
+    const { deps, pipeline } = setup(() => Promise.resolve({ ok: false, error: 'boom' }));
+    pipeline.ask(ask, [0, 1], { playhead: 0 });
+    await settle();
+    deps.onFailed.mockClear();
+    pipeline.ask(ask, [1], { playhead: 0 });
+    expect(deps.onFailed).not.toHaveBeenCalled();
+    pipeline.ask(ask, [1], { playhead: 0, report: [0, 1] });
+    expect(deps.onFailed).toHaveBeenCalledWith(expect.any(String), 1);
+    expect(deps.draft).toHaveBeenCalledTimes(2);
   });
 
   it('the last window is cut short at the end of the reel', async () => {
@@ -202,12 +250,12 @@ describe('draft pipeline', () => {
         a.startMs === 6000 ? { ok: false, error: { code: 'X', message: 'broken' } } : reply(a),
       ),
     );
-    pipeline.ask(ask, [0, 1], 0);
+    pipeline.ask(ask, [0, 1], { playhead: 0 });
     await settle();
-    pipeline.ask(ask, [1], 0); // play: only window 1 is missing, the playhead is still in 0
+    pipeline.ask(ask, [1], { playhead: 0 }); // play: only window 1 is missing, the playhead is still in 0
     await settle();
     expect(deps.draft.mock.calls.map(([a]) => a.startMs)).toEqual([0, 6000]);
-    pipeline.ask(ask, [1], 1); // the playhead crosses into window 1
+    pipeline.ask(ask, [1], { playhead: 1 }); // the playhead crosses into window 1
     await settle();
     expect(deps.draft.mock.calls.map(([a]) => a.startMs)).toEqual([0, 6000, 6000]);
     expect(deps.onFailed).toHaveBeenLastCalledWith('broken', 1);
@@ -217,9 +265,9 @@ describe('draft pipeline', () => {
     const { deps, pipeline } = setup(() =>
       Promise.resolve({ ok: false, error: { code: 'X', message: 'broken' } }),
     );
-    pipeline.ask(ask, [0], 0);
+    pipeline.ask(ask, [0], { playhead: 0 });
     await settle();
-    pipeline.ask(ask, [0], 0);
+    pipeline.ask(ask, [0], { playhead: 0 });
     await settle();
     expect(deps.draft).toHaveBeenCalledTimes(1);
     expect(deps.onFailed.mock.calls).toEqual([

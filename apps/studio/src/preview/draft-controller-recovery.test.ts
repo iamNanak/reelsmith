@@ -177,7 +177,12 @@ describe('draft controller: eviction', () => {
     expect(store.get().draft).toEqual({ status: 'starved', message: 'Drafting…' });
     expect(video.pause).toHaveBeenCalled();
     await flush();
-    expect(windowsAppended(media)).toEqual(['window 0', 'window 6', 'window 0', 'window 6']);
+    expect(windowsAppended(media)).toEqual([
+      'window 0',
+      'window 6.006',
+      'window 0',
+      'window 6.006',
+    ]);
     expect(store.get().draft).toEqual({ status: 'ready' });
     expect(video.play).toHaveBeenCalledTimes(1);
   });

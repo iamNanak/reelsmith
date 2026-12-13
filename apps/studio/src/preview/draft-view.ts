@@ -8,10 +8,9 @@ import type { Player } from '../player/player.js';
 import { swapSource } from '../player/swap-source.js';
 import type { DraftedAudio, DraftedWindow } from './draft-pipeline.js';
 import { WINDOW_MS } from './draft-grid.js';
+import { windowSlackSec } from './draft-placement.js';
 
 const AUDIO_MIME = 'audio/mp4; codecs="mp4a.40.2"';
-/** A window's first frame may sit a frame late (firstFrame / fps), its last end a frame early. */
-const SLACK_SEC = 0.1;
 
 export interface ViewDeps {
   readonly player: Player;
@@ -33,10 +32,25 @@ interface Live {
 
 const windowStart = (window: number) => (window * WINDOW_MS) / 1000;
 
+/** What one window's range holds once appended: the draft's key, and its file's frame rate. */
+interface Fed {
+  readonly key: string;
+  readonly fps: number;
+}
+
+/**
+ * 'no-mse': this browser cannot play drafts; 'gone': the media was closed or replaced meanwhile;
+ * 'busy': this window is being appended already; 'misplaced': appended, but the video buffer
+ * does not hold the window where it belongs (never counted as had, so never asked in a loop).
+ */
+export type AppendResult = 'ok' | 'no-mse' | 'gone' | 'busy' | 'misplaced';
+
 export class DraftView {
   private live: Live | undefined;
-  /** window → draftKey of what its range holds, once appended. */
-  private readonly fed = new Map<number, string>();
+  /** window → what its range holds, once appended. */
+  private readonly fed = new Map<number, Fed>();
+  /** Keys being appended now: a second delivery of the same window waits for the first. */
+  private readonly appending = new Set<string>();
   private audio: DraftedAudio | undefined;
   private durationSec = 0;
 
@@ -52,10 +66,16 @@ export class DraftView {
    * browser may evict video (quota, or ManagedMediaSource under memory pressure) on its own.
    */
   has(window: number, key: string): boolean {
-    if (this.fed.get(window) !== key) return false;
-    if (this.buffered(window)) return true;
+    const fed = this.fed.get(window);
+    if (fed?.key !== key) return false;
+    if (this.buffered(window, fed.fps)) return true;
     this.fed.delete(window);
     return false;
+  }
+
+  /** True while this window's bytes are being appended. */
+  busy(key: string): boolean {
+    return this.appending.has(key);
   }
 
   /** A new master replaces the old one in the open media, and goes into any later one. */
@@ -68,21 +88,25 @@ export class DraftView {
 
   /**
    * Appends a window, first creating (and showing) the MediaSource when there is none or the
-   * shape changed. 'no-mse': this browser cannot play the draft at all; 'gone': the media was
-   * closed or replaced meanwhile (its errors, like "Draft media closed", mean nothing now).
+   * shape changed, then checks the video buffer holds it where it belongs.
    */
-  async append(w: DraftedWindow, shape: DraftShape): Promise<'ok' | 'no-mse' | 'gone'> {
+  async append(w: DraftedWindow, shape: DraftShape): Promise<AppendResult> {
+    if (this.appending.has(w.key)) return 'busy';
     const live = this.ensureLive(w.mime, shape);
     if (live === undefined) return 'no-mse';
+    this.appending.add(w.key);
     try {
       const opened = await live.media.opened;
       await opened.feed.appendWindow({ startSec: w.startSec, bytes: w.bytes });
     } catch (error) {
       if (this.live !== live) return 'gone';
       throw error;
+    } finally {
+      this.appending.delete(w.key);
     }
     if (this.live !== live) return 'gone';
-    this.fed.set(w.window, w.key);
+    if (!this.buffered(w.window, w.fps)) return 'misplaced';
+    this.fed.set(w.window, { key: w.key, fps: w.fps });
     return 'ok';
   }
 
@@ -120,13 +144,18 @@ export class DraftView {
     this.live?.media.close();
     this.live = undefined;
     this.fed.clear();
+    this.appending.clear();
   }
 
-  /** One range of the VIDEO SourceBuffer spans the window (a little slack at both ends). */
-  private buffered(window: number): boolean {
-    const start = windowStart(window) + SLACK_SEC;
-    const end = Math.min(windowStart(window + 1), this.durationSec) - SLACK_SEC;
-    return this.live?.feed?.videoSpans(start, end) ?? false;
+  /**
+   * One range of the VIDEO SourceBuffer spans the window, with slack at both ends: a window may
+   * start one draft frame late (the window before covers that) and end a frame early.
+   */
+  private buffered(window: number, fps: number): boolean {
+    const slack = windowSlackSec(fps);
+    const start = windowStart(window) + slack;
+    const end = Math.min(windowStart(window + 1), this.durationSec) - slack;
+    return this.live?.feed?.videoSpans(start, Math.max(start, end)) ?? false;
   }
 
   private ensureLive(videoMime: string, shape: DraftShape): Live | undefined {

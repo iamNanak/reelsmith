@@ -2,9 +2,10 @@
 // time (draft-scheduler), a memory cache of drafted windows (draft-cache), and the reel's audio
 // master fetched once per audio file. Which windows to ask for is the controller's choice.
 import { errorText, mediaUrl, type api, type DraftReply } from '../api.js';
-import { audioPrimingSec, windowStartSec } from '../player/mse-feed.js';
+import { audioPrimingSec } from '../player/mse-feed.js';
 import { createDraftCache, type CachedDraft } from './draft-cache.js';
 import { draftKey, windowRange } from './draft-grid.js';
+import { MISPLACED, placementOf, type Placement } from './draft-placement.js';
 import { createDraftScheduler, type DraftJob } from './draft-scheduler.js';
 
 /** Quiet time after an edit before the draft is asked for. */
@@ -24,6 +25,8 @@ export interface PipelineAsk {
   readonly canvas: string;
   readonly options: object;
   readonly durationMs: number;
+  /** One reel frame (ms): a tail shorter than two frames joins the last window. */
+  readonly frameMs?: number;
 }
 
 export interface DraftedWindow {
@@ -31,6 +34,8 @@ export interface DraftedWindow {
   /** draftKey of the window: changes with the plan, canvas or options. */
   readonly key: string;
   readonly startSec: number;
+  /** The window file's frame rate (the reel's over the stride). */
+  readonly fps: number;
   readonly bytes: ArrayBuffer;
   readonly mime: string;
 }
@@ -59,15 +64,27 @@ export interface DraftPipeline {
    * failures are forgotten when `playheadWindow` (default: the first window) or the plan
    * changes, and a held-back playhead window reports its failure again instead of going quiet.
    */
-  ask(ask: PipelineAsk, windows: readonly number[], playheadWindow?: number): void;
+  ask(ask: PipelineAsk, windows: readonly number[], focus?: AskFocus): void;
   stop(): void;
-  /** Forgets the held-back failed windows, so the next ask tries them again. */
+  /** Forgets the held-back failed and rejected windows, so the next ask tries them again. */
   retry(): void;
+  /**
+   * A delivered window the player could not place (or append): it is dropped from the cache
+   * and held back until Retry or another plan, so it is never delivered again in a loop.
+   */
+  reject(key: string, window: number, error: string): void;
+}
+
+/** The playhead's window (a change forgets held failures), and the windows whose failure shows. */
+export interface AskFocus {
+  readonly playhead: number;
+  readonly report?: readonly number[];
 }
 
 /** A cache entry with what the Studio needs to play it again without asking. */
 interface Drafted extends CachedDraft {
   readonly window: number;
+  readonly fps: number;
   readonly mime: string;
   readonly audio?: { readonly path: string; readonly mime: string; readonly primingSec: number };
 }
@@ -98,7 +115,13 @@ function refusal(reply: DraftReply): Outcome {
   return { kind: 'failed', error: errorText(reply) };
 }
 
-function drafted(req: { job: DraftJob; planId: string; reply: DraftReply; bytes: ArrayBuffer }) {
+function drafted(req: {
+  job: DraftJob;
+  planId: string;
+  reply: DraftReply;
+  bytes: ArrayBuffer;
+  placed: Placement;
+}) {
   const { job, reply } = req;
   const audio =
     reply.audioPath === undefined
@@ -112,7 +135,8 @@ function drafted(req: { job: DraftJob; planId: string; reply: DraftReply; bytes:
     key: job.key,
     planId: req.planId,
     window: job.window,
-    startSec: windowStartSec(reply),
+    startSec: req.placed.startSec,
+    fps: req.placed.fps,
     bytes: req.bytes,
     mime: reply.mime ?? VIDEO_MIME,
     ...(audio === undefined ? {} : { audio }),
@@ -125,8 +149,11 @@ class Pipeline implements DraftPipeline {
   private readonly audios = new Map<string, DraftedAudio>();
   private readonly scheduler;
   private asks = new Map<string, PipelineAsk>();
-  /** Held-back failed windows: key → error. */
+  /** Held-back failed windows: key → error, until the playhead's window or the plan changes. */
   private readonly failed = new Map<string, string>();
+  /** Windows the player rejected: key → error, until Retry or another plan. */
+  private readonly rejected = new Map<string, string>();
+  private planId = '';
   private focus = '';
   private sentAudio: string | undefined;
   private unavailable = false;
@@ -143,26 +170,43 @@ class Pipeline implements DraftPipeline {
     });
   }
 
-  ask(ask: PipelineAsk, windows: readonly number[], playheadWindow = windows[0] ?? -1): void {
+  ask(ask: PipelineAsk, windows: readonly number[], at?: AskFocus): void {
     if (this.unavailable) return;
+    const playhead = at?.playhead ?? windows[0] ?? -1;
+    const report = at?.report ?? [playhead];
     const jobs = windows.map((window) => ({ key: windowKey(ask, window), window }));
-    // A failed window waits until the playhead's window or the plan changes.
-    const focus = windowKey(ask, playheadWindow);
+    this.refocus(ask, playhead);
+    this.asks = new Map(jobs.map((job) => [job.key, ask]));
+    const wanted = jobs.filter((job) => this.needsRequest(job, report));
+    this.scheduler.want(wanted);
+  }
+
+  /** False when the window is held back (its failure shown if reported) or delivered from memory. */
+  private needsRequest(job: DraftJob, report: readonly number[]): boolean {
+    const held = this.failed.get(job.key) ?? this.rejected.get(job.key);
+    if (held !== undefined) {
+      if (report.includes(job.window)) this.deps.onFailed(held, job.window);
+      return false;
+    }
+    const ready = this.fromMemory(job.key);
+    if (ready === undefined) return true;
+    this.deliver(ready);
+    return false;
+  }
+
+  /** A failed window waits until the playhead's window or the plan changes; a rejected one, the plan. */
+  private refocus(ask: PipelineAsk, playhead: number): void {
+    if (ask.planId !== this.planId) this.rejected.clear();
+    this.planId = ask.planId;
+    const focus = windowKey(ask, playhead);
     if (focus !== this.focus) this.failed.clear();
     this.focus = focus;
-    this.asks = new Map(jobs.map((job) => [job.key, ask]));
-    const wanted: DraftJob[] = [];
-    for (const job of jobs) {
-      const held = this.failed.get(job.key);
-      if (held !== undefined) {
-        if (job.window === playheadWindow) this.deps.onFailed(held, job.window);
-        continue;
-      }
-      const ready = this.fromMemory(job.key);
-      if (ready === undefined) wanted.push(job);
-      else this.deliver(ready);
-    }
-    this.scheduler.want(wanted);
+  }
+
+  reject(key: string, window: number, error: string): void {
+    this.cache.delete(key);
+    this.rejected.set(key, error);
+    this.deps.onFailed(error, window);
   }
 
   stop(): void {
@@ -171,6 +215,7 @@ class Pipeline implements DraftPipeline {
 
   retry(): void {
     this.failed.clear();
+    this.rejected.clear();
   }
 
   /** A cached window whose audio is in memory too, so it plays without a request. */
@@ -194,13 +239,16 @@ class Pipeline implements DraftPipeline {
 
   private async draftWindow(req: { job: DraftJob; ask: PipelineAsk; signal: AbortSignal }) {
     const { job, ask, signal } = req;
-    const range = windowRange(job.window, ask.durationMs);
+    const range = windowRange(job.window, ask.durationMs, ask.frameMs);
     if (range === undefined) return { kind: 'failed', error: 'Past the end of the reel' } as const;
     const reply = await this.request({ ask, range, signal });
     if (reply === undefined) return { kind: 'unavailable' } as const;
     if (!reply.ok || reply.videoPath === undefined) return refusal(reply);
+    // Checked before it is cached or fetched: a window that does not fit is never played.
+    const placed = placementOf(reply, range);
+    if (placed === undefined) return { kind: 'failed', error: MISPLACED } as const;
     const bytes = await this.deps.bytes(reply.videoPath, signal);
-    const win = drafted({ job, planId: ask.planId, reply, bytes });
+    const win = drafted({ job, planId: ask.planId, reply, bytes, placed });
     this.cache.put(win);
     return win;
   }
@@ -266,8 +314,8 @@ class Pipeline implements DraftPipeline {
       this.sentAudio = audio.key;
       this.deps.onAudio(audio);
     }
-    const { window, key, startSec, bytes, mime } = win;
-    this.deps.onWindow({ window, key, startSec, bytes, mime });
+    const { window, key, startSec, fps, bytes, mime } = win;
+    this.deps.onWindow({ window, key, startSec, fps, bytes, mime });
   }
 }
 

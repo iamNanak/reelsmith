@@ -122,11 +122,16 @@ export interface DraftReply extends ToolAnswer {
   readonly audioPrimingSec?: number;
   /** Why the audio master is missing when the window itself was drawn. */
   readonly audioError?: { readonly code: string; readonly message: string; readonly hint?: string };
+  /** The window's first frame, counted in FULL-RATE output frames of the reel (not in `fps`). */
   readonly firstFrame?: number;
+  /** How many frames the window file holds (at `fps`). */
   readonly frameCount?: number;
-  /** Frames per second of the window file, unrounded (num/den). */
+  /** Frames per second of the window FILE, unrounded: the reel's rate over the stride (14.985 at 29.97 fps). */
   readonly fps?: number;
-  /** Exact time of the window's first frame: where its timestamp 0 goes (may be fractional). */
+  /**
+   * Exact time of the window's first frame: where its timestamp 0 goes (may be fractional).
+   * Place windows by this, never by firstFrame / fps. See tests/contracts/render-draft-replies.json.
+   */
   readonly startMs?: number;
   readonly endMs?: number;
   readonly mime?: string;

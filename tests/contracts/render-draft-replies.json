@@ -1,0 +1,355 @@
+{
+  "about": "Real render_draft replies (the engine's draftFrames, the tool's fps as num/den). firstFrame is a FULL-RATE output frame; fps is the window file's rate (reel rate / stride); startMs is where the window's timestamp 0 goes. The mcp contract test checks the engine still answers these; the Studio tests play them. Regenerate only together with both sides.",
+  "cases": [
+    {
+      "name": "29.97 fps, 30.03 s reel (the QA clip), stride auto",
+      "reel": {
+        "rate": {
+          "num": 30000,
+          "den": 1001
+        },
+        "frameCount": 900,
+        "durationMs": 30030
+      },
+      "windows": [
+        {
+          "window": 0,
+          "ask": {
+            "startMs": 0,
+            "endMs": 6000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 0,
+            "frameCount": 90,
+            "fps": 14.985014985014985,
+            "fpsExact": {
+              "num": 15000,
+              "den": 1001
+            },
+            "startMs": 0,
+            "endMs": 6000
+          }
+        },
+        {
+          "window": 1,
+          "ask": {
+            "startMs": 6000,
+            "endMs": 12000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 180,
+            "frameCount": 90,
+            "fps": 14.985014985014985,
+            "fpsExact": {
+              "num": 15000,
+              "den": 1001
+            },
+            "startMs": 6006,
+            "endMs": 12000
+          }
+        },
+        {
+          "window": 2,
+          "ask": {
+            "startMs": 12000,
+            "endMs": 18000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 360,
+            "frameCount": 90,
+            "fps": 14.985014985014985,
+            "fpsExact": {
+              "num": 15000,
+              "den": 1001
+            },
+            "startMs": 12012,
+            "endMs": 18000
+          }
+        },
+        {
+          "window": 3,
+          "ask": {
+            "startMs": 18000,
+            "endMs": 24000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 540,
+            "frameCount": 90,
+            "fps": 14.985014985014985,
+            "fpsExact": {
+              "num": 15000,
+              "den": 1001
+            },
+            "startMs": 18018,
+            "endMs": 24000
+          }
+        },
+        {
+          "window": 4,
+          "ask": {
+            "startMs": 24000,
+            "endMs": 30030,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 720,
+            "frameCount": 90,
+            "fps": 14.985014985014985,
+            "fpsExact": {
+              "num": 15000,
+              "den": 1001
+            },
+            "startMs": 24024,
+            "endMs": 30030
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 fps, 6.95 s reel, stride auto",
+      "reel": {
+        "rate": {
+          "num": 30,
+          "den": 1
+        },
+        "frameCount": 209,
+        "durationMs": 6950
+      },
+      "windows": [
+        {
+          "window": 0,
+          "ask": {
+            "startMs": 0,
+            "endMs": 6000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 0,
+            "frameCount": 90,
+            "fps": 15,
+            "fpsExact": {
+              "num": 15,
+              "den": 1
+            },
+            "startMs": 0,
+            "endMs": 6000
+          }
+        },
+        {
+          "window": 1,
+          "ask": {
+            "startMs": 6000,
+            "endMs": 6950,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 180,
+            "frameCount": 15,
+            "fps": 15,
+            "fpsExact": {
+              "num": 15,
+              "den": 1
+            },
+            "startMs": 6000,
+            "endMs": 6950
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 fps, 13 s reel, stride auto",
+      "reel": {
+        "rate": {
+          "num": 25,
+          "den": 1
+        },
+        "frameCount": 325,
+        "durationMs": 13000
+      },
+      "windows": [
+        {
+          "window": 0,
+          "ask": {
+            "startMs": 0,
+            "endMs": 6000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 0,
+            "frameCount": 75,
+            "fps": 12.5,
+            "fpsExact": {
+              "num": 25,
+              "den": 2
+            },
+            "startMs": 0,
+            "endMs": 6000
+          }
+        },
+        {
+          "window": 1,
+          "ask": {
+            "startMs": 6000,
+            "endMs": 12000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 150,
+            "frameCount": 75,
+            "fps": 12.5,
+            "fpsExact": {
+              "num": 25,
+              "den": 2
+            },
+            "startMs": 6000,
+            "endMs": 12000
+          }
+        },
+        {
+          "window": 2,
+          "ask": {
+            "startMs": 12000,
+            "endMs": 13000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 300,
+            "frameCount": 13,
+            "fps": 12.5,
+            "fpsExact": {
+              "num": 25,
+              "den": 2
+            },
+            "startMs": 12000,
+            "endMs": 13000
+          }
+        }
+      ]
+    },
+    {
+      "name": "59.94 fps, 12 s reel, stride auto",
+      "reel": {
+        "rate": {
+          "num": 60000,
+          "den": 1001
+        },
+        "frameCount": 720,
+        "durationMs": 12000
+      },
+      "windows": [
+        {
+          "window": 0,
+          "ask": {
+            "startMs": 0,
+            "endMs": 6000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 0,
+            "frameCount": 180,
+            "fps": 29.97002997002997,
+            "fpsExact": {
+              "num": 30000,
+              "den": 1001
+            },
+            "startMs": 0,
+            "endMs": 6000
+          }
+        },
+        {
+          "window": 1,
+          "ask": {
+            "startMs": 6000,
+            "endMs": 12000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 360,
+            "frameCount": 180,
+            "fps": 29.97002997002997,
+            "fpsExact": {
+              "num": 30000,
+              "den": 1001
+            },
+            "startMs": 6006,
+            "endMs": 12000
+          }
+        }
+      ]
+    },
+    {
+      "name": "23.976 fps, 12.5 s reel, stride auto (1)",
+      "reel": {
+        "rate": {
+          "num": 24000,
+          "den": 1001
+        },
+        "frameCount": 300,
+        "durationMs": 12500
+      },
+      "windows": [
+        {
+          "window": 0,
+          "ask": {
+            "startMs": 0,
+            "endMs": 6000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 0,
+            "frameCount": 144,
+            "fps": 23.976023976023978,
+            "fpsExact": {
+              "num": 24000,
+              "den": 1001
+            },
+            "startMs": 0,
+            "endMs": 6000
+          }
+        },
+        {
+          "window": 1,
+          "ask": {
+            "startMs": 6000,
+            "endMs": 12000,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 144,
+            "frameCount": 144,
+            "fps": 23.976023976023978,
+            "fpsExact": {
+              "num": 24000,
+              "den": 1001
+            },
+            "startMs": 6006,
+            "endMs": 12000
+          }
+        },
+        {
+          "window": 2,
+          "ask": {
+            "startMs": 12000,
+            "endMs": 12500,
+            "stride": "auto"
+          },
+          "reply": {
+            "firstFrame": 288,
+            "frameCount": 12,
+            "fps": 23.976023976023978,
+            "fpsExact": {
+              "num": 24000,
+              "den": 1001
+            },
+            "startMs": 12012,
+            "endMs": 12500
+          }
+        }
+      ]
+    }
+  ]
+}

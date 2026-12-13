@@ -3,7 +3,7 @@
 export interface CachedDraft {
   readonly key: string;
   readonly planId: string;
-  /** Where the window starts in the reel, in seconds: firstFrame / fps from the reply. */
+  /** Where the window starts on the reel's clock, in seconds: the reply's startMs / 1000. */
   readonly startSec: number;
   readonly bytes: ArrayBuffer;
 }
@@ -14,12 +14,9 @@ const KEEP_PLANS = 3;
 export interface DraftCache {
   get(key: string): CachedDraft | undefined;
   put(entry: CachedDraft): void;
+  /** Forgets one window (it did not fit the reel; asking again must not replay it). */
+  delete(key: string): void;
   readonly bytes: number;
-}
-
-/** Where a drafted window sits on the reel's clock. The engine's first frame can differ from startMs by a frame. */
-export function windowStartSec(reply: { firstFrame: number; fps: number }): number {
-  return reply.firstFrame / reply.fps;
 }
 
 class LruDraftCache implements DraftCache {
@@ -55,6 +52,10 @@ class LruDraftCache implements DraftCache {
       if (key === undefined) return;
       this.drop(key);
     }
+  }
+
+  delete(key: string): void {
+    this.drop(key);
   }
 
   private drop(key: string): void {
