@@ -34,6 +34,20 @@ export function zoomAround(view: ZoomView, req: { factor: number; anchorPx: numb
 }
 
 /**
+ * Where a button or key zoom anchors, in viewport px: on the playhead while it is on screen, so
+ * it stays in view; otherwise the centre of the view.
+ */
+export function zoomAnchorPx(req: {
+  playheadMs: number;
+  pxPerMs: number;
+  scrollLeft: number;
+  widthPx: number;
+}): number {
+  const px = msToPx(req.playheadMs, req.pxPerMs) - req.scrollLeft;
+  return px >= 0 && px <= req.widthPx ? px : req.widthPx / 2;
+}
+
+/**
  * Apple's rubber-band curve: the further past the edge, the less it moves; never more than
  * `dimension`. `overshoot` is how far the pointer went past the end, in px (sign kept).
  */

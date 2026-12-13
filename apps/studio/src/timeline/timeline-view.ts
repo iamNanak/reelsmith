@@ -6,7 +6,7 @@ import type { StudioState } from '../store.js';
 import { h, on } from '../ui/dom.js';
 import { iconButton } from '../ui/icons.js';
 import { wordEdges } from './drag.js';
-import { fitPxPerMs, msToPx, pxToMs, rubberBand, zoomAround } from './scale.js';
+import { fitPxPerMs, msToPx, pxToMs, rubberBand, zoomAnchorPx, zoomAround } from './scale.js';
 import { startDrag, type DragContext } from './timeline-drag.js';
 import { misheardWords } from '../misheard.js';
 import { timelineOf } from '../plan-model.js';
@@ -40,6 +40,7 @@ interface ViewState {
   edges: number[];
   fitted: boolean;
   last: StudioState | undefined;
+  playheadMs: number;
 }
 
 interface Parts {
@@ -50,20 +51,13 @@ interface Parts {
 
 export function createTimeline(hooks: TimelineHooks): TimelineView {
   const parts = buildParts();
-  const view: ViewState = {
-    pxPerMs: 0.1,
-    durationMs: 0,
-    items: [],
-    edges: [],
-    fitted: false,
-    last: undefined,
-  };
+  const view = emptyView();
   const render = (state: StudioState): void => {
     view.last = state;
     fit(view, { state, parts, retry: render });
     drawInto({ state, parts, view });
   };
-  const zoom = (factor: number, anchorPx = parts.scroll.clientWidth / 2): void => {
+  const zoom = (factor: number, anchorPx = keyAnchorPx(view, parts.scroll)): void => {
     const next = zoomAround(
       { pxPerMs: view.pxPerMs, scrollLeft: parts.scroll.scrollLeft },
       { factor, anchorPx },
@@ -80,12 +74,36 @@ export function createTimeline(hooks: TimelineHooks): TimelineView {
     ]),
     render,
     setPlayhead: (ms) => {
+      view.playheadMs = ms;
       parts.playhead.style.transform = `translateX(${String(msToPx(ms, view.pxPerMs))}px)`;
     },
     zoom: (factor) => {
       zoom(factor);
     },
   };
+}
+
+function emptyView(): ViewState {
+  return {
+    pxPerMs: 0.1,
+    durationMs: 0,
+    items: [],
+    edges: [],
+    fitted: false,
+    last: undefined,
+    playheadMs: 0,
+  };
+}
+
+/** Button and key zooms keep the playhead in view; wheel zooms anchor on the pointer instead. */
+function keyAnchorPx(view: ViewState, scroll: HTMLElement): number {
+  const { playheadMs, pxPerMs } = view;
+  return zoomAnchorPx({
+    playheadMs,
+    pxPerMs,
+    scrollLeft: scroll.scrollLeft,
+    widthPx: scroll.clientWidth,
+  });
 }
 
 function buildParts(): Parts {
