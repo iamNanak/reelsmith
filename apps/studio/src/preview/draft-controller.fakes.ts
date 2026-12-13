@@ -108,10 +108,26 @@ function removeFrom(ranges: Ranges, start: number, end: number): void {
   ranges.splice(0, ranges.length, ...kept);
 }
 
+/** The opened media around the fake feed: duration changes go in the log, ends beside it. */
+function openedDraft(req: { feed: object; log: string[]; ends: number[] }) {
+  const { feed, log, ends } = req;
+  const setDurationSec = (sec: number) => {
+    log.push(`duration ${sec.toFixed(2)}`);
+    return Promise.resolve();
+  };
+  // Where in the log each endOfStream came (kept out of the log: other tests match it whole).
+  const endOfStream = () => {
+    ends.push(log.length);
+    return Promise.resolve();
+  };
+  return { feed, setDurationSec, endOfStream };
+}
+
 function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
   const log: string[] = [];
   const closed: string[] = [];
   const ensured: number[] = [];
+  const ends: number[] = [];
   const feed = {
     appendAudio: vi.fn((m: { primingSec?: number }) => {
       log.push(`audio ${String(m.primingSec)}`);
@@ -138,14 +154,10 @@ function fakeMedia(ranges: Ranges = [], durationSec = 6.95) {
   const create = vi.fn((req: DraftMediaRequest): DraftMedia | undefined => {
     const url = `blob:draft-${String(made++)}`;
     log.push(`media ${req.durationSec.toFixed(2)}`);
-    const setDurationSec = (sec: number) => {
-      log.push(`duration ${sec.toFixed(2)}`);
-      return Promise.resolve();
-    };
-    const opened = Promise.resolve({ feed, setDurationSec } as never);
+    const opened = Promise.resolve(openedDraft({ feed, log, ends }) as never);
     return { url, opened, close: () => closed.push(url) };
   });
-  return { create, feed, log, closed, ensured };
+  return { create, feed, log, closed, ensured, ends };
 }
 
 /** The real engine's reply (29.97 fps reel, stride 2); the plan's files named by window. */

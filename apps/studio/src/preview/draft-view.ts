@@ -84,6 +84,7 @@ export class DraftView {
     void this.withFeed(async (o) => {
       await o.feed.appendAudio({ bytes: audio.bytes, primingSec: audio.primingSec });
     });
+    this.endIfComplete();
   }
 
   /**
@@ -107,6 +108,7 @@ export class DraftView {
     if (this.live !== live) return 'gone';
     if (!this.buffered(w.window, w.fps)) return 'misplaced';
     this.fed.set(w.window, { key: w.key, fps: w.fps });
+    this.endIfComplete();
     return 'ok';
   }
 
@@ -124,6 +126,7 @@ export class DraftView {
     if (start > 0) ranges.push([0, start]);
     if (end < this.durationSec) ranges.push([end, Number.POSITIVE_INFINITY]);
     void this.withFeed((o) => Promise.all(ranges.map(([a, b]) => o.feed.removeRange(a, b))));
+    this.endIfComplete();
   }
 
   /** The reel got longer or shorter: MediaSource.duration follows, dropping what lies past it. */
@@ -132,6 +135,7 @@ export class DraftView {
     this.durationSec = sec;
     for (const w of [...this.fed.keys()]) if (windowStart(w) >= sec) this.fed.delete(w);
     void this.withFeed((o) => o.setDurationSec(sec));
+    this.endIfComplete();
   }
 
   /** Re-appends the audio master when the browser dropped the audio under the playhead. */
@@ -145,6 +149,25 @@ export class DraftView {
     this.live = undefined;
     this.fed.clear();
     this.appending.clear();
+  }
+
+  /**
+   * QA NEW-2: the last window's video ends a frame or two before the reel's duration, so playback
+   * waits there and never reaches "ended" until the stream is ended. An append, remove or
+   * duration change after this reopens the source (MSE spec), so each of them calls this again.
+   * Queued behind the step that called it, on the same open media.
+   */
+  private endIfComplete(): void {
+    if (this.holdsEnd()) void this.withFeed((o) => o.endOfStream());
+  }
+
+  /** True when a held window reaches the reel's end (a tail under two frames joins it). */
+  private holdsEnd(): boolean {
+    for (const [window, fed] of this.fed) {
+      const last = windowStart(window + 1) >= this.durationSec - 2 / fed.fps;
+      if (last && this.buffered(window, fed.fps)) return true;
+    }
+    return false;
   }
 
   /**
