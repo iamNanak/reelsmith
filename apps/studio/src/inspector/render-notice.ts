@@ -5,13 +5,15 @@ import type { RenderState } from '../store.js';
 
 export interface RenderNotice {
   readonly button: string;
+  /** Try again forces a new copy because the failed attempt did (Render again). */
+  readonly again?: boolean;
   /** A note under the button; `alert` when it reports a failure. */
   readonly note?: { readonly text: string; readonly alert: boolean };
 }
 
 /** The notice for `render` while `planId` is the plan on screen. */
 export function renderNotice(
-  render: Pick<RenderState, 'status' | 'error' | 'attemptPlanId'>,
+  render: Pick<RenderState, 'status' | 'error' | 'attemptPlanId' | 'attemptForce'>,
   planId: string | undefined,
 ): RenderNotice {
   if (render.status === 'running') return { button: 'Rendering…' };
@@ -19,7 +21,11 @@ export function renderNotice(
   const thisPlan = render.attemptPlanId !== undefined && render.attemptPlanId === planId;
   if (render.status === 'failed' && thisPlan) {
     const text = `The last render failed: ${render.error ?? 'unknown error'}`;
-    return { button: 'Try again', note: { text, alert: true } };
+    return {
+      button: 'Try again',
+      again: render.attemptForce === true,
+      note: { text, alert: true },
+    };
   }
   if (render.status === 'cancelled' && thisPlan) {
     return { button: 'Render now', note: { text: 'The last render was cancelled.', alert: false } };

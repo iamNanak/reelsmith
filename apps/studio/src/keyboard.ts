@@ -34,23 +34,36 @@ export function keyFor(
   return `${mod ? 'mod+' : ''}${event.shiftKey && mod ? 'shift+' : ''}${key}`;
 }
 
-function shuttleKeys(actions: KeyActions): Record<string, () => void> {
+/** The J/K/L press count. Space resets it, so L after Space starts again at 1×. */
+export function createShuttle() {
   let rate = 0;
+  return {
+    press: (key: 'j' | 'l'): number => (rate = shuttleRate(rate, key)),
+    stop: (): number => (rate = 0),
+    reset: (): void => {
+      rate = 0;
+    },
+  };
+}
+
+function shuttleKeys(actions: KeyActions): Record<string, () => void> {
+  const shuttle = createShuttle();
   const go = (key: 'j' | 'l') => () => {
-    rate = shuttleRate(rate, key);
-    actions.shuttle(rate);
+    actions.shuttle(shuttle.press(key));
+  };
+  const toggle = () => {
+    shuttle.reset();
+    actions.toggle();
   };
   const stop = () => {
-    rate = 0;
-    actions.shuttle(0);
+    actions.shuttle(shuttle.stop());
   };
-  return { j: go('j'), k: stop, l: go('l') };
+  return { j: go('j'), k: stop, l: go('l'), ' ': toggle };
 }
 
 function keyTable(actions: KeyActions): Record<string, () => void> {
   const table: Record<string, () => void> = {
     ...shuttleKeys(actions),
-    ' ': actions.toggle,
     ArrowLeft: () => {
       actions.step(-1);
     },

@@ -1,17 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDraftMedia, mediaSourceClass } from './draft-media.js';
 
+/** Like the MSE spec: an append, a remove or a new timestampOffset reopens an ended source. */
 class FakeSourceBuffer extends EventTarget {
   updating = false;
   mode: AppendMode = 'sequence';
-  timestampOffset = 0;
+  private offset = 0;
   appendWindowStart = 0;
   appendWindowEnd = Number.POSITIVE_INFINITY;
   readonly appended: number[] = [];
   readonly removed: [number, number][] = [];
   ranges: [number, number][] = [];
-  constructor(readonly mime: string) {
+  constructor(
+    readonly mime: string,
+    private readonly parent: FakeMediaSource,
+  ) {
     super();
+  }
+  get timestampOffset(): number {
+    return this.offset;
+  }
+  set timestampOffset(value: number) {
+    this.parent.reopenIfEnded();
+    this.offset = value;
   }
   get buffered(): TimeRanges {
     const ranges = this.ranges;
@@ -22,10 +33,12 @@ class FakeSourceBuffer extends EventTarget {
     };
   }
   appendBuffer(data: ArrayBuffer): void {
+    this.parent.reopenIfEnded();
     this.appended.push(data.byteLength);
     this.finish();
   }
   remove(start: number, end: number): void {
+    this.parent.reopenIfEnded();
     this.removed.push([start, end]);
     this.ranges = this.ranges.map(([a, b]) => [a, Math.min(b, start)]);
     this.finish();
@@ -39,12 +52,30 @@ class FakeSourceBuffer extends EventTarget {
   }
 }
 
+/** Like the MSE spec: duration and endOfStream() throw unless open; endOfStream needs idle buffers. */
 class FakeMediaSource extends EventTarget {
   static supported = true;
   static last: FakeMediaSource | undefined;
   readyState = 'closed';
-  duration = Number.NaN;
+  private length = Number.NaN;
   readonly buffers: FakeSourceBuffer[] = [];
+  ends = 0;
+  get duration(): number {
+    return this.length;
+  }
+  set duration(value: number) {
+    if (this.readyState !== 'open') throw new DOMException('not open', 'InvalidStateError');
+    this.length = value;
+  }
+  endOfStream(): void {
+    if (this.readyState !== 'open' || this.buffers.some((b) => b.updating))
+      throw new DOMException('not open or busy', 'InvalidStateError');
+    this.readyState = 'ended';
+    this.ends += 1;
+  }
+  reopenIfEnded(): void {
+    if (this.readyState === 'ended') this.open();
+  }
   constructor() {
     super();
     FakeMediaSource.last = this;
@@ -53,7 +84,7 @@ class FakeMediaSource extends EventTarget {
     return FakeMediaSource.supported;
   }
   addSourceBuffer(mime: string): FakeSourceBuffer {
-    const buffer = new FakeSourceBuffer(mime);
+    const buffer = new FakeSourceBuffer(mime, this);
     this.buffers.push(buffer);
     return buffer;
   }
@@ -162,6 +193,47 @@ describe('createDraftMedia', () => {
     source().open();
     const opened = await media?.opened;
     await opened?.setDurationSec(24);
+    expect(source().duration).toBe(24);
+  });
+});
+
+describe('end of stream (QA NEW-2: the draft never reached "ended")', () => {
+  async function opened() {
+    const media = createDraftMedia(REQ);
+    source().open();
+    const draft = await media?.opened;
+    if (draft === undefined) throw new Error('not opened');
+    return draft;
+  }
+
+  it('endOfStream ends the open source once both buffers are idle', async () => {
+    const draft = await opened();
+    const append = draft.feed.appendWindow({ startSec: 24, bytes: new ArrayBuffer(3) });
+    const end = draft.endOfStream();
+    await Promise.all([append, end]);
+    expect(source().readyState).toBe('ended');
+    expect(source().ends).toBe(1);
+  });
+
+  it('a second endOfStream, or one on a closed source, does nothing', async () => {
+    const draft = await opened();
+    await draft.endOfStream();
+    await draft.endOfStream();
+    expect(source().ends).toBe(1);
+  });
+
+  it('a later window reopens the ended source (the spec does it on append)', async () => {
+    const draft = await opened();
+    await draft.endOfStream();
+    await draft.feed.appendWindow({ startSec: 6, bytes: new ArrayBuffer(3) });
+    expect(source().readyState).toBe('open');
+  });
+
+  it('a duration change on an ended source reopens it first, then sets the duration', async () => {
+    const draft = await opened();
+    await draft.endOfStream();
+    await draft.setDurationSec(24);
+    expect(source().readyState).toBe('open');
     expect(source().duration).toBe(24);
   });
 });

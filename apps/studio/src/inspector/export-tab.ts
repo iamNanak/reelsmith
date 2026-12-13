@@ -27,7 +27,8 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
       textButton(
         notice.button,
         () => {
-          ctx.startRender();
+          if (notice.again === true) ctx.renderAgain();
+          else ctx.startRender();
         },
         'primary',
       ),

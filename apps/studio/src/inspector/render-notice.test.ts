@@ -24,11 +24,18 @@ describe('renderNotice (Export)', () => {
     } as const;
     expect(renderNotice(failed, 'p1')).toEqual({
       button: 'Try again',
+      again: false,
       note: {
         text: 'The last render failed: CanvasKit could not make a raster surface',
         alert: true,
       },
     });
+  });
+
+  it('Try again repeats the same kind of render: a failed Render again forces again', () => {
+    const failed = { status: 'failed', error: 'x', attemptPlanId: 'p1' } as const;
+    expect(renderNotice({ ...failed, attemptForce: true }, 'p1').again).toBe(true);
+    expect(renderNotice({ ...failed, attemptForce: false }, 'p1').again).toBe(false);
   });
 
   it('cancelled: a quiet note', () => {

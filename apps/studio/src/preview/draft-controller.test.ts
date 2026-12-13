@@ -10,6 +10,7 @@ import {
 } from '../store.js';
 import { asked, flush, plan, reply, setup } from './draft-controller.fakes.js';
 import { DEBOUNCE_MS } from './draft-pipeline.js';
+import { REVISE_DELAY_MS } from './draft-timing.js';
 import type { PreviewMode, PreviewState } from './preview-state.js';
 
 beforeEach(() => {
@@ -75,18 +76,31 @@ describe('draft controller: start and edits', () => {
     expect(seeks).toEqual([1000]);
   });
 
-  it(`debounces edits: nothing is asked until ${String(DEBOUNCE_MS)} ms of quiet`, async () => {
+  it('a revise answer (a new planId) drafts without the quiet time; a burst asks once (QA NEW-4)', async () => {
     const { store, draft } = setup();
     await flush();
     draft.mockClear();
     store.set({ planId: 'p2', plan: { ...plan } });
-    expect(store.get().draft).toEqual({ status: 'stale', message: 'Updating preview…' });
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(REVISE_DELAY_MS - 10);
     store.set({ planId: 'p3', plan: { ...plan } });
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 1);
+    expect(store.get().draft).toEqual({ status: 'stale', message: 'Updating preview…' });
+    await vi.advanceTimersByTimeAsync(REVISE_DELAY_MS - 1);
     expect(draft).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(asked(draft)).toEqual(['p3@0', 'p3@6000']);
+  });
+
+  it(`other edits (render options) still wait for ${String(DEBOUNCE_MS)} ms of quiet`, async () => {
+    const { store, draft } = setup();
+    await flush();
+    draft.mockClear();
+    store.set({ renderOptions: { emojis: 'off' } });
+    await vi.advanceTimersByTimeAsync(500);
+    store.set({ renderOptions: { emojis: 'auto' } });
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 1);
+    expect(draft).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(draft).toHaveBeenCalled();
   });
 
   it('a new plan keeps only the playhead window and sends a new audio master', async () => {

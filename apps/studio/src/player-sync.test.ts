@@ -88,6 +88,16 @@ describe('syncPlayer by preview mode', () => {
     expect(paths(sources)).toEqual(['/clip.mp4', '/out/reel.mp4']);
   });
 
+  it('final with no render yet shows nothing, so the "Render to see the reel" hint shows', () => {
+    const { store, sources } = setup({ previewMode: 'raw' });
+    store.set({ analysis });
+    store.set({ previewMode: 'final' });
+    expect(sources.map((x) => x.source)).toEqual([
+      { path: '/clip.mp4', aspect: 'source' },
+      undefined,
+    ]);
+  });
+
   it('a finished render switches to Final and plays it once it loads', () => {
     const { store, sources, events, video } = setup({
       previewMode: 'draft',

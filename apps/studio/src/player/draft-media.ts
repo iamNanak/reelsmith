@@ -17,6 +17,11 @@ export function mediaSourceClass(): MediaSourceClass | undefined {
 export interface OpenedDraft {
   readonly feed: MseFeed;
   setDurationSec(sec: number): Promise<void>;
+  /**
+   * Says no more data comes, so playback can reach "ended" (the last frame may end a little
+   * before the duration). A later append or remove reopens the source, per the MSE spec.
+   */
+  endOfStream(): Promise<void>;
 }
 
 export interface DraftMedia {
@@ -49,9 +54,24 @@ function openDraft(source: MediaSource, req: DraftMediaRequest): OpenedDraft {
     feed,
     setDurationSec: (sec) =>
       feed.setDuration(sec, (next) => {
+        // MediaSource.duration throws unless open; after endOfStream it is 'ended'.
+        if (source.readyState === 'ended') reopen(video);
         if (source.readyState === 'open') source.duration = next;
       }),
+    endOfStream: () =>
+      feed.whenIdle(() => {
+        if (source.readyState === 'open') source.endOfStream();
+      }),
   };
+}
+
+/**
+ * Setting a SourceBuffer's timestampOffset reopens an 'ended' MediaSource (MSE spec, the
+ * timestampOffset setter); the same value changes nothing else. Only called with the buffer idle.
+ */
+function reopen(buffer: SourceBuffer): void {
+  const offset = buffer.timestampOffset;
+  buffer.timestampOffset = offset;
 }
 
 /** Resolves on `sourceopen`; rejects on `sourceclose` or when `cancel` is called first. */

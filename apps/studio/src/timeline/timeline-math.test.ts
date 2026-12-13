@@ -8,6 +8,7 @@ import {
   pxToMs,
   rubberBand,
   tickStepMs,
+  zoomAnchorPx,
   zoomAround,
 } from './scale.js';
 
@@ -100,5 +101,27 @@ describe('range drag', () => {
     expect(rangeToAnchor({ startMs: 0, endMs: 100 }, words)).toBeUndefined();
     expect(wordAt(1075, words)).toBe(2);
     expect(wordAt(0, words)).toBe(0);
+  });
+});
+
+describe('zoomAnchorPx', () => {
+  const view = { pxPerMs: 0.1, scrollLeft: 500, widthPx: 800 };
+
+  it('anchors on the playhead when it is on screen', () => {
+    // 8 s × 0.1 px/ms = 800 px of canvas, 300 px into the 500 px-scrolled viewport.
+    expect(zoomAnchorPx({ ...view, playheadMs: 8000 })).toBe(300);
+    expect(zoomAnchorPx({ ...view, playheadMs: 5000 })).toBe(0);
+    expect(zoomAnchorPx({ ...view, playheadMs: 13_000 })).toBe(800);
+  });
+
+  it('keeps the view centre when the playhead is off screen', () => {
+    expect(zoomAnchorPx({ ...view, playheadMs: 1000 })).toBe(400);
+    expect(zoomAnchorPx({ ...view, playheadMs: 20_000 })).toBe(400);
+  });
+
+  it('zooming around the playhead keeps it at the same place on screen', () => {
+    const anchorPx = zoomAnchorPx({ ...view, playheadMs: 8000 });
+    const next = zoomAround(view, { factor: 1.5, anchorPx });
+    expect(msToPx(8000, next.pxPerMs) - next.scrollLeft).toBeCloseTo(300);
   });
 });

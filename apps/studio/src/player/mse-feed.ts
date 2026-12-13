@@ -45,6 +45,8 @@ export interface MseFeed {
    * everything buffered past `sec`: a duration below a buffered timestamp throws.
    */
   setDuration(sec: number, apply: (sec: number) => void): Promise<void>;
+  /** Runs `op` with both buffers idle (MediaSource.endOfStream throws while one updates). */
+  whenIdle(op: () => void): Promise<void>;
 }
 
 export interface FeedClock {
@@ -170,18 +172,22 @@ export function createMseFeed(
   // The duration this feed last set; until then, the clock's.
   let known: number | undefined;
   const durationSec = () => known ?? clock.durationSec();
+  // Holds the video queue, then the audio queue: both idle while `op` runs.
+  const idle = <T>(op: () => Promise<T>) => videoQueue(() => audioQueue(op));
   return {
     ...audioPart(audio, { queue: audioQueue, durationSec }),
     ...videoPart(video, { queue: videoQueue, clock }),
-    // Holds the video queue, then the audio queue: both idle while it runs.
     setDuration: (sec, apply) =>
-      videoQueue(() =>
-        audioQueue(async () => {
-          await removeIn(video, { start: sec, end: lastBufferedEnd(video) });
-          await removeIn(audio, { start: sec, end: lastBufferedEnd(audio) });
-          known = sec;
-          apply(sec);
-        }),
-      ),
+      idle(async () => {
+        await removeIn(video, { start: sec, end: lastBufferedEnd(video) });
+        await removeIn(audio, { start: sec, end: lastBufferedEnd(audio) });
+        known = sec;
+        apply(sec);
+      }),
+    whenIdle: (op) =>
+      idle(() => {
+        op();
+        return Promise.resolve();
+      }),
   };
 }

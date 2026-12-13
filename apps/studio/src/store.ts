@@ -50,6 +50,8 @@ export interface RenderState {
   readonly error?: string | undefined;
   /** The planId the latest render was started for: a failure notice shows only for that edit. */
   readonly attemptPlanId?: string | undefined;
+  /** Whether that attempt forced a new copy (Render again): Try again repeats the same kind. */
+  readonly attemptForce?: boolean | undefined;
   readonly warnings: readonly PlanIssue[];
   /** True when the shown reel is the saved render of this edit, not a new one. */
   readonly reused?: boolean | undefined;

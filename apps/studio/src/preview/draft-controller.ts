@@ -30,6 +30,7 @@ import { StarveResume } from './draft-resume.js';
 import { followRetry } from './draft-retry.js';
 import { MISPLACED } from './draft-placement.js';
 import { stalledOn, stallFacts } from './draft-stall.js';
+import { editDelays } from './draft-timing.js';
 import { DraftView, type AppendResult, type ViewDeps } from './draft-view.js';
 import { nextPreview, type PreviewEvent, type PreviewState } from './preview-state.js';
 
@@ -61,6 +62,7 @@ class DraftController {
   /** The window a stall waits for (it may be past the playhead's); its news counts as the playhead's. */
   private starvedOn: number | undefined;
   private base = '';
+  private readonly editDelay = editDelays(DEBOUNCE_MS);
 
   constructor(
     private readonly store: Store,
@@ -157,7 +159,10 @@ class DraftController {
     this.dispatch(error === undefined ? { type: 'plan' } : { type: 'plan', firstError: error });
   }
 
-  /** An edit: the old plan's answers are no use now; ask again after the quiet time. */
+  /**
+   * An edit: the old plan's answers are no use now. A revise answer (a new planId) asks almost
+   * at once (QA NEW-4); options and canvas changes after the quiet time, so a run drafts once.
+   */
   private onEdit(): void {
     if (this.unavailable || this.stopped) return;
     this.starvedOn = undefined;
@@ -167,7 +172,7 @@ class DraftController {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.ask();
-    }, DEBOUNCE_MS);
+    }, this.editDelay(this.store.get().planId));
   }
 
   /** Retry (the badge button, or new assets while failed): the failed windows are asked again. */
