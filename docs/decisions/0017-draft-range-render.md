@@ -56,7 +56,7 @@ maxSkipFrames: Infinity })`).
 6. **Studio player on Media Source Extensions** (`ManagedMediaSource` where present): one
    `MediaSource`, an audio SourceBuffer and a video SourceBuffer in `segments` mode with each
    window at its output time, so `currentTime` stays output time and the timeline, J/K/L and frame
-   step work unchanged. A controller debounces edits (800 ms), asks for the playhead's 6 s window
+   step work unchanged. A controller waits 800 ms after option and canvas changes and 50 ms after a new plan from the engine (a revise, undo or redo answer), asks for the playhead's 6 s window
    and the ones ahead, keeps a 96 MB in-memory cache of the last three plans (undo is instant),
    evicts outside −30 s…+60 s, and shows the states off, blocked, stale ("Updating preview…"),
    drafting, ready, starved, failed (raw clip + error + Retry) and suspended ("Paused while
