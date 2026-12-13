@@ -52,7 +52,7 @@ async function source(ctx: InspectorCtx, s: DirectorState): Promise<void> {
 
 export function sourceSection(ctx: InspectorCtx): HTMLElement[] {
   const s = directorFor(ctx.state.analysis?.id ?? '');
-  if (s.plan === undefined) return [];
+  if (s.plan === undefined) return [emptyNote('Plan B-roll in step 1 first.')];
   const count = approvals(s).length;
   return [
     runRow(SOURCE_KEY) ??

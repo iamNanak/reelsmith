@@ -1,6 +1,6 @@
 // Composes the studio: top bar, problems, preview, inspector, timeline and tool bar, and wires
 // them to the store. Each region re-renders only when its slice of the state changes.
-import { applyEdit, openClip, replacePlan, step } from './actions.js';
+import { applyEdit, openClip, replacePlan, step, toast } from './actions.js';
 import { api } from './api.js';
 import { cutAtEdit } from './commands.js';
 import type { InspectorCtx } from './inspector/context.js';
@@ -35,6 +35,9 @@ function shellHooks(store: Store): ShellHooks {
     open: (path) => void openClip(store, () => api.open(path)).then(() => afterOpen(store)),
     story: (req) =>
       void openClip(store, () => api.story(req.title === '' ? { script: req.script } : req)),
+    toast: (text) => {
+      toast(store, text);
+    },
   };
 }
 

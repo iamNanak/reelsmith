@@ -13,6 +13,7 @@ import {
   selectionNote,
   type InspectorCtx,
 } from './context.js';
+import { dataProblem } from './form-rules.js';
 
 interface Moment {
   readonly startWord: number;
@@ -39,29 +40,77 @@ interface VisualForm {
   readonly template: HTMLSelectElement;
   readonly layout: HTMLSelectElement;
   readonly data: HTMLTextAreaElement;
+  readonly problem: HTMLElement;
+}
+
+/** An inline alert under a data box; empty and hidden while the data is fine. */
+function problemNote(): HTMLElement {
+  return h('p', { class: 'render-failed', role: 'alert', hidden: true });
+}
+
+/** Shows what is wrong with the data (the text stays as typed); true when it is fine. */
+function checkData(data: HTMLTextAreaElement, note: HTMLElement): boolean {
+  const problem = dataProblem(data.value);
+  note.textContent = problem ?? '';
+  note.hidden = problem === undefined;
+  return problem === undefined;
+}
+
+interface VisualDraft {
+  readonly template: string;
+  readonly layout: string;
+  readonly data: string;
+}
+
+/** The unsaved "Add a visual" form: the tab is redrawn on any change (selecting words too). */
+let visualDraft: VisualDraft | undefined;
+
+function keepDraft(f: VisualForm): void {
+  visualDraft = { template: f.template.value, layout: f.layout.value, data: f.data.value };
+}
+
+/** Puts the unsaved form back, unless its template has left the catalogue. */
+function restoreDraft(f: VisualForm): void {
+  if (visualDraft === undefined || visualDraft.template !== f.template.value) return;
+  f.layout.value = visualDraft.layout;
+  f.data.value = visualDraft.data;
 }
 
 function visualForm(ctx: InspectorCtx): VisualForm {
   const templates = ctx.state.assets?.templates ?? [];
   const f: VisualForm = {
-    template: select(templates.map((t) => ({ value: t.id, label: t.id }))),
+    template: select(
+      templates.map((t) => ({ value: t.id, label: t.id })),
+      visualDraft?.template,
+    ),
     layout: select([]),
     data: h('textarea', { class: 'input code', rows: 5, 'aria-label': 'Visual data (JSON)' }),
+    problem: problemNote(),
   };
   const sync = () => {
     const t = templates.find((x) => x.id === f.template.value);
     f.layout.replaceChildren(...(t?.layouts ?? []).map((l) => h('option', { value: l, text: l })));
     f.data.value = JSON.stringify(t?.example ?? {}, null, 1);
   };
-  f.template.addEventListener('change', sync);
   sync();
+  restoreDraft(f);
+  f.template.addEventListener('change', () => {
+    sync();
+    keepDraft(f);
+  });
+  for (const control of [f.layout, f.data])
+    control.addEventListener('input', () => {
+      keepDraft(f);
+    });
   return f;
 }
 
 function addVisual(ctx: InspectorCtx, f: VisualForm): void {
   const sel = anchorOrPlayhead(ctx);
+  if (!checkData(f.data, f.problem)) return;
   const data = parseData(f.data.value);
   if (sel === undefined || data === undefined) return;
+  visualDraft = undefined;
   const id = nextId(
     'vis',
     (ctx.state.plan?.visuals ?? []).map((v) => v.id),
@@ -79,6 +128,7 @@ export function visualsTab(ctx: InspectorCtx): HTMLElement[] {
       field('Template', f.template, summary),
       field('Layout', f.layout, '“split”: visual on top, speaker below (9:16 and 1:1).'),
       field('Data', f.data),
+      f.problem,
       textButton(
         'Add visual',
         () => {
@@ -161,21 +211,23 @@ function layoutSelect(ctx: InspectorCtx, visual: Visual): HTMLSelectElement {
   return layout;
 }
 
-function dataEditor(ctx: InspectorCtx, visual: Visual): HTMLTextAreaElement {
+function dataEditor(ctx: InspectorCtx, visual: Visual): HTMLElement {
   const data = h('textarea', {
     class: 'input code',
     rows: 3,
     'aria-label': `Data of ${visual.id}`,
   });
   data.value = JSON.stringify(visual.data);
+  const note = problemNote();
   data.addEventListener('change', () => {
+    if (!checkData(data, note)) return;
     const parsed = parseData(data.value);
     if (parsed !== undefined)
       void ctx.edit(
         one('update_visual', { id: visual.id, changes: { data: parsed } }, `${visual.id} data`),
       );
   });
-  return data;
+  return h('div', {}, [data, note]);
 }
 
 function visualRow(ctx: InspectorCtx, visual: Visual): HTMLElement {

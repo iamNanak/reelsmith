@@ -10,15 +10,11 @@ import {
   selectionNote,
   type InspectorCtx,
 } from './context.js';
+import { lutChoices } from './form-rules.js';
 import { renderLookSections } from './look-render.js';
 
-function lutOptions(ctx: InspectorCtx) {
-  const luts = ctx.state.assets?.luts ?? [];
-  const label = (l: (typeof luts)[number]) => (l.title === '' ? l.id : `${l.id} — ${l.title}`);
-  return [
-    { value: 'neutral', label: 'neutral (no look)' },
-    ...luts.map((l) => ({ value: l.id, label: label(l) })),
-  ];
+function luts(ctx: InspectorCtx) {
+  return lutChoices(ctx.state.assets?.luts ?? []);
 }
 
 function slider(value: number, label: string): { node: HTMLElement; read: () => number } {
@@ -42,7 +38,7 @@ function slider(value: number, label: string): { node: HTMLElement; read: () => 
 
 export function lookTab(ctx: InspectorCtx): HTMLElement[] {
   const grade = ctx.state.plan?.grade;
-  const lut = select(lutOptions(ctx), grade?.lutId ?? 'neutral');
+  const lut = select(luts(ctx).base, grade?.lutId ?? 'neutral');
   const strength = slider(grade?.strength ?? 1, 'Base look strength');
   const save = () => {
     const next: Record<string, unknown> = { lutId: lut.value, strength: strength.read() };
@@ -102,10 +98,8 @@ function rangeRow(
 
 function rangesSection(ctx: InspectorCtx, grade: Grade | undefined): HTMLElement {
   const ranges = grade?.ranges ?? [];
-  const lut = select(
-    lutOptions(ctx).filter((o) => o.value !== 'neutral'),
-    ctx.state.assets?.luts[0]?.id,
-  );
+  const choices = luts(ctx);
+  const lut = select(choices.span, choices.spanDefault);
   const strength = slider(1, 'Span look strength');
   const add = () => {
     const sel = anchorOrPlayhead(ctx);
