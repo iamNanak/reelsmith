@@ -45,6 +45,8 @@ function resumeClip(store: Store): void {
     // The bridge answers an unknown id with an error status, which `request` throws.
     exists: (id) => api.analysis(id).then(() => true),
     open: async (analysisId) => {
+      // The user opened a clip while we checked the saved one: theirs wins.
+      if (store.get().phase !== 'empty') return true;
       await openClip(store, () => Promise.resolve({ ok: true, analysisId }));
       if (store.get().phase !== 'ready') return false;
       void afterOpen(store);
