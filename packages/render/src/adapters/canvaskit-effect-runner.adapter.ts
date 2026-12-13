@@ -3,7 +3,7 @@ import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
 import { uniformValues, type Effect } from '../effects/effect.js';
 import type { RgbaImage } from '../ports/display-list-painter.port.js';
 import type { CompiledEffect, EffectRunner } from '../ports/effect-runner.port.js';
-import { loadCanvasKit } from './canvaskit-runtime.adapter.js';
+import { freeSurface, loadCanvasKit, makeRasterSurface } from './canvaskit-runtime.adapter.js';
 
 /** SkSL effects on CanvasKit's RuntimeEffect (in the `bin/full` build, like Skottie). */
 
@@ -46,10 +46,13 @@ function imageInfo(ck: CanvasKit, image: RgbaImage) {
 
 function run(ck: CanvasKit, runtime: RuntimeEffect, input: { image: RgbaImage; values: number[] }) {
   const { image } = input;
-  const surface = ck.MakeSurface(image.width, image.height);
+  const surface = makeRasterSurface(ck, image.width, image.height);
   const source = ck.MakeImage(imageInfo(ck, image), image.data, image.width * 4);
-  if (surface === null || source === null)
+  if (surface === null || source === null) {
+    if (surface !== null) freeSurface(surface);
+    source?.delete();
     throw new Error('CanvasKit could not make the effect surface');
+  }
   const child = source.makeShaderOptions(
     ck.TileMode.Clamp,
     ck.TileMode.Clamp,
@@ -63,9 +66,10 @@ function run(ck: CanvasKit, runtime: RuntimeEffect, input: { image: RgbaImage; v
   canvas.clear(ck.TRANSPARENT);
   canvas.drawRect(ck.XYWHRect(0, 0, image.width, image.height), paint);
   const pixels = canvas.readPixels(0, 0, imageInfo(ck, image));
-  [paint, shader, child, source, surface].forEach((item) => {
+  [paint, shader, child, source].forEach((item) => {
     item.delete();
   });
+  freeSurface(surface);
   if (!(pixels instanceof Uint8Array)) throw new Error('CanvasKit could not read the effect back');
   return { width: image.width, height: image.height, data: new Uint8Array(pixels) };
 }

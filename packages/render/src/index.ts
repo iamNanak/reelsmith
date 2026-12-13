@@ -9,6 +9,7 @@ export { createFsStyleSource } from './adapters/fs-style-source.adapter.js';
 export type { SlotSchemaValidator } from './ports/slot-schema-validator.port.js';
 export type { StyleFiles, StyleSource } from './ports/style-source.port.js';
 export { createRenderer, type Renderer, type RendererDeps } from './create-renderer.js';
+export { loadedCanvasKitHeapBytes } from './adapters/canvaskit-runtime.adapter.js';
 export {
   createFontLibrary,
   loadFontAssetManifest,

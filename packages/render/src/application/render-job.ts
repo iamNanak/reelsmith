@@ -243,6 +243,8 @@ async function framePasses(
   return ok({ surface, passes, issues, closeBroll });
 }
 
+const aborted = (req: RenderRequest): boolean => req.signal?.aborted === true;
+
 async function draw(
   deps: RenderDeps,
   req: RenderRequest,
@@ -254,6 +256,8 @@ async function draw(
   const files = { bundled: bundled.value, style: await deps.fonts.styleFonts(req.plan.style.id) };
   const named = await namedFonts(deps, files, scene);
   if (!named.ok) return named;
+  // A replaced draft stops here, before a painter (a full-size surface and fonts) is made.
+  if (aborted(req)) return err(ABORTED);
   const painter = await deps.createPainter({
     fonts: bundled.value,
     size: scene.layout.size,
@@ -262,6 +266,7 @@ async function draw(
   try {
     const cues = loadCues(painter, prepared, cuePlace(files, scene));
     if (!cues.ok) return cues;
+    if (aborted(req)) return err(ABORTED);
     const made = await framePasses(deps, req, { ...context, painter, cues: cues.value.cues });
     if (!made.ok) return made;
     const { surface, passes, closeBroll } = made.value;
@@ -285,13 +290,14 @@ async function run(
   req: RenderRequest,
 ): Promise<Result<RenderReport, EngineError>> {
   const startedAt = deps.now();
-  if (req.signal?.aborted === true) return err(ABORTED);
+  if (aborted(req)) return err(ABORTED);
   const blocked = graphicsOnlyBlocked(deps, req.graphicsOnly);
   if (blocked !== undefined) return err(blocked);
   const canvas = chooseCanvas(req);
   if (!canvas.ok) return canvas;
   const prepared = await prepare(deps, req);
   if (!prepared.ok) return prepared;
+  if (aborted(req)) return err(ABORTED);
   const brollChecks = await checkBroll(deps, { ...req, media: req.broll ?? {} });
   if (!brollChecks.ok) return brollChecks;
   const sceneDeps = { ...deps, captionDesign: prepared.value.captionDesign };

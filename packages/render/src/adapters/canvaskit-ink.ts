@@ -2,7 +2,7 @@ import type { Paragraph } from 'canvaskit-wasm';
 import type { InkExtent } from '../ports/text-measurer.port.js';
 import { makeParagraph } from './canvaskit-paragraph.js';
 import type { Fonts } from './canvaskit-font-chain.js';
-import type { CkStage } from './canvaskit-runtime.adapter.js';
+import { freeSurface, makeRasterSurface, type CkStage } from './canvaskit-runtime.adapter.js';
 
 /**
  * The real ink of shaped text above and below its baseline: the paragraph is drawn on a
@@ -25,7 +25,7 @@ function scan(stage: CkStage, paragraph: Paragraph, fontPx: number): InkExtent {
   const { ck } = stage;
   const width = Math.ceil(paragraph.getMaxIntrinsicWidth()) + 2 * fontPx;
   const height = 4 * fontPx;
-  const surface = ck.MakeSurface(width, height);
+  const surface = makeRasterSurface(ck, width, height);
   if (surface === null) return { above: 0, below: 0 };
   const canvas = surface.getCanvas();
   canvas.clear(ck.TRANSPARENT);
@@ -38,7 +38,7 @@ function scan(stage: CkStage, paragraph: Paragraph, fontPx: number): InkExtent {
     colorSpace: ck.ColorSpace.SRGB,
   };
   const pixels = canvas.readPixels(0, 0, info) as Uint8Array | null;
-  surface.delete();
+  freeSurface(surface);
   const { first, last } = inkRows(pixels ?? new Uint8Array(), width);
   if (first < 0) return { above: 0, below: 0 };
   const baseline = fontPx + paragraph.getAlphabeticBaseline();

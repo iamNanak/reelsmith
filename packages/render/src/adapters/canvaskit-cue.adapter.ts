@@ -95,7 +95,13 @@ export function loadCkCue(
   const anim = stage.ck.MakeManagedAnimation(JSON.stringify(template.lottie), assets);
   // The typings say non-null, but CanvasKit returns null for JSON Skottie cannot parse.
   if ((anim as ManagedSkottieAnimation | null) === null) return err(invalid());
-  const box = probeBounds(anim, stage, template.dest);
+  let box: ReturnType<typeof probeBounds>;
+  try {
+    box = probeBounds(anim, stage, template.dest);
+  } catch (error) {
+    anim.delete();
+    throw error;
+  }
   return ok(
     cueFrom(
       anim,

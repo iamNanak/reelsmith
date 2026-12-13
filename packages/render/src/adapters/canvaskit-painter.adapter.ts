@@ -42,7 +42,13 @@ export async function createCanvasKitPainter(
   const { size } = options;
   const ck = await loadCanvasKit();
   const stage = createStage(ck, size);
-  const text = createCkText(stage, painterFonts(options), options.faces);
+  let text: ReturnType<typeof createCkText>;
+  try {
+    text = createCkText(stage, painterFonts(options), options.faces);
+  } catch (error) {
+    deleteStage(stage);
+    throw error;
+  }
   const cues: CueAnimation[] = [];
   const visuals = createCkDisplayListPainter(stage, text.fonts, text.match);
   return {

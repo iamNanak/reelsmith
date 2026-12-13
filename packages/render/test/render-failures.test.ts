@@ -1,7 +1,9 @@
 import { engineError } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
-import { fakeHarness, fixtureAnalysis, fixturePlan, job } from './render-harness.js';
+import { createFsFontProvider } from '../src/adapters/fs-font-provider.adapter.js';
+import { createFakePainter } from './fakes/fake-painter.js';
+import { fakeHarness, fixtureAnalysis, fixturePlan, job, STYLES_DIR } from './render-harness.js';
 
 const RATE = { num: 30, den: 1 };
 
@@ -40,6 +42,36 @@ describe('render loop failures', { timeout: 60_000 }, () => {
     expect(result.ok ? undefined : result.error.code).toBe('ABORTED');
     expect(sink.hashes).toHaveLength(3);
     expect(sink.state).toEqual({ closed: false, aborted: true });
+  });
+
+  it('a cancel during set-up stops before a painter is made (a replaced draft frees nothing it never made)', async () => {
+    const controller = new AbortController();
+    const fonts = createFsFontProvider({ stylesDir: STYLES_DIR });
+    let painters = 0;
+    const harness = fakeHarness({
+      fonts: {
+        ...fonts,
+        bundled: () => {
+          controller.abort();
+          return fonts.bundled();
+        },
+      },
+      createPainter: ({ size }) => {
+        painters += 1;
+        return Promise.resolve(createFakePainter(size));
+      },
+    });
+    const sink = recordingSink();
+    const result = await job(harness)({
+      plan: fixturePlan,
+      analysis: fixtureAnalysis,
+      source: syntheticSource({ frameCount: 10, rate: RATE }),
+      sink,
+      signal: controller.signal,
+    });
+    expect(result.ok ? undefined : result.error.code).toBe('ABORTED');
+    expect(painters).toBe(0);
+    expect(sink.hashes).toHaveLength(0);
   });
 
   it('stops when sink.write rejects (encoder died) and passes its error on', async () => {
