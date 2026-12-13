@@ -335,3 +335,13 @@
 .preview-mode {
   flex: none;
 }
+
+.chip[data-state='failed'] {
+  color: var(--text);
+  border-color: rgba(220, 38, 38, 0.6);
+  background: rgba(220, 38, 38, 0.18);
+}
+
+.chip[data-state='failed']::before {
+  content: '✕ ';
+}

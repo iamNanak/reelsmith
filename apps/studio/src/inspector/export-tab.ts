@@ -6,11 +6,13 @@ import { h, section } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
 import { optionLines } from '../render-options.js';
 import { checkbox, emptyNote, listRow, type InspectorCtx } from './context.js';
+import { renderNotice, type RenderNotice } from './render-notice.js';
 
 const stills: { jobId?: string; images: string[] } = { images: [] };
 
 export function exportTab(ctx: InspectorCtx): HTMLElement[] {
   const { render } = ctx.state;
+  const notice = renderNotice(render, ctx.state.planId);
   return [
     section('Render', [
       h('p', {
@@ -19,12 +21,13 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
       }),
       renderOptionsNote(ctx),
       textButton(
-        render.status === 'running' ? 'Rendering…' : 'Render now',
+        notice.button,
         () => {
           ctx.startRender();
         },
         'primary',
       ),
+      noticeNote(notice),
       render.status === 'done' && render.planId === ctx.state.planId
         ? textButton('Render again (new copy)', () => {
             ctx.renderAgain();
@@ -37,6 +40,15 @@ export function exportTab(ctx: InspectorCtx): HTMLElement[] {
     subtitlesSection(ctx),
     stillsSection(ctx),
   ];
+}
+
+/** A failed render's error (an alert, so it is read out) or a cancelled render's note. */
+function noticeNote(notice: RenderNotice): HTMLElement | null {
+  if (notice.note === undefined) return null;
+  const { text, alert } = notice.note;
+  return alert
+    ? h('p', { class: 'render-failed', role: 'alert', text })
+    : h('p', { class: 'hint', text });
 }
 
 /** The render options this clip renders with, in plain words; where to change them. */

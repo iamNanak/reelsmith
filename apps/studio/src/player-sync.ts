@@ -67,7 +67,7 @@ function followRender(req: { store: Store; player: Player; progress: RenderProgr
       if (!running && wasRunning) {
         const done = render.status === 'done';
         if (done) showNewRender(store, { player, flags });
-        progress.end(done ? player.video : undefined);
+        progress.end(done ? player.video : undefined, render);
       }
       wasRunning = running;
     },

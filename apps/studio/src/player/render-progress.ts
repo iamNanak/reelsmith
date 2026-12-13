@@ -8,6 +8,7 @@ import { iconButton } from '../ui/icons.js';
 import { SPRING, prefersReducedMotion, springNumber } from '../ui/motion.js';
 import { grabThumbnails } from './frame-grab.js';
 import { STAGES, monotonic, stageIndex, stageOf } from './render-stages.js';
+import { endStatusText, type RenderEnd } from './render-end.js';
 
 const STRIP_CELLS = 12;
 
@@ -15,7 +16,8 @@ export interface RenderProgressView {
   start(req: { still: string | undefined; thumbsFrom: string | undefined }): void;
   update(job: JobView): void;
   /** Ends the animation; `reveal` plays the settle of the new video (finished render). */
-  end(reveal: HTMLVideoElement | undefined): void;
+  /** The render ended: `reveal` is the new video when it succeeded; `result` says how it ended. */
+  end(reveal: HTMLVideoElement | undefined, result: RenderEnd): void;
 }
 
 interface Elements {
@@ -91,8 +93,10 @@ export function createRenderProgress(req: {
       setStage(els.chips, stageIndex(stageOf(job.stage, job.state)), els.status);
       lightStrip(els.strip, state.percent);
     },
-    end: (video) => {
+    end: (video, result) => {
       state.thumbs.abort();
+      els.status.textContent = endStatusText(result);
+      if (result.status === 'failed') markFailed(els.chips);
       finishView(els, video);
     },
   };
@@ -136,6 +140,12 @@ function moveScan(
   animate(els.reveal, { y: `-${String(hidden)}%` }, SPRING);
   animate(els.sharp, { y: `${String(hidden)}%` }, SPRING);
   animate(els.scan, { y: `-${String(hidden)}%`, opacity: percent >= 100 ? 0 : 1 }, SPRING);
+}
+
+/** The stage that was running when the render failed shows as failed. */
+function markFailed(chips: readonly HTMLElement[]): void {
+  const active = chips.find((chip) => chip.dataset['state'] === 'active');
+  if (active !== undefined) active.dataset['state'] = 'failed';
 }
 
 function setStage(chips: readonly HTMLElement[], active: number, status: HTMLElement): void {

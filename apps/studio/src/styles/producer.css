@@ -231,3 +231,13 @@
   margin: var(--s1) 0 0;
   padding-left: var(--s3);
 }
+
+/* Export: a failed render stays visible under the Render button (QA H3). */
+.render-failed {
+  margin: 0;
+  padding: var(--s2);
+  border-radius: var(--r-sm);
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: var(--text);
+}

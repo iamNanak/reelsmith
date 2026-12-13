@@ -48,6 +48,8 @@ export interface RenderState {
   /** The plan the shown video was rendered from: maps player time to source time. */
   readonly plan?: EditPlan | undefined;
   readonly error?: string | undefined;
+  /** The planId the latest render was started for: a failure notice shows only for that edit. */
+  readonly attemptPlanId?: string | undefined;
   readonly warnings: readonly PlanIssue[];
   /** True when the shown reel is the saved render of this edit, not a new one. */
   readonly reused?: boolean | undefined;
