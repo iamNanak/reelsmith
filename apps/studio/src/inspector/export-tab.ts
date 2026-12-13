@@ -11,6 +11,9 @@ import { renderNotice, type RenderNotice } from './render-notice.js';
 
 const stills: { jobId?: string; images: string[] } = { images: [] };
 
+/** The subtitle picks; the tab is redrawn on any change (a render finishing too). */
+const subtitlePicks = { formats: new Set<string>(['srt']), translation: false };
+
 export function exportTab(ctx: InspectorCtx): HTMLElement[] {
   const { render } = ctx.state;
   const notice = renderNotice(render, ctx.state.planId);
@@ -100,14 +103,33 @@ function readyButton(label: string, ready: boolean, onClick: () => void): HTMLEl
   return button;
 }
 
+function subtitleChecks(): HTMLElement {
+  const { formats } = subtitlePicks;
+  const format = (label: string, id: string) =>
+    checkbox(label, formats.has(id), (on) => {
+      if (on) formats.add(id);
+      else formats.delete(id);
+    });
+  return h('div', { class: 'check-grid' }, [
+    format('SRT', 'srt'),
+    format('WebVTT', 'vtt'),
+    checkbox('Translated line too', subtitlePicks.translation, (on) => {
+      subtitlePicks.translation = on;
+    }),
+  ]);
+}
+
 function subtitlesSection(ctx: InspectorCtx): HTMLElement {
-  const formats = new Set<string>(['srt']);
-  let translation = false;
+  const { formats } = subtitlePicks;
   const jobId = ctx.state.render.jobId;
   const ready = renderReady(ctx.state.render, ctx.state.planId);
   const run = async () => {
     if (jobId === undefined || !ready) return;
-    const answer = await api.subtitles({ jobId, formats: [...formats], translation });
+    const answer = await api.subtitles({
+      jobId,
+      formats: [...formats],
+      translation: subtitlePicks.translation,
+    });
     const files = (answer['subtitles'] as string[] | undefined) ?? [];
     toast(
       ctx.store,
@@ -116,19 +138,7 @@ function subtitlesSection(ctx: InspectorCtx): HTMLElement {
     );
   };
   return section('Subtitles', [
-    h('div', { class: 'check-grid' }, [
-      checkbox('SRT', true, (on) => {
-        if (on) formats.add('srt');
-        else formats.delete('srt');
-      }),
-      checkbox('WebVTT', false, (on) => {
-        if (on) formats.add('vtt');
-        else formats.delete('vtt');
-      }),
-      checkbox('Translated line too', false, (on) => {
-        translation = on;
-      }),
-    ]),
+    subtitleChecks(),
     readyButton('Export subtitles', ready, () => void run()),
     ready ? null : emptyNote('Render first: subtitles follow the rendered timing.'),
   ]);

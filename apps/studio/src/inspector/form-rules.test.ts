@@ -1,5 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { blankMessage, dataProblem, lutChoices, renderReady, scrollAfter } from './form-rules.js';
+import { parseEditPlan, type EditPlan } from '@reelsmith/schema';
+import planJson from '../../../../docs/examples/billboard-plan.json';
+import {
+  blankMessage,
+  dataProblem,
+  lutChoices,
+  musicValues,
+  renderReady,
+  scrollAfter,
+} from './form-rules.js';
+
+describe('musicValues (Music form across redraws)', () => {
+  const parsed = parseEditPlan(planJson);
+  if (!parsed.ok) throw new Error('example plan must parse');
+  const withMusic = parsed.value;
+  const noMusic: EditPlan = { ...withMusic, audio: { ...withMusic.audio, music: undefined } };
+
+  it('no music and no draft: the defaults, no track', () => {
+    expect(musicValues(noMusic, {})).toEqual({
+      trackId: '',
+      gainDb: '-6',
+      duckDb: '12',
+      fit: 'loop',
+      fadeOutMs: '1500',
+    });
+    expect(musicValues(undefined, {}).trackId).toBe('');
+  });
+
+  it('the saved music fills the form', () => {
+    expect(musicValues(withMusic, {})).toEqual({
+      trackId: 'lofi-warm-01',
+      gainDb: '-8',
+      duckDb: '12',
+      fit: 'loop',
+      fadeOutMs: '1500',
+    });
+  });
+
+  it('unsaved picks win over the plan, field by field (a just-installed track stays picked)', () => {
+    const values = musicValues(withMusic, { trackId: 'new-track', gainDb: '-3' });
+    expect(values.trackId).toBe('new-track');
+    expect(values.gainDb).toBe('-3');
+    expect(values.duckDb).toBe('12');
+    expect(musicValues(noMusic, { trackId: 'new-track' }).trackId).toBe('new-track');
+  });
+});
 
 describe('blankMessage (empty submits)', () => {
   it('an empty or blank field gives the message', () => {

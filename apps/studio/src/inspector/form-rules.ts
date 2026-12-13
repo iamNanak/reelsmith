@@ -1,6 +1,34 @@
 // Pure rules of the inspector forms: which choices to list, what to keep across a redraw, when
 // a button may run. No DOM here, so they are tested on their own.
+import type { EditPlan } from '@reelsmith/schema';
 import type { RenderState } from '../store.js';
+
+/** The Music form as it shows: each control's value as text. */
+export interface MusicValues {
+  readonly trackId: string;
+  readonly gainDb: string;
+  readonly duckDb: string;
+  readonly fit: string;
+  readonly fadeOutMs: string;
+}
+
+/** Picks made in the Music form and not saved yet. */
+export type MusicDraft = Partial<Record<keyof MusicValues, string>>;
+
+const MUSIC_DEFAULTS = { trackId: '', gainDb: -6, duckDb: 12, fit: 'loop', fadeOutMs: 1500 };
+
+/** What the Music form shows:unsaved picks first, then the plan's music, then the defaults. */
+export function musicValues(plan: EditPlan | undefined, draft: MusicDraft): MusicValues {
+  const m = { ...MUSIC_DEFAULTS, ...plan?.audio.music };
+  const saved = {
+    trackId: m.trackId,
+    gainDb: String(m.gainDb),
+    duckDb: String(m.duckDb),
+    fit: m.fit,
+    fadeOutMs: String(m.fadeOutMs),
+  };
+  return { ...saved, ...draft };
+}
 
 interface Choice {
   readonly value: string;

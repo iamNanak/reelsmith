@@ -56,10 +56,33 @@ function checkData(data: HTMLTextAreaElement, note: HTMLElement): boolean {
   return problem === undefined;
 }
 
+interface VisualDraft {
+  readonly template: string;
+  readonly layout: string;
+  readonly data: string;
+}
+
+/** The unsaved "Add a visual" form: the tab is redrawn on any change (selecting words too). */
+let visualDraft: VisualDraft | undefined;
+
+function keepDraft(f: VisualForm): void {
+  visualDraft = { template: f.template.value, layout: f.layout.value, data: f.data.value };
+}
+
+/** Puts the unsaved form back, unless its template has left the catalogue. */
+function restoreDraft(f: VisualForm): void {
+  if (visualDraft === undefined || visualDraft.template !== f.template.value) return;
+  f.layout.value = visualDraft.layout;
+  f.data.value = visualDraft.data;
+}
+
 function visualForm(ctx: InspectorCtx): VisualForm {
   const templates = ctx.state.assets?.templates ?? [];
   const f: VisualForm = {
-    template: select(templates.map((t) => ({ value: t.id, label: t.id }))),
+    template: select(
+      templates.map((t) => ({ value: t.id, label: t.id })),
+      visualDraft?.template,
+    ),
     layout: select([]),
     data: h('textarea', { class: 'input code', rows: 5, 'aria-label': 'Visual data (JSON)' }),
     problem: problemNote(),
@@ -69,8 +92,16 @@ function visualForm(ctx: InspectorCtx): VisualForm {
     f.layout.replaceChildren(...(t?.layouts ?? []).map((l) => h('option', { value: l, text: l })));
     f.data.value = JSON.stringify(t?.example ?? {}, null, 1);
   };
-  f.template.addEventListener('change', sync);
   sync();
+  restoreDraft(f);
+  f.template.addEventListener('change', () => {
+    sync();
+    keepDraft(f);
+  });
+  for (const control of [f.layout, f.data])
+    control.addEventListener('input', () => {
+      keepDraft(f);
+    });
   return f;
 }
 
@@ -79,6 +110,7 @@ function addVisual(ctx: InspectorCtx, f: VisualForm): void {
   if (!checkData(f.data, f.problem)) return;
   const data = parseData(f.data.value);
   if (sel === undefined || data === undefined) return;
+  visualDraft = undefined;
   const id = nextId(
     'vis',
     (ctx.state.plan?.visuals ?? []).map((v) => v.id),

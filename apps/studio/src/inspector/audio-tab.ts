@@ -6,6 +6,7 @@ import { trackLabel } from '../install-text.js';
 import { field, h, input, section, select } from '../ui/dom.js';
 import { iconButton, textButton } from '../ui/icons.js';
 import { emptyNote, listRow, numberValue, one, type InspectorCtx } from './context.js';
+import { musicValues, type MusicDraft, type MusicValues } from './form-rules.js';
 import { cleanAudioSection } from './audio-clean.js';
 import { installAllMusic, musicInstallControls } from './music-install.js';
 import { soundKit } from './sound-kit.js';
@@ -22,12 +23,46 @@ interface MusicForm {
   readonly fade: HTMLInputElement;
 }
 
-const MUSIC_DEFAULTS = { trackId: '', gainDb: -6, duckDb: 12, fit: 'loop', fadeOutMs: 1500 };
+/** Unsaved Music picks, per clip. The tab is redrawn on any change (an install finishing too). */
+const musicDraft: { forAnalysis?: string | undefined; values: MusicDraft } = { values: {} };
+
+function draftFor(ctx: InspectorCtx): MusicDraft {
+  const id = ctx.state.analysis?.id;
+  if (musicDraft.forAnalysis !== id) {
+    musicDraft.forAnalysis = id;
+    musicDraft.values = {};
+  }
+  return musicDraft.values;
+}
+
+function clearDraft(): void {
+  musicDraft.values = {};
+}
+
+/** Keeps each pick in the draft as it is made, so a redraw shows it again. */
+function remember(f: MusicForm, draft: MusicDraft): void {
+  const controls = {
+    trackId: f.track,
+    gainDb: f.gain,
+    duckDb: f.duck,
+    fit: f.fit,
+    fadeOutMs: f.fade,
+  };
+  const entries = Object.entries(controls) as [
+    keyof MusicValues,
+    HTMLInputElement | HTMLSelectElement,
+  ][];
+  for (const [key, control] of entries)
+    control.addEventListener('change', () => {
+      draft[key] = control.value;
+    });
+}
 
 function musicForm(ctx: InspectorCtx): MusicForm {
-  const m = { ...MUSIC_DEFAULTS, ...ctx.state.plan?.audio.music };
+  const draft = draftFor(ctx);
+  const m = musicValues(ctx.state.plan, draft);
   const tracks = ctx.state.assets?.musicTracks ?? [];
-  return {
+  const f: MusicForm = {
     track: select(
       tracks.map((t) => ({ value: t.id, label: trackLabel(t) })),
       m.trackId,
@@ -43,10 +78,13 @@ function musicForm(ctx: InspectorCtx): MusicForm {
     ),
     fade: input({ type: 'number', min: 0, max: 5000, step: 100, value: m.fadeOutMs }),
   };
+  remember(f, draft);
+  return f;
 }
 
 function saveMusic(ctx: InspectorCtx, f: MusicForm): void {
   if (f.track.value === '') return;
+  clearDraft();
   const value = {
     id: ctx.state.plan?.audio.music?.id ?? 'music-1',
     trackId: f.track.value,
@@ -67,7 +105,10 @@ function musicSection(ctx: InspectorCtx): HTMLElement {
   };
   f.track.addEventListener('change', showInstall);
   showInstall();
-  const remove = () => void ctx.edit(one('clear_music', {}, 'Remove the music'));
+  const remove = () => {
+    clearDraft();
+    void ctx.edit(one('clear_music', {}, 'Remove the music'));
+  };
   return section('Music', [
     f.track.options.length === 0 ? emptyNote('No music tracks in the catalogue.') : null,
     field('Track', f.track),
