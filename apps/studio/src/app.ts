@@ -6,6 +6,7 @@ import { cutAtEdit } from './commands.js';
 import type { InspectorCtx } from './inspector/context.js';
 import { TABS, createInspector, createToolbar } from './inspector/tabs.js';
 import { bindKeys } from './keyboard.js';
+import { rememberOpenClip, resumeLastClip } from './last-clip.js';
 import { syncPlayer } from './player-sync.js';
 import { createPlayer, type Player } from './player/player.js';
 import { loadPreviewMode } from './player/preview-mode.js';
@@ -35,6 +36,21 @@ function shellHooks(store: Store): ShellHooks {
     story: (req) =>
       void openClip(store, () => api.story(req.title === '' ? { script: req.script } : req)),
   };
+}
+
+/** Remembers the open clip and reopens it after a reload, through the same path as an open. */
+function resumeClip(store: Store): void {
+  rememberOpenClip(store);
+  void resumeLastClip({
+    // The bridge answers an unknown id with an error status, which `request` throws.
+    exists: (id) => api.analysis(id).then(() => true),
+    open: async (analysisId) => {
+      await openClip(store, () => Promise.resolve({ ok: true, analysisId }));
+      if (store.get().phase !== 'ready') return false;
+      void afterOpen(store);
+      return true;
+    },
+  });
 }
 
 function previewWithProgress(store: Store): { player: Player } {
@@ -216,5 +232,6 @@ export function mountStudio(root: HTMLElement): Store {
     },
   );
   bindStudioKeys(store, { player, timeline, hooks });
+  resumeClip(store);
   return store;
 }
