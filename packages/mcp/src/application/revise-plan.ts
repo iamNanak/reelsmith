@@ -27,7 +27,7 @@ import {
   stepForward,
   type RevisionLog,
 } from '../domain/revision-log.js';
-import { planEdit, type PlanEditDeps } from './plan-edit.js';
+import { planEdit, savedPlanIssues, type PlanEditDeps } from './plan-edit.js';
 
 /** A new current plan for a clip, after revise, undo or redo. */
 interface RevisionOutcome {
@@ -122,7 +122,10 @@ async function revisionSteps(
   return { steps, warnings };
 }
 
-/** Undo or redo the last revise of the clip whose current plan is `planId`. */
+/**
+ * Undo or redo the last revise of the clip whose current plan is `planId`. The answer carries
+ * the problems plan_edit gives the plan it moved to, so the agent and Studio keep seeing them.
+ */
 export async function stepRevision(
   deps: PlanEditDeps,
   req: { readonly planId: string; readonly direction: 'undo' | 'redo' },
@@ -144,7 +147,7 @@ export async function stepRevision(
     previousPlanId: req.planId,
     description: `${verb}: ${step.value.description}`,
     changes: planDiff(from.value, to.value),
-    warnings: [],
+    warnings: await savedPlanIssues(deps, to.value),
     history: historyLines(step.value.log),
   });
 }
