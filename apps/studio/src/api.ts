@@ -232,11 +232,27 @@ export function followJob(
   });
 }
 
+/**
+ * Studio wording for engine hints that are written for an agent ("drag the file into the
+ * chat"). Used only where the engine sent a hint, so a hintless error stays hintless.
+ */
+const STUDIO_HINTS: Readonly<Record<string, string>> = {
+  CLIP_NOT_FOUND:
+    'Check the path and paste the file’s full path here (on a Mac: hold ⌥ Option, right-click the file in Finder and choose “Copy … as Pathname”).',
+  CLIP_NOT_READABLE:
+    'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app you started Reelsmith Studio from (Terminal, iTerm, VS Code…) to read that folder, then try again. Or move the clip to ~/Movies.',
+};
+
+function studioHint(e: { code?: string; hint?: string }): string | undefined {
+  if (e.hint === undefined || e.hint === '' || e.code === undefined) return e.hint;
+  return STUDIO_HINTS[e.code] ?? e.hint;
+}
+
 export function errorText(answer: ToolAnswer): string {
   if (typeof answer.error === 'string') return answer.error;
   if (answer.error !== undefined && typeof answer.error === 'object') {
-    const e = answer.error as { message?: string; hint?: string };
-    return [e.message, e.hint].filter(Boolean).join(' — ');
+    const e = answer.error as { code?: string; message?: string; hint?: string };
+    return [e.message, studioHint(e)].filter(Boolean).join(' — ');
   }
   return answer.text ?? 'Something went wrong';
 }

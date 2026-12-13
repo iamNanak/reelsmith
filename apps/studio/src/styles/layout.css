@@ -225,11 +225,18 @@
   color: var(--primary);
 }
 
+/*
+ * 15 tabs need about 1250 px. Narrower, the bar scrolls sideways; `safe center` centres the
+ * tabs only while they fit, so the first ones are never pushed out of reach on the left.
+ */
 .toolbar {
   flex: none;
   position: relative;
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   gap: var(--s1);
   padding: var(--s1) var(--s3) var(--s2);
   border-top: 1px solid var(--border);
@@ -238,7 +245,23 @@
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
 }
 
+/* Browsers without `safe` alignment: auto margins centre the tabs and drop to 0 on overflow. */
+@supports not (justify-content: safe center) {
+  .toolbar {
+    justify-content: flex-start;
+  }
+
+  .toolbar > .tab:first-of-type {
+    margin-inline-start: auto;
+  }
+
+  .toolbar > .tab:last-of-type {
+    margin-inline-end: auto;
+  }
+}
+
 .tab {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -377,6 +400,34 @@
 
   .side {
     display: none;
+  }
+}
+
+/*
+ * Below 900 px the 320 px inspector column would squeeze the preview, so the inspector moves
+ * under it. The editor area scrolls instead of squashing every region into the window height,
+ * and the tool bar sticks to its bottom edge so the tabs stay in reach.
+ */
+@media (max-width: 899px) {
+  .editor {
+    overflow-y: auto;
+  }
+
+  .editor > .stage {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(360px, 62vh, 720px) clamp(280px, 50vh, 560px);
+  }
+
+  .inspector {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .toolbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
   }
 }
 

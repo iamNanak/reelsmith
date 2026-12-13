@@ -84,10 +84,13 @@
   display: none;
 }
 
+/* Wraps onto a second row (Draft / Final / Raw, then the time) when the preview is narrow. */
 .player-controls {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--s1);
   width: min(640px, 100%);
   padding: var(--s1) var(--s2);
@@ -99,12 +102,14 @@
 }
 
 .scrub {
-  flex: 1;
+  flex: 1 1 120px;
+  min-width: 0;
   accent-color: var(--primary);
 }
 
 .timecode {
-  min-width: 128px;
+  min-width: 0;
+  white-space: nowrap;
   text-align: right;
   color: var(--muted);
   letter-spacing: -0.01em;
