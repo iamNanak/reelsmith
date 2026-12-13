@@ -4,6 +4,7 @@ import type { StyleProfile } from '@reelsmith/schema';
 import { applyAnswer, ids, toast } from '../actions.js';
 import { errorText, type ToolAnswer } from '../api.js';
 import type { InspectorCtx } from '../inspector/context.js';
+import { blankMessage } from '../inspector/form-rules.js';
 import type { Store } from '../store.js';
 import { field, h, input, section } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
@@ -72,13 +73,15 @@ export function styleSection(ctx: InspectorCtx): HTMLElement {
       'Fetched with yt-dlp if you have it installed; nothing else is downloaded.',
     ),
     textButton('Learn from the link', () => {
-      if (link.value.trim() !== '')
-        void learn(ctx.store, { link: link.value.trim(), name: named() });
+      const blank = blankMessage(link.value, 'Paste a link to a reel first.');
+      if (blank !== undefined) toast(ctx.store, blank);
+      else void learn(ctx.store, { link: link.value.trim(), name: named() });
     }),
     field('Or a reel file', file),
     textButton('Learn from the file', () => {
-      if (file.value.trim() !== '')
-        void learn(ctx.store, { path: file.value.trim(), name: named() });
+      const blank = blankMessage(file.value, 'Type the path of a reel file first.');
+      if (blank !== undefined) toast(ctx.store, blank);
+      else void learn(ctx.store, { path: file.value.trim(), name: named() });
     }),
     field('Name', name),
     learnedCard(ctx),

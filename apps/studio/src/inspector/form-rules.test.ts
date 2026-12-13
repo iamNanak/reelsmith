@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { dataProblem, lutChoices, scrollAfter } from './form-rules.js';
+import { blankMessage, dataProblem, lutChoices, renderReady, scrollAfter } from './form-rules.js';
+
+describe('blankMessage (empty submits)', () => {
+  it('an empty or blank field gives the message', () => {
+    expect(blankMessage('', 'Type a clip path first.')).toBe('Type a clip path first.');
+    expect(blankMessage('  \n ', 'Paste a link first.')).toBe('Paste a link first.');
+  });
+
+  it('a filled field gives nothing', () => {
+    expect(blankMessage(' /clip.mov ', 'Type a clip path first.')).toBeUndefined();
+  });
+});
+
+describe('renderReady (Export subtitles, Grab stills)', () => {
+  const done = { status: 'done', jobId: 'j1', planId: 'p1' } as const;
+
+  it('ready once a render of this plan is done', () => {
+    expect(renderReady(done, 'p1')).toBe(true);
+  });
+
+  it('not ready before a render, while one runs, or after it failed', () => {
+    expect(renderReady({ status: 'idle' }, 'p1')).toBe(false);
+    expect(renderReady({ ...done, status: 'running' }, 'p1')).toBe(false);
+    expect(renderReady({ ...done, status: 'failed' }, 'p1')).toBe(false);
+  });
+
+  it('not ready when the shown render is of another edit, or has no job', () => {
+    expect(renderReady(done, 'p2')).toBe(false);
+    expect(renderReady({ status: 'done', planId: 'p1' }, 'p1')).toBe(false);
+    expect(renderReady(done, undefined)).toBe(false);
+  });
+});
 
 describe('dataProblem (visual data)', () => {
   it('a JSON object is fine', () => {

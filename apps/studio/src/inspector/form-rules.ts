@@ -1,5 +1,6 @@
 // Pure rules of the inspector forms: which choices to list, what to keep across a redraw, when
 // a button may run. No DOM here, so they are tested on their own.
+import type { RenderState } from '../store.js';
 
 interface Choice {
   readonly value: string;
@@ -7,6 +8,24 @@ interface Choice {
 }
 
 const NEUTRAL = 'neutral';
+
+/** The message for a field left empty (only spaces counts as empty); undefined when filled. */
+export function blankMessage(value: string, message: string): string | undefined {
+  return value.trim() === '' ? message : undefined;
+}
+
+/** True once a render of this edit is done: subtitles and stills come from that render. */
+export function renderReady(
+  render: Pick<RenderState, 'status' | 'jobId' | 'planId'>,
+  planId: string | undefined,
+): boolean {
+  return (
+    render.status === 'done' &&
+    render.jobId !== undefined &&
+    planId !== undefined &&
+    render.planId === planId
+  );
+}
 
 /**
  * What is wrong with a visual's data text, in a sentence; undefined when it is a JSON object.

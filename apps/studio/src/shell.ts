@@ -1,5 +1,6 @@
 // The top bar (clip, undo/redo, busy state, Render) and the empty state (open a clip or make a
 // story from a script).
+import { blankMessage } from './inspector/form-rules.js';
 import type { StudioState } from './store.js';
 import { field, h, input } from './ui/dom.js';
 import { icon, iconButton, textButton } from './ui/icons.js';
@@ -10,6 +11,7 @@ export interface ShellHooks {
   readonly render: () => void;
   readonly open: (path: string) => void;
   readonly story: (req: { script: string; title: string }) => void;
+  readonly toast: (text: string) => void;
 }
 
 export function createTopbar(hooks: ShellHooks) {
@@ -63,7 +65,9 @@ function openForm(hooks: ShellHooks): HTMLFormElement {
   const form = h('form', { class: 'open-form' }, [field('Clip on this computer', path), submit]);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (path.value.trim() !== '') hooks.open(path.value.trim());
+    const blank = blankMessage(path.value, 'Type the path of a clip first.');
+    if (blank === undefined) hooks.open(path.value.trim());
+    else hooks.toast(blank);
   });
   return form;
 }

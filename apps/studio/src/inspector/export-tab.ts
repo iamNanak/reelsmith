@@ -6,6 +6,7 @@ import { h, section } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
 import { optionLines } from '../render-options.js';
 import { checkbox, emptyNote, listRow, type InspectorCtx } from './context.js';
+import { renderReady } from './form-rules.js';
 import { renderNotice, type RenderNotice } from './render-notice.js';
 
 const stills: { jobId?: string; images: string[] } = { images: [] };
@@ -92,12 +93,20 @@ function outputRow(out: RenderOutput): HTMLElement {
   );
 }
 
+/** A button that works only once this edit is rendered; disabled until then. */
+function readyButton(label: string, ready: boolean, onClick: () => void): HTMLElement {
+  const button = textButton(label, onClick);
+  button.disabled = !ready;
+  return button;
+}
+
 function subtitlesSection(ctx: InspectorCtx): HTMLElement {
   const formats = new Set<string>(['srt']);
   let translation = false;
   const jobId = ctx.state.render.jobId;
+  const ready = renderReady(ctx.state.render, ctx.state.planId);
   const run = async () => {
-    if (jobId === undefined || ctx.state.render.status !== 'done') return;
+    if (jobId === undefined || !ready) return;
     const answer = await api.subtitles({ jobId, formats: [...formats], translation });
     const files = (answer['subtitles'] as string[] | undefined) ?? [];
     toast(
@@ -120,23 +129,25 @@ function subtitlesSection(ctx: InspectorCtx): HTMLElement {
         translation = on;
       }),
     ]),
-    textButton('Export subtitles', () => void run()),
-    jobId === undefined ? emptyNote('Render first: subtitles follow the rendered timing.') : null,
+    readyButton('Export subtitles', ready, () => void run()),
+    ready ? null : emptyNote('Render first: subtitles follow the rendered timing.'),
   ]);
 }
 
 function stillsSection(ctx: InspectorCtx): HTMLElement {
   const jobId = ctx.state.render.jobId;
   const shown = stills.jobId === jobId ? stills.images : [];
+  const ready = renderReady(ctx.state.render, ctx.state.planId);
   const run = async () => {
-    if (jobId === undefined || ctx.state.render.status !== 'done') return;
+    if (jobId === undefined || !ready) return;
     const answer = await api.look({ jobId, size: 'small' });
     stills.jobId = jobId;
     stills.images = answer.images;
     ctx.store.set({ lastChanges: [`${String(answer.images.length)} still(s) from look`] });
   };
   return section('Look at the render', [
-    textButton('Grab stills', () => void run()),
+    readyButton('Grab stills', ready, () => void run()),
+    ready ? null : emptyNote('Render first: stills come from the rendered reel.'),
     shown.length === 0
       ? null
       : h(
