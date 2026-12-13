@@ -47,6 +47,7 @@ export async function startRender(
     job: { jobId: '', state: 'queued', stage: 'queued', percent: 0 },
     error: undefined,
     attemptPlanId: planId,
+    attemptForce: force,
   });
   try {
     const started = await api.render(planId, force, options);
