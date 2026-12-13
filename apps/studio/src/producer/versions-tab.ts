@@ -6,6 +6,7 @@ import { field, h, input, section } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
 import { restoreVersion, saveVersion } from './producer-actions.js';
 import type { VersionView } from './producer-api.js';
+import { versionName } from './pure.js';
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -38,13 +39,13 @@ function versionCard(ctx: InspectorCtx, v: VersionView): HTMLElement {
 
 export function versionsTab(ctx: InspectorCtx): HTMLElement[] {
   const name = input({
-    placeholder: `v${String(ctx.state.versions.length + 1)} – punchy`,
+    placeholder: versionName('', ctx.state.versions.length),
     'aria-label': 'Version name',
   });
   const save = () => {
     const video = document.querySelector<HTMLVideoElement>('.player-video');
     const thumb = video === null ? undefined : snapshot(video, 240);
-    const label = name.value.trim() === '' ? name.placeholder : name.value;
+    const label = versionName(name.value, ctx.state.versions.length);
     void saveVersion(ctx.store, thumb === undefined ? { name: label } : { name: label, thumb });
   };
   const versions = [...ctx.state.versions].reverse();

@@ -110,3 +110,9 @@ export function refusalSentence(
     details: errors.map((i) => i.message),
   };
 }
+
+/** The name a version is saved under: what was typed, or "Version N" after the saved ones. */
+export function versionName(typed: string, saved: number): string {
+  const name = typed.trim();
+  return name === '' ? `Version ${String(saved + 1)}` : name;
+}

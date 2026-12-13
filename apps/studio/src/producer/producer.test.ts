@@ -10,6 +10,7 @@ import {
   placeCommentBox,
   refusalSentence,
   vocabularyText,
+  versionName,
 } from './pure.js';
 
 const analysis = AnalysisSchema.parse(analysisJson);
@@ -124,5 +125,16 @@ describe('comment box', () => {
     expect(
       refusalSentence([{ severity: 'error', code: 'X', message: 'Odd thing.' }]).sentence,
     ).toBe('Not applied: Odd thing.');
+  });
+});
+
+describe('versionName', () => {
+  it('uses the typed name, trimmed', () => {
+    expect(versionName('  punchy cut ', 3)).toBe('punchy cut');
+  });
+
+  it('an empty or blank name becomes "Version N", N after the saved ones', () => {
+    expect(versionName('', 0)).toBe('Version 1');
+    expect(versionName('   ', 2)).toBe('Version 3');
   });
 });
