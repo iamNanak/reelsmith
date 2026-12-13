@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { lutChoices } from './form-rules.js';
+import { lutChoices, scrollAfter } from './form-rules.js';
+
+describe('scrollAfter (inspector redraw)', () => {
+  it('the same tab keeps its scroll position', () => {
+    expect(scrollAfter({ from: 'audio', to: 'audio', scrollTop: 420 })).toBe(420);
+  });
+
+  it('a new tab starts at the top', () => {
+    expect(scrollAfter({ from: 'audio', to: 'look', scrollTop: 420 })).toBe(0);
+    expect(scrollAfter({ from: undefined, to: 'look', scrollTop: 420 })).toBe(0);
+  });
+});
 
 describe('lutChoices (Look)', () => {
   it('lists neutral once, first, even when the catalogue has its own', () => {

@@ -16,6 +16,7 @@ import type { InspectorCtx } from './context.js';
 import { editTab } from './edit-tab.js';
 import { exportTab } from './export-tab.js';
 import { featuredTab } from './featured-tab.js';
+import { scrollAfter } from './form-rules.js';
 import { lookTab } from './look-tab.js';
 import { researchTab } from './research-tab.js';
 import { textTab } from './text-tab.js';
@@ -109,10 +110,11 @@ export function createInspector() {
       if (tab === undefined) return;
       title.replaceChildren(icon(tab.icon, 18), h('span', { text: tab.label }));
       element.setAttribute('aria-labelledby', `tab-${tab.id}`);
-      const scroll = body.scrollTop;
+      // The aside scrolls, not the body: emptying the body resets it, so put it back after.
+      const scrollTop = element.scrollTop;
       body.replaceChildren(...(state.plan === undefined ? [] : tab.panel(ctx)));
-      if (lastTab === tab.id) body.scrollTop = scroll;
-      else {
+      element.scrollTop = scrollAfter({ from: lastTab, to: tab.id, scrollTop });
+      if (lastTab !== tab.id) {
         const from =
           TABS.findIndex((t) => t.id === lastTab) < TABS.findIndex((t) => t.id === tab.id)
             ? 24

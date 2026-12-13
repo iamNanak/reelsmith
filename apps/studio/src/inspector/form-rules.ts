@@ -8,6 +8,15 @@ interface Choice {
 
 const NEUTRAL = 'neutral';
 
+/** Where the inspector scrolls after a redraw: the same tab stays put, a new tab starts at 0. */
+export function scrollAfter(req: {
+  from: string | undefined;
+  to: string;
+  scrollTop: number;
+}): number {
+  return req.from === req.to ? req.scrollTop : 0;
+}
+
 /**
  * LUT choices. The base look lists "neutral (no look)" once, first, even when the catalogue has
  * its own neutral; span looks skip neutral, and their default is the first LUT they list.
