@@ -6,6 +6,7 @@ import { h, on } from '../ui/dom.js';
 import { icon, textButton } from '../ui/icons.js';
 import { keepFocus, type Focusable } from './badge-focus.js';
 import { createFillPreview, type FillPreview } from './fill-preview.js';
+import { applyRate } from './playback-rate.js';
 import { buildControls } from './player-controls.js';
 import { outputToSource, sourceToOutput } from './time-map.js';
 
@@ -87,7 +88,7 @@ export function createPlayer(opts: { controlsExtra?: HTMLElement } = {}): Player
     },
     stepFrames,
     setRate: (rate) => {
-      setRate(video, rate);
+      applyRate(video, rate);
     },
     onTime: (listener) => state.listeners.push(listener),
     setFps: (fps) => (state.fps = fps > 0 ? fps : 30),
@@ -182,7 +183,7 @@ function watchTime(video: HTMLVideoElement, tick: () => void): void {
     if (!video.paused) requestAnimationFrame(loop);
   };
   on(video, 'play', () => requestAnimationFrame(loop));
-  for (const type of ['seeked', 'loadedmetadata', 'pause', 'durationchange'] as const)
+  for (const type of ['seeked', 'loadedmetadata', 'pause', 'durationchange', 'ratechange'] as const)
     on(video, type, tick);
 }
 
@@ -201,21 +202,6 @@ function setSource(
     video.src = req.source.url ?? mediaUrl(req.source.path ?? '');
   }
   if (req.autoplay) void video.play().catch(() => undefined);
-}
-
-function setRate(video: HTMLVideoElement, rate: number): void {
-  if (rate === 0) {
-    video.pause();
-    return;
-  }
-  // Browsers cannot play backwards; J steps back a frame-burst instead.
-  if (rate < 0) {
-    video.pause();
-    video.currentTime = Math.max(0, video.currentTime + rate * 0.5);
-    return;
-  }
-  video.playbackRate = rate;
-  void video.play().catch(() => undefined);
 }
 
 function emptyHint(): HTMLElement {
