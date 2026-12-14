@@ -1,5 +1,6 @@
+import { isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { ProcessError, ProcessRunner } from '@reelsmith/platform';
+import type { ProcessError, ProcessRunner, RunningProcess } from '@reelsmith/platform';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { classifyYtDlpError, downloaderMissing } from '../../domain/ytdlp-errors.js';
 import {
@@ -21,8 +22,6 @@ export interface YtDlpVideoOptions {
   readonly runner: ProcessRunner;
   readonly findBinary: (name: string) => Promise<string | undefined>;
 }
-
-const PERCENT_DONE_STAGE = 95;
 
 function failure(error: ProcessError): EngineError {
   if (error.kind === 'aborted') return engineError('ABORTED', 'The download was cancelled.');
@@ -48,37 +47,57 @@ function noFile(): EngineError {
 
 type OnProgress = ((p: DownloadProgress) => void) | undefined;
 
-/** Turns progress lines into reports: rising percents, then "merging" once. */
+/** Turns progress lines into "downloading" reports with a percent that never goes down. */
 function createReporter(expectedBytes: number | undefined, onProgress: OnProgress) {
   const tracker = createProgressTracker(expectedBytes);
   let percent: number | undefined;
-  let merging = false;
   return (progress: ProgressLine): void => {
     percent = tracker.update(progress) ?? percent;
     onProgress?.({ stage: 'downloading', ...(percent === undefined ? {} : { percent }) });
-    const full = percent === undefined || percent >= PERCENT_DONE_STAGE;
-    if (progress.status === 'finished' && full && !merging) {
-      merging = true;
-      onProgress?.({ stage: 'merging' });
-    }
   };
 }
 
-/** Reads yt-dlp's output lines: progress goes to `onProgress`, the last other line is the path. */
+interface ReadOutcome {
+  readonly path?: string;
+  readonly readError?: unknown;
+}
+
+/**
+ * Reads yt-dlp's output lines: progress goes to `onProgress`, the last other line is the path.
+ * "merging" is reported once, after the output has ended, and only when ffmpeg merges the parts.
+ */
 async function readLines(
   stdout: NodeJS.ReadableStream,
-  expectedBytes: number | undefined,
-  onProgress: OnProgress,
-): Promise<string | undefined> {
-  const report = createReporter(expectedBytes, onProgress);
+  how: { expectedBytes: number | undefined; merges: boolean; onProgress: OnProgress },
+): Promise<ReadOutcome> {
+  const { merges, onProgress } = how;
+  const report = createReporter(how.expectedBytes, onProgress);
   let path: string | undefined;
-  for await (const raw of createInterface({ input: stdout, crlfDelay: Infinity })) {
-    const line = raw.trim();
-    const progress = parseProgressLine(line);
-    if (progress !== undefined) report(progress);
-    else if (line !== '') path = line;
+  try {
+    for await (const raw of createInterface({ input: stdout, crlfDelay: Infinity })) {
+      const line = raw.trim();
+      const progress = parseProgressLine(line);
+      if (progress !== undefined) report(progress);
+      else if (line !== '') path = line;
+    }
+  } catch (readError) {
+    return { readError };
   }
-  return path;
+  if (merges) onProgress?.({ stage: 'merging' });
+  return path === undefined ? {} : { path };
+}
+
+/** A path line counts only when it is absolute and inside the folder we asked for. */
+function isOurFile(path: string | undefined, folder: string): path is string {
+  return path !== undefined && isAbsolute(path) && path.startsWith(folder);
+}
+
+function readFailed(cause: unknown): EngineError {
+  return engineError(
+    'DOWNLOAD_FAILED',
+    'Could not read the output of yt-dlp.',
+    cause instanceof Error ? cause.message : undefined,
+  );
 }
 
 const signalOf = (signal: AbortSignal | undefined) => (signal === undefined ? {} : { signal });
@@ -128,15 +147,26 @@ async function downloadVideo(
   const t = await findTools(options);
   if (!t.ok) return t;
   if (req.range !== undefined && t.value.ffmpeg === undefined) return err(rangeNeedsFfmpeg());
-  const proc = options.runner.spawn(
-    { file: t.value.program, args: downloadArgs(req, t.value) },
-    signalOf(opts.signal),
-  );
-  const path = await readLines(proc.stdout, req.expectedBytes, opts.onProgress);
+  let proc: RunningProcess;
+  try {
+    proc = options.runner.spawn(
+      { file: t.value.program, args: downloadArgs(req, t.value) },
+      signalOf(opts.signal),
+    );
+  } catch (cause) {
+    return err(readFailed(cause));
+  }
+  const merges = t.value.ffmpeg !== undefined;
+  const read = await readLines(proc.stdout, {
+    expectedBytes: req.expectedBytes,
+    merges,
+    onProgress: opts.onProgress,
+  });
   const exit = await proc.done();
   if (!exit.ok) return err(failure(exit.error));
-  if (path === undefined) return err(noFile());
-  return ok({ path, lowQuality: t.value.ffmpeg === undefined });
+  if (read.readError !== undefined) return err(readFailed(read.readError));
+  if (!isOurFile(read.path, req.folder)) return err(noFile());
+  return ok({ path: read.path, lowQuality: !merges });
 }
 
 /** Downloads with the yt-dlp on the user's computer; Reelsmith never ships it. */

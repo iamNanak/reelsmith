@@ -19,7 +19,7 @@ export interface DownloadProgress {
 export interface VideoDownloadRequest {
   readonly url: string;
   readonly videoId: string;
-  /** yt-dlp writes `<videoId>.<ext>` here. */
+  /** yt-dlp writes `<videoId>.<ext>` here. Caller-owned: partial files are left for a resume. */
   readonly folder: string;
   readonly range?: SourceRange;
   /** The probe's estimate, used to turn byte counts into a percent. */

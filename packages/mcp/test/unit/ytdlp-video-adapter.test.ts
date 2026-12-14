@@ -18,6 +18,9 @@ const text = (s: string) => new TextEncoder().encode(s);
 interface Script {
   run?: (cmd: Command) => Result<ProcessOutput, ProcessError>;
   lines?: string[];
+  chunks?: string[];
+  streamError?: Error;
+  spawnThrows?: boolean;
   exit?: Result<ProcessExit, ProcessError>;
 }
 
@@ -32,7 +35,15 @@ function fakeRunner(script: Script): { runner: ProcessRunner; ran: Command[] } {
     },
     spawn: (cmd): RunningProcess => {
       ran.push(cmd);
-      const stdout = Readable.from([(script.lines ?? []).map((l) => `${l}\n`).join('')]);
+      if (script.spawnThrows === true) throw new Error('spawn failed');
+      const stdout =
+        script.streamError === undefined
+          ? Readable.from(script.chunks ?? [(script.lines ?? []).map((l) => `${l}\n`).join('')])
+          : new Readable({
+              read() {
+                this.destroy(script.streamError);
+              },
+            });
       return {
         stdin: null,
         stdout,
@@ -189,5 +200,70 @@ describe('yt-dlp video adapter', () => {
     expect(!r.ok && r.error.code).toBe('LINK_RANGE_NEEDS_FFMPEG');
     expect(!r.ok && r.error.message).toBe('Downloading only part of a video needs ffmpeg.');
     expect(ran.filter((c) => !c.args.includes('--version'))).toEqual([]);
+  });
+
+  const TWO_FORMATS = [
+    'RSP downloading 1000 NA 8000 137',
+    'RSP finished 8000 8000 8000 137',
+    'RSP downloading 1000 NA 2000 140',
+    'RSP finished 2000 2000 2000 140',
+    '/w/dl/dY7Gt90_O98.mp4',
+  ];
+
+  it('without expectedBytes, merging comes once and last, after all downloading', async () => {
+    const { runner } = fakeRunner({ lines: TWO_FORMATS });
+    const seen: DownloadProgress[] = [];
+    await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req, {
+      onProgress: (p) => seen.push(p),
+    });
+    const stages = seen.map((p) => p.stage);
+    expect(stages.filter((s) => s === 'merging')).toHaveLength(1);
+    expect(stages.at(-1)).toBe('merging');
+  });
+
+  it('never reports merging without ffmpeg', async () => {
+    const { runner } = fakeRunner({ lines: TWO_FORMATS });
+    const seen: DownloadProgress[] = [];
+    await createYtDlpVideoFetcher({ runner, findBinary: find(['yt-dlp']) }).download(req, {
+      onProgress: (p) => seen.push(p),
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.some((p) => p.stage === 'merging')).toBe(false);
+  });
+
+  it('turns a stdout stream error into DOWNLOAD_FAILED and still waits for done()', async () => {
+    const { runner } = fakeRunner({ streamError: new Error('pipe broke') });
+    const r = await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req);
+    expect(!r.ok && r.error.code).toBe('DOWNLOAD_FAILED');
+  });
+
+  it('turns a throwing spawn into DOWNLOAD_FAILED', async () => {
+    const { runner } = fakeRunner({ spawnThrows: true });
+    const r = await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req);
+    expect(!r.ok && r.error.code).toBe('DOWNLOAD_FAILED');
+  });
+
+  it('reads split chunks, a \\r line and a last line without a newline', async () => {
+    const { runner } = fakeRunner({
+      chunks: [
+        'RSP downloading 10',
+        '00 NA 2000 137\rRSP finished 2000 2000 2000 137\n/w/dl/dY7',
+        'Gt90_O98.mp4',
+      ],
+    });
+    const seen: DownloadProgress[] = [];
+    const r = await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req, {
+      onProgress: (p) => seen.push(p),
+    });
+    expect(r.ok && r.value.path).toBe('/w/dl/dY7Gt90_O98.mp4');
+    expect(seen.filter((p) => p.stage === 'downloading')).toHaveLength(2);
+  });
+
+  it('ignores a path line that is relative or outside the folder', async () => {
+    for (const line of ['dY7Gt90_O98.mp4', '/elsewhere/x.mp4']) {
+      const { runner } = fakeRunner({ lines: [line] });
+      const r = await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req);
+      expect(!r.ok && r.error.message).toBe('yt-dlp finished without writing a file.');
+    }
   });
 });
