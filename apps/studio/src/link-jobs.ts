@@ -69,31 +69,82 @@ function pathOf(done: Record<string, unknown>): string | undefined {
   return typeof path === 'string' ? path : undefined;
 }
 
-function isAborted(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ABORTED'
-  );
+function errorCode(done: Record<string, unknown>): unknown {
+  const error = done['error'];
+  return typeof error === 'object' && error !== null
+    ? (error as { code?: unknown }).code
+    : undefined;
 }
 
-/** Follows the job in the progress bar. The path when it finished; otherwise the reason is shown. */
+/** Only the follow that owns the saved job may clear it; a different job is never cleared. */
+function clearIfOwner(io: LinkIo, jobId: string): void {
+  if (readSaved(io)?.jobId === jobId) clearSaved(io);
+}
+
+function reportEnd(store: Store, done: Record<string, unknown>): void {
+  const code = errorCode(done);
+  if (code === 'JOB_NOT_FOUND') return; // The server forgot the job: nothing to tell the person.
+  const stopped = done['state'] === 'cancelled' || code === 'ABORTED';
+  toast(store, stopped ? 'Download cancelled' : errorText(done as ToolAnswer), 'error');
+}
+
+/**
+ * Follows the job in the progress bar. The path when it finished; otherwise the reason is shown.
+ * The saved job is cleared only when the job reached an end; a lost stream keeps it for a reload.
+ * `done.download.path` comes from `resultFields` in packages/mcp job-result-text.ts.
+ */
 async function follow(store: Store, jobId: string, io: LinkIo): Promise<string | undefined> {
   const onProgress = (job: JobView) => {
     store.set({ analyzeJob: { ...job, stage: stageWord(job.stage) } });
   };
   try {
     const done = await io.follow(jobId, onProgress);
+    clearIfOwner(io, jobId);
     const path = done['state'] === 'succeeded' ? pathOf(done) : undefined;
-    if (path === undefined) {
-      const stopped = done['state'] === 'cancelled' || isAborted(done['error']);
-      toast(store, stopped ? 'Download cancelled' : errorText(done as ToolAnswer), 'error');
-    }
+    if (path === undefined) reportEnd(store, done);
     return path;
   } catch {
-    toast(store, 'Lost the download progress', 'error');
+    toast(store, 'Lost the download progress; reload the page to reconnect.', 'error');
     return undefined;
   } finally {
-    clearSaved(io);
     store.set({ analyzeJob: undefined });
+  }
+}
+
+let starting = false;
+
+async function ask(store: Store, req: LinkRequest, io: LinkIo): Promise<ToolAnswer | undefined> {
+  try {
+    return await io.openLink({
+      url: req.url,
+      ...(req.from === undefined ? {} : { from: req.from }),
+      ...(req.to === undefined ? {} : { to: req.to }),
+    });
+  } catch (error) {
+    toast(store, error instanceof Error ? error.message : String(error), 'error');
+    return undefined;
+  }
+}
+
+function saveJob(io: LinkIo, req: LinkRequest, answer: ToolAnswer): void {
+  const { jobId, title } = answer;
+  if (!answer.ok || typeof jobId !== 'string') return;
+  const named = typeof title === 'string' ? { title } : {};
+  write(io, JSON.stringify({ ...req, jobId, ...named } satisfies Saved));
+}
+
+/** Asks the engine and saves a queued job, all before `starting` is released. */
+async function begin(
+  store: Store,
+  at: { req: LinkRequest; io: LinkIo },
+): Promise<ToolAnswer | undefined> {
+  starting = true;
+  try {
+    const answer = await ask(store, at.req, at.io);
+    if (answer !== undefined) saveJob(at.io, at.req, answer);
+    return answer;
+  } finally {
+    starting = false;
   }
 }
 
@@ -103,36 +154,27 @@ export async function startLink(
   req: LinkRequest,
   io: LinkIo = defaultIo(),
 ): Promise<string | undefined> {
-  let answer: ToolAnswer;
-  try {
-    answer = await io.openLink({
-      url: req.url,
-      ...(req.from === undefined ? {} : { from: req.from }),
-      ...(req.to === undefined ? {} : { to: req.to }),
-    });
-  } catch (error) {
-    toast(store, error instanceof Error ? error.message : String(error), 'error');
+  if (starting || readSaved(io) !== undefined) {
+    toast(store, 'A download is already running', 'error');
     return undefined;
   }
-  if (!answer.ok) {
-    toast(store, errorText(answer), 'error');
-    return undefined;
-  }
+  const answer = await begin(store, { req, io });
+  if (answer === undefined) return undefined;
   const { jobId, path } = answer;
-  if (typeof jobId !== 'string') return typeof path === 'string' ? path : undefined;
-  const title = typeof answer['title'] === 'string' ? { title: answer['title'] } : {};
-  write(io, JSON.stringify({ ...req, jobId, ...title } satisfies Saved));
-  return follow(store, jobId, io);
+  if (answer.ok && typeof jobId === 'string') return follow(store, jobId, io);
+  if (answer.ok && typeof path === 'string') return path;
+  toast(store, answer.ok ? 'The download did not start.' : errorText(answer), 'error');
+  return undefined;
 }
 
 /** Cancels the saved download; the followed job then ends as cancelled. */
-export async function cancelLink(io: LinkIo = defaultIo()): Promise<void> {
+export async function cancelLink(store: Store, io: LinkIo = defaultIo()): Promise<void> {
   const saved = readSaved(io);
   if (saved === undefined) return;
   try {
     await io.cancel(saved.jobId);
   } catch {
-    // The job keeps running; the person can press Cancel again.
+    toast(store, 'Could not cancel the download. Try again.', 'error');
   }
 }
 

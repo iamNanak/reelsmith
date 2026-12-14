@@ -103,11 +103,50 @@ describe('startLink', () => {
     expect(await startLink(store, req, io)).toBe('/src/youtube/abc.mp4');
   });
 
-  it('toasts when the progress stream is lost', async () => {
+  it('keeps the saved job and says to reload when the progress stream is lost', async () => {
     const store = createStore();
-    const { io } = fakeIo({ follow: vi.fn().mockRejectedValue(new Error('lost')) });
+    const { io, data } = fakeIo({ follow: vi.fn().mockRejectedValue(new Error('lost')) });
     expect(await startLink(store, req, io)).toBeUndefined();
-    expect(store.get().toast?.kind).toBe('error');
+    expect(store.get().toast?.text).toBe(
+      'Lost the download progress; reload the page to reconnect.',
+    );
+    expect(JSON.parse(data.get(LINK_STORAGE_KEY) ?? '{}')).toMatchObject({ jobId: 'dj-1' });
+  });
+
+  it('refuses a second start while one is saved, without asking the engine', async () => {
+    const store = createStore();
+    const { io, data } = fakeIo();
+    data.set(LINK_STORAGE_KEY, JSON.stringify({ url: 'u', jobId: 'dj-0' }));
+    expect(await startLink(store, req, io)).toBeUndefined();
+    expect(io.openLink).not.toHaveBeenCalled();
+    expect(store.get().toast?.text).toBe('A download is already running');
+  });
+
+  it('refuses a double click while the first start is still asking', async () => {
+    const store = createStore();
+    const { io } = fakeIo();
+    const first = startLink(store, req, io);
+    expect(await startLink(store, req, io)).toBeUndefined();
+    expect(io.openLink).toHaveBeenCalledTimes(1);
+    await first;
+  });
+
+  it('never clears a different job than the one it follows', async () => {
+    const store = createStore();
+    const { io, data } = fakeIo();
+    io.follow = vi.fn(() => {
+      data.set(LINK_STORAGE_KEY, JSON.stringify({ url: 'u', jobId: 'dj-other' }));
+      return Promise.resolve({ state: 'succeeded', download: { path: '/a.mp4' } });
+    });
+    await startLink(store, req, io);
+    expect(data.get(LINK_STORAGE_KEY)).toContain('dj-other');
+  });
+
+  it('toasts when the answer has neither a job nor a path', async () => {
+    const store = createStore();
+    const { io } = fakeIo({ openLink: vi.fn().mockResolvedValue({ ok: true }) });
+    expect(await startLink(store, req, io)).toBeUndefined();
+    expect(store.get().toast?.text).toBe('The download did not start.');
   });
 });
 
@@ -115,13 +154,21 @@ describe('cancelLink', () => {
   it('cancels the saved job', async () => {
     const { io, data } = fakeIo();
     data.set(LINK_STORAGE_KEY, JSON.stringify({ url: 'u', jobId: 'dj-9' }));
-    await cancelLink(io);
+    await cancelLink(createStore(), io);
     expect(io.cancel).toHaveBeenCalledWith('dj-9');
+  });
+
+  it('toasts when the cancel call fails', async () => {
+    const store = createStore();
+    const { io, data } = fakeIo({ cancel: vi.fn().mockRejectedValue(new Error('x')) });
+    data.set(LINK_STORAGE_KEY, JSON.stringify({ url: 'u', jobId: 'dj-9' }));
+    await cancelLink(store, io);
+    expect(store.get().toast?.kind).toBe('error');
   });
 
   it('does nothing when no download is saved', async () => {
     const { io } = fakeIo();
-    await cancelLink(io);
+    await cancelLink(createStore(), io);
     expect(io.cancel).not.toHaveBeenCalled();
   });
 });
@@ -149,6 +196,7 @@ describe('resumeLink', () => {
     const open = vi.fn();
     await resumeLink(store, open, io);
     expect(open).not.toHaveBeenCalled();
+    expect(store.get().toast).toBeUndefined();
     expect(data.get(LINK_STORAGE_KEY)).toBeUndefined();
   });
 
