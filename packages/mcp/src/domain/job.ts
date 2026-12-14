@@ -9,10 +9,11 @@ import {
   type RenderReport,
   type Result,
 } from '@reelsmith/schema';
+import type { SourceRange } from './time-range.js';
 import type { RenderOptions, VoiceSummary } from './render-options.js';
 
 export type JobKind =
-  'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export' | 'shots' | 'cut';
+  'analyze' | 'render' | 'clone' | 'story' | 'install' | 'export' | 'shots' | 'cut' | 'download';
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobInput {
@@ -37,8 +38,36 @@ export interface JobInput {
   readonly analysisId?: string;
   /** cut: the clip of a long source (analysisId) to cut out and analyse on its own. */
   readonly clipId?: string;
+  /** download: the video to fetch from a link, and the part of it when only a part is asked. */
+  readonly download?: DownloadJobInput;
   /** export: the finished reel to build the editor project from. */
   readonly project?: ProjectJobInput;
+}
+
+/** A video to download from a link (the download tool). */
+export interface DownloadJobInput {
+  readonly url: string;
+  readonly videoId: string;
+  readonly title: string;
+  readonly channel: string;
+  readonly licence?: string;
+  readonly durationSec: number;
+  readonly range?: SourceRange;
+  /** The probe's size estimate, for the percent. */
+  readonly expectedBytes?: number;
+}
+
+/** A downloaded video, saved under the sources folder. */
+export interface DownloadJobResult {
+  readonly path: string;
+  readonly videoId: string;
+  readonly title: string;
+  readonly channel: string;
+  readonly licence?: string;
+  readonly durationMs: number;
+  readonly range?: SourceRange;
+  /** ffmpeg was missing, so the video was taken at a lower quality. */
+  readonly lowQuality: boolean;
 }
 
 /** The render a project export is built from: its plan and first reel (export_project). */
@@ -120,6 +149,8 @@ export interface JobResult {
     readonly offsetMs: number;
     readonly mode: 'copy' | 'encode';
   };
+  /** download: the saved video. */
+  readonly download?: DownloadJobResult;
   /** Things that did not stop the job but the agent should hear about (missing models…). */
   readonly warnings?: readonly PlanIssue[];
 }
@@ -216,6 +247,7 @@ const JOB_PREFIX: Readonly<Record<JobKind, string>> = {
   export: 'ej',
   shots: 'hj',
   cut: 'xj',
+  download: 'dl',
 };
 
 /** Deterministic job ids: the same work gets the same id; a forced re-run adds `-2`, `-3`… */

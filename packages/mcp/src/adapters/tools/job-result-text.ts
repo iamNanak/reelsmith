@@ -2,7 +2,13 @@ import { formatBytes } from '@reelsmith/platform';
 import type { PlanIssue } from '@reelsmith/schema';
 import { formatIssues } from '../../domain/format-issues.js';
 import { hookRenderLook } from '../../domain/hook-look.js';
-import type { JobKind, JobResult, ProjectFilesResult, ReelOutput } from '../../domain/job.js';
+import type {
+  DownloadJobResult,
+  JobKind,
+  JobResult,
+  ProjectFilesResult,
+  ReelOutput,
+} from '../../domain/job.js';
 import { reviewRenderLook } from '../../domain/review-look.js';
 
 /**
@@ -76,6 +82,7 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
       `next: call look with this jobId to check the reel${which}.`,
     ];
   }
+  if (result.download !== undefined) return downloadLines(result.download);
   const clipKind = clipJobLines(result, kind);
   if (clipKind !== undefined) return clipKind;
   if (result.analysisId !== undefined) {
@@ -93,6 +100,17 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
   }
   if (result.project !== undefined) return projectLines(result.project);
   return result.installed === undefined ? [] : installedLines(result.installed, result);
+}
+
+/** download: where the video is saved, then the way into analyze (and find_clips when long). */
+function downloadLines(saved: DownloadJobResult): string[] {
+  const seconds = Math.round(saved.durationMs / 1000);
+  const long = seconds > 180 ? ', then find_clips' : '';
+  return [
+    `saved: ${saved.path}`,
+    `title: ${saved.title} (${saved.channel}), ${String(seconds)} s`,
+    `next: analyze {clipPath: "${saved.path}"}${long}`,
+  ];
 }
 
 /** export: every file written, then how to open them in each editor. */
@@ -135,6 +153,7 @@ function laterFields(result: JobResult): Record<string, unknown> {
     ...(result.shotCount === undefined ? {} : { shotCount: result.shotCount }),
     ...(result.coverPath === undefined ? {} : { coverPath: result.coverPath }),
     ...(result.cut === undefined ? {} : { cut: result.cut }),
+    ...(result.download === undefined ? {} : { download: result.download }),
   };
 }
 

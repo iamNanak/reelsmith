@@ -49,7 +49,7 @@ import { createCutWorker } from './application/clip-cut.js';
 import { createShotsWorker } from './application/find-clips.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
-import { JobQueue, type JobWorker } from './application/job-queue.js';
+import { JobQueue, type JobQueueDeps, type JobWorker } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-worker.js';
 import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
@@ -57,7 +57,6 @@ import { assetDirsFor, createBrollKit, createRealAssetInstaller } from './contai
 import { draftServiceFor, fakeDraftAdapters } from './container-draft.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
-import type { JobKind } from './domain/job.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { BrollGenerator } from './ports/broll-generator.port.js';
 import type { BrollLibrary } from './ports/broll-library.port.js';
@@ -271,7 +270,7 @@ function renderWorker(a: Adapters): JobWorker {
   });
 }
 
-function workersFor(a: Adapters): Readonly<Record<JobKind, JobWorker>> {
+function workersFor(a: Adapters): JobQueueDeps['workers'] {
   return {
     analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
     render: renderWorker(a),
