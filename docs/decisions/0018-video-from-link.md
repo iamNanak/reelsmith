@@ -1,0 +1,153 @@
+# 0018: Reels from a YouTube link
+
+**Status:** proposed on 2026-12-15 (branch `feat/video-link`), for the leads to accept. Not merged yet.
+
+## Context
+
+Reelsmith only read files on the user's computer. People who want shorts from a podcast, a talk or
+their own channel's video first have to download it by hand. The user's agent (over MCP) and the
+Studio should be able to take a YouTube link instead, then use the flow that already exists: for a
+short video `analyze`, plan, render; for a long one `analyze`, `find_clips`, `clip_to_plan`, render
+(0016).
+
+Three gaps stood in the way:
+
+1. The B-roll downloader (0014) fetches video only, with no sound, and runs inside one 40 s tool
+   call. A talk needs sound and many minutes.
+2. There was no place to keep a downloaded source, and no record of where it came from.
+3. The Studio always made a whole-video starter plan on open, which `plan_edit` refuses past
+   180 s (`SOURCE_TOO_LONG`). Most YouTube videos are longer.
+
+## Decision
+
+1. **YouTube only.** `download_video { url, from?, to? }` takes `youtube.com/watch?v=`, `m.` and
+   `music.` hosts, `youtu.be/`, `/shorts/`, `/live/` and `/embed/` links. We read the 11-character
+   video ID and rebuild `https://www.youtube.com/watch?v=<id>` ourselves, and hand yt-dlp only that
+   URL, after `--`. Extra parts (`&t=`, `&list=`, `&si=`) are dropped, so one video is downloaded.
+   What the user typed can never reach yt-dlp as an option or point it at another site.
+2. **The user's own yt-dlp, never bundled.** yt-dlp builds contain GPL parts, so (as with B-roll) we
+   only run one the user installed. `findBinary` looks for `yt-dlp`; `ffmpeg` and `deno` are
+   optional. Without ffmpeg the download is a single file with sound (`LINK_LOW_QUALITY` warning)
+   and a part of a video is refused (`LINK_RANGE_NEEDS_FFMPEG`). With deno, it is passed as
+   yt-dlp's JavaScript runtime, which YouTube needs for full support. A missing yt-dlp is
+   `DOWNLOADER_MISSING`, separate from B-roll's code and with the same install hint.
+3. **Never cookies, never sign-in.** We do not use `--cookies-from-browser` or any cookie file.
+   Reading a browser's cookie store is a privacy problem, and yt-dlp's own docs warn that the
+   YouTube account can be banned. A video that needs sign-in gets a clear error instead.
+4. **No ownership check (the product owner's decision, 2026-12-15).** Reelsmith does not ask
+   whether the user owns the video and has no confirmation step. Downloading other people's videos
+   breaks YouTube's terms of service; that risk is the user's and is recorded here on purpose. One
+   courtesy only: when the video's licence is Creative Commons Attribution, the reply adds a
+   `LINK_CREDIT` line ("credit: title by channel, link (CC BY)"). It never blocks anything.
+5. **Format.** Best video up to 1080 on the shorter side (`-S res:1080`, so vertical videos get
+   1080x1920; `height<=1080` picked 202x360), H.264 and the video's original-language audio
+   (YouTube has AI-dubbed tracks), merged into mp4. `--max-filesize 8G` is the last guard.
+6. **A range.** `from` and `to` (seconds, `mm:ss` or `h:mm:ss`) fetch only a part, through
+   yt-dlp's `--download-sections` with ffmpeg. The part must be at least 1 s, end before the
+   video's end, and be at most 3 h (`MAX_SOURCE_SEC`, the same limit as analyze).
+
+### Files
+
+```
+<REELSMITH_HOME>/sources/youtube/<videoId>[ <from>-<to>].mp4
+<REELSMITH_HOME>/sources/youtube/<videoId>[ <from>-<to>].mp4.json   sidecar
+<REELSMITH_HOME>/.work/downloads/<key>/                              yt-dlp's temp folder
+```
+
+- `sources/` is visible to the user (not under `.work`) because it is their source, and `analyze`
+  needs a path that does not change (a cached analysis is reused only for the same path).
+- The sidecar holds the link, ID, title, channel, licence, range, download time and yt-dlp version.
+- yt-dlp writes only into the temp folder. The file is moved into `sources/` once it is complete,
+  after its length is checked. The sidecar is written first (atomically), then the rename, so a
+  crash leaves at most a lone sidecar, which `find` ignores.
+- **Never overwrites.** If another file already has the name, the job fails with `DOWNLOAD_FAILED`.
+- **Orphan adoption.** A video in `sources/` with no sidecar and the same size as the new download
+  is our own earlier save that crashed between the two steps. It gets its sidecar and is reused.
+- A repeat request whose file and sidecar both exist answers at once with the saved path and no job.
+
+### The job
+
+- Kind `download` (id prefix `dl`), key `download:<videoId>:<from>-<to>`. The same key returns the
+  same job; a failed job runs again.
+- Before queuing, inside the tool call (so errors come back at once): check the link, probe the
+  video with yt-dlp (metadata only, about 25 s limit) and refuse what cannot work, check the range,
+  then check free disk space (estimated size x 1.5 plus 1 GB; 3 GB when the size is unknown), then
+  look for an already saved file.
+- Stages: checking, downloading (percent, 0 to 95), merging, saving. A part download goes through
+  ffmpeg and gives no percent, so it shows as an indeterminate stage.
+- **Cancel** kills yt-dlp and removes the temp folder; nothing reaches `sources/`.
+- **Failure or server restart** keeps the temp folder. `recoverOrphans` marks a job from a stopped
+  server failed (existing behaviour); asking again resumes from yt-dlp's `.part` file.
+- **Length check.** The finished file must exist and its probed length must be within 2 s of what
+  was asked for (the range, or the whole video), else `DOWNLOAD_INCOMPLETE`.
+- The reply gives `path`, `title`, `channel`, `durationMs`, `licence`, the range and warnings, then
+  the next step: `analyze` the path, and for a video over 180 s `find_clips`.
+
+### Error codes
+
+| Code                      | When                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `LINK_INVALID`            | The text is not a link                                                                        |
+| `LINK_UNSUPPORTED`        | Not YouTube, or not http(s)                                                                   |
+| `LINK_NOT_A_VIDEO`        | A playlist, channel or search link                                                            |
+| `LINK_RANGE_INVALID`      | `from` not before `to`, under 1 s, or past the video's end                                    |
+| `LINK_TOO_LONG`           | Over 3 h with no range (or a range over 3 h)                                                  |
+| `LINK_RANGE_NEEDS_FFMPEG` | A part was asked for and ffmpeg is not installed                                              |
+| `LINK_LIVE`               | Live, upcoming or just-ended stream (try again after the stream is processed)                 |
+| `LINK_PRIVATE`            | Private video                                                                                 |
+| `LINK_MEMBERS_ONLY`       | Members-only or premium-only                                                                  |
+| `LINK_SIGN_IN`            | Needs sign-in or age confirmation (we never use cookies)                                      |
+| `LINK_GEO_BLOCKED`        | Not available in the user's country                                                           |
+| `LINK_UNAVAILABLE`        | Removed or unavailable                                                                        |
+| `LINK_NO_DURATION`        | yt-dlp reports no length, or under 1 s                                                        |
+| `LINK_BOT_CHECK`          | "Sign in to confirm you're not a bot" (update yt-dlp, install deno, no VPN)                   |
+| `LINK_NETWORK`            | Network or DNS failure                                                                        |
+| `DOWNLOADER_MISSING`      | yt-dlp not found                                                                              |
+| `DOWNLOADER_OUTDATED`     | HTTP 403 or signature extraction failed (update yt-dlp)                                       |
+| `DISK_FULL`               | Not enough free space                                                                         |
+| `DOWNLOAD_INCOMPLETE`     | The saved length is not within 2 s of the asked length                                        |
+| `DOWNLOAD_FAILED`         | Anything else (last 400 characters of yt-dlp's stderr as the hint), or the file name is taken |
+| `ABORTED`                 | Cancelled                                                                                     |
+
+Warnings (never block): `LINK_LOW_QUALITY` (no ffmpeg, so not 1080p), `LINK_CREDIT` (CC BY).
+
+### Studio
+
+- **Start screen:** a "YouTube link" box under "Clip on this computer", an "Only part of it" From
+  and To, and a Download and open button. Progress shows in the same bar ("Downloading, 42 %")
+  with a Cancel button. When it finishes, the clip opens as a local file does.
+- **Reload-safe:** the running download (link, range, jobId) is kept in `localStorage`
+  (`link-jobs.ts`, the same pattern as the music install). After a reload the Studio keeps
+  following the job, then opens the clip. A lost stream keeps the saved job.
+- **Errors** get a Studio hint each, for example `DOWNLOADER_MISSING`: "Install yt-dlp:
+  brew install yt-dlp".
+- **"Pick a moment" for sources over 180 s.** The open flow no longer makes a whole-video starter
+  plan for a long source. It shows the clips list (`find_clips`, then `clip_to_plan`) and opens the
+  chosen moment in the normal editor. This also fixes long local files.
+- The intro text keeps "nothing is uploaded" and adds that links are downloaded with the user's
+  own yt-dlp.
+
+## Alternatives not taken
+
+- **Bundle yt-dlp.** Its builds contain GPL parts (brief: never use GPL in the bundle).
+- **Use the browser's cookies** to get past sign-in and bot checks. Privacy and account-ban risk.
+- **Other sites** (Vimeo, TikTok, any link yt-dlp knows). YouTube only for now; each site has its
+  own rules and failure modes.
+- **Check ownership** or ask for confirmation. The product owner chose not to.
+- **Store downloads under `.work`.** Users need to see and keep their source, and `analyze` needs a
+  stable path.
+
+## Consequences and risks
+
+- **Legal.** Downloading videos the user does not own breaks YouTube's terms of service. There is no
+  check and no warning in the flow; the risk sits with the user and is recorded here.
+- **YouTube changes often.** When downloads break, the fix is for the user to update yt-dlp, and
+  the error hints say so (`DOWNLOADER_OUTDATED`, `LINK_BOT_CHECK`). The real-network test runs only
+  with `REELSMITH_TEST_YT_URL` set and is not in CI, so breakage shows up in real use.
+- **Slow.** A measured 94 MB download took 1 min 50 s (YouTube's pacing, about 0.85 MB/s). A
+  one-hour 1080p talk can take 20 minutes or more, so cancel and resume matter.
+- **Disk.** The estimate for formats without a stated size is rough; `--max-filesize 8G` is the
+  final guard. `sources/` is never cleaned by Reelsmith.
+- **Windows and Linux.** The yt-dlp lookup goes through `findBinary` and is tested with fakes only;
+  no Windows machine was available.
+- **Golden renders are unaffected:** no render, encode or analyze change.

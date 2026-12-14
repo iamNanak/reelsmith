@@ -589,6 +589,20 @@ analyze adds `createShotScanner({ detector, stills, store, describer? })`,
 `createNodeShotScanner()`, `SHOTS_FILE`, `KEYFRAMES_DIR` and the `SceneDescriber` port (no adapter
 ships; an on-device captioner can plug in later).
 
+### Video from a link (decision 0018)
+
+Tool `download_video { url, from?, to? }`: a YouTube link (watch, `youtu.be`, shorts, live, embed)
+→ the video saved as `<home>/sources/youtube/<id>[ from-to].mp4` with `<file>.mp4.json` beside it,
+through the `VideoFetcher` port (the user's own yt-dlp, found by `findBinary`; ffmpeg and deno
+optional; never cookies) and the `SourceStore` port. Job kind `download` (prefix `dl`), key
+`download:<id>:<from>-<to>`; the link, probe, range and disk checks run inside the tool call. A
+saved file answers at once with no job. Reply: `path`, `title`, `channel`, `durationMs`, `licence`,
+`range`, `warnings`. Errors: `LINK_INVALID`, `LINK_UNSUPPORTED`, `LINK_NOT_A_VIDEO`,
+`LINK_RANGE_INVALID`, `LINK_TOO_LONG`, `LINK_RANGE_NEEDS_FFMPEG`, `LINK_LIVE`, `LINK_PRIVATE`,
+`LINK_MEMBERS_ONLY`, `LINK_SIGN_IN`, `LINK_GEO_BLOCKED`, `LINK_UNAVAILABLE`, `LINK_NO_DURATION`,
+`LINK_BOT_CHECK`, `LINK_NETWORK`, `DOWNLOADER_MISSING`, `DOWNLOADER_OUTDATED`, `DISK_FULL`,
+`DOWNLOAD_INCOMPLETE`, `DOWNLOAD_FAILED`; warnings `LINK_LOW_QUALITY`, `LINK_CREDIT`.
+
 ### Phase 2 wiring and tools (P2-7, `2be1695`)
 
 Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
