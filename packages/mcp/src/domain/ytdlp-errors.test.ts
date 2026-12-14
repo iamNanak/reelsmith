@@ -43,6 +43,8 @@ const cases: Array<[string, string]> = [
     'LINK_NETWORK',
   ],
   ['ERROR: [youtube] X: <urlopen error [Errno 60] Operation timed out>', 'LINK_NETWORK'],
+  ['ERROR: [youtube] X: Unable to extract nsig function code', 'DOWNLOADER_OUTDATED'],
+  ['ERROR: this designsignature of the insignia is odd', 'DOWNLOAD_FAILED'],
   ['ERROR: something nobody has seen before', 'DOWNLOAD_FAILED'],
   ['', 'DOWNLOAD_FAILED'],
 ];

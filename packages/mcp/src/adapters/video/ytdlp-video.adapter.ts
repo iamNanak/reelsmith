@@ -1,4 +1,3 @@
-import { isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { ProcessError, ProcessRunner, RunningProcess } from '@reelsmith/platform';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
@@ -16,6 +15,7 @@ import type {
   VideoDownloadResult,
   VideoFetcher,
 } from '../../ports/video-fetcher.port.js';
+import { isInsideFolder } from './inside-folder.js';
 import { downloadArgs, probeArgs } from './ytdlp-video-args.js';
 
 export interface YtDlpVideoOptions {
@@ -89,7 +89,7 @@ async function readLines(
 
 /** A path line counts only when it is absolute and inside the folder we asked for. */
 function isOurFile(path: string | undefined, folder: string): path is string {
-  return path !== undefined && isAbsolute(path) && path.startsWith(folder);
+  return path !== undefined && isInsideFolder(path, folder);
 }
 
 function readFailed(cause: unknown): EngineError {

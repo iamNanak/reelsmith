@@ -79,7 +79,16 @@ describe('createProgressTracker', () => {
 
   it('without an expected total, uses the per-format total of the first format', () => {
     const t = createProgressTracker();
-    expect(t.update(line('RSP downloading 50 100 NA 137'))).toBeCloseTo(47.5, 5);
+    expect(t.update(line('RSP downloading 50 100 NA 137'))).toBeCloseTo(40, 5);
+  });
+
+  it('without an expected total, stays monotonic when a second format adds to the total', () => {
+    const t = createProgressTracker();
+    const first = t.update(line('RSP finished 100 100 NA 137')) ?? 0;
+    expect(first).toBeLessThan(95);
+    const next = t.update(line('RSP downloading 10 50 NA 140')) ?? 0;
+    expect(next).toBeGreaterThanOrEqual(first);
+    expect(t.update(line('RSP downloading 20 50 NA 140')) ?? 0).toBeGreaterThanOrEqual(next);
   });
 
   it('is undefined for a lone finished line with no sizes (range download)', () => {

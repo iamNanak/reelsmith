@@ -13,6 +13,11 @@ export interface ProgressTracker {
 
 /** The most the download stage reports; merging and saving use the rest. */
 const DOWNLOAD_STAGE_MAX = 95;
+/**
+ * Without an expected total the first format's own size is the whole total, so it would hit
+ * 95 while the next format (audio) has not started; hold back until the total is known.
+ */
+const GUESSED_TOTAL_MAX = 80;
 
 function toNumber(field: string | undefined): number | undefined {
   if (field === undefined || field === 'NA') return undefined;
@@ -63,10 +68,8 @@ export function createProgressTracker(expectedTotalBytes?: number): ProgressTrac
       if (line.total !== undefined) totalByFormat.set(line.formatId, line.total);
       const denominator = expectedTotalBytes ?? sum(totalByFormat);
       if (!(denominator > 0)) return best;
-      const percent = Math.min(
-        DOWNLOAD_STAGE_MAX,
-        (sum(doneByFormat) / denominator) * DOWNLOAD_STAGE_MAX,
-      );
+      const cap = expectedTotalBytes === undefined ? GUESSED_TOTAL_MAX : DOWNLOAD_STAGE_MAX;
+      const percent = Math.min(cap, (sum(doneByFormat) / denominator) * cap);
       best = Math.max(best ?? 0, percent);
       return best;
     },

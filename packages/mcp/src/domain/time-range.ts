@@ -27,6 +27,8 @@ function parsePart(text: string): number | undefined {
 }
 
 function fromClock(parts: readonly string[]): number | undefined {
+  // Only the seconds (last part) may have a decimal: "1:30.5" is fine, "1.5:30" is not.
+  if (parts.slice(0, -1).some((p) => p.includes('.'))) return undefined;
   const values = parts.map(parsePart);
   if (values.some((v) => v === undefined) || parts.length > 3) return undefined;
   const nums = values as number[];

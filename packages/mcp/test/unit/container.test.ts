@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeBackdropMaker } from '../../src/adapters/fakes/fake-backdrop-maker.adapter.js';
+import { createFakeClipInspector } from '../../src/adapters/fakes/fake-clip-inspector.adapter.js';
 import { createFakeBrollProbe } from '../../src/adapters/fakes/fake-broll-probe.js';
 import { createJsonLogger } from '../../src/adapters/json-logger.adapter.js';
 import { createContainer } from '../../src/container.js';
@@ -94,6 +95,7 @@ describe('createContainer', () => {
         learner,
         backdrops,
         brollProbe,
+        clipInspector: createFakeClipInspector(),
       },
     });
     expect(result.ok).toBe(true);

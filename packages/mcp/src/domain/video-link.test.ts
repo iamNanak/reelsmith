@@ -70,3 +70,16 @@ describe('parseVideoLink: refusals', () => {
     expect(!result.ok && result.error.message).toBe('Only YouTube links work for now.');
   });
 });
+
+describe('parseVideoLink: playlists and ports', () => {
+  it('refuses an embedded playlist as not a video', () => {
+    const r = parseVideoLink('https://www.youtube.com/embed/videoseries?list=PL123');
+    expect(!r.ok && r.error.code).toBe('LINK_NOT_A_VIDEO');
+  });
+  it.each([`https://www.youtube.com:443/watch?v=${ID}`, `youtu.be:443/${ID}`])(
+    'accepts a host with a port: %s',
+    (raw) => {
+      expect(parseVideoLink(raw)).toEqual({ ok: true, value: { videoId: ID, url: CANON } });
+    },
+  );
+});

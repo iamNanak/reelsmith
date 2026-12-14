@@ -28,6 +28,7 @@ export function registerDownloadVideoTool(server: McpServer, services: Services)
           .min(1)
           .max(2000)
           .describe('A YouTube video link: youtube.com/watch?v=…, youtu.be/…, or /shorts/…'),
+        // from and to go through raw: submitDownload parses and checks them (parseTimestamp, checkRange).
         from: TIME.optional().describe(
           'Only download this part (for a long video): start, as seconds or "mm:ss" / "h:mm:ss"',
         ),

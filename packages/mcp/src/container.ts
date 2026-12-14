@@ -162,6 +162,7 @@ const ENGINE_PORTS = [
   'learner',
   'backdrops',
   'brollProbe',
+  'clipInspector',
 ] as const;
 
 async function realEngine(req: {

@@ -8,12 +8,16 @@ export interface VideoLink {
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+/** "youtu.be:443/x" is a host and port, not a scheme called "youtu.be". */
+const HOST_AND_PORT = /^[^/?#:]+:\d+(?:[/?#]|$)/;
 const YOUTUBE_HOSTS = new Set([
   'youtube.com',
   'www.youtube.com',
   'm.youtube.com',
   'music.youtube.com',
 ]);
+/** `/embed/videoseries?list=` is a playlist; "videoseries" happens to be 11 letters. */
+const NOT_IDS = new Set(['videoseries']);
 const PATH_KINDS = new Set(['shorts', 'live', 'embed']);
 
 function invalid(): EngineError {
@@ -43,7 +47,7 @@ function notAVideo(): EngineError {
 function parseUrl(raw: string): URL | undefined {
   const text = raw.trim();
   if (text === '' || /\s/.test(text)) return undefined;
-  const withScheme = HAS_SCHEME.test(text) ? text : `https://${text}`;
+  const withScheme = HAS_SCHEME.test(text) && !HOST_AND_PORT.test(text) ? text : `https://${text}`;
   try {
     const url = new URL(withScheme);
     return url.hostname.includes('.') || url.protocol !== 'https:' ? url : undefined;
@@ -69,6 +73,7 @@ export function parseVideoLink(raw: string): Result<VideoLink, EngineError> {
   if (host !== 'youtu.be' && !YOUTUBE_HOSTS.has(host)) return err(unsupported());
   const segments = url.pathname.split('/').filter((s) => s !== '');
   const videoId = idFromPath(host, segments, url);
-  if (videoId === undefined || !VIDEO_ID.test(videoId)) return err(notAVideo());
+  if (videoId === undefined || NOT_IDS.has(videoId) || !VIDEO_ID.test(videoId))
+    return err(notAVideo());
   return ok({ videoId, url: `https://www.youtube.com/watch?v=${videoId}` });
 }

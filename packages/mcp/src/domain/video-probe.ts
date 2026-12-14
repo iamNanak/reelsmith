@@ -41,8 +41,8 @@ const probeSchema = z.object({
 type Probe = z.infer<typeof probeSchema>;
 
 function formatBytes(format: z.infer<typeof formatSchema>, durationSec: number): number {
-  const exact = format.filesize ?? format.filesize_approx;
-  if (exact !== undefined && exact !== null) return exact;
+  const exact = format.filesize || format.filesize_approx;
+  if (exact) return exact;
   return format.tbr ? ((format.tbr * 1000) / 8) * durationSec : 0;
 }
 
@@ -51,7 +51,7 @@ function estimateBytes(probe: Probe, durationSec: number): number | undefined {
   const total =
     formats.length > 0
       ? formats.reduce((sum, f) => sum + formatBytes(f, durationSec), 0)
-      : (probe.filesize ?? probe.filesize_approx ?? 0);
+      : probe.filesize || probe.filesize_approx || 0;
   return total > 0 ? total : undefined;
 }
 

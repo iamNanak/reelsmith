@@ -231,8 +231,14 @@ describe('yt-dlp video adapter', () => {
     expect(seen.some((p) => p.stage === 'merging')).toBe(false);
   });
 
-  it('turns a stdout stream error into DOWNLOAD_FAILED and still waits for done()', async () => {
+  it('turns a stdout stream error into DOWNLOAD_FAILED', async () => {
     const { runner } = fakeRunner({ streamError: new Error('pipe broke') });
+    const r = await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req);
+    expect(!r.ok && r.error.code).toBe('DOWNLOAD_FAILED');
+  });
+
+  it('refuses a printed path in a sibling folder that shares the prefix', async () => {
+    const { runner } = fakeRunner({ lines: ['RSP finished 1 1 1 137', '/w/dl2/dY7Gt90_O98.mp4'] });
     const r = await createYtDlpVideoFetcher({ runner, findBinary: find(ALL) }).download(req);
     expect(!r.ok && r.error.code).toBe('DOWNLOAD_FAILED');
   });

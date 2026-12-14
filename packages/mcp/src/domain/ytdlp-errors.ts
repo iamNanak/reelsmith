@@ -79,7 +79,13 @@ const RULES: readonly Rule[] = [
       ),
   },
   {
-    match: ['http error 403', 'nsig', 'signature extraction failed', 'unable to extract'],
+    match: [
+      'http error 403',
+      'nsig extraction',
+      'nsig function',
+      'signature extraction failed',
+      'unable to extract',
+    ],
     build: () =>
       engineError(
         'DOWNLOADER_OUTDATED',

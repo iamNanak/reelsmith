@@ -66,6 +66,16 @@ describe('parseProbe', () => {
     expect(r.ok && r.value.estimatedBytes).toBe(1000 + (800 * 1000 * 343) / 8);
   });
 
+  it('treats a filesize of 0 as unknown and falls back to the estimate', () => {
+    const r = parseProbe({
+      ...real,
+      requested_formats: [{ filesize: 0, filesize_approx: 1000 }],
+    });
+    expect(r.ok && r.value.estimatedBytes).toBe(1000);
+    const top = parseProbe({ id: 'dY7Gt90_O98', title: 'T', duration: 10, filesize: 0 });
+    expect(top.ok && top.value.estimatedBytes).toBeUndefined();
+  });
+
   it('uses the top-level size when there are no requested formats', () => {
     const r = parseProbe({
       id: 'dY7Gt90_O98',

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { ok } from '@reelsmith/schema';
 import { FAKE_VIDEO_MARK } from './fake-video-fetcher.adapter.js';
 import type { ClipInspector } from '../../ports/clip-inspector.port.js';
@@ -13,6 +13,23 @@ export function createFakeClipInspector(): ClipInspector {
   };
 }
 
+const HEAD_BYTES = 64;
+
+/** The first bytes of a file as text ('' when it cannot be read); real clips can be huge. */
+async function readHead(path: string): Promise<string> {
+  const handle = await open(path, 'r').catch(() => undefined);
+  if (handle === undefined) return '';
+  try {
+    const buffer = Buffer.alloc(HEAD_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, HEAD_BYTES, 0);
+    return buffer.toString('utf8', 0, bytesRead);
+  } catch {
+    return '';
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * The fake inspector for fake mode: a placeholder download (fake video fetcher) reports the
  * length it stands for, so the download worker's length check agrees; any other file is 8 s.
@@ -21,9 +38,10 @@ export function createFakeSourceInspector(): ClipInspector {
   const fallback = createFakeClipInspector();
   return {
     inspect: async (req) => {
-      const text = await readFile(req.path, 'utf8').catch(() => '');
+      const text = await readHead(req.path);
       if (!text.startsWith(FAKE_VIDEO_MARK)) return fallback.inspect(req);
       const durationMs = Number(text.slice(FAKE_VIDEO_MARK.length));
+      if (!Number.isFinite(durationMs)) return fallback.inspect(req);
       return ok({ durationMs, width: 1920, height: 1080, startMs: 0 });
     },
   };
