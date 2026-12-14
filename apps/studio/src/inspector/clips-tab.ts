@@ -23,8 +23,10 @@ type Length = (typeof LENGTHS)[number]['value'];
 interface ClipsHost {
   readonly store: Store;
   startRender(): void;
-  /** Called once a picked clip is the plan, before any render starts. */
-  opened?(): void;
+  /** False when the clip's plan is no longer wanted (the person left); nothing is applied. */
+  canOpen?(): boolean;
+  /** Called once a picked clip is the plan, before any render; false stops the render. */
+  opened?(): boolean;
 }
 
 const CANVASES = ['9:16', '1:1', '16:9'] as const;
@@ -88,6 +90,27 @@ async function find(ctx: ClipsHost): Promise<void> {
   refresh(ctx.store);
 }
 
+/**
+ * Applies clip_to_plan's plan. The clip's own analysis is swapped in first (the plan checks read
+ * it); if the plan is rejected the source analysis and render come back.
+ */
+async function applyClipPlan(
+  store: Store,
+  req: { answer: ToolAnswer; analysisId: string; clipId: string },
+): Promise<boolean> {
+  const { answer } = req;
+  const planAnalysis =
+    typeof answer['planAnalysis'] === 'string' ? answer['planAnalysis'] : req.analysisId;
+  const before = { analysis: store.get().analysis, render: store.get().render };
+  if (planAnalysis !== before.analysis?.id) {
+    const { analysis } = await api.analysis(planAnalysis);
+    store.set({ analysis, render: { status: 'idle', outputs: [], warnings: [] } });
+  }
+  if (applyAnswer(store, { ...answer, history: [] }, `Opened clip ${req.clipId}`)) return true;
+  store.set(before);
+  return false;
+}
+
 async function openClip(ctx: ClipsHost, req: { clip: FoundClip; render: boolean }): Promise<void> {
   const { clip } = req;
   const analysisId = state.forAnalysis;
@@ -99,16 +122,10 @@ async function openClip(ctx: ClipsHost, req: { clip: FoundClip; render: boolean 
     work: (signal) =>
       untilDone(ctx.store, { key: OPEN_KEY, ask: () => featureApi.clipToPlan(body), signal }),
   });
-  if (answer === undefined) return;
-  const planAnalysis =
-    typeof answer['planAnalysis'] === 'string' ? answer['planAnalysis'] : analysisId;
-  if (planAnalysis !== ctx.store.get().analysis?.id) {
-    const { analysis } = await api.analysis(planAnalysis);
-    ctx.store.set({ analysis, render: { status: 'idle', outputs: [], warnings: [] } });
-  }
-  if (!applyAnswer(ctx.store, { ...answer, history: [] }, `Opened clip ${clip.id}`)) return;
+  if (answer === undefined || ctx.canOpen?.() === false) return;
+  if (!(await applyClipPlan(ctx.store, { answer, analysisId, clipId: clip.id }))) return;
   toast(ctx.store, `Clip ${clip.id} is now the plan`);
-  ctx.opened?.();
+  if (ctx.opened?.() === false) return;
   if (req.render) ctx.startRender();
 }
 

@@ -1,5 +1,7 @@
-// When a source is too long for one reel, and how the "Pick a moment" screen names it (pure).
+// When a source is too long for one reel, how the "Pick a moment" screen names it, and how it
+// hands a picked clip to the editor. No DOM here, so it is tested on its own.
 import type { Analysis } from '@reelsmith/schema';
+import type { Store } from './store.js';
 
 /**
  * The longest source a whole-video plan may use. Mirrors MAX_CLIP_MS in @reelsmith/analyze
@@ -23,8 +25,32 @@ function clock(ms: number): string {
   return `${String(minutes)}:${two(seconds)}`;
 }
 
-/** "My talk.mp4 · 42:07": the file name and its length. */
-export function sourceSummary(analysis: Analysis): string {
-  const name = analysis.media.path.split(/[\\/]/).pop() ?? analysis.media.path;
+/** "My talk.mp4 · 42:07": the video's title (a link) or the file name, and its length. */
+export function sourceSummary(analysis: Analysis, title?: string): string {
+  const name = title ?? analysis.media.path.split(/[\\/]/).pop() ?? analysis.media.path;
   return `${name} · ${clock(analysis.media.durationMs)}`;
+}
+
+/** Back to the start screen: the long source is closed. */
+export function backToStart(store: Store): void {
+  store.set({ phase: 'empty', analysis: undefined, sourceTitle: undefined });
+}
+
+/**
+ * What the clips list gets on the Pick a moment screen. A clip_to_plan that finishes after Back
+ * neither applies its plan nor opens the editor.
+ */
+export function pickHost(store: Store, hooks: { startRender: () => void; afterOpen: () => void }) {
+  const picking = () => store.get().phase === 'picking';
+  return {
+    store,
+    startRender: hooks.startRender,
+    canOpen: picking,
+    opened: (): boolean => {
+      if (!picking()) return false;
+      store.set({ phase: 'ready' });
+      hooks.afterOpen();
+      return true;
+    },
+  };
 }

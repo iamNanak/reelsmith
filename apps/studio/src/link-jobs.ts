@@ -10,6 +10,12 @@ export interface LinkRequest {
   readonly to?: string | undefined;
 }
 
+/** A downloaded video: its saved path and, when the engine named it, the video's title. */
+export interface LinkResult {
+  readonly path: string;
+  readonly title?: string;
+}
+
 export interface LinkIo {
   openLink: typeof api.openLink;
   cancel: typeof api.cancel;
@@ -62,11 +68,18 @@ function clearSaved(io: LinkIo): void {
   write(io, undefined);
 }
 
-function pathOf(done: Record<string, unknown>): string | undefined {
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/** The path and title of a finished job; `fallback` is the title the first answer gave. */
+function resultOf(done: Record<string, unknown>, fallback?: string): LinkResult | undefined {
   const download = done['download'];
   if (typeof download !== 'object' || download === null) return undefined;
-  const path = (download as { path?: unknown }).path;
-  return typeof path === 'string' ? path : undefined;
+  const { path, title } = download as { path?: unknown; title?: unknown };
+  if (typeof path !== 'string') return undefined;
+  const named = text(title) ?? fallback;
+  return named === undefined ? { path } : { path, title: named };
 }
 
 function errorCode(done: Record<string, unknown>): unknown {
@@ -93,25 +106,41 @@ function reportEnd(store: Store, done: Record<string, unknown>): void {
  * The saved job is cleared only when the job reached an end; a lost stream keeps it for a reload.
  * `done.download.path` comes from `resultFields` in packages/mcp job-result-text.ts.
  */
-async function follow(store: Store, jobId: string, io: LinkIo): Promise<string | undefined> {
-  const onProgress = (job: JobView) => {
-    store.set({ analyzeJob: { ...job, stage: stageWord(job.stage) } });
+async function follow(
+  store: Store,
+  job: { jobId: string; title?: string | undefined },
+  io: LinkIo,
+): Promise<LinkResult | undefined> {
+  const { jobId } = job;
+  const onProgress = (view: JobView) => {
+    store.set({ analyzeJob: { ...view, stage: stageWord(view.stage) } });
   };
+  followed.add(jobId);
   try {
     const done = await io.follow(jobId, onProgress);
     clearIfOwner(io, jobId);
-    const path = done['state'] === 'succeeded' ? pathOf(done) : undefined;
-    if (path === undefined) reportEnd(store, done);
-    return path;
+    const result = done['state'] === 'succeeded' ? resultOf(done, job.title) : undefined;
+    if (result === undefined) reportEnd(store, done);
+    return result;
   } catch {
-    toast(store, 'Lost the download progress; reload the page to reconnect.', 'error');
+    toast(store, 'Lost the download progress. Reconnect or cancel it below.', 'error');
     return undefined;
   } finally {
+    followed.delete(jobId);
     store.set({ analyzeJob: undefined });
   }
 }
 
 let starting = false;
+/** Cancel was pressed while the engine was still probing: no job id to cancel yet. */
+let cancelAsked = false;
+/** Jobs a follow in this page is watching; that follow clears them when they end. */
+const followed = new Set<string>();
+
+/** Read through a call: Cancel can flip it while `begin` awaits the engine. */
+function cancelPending(): boolean {
+  return cancelAsked;
+}
 
 async function ask(store: Store, req: LinkRequest, io: LinkIo): Promise<ToolAnswer | undefined> {
   try {
@@ -139,43 +168,75 @@ async function begin(
   at: { req: LinkRequest; io: LinkIo },
 ): Promise<ToolAnswer | undefined> {
   starting = true;
+  cancelAsked = false;
   try {
     const answer = await ask(store, at.req, at.io);
-    if (answer !== undefined) saveJob(at.io, at.req, answer);
+    if (answer !== undefined && !cancelPending()) saveJob(at.io, at.req, answer);
     return answer;
   } finally {
     starting = false;
   }
 }
 
-/** The path when the video is ready; undefined when the link was refused, failed or cancelled. */
+/** Cancel came before the job id: cancel the job now that its id is here, open nothing. */
+async function cancelLate(store: Store, answer: ToolAnswer, io: LinkIo): Promise<undefined> {
+  cancelAsked = false;
+  const { jobId } = answer;
+  if (answer.ok && typeof jobId === 'string') await io.cancel(jobId).catch(() => undefined);
+  toast(store, 'Download cancelled', 'error');
+  return undefined;
+}
+
+/** The video when it is ready; undefined when the link was refused, failed or cancelled. */
 export async function startLink(
   store: Store,
   req: LinkRequest,
   io: LinkIo = defaultIo(),
-): Promise<string | undefined> {
+): Promise<LinkResult | undefined> {
   if (starting || readSaved(io) !== undefined) {
     toast(store, 'A download is already running', 'error');
     return undefined;
   }
   const answer = await begin(store, { req, io });
   if (answer === undefined) return undefined;
+  if (cancelPending()) return cancelLate(store, answer, io);
+  return settle(store, answer, io);
+}
+
+/** Follows a queued job, or hands back a video that was already there. */
+async function settle(
+  store: Store,
+  answer: ToolAnswer,
+  io: LinkIo,
+): Promise<LinkResult | undefined> {
   const { jobId, path } = answer;
-  if (answer.ok && typeof jobId === 'string') return follow(store, jobId, io);
-  if (answer.ok && typeof path === 'string') return path;
+  const title = text(answer['title']);
+  if (answer.ok && typeof jobId === 'string') return follow(store, { jobId, title }, io);
+  if (answer.ok && typeof path === 'string')
+    return title === undefined ? { path } : { path, title };
   toast(store, answer.ok ? 'The download did not start.' : errorText(answer), 'error');
   return undefined;
 }
 
-/** Cancels the saved download; the followed job then ends as cancelled. */
+/**
+ * Cancels the download. Before its job id exists, the cancel waits for it (startLink). A job
+ * nobody follows any more (a lost stream) is cleared here, since no follow will see it end.
+ */
 export async function cancelLink(store: Store, io: LinkIo = defaultIo()): Promise<void> {
   const saved = readSaved(io);
-  if (saved === undefined) return;
+  if (saved === undefined) {
+    if (starting) cancelAsked = true;
+    return;
+  }
   try {
     await io.cancel(saved.jobId);
   } catch {
     toast(store, 'Could not cancel the download. Try again.', 'error');
+    return;
   }
+  if (followed.has(saved.jobId)) return;
+  clearIfOwner(io, saved.jobId);
+  toast(store, 'Download cancelled', 'error');
 }
 
 /** Whether a download from an earlier page load is saved (resumeLink would follow it). */
@@ -186,11 +247,11 @@ export function hasSavedLink(io: LinkIo = defaultIo()): boolean {
 /** After a reload: keep following the saved download, then open the file. */
 export async function resumeLink(
   store: Store,
-  open: (path: string) => void,
+  open: (result: LinkResult) => void,
   io: LinkIo = defaultIo(),
 ): Promise<void> {
   const saved = readSaved(io);
   if (saved === undefined) return;
-  const path = await follow(store, saved.jobId, io);
-  if (path !== undefined) open(path);
+  const result = await follow(store, { jobId: saved.jobId, title: saved.title }, io);
+  if (result !== undefined) open(result);
 }

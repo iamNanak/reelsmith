@@ -1,6 +1,7 @@
 import type { Analysis, EditPlan } from '@reelsmith/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openClip, step } from './actions.js';
+import { loadLastClip, openedPhase, rememberOpenClip, resumeLastClip } from './last-clip.js';
 import { api, type PlanAnswer } from './api.js';
 import { createStore, initialState, type Store } from './store.js';
 
@@ -148,5 +149,49 @@ describe('openClip (long sources)', () => {
     await openClip(store, opened);
     expect(planEdit).toHaveBeenCalledTimes(1);
     expect(store.get().phase).toBe('ready');
+  });
+});
+
+describe('reload during Pick a moment', () => {
+  it('remembers the long source and reopens it on picking', async () => {
+    fakeOpen(42 * 60_000);
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        data.set(k, v);
+      },
+      removeItem: (k: string) => {
+        data.delete(k);
+      },
+    };
+    const before = createStore();
+    rememberOpenClip(before, storage);
+    await openClip(before, opened);
+    expect(loadLastClip(storage)).toBe('a-long');
+
+    const after = createStore();
+    await resumeLastClip({
+      storage,
+      exists: () => Promise.resolve(true),
+      open: async (analysisId) => {
+        await openClip(after, () => Promise.resolve({ ok: true, analysisId }));
+        return openedPhase(after.get().phase);
+      },
+    });
+    expect(after.get().phase).toBe('picking');
+    expect(after.get().analysis?.id).toBe('a-long');
+    expect(loadLastClip(storage)).toBe('a-long');
+  });
+});
+
+describe('openClip source title', () => {
+  it('keeps the title it is given and clears an old one for a plain open', async () => {
+    fakeOpen(42 * 60_000);
+    const store = createStore();
+    await openClip(store, opened, 'A talk');
+    expect(store.get().sourceTitle).toBe('A talk');
+    await openClip(store, opened);
+    expect(store.get().sourceTitle).toBeUndefined();
   });
 });

@@ -9,7 +9,7 @@ import { textButton } from './ui/icons.js';
 
 function rangeBox(): { element: HTMLElement; from: HTMLInputElement; to: HTMLInputElement } {
   const from = input({ placeholder: '12:30', 'aria-label': 'From', autocomplete: 'off' });
-  const to = input({ placeholder: '12:30', 'aria-label': 'To', autocomplete: 'off' });
+  const to = input({ placeholder: '18:00', 'aria-label': 'To', autocomplete: 'off' });
   const element = h('details', { class: 'story link-range' }, [
     h('summary', { text: 'Only part of it' }),
     h('div', { class: 'range-row' }, [field('From', from), field('To', to)]),

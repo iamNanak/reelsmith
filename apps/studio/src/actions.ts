@@ -26,8 +26,13 @@ async function untilAnalysed(store: Store, ask: () => Promise<ToolAnswer>): Prom
   return again['analysisId'];
 }
 
-export async function openClip(store: Store, ask: () => Promise<ToolAnswer>): Promise<void> {
-  store.set({ phase: 'analyzing', busy: 'Analysing the clip', analyzeJob: undefined });
+/** Opens a clip; `sourceTitle` names a downloaded video (a plain open clears an old one). */
+export async function openClip(
+  store: Store,
+  ask: () => Promise<ToolAnswer>,
+  sourceTitle?: string,
+): Promise<void> {
+  store.set({ phase: 'analyzing', busy: 'Analysing the clip', analyzeJob: undefined, sourceTitle });
   try {
     const analysisId = await untilAnalysed(store, ask);
     const [{ analysis }, assets] = await Promise.all([api.analysis(analysisId), api.assets()]);

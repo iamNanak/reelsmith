@@ -2,8 +2,8 @@
 // story from a script).
 import { blankMessage } from './inspector/form-rules.js';
 import { linkForm } from './link-form.js';
-import type { LinkRequest } from './link-jobs.js';
-import { downloading } from './link-open.js';
+import { hasSavedLink, type LinkRequest } from './link-jobs.js';
+import { downloading, linkControls } from './link-open.js';
 import { downloadLabel } from './link-text.js';
 import type { StudioState } from './store.js';
 import { field, h, input } from './ui/dom.js';
@@ -18,6 +18,8 @@ export interface ShellHooks {
   /** Downloads a YouTube link with the person's own yt-dlp, then opens it like a local clip. */
   readonly openLink: (req: LinkRequest) => void;
   readonly cancelLink: () => void;
+  /** Follows a saved download again after its progress stream was lost. */
+  readonly reconnectLink: () => void;
   readonly toast: (text: string) => void;
 }
 
@@ -79,7 +81,8 @@ function openForm(hooks: ShellHooks): HTMLFormElement {
   return form;
 }
 
-function progressText(state: StudioState): string {
+function progressText(state: StudioState, lost: boolean): string {
+  if (lost) return 'Lost the download progress.';
   const job = state.analyzeJob;
   if (job === undefined) return 'Starting…';
   if (downloading(state)) return downloadLabel(job);
@@ -90,15 +93,18 @@ function analyzeProgress(hooks: ShellHooks) {
   const fill = h('span', { class: 'fill' });
   const stage = h('p', { class: 'stage' });
   const cancel = textButton('Cancel', hooks.cancelLink);
+  const reconnect = textButton('Reconnect', hooks.reconnectLink);
   const element = h('div', { class: 'analyze-progress', hidden: true }, [
     h('div', { class: 'bar' }, [fill]),
-    h('div', { class: 'stage-row' }, [stage, cancel]),
+    h('div', { class: 'stage-row' }, [stage, h('span', { class: 'btn-row' }, [reconnect, cancel])]),
   ]);
   const render = (state: StudioState): void => {
-    element.hidden = state.phase !== 'analyzing';
-    cancel.hidden = !downloading(state);
+    const shown = linkControls(state, hasSavedLink());
+    element.hidden = !shown.bar;
+    cancel.hidden = !shown.cancel;
+    reconnect.hidden = !shown.reconnect;
     fill.style.transform = `scaleX(${String((state.analyzeJob?.percent ?? 0) / 100)})`;
-    stage.textContent = progressText(state);
+    stage.textContent = progressText(state, shown.reconnect);
   };
   return { element, render };
 }

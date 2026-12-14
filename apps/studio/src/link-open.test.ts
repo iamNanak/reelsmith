@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LINK_STORAGE_KEY, type LinkIo } from './link-jobs.js';
-import { downloading, LINK_BUSY, openLink, resumeOpenLink } from './link-open.js';
+import { downloading, LINK_BUSY, linkControls, openLink, resumeOpenLink } from './link-open.js';
 import { createStore, type StudioState } from './store.js';
 
 function fakeIo(over: Partial<LinkIo> = {}, saved?: string) {
@@ -38,7 +38,7 @@ describe('openLink', () => {
     const open = vi.fn();
     await openLink(store, { req, open }, io);
     expect(during).toEqual({ phase: 'analyzing', busy: LINK_BUSY });
-    expect(open).toHaveBeenCalledWith('/src/a.mp4');
+    expect(open).toHaveBeenCalledWith({ path: '/src/a.mp4' });
   });
 
   it('goes back to the start screen when the download fails or is cancelled', async () => {
@@ -101,7 +101,7 @@ describe('resumeOpenLink', () => {
     const open = vi.fn();
     await resumeOpenLink(store, open, io);
     expect(phase).toBe('analyzing');
-    expect(open).toHaveBeenCalledWith('/src/a.mp4');
+    expect(open).toHaveBeenCalledWith({ path: '/src/a.mp4' });
   });
 
   it('leaves the screen alone when something else is already open', async () => {
@@ -128,5 +128,42 @@ describe('downloading', () => {
     expect(downloading({ ...base, phase: 'analyzing', busy: LINK_BUSY })).toBe(true);
     expect(downloading({ ...base, phase: 'analyzing', busy: 'Analysing the clip' })).toBe(false);
     expect(downloading(base)).toBe(false);
+  });
+});
+
+describe('linkControls', () => {
+  const base = createStore().get();
+
+  it('shows the bar and Cancel while a download runs, even before its job id (Starting…)', () => {
+    const state = { ...base, phase: 'analyzing' as const, busy: LINK_BUSY };
+    expect(linkControls(state, false)).toEqual({ bar: true, cancel: true, reconnect: false });
+    expect(linkControls(state, true)).toEqual({ bar: true, cancel: true, reconnect: false });
+  });
+
+  it('offers Reconnect and Cancel for a saved download on the start screen', () => {
+    expect(linkControls(base, true)).toEqual({ bar: true, cancel: true, reconnect: true });
+  });
+
+  it('shows only the bar while a clip analyses, and nothing when idle or editing', () => {
+    const analysing = { ...base, phase: 'analyzing' as const, busy: 'Analysing the clip' };
+    expect(linkControls(analysing, true)).toEqual({ bar: true, cancel: false, reconnect: false });
+    expect(linkControls(base, false)).toEqual({ bar: false, cancel: false, reconnect: false });
+    const ready = { ...base, phase: 'ready' as const };
+    expect(linkControls(ready, true)).toEqual({ bar: false, cancel: false, reconnect: false });
+  });
+});
+
+describe('openLink keeps the title', () => {
+  it('passes the downloaded title on to open', async () => {
+    const store = createStore();
+    const io = fakeIo({
+      follow: vi.fn().mockResolvedValue({
+        state: 'succeeded',
+        download: { path: '/src/a.mp4', title: 'A talk' },
+      }),
+    });
+    const open = vi.fn();
+    await openLink(store, { req, open }, io);
+    expect(open).toHaveBeenCalledWith({ path: '/src/a.mp4', title: 'A talk' });
   });
 });

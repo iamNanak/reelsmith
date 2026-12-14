@@ -128,6 +128,14 @@ describe('rememberOpenClip', () => {
     expect(loadLastClip(storage)).toBe('an-2');
   });
 
+  it('also saves a long source waiting on Pick a moment', () => {
+    const storage = fakeStorage();
+    const store = createStore();
+    rememberOpenClip(store, storage);
+    store.set({ phase: 'picking', analysis: analysis('an-long') });
+    expect(loadLastClip(storage)).toBe('an-long');
+  });
+
   it('keeps the old clip when another open fails', () => {
     const storage = fakeStorage();
     const store = createStore();

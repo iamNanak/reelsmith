@@ -33,7 +33,7 @@ describe('startLink', () => {
     const { io, data } = fakeIo({
       openLink: vi.fn().mockResolvedValue({ ok: true, state: 'succeeded', path: '/a.mp4' }),
     });
-    expect(await startLink(store, req, io)).toBe('/a.mp4');
+    expect(await startLink(store, req, io)).toEqual({ path: '/a.mp4' });
     expect(io.follow).not.toHaveBeenCalled();
     expect(data.has(LINK_STORAGE_KEY)).toBe(false);
   });
@@ -49,7 +49,7 @@ describe('startLink', () => {
       during = store.get().analyzeJob;
       return Promise.resolve({ state: 'succeeded', download: { path: '/src/x.mp4' } });
     });
-    expect(await startLink(store, req, io)).toBe('/src/x.mp4');
+    expect(await startLink(store, req, io)).toEqual({ path: '/src/x.mp4', title: 'A talk' });
     expect(during).toMatchObject({ stage: 'Downloading', percent: 42 });
     expect(JSON.parse(saved ?? '{}')).toMatchObject({ jobId: 'dj-1', url: req.url, from: '1:00' });
     expect(data.get(LINK_STORAGE_KEY)).toBeUndefined();
@@ -100,7 +100,7 @@ describe('startLink', () => {
         },
       },
     });
-    expect(await startLink(store, req, io)).toBe('/src/youtube/abc.mp4');
+    expect((await startLink(store, req, io))?.path).toBe('/src/youtube/abc.mp4');
   });
 
   it('keeps the saved job and says to reload when the progress stream is lost', async () => {
@@ -108,7 +108,7 @@ describe('startLink', () => {
     const { io, data } = fakeIo({ follow: vi.fn().mockRejectedValue(new Error('lost')) });
     expect(await startLink(store, req, io)).toBeUndefined();
     expect(store.get().toast?.text).toBe(
-      'Lost the download progress; reload the page to reconnect.',
+      'Lost the download progress. Reconnect or cancel it below.',
     );
     expect(JSON.parse(data.get(LINK_STORAGE_KEY) ?? '{}')).toMatchObject({ jobId: 'dj-1' });
   });
@@ -142,6 +142,57 @@ describe('startLink', () => {
     expect(data.get(LINK_STORAGE_KEY)).toContain('dj-other');
   });
 
+  it('takes the title from the finished download over the first answer', async () => {
+    const store = createStore();
+    const { io } = fakeIo({
+      follow: vi.fn().mockResolvedValue({
+        state: 'succeeded',
+        download: { path: '/src/x.mp4', title: 'The real title' },
+      }),
+    });
+    expect(await startLink(store, req, io)).toEqual({
+      path: '/src/x.mp4',
+      title: 'The real title',
+    });
+  });
+
+  it('gives the title of an instant answer', async () => {
+    const store = createStore();
+    const { io } = fakeIo({
+      openLink: vi.fn().mockResolvedValue({ ok: true, path: '/a.mp4', title: 'Talk' }),
+    });
+    expect(await startLink(store, req, io)).toEqual({ path: '/a.mp4', title: 'Talk' });
+  });
+
+  it('cancels a job whose id arrives after Cancel was pressed, and opens nothing', async () => {
+    const store = createStore();
+    let answer: (v: unknown) => void = () => undefined;
+    const { io, data } = fakeIo({
+      openLink: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      ) as unknown as LinkIo['openLink'],
+    });
+    const started = startLink(store, req, io);
+    await cancelLink(store, io);
+    expect(io.cancel).not.toHaveBeenCalled();
+    answer({ ok: true, jobId: 'dj-5' });
+    expect(await started).toBeUndefined();
+    expect(io.cancel).toHaveBeenCalledWith('dj-5');
+    expect(io.follow).not.toHaveBeenCalled();
+    expect(data.get(LINK_STORAGE_KEY)).toBeUndefined();
+    expect(store.get().toast?.text).toBe('Download cancelled');
+  });
+
+  it('a Cancel pressed before an earlier start does not stop the next one', async () => {
+    const store = createStore();
+    const { io } = fakeIo();
+    await cancelLink(store, io);
+    expect((await startLink(store, req, io))?.path).toBe('/src/youtube/abc.mp4');
+  });
+
   it('toasts when the answer has neither a job nor a path', async () => {
     const store = createStore();
     const { io } = fakeIo({ openLink: vi.fn().mockResolvedValue({ ok: true }) });
@@ -156,6 +207,29 @@ describe('cancelLink', () => {
     data.set(LINK_STORAGE_KEY, JSON.stringify({ url: 'u', jobId: 'dj-9' }));
     await cancelLink(createStore(), io);
     expect(io.cancel).toHaveBeenCalledWith('dj-9');
+  });
+
+  it('clears a saved job nobody follows (a lost stream) once it is cancelled', async () => {
+    const store = createStore();
+    const { io, data } = fakeIo();
+    data.set(LINK_STORAGE_KEY, JSON.stringify({ url: 'u', jobId: 'dj-9' }));
+    await cancelLink(store, io);
+    expect(data.get(LINK_STORAGE_KEY)).toBeUndefined();
+    expect(store.get().toast?.text).toBe('Download cancelled');
+  });
+
+  it('leaves a followed job for its follower to clear', async () => {
+    const store = createStore();
+    const { io, data } = fakeIo();
+    let during: string | undefined;
+    io.follow = vi.fn(async () => {
+      await cancelLink(store, io);
+      during = data.get(LINK_STORAGE_KEY);
+      return { state: 'cancelled' };
+    });
+    expect(await startLink(store, req, io)).toBeUndefined();
+    expect(during).toContain('dj-1');
+    expect(data.get(LINK_STORAGE_KEY)).toBeUndefined();
   });
 
   it('toasts when the cancel call fails', async () => {
@@ -181,7 +255,7 @@ describe('resumeLink', () => {
     const open = vi.fn();
     await resumeLink(store, open, io);
     expect(io.follow).toHaveBeenCalledWith('dj-1', expect.any(Function));
-    expect(open).toHaveBeenCalledWith('/src/youtube/abc.mp4');
+    expect(open).toHaveBeenCalledWith({ path: '/src/youtube/abc.mp4' });
     expect(data.get(LINK_STORAGE_KEY)).toBeUndefined();
   });
 

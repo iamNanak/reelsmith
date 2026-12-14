@@ -62,6 +62,8 @@ export interface StudioState {
   readonly phase: 'empty' | 'analyzing' | 'picking' | 'ready';
   readonly analyzeJob?: JobView | undefined;
   readonly analysis?: Analysis | undefined;
+  /** The video's title when the source came from a link; any other open clears it. */
+  readonly sourceTitle?: string | undefined;
   readonly planId?: string | undefined;
   readonly plan?: EditPlan | undefined;
   /** Warnings from plan_edit / revise, plus errors from a rejected edit. */

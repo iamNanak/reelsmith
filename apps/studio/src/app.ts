@@ -6,8 +6,8 @@ import { cutAtEdit } from './commands.js';
 import type { InspectorCtx } from './inspector/context.js';
 import { TABS, createInspector, createToolbar } from './inspector/tabs.js';
 import { bindKeys } from './keyboard.js';
-import { rememberOpenClip, resumeLastClip } from './last-clip.js';
-import { cancelLink } from './link-jobs.js';
+import { openedPhase, rememberOpenClip, resumeLastClip } from './last-clip.js';
+import { cancelLink, type LinkResult } from './link-jobs.js';
 import { openLink, resumeOpenLink } from './link-open.js';
 import { createPickMoments } from './pick-moments.js';
 import { syncPlayer } from './player-sync.js';
@@ -30,10 +30,14 @@ import { commentOnSelection } from './producer/comment-box.js';
 import { joinForm } from './producer/join-form.js';
 import { afterOpen } from './producer/producer-actions.js';
 
-/** Opens a local file: analyse, then a plan (or Pick a moment for a long source). */
-function openPath(store: Store, path: string): Promise<void> {
-  return openClip(store, () => api.open(path)).then(() => afterOpen(store));
+/** Opens a file: analyse, then a plan (or Pick a moment for a long source). */
+function openPath(store: Store, path: string, title?: string): Promise<void> {
+  return openClip(store, () => api.open(path), title).then(() => afterOpen(store));
 }
+
+/** Opens a downloaded video with its title. */
+const openDownload = (store: Store) => (result: LinkResult) =>
+  openPath(store, result.path, result.title);
 
 function shellHooks(store: Store): ShellHooks {
   return {
@@ -41,8 +45,9 @@ function shellHooks(store: Store): ShellHooks {
     redo: () => void step(store, 'redo'),
     render: () => void startRender(store),
     open: (path) => void openPath(store, path),
-    openLink: (req) => void openLink(store, { req, open: (path) => openPath(store, path) }),
+    openLink: (req) => void openLink(store, { req, open: openDownload(store) }),
     cancelLink: () => void cancelLink(store),
+    reconnectLink: () => void resumeOpenLink(store, openDownload(store)),
     story: (req) =>
       void openClip(store, () => api.story(req.title === '' ? { script: req.script } : req)),
     toast: (text) => {
@@ -61,7 +66,7 @@ function resumeClip(store: Store): void {
       // The user opened a clip while we checked the saved one: theirs wins.
       if (store.get().phase !== 'empty') return true;
       await openClip(store, () => Promise.resolve({ ok: true, analysisId }));
-      if (store.get().phase !== 'ready') return false;
+      if (!openedPhase(store.get().phase)) return false;
       void afterOpen(store);
       return true;
     },
@@ -220,17 +225,14 @@ function startScreens(store: Store, hooks: ShellHooks) {
   const empty = createEmptyState(hooks, joinMany);
   const pick = createPickMoments(store, {
     startRender: hooks.render,
-    opened: () => {
-      store.set({ phase: 'ready' });
-      void afterOpen(store);
-    },
+    afterOpen: () => void afterOpen(store),
   });
   return { render: empty.render, elements: [empty.element, pick.element] };
 }
 
 /** A download saved before a reload takes the start screen first; resumeClip then backs off. */
 function resumeWork(store: Store): void {
-  void resumeOpenLink(store, (path) => openPath(store, path));
+  void resumeOpenLink(store, openDownload(store));
   resumeClip(store);
 }
 

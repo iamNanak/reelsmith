@@ -1,6 +1,6 @@
 // Reopens the clip that was open before a reload. Plans and their history are saved on disk by
 // the engine, so the analysis id alone is enough to resume where the user left off.
-import { follow, type Store } from './store.js';
+import { follow, type StudioState, type Store } from './store.js';
 
 export const LAST_CLIP_KEY = 'reelsmith.lastAnalysisId';
 
@@ -47,6 +47,11 @@ export function forgetLastClip(
   }
 }
 
+/** True once a clip is open: in the editor, or a long source waiting on Pick a moment. */
+export function openedPhase(phase: StudioState['phase']): boolean {
+  return phase === 'ready' || phase === 'picking';
+}
+
 /** Remembers each clip once it is open, so opening another clip replaces the saved one. */
 export function rememberOpenClip(
   store: Store,
@@ -57,7 +62,7 @@ export function rememberOpenClip(
     (s) => [s.phase, s.analysis],
     () => {
       const { phase, analysis } = store.get();
-      if (phase === 'ready' && analysis !== undefined) rememberLastClip(analysis.id, storage);
+      if (openedPhase(phase) && analysis !== undefined) rememberLastClip(analysis.id, storage);
     },
   );
 }
