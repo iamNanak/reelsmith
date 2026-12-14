@@ -18,6 +18,7 @@ import {
 import { createFakeDraftRenderer } from '../../src/adapters/fakes/fake-draft-renderer.adapter.js';
 import { createFakeReelRenderer } from '../../src/adapters/fakes/fake-reel-renderer.adapter.js';
 import { createFakeShotScanner } from '../../src/adapters/fakes/fake-shot-scanner.adapter.js';
+import { createFakeVideoFetcher } from '../../src/adapters/fakes/fake-video-fetcher.adapter.js';
 import { createFakeStyleLearner } from '../../src/adapters/fakes/fake-style-learner.adapter.js';
 import { createFolderAssetCatalog } from '../../src/adapters/real/folder-asset-catalog.adapter.js';
 import { createVizVisualCatalog } from '../../src/adapters/viz-visual-catalog.adapter.js';
@@ -36,6 +37,7 @@ import { reelRendererContract } from './reel-renderer.contract.js';
 import { shotScannerContract } from './shot-scanner.contract.js';
 import { slotValidatorContract } from './slot-validator.contract.js';
 import { styleCatalogContract } from './style-catalog.contract.js';
+import { videoFetcherContract } from './video-fetcher.contract.js';
 
 const clock = createSystemClock();
 const stylesDir = fileURLToPath(new URL('../../../../styles/', import.meta.url));
@@ -97,6 +99,14 @@ slotValidatorContract('fake', async () => {
 
 styleCatalogContract('fake', () =>
   Promise.resolve({ styles: createFakeStyleCatalog(), styleId: 'billboard' }),
+);
+
+videoFetcherContract('fake', () =>
+  Promise.resolve({
+    fetcher: createFakeVideoFetcher(),
+    url: 'https://www.youtube.com/watch?v=dY7Gt90_O98',
+    videoId: 'dY7Gt90_O98',
+  }),
 );
 
 assetCatalogContract('fake', createFakeAssetCatalog);
