@@ -58,3 +58,24 @@ describe('errorText', () => {
     expect(errorText({ ok: false })).toBe('Something went wrong');
   });
 });
+
+describe('errorText for links', () => {
+  const hinted = (code: string) =>
+    errorText({ ok: false, error: { code, message: 'M.', hint: 'engine hint for the agent' } });
+
+  it.each([
+    ['DOWNLOADER_MISSING', 'brew install yt-dlp'],
+    ['DOWNLOADER_OUTDATED', 'brew upgrade yt-dlp'],
+    ['LINK_BOT_CHECK', 'not a bot'],
+    ['LINK_RANGE_NEEDS_FFMPEG', 'brew install ffmpeg'],
+    ['DISK_FULL', 'Free some disk space'],
+  ])('%s gets the Studio hint', (code, part) => {
+    const text = hinted(code);
+    expect(text).toContain(part);
+    expect(text).not.toContain('engine hint');
+  });
+
+  it('keeps the engine hint for other link codes', () => {
+    expect(hinted('LINK_PRIVATE')).toBe('M. — engine hint for the agent');
+  });
+});

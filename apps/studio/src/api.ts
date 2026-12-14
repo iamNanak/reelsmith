@@ -141,6 +141,8 @@ export interface DraftReply extends ToolAnswer {
 export const api = {
   draft: (ask: DraftAsk, signal?: AbortSignal) => request<DraftReply>('/api/draft', ask, signal),
   open: (path: string) => request<ToolAnswer>('/api/open', { path }),
+  openLink: (req: { url: string; from?: string; to?: string }) =>
+    request<ToolAnswer>('/api/open-link', req),
   story: (body: { script: string; title?: string; styleId?: string }) =>
     request<ToolAnswer>('/api/story', body),
   analysis: (id: string) =>
@@ -244,6 +246,14 @@ const STUDIO_HINTS: Readonly<Record<string, string>> = {
   BROLL_FILE_NOT_FOUND: PASTE_PATH,
   CLIP_NOT_READABLE:
     'Open System Settings → Privacy & Security → Files and Folders (or Full Disk Access) and allow the app you started Reelsmith Studio from (Terminal, iTerm, VS Code…) to read that folder, then try again. Or move the clip to ~/Movies.',
+  DOWNLOADER_MISSING:
+    'Install yt-dlp: on a Mac run brew install yt-dlp (Windows: winget install yt-dlp), then try again.',
+  DOWNLOADER_OUTDATED: 'Update yt-dlp: brew upgrade yt-dlp, or yt-dlp -U.',
+  LINK_BOT_CHECK:
+    "YouTube asked to confirm you're not a bot. Update yt-dlp, install deno (brew install deno), turn off any VPN, then try again.",
+  LINK_RANGE_NEEDS_FFMPEG:
+    'Install ffmpeg (brew install ffmpeg) to download part of a video, or leave From and To empty.',
+  DISK_FULL: 'Free some disk space, or download a shorter part with From and To.',
 };
 
 function studioHint(e: { code?: string; hint?: string }): string | undefined {

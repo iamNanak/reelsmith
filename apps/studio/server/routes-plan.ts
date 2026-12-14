@@ -29,6 +29,14 @@ async function openClip(deps: BridgeDeps, { body }: RouteContext) {
   return outcomeBody(outcome);
 }
 
+async function openLink(deps: BridgeDeps, { body }: RouteContext) {
+  requireString(body, 'url');
+  const outcome = await deps.tools.call('download_video', pick(body, ['url', 'from', 'to']));
+  const path = outcome.structured['path'];
+  if (!outcome.isError && typeof path === 'string') deps.files.allow(path);
+  return outcomeBody(outcome);
+}
+
 async function story(deps: BridgeDeps, { body }: RouteContext) {
   requireString(body, 'script');
   const args = pick(body, ['script', 'title', 'pace', 'voiceoverPath', 'styleId']);
@@ -101,6 +109,7 @@ export function planRoutes(deps: BridgeDeps): Route[] {
   const bind = (handler: DepsHandler) => (ctx: RouteContext) => handler(deps, ctx);
   return [
     { method: 'POST', path: '/api/open', handler: bind(openClip) },
+    { method: 'POST', path: '/api/open-link', handler: bind(openLink) },
     { method: 'POST', path: '/api/story', handler: bind(story) },
     { method: 'GET', path: '/api/analysis/:id', handler: bind(analysis) },
     { method: 'GET', path: '/api/plan/:analysisId/:planId', handler: bind(getPlan) },

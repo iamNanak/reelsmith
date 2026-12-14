@@ -74,6 +74,48 @@ describe('bridge', () => {
     expect(files.isServable('/etc/passwd')).toBe(false);
   });
 
+  it('opens a link: passes url, from and to, and allows the saved file', async () => {
+    const { tools, calls } = fakeTools({
+      download_video: [{ structured: { state: 'succeeded', path: '/src/youtube/abc.mp4' } }],
+    });
+    const { base, files } = await start(tools);
+    const res = await post(`${base}/api/open-link`, {
+      url: 'https://youtu.be/abc',
+      from: '1:00',
+      extra: 1,
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ ok: true, path: '/src/youtube/abc.mp4' });
+    expect(calls[0]).toEqual({
+      name: 'download_video',
+      args: { url: 'https://youtu.be/abc', from: '1:00' },
+    });
+    expect(files.isServable('/src/youtube/abc.mp4')).toBe(true);
+  });
+
+  it('a queued link has no file to allow yet', async () => {
+    const { tools } = fakeTools({
+      download_video: [{ structured: { state: 'running', jobId: 'dj-1' } }],
+    });
+    const { base } = await start(tools);
+    const res = await post(`${base}/api/open-link`, { url: 'https://youtu.be/abc' });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ ok: true, jobId: 'dj-1' });
+  });
+
+  it('refuses a link request without a url, and passes a tool error through', async () => {
+    const error = { code: 'DOWNLOADER_MISSING', message: 'no yt-dlp' };
+    const { tools } = fakeTools({
+      download_video: [{ isError: true, structured: { error } }],
+    });
+    const { base } = await start(tools);
+    expect((await post(`${base}/api/open-link`, {})).status).toBe(400);
+    const body = (await (
+      await post(`${base}/api/open-link`, { url: 'https://youtu.be/x' })
+    ).json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ ok: false, error });
+  });
+
   it('reads the saved analysis', async () => {
     const { base } = await start(fakeTools({}).tools);
     const body = (await (await fetch(`${base}/api/analysis/an-1`)).json()) as {
