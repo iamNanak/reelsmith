@@ -12,6 +12,35 @@ export function downloaderMissing(): EngineError {
   );
 }
 
+const NO_SIGN_IN_HINT =
+  'Reelsmith never signs in or reads browser cookies. Use another video, or save the file yourself and open it from this computer.';
+
+/** Shared by the probe's details check and the stderr rules below. */
+export function privateVideo(): EngineError {
+  return engineError(
+    'LINK_PRIVATE',
+    'This video is private.',
+    'Only its owner can open it. Ask for an unlisted or public link.',
+  );
+}
+
+export function membersOnly(): EngineError {
+  return engineError(
+    'LINK_MEMBERS_ONLY',
+    'This video is only for channel members or paying viewers.',
+    'Reelsmith cannot sign in. Use a public video, or save the file yourself and open it from this computer.',
+  );
+}
+
+/** `why` is added to the message, e.g. " (age check)". */
+export function signInNeeded(why = ''): EngineError {
+  return engineError(
+    'LINK_SIGN_IN',
+    `This video needs a signed-in YouTube account${why}.`,
+    NO_SIGN_IN_HINT,
+  );
+}
+
 type Rule = { readonly match: readonly string[]; readonly build: () => EngineError };
 
 const RULES: readonly Rule[] = [
@@ -24,32 +53,11 @@ const RULES: readonly Rule[] = [
         'Update yt-dlp, install deno (yt-dlp needs a JavaScript runtime for YouTube), and avoid a VPN or shared network. Reelsmith never uses browser cookies.',
       ),
   },
-  {
-    match: ['private video'],
-    build: () =>
-      engineError(
-        'LINK_PRIVATE',
-        'This video is private.',
-        'Only its owner can open it. Ask for an unlisted or public link.',
-      ),
-  },
-  {
-    match: ['members-only', 'members only', 'join this channel'],
-    build: () =>
-      engineError(
-        'LINK_MEMBERS_ONLY',
-        'This video is only for channel members or paying viewers.',
-        'Reelsmith cannot sign in. Use a public video, or save the file yourself and open it from this computer.',
-      ),
-  },
+  { match: ['private video'], build: privateVideo },
+  { match: ['members-only', 'members only', 'join this channel'], build: membersOnly },
   {
     match: ['confirm your age', 'age-restricted', 'age restricted'],
-    build: () =>
-      engineError(
-        'LINK_SIGN_IN',
-        'This video needs a signed-in YouTube account (age check).',
-        'Reelsmith never signs in or reads browser cookies. Use another video, or save the file yourself and open it from this computer.',
-      ),
+    build: () => signInNeeded(' (age check)'),
   },
   {
     match: [

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { resultFields, resultLines } from '../../src/adapters/tools/job-result-text.js';
 import type { JobResult } from '../../src/domain/job.js';
 
-const saved = (durationMs: number): JobResult => ({
+const saved = (durationMs: number, path = '/h/sources/youtube/abc.mp4'): JobResult => ({
   download: {
-    path: '/h/sources/youtube/abc.mp4',
+    path,
     videoId: 'abc',
     title: 'A talk',
     channel: 'Chan',
@@ -27,5 +27,12 @@ describe('finished download text', () => {
       'next: analyze {clipPath: "/h/sources/youtube/abc.mp4"}, then find_clips',
     );
     expect(resultFields(saved(1000))['download']).toMatchObject({ videoId: 'abc' });
+  });
+
+  it('quotes the path as JSON, so a Windows path or a quote stays valid', () => {
+    const windows = saved(1000, 'C:\\Users\\Zoë\\say "hi".mp4');
+    expect(resultLines(windows, 'download').at(-1)).toBe(
+      'next: analyze {clipPath: "C:\\\\Users\\\\Zoë\\\\say \\"hi\\".mp4"}',
+    );
   });
 });

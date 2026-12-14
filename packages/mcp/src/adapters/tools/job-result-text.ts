@@ -109,7 +109,7 @@ export function downloadLines(saved: DownloadJobResult): string[] {
   return [
     `saved: ${saved.path}`,
     `title: ${saved.title} (${saved.channel}), ${String(seconds)} s`,
-    `next: analyze {clipPath: "${saved.path}"}${long}`,
+    `next: analyze {clipPath: ${JSON.stringify(saved.path)}}${long}`,
   ];
 }
 

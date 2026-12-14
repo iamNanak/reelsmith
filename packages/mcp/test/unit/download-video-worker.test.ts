@@ -6,6 +6,7 @@ import { createFakeVideoFetcher } from '../../src/adapters/fakes/fake-video-fetc
 import { submitDownload } from '../../src/application/download-video.js';
 import type { VideoFetcher } from '../../src/ports/video-fetcher.port.js';
 import type { ClipInspector } from '../../src/ports/clip-inspector.port.js';
+import type { SourceStore } from '../../src/ports/source-store.port.js';
 import { cleanupHomes, fakeLength, finished, setup, URL } from './download-video-setup.js';
 
 afterEach(cleanupHomes);
@@ -130,5 +131,38 @@ describe('download worker', () => {
     expect(done.state).toBe('cancelled');
     expect(await s.sources()).toEqual([]);
     expect(await s.tempFolders()).toEqual([]);
+  });
+
+  const lockedTemp = (store: SourceStore): SourceStore => ({
+    ...store,
+    removeTemp: () =>
+      Promise.reject(Object.assign(new Error('EBUSY: resource busy'), { code: 'EBUSY' })),
+  });
+
+  it('still succeeds after the commit when the temp folder cannot be removed', async () => {
+    const s = await setup({ wrapStore: lockedTemp });
+    const submitted = await submitDownload(s.deps, { url: URL });
+    if (!submitted.ok) throw new Error('submit failed');
+    const done = await finished(s, submitted.value.job);
+    expect(done.state).toBe('succeeded');
+    expect(await s.sources()).toContain('dY7Gt90_O98.mp4');
+  });
+
+  it('still ends as cancelled when the temp folder cannot be removed', async () => {
+    const controller = { cancel: () => undefined as unknown };
+    const inspector: ClipInspector = {
+      inspect: async () => {
+        controller.cancel();
+        return fakeLength(343_000).inspect({ path: '', spanMs: 1000 });
+      },
+    };
+    const s = await setup({ inspector, wrapStore: lockedTemp });
+    const submitted = await submitDownload(s.deps, { url: URL });
+    if (!submitted.ok || submitted.value.job === undefined) throw new Error('submit failed');
+    const { job } = submitted.value;
+    controller.cancel = () => s.queue.cancel(job.id);
+    const done = await finished(s, job);
+    expect(done.state).toBe('cancelled');
+    expect(await s.sources()).toEqual([]);
   });
 });

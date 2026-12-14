@@ -1,10 +1,11 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { DownloadJobInput, DownloadJobResult, Job } from '../domain/job.js';
-import { lowQualityIssue, sourceFileName } from '../domain/video-source.js';
+import { expectedLengthMs, lowQualityIssue, sourceFileName } from '../domain/video-source.js';
 import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { Clock } from '../ports/clock.port.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { SourceStore } from '../ports/source-store.port.js';
+import type { Logger } from '../ports/logger.port.js';
 import type { DownloadProgress, VideoFetcher } from '../ports/video-fetcher.port.js';
 import type { JobWorker } from './job-queue.js';
 
@@ -13,6 +14,8 @@ export interface DownloadWorkerDeps {
   readonly store: SourceStore;
   readonly inspector: ClipInspector;
   readonly clock: Clock;
+  /** Where a temp folder that could not be removed is reported. */
+  readonly logger?: Logger;
 }
 
 /** How far the saved file's length may be from the video's before it counts as cut short. */
@@ -28,11 +31,6 @@ function shorter(): EngineError {
   );
 }
 
-function expectedMs(input: DownloadJobInput): number {
-  const { range } = input;
-  return Math.round((range === undefined ? input.durationSec : range.toSec - range.fromSec) * 1000);
-}
-
 function toStage(progress: DownloadProgress): { stage: string; percent: number } {
   return progress.stage === 'merging'
     ? { stage: 'merging', percent: MERGING_PERCENT }
@@ -40,6 +38,23 @@ function toStage(progress: DownloadProgress): { stage: string; percent: number }
 }
 
 type Ctx = { signal: AbortSignal; onProgress: ProgressFn };
+
+/**
+ * Never fails the job: on Windows the folder can stay locked (EBUSY, EPERM) for a while, e.g. by
+ * yt-dlp's child ffmpeg, which still runs after a cancel.
+ * TODO(platform): kill yt-dlp's whole process tree on cancel (packages/platform ProcessRunner),
+ * so its ffmpeg stops too and the folder is free at once.
+ */
+async function removeTempSafely(deps: DownloadWorkerDeps, key: string): Promise<void> {
+  try {
+    await deps.store.removeTemp(key);
+  } catch (error) {
+    deps.logger?.warn('could not remove a download temp folder', {
+      key,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
 
 /** Fetches into the temp folder and checks the file is as long as the video. */
 async function fetchChecked(
@@ -67,7 +82,10 @@ async function fetchChecked(
   if (!got.ok) return got;
   const facts = await deps.inspector.inspect({ path: got.value.path, spanMs: 1000 });
   if (!facts.ok) return facts;
-  if (Math.abs(facts.value.durationMs - expectedMs(input)) > LENGTH_SLACK_MS) return err(shorter());
+  if (
+    Math.abs(facts.value.durationMs - expectedLengthMs(input.durationSec, range)) > LENGTH_SLACK_MS
+  )
+    return err(shorter());
   return ok({ ...got.value, durationMs: facts.value.durationMs });
 }
 
@@ -108,7 +126,7 @@ async function download(
     sidecar: sidecarOf(input, { at: deps.clock.isoNow(), version: tools.value.version }),
   });
   if (!saved.ok) return saved;
-  await deps.store.removeTemp(job.key);
+  await removeTempSafely(deps, job.key);
   const { range } = input;
   return ok({
     path: saved.value,
@@ -134,7 +152,7 @@ export function createDownloadWorker(deps: DownloadWorkerDeps): JobWorker {
     run: async (job, ctx) => {
       const result = await download(deps, job, ctx);
       if (ctx.signal.aborted) {
-        await deps.store.removeTemp(job.key);
+        await removeTempSafely(deps, job.key);
         return result.ok ? err(engineError('ABORTED', 'The download was cancelled.')) : result;
       }
       if (!result.ok) return result;

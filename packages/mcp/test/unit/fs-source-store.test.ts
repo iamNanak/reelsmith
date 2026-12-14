@@ -1,4 +1,14 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -27,19 +37,19 @@ describe('fs source store', () => {
     const folder = await store.tempDir('download:abc:all');
     expect(folder).toBe(join(home, '.work', 'downloads', 'download_abc_all'));
     await writeFile(join(folder, 'abc.mp4'), 'video');
-    expect(await store.find('abc.mp4')).toBeUndefined();
+    expect(await store.find('abc.mp4', 'abc')).toBeUndefined();
     const saved = await store.commit({
       tempFile: join(folder, 'abc.mp4'),
       fileName: 'abc.mp4',
       sidecar,
     });
     expect(saved).toEqual({ ok: true, value: join(home, 'sources', 'youtube', 'abc.mp4') });
-    expect(await store.find('abc.mp4')).toEqual({
+    expect(await store.find('abc.mp4', 'abc')).toEqual({
       path: join(home, 'sources', 'youtube', 'abc.mp4'),
       sidecar,
     });
     await rm(join(home, 'sources', 'youtube', 'abc.mp4.json'));
-    expect(await store.find('abc.mp4')).toBeUndefined();
+    expect(await store.find('abc.mp4', 'abc')).toBeUndefined();
   });
 
   it('never overwrites, and removeTemp deletes the folder', async () => {
@@ -65,7 +75,7 @@ describe('fs source store', () => {
     const dir = join(home, 'sources', 'youtube');
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'abc.mp4.json'), JSON.stringify(sidecar));
-    expect(await store.find('abc.mp4')).toBeUndefined();
+    expect(await store.find('abc.mp4', 'abc')).toBeUndefined();
   });
 
   it('adopts an orphan video of the same size and refuses one of another size', async () => {
@@ -81,7 +91,7 @@ describe('fs source store', () => {
       sidecar,
     });
     expect(adopted.ok).toBe(true);
-    expect((await store.find('abc.mp4'))?.sidecar).toEqual(sidecar);
+    expect((await store.find('abc.mp4', 'abc'))?.sidecar).toEqual(sidecar);
     await rm(join(dir, 'abc.mp4.json'));
     await writeFile(join(folder, 'abc.mp4'), 'a different size');
     const refused = await store.commit({
@@ -107,5 +117,109 @@ describe('fs source store', () => {
     if (!result.ok) expect(result.error.code).toBe('DOWNLOAD_FAILED');
     await expect(stat(join(folder, 'abc.mp4'))).resolves.toBeDefined();
     await expect(stat(join(dir, 'abc.mp4'))).rejects.toThrow();
+  });
+
+  it('reuses a saved file only when its sidecar names the same video id', async () => {
+    const store = createFsSourceStore(home);
+    const dir = join(home, 'sources', 'youtube');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'abc.mp4'), 'video');
+    await writeFile(join(dir, 'abc.mp4.json'), JSON.stringify(sidecar));
+    expect(await store.find('abc.mp4', 'ABC')).toBeUndefined();
+    expect((await store.find('abc.mp4', 'abc'))?.sidecar.videoId).toBe('abc');
+  });
+
+  it('removeStaleTemps deletes only temp folders older than the limit', async () => {
+    const store = createFsSourceStore(home);
+    await store.removeStaleTemps(1000);
+    const old = await store.tempDir('old');
+    const fresh = await store.tempDir('fresh');
+    const weekAgo = new Date(Date.now() - 8 * 24 * 3600 * 1000);
+    await utimes(old, weekAgo, weekAgo);
+    await store.removeStaleTemps(7 * 24 * 3600 * 1000);
+    expect(await readdir(join(home, '.work', 'downloads'))).toEqual(['fresh']);
+    await expect(stat(fresh)).resolves.toBeDefined();
+  });
+});
+
+const codeError = (code: string): Error => Object.assign(new Error(code), { code });
+
+async function tempVideo(store: ReturnType<typeof createFsSourceStore>): Promise<string> {
+  const folder = await store.tempDir('k');
+  await writeFile(join(folder, 'abc.mp4'), 'video');
+  return join(folder, 'abc.mp4');
+}
+
+describe('fs source store moves on awkward disks', () => {
+  it('retries a rename that Windows refuses for a moment (EPERM, EBUSY)', async () => {
+    const failures = ['EPERM', 'EBUSY'];
+    const store = createFsSourceStore(home, {
+      retryDelayMs: 1,
+      fs: {
+        rename: async (from, to) => {
+          const code = failures.shift();
+          if (code !== undefined) throw codeError(code);
+          await rename(from, to);
+        },
+      },
+    });
+    const saved = await store.commit({
+      tempFile: await tempVideo(store),
+      fileName: 'abc.mp4',
+      sidecar,
+    });
+    expect(saved.ok).toBe(true);
+    expect(await readFile(join(home, 'sources', 'youtube', 'abc.mp4'), 'utf8')).toBe('video');
+  });
+
+  it('gives up after 5 retries with DOWNLOAD_FAILED and keeps the temp file', async () => {
+    let calls = 0;
+    const store = createFsSourceStore(home, {
+      retryDelayMs: 1,
+      fs: {
+        rename: () => {
+          calls += 1;
+          return Promise.reject(codeError('EBUSY'));
+        },
+      },
+    });
+    const tempFile = await tempVideo(store);
+    const saved = await store.commit({ tempFile, fileName: 'abc.mp4', sidecar });
+    expect(!saved.ok && saved.error.code).toBe('DOWNLOAD_FAILED');
+    expect(calls).toBe(6);
+    await expect(stat(tempFile)).resolves.toBeDefined();
+  });
+
+  it('copies then deletes across disks (EXDEV)', async () => {
+    const store = createFsSourceStore(home, {
+      fs: { rename: () => Promise.reject(codeError('EXDEV')) },
+    });
+    const tempFile = await tempVideo(store);
+    const saved = await store.commit({ tempFile, fileName: 'abc.mp4', sidecar });
+    expect(saved.ok).toBe(true);
+    expect(await readFile(join(home, 'sources', 'youtube', 'abc.mp4'), 'utf8')).toBe('video');
+    await expect(stat(tempFile)).rejects.toThrow();
+  });
+
+  it('never moves onto a file that appeared while retrying', async () => {
+    const target = join(home, 'sources', 'youtube', 'abc.mp4');
+    const store = createFsSourceStore(home, {
+      retryDelayMs: 1,
+      fs: {
+        rename: async () => {
+          await writeFile(target, 'someone else');
+          throw codeError('EPERM');
+        },
+      },
+    });
+    const saved = await store.commit({
+      tempFile: await tempVideo(store),
+      fileName: 'abc.mp4',
+      sidecar,
+    });
+    expect(!saved.ok && saved.error.message).toBe(
+      'A file with that name already exists in sources.',
+    );
+    expect(await readFile(target, 'utf8')).toBe('someone else');
   });
 });

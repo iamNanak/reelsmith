@@ -1,12 +1,14 @@
-import type { PlanIssue } from '@reelsmith/schema';
+import { engineError, type EngineError, type PlanIssue } from '@reelsmith/schema';
 import type { VideoInfo } from './video-probe.js';
 import { rangeLabel, type SourceRange } from './time-range.js';
+import { watchUrl } from './video-link.js';
 
 /**
- * The longest video (or part) Reelsmith takes: 3 hours. Mirrors analyze's MAX_SOURCE_MS, which
- * analyze does not export.
+ * The longest video (or part) Reelsmith takes: just under 3 hours. analyze refuses 3 hours and
+ * more (its MAX_SOURCE_MS, not exported), so this keeps a 1 s margin below it: a part of exactly
+ * 3 hours is refused here, before the download, not after it by analyze.
  */
-export const MAX_SOURCE_SEC = 3 * 60 * 60;
+export const MAX_SOURCE_SEC = 3 * 60 * 60 - 1;
 
 const GIB = 1024 ** 3;
 
@@ -31,7 +33,7 @@ export function diskNeeded(estimatedBytes?: number): number {
 /** The credit to give when a video is under Creative Commons Attribution; else undefined. */
 export function creditLine(info: VideoInfo): string | undefined {
   if (info.licence === undefined || !info.licence.includes('Creative Commons')) return undefined;
-  return `credit: ${info.title} by ${info.channel}, https://www.youtube.com/watch?v=${info.videoId} (CC BY)`;
+  return `credit: ${info.title} by ${info.channel}, ${watchUrl(info.videoId)} (CC BY)`;
 }
 
 /** The warning for a video taken without ffmpeg (shared by the check and the finished job). */
@@ -43,4 +45,18 @@ export function lowQualityIssue(): PlanIssue {
     message: 'Without ffmpeg the video downloads at a lower quality.',
     hint: 'Install ffmpeg (macOS: brew install ffmpeg) for 1080p.',
   };
+}
+
+/** How long the saved file should be: the part when there is one, else the whole video. */
+export function expectedLengthMs(durationSec: number, range?: SourceRange): number {
+  return Math.round((range === undefined ? durationSec : range.toSec - range.fromSec) * 1000);
+}
+
+/** A part needs ffmpeg to cut it (yt-dlp's --download-sections). */
+export function rangeNeedsFfmpeg(): EngineError {
+  return engineError(
+    'LINK_RANGE_NEEDS_FFMPEG',
+    'Downloading only part of a video needs ffmpeg.',
+    'Install ffmpeg (macOS: brew install ffmpeg), or download the whole video.',
+  );
 }

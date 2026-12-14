@@ -1,5 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { z } from 'zod';
+import { membersOnly, privateVideo, signInNeeded } from './ytdlp-errors.js';
 
 export interface VideoInfo {
   readonly videoId: string;
@@ -95,27 +96,9 @@ export function refusalOf(info: VideoInfo): EngineError | undefined {
       'Try again after the stream ends and YouTube has finished processing it.',
     );
   }
-  if (info.availability === 'private') {
-    return engineError(
-      'LINK_PRIVATE',
-      'This video is private.',
-      'Only its owner can open it. Ask for an unlisted or public link.',
-    );
-  }
-  if (MEMBERS.has(info.availability)) {
-    return engineError(
-      'LINK_MEMBERS_ONLY',
-      'This video is only for channel members or paying viewers.',
-      'Reelsmith cannot sign in. Use a public video, or save the file yourself and open it from this computer.',
-    );
-  }
-  if (info.availability === 'needs_auth' || info.ageLimit > 0) {
-    return engineError(
-      'LINK_SIGN_IN',
-      'This video needs a signed-in YouTube account.',
-      'Reelsmith never signs in or reads browser cookies. Use another video, or save the file yourself and open it from this computer.',
-    );
-  }
+  if (info.availability === 'private') return privateVideo();
+  if (MEMBERS.has(info.availability)) return membersOnly();
+  if (info.availability === 'needs_auth' || info.ageLimit > 0) return signInNeeded();
   if (info.durationSec < 1) {
     return engineError(
       'LINK_NO_DURATION',

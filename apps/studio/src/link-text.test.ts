@@ -10,12 +10,6 @@ describe('downloadLabel', () => {
     expect(downloadLabel(job('downloading', 42))).toBe('Downloading · 42%');
   });
 
-  it('adds the sizes when the total is known', () => {
-    expect(downloadLabel(job('downloading', 42), 500_000_000)).toBe(
-      'Downloading · 42% (210 MB of 500 MB)',
-    );
-  });
-
   it('says plain Downloading before any progress', () => {
     expect(downloadLabel(job('checking', 0))).toBe('Downloading');
     expect(downloadLabel(job('downloading', 0))).toBe('Downloading');

@@ -59,7 +59,7 @@ function tooLong(): EngineError {
   return engineError(
     'LINK_TOO_LONG',
     'That part is too long to work on in one go.',
-    'Pick a part of 3 hours or less with from and to.',
+    'Pick a part shorter than 3 hours with from and to.',
   );
 }
 

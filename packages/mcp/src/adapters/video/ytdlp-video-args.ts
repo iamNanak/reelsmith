@@ -10,12 +10,18 @@ export interface HelperPaths {
 const PROGRESS_TEMPLATE =
   'download:RSP %(progress.status)s %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(info.format_id)s';
 
-/** No cookies or sign-in flags, ever: Reelsmith never reads a browser's cookie store. */
+/**
+ * No cookies or sign-in flags, ever: Reelsmith never reads a browser's cookie store. UTF-8
+ * output, because on Windows yt-dlp otherwise prints in the system code page and a home such as
+ * C:\Users\Zoë comes back garbled.
+ */
 function baseArgs(helpers: HelperPaths): string[] {
   return [
     '--ignore-config',
     '--no-playlist',
     '--no-warnings',
+    '--encoding',
+    'utf-8',
     ...(helpers.deno === undefined ? [] : ['--js-runtimes', `deno:${helpers.deno}`]),
   ];
 }
@@ -49,6 +55,11 @@ function sectionArgs(range: VideoDownloadRequest['range']): string[] {
   ];
 }
 
+/** `-o` is a template: a `%` in the folder (a user's folder name) must be doubled. */
+function outputTemplate(req: VideoDownloadRequest): string {
+  return join(req.folder.replaceAll('%', '%%'), `${req.videoId}.%(ext)s`);
+}
+
 /** The download command. The URL is last, after `--`, so it can never act as an option. */
 export function downloadArgs(req: VideoDownloadRequest, helpers: HelperPaths): string[] {
   return [
@@ -63,7 +74,7 @@ export function downloadArgs(req: VideoDownloadRequest, helpers: HelperPaths): s
     '--progress-template',
     PROGRESS_TEMPLATE,
     '-o',
-    join(req.folder, `${req.videoId}.%(ext)s`),
+    outputTemplate(req),
     '--print',
     'after_move:filepath',
     '--',

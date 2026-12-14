@@ -173,10 +173,33 @@ describe('download_video as a job', () => {
   });
 
   it('the same call twice is the same job', async () => {
-    const t = await harness({ waitMs: 20, fetcherOverride: slowFetcher() });
+    const held = heldFetcher();
+    const t = await harness({ waitMs: 20, fetcherOverride: held.fetcher });
     const a = await t.call('download_video', { url: URL });
     const b = await t.call('download_video', { url: URL });
     expect(b.structured['jobId']).toBe(a.structured['jobId']);
+    held.release();
+    const done = await untilDone(t, a.structured['jobId']);
+    expect(done.structured['state']).toBe('succeeded');
+  });
+
+  it('counts the time spent checking the link against the wait', async () => {
+    const base = createFakeVideoFetcher();
+    const fetcher: VideoFetcher = {
+      ...base,
+      probe: async (url, opts) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return base.probe(url, opts);
+      },
+      download: async (req, opts) => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return base.download(req, opts);
+      },
+    };
+    const t = await harness({ waitMs: 300, fetcherOverride: fetcher });
+    const r = await t.call('download_video', { url: URL });
+    expect(['queued', 'running']).toContain(r.structured['state']);
+    await untilDone(t, r.structured['jobId']);
   });
 
   it('cancelling a running download through job_status leaves nothing behind', async () => {
@@ -212,6 +235,27 @@ async function untilPartFile(t: Harness): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('the download never started');
+}
+
+/** A fetcher whose download waits until the test releases it by hand. */
+function heldFetcher(): { fetcher: VideoFetcher; release: () => void } {
+  const base = createFakeVideoFetcher();
+  const gate = { open: (): void => undefined };
+  const opened = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  return {
+    fetcher: {
+      ...base,
+      download: async (req, opts) => {
+        await opened;
+        return base.download(req, opts);
+      },
+    },
+    release: () => {
+      gate.open();
+    },
+  };
 }
 
 function slowFetcher(): VideoFetcher {

@@ -10,7 +10,7 @@ const FORMAT = [
   '--merge-output-format',
   'mp4',
 ];
-const BASE = ['--ignore-config', '--no-playlist', '--no-warnings'];
+const BASE = ['--ignore-config', '--no-playlist', '--no-warnings', '--encoding', 'utf-8'];
 const TAIL = [
   '--max-filesize',
   '8G',
@@ -61,7 +61,7 @@ describe('downloadArgs', () => {
 
   it('adds deno when known', () => {
     const args = downloadArgs(req, { ffmpeg: '/bin/ffmpeg', deno: '/bin/deno' });
-    expect(args.slice(3, 5)).toEqual(['--js-runtimes', 'deno:/bin/deno']);
+    expect(args.slice(5, 7)).toEqual(['--js-runtimes', 'deno:/bin/deno']);
   });
 
   it('a range adds the section and exact cuts before the size limit', () => {
@@ -99,5 +99,15 @@ describe('downloadArgs', () => {
     expect(args.at(-1)).toBe(URL);
     expect(args.at(-2)).toBe('--');
     expect(args.join(' ')).not.toMatch(/cookie/i);
+  });
+
+  it('prints in UTF-8, so a non-ASCII home folder survives on Windows', () => {
+    const args = downloadArgs(req, {});
+    expect(args.slice(3, 5)).toEqual(['--encoding', 'utf-8']);
+  });
+
+  it('escapes % in the folder part of -o, not in the template', () => {
+    const args = downloadArgs({ ...req, folder: '/w/100% sure' }, {});
+    expect(args[args.indexOf('-o') + 1]).toBe('/w/100%% sure/dY7Gt90_O98.%(ext)s');
   });
 });

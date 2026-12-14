@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import { downloaderMissing } from '../../domain/ytdlp-errors.js';
 import type { VideoInfo } from '../../domain/video-probe.js';
+import { expectedLengthMs, rangeNeedsFfmpeg } from '../../domain/video-source.js';
 import type {
   DownloadProgress,
   VideoDownloadRequest,
@@ -25,10 +26,6 @@ export interface FakeVideoFetcherOptions {
 /** The placeholder file says how long the video it stands for is; the fake inspector reads it. */
 export const FAKE_VIDEO_MARK = 'fake video, durationMs=';
 
-function fakeLengthMs(info: VideoInfo, range: VideoDownloadRequest['range']): number {
-  return Math.round((range === undefined ? info.durationSec : range.toSec - range.fromSec) * 1000);
-}
-
 const STEPS = [10, 40, 70, 95];
 
 const DEFAULT_INFO: VideoInfo = {
@@ -44,20 +41,13 @@ const DEFAULT_INFO: VideoInfo = {
 
 const aborted = () => err(engineError('ABORTED', 'The download was cancelled.'));
 
-const needsFfmpeg = () =>
-  engineError(
-    'LINK_RANGE_NEEDS_FFMPEG',
-    'Downloading only part of a video needs ffmpeg.',
-    'Install ffmpeg (macOS: brew install ffmpeg), or download the whole video.',
-  );
-
 /** The reasons a download is refused before anything is written. */
 function refusal(
   options: FakeVideoFetcherOptions,
   range: VideoDownloadRequest['range'],
 ): EngineError | undefined {
   if (options.missing === true) return downloaderMissing();
-  if (range !== undefined && options.noFfmpeg === true) return needsFfmpeg();
+  if (range !== undefined && options.noFfmpeg === true) return rangeNeedsFfmpeg();
   return options.downloadError;
 }
 
@@ -77,7 +67,10 @@ async function fakeDownload(
   opts.onProgress?.({ stage: 'merging' });
   await mkdir(req.folder, { recursive: true });
   const path = join(req.folder, `${req.videoId}.mp4`);
-  await writeFile(path, `${FAKE_VIDEO_MARK}${String(fakeLengthMs(info, req.range))}`);
+  await writeFile(
+    path,
+    `${FAKE_VIDEO_MARK}${String(expectedLengthMs(info.durationSec, req.range))}`,
+  );
   return ok({ path, lowQuality: options.noFfmpeg === true });
 }
 

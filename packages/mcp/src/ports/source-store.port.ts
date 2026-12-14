@@ -23,8 +23,11 @@ export interface SourceFile {
 export interface SourceStore {
   /** `<REELSMITH_HOME>`, whose free space the download needs. */
   readonly homeDir: string;
-  /** A kept download: only when both the video and its sidecar exist. */
-  find(fileName: string): Promise<SourceFile | undefined>;
+  /**
+   * A kept download: only when both the video and its sidecar exist and the sidecar's videoId is
+   * exactly `videoId` (a case-insensitive disk finds `abc.mp4` for `ABC.mp4` too).
+   */
+  find(fileName: string, videoId: string): Promise<SourceFile | undefined>;
   /** The (created) folder a download of this key writes into; kept for resuming. */
   tempDir(key: string): Promise<string>;
   /**
@@ -36,5 +39,8 @@ export interface SourceStore {
     fileName: string;
     sidecar: SourceSidecar;
   }): Promise<Result<string, EngineError>>;
+  /** Deletes a key's temp folder. May throw (a Windows file still held open); callers catch. */
   removeTemp(key: string): Promise<void>;
+  /** Best effort: deletes temp folders not modified for `maxAgeMs`. Never throws. */
+  removeStaleTemps(maxAgeMs: number): Promise<void>;
 }

@@ -68,7 +68,7 @@ describe('checkRange', () => {
     const result = run({}, MAX + 1);
     expect(!result.ok && result.error.code).toBe('LINK_TOO_LONG');
     expect(!result.ok && result.error.hint).toBe(
-      'Pick a part of 3 hours or less with from and to.',
+      'Pick a part shorter than 3 hours with from and to.',
     );
   });
   it('exactly the maximum with no range is fine', () => {

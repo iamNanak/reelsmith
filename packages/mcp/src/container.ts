@@ -237,6 +237,7 @@ function workersFor(a: Adapters): Readonly<Record<JobKind, JobWorker>> {
       store: a.sourceStore,
       inspector: a.clipInspector,
       clock: a.clock,
+      logger: a.logger,
     }),
   };
 }

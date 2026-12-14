@@ -6,6 +6,7 @@ import { submitDownload, type DownloadPlan } from '../../application/download-vi
 import type { Services } from '../../application/services.js';
 import { formatIssues } from '../../domain/format-issues.js';
 import type { DownloadJobResult } from '../../domain/job.js';
+import { expectedLengthMs } from '../../domain/video-source.js';
 import { downloadLines } from './job-result-text.js';
 import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from './tool-kit.js';
 
@@ -77,8 +78,7 @@ function withExtra(text: string, extra: readonly string[]): string {
 }
 
 function lengthMs(plan: DownloadPlan): number {
-  const { info, range } = plan;
-  return Math.round((range === undefined ? info.durationSec : range.toSec - range.fromSec) * 1000);
+  return expectedLengthMs(plan.info.durationSec, plan.range);
 }
 
 function alreadySaved(plan: DownloadPlan, path: string): DownloadJobResult {
@@ -128,14 +128,21 @@ function savedReply(plan: DownloadPlan, saved: DownloadJobResult): CallToolResul
 
 async function jobReply(
   services: Services,
-  req: { plan: DownloadPlan; job: NonNullable<DownloadPlan['job']>; extra: ToolExtra },
+  req: {
+    plan: DownloadPlan;
+    job: NonNullable<DownloadPlan['job']>;
+    extra: ToolExtra;
+    startedAt: number;
+  },
 ): Promise<CallToolResult> {
   const { plan } = req;
+  // The checks and the probe already used part of the call's wait.
+  const spent = services.clock.now() - req.startedAt;
   const waited = await waitForJob({
     services,
     job: req.job,
     extra: req.extra,
-    waitMs: services.config.waitMs,
+    waitMs: Math.max(0, services.config.waitMs - spent),
   });
   const described = describeJob(services, waited);
   const known = waited.result?.warnings;
@@ -163,6 +170,7 @@ async function downloadTool(
     extra: ToolExtra;
   },
 ): Promise<CallToolResult> {
+  const startedAt = services.clock.now();
   const submitted = await submitDownload(
     {
       fetcher: services.videoFetcher,
@@ -181,7 +189,7 @@ async function downloadTool(
   const plan = submitted.value;
   if (plan.existing !== undefined) return savedReply(plan, alreadySaved(plan, plan.existing.path));
   if (plan.job === undefined) return errorResult(noJob());
-  return jobReply(services, { plan, job: plan.job, extra: req.extra });
+  return jobReply(services, { plan, job: plan.job, extra: req.extra, startedAt });
 }
 
 function noJob() {

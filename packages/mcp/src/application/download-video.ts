@@ -8,7 +8,7 @@ import {
 } from '@reelsmith/schema';
 import type { Job } from '../domain/job.js';
 import { checkRange, parseTimestamp, type SourceRange } from '../domain/time-range.js';
-import { parseVideoLink, type VideoLink } from '../domain/video-link.js';
+import { parseVideoLink, watchUrl, type VideoLink } from '../domain/video-link.js';
 import { refusalOf, type VideoInfo } from '../domain/video-probe.js';
 import {
   creditLine,
@@ -16,6 +16,7 @@ import {
   downloadKey,
   lowQualityIssue,
   MAX_SOURCE_SEC,
+  rangeNeedsFfmpeg,
   sourceFileName,
 } from '../domain/video-source.js';
 import type { SourceFile, SourceStore } from '../ports/source-store.port.js';
@@ -24,6 +25,8 @@ import type { FileInspector } from '../ports/work-store.port.js';
 import type { JobQueue } from './job-queue.js';
 
 const PROBE_MS = 25_000;
+/** Temp folders of downloads nobody resumed for a week are removed at the next submit. */
+const STALE_TEMP_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface DownloadDeps {
   readonly fetcher: VideoFetcher;
@@ -127,7 +130,32 @@ function warningsFor(info: VideoInfo, hasFfmpeg: boolean): PlanIssue[] {
   return warnings;
 }
 
+function otherVideo(asked: string, got: string): EngineError {
+  return engineError(
+    'DOWNLOAD_FAILED',
+    `yt-dlp answered for video ${got}, not ${asked}.`,
+    'Check the link; if it is right, update yt-dlp and try again.',
+  );
+}
+
+/** The probe, then whether this video can be taken at all from its details. */
+async function probeChecked(
+  deps: DownloadDeps,
+  link: VideoLink,
+  signal: AbortSignal | undefined,
+): Promise<Result<VideoInfo, EngineError>> {
+  const probed = await probeInTime(deps, link, signal);
+  if (!probed.ok) return probed;
+  if (probed.value.videoId !== link.videoId) {
+    return err(otherVideo(link.videoId, probed.value.videoId));
+  }
+  const refused = refusalOf(probed.value);
+  return refused === undefined ? probed : err(refused);
+}
+
 interface Checked {
+  /** The ID from the checked link: names the file, the job and the URL, never yt-dlp's. */
+  readonly videoId: string;
   readonly info: VideoInfo;
   readonly range?: SourceRange;
   readonly hasFfmpeg: boolean;
@@ -144,24 +172,20 @@ async function check(
   if (!bounds.ok) return bounds;
   const tools = await deps.fetcher.available();
   if (!tools.ok) return tools;
-  const probed = await probeInTime(deps, link.value, req.signal);
+  const probed = await probeChecked(deps, link.value, req.signal);
   if (!probed.ok) return probed;
   const info = probed.value;
-  const refused = refusalOf(info);
-  if (refused !== undefined) return err(refused);
+  const { videoId } = link.value;
   const range = checkRange(bounds.value, info.durationSec, MAX_SOURCE_SEC);
   if (!range.ok) return range;
   const hasFfmpeg = tools.value.ffmpeg !== undefined;
-  if (range.value !== undefined && !hasFfmpeg) {
-    return err(
-      engineError(
-        'LINK_RANGE_NEEDS_FFMPEG',
-        'Downloading only part of a video needs ffmpeg.',
-        'Install ffmpeg (macOS: brew install ffmpeg), or download the whole video.',
-      ),
-    );
-  }
-  return ok({ info, hasFfmpeg, ...(range.value === undefined ? {} : { range: range.value }) });
+  if (range.value !== undefined && !hasFfmpeg) return err(rangeNeedsFfmpeg());
+  return ok({
+    videoId,
+    info,
+    hasFfmpeg,
+    ...(range.value === undefined ? {} : { range: range.value }),
+  });
 }
 
 /**
@@ -174,15 +198,16 @@ export async function submitDownload(
 ): Promise<Result<DownloadPlan, EngineError>> {
   const checked = await check(deps, req);
   if (!checked.ok) return checked;
-  const { info, range, hasFfmpeg } = checked.value;
+  const { videoId, info, range, hasFfmpeg } = checked.value;
   const warnings = warningsFor(info, hasFfmpeg);
   const base = { info, warnings, ...(range === undefined ? {} : { range }) };
-  const existing = await deps.store.find(sourceFileName(info.videoId, range));
+  const existing = await deps.store.find(sourceFileName(videoId, range), videoId);
   if (existing !== undefined) return ok({ ...base, existing });
   const needed = diskNeeded(info.estimatedBytes);
   const free = await deps.files.freeBytes(deps.store.homeDir);
   if (free < needed) return err(notEnoughSpace(needed, free));
-  const key = downloadKey(info.videoId, range);
+  await deps.store.removeStaleTemps(STALE_TEMP_MS);
+  const key = downloadKey(videoId, range);
   const earlier = await deps.queue.findReusable(key);
   const job = await deps.queue.submit({
     kind: 'download',
@@ -190,8 +215,8 @@ export async function submitDownload(
     force: earlier?.state === 'succeeded',
     input: {
       download: {
-        url: `https://www.youtube.com/watch?v=${info.videoId}`,
-        videoId: info.videoId,
+        url: watchUrl(videoId),
+        videoId,
         title: info.title,
         channel: info.channel,
         durationSec: info.durationSec,

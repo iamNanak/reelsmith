@@ -11,16 +11,9 @@ export function stageWord(stage: string): string {
   return STAGE_WORDS[stage.toLowerCase()] ?? 'Downloading';
 }
 
-function megabytes(bytes: number): string {
-  return `${String(Math.round(bytes / 1_000_000))} MB`;
-}
-
-/** "Downloading · 42% (210 MB of 500 MB)"; the sizes only when the total is known. */
-export function downloadLabel(job: JobView, totalBytes?: number): string {
+/** "Downloading · 42%"; the one word alone before any progress and while merging or saving. */
+export function downloadLabel(job: JobView): string {
   const word = stageWord(job.stage);
   if (word !== 'Downloading' || job.percent <= 0) return word;
-  const percent = Math.round(job.percent);
-  if (totalBytes === undefined || totalBytes <= 0) return `${word} · ${String(percent)}%`;
-  const done = (totalBytes * job.percent) / 100;
-  return `${word} · ${String(percent)}% (${megabytes(done)} of ${megabytes(totalBytes)})`;
+  return `${word} · ${String(Math.round(job.percent))}%`;
 }

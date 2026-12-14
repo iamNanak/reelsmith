@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { engineError, err, type PlanIssue } from '@reelsmith/schema';
-import { rm } from 'node:fs/promises';
+import { readdir, rm, utimes } from 'node:fs/promises';
 import { createFakeVideoFetcher } from '../../src/adapters/fakes/fake-video-fetcher.adapter.js';
 import { submitDownload } from '../../src/application/download-video.js';
 import type { VideoFetcher } from '../../src/ports/video-fetcher.port.js';
@@ -29,6 +29,23 @@ describe('submitDownload refusals', () => {
     expect(codeOf(await submitDownload(priv.deps, { url: URL }))).toBe('LINK_PRIVATE');
     const long = await setup({ fetcher: { info: { durationSec: 4 * 3600 } } });
     expect(codeOf(await submitDownload(long.deps, { url: URL }))).toBe('LINK_TOO_LONG');
+  });
+
+  it('refuses a part of exactly 3 hours, which analyze would refuse after the download', async () => {
+    const s = await setup({ fetcher: { info: { durationSec: 4 * 3600 } } });
+    const result = await submitDownload(s.deps, { url: URL, from: 0, to: '3:00:00' });
+    expect(codeOf(result)).toBe('LINK_TOO_LONG');
+    const under = await submitDownload(s.deps, { url: URL, from: 0, to: '2:59:59' });
+    expect(under.ok).toBe(true);
+    if (under.ok) await finished(s, under.value.job);
+  });
+
+  it('refuses when yt-dlp answers for another video than the link names', async () => {
+    const s = await setup({ fetcher: { info: { videoId: 'zzzzzzzzzzz' } } });
+    const result = await submitDownload(s.deps, { url: URL });
+    expect(codeOf(result)).toBe('DOWNLOAD_FAILED');
+    expect(await s.queue.findReusable('download:dY7Gt90_O98:all')).toBeUndefined();
+    expect(await s.queue.findReusable('download:zzzzzzzzzzz:all')).toBeUndefined();
   });
 
   it('refuses a range without ffmpeg', async () => {
@@ -122,5 +139,17 @@ describe('submitDownload', () => {
       'credit: Test video by Test channel, https://www.youtube.com/watch?v=dY7Gt90_O98 (CC BY)',
     );
     await finished(s, result.value.job);
+  });
+
+  it('removes temp folders left untouched for over 7 days', async () => {
+    const s = await setup();
+    const old = await s.deps.store.tempDir('download:abandoned:all');
+    const longAgo = new Date(Date.now() - 8 * 24 * 3600 * 1000);
+    await utimes(old, longAgo, longAgo);
+    const result = await submitDownload(s.deps, { url: URL });
+    if (result.ok) await finished(s, result.value.job);
+    expect(await readdir(join(s.home, '.work', 'downloads'))).not.toContain(
+      'download_abandoned_all',
+    );
   });
 });

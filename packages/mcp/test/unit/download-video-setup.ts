@@ -20,6 +20,7 @@ import { JobBook } from '../../src/application/job-book.js';
 import { JobQueue, type JobWorker } from '../../src/application/job-queue.js';
 import type { Job } from '../../src/domain/job.js';
 import type { ClipInspector } from '../../src/ports/clip-inspector.port.js';
+import type { SourceStore } from '../../src/ports/source-store.port.js';
 import type { VideoFetcher } from '../../src/ports/video-fetcher.port.js';
 
 export const GIB = 1024 ** 3;
@@ -50,6 +51,8 @@ export interface SetupOptions {
   readonly freeBytes?: number;
   readonly inspector?: ClipInspector;
   readonly fetcherOverride?: VideoFetcher;
+  /** Wraps the real store, e.g. to make removeTemp throw like a locked file on Windows. */
+  readonly wrapStore?: (store: SourceStore) => SourceStore;
 }
 
 function queueFor(dir: string, worker: JobWorker): JobQueue {
@@ -71,7 +74,8 @@ export async function setup(options: SetupOptions = {}): Promise<Setup> {
   const dir = await mkdtemp(join(tmpdir(), 'reelsmith-dl-'));
   homes.push(dir);
   const fetcher = options.fetcherOverride ?? createFakeVideoFetcher(options.fetcher);
-  const store = createFsSourceStore(dir);
+  const real = createFsSourceStore(dir);
+  const store = options.wrapStore?.(real) ?? real;
   const inspector = options.inspector ?? fakeLength(343_000);
   const worker = createDownloadWorker({ fetcher, store, inspector, clock: createSystemClock() });
   const queue = queueFor(dir, worker);

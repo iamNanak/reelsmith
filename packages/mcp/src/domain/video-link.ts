@@ -20,6 +20,11 @@ const YOUTUBE_HOSTS = new Set([
 const NOT_IDS = new Set(['videoseries']);
 const PATH_KINDS = new Set(['shorts', 'live', 'embed']);
 
+/** The plain watch URL of one video: the only URL yt-dlp is given, and the one credited. */
+export function watchUrl(videoId: string): string {
+  return `https://www.youtube.com/watch?v=${videoId}`;
+}
+
 function invalid(): EngineError {
   return engineError(
     'LINK_INVALID',
@@ -75,5 +80,5 @@ export function parseVideoLink(raw: string): Result<VideoLink, EngineError> {
   const videoId = idFromPath(host, segments, url);
   if (videoId === undefined || NOT_IDS.has(videoId) || !VIDEO_ID.test(videoId))
     return err(notAVideo());
-  return ok({ videoId, url: `https://www.youtube.com/watch?v=${videoId}` });
+  return ok({ videoId, url: watchUrl(videoId) });
 }
