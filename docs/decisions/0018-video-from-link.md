@@ -44,7 +44,8 @@ Three gaps stood in the way:
    (YouTube has AI-dubbed tracks), merged into mp4. `--max-filesize 8G` is the last guard.
 6. **A range.** `from` and `to` (seconds, `mm:ss` or `h:mm:ss`) fetch only a part, through
    yt-dlp's `--download-sections` with ffmpeg. The part must be at least 1 s, end before the
-   video's end, and be at most 3 h (`MAX_SOURCE_SEC`, the same limit as analyze).
+   video's end, and be shorter than 3 h (`MAX_SOURCE_SEC` is 3 h minus 1 s: analyze refuses 3 h
+   and more, so a part of exactly 3 h is refused before the download, not after it).
 
 ### Files
 
@@ -57,31 +58,56 @@ Three gaps stood in the way:
 - `sources/` is visible to the user (not under `.work`) because it is their source, and `analyze`
   needs a path that does not change (a cached analysis is reused only for the same path).
 - The sidecar holds the link, ID, title, channel, licence, range, download time and yt-dlp version.
-- yt-dlp writes only into the temp folder. The file is moved into `sources/` once it is complete,
-  after its length is checked. The sidecar is written first (atomically), then the rename, so a
-  crash leaves at most a lone sidecar, which `find` ignores.
-- **Never overwrites.** If another file already has the name, the job fails with `DOWNLOAD_FAILED`.
+- yt-dlp writes only into the temp folder (`--encoding utf-8`, and a `%` in the folder is doubled
+  in `-o`). The finished file is found by listing that folder for `<videoId>.*`, skipping `.part`,
+  `.ytdl` and `.temp` files and preferring `.mp4`; the path yt-dlp prints is only a hint, because
+  on Windows it can come back garbled for a non-ASCII home such as `C:\Users\Zoë`.
+- The file is moved into `sources/` once it is complete, after its length is checked. The sidecar
+  is written first (atomically), then the move, so a crash leaves at most a lone sidecar, which
+  `find` ignores. The move retries a briefly locked file (`EPERM`, `EBUSY`, `EACCES`, up to 5
+  times) and copies then deletes across disks (`EXDEV`).
+- **Never overwrites.** If another file already has the name (checked right before each move try,
+  and the cross-disk copy uses `COPYFILE_EXCL`), the job fails with `DOWNLOAD_FAILED`.
 - **Orphan adoption.** A video in `sources/` with no sidecar and the same size as the new download
   is our own earlier save that crashed between the two steps. It gets its sidecar and is reused.
-- A repeat request whose file and sidecar both exist answers at once with the saved path and no job.
+- A repeat request whose file and sidecar both exist, and whose sidecar `videoId` is exactly the
+  asked ID (a case-insensitive disk also finds `abc.mp4` for `ABC.mp4`), answers at once with the
+  saved path and no job.
+- **Abandoned temp folders.** At each download submit, temp folders under `.work/downloads/` not
+  modified for more than 7 days are removed, best effort.
 
 ### The job
 
 - Kind `download` (id prefix `dl`), key `download:<videoId>:<from>-<to>`. The same key returns the
-  same job; a failed job runs again.
-- Before queuing, inside the tool call (so errors come back at once): check the link, probe the
-  video with yt-dlp (metadata only, about 25 s limit) and refuse what cannot work, check the range,
-  then check free disk space (estimated size x 1.5 plus 1 GB; 3 GB when the size is unknown), then
-  look for an already saved file.
-- Stages: checking, downloading (percent, 0 to 95), merging, saving. A part download goes through
-  ffmpeg and gives no percent, so it shows as an indeterminate stage.
-- **Cancel** kills yt-dlp and removes the temp folder; nothing reaches `sources/`.
+  same job; a failed job runs again. The video ID in the key, the file name and the URL is always
+  the one read from the link; if yt-dlp's probe answers for another ID, it is `DOWNLOAD_FAILED`.
+- **Downloads share the engine queue and lock** with analyze, render and the other jobs: while a
+  download runs, other engine jobs wait, and a download waits for them.
+- Before queuing, inside the tool call (so errors come back at once), in this order: check the
+  link, probe the video with yt-dlp (metadata only, about 25 s limit) and refuse what cannot work,
+  check the range, then look for an already saved file, then check free disk space (estimated size
+  x 1.5 plus 1 GB; 3 GB when the size is unknown). The checks and the probe count against the
+  tool's wait: the call then waits only for what is left of it. One `yt-dlp --version` check
+  serves the whole call (kept 30 s).
+- Stages: checking, downloading (percent, 0 to 95), merging, saving. Progress is reported only
+  when the whole percent or the stage changes. A part download goes through ffmpeg and gives no
+  byte counts, so it shows 0% "Downloading" until it finishes.
+- **Cancel** stops yt-dlp and removes the temp folder; nothing reaches `sources/`. yt-dlp's child
+  ffmpeg is not killed with it (the process runner stops only the direct child), so it may finish
+  its part; on Windows it can hold the temp folder, which is then left behind with a warning in
+  the log and removed later as an abandoned folder. A cancel in the few milliseconds between the
+  last check and the move into `sources/` can still let the file be saved. A temp folder that
+  cannot be removed never fails or un-cancels the job.
 - **Failure or server restart** keeps the temp folder. `recoverOrphans` marks a job from a stopped
   server failed (existing behaviour); asking again resumes from yt-dlp's `.part` file.
 - **Length check.** The finished file must exist and its probed length must be within 2 s of what
   was asked for (the range, or the whole video), else `DOWNLOAD_INCOMPLETE`.
-- The reply gives `path`, `title`, `channel`, `durationMs`, `licence`, the range and warnings, then
-  the next step: `analyze` the path, and for a video over 180 s `find_clips`.
+- **Two reply shapes.** The `download_video` reply (a saved file, or a download that finished
+  within the wait) has flat `path`, `videoId`, `title`, `channel`, `durationMs`, `licence`, the
+  range and warnings; its text starts with `path:`. `job_status` on a download job nests the same
+  facts under `download.*` (`download.path`, `download.title`, ...), and its text says `saved:`.
+  Both end with the next step: `analyze {clipPath: "<path>"}` (the path JSON-quoted), and for a
+  video over 180 s `find_clips`.
 
 ### Error codes
 
@@ -118,7 +144,8 @@ Warnings (never block): `LINK_LOW_QUALITY` (no ffmpeg, so not 1080p), `LINK_CRED
   with a Cancel button. When it finishes, the clip opens as a local file does.
 - **Reload-safe:** the running download (link, range, jobId) is kept in `localStorage`
   (`link-jobs.ts`, the same pattern as the music install). After a reload the Studio keeps
-  following the job, then opens the clip. A lost stream keeps the saved job.
+  following the job, then opens the clip. A lost stream keeps the saved job and shows a Reconnect
+  button that follows it again.
 - **Errors** get a Studio hint each, for example `DOWNLOADER_MISSING`: "Install yt-dlp:
   brew install yt-dlp".
 - **"Pick a moment" for sources over 180 s.** The open flow no longer makes a whole-video starter
@@ -147,7 +174,9 @@ Warnings (never block): `LINK_LOW_QUALITY` (no ffmpeg, so not 1080p), `LINK_CRED
 - **Slow.** A measured 94 MB download took 1 min 50 s (YouTube's pacing, about 0.85 MB/s). A
   one-hour 1080p talk can take 20 minutes or more, so cancel and resume matter.
 - **Disk.** The estimate for formats without a stated size is rough; `--max-filesize 8G` is the
-  final guard. `sources/` is never cleaned by Reelsmith.
+  final guard. `sources/` is never cleaned by Reelsmith; temp folders are, after 7 days.
+- **A long download blocks the engine.** It holds the queue and lock, so an analyze or render
+  asked for meanwhile waits until the download ends or is cancelled.
 - **Windows and Linux.** The yt-dlp lookup goes through `findBinary` and is tested with fakes only;
   no Windows machine was available.
 - **Golden renders are unaffected:** no render, encode or analyze change.

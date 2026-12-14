@@ -595,9 +595,16 @@ Tool `download_video { url, from?, to? }`: a YouTube link (watch, `youtu.be`, sh
 → the video saved as `<home>/sources/youtube/<id>[ from-to].mp4` with `<file>.mp4.json` beside it,
 through the `VideoFetcher` port (the user's own yt-dlp, found by `findBinary`; ffmpeg and deno
 optional; never cookies) and the `SourceStore` port. Job kind `download` (prefix `dl`), key
-`download:<id>:<from>-<to>`; the link, probe, range and disk checks run inside the tool call. A
-saved file answers at once with no job. Reply: `path`, `title`, `channel`, `durationMs`, `licence`,
-`range`, `warnings`. Errors: `LINK_INVALID`, `LINK_UNSUPPORTED`, `LINK_NOT_A_VIDEO`,
+`download:<id>:<from>-<to>`, always the link's ID (a probe for another ID is `DOWNLOAD_FAILED`).
+Downloads share the engine queue and lock with the other jobs. Inside the tool call, in order: the
+link, the probe, the range, the saved-file lookup (a saved file whose sidecar has the same
+`videoId` answers at once with no job), then the disk check; the remaining wait is the tool's wait
+minus that time. Temp folders untouched for 7 days are removed at submit. A range download shows
+0% "Downloading" until it finishes. Cancel stops yt-dlp, but its child ffmpeg may finish its part,
+and a cancel in the few-millisecond window before the move into `sources/` can still save the file.
+Reply: flat `path`, `videoId`, `title`, `channel`, `durationMs`, `licence`, `range`, `warnings`
+(text starts `path:`); `job_status` nests them under `download.*` and its text says `saved:`. The
+Studio shows a Reconnect button after a lost stream. Errors: `LINK_INVALID`, `LINK_UNSUPPORTED`, `LINK_NOT_A_VIDEO`,
 `LINK_RANGE_INVALID`, `LINK_TOO_LONG`, `LINK_RANGE_NEEDS_FFMPEG`, `LINK_LIVE`, `LINK_PRIVATE`,
 `LINK_MEMBERS_ONLY`, `LINK_SIGN_IN`, `LINK_GEO_BLOCKED`, `LINK_UNAVAILABLE`, `LINK_NO_DURATION`,
 `LINK_BOT_CHECK`, `LINK_NETWORK`, `DOWNLOADER_MISSING`, `DOWNLOADER_OUTDATED`, `DISK_FULL`,
