@@ -5,7 +5,7 @@ import { createFakeBackdropMaker } from './adapters/fakes/fake-backdrop-maker.ad
 import { createFakeBrollProbe } from './adapters/fakes/fake-broll-probe.js';
 import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
 import { createFakeClipCutter } from './adapters/fakes/fake-clip-cutter.adapter.js';
-import { createFakeClipInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
+import { createFakeSourceInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
 import {
   createFakeAssetCatalog,
   createFakeFrameGrabber,
@@ -77,7 +77,7 @@ function stateless(): Omit<
     projectExporter: createFakeProjectExporter(),
     loudness: createFakeLoudnessScanner(),
     cutter: createFakeClipCutter(),
-    clipInspector: createFakeClipInspector(),
+    clipInspector: createFakeSourceInspector(),
   };
 }
 

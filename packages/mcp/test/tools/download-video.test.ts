@@ -179,10 +179,11 @@ describe('download_video as a job', () => {
     expect(b.structured['jobId']).toBe(a.structured['jobId']);
   });
 
-  it('cancelling through job_status leaves nothing in sources', async () => {
+  it('cancelling a running download through job_status leaves nothing behind', async () => {
     const t = await harness({ waitMs: 20, fetcherOverride: hangingFetcher() });
     const queued = await t.call('download_video', { url: URL });
     const id = queued.structured['jobId'];
+    await untilPartFile(t);
     const cancelled = await t.call('job_status', { jobId: id, cancel: true });
     expect(cancelled.structured['state']).toBe('cancelled');
     expect(await sources(t)).toEqual([]);
@@ -198,6 +199,20 @@ describe('download_video as a job', () => {
     expect(r.structured['state']).toBe('failed');
   });
 });
+
+/** Waits until the hanging fetcher has written its partial file, so the cancel is mid-download. */
+async function untilPartFile(t: Harness): Promise<void> {
+  const root = join(t.home, '.work', 'downloads');
+  for (let i = 0; i < 200; i++) {
+    const folders = await readdir(root).catch(() => []);
+    for (const folder of folders) {
+      const files = await readdir(join(root, folder)).catch(() => []);
+      if (files.some((f) => f.endsWith('.part'))) return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('the download never started');
+}
 
 function slowFetcher(): VideoFetcher {
   const base = createFakeVideoFetcher();
@@ -251,5 +266,19 @@ describe('download_video errors', () => {
     expect(r.text.startsWith(`${c.code}:`)).toBe(true);
     expect(r.text).toContain('hint:');
     expect(await sources(t)).toEqual([]);
+  });
+});
+
+describe('download_video in plain fake mode (no inspector override)', () => {
+  it('finishes a whole video and a part, each with its path', async () => {
+    h = await startHarness();
+    const whole = await h.call('download_video', { url: URL });
+    expect(whole.isError).toBe(false);
+    expect(whole.structured).toMatchObject({ state: 'succeeded', durationMs: 343_000 });
+    const part = await h.call('download_video', { url: URL, from: 10, to: 40 });
+    expect(part.isError).toBe(false);
+    expect(part.structured).toMatchObject({ state: 'succeeded', durationMs: 30_000 });
+    expect(String(part.structured['path'])).toMatch(/10-40\.mp4$/u);
+    expect(await sources(h)).toHaveLength(4);
   });
 });

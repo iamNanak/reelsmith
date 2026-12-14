@@ -7,7 +7,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { createFakeClipInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
 import { createFsClipStore } from './adapters/fs-clip-store.adapter.js';
 import { createFsJobStore } from './adapters/fs-job-store.adapter.js';
@@ -235,7 +234,7 @@ function workersFor(a: Adapters): Readonly<Record<JobKind, JobWorker>> {
     download: createDownloadWorker({
       fetcher: a.videoFetcher,
       store: a.sourceStore,
-      inspector: a.clipInspector ?? createFakeClipInspector(),
+      inspector: a.clipInspector,
       clock: a.clock,
     }),
   };

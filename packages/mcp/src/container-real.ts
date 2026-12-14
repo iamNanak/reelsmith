@@ -104,8 +104,8 @@ export interface EngineAdapters {
   readonly faceTracks?: FaceTrackReader;
   /** Cuts a long source's clip into its own file (encode's cutSpan); none → no long sources. */
   readonly cutter?: ClipCutter;
-  /** Video B-roll facts (encode's inspectClip); none → clips play from their start. */
-  readonly clipInspector?: ClipInspector;
+  /** Video facts (encode's inspectClip): B-roll clips, and the length check of a downloaded video. */
+  readonly clipInspector: ClipInspector;
   /** Draft windows and the audio master for the Studio preview; none → no drafts. */
   readonly draftRenderer?: DraftRenderer;
   /** What drafts depend on besides the plan (engine build, style, shots, sounds). */

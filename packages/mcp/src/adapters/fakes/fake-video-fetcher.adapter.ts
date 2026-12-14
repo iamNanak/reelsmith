@@ -22,6 +22,13 @@ export interface FakeVideoFetcherOptions {
   readonly noFfmpeg?: boolean;
 }
 
+/** The placeholder file says how long the video it stands for is; the fake inspector reads it. */
+export const FAKE_VIDEO_MARK = 'fake video, durationMs=';
+
+function fakeLengthMs(info: VideoInfo, range: VideoDownloadRequest['range']): number {
+  return Math.round((range === undefined ? info.durationSec : range.toSec - range.fromSec) * 1000);
+}
+
 const STEPS = [10, 40, 70, 95];
 
 const DEFAULT_INFO: VideoInfo = {
@@ -55,10 +62,11 @@ function refusal(
 }
 
 async function fakeDownload(
-  options: FakeVideoFetcherOptions,
+  setup: { options: FakeVideoFetcherOptions; info: VideoInfo },
   req: VideoDownloadRequest,
   opts: DownloadOptions = {},
 ): Promise<Result<VideoDownloadResult, EngineError>> {
+  const { options, info } = setup;
   const refused = refusal(options, req.range);
   if (refused !== undefined) return err(refused);
   for (const percent of STEPS) {
@@ -69,7 +77,7 @@ async function fakeDownload(
   opts.onProgress?.({ stage: 'merging' });
   await mkdir(req.folder, { recursive: true });
   const path = join(req.folder, `${req.videoId}.mp4`);
-  await writeFile(path, 'fake video');
+  await writeFile(path, `${FAKE_VIDEO_MARK}${String(fakeLengthMs(info, req.range))}`);
   return ok({ path, lowQuality: options.noFfmpeg === true });
 }
 
@@ -92,6 +100,6 @@ export function createFakeVideoFetcher(options: FakeVideoFetcherOptions = {}): V
       if (opts?.signal?.aborted === true) return Promise.resolve(aborted());
       return Promise.resolve(options.probeError ? err(options.probeError) : ok(info));
     },
-    download: (req, opts) => fakeDownload(options, req, opts),
+    download: (req, opts) => fakeDownload({ options, info }, req, opts),
   };
 }
