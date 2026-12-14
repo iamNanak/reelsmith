@@ -14,6 +14,8 @@ import type { ProjectExporter } from '../ports/project-exporter.port.js';
 import type { ClipStore } from '../ports/clip-store.port.js';
 import type { ClipCutter } from '../ports/clip-cutter.port.js';
 import type { FaceTrackReader, LoudnessScanner } from '../ports/clip-signals.port.js';
+import type { SourceStore } from '../ports/source-store.port.js';
+import type { VideoFetcher } from '../ports/video-fetcher.port.js';
 import type { ShotScanner } from '../ports/shot-scanner.port.js';
 import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { BrollGenerator } from '../ports/broll-generator.port.js';
@@ -65,6 +67,10 @@ export interface Services extends AnalyzeDeps, PlanEditDeps, RenderDeps, CloneDe
   /** Editor timelines and the graphics overlay; real mode provides it (export_project). */
   readonly projectExporter?: ProjectExporter;
   readonly clips: ClipStore;
+  /** The user's own yt-dlp for download_video. */
+  readonly videoFetcher: VideoFetcher;
+  /** Where downloaded videos are saved (`<home>/sources/youtube`). */
+  readonly sourceStore: SourceStore;
   /** Shots and keyframes for find_clips; both real and fake mode provide it. */
   readonly shotScanner?: ShotScanner;
   /** The source's loudness for find_clips' Energy grade; none → Energy is not scored. */

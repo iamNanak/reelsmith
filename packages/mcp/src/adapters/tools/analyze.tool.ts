@@ -16,7 +16,7 @@ import { describeJob, errorResult, textResult, waitForJob, type ToolExtra } from
 const STILL_SIZE_PX = 512;
 const MAX_STILLS = 6;
 
-const DESCRIPTION = `Analyse a video clip: transcript with word timings, filler words, suggested cuts, stills, person-mask and face-track status. Call this first.
+const DESCRIPTION = `Analyse a video clip (a YouTube link? call download_video first and pass its path): transcript with word timings, filler words, suggested cuts, stills, person-mask and face-track status. Call this first.
 Returns analysisId (put it in the plan's source.analysisId), a compact numbered transcript ("[0.4s] 0:Nobody 1:tells 2:~um": the number is the word index used for anchors, ~ marks a filler), suggested cuts and up to 6 stills.
 Long transcripts come in pages; pass transcriptPage to read more. Videos up to 3 hours are accepted (podcasts, webinars, streams); over 3 minutes, pass language when you know it (faster model) and go on with find_clips. If the analysis takes longer than the wait budget you get a jobId: poll job_status, then call analyze again with the same clipPath (instant once done).`;
 

@@ -6,30 +6,8 @@
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { findBinary } from '@reelsmith/platform';
 import { err, ok, type EngineError, type Result } from '@reelsmith/schema';
-import { createFakeBackdropMaker } from './adapters/fakes/fake-backdrop-maker.adapter.js';
-import { createFakeBrollProbe } from './adapters/fakes/fake-broll-probe.js';
-import { createMemoryAssetInstaller } from './adapters/fakes/fake-asset-installer.adapter.js';
-import { createFakeClipAnalyzer } from './adapters/fakes/fake-clip-analyzer.adapter.js';
-import {
-  createFakeAssetCatalog,
-  createFakeFrameGrabber,
-  createFakeMusicLibrary,
-  createFakeSlotValidator,
-  createFakeStyleCatalog,
-} from './adapters/fakes/fake-engine.adapter.js';
-import { createFakeProjectExporter } from './adapters/fakes/fake-project-exporter.adapter.js';
-import { createFakeReelRenderer } from './adapters/fakes/fake-reel-renderer.adapter.js';
-import { createFakeShareCopier } from './adapters/fakes/fake-share-copier.adapter.js';
-import { createFakeClipCutter } from './adapters/fakes/fake-clip-cutter.adapter.js';
-import { createFakeShotScanner } from './adapters/fakes/fake-shot-scanner.adapter.js';
 import { createFakeClipInspector } from './adapters/fakes/fake-clip-inspector.adapter.js';
-import { createFakeLoudnessScanner } from './adapters/fakes/fake-loudness-scanner.adapter.js';
-import { createFsFaceTrackReader } from './adapters/fs-face-track-reader.adapter.js';
-import { createFakeSubtitleMaker } from './adapters/fakes/fake-subtitle-maker.adapter.js';
-import { createFakeStyleLearner } from './adapters/fakes/fake-style-learner.adapter.js';
 import { createFileEngineLock } from './adapters/file-engine-lock.adapter.js';
 import { createFsClipStore } from './adapters/fs-clip-store.adapter.js';
 import { createFsJobStore } from './adapters/fs-job-store.adapter.js';
@@ -41,26 +19,31 @@ import {
   createNodeProcessInfo,
   createSystemClock,
 } from './adapters/system.adapter.js';
-import { createVizVisualCatalog } from './adapters/viz-visual-catalog.adapter.js';
 import { createAnalyzeWorker } from './application/analyze-clip.js';
 import { createCloneWorker } from './application/clone-style.js';
 import { createExportProjectWorker } from './application/export-project.js';
 import { createCutWorker } from './application/clip-cut.js';
+import { createDownloadWorker } from './application/download-video-worker.js';
 import { createShotsWorker } from './application/find-clips.js';
 import { createInstallWorker } from './application/install-assets.js';
 import { JobBook } from './application/job-book.js';
-import { JobQueue, type JobQueueDeps, type JobWorker } from './application/job-queue.js';
+import { JobQueue, type JobWorker } from './application/job-queue.js';
 import { createRenderWorker } from './application/render-worker.js';
 import { createStoryWorker } from './application/story-worker.js';
 import type { Services } from './application/services.js';
-import { assetDirsFor, createBrollKit, createRealAssetInstaller } from './container-assets.js';
+import { createBrollKit, createInstaller } from './container-assets.js';
 import { draftServiceFor, fakeDraftAdapters } from './container-draft.js';
+import { fakeAdapters } from './container-fake.js';
+import { createVideoKit } from './container-video.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
+import type { JobKind } from './domain/job.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
 import type { AssetInstaller } from './ports/asset-installer.port.js';
 import type { BrollGenerator } from './ports/broll-generator.port.js';
 import type { BrollLibrary } from './ports/broll-library.port.js';
 import type { ClipStore } from './ports/clip-store.port.js';
+import type { SourceStore } from './ports/source-store.port.js';
+import type { VideoFetcher } from './ports/video-fetcher.port.js';
 import type { ReceiptSource } from './ports/receipt-source.port.js';
 import type { Clock } from './ports/clock.port.js';
 import type { EngineLock, JobStore, ProcessInfo } from './ports/job-store.port.js';
@@ -88,6 +71,10 @@ export interface Adapters extends EngineAdapters {
   readonly broll: BrollLibrary;
   readonly receipts: ReceiptSource;
   readonly generator: BrollGenerator;
+  /** The user's own yt-dlp (download_video), or a fake. */
+  readonly videoFetcher: VideoFetcher;
+  /** Downloaded videos: `<home>/sources/youtube`. */
+  readonly sourceStore: SourceStore;
 }
 
 export interface ContainerOptions {
@@ -129,16 +116,31 @@ export async function createContainer(
   const homeDir = options.homeDir ?? homedir();
   const env = options.env ?? process.env;
   const config = readConfig(env, homeDir, process.platform);
-  const installer = createInstaller(options, { env, homeDir });
+  const installer = createInstaller({
+    real: options.mode === 'real',
+    env,
+    homeDir,
+    findBinary: options.findBinary,
+  });
   const kit = createBrollKit({ real: options.mode === 'real', env, homeDir, config });
-  const infra = { ...infraAdapters(config, options), installer, ...kit, ...options.overrides };
+  const video = createVideoKit({ real: options.mode === 'real', home: config.home, env, options });
+  const infra = {
+    ...infraAdapters(config, options),
+    installer,
+    ...kit,
+    ...video,
+    ...options.overrides,
+  };
   for (const warning of config.warnings) {
     infra.logger.warn(warning);
   }
   const engine =
     options.mode === 'real'
       ? await realEngine({ options, env, homeDir, infra })
-      : ok({ ...(await fakeAdapters({ config, options, infra })), ...fakeDraftAdapters() });
+      : ok({
+          ...(await fakeAdapters({ stepMs: options.fakeStepMs ?? config.fakeStepMs, infra })),
+          ...fakeDraftAdapters(),
+        });
   if (!engine.ok) {
     infra.logger.error('reelsmith mcp cannot start its engine', { ...engine.error });
     return err(engine.error);
@@ -163,18 +165,6 @@ const ENGINE_PORTS = [
   'brollProbe',
 ] as const;
 
-/** The optional-download store: real on this computer, in memory in fake mode. */
-function createInstaller(
-  options: ContainerOptions,
-  at: { env: Readonly<Record<string, string | undefined>>; homeDir: string },
-): AssetInstaller {
-  if (options.mode !== 'real') return createMemoryAssetInstaller();
-  const lookup = options.findBinary;
-  const findTool =
-    lookup === undefined ? {} : { findBinary: (name: string) => lookup(name, { ...at.env }) };
-  return createRealAssetInstaller(assetDirsFor(at.env, at.homeDir), findTool);
-}
-
 async function realEngine(req: {
   options: ContainerOptions;
   env: Readonly<Record<string, string | undefined>>;
@@ -194,49 +184,11 @@ async function realEngine(req: {
   });
 }
 
-async function fakeAdapters(req: {
-  config: ServerConfig;
-  options: ContainerOptions;
-  infra: InfraAdapters;
-}): Promise<EngineAdapters> {
-  const { config, options, infra } = req;
-  const stepMs = options.fakeStepMs ?? config.fakeStepMs;
-  const ffmpegPath = await findBinary('ffmpeg');
-  return {
-    analyzer: createFakeClipAnalyzer({
-      examplePath: exampleAnalysisPath(),
-      files: infra.files,
-      clock: infra.clock,
-      stepMs,
-    }),
-    renderer: createFakeReelRenderer({
-      clock: infra.clock,
-      stepMs,
-      steps: 20,
-      ...(ffmpegPath === undefined ? {} : { ffmpegPath }),
-    }),
-    grabber: createFakeFrameGrabber(),
-    validator: createFakeSlotValidator(),
-    styles: createFakeStyleCatalog(),
-    music: createFakeMusicLibrary(infra.installer),
-    assets: createFakeAssetCatalog(),
-    visuals: createVizVisualCatalog(),
-    learner: createFakeStyleLearner(),
-    backdrops: createFakeBackdropMaker(),
-    brollProbe: createFakeBrollProbe(),
-    shareCopier: createFakeShareCopier(),
-    subtitleMaker: createFakeSubtitleMaker(),
-    projectExporter: createFakeProjectExporter(),
-    shotScanner: createFakeShotScanner({ workDir: infra.work.workDir }),
-    loudness: createFakeLoudnessScanner(),
-    faceTracks: createFsFaceTrackReader(infra.work.workDir),
-    cutter: createFakeClipCutter(),
-    clipInspector: createFakeClipInspector(),
-  };
-}
-
 type InfraAdapters = Omit<Adapters, keyof EngineAdapters>;
-type BaseInfra = Omit<InfraAdapters, 'installer' | 'broll' | 'receipts' | 'generator'>;
+type BaseInfra = Omit<
+  InfraAdapters,
+  'installer' | 'broll' | 'receipts' | 'generator' | 'videoFetcher' | 'sourceStore'
+>;
 
 function infraAdapters(config: ServerConfig, options: ContainerOptions): BaseInfra {
   const work = createFsWorkStore(config.home);
@@ -270,7 +222,7 @@ function renderWorker(a: Adapters): JobWorker {
   });
 }
 
-function workersFor(a: Adapters): JobQueueDeps['workers'] {
+function workersFor(a: Adapters): Readonly<Record<JobKind, JobWorker>> {
   return {
     analyze: createAnalyzeWorker({ analyzer: a.analyzer, files: a.files, work: a.work }),
     render: renderWorker(a),
@@ -280,6 +232,12 @@ function workersFor(a: Adapters): JobQueueDeps['workers'] {
     export: createExportProjectWorker(a),
     shots: createShotsWorker(a),
     cut: createCutWorker(a),
+    download: createDownloadWorker({
+      fetcher: a.videoFetcher,
+      store: a.sourceStore,
+      inspector: a.clipInspector ?? createFakeClipInspector(),
+      clock: a.clock,
+    }),
   };
 }
 
@@ -328,11 +286,4 @@ function pick(a: Adapters) {
     hasher: a.hasher,
     processInfo: a.processInfo,
   };
-}
-
-/** docs/examples/billboard-analysis.json, four folders up from src/ or dist/. */
-function exampleAnalysisPath(): string {
-  return fileURLToPath(
-    new URL('../../../docs/examples/billboard-analysis.json', new URL('.', import.meta.url)),
-  );
 }

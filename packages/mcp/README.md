@@ -4,6 +4,7 @@ The MCP server an AI agent talks to. Its tools, in the order an agent uses them:
 
 | Tool                  | What it does                                                                                                                                                                                                                                                                             |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `download_video`      | YouTube link (optional from/to) → the video saved in `sources/youtube/` with the user's own yt-dlp; then `analyze` its path (a job: waits ~40 s, else a jobId for `job_status`)                                                                                                          |
 | `analyze`             | Clip → analysisId, numbered transcript (`[0.4s] 0:Nobody 1:tells 2:~um`), suggested cuts, stills                                                                                                                                                                                         |
 | `story`               | Script (no footage) → analysisId of a moving colour backdrop, timed words, visual moments, starter plan                                                                                                                                                                                  |
 | `list_assets`         | Style ids (with caption and hook card presets), visual templates, LUTs, sounds, music, profiles, canvases                                                                                                                                                                                |
@@ -227,6 +228,9 @@ env = { REELSMITH_STYLES_DIR = "/path/to/reelsmith/packages/render/test/fixtures
 <REELSMITH_HOME>/take1.<lang>.srt                   from export_subtitles with translation: true
 <REELSMITH_HOME>/take1.fcpxml, take1 premiere.xml   from export_project (Final Cut / Resolve, Premiere)
 <REELSMITH_HOME>/take1 overlay.mov                  from export_project: graphics only, ProRes 4444 + alpha
+<REELSMITH_HOME>/sources/youtube/<id>[ from-to].mp4  download_video: a YouTube video (or part), never overwritten
+<REELSMITH_HOME>/sources/youtube/<id>[ from-to].mp4.json  its link, title, channel, licence, range, yt-dlp version
+<REELSMITH_HOME>/.work/downloads/<key>/             yt-dlp's partial files while downloading (kept to resume, removed on cancel)
 <REELSMITH_HOME>/.work/<analysisId>/analysis.json
 <REELSMITH_HOME>/.work/<analysisId>/plan-<hash>.json
 <REELSMITH_HOME>/.work/<analysisId>/revisions.json   revise/undo/redo history (plan ids)

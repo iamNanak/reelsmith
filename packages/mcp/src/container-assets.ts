@@ -35,6 +35,7 @@ import {
 import { FONT_KIND, loadFontAssetManifest } from '@reelsmith/render';
 import { EMOJI_KIND, emojiAssetManifest } from '@reelsmith/viz';
 import { createBrollLibrary } from './adapters/broll/broll-library.adapter.js';
+import { createMemoryAssetInstaller } from './adapters/fakes/fake-asset-installer.adapter.js';
 import { createFakeBrollLibrary } from './adapters/fakes/fake-broll-library.adapter.js';
 import type { ServerConfig } from './domain/config.js';
 import { createFolderSource, folderVideos } from './adapters/broll/folder-broll.adapter.js';
@@ -207,4 +208,19 @@ export function createBrollKit(options: BrollOptions): {
     metaToken: options.env['REELSMITH_META_TOKEN'],
   });
   return { broll, receipts, generator, ...research };
+}
+
+/** The optional-download store: real on this computer, in memory in fake mode. */
+export function createInstaller(at: {
+  readonly real: boolean;
+  readonly env: Env;
+  readonly homeDir: string;
+  readonly findBinary:
+    ((name: string, env: NodeJS.ProcessEnv) => Promise<string | undefined>) | undefined;
+}): AssetInstaller {
+  if (!at.real) return createMemoryAssetInstaller();
+  const lookup = at.findBinary;
+  const findTool =
+    lookup === undefined ? {} : { findBinary: (name: string) => lookup(name, { ...at.env }) };
+  return createRealAssetInstaller(assetDirsFor(at.env, at.homeDir), findTool);
 }

@@ -103,7 +103,7 @@ function nextLines(result: JobResult, canvases: number, kind: JobKind | undefine
 }
 
 /** download: where the video is saved, then the way into analyze (and find_clips when long). */
-function downloadLines(saved: DownloadJobResult): string[] {
+export function downloadLines(saved: DownloadJobResult): string[] {
   const seconds = Math.round(saved.durationMs / 1000);
   const long = seconds > 180 ? ', then find_clips' : '';
   return [

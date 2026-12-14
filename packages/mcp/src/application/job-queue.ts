@@ -35,7 +35,7 @@ export interface JobQueueDeps {
   readonly logger: Logger;
   readonly hasher: Hasher;
   readonly processInfo: ProcessInfo;
-  /** A worker per kind; `export` and `download` may be missing (that build answers with WORKER_MISSING). */
+  /** A worker per kind; `export` may be missing (that build answers with WORKER_MISSING). */
   readonly workers: Readonly<Record<Exclude<JobKind, OptionalJobKind>, JobWorker>> &
     Readonly<Partial<Record<OptionalJobKind, JobWorker>>>;
   /** How often to retry the machine lock while another process holds it. */
@@ -43,7 +43,7 @@ export interface JobQueueDeps {
 }
 
 /** Kinds a composition root may leave out: their tools say so instead of queueing. */
-type OptionalJobKind = 'export' | 'download';
+type OptionalJobKind = 'export';
 
 /** Fails every job of a kind the composition root gave no worker. */
 function missingWorker(kind: JobKind): JobWorker {
