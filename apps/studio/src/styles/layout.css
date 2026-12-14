@@ -459,3 +459,26 @@
 .problem:focus-visible .hint {
   display: block;
 }
+
+.link-range[open] .range-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+
+.analyze-progress .stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.pick-card {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+
+.pick-back {
+  justify-self: start;
+}

@@ -7,6 +7,9 @@ import type { InspectorCtx } from './inspector/context.js';
 import { TABS, createInspector, createToolbar } from './inspector/tabs.js';
 import { bindKeys } from './keyboard.js';
 import { rememberOpenClip, resumeLastClip } from './last-clip.js';
+import { cancelLink } from './link-jobs.js';
+import { openLink, resumeOpenLink } from './link-open.js';
+import { createPickMoments } from './pick-moments.js';
 import { syncPlayer } from './player-sync.js';
 import { createPlayer, type Player } from './player/player.js';
 import { loadPreviewMode } from './player/preview-mode.js';
@@ -27,12 +30,19 @@ import { commentOnSelection } from './producer/comment-box.js';
 import { joinForm } from './producer/join-form.js';
 import { afterOpen } from './producer/producer-actions.js';
 
+/** Opens a local file: analyse, then a plan (or Pick a moment for a long source). */
+function openPath(store: Store, path: string): Promise<void> {
+  return openClip(store, () => api.open(path)).then(() => afterOpen(store));
+}
+
 function shellHooks(store: Store): ShellHooks {
   return {
     undo: () => void step(store, 'undo'),
     redo: () => void step(store, 'redo'),
     render: () => void startRender(store),
-    open: (path) => void openClip(store, () => api.open(path)).then(() => afterOpen(store)),
+    open: (path) => void openPath(store, path),
+    openLink: (req) => void openLink(store, { req, open: (path) => openPath(store, path) }),
+    cancelLink: () => void cancelLink(store),
     story: (req) =>
       void openClip(store, () => api.story(req.title === '' ? { script: req.script } : req)),
     toast: (text) => {
@@ -201,6 +211,29 @@ function bindStudioKeys(
   });
 }
 
+/** The start screen (open, link, join, story) and the "Pick a moment" screen for long sources. */
+function startScreens(store: Store, hooks: ShellHooks) {
+  const joinMany = h('details', { class: 'story' }, [
+    h('summary', { text: 'Or join several clips into one edit' }),
+    joinForm(store),
+  ]);
+  const empty = createEmptyState(hooks, joinMany);
+  const pick = createPickMoments(store, {
+    startRender: hooks.render,
+    opened: () => {
+      store.set({ phase: 'ready' });
+      void afterOpen(store);
+    },
+  });
+  return { render: empty.render, elements: [empty.element, pick.element] };
+}
+
+/** A download saved before a reload takes the start screen first; resumeClip then backs off. */
+function resumeWork(store: Store): void {
+  void resumeOpenLink(store, (path) => openPath(store, path));
+  resumeClip(store);
+}
+
 export function mountStudio(root: HTMLElement): Store {
   const store = createStore({ ...initialState, previewMode: loadPreviewMode() });
   resumeInstalls(store);
@@ -209,11 +242,7 @@ export function mountStudio(root: HTMLElement): Store {
   const timeline = timelineFor(store, player);
   const { inspector, toolbar, problems } = editorRegions(store, { player, hooks });
   const topbar = createTopbar(hooks);
-  const joinMany = h('details', { class: 'story' }, [
-    h('summary', { text: 'Or join several clips into one edit' }),
-    joinForm(store),
-  ]);
-  const empty = createEmptyState(hooks, joinMany);
+  const start = startScreens(store, hooks);
   const stage = h('div', { class: 'stage' }, [
     problems.element,
     h('main', { class: 'preview' }, [player.element]),
@@ -225,18 +254,18 @@ export function mountStudio(root: HTMLElement): Store {
     toolbar.element,
   ]);
   root.replaceChildren(
-    h('div', { class: 'studio' }, [topbar.element, editor, empty.element, createToast(store)]),
+    h('div', { class: 'studio' }, [topbar.element, editor, ...start.elements, createToast(store)]),
   );
   watch(
     store,
     (s) => s,
     (s) => {
       topbar.render(s);
-      empty.render(s);
+      start.render(s);
       editor.hidden = s.phase !== 'ready';
     },
   );
   bindStudioKeys(store, { player, timeline, hooks });
-  resumeClip(store);
+  resumeWork(store);
   return store;
 }

@@ -1,6 +1,10 @@
 // The top bar (clip, undo/redo, busy state, Render) and the empty state (open a clip or make a
 // story from a script).
 import { blankMessage } from './inspector/form-rules.js';
+import { linkForm } from './link-form.js';
+import type { LinkRequest } from './link-jobs.js';
+import { downloading } from './link-open.js';
+import { downloadLabel } from './link-text.js';
 import type { StudioState } from './store.js';
 import { field, h, input } from './ui/dom.js';
 import { icon, iconButton, textButton } from './ui/icons.js';
@@ -11,6 +15,9 @@ export interface ShellHooks {
   readonly render: () => void;
   readonly open: (path: string) => void;
   readonly story: (req: { script: string; title: string }) => void;
+  /** Downloads a YouTube link with the person's own yt-dlp, then opens it like a local clip. */
+  readonly openLink: (req: LinkRequest) => void;
+  readonly cancelLink: () => void;
   readonly toast: (text: string) => void;
 }
 
@@ -51,7 +58,7 @@ export function createTopbar(hooks: ShellHooks) {
 }
 
 const INTRO =
-  'Reelsmith analyses it on this computer (transcript, fillers, face), proposes cuts, and you edit from there. Nothing is uploaded.';
+  'Reelsmith analyses it on this computer (transcript, fillers, face), proposes cuts, and you edit from there. Nothing is uploaded. Links are downloaded with your own yt-dlp.';
 
 function openForm(hooks: ShellHooks): HTMLFormElement {
   const path = input({
@@ -72,39 +79,49 @@ function openForm(hooks: ShellHooks): HTMLFormElement {
   return form;
 }
 
-function analyzeProgress() {
+function progressText(state: StudioState): string {
+  const job = state.analyzeJob;
+  if (job === undefined) return 'Starting…';
+  if (downloading(state)) return downloadLabel(job);
+  return `${job.stage} · ${String(Math.round(job.percent))}%`;
+}
+
+function analyzeProgress(hooks: ShellHooks) {
   const fill = h('span', { class: 'fill' });
   const stage = h('p', { class: 'stage' });
+  const cancel = textButton('Cancel', hooks.cancelLink);
   const element = h('div', { class: 'analyze-progress', hidden: true }, [
     h('div', { class: 'bar' }, [fill]),
-    stage,
+    h('div', { class: 'stage-row' }, [stage, cancel]),
   ]);
   const render = (state: StudioState): void => {
     element.hidden = state.phase !== 'analyzing';
-    const job = state.analyzeJob;
-    fill.style.transform = `scaleX(${String((job?.percent ?? 0) / 100)})`;
-    stage.textContent =
-      job === undefined ? 'Starting…' : `${job.stage} · ${String(Math.round(job.percent))}%`;
+    cancel.hidden = !downloading(state);
+    fill.style.transform = `scaleX(${String((state.analyzeJob?.percent ?? 0) / 100)})`;
+    stage.textContent = progressText(state);
   };
   return { element, render };
 }
 
 export function createEmptyState(hooks: ShellHooks, extra?: HTMLElement) {
-  const progress = analyzeProgress();
+  const progress = analyzeProgress(hooks);
+  const link = linkForm(hooks);
   const element = h('section', { class: 'empty', 'aria-label': 'Open a clip' }, [
     h('div', { class: 'empty-card' }, [
       h('div', { class: 'empty-icon' }, [icon('open', 28)]),
       h('h1', { text: 'Open a clip to start' }),
       h('p', { class: 'muted', text: INTRO }),
       openForm(hooks),
+      link.element,
       progress.element,
       extra,
       storyForm(hooks),
     ]),
   ]);
   const render = (state: StudioState): void => {
-    element.hidden = state.phase === 'ready';
+    element.hidden = state.phase === 'ready' || state.phase === 'picking';
     progress.render(state);
+    link.render(state);
   };
   return { element, render };
 }

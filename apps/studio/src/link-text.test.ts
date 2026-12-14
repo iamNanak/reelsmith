@@ -35,3 +35,11 @@ describe('stageWord', () => {
     expect(stageWord('saving')).toBe('Saving');
   });
 });
+
+describe('downloadLabel on the stored progress', () => {
+  it('reads the one-word stages startLink keeps in analyzeJob', () => {
+    expect(downloadLabel(job('Downloading', 42))).toBe('Downloading · 42%');
+    expect(downloadLabel(job('Merging', 90))).toBe('Merging');
+    expect(downloadLabel(job('Saving', 97))).toBe('Saving');
+  });
+});

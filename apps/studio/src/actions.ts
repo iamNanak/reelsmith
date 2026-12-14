@@ -3,8 +3,9 @@
 import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
 import { api, errorText, followJob, jobView, type PlanAnswer, type ToolAnswer } from './api.js';
 import { historyState, type Edit } from './commands.js';
+import { needsPicking } from './pick-model.js';
 import { localIssues, mergeIssues, starterPlan, starterStyleId } from './plan-model.js';
-import type { Store } from './store.js';
+import { initialState, type Store } from './store.js';
 
 export function toast(store: Store, text: string, kind: 'info' | 'error' = 'info'): void {
   store.set({ toast: { text, kind } });
@@ -35,6 +36,10 @@ export async function openClip(store: Store, ask: () => Promise<ToolAnswer>): Pr
       analysis,
       styleId: starterStyleId(assets.styles),
     });
+    if (answer === undefined) {
+      startPicking(store);
+      return;
+    }
     if (!applyAnswer(store, answer, 'Opened the clip')) throw new Error(errorText(answer));
     store.set({ phase: 'ready', busy: undefined });
   } catch (error) {
@@ -43,13 +48,30 @@ export async function openClip(store: Store, ask: () => Promise<ToolAnswer>): Pr
   }
 }
 
-/** Resumes the clip's current plan from its saved history, else starts a plain one. */
+/** A source too long for one reel: the "Pick a moment" screen, with no plan of another clip. */
+function startPicking(store: Store): void {
+  store.set({
+    phase: 'picking',
+    busy: undefined,
+    plan: undefined,
+    planId: undefined,
+    issues: [],
+    history: initialState.history,
+    lastChanges: [],
+  });
+}
+
+/**
+ * Resumes the clip's current plan from its saved history, else starts a plain one. Undefined
+ * when the source is too long for a whole-video plan (plan_edit would refuse it): pick a moment.
+ */
 async function firstPlan(
   analysisId: string,
   req: { analysis: Analysis; styleId: string },
-): Promise<PlanAnswer> {
+): Promise<PlanAnswer | undefined> {
   const log = await api.history(analysisId);
   const current = log.entries[log.cursor];
+  if (current === undefined && needsPicking(req.analysis)) return undefined;
   if (current === undefined)
     return api.planEdit(analysisId, starterPlan(req.analysis, req.styleId));
   const history = log.entries.map(

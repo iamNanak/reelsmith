@@ -58,7 +58,8 @@ export interface RenderState {
 }
 
 export interface StudioState {
-  readonly phase: 'empty' | 'analyzing' | 'ready';
+  /** 'picking': a source longer than one reel waits for the person to pick a moment. */
+  readonly phase: 'empty' | 'analyzing' | 'picking' | 'ready';
   readonly analyzeJob?: JobView | undefined;
   readonly analysis?: Analysis | undefined;
   readonly planId?: string | undefined;

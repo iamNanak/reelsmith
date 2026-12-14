@@ -6,7 +6,7 @@ import { featureApi } from '../feature-api.js';
 import type { Store } from '../store.js';
 import { h, input, section } from '../ui/dom.js';
 import { textButton } from '../ui/icons.js';
-import { checkbox, emptyNote, type InspectorCtx } from './context.js';
+import { checkbox, emptyNote } from './context.js';
 import { gradeRows, type FoundClip } from './clips-model.js';
 import { more, refresh, runLong, runRow, secs, segmented, setRunProgress } from './panel-kit.js';
 
@@ -18,6 +18,14 @@ const LENGTHS = [
   { value: '90s-3m', label: '1.5–3 min' },
 ] as const;
 type Length = (typeof LENGTHS)[number]['value'];
+
+/** What the clips list needs from where it shows: the Clips tab or the "Pick a moment" screen. */
+interface ClipsHost {
+  readonly store: Store;
+  startRender(): void;
+  /** Called once a picked clip is the plan, before any render starts. */
+  opened?(): void;
+}
 
 const CANVASES = ['9:16', '1:1', '16:9'] as const;
 const FIND_KEY = 'clips-find';
@@ -55,7 +63,7 @@ async function untilDone(
   return req.ask();
 }
 
-async function find(ctx: InspectorCtx): Promise<void> {
+async function find(ctx: ClipsHost): Promise<void> {
   const analysis = ctx.store.get().analysis;
   if (analysis === undefined) return;
   const body = {
@@ -80,10 +88,7 @@ async function find(ctx: InspectorCtx): Promise<void> {
   refresh(ctx.store);
 }
 
-async function openClip(
-  ctx: InspectorCtx,
-  req: { clip: FoundClip; render: boolean },
-): Promise<void> {
+async function openClip(ctx: ClipsHost, req: { clip: FoundClip; render: boolean }): Promise<void> {
   const { clip } = req;
   const analysisId = state.forAnalysis;
   if (analysisId === undefined) return;
@@ -103,10 +108,18 @@ async function openClip(
   }
   if (!applyAnswer(ctx.store, { ...answer, history: [] }, `Opened clip ${clip.id}`)) return;
   toast(ctx.store, `Clip ${clip.id} is now the plan`);
+  ctx.opened?.();
   if (req.render) ctx.startRender();
 }
 
-export function clipsTab(ctx: InspectorCtx): HTMLElement[] {
+/** Drops clips found in another source, so a newly picked source starts with an empty list. */
+export function forgetOtherClips(analysisId: string): void {
+  if (state.forAnalysis === analysisId) return;
+  delete state.forAnalysis;
+  delete state.clips;
+}
+
+export function clipsTab(ctx: ClipsHost): HTMLElement[] {
   const prompt = input({
     value: state.prompt,
     placeholder: 'Optional: what you want, e.g. the bit about pricing',
@@ -159,7 +172,7 @@ function shapesRow(): HTMLElement {
   ]);
 }
 
-function clipList(ctx: InspectorCtx, clips: readonly FoundClip[]): HTMLElement[] {
+function clipList(ctx: ClipsHost, clips: readonly FoundClip[]): HTMLElement[] {
   if (clips.length === 0)
     return [emptyNote('No span of whole sentences fits this length; try Auto.')];
   return [
@@ -208,7 +221,7 @@ function clipWhy(clip: FoundClip): HTMLElement {
   ]);
 }
 
-function clipRow(ctx: InspectorCtx, clip: FoundClip): HTMLElement {
+function clipRow(ctx: ClipsHost, clip: FoundClip): HTMLElement {
   const text = clip.text.length > 160 ? `${clip.text.slice(0, 159)}…` : clip.text;
   const grades = gradeRows(clip).map((g) =>
     h('span', { class: 'grade', title: g.reason, text: `${g.part} ${g.grade}` }),

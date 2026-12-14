@@ -178,6 +178,11 @@ export async function cancelLink(store: Store, io: LinkIo = defaultIo()): Promis
   }
 }
 
+/** Whether a download from an earlier page load is saved (resumeLink would follow it). */
+export function hasSavedLink(io: LinkIo = defaultIo()): boolean {
+  return readSaved(io) !== undefined;
+}
+
 /** After a reload: keep following the saved download, then open the file. */
 export async function resumeLink(
   store: Store,

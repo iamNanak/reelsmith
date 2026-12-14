@@ -1,6 +1,6 @@
 import type { Analysis, EditPlan } from '@reelsmith/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { step } from './actions.js';
+import { openClip, step } from './actions.js';
 import { api, type PlanAnswer } from './api.js';
 import { createStore, initialState, type Store } from './store.js';
 
@@ -79,5 +79,74 @@ describe('step (undo/redo)', () => {
     await step(store, 'undo').catch(() => undefined);
     expect(store.get().busy).toBeUndefined();
     expect(store.get().toast).toEqual({ text: 'bridge down', kind: 'error' });
+  });
+});
+
+/** An analysis of the given length; only the fields openClip and starterPlan read. */
+function analysisOf(durationMs: number): Analysis {
+  return {
+    id: 'a-long',
+    media: { path: '/v/talk.mp4', durationMs },
+    transcript: { words: [] },
+    suggestedCuts: [],
+  } as unknown as Analysis;
+}
+
+/** A bridge where the clip is already analysed; `saved` gives it a saved plan history. */
+function fakeOpen(durationMs: number, saved = false) {
+  vi.spyOn(api, 'analysis').mockResolvedValue({ analysis: analysisOf(durationMs) });
+  vi.spyOn(api, 'assets').mockResolvedValue({
+    ok: true,
+    styles: [{ id: 'mural' }],
+  } as unknown as Awaited<ReturnType<typeof api.assets>>);
+  vi.spyOn(api, 'history').mockResolvedValue(
+    saved
+      ? { entries: [{ planId: 'p9', description: 'Trimmed' }], cursor: 0 }
+      : { entries: [], cursor: -1 },
+  );
+  vi.spyOn(api, 'plan').mockResolvedValue(planAnswer(0));
+  // The engine refuses a whole-video plan longer than 180 s (analyze's MAX_CLIP_MS).
+  const planEdit = vi
+    .spyOn(api, 'planEdit')
+    .mockImplementation(() =>
+      Promise.resolve(
+        durationMs > 180_000
+          ? { ok: false, text: 'SOURCE_TOO_LONG: a reel takes at most 3 min', issues: [] }
+          : planAnswer(0),
+      ),
+    );
+  return { planEdit };
+}
+
+const opened = () => Promise.resolve({ ok: true, analysisId: 'a-long' });
+
+describe('openClip (long sources)', () => {
+  it('a source longer than 180 s with no saved history goes to picking, not planEdit', async () => {
+    const { planEdit } = fakeOpen(42 * 60_000);
+    const store = createStore();
+    await openClip(store, opened);
+    expect(planEdit).not.toHaveBeenCalled();
+    expect(store.get().phase).toBe('picking');
+    expect(store.get().busy).toBeUndefined();
+    expect(store.get().plan).toBeUndefined();
+    expect(store.get().toast).toBeUndefined();
+    expect(store.get().analysis?.id).toBe('a-long');
+  });
+
+  it('a long source with a saved history resumes its plan as before', async () => {
+    const { planEdit } = fakeOpen(42 * 60_000, true);
+    const store = createStore();
+    await openClip(store, opened);
+    expect(planEdit).not.toHaveBeenCalled();
+    expect(store.get().phase).toBe('ready');
+    expect(store.get().planId).toBe('p0');
+  });
+
+  it('a short source still starts a plan with planEdit', async () => {
+    const { planEdit } = fakeOpen(180_000);
+    const store = createStore();
+    await openClip(store, opened);
+    expect(planEdit).toHaveBeenCalledTimes(1);
+    expect(store.get().phase).toBe('ready');
   });
 });
