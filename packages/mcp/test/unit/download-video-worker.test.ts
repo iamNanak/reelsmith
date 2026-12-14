@@ -5,6 +5,7 @@ import { engineError, err } from '@reelsmith/schema';
 import { createFakeVideoFetcher } from '../../src/adapters/fakes/fake-video-fetcher.adapter.js';
 import { submitDownload } from '../../src/application/download-video.js';
 import type { VideoFetcher } from '../../src/ports/video-fetcher.port.js';
+import type { ClipInspector } from '../../src/ports/clip-inspector.port.js';
 import { cleanupHomes, fakeLength, finished, setup, URL } from './download-video-setup.js';
 
 afterEach(cleanupHomes);
@@ -106,6 +107,25 @@ describe('download worker', () => {
       await new Promise((r) => setTimeout(r, 10));
     }
     await s.queue.cancel(job.id);
+    const done = await finished(s, job);
+    expect(done.state).toBe('cancelled');
+    expect(await s.sources()).toEqual([]);
+    expect(await s.tempFolders()).toEqual([]);
+  });
+
+  it('cancel after the download but before saving saves nothing and removes the temp folder', async () => {
+    const controller = { cancel: () => undefined as unknown };
+    const inspector: ClipInspector = {
+      inspect: async () => {
+        controller.cancel();
+        return fakeLength(343_000).inspect({ path: '', spanMs: 1000 });
+      },
+    };
+    const s = await setup({ inspector });
+    const submitted = await submitDownload(s.deps, { url: URL });
+    if (!submitted.ok || submitted.value.job === undefined) throw new Error('submit failed');
+    const { job } = submitted.value;
+    controller.cancel = () => s.queue.cancel(job.id);
     const done = await finished(s, job);
     expect(done.state).toBe('cancelled');
     expect(await s.sources()).toEqual([]);

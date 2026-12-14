@@ -46,7 +46,7 @@ describe('fs source store', () => {
     const store = createFsSourceStore(home);
     const dir = join(home, 'sources', 'youtube');
     await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, 'abc.mp4'), 'old');
+    await writeFile(join(dir, 'abc.mp4'), 'older file');
     const folder = await store.tempDir('k');
     await writeFile(join(folder, 'abc.mp4'), 'new');
     const result = await store.commit({
@@ -55,8 +55,57 @@ describe('fs source store', () => {
       sidecar,
     });
     expect(result.ok).toBe(false);
-    expect(await readFile(join(dir, 'abc.mp4'), 'utf8')).toBe('old');
+    expect(await readFile(join(dir, 'abc.mp4'), 'utf8')).toBe('older file');
     await store.removeTemp('k');
     await expect(stat(folder)).rejects.toThrow();
+  });
+
+  it('writes the sidecar before the video, so a lone sidecar is not a saved video', async () => {
+    const store = createFsSourceStore(home);
+    const dir = join(home, 'sources', 'youtube');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'abc.mp4.json'), JSON.stringify(sidecar));
+    expect(await store.find('abc.mp4')).toBeUndefined();
+  });
+
+  it('adopts an orphan video of the same size and refuses one of another size', async () => {
+    const store = createFsSourceStore(home);
+    const dir = join(home, 'sources', 'youtube');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'abc.mp4'), 'video');
+    const folder = await store.tempDir('k');
+    await writeFile(join(folder, 'abc.mp4'), 'video');
+    const adopted = await store.commit({
+      tempFile: join(folder, 'abc.mp4'),
+      fileName: 'abc.mp4',
+      sidecar,
+    });
+    expect(adopted.ok).toBe(true);
+    expect((await store.find('abc.mp4'))?.sidecar).toEqual(sidecar);
+    await rm(join(dir, 'abc.mp4.json'));
+    await writeFile(join(folder, 'abc.mp4'), 'a different size');
+    const refused = await store.commit({
+      tempFile: join(folder, 'abc.mp4'),
+      fileName: 'abc.mp4',
+      sidecar,
+    });
+    expect(refused.ok).toBe(false);
+  });
+
+  it('turns a failed sidecar write into DOWNLOAD_FAILED and leaves the video in the temp folder', async () => {
+    const store = createFsSourceStore(home);
+    const dir = join(home, 'sources', 'youtube');
+    await mkdir(join(dir, 'abc.mp4.json'), { recursive: true });
+    const folder = await store.tempDir('k');
+    await writeFile(join(folder, 'abc.mp4'), 'video');
+    const result = await store.commit({
+      tempFile: join(folder, 'abc.mp4'),
+      fileName: 'abc.mp4',
+      sidecar,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('DOWNLOAD_FAILED');
+    await expect(stat(join(folder, 'abc.mp4'))).resolves.toBeDefined();
+    await expect(stat(join(dir, 'abc.mp4'))).rejects.toThrow();
   });
 });

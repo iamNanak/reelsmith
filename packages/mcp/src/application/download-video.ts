@@ -14,6 +14,7 @@ import {
   creditLine,
   diskNeeded,
   downloadKey,
+  lowQualityIssue,
   MAX_SOURCE_SEC,
   sourceFileName,
 } from '../domain/video-source.js';
@@ -111,13 +112,7 @@ function notEnoughSpace(needed: number, free: number): EngineError {
 function warningsFor(info: VideoInfo, hasFfmpeg: boolean): PlanIssue[] {
   const warnings: PlanIssue[] = [];
   if (!hasFfmpeg) {
-    warnings.push({
-      severity: 'warning',
-      code: 'LINK_LOW_QUALITY',
-      path: '',
-      message: 'Without ffmpeg the video downloads at a lower quality.',
-      hint: 'Install ffmpeg (macOS: brew install ffmpeg) for 1080p.',
-    });
+    warnings.push(lowQualityIssue());
   }
   const credit = creditLine(info);
   if (credit !== undefined) {

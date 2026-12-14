@@ -1,6 +1,6 @@
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { DownloadJobInput, DownloadJobResult, Job } from '../domain/job.js';
-import { sourceFileName } from '../domain/video-source.js';
+import { lowQualityIssue, sourceFileName } from '../domain/video-source.js';
 import type { ClipInspector } from '../ports/clip-inspector.port.js';
 import type { Clock } from '../ports/clock.port.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
@@ -100,6 +100,7 @@ async function download(
   if (!tools.ok) return tools;
   const fetched = await fetchChecked(deps, { job, input, ctx });
   if (!fetched.ok) return fetched;
+  if (ctx.signal.aborted) return err(engineError('ABORTED', 'The download was cancelled.'));
   ctx.onProgress({ stage: 'saving', percent: SAVING_PERCENT });
   const saved = await deps.store.commit({
     tempFile: fetched.value.path,
@@ -139,19 +140,9 @@ export function createDownloadWorker(deps: DownloadWorkerDeps): JobWorker {
       if (!result.ok) return result;
       return ok({
         download: result.value,
-        ...(result.value.lowQuality ? { warnings: [lowQuality()] } : {}),
+        ...(result.value.lowQuality ? { warnings: [lowQualityIssue()] } : {}),
       });
     },
     cleanup: () => Promise.resolve(),
-  };
-}
-
-function lowQuality() {
-  return {
-    severity: 'warning' as const,
-    code: 'LINK_LOW_QUALITY',
-    path: '',
-    message: 'Without ffmpeg the video downloaded at a lower quality.',
-    hint: 'Install ffmpeg (macOS: brew install ffmpeg) for 1080p.',
   };
 }

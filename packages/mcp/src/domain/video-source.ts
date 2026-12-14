@@ -1,3 +1,4 @@
+import type { PlanIssue } from '@reelsmith/schema';
 import type { VideoInfo } from './video-probe.js';
 import { rangeLabel, type SourceRange } from './time-range.js';
 
@@ -31,4 +32,15 @@ export function diskNeeded(estimatedBytes?: number): number {
 export function creditLine(info: VideoInfo): string | undefined {
   if (info.licence === undefined || !info.licence.includes('Creative Commons')) return undefined;
   return `credit: ${info.title} by ${info.channel}, https://www.youtube.com/watch?v=${info.videoId} (CC BY)`;
+}
+
+/** The warning for a video taken without ffmpeg (shared by the check and the finished job). */
+export function lowQualityIssue(): PlanIssue {
+  return {
+    severity: 'warning',
+    code: 'LINK_LOW_QUALITY',
+    path: '',
+    message: 'Without ffmpeg the video downloads at a lower quality.',
+    hint: 'Install ffmpeg (macOS: brew install ffmpeg) for 1080p.',
+  };
 }
