@@ -37,10 +37,11 @@ import type {
 import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { brollMediaFor } from './broll-media.js';
+import { burnedCaptionsCheck, type BurnedCaptionsDeps } from './burned-captions-check.js';
 import { loadFreshAnalysis } from './fresh-analysis.js';
 import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
-export interface PlanEditDeps {
+export interface PlanEditDeps extends Omit<BurnedCaptionsDeps, 'work' | 'visuals'> {
   readonly work: WorkStore;
   readonly files: FileInspector;
   readonly hasher: Hasher;
@@ -127,8 +128,12 @@ async function checkedPlan(
     ...(await engineIssues({ deps, plan, stored: stored.analysis, boxes, terms })),
   ];
   if (hasErrors(engine)) return { ok: false, issues: engine };
-  // Budgets only once the plan is valid, so they never bury an error.
-  const issues = [...engine, ...(await talkingHeadCheck(deps.work, { plan, analysis, boxes }))];
+  // Budgets and the burned-in caption check only once the plan is valid: they never bury an error.
+  const issues = [
+    ...engine,
+    ...(await talkingHeadCheck(deps.work, { plan, analysis, boxes })),
+    ...(await burnedCaptionsCheck(deps, { plan, analysis, boxes })),
+  ];
   return { ok: true, plan, issues, added };
 }
 

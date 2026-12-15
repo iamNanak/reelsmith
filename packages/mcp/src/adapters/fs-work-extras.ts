@@ -70,6 +70,8 @@ type Extras = Pick<
   | 'loadBrollPlan'
   | 'loadCutNotes'
   | 'loadFaceTrack'
+  | 'loadBurnedCaptions'
+  | 'saveBurnedCaptions'
 >;
 
 /** Enough of a saved B-roll plan to trust its shape; the director wrote the rest. */
@@ -101,7 +103,7 @@ async function loadBrollPlan(
  *   <home>/.work/<analysisId>/revisions.json    the clip's revise / undo / redo history
  *   <home>/.work/brand-vocabulary.json          { version, terms } from brand_vocabulary
  *   <home>/.work/broll-plans/<bp-id>.json       plan_broll's director plan, for source_broll
- *   cut notes and the face track: see fs-analysis-extras.ts
+ *   cut notes, the face track and burned-in captions: see fs-analysis-extras.ts
  */
 export function createFsWorkExtras(dirs: { reelsDir: string; workDir: string }): Extras {
   const stylesDir = join(dirs.workDir, 'styles');

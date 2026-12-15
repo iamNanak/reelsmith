@@ -29,6 +29,7 @@ import { emojiFileName, emojiPopFrame, pickEmojiPops, visualFrame } from '@reels
 import { createEncodeBrollClips } from './adapters/real/encode-broll-clips.adapter.js';
 import { createEncodeBrollProbe } from './adapters/real/encode-broll-probe.adapter.js';
 import { createEncodeClipInspector } from './adapters/real/encode-clip-inspector.adapter.js';
+import { createFfmpegGrayFrames } from './adapters/real/ffmpeg-gray-frames.adapter.js';
 import { createEncodeMusicLibrary } from './adapters/real/encode-music-library.adapter.js';
 import { createRealBackdropMaker } from './adapters/real/real-backdrop-maker.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
@@ -61,6 +62,7 @@ import type {
 import type { ClipAnalyzer } from './ports/clip-analyzer.port.js';
 import type { ClipInspector } from './ports/clip-inspector.port.js';
 import type { FrameGrabber } from './ports/frame-grabber.port.js';
+import type { GrayFrameSampler } from './ports/gray-frames.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { DraftInputs } from './ports/draft-inputs.port.js';
 import type { DraftRenderer } from './ports/draft-renderer.port.js';
@@ -106,6 +108,8 @@ export interface EngineAdapters {
   readonly cutter?: ClipCutter;
   /** Video facts (encode's inspectClip): B-roll clips, and the length check of a downloaded video. */
   readonly clipInspector: ClipInspector;
+  /** Small grey frames of the source (burned-in caption check); none → the check is skipped. */
+  readonly grayFrames?: GrayFrameSampler;
   /** Draft windows and the audio master for the Studio preview; none → no drafts. */
   readonly draftRenderer?: DraftRenderer;
   /** What drafts depend on besides the plan (engine build, style, shots, sounds). */
@@ -170,6 +174,7 @@ export async function createRealEngine(
     brollProbe: parts.brollProbe,
     shareCopier: createRealShareCopier(encode),
     subtitleMaker: createRenderSubtitleMaker(),
+    grayFrames: grayFramesFor(options),
     ...(await clipAdapters(encode, options.workDir)),
   });
 }
@@ -193,6 +198,13 @@ function reelAdapters(parts: ReelParts) {
     renderer: createRealReelRenderer(reelEngines(parts)),
     projectExporter: projectExporter(parts),
   };
+}
+
+/** The source's grey frames through the user's ffmpeg, found as encode finds it. */
+function grayFramesFor(options: RealEngineOptions): GrayFrameSampler {
+  const lookup = options.findBinary ?? findBinary;
+  const runner = createNodeProcessRunner();
+  return createFfmpegGrayFrames({ runner, findBinary: (name) => lookup(name, { ...options.env }) });
 }
 
 /** Video B-roll facts, and the shots, loudness, face tracks and cuts of long sources' clips. */

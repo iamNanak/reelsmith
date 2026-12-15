@@ -1,6 +1,7 @@
 import type { CutNotes } from '@reelsmith/analyze';
 import type { Analysis, EditPlan, EngineError, FaceTrack, Result } from '@reelsmith/schema';
 import type { BrandTerm } from '../domain/brand-terms.js';
+import type { BurnedCaptions } from '../domain/burned-captions.js';
 import type { StoredBrollPlan } from '../domain/broll-plan-record.js';
 import type { RevisionLog } from '../domain/revision-log.js';
 import type { LearnedStyleResult } from './style-learner.port.js';
@@ -65,6 +66,12 @@ export interface WorkStore {
   loadCutNotes(analysisId: string): Promise<CutNotes | undefined>;
   /** The face track analyze wrote (`.work/<analysisId>/face-track.json`); undefined when none. */
   loadFaceTrack(analysisId: string): Promise<FaceTrack | undefined>;
+  /**
+   * Burned-in captions found in the source (`.work/<analysisId>/burned-captions.json`), worked
+   * out once by the plan check; undefined when not checked yet or unreadable.
+   */
+  loadBurnedCaptions(analysisId: string): Promise<BurnedCaptions | undefined>;
+  saveBurnedCaptions(analysisId: string, burned: BurnedCaptions): Promise<void>;
 }
 
 export interface FileFacts {

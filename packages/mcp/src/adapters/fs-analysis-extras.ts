@@ -1,18 +1,34 @@
 import { join } from 'node:path';
 import { CUT_NOTES_FILE, CutNotesSchema, FACE_TRACK_FILE } from '@reelsmith/analyze';
 import { FaceTrackSchema } from '@reelsmith/schema';
+import { z } from 'zod';
 import type { WorkStore } from '../ports/work-store.port.js';
-import { readJson } from './fs-atomic.js';
+import { readJson, writeFileAtomic } from './fs-atomic.js';
 
 const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
-type AnalysisExtras = Pick<WorkStore, 'loadCutNotes' | 'loadFaceTrack'>;
+const BURNED_CAPTIONS_FILE = 'burned-captions.json';
+
+const BurnedCaptionsSchema = z.object({
+  version: z.literal(1),
+  found: z.boolean(),
+  centerFraction: z.number().min(0).max(1),
+  hitRatio: z.number().min(0).max(1),
+  framesSampled: z.number().int().nonnegative(),
+  changeScore: z.number().min(0).max(1),
+});
+
+type AnalysisExtras = Pick<
+  WorkStore,
+  'loadCutNotes' | 'loadFaceTrack' | 'loadBurnedCaptions' | 'saveBurnedCaptions'
+>;
 
 /**
- * Files analyze writes beside an analysis:
- *   <home>/.work/<analysisId>/cut-notes.json     why the suggested cuts are what they are
- *   <home>/.work/<analysisId>/face-track.json    the face per sampled frame
- * Missing or unreadable files read as undefined: both are optional.
+ * Files beside an analysis:
+ *   <home>/.work/<analysisId>/cut-notes.json        why the suggested cuts are what they are
+ *   <home>/.work/<analysisId>/face-track.json       the face per sampled frame
+ *   <home>/.work/<analysisId>/burned-captions.json  subtitles already in the picture (plan check)
+ * Missing or unreadable files read as undefined: all are optional.
  */
 export function createFsAnalysisExtras(workDir: string): AnalysisExtras {
   const read = async (id: string, file: string): Promise<unknown> =>
@@ -25,6 +41,17 @@ export function createFsAnalysisExtras(workDir: string): AnalysisExtras {
     loadFaceTrack: async (id) => {
       const parsed = FaceTrackSchema.safeParse(await read(id, FACE_TRACK_FILE));
       return parsed.success ? parsed.data : undefined;
+    },
+    loadBurnedCaptions: async (id) => {
+      const parsed = BurnedCaptionsSchema.safeParse(await read(id, BURNED_CAPTIONS_FILE));
+      if (!parsed.success) return undefined;
+      const { found, centerFraction, hitRatio, framesSampled, changeScore } = parsed.data;
+      return { found, centerFraction, hitRatio, framesSampled, changeScore };
+    },
+    saveBurnedCaptions: async (id, burned) => {
+      if (!SAFE_ID.test(id)) return;
+      const file = join(workDir, id, BURNED_CAPTIONS_FILE);
+      await writeFileAtomic(file, JSON.stringify({ version: 1, ...burned }, null, 2));
     },
   };
 }
