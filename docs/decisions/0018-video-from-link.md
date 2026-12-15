@@ -1,6 +1,6 @@
 # 0018: Reels from a YouTube link
 
-**Status:** proposed on 2026-12-15 (branch `feat/video-link`), for the leads to accept. Not merged yet.
+**Status:** accepted and merged on 2026-12-15.
 
 ## Context
 
