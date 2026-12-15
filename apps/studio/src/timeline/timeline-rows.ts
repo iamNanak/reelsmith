@@ -120,7 +120,7 @@ export function drawLabels(): HTMLElement {
   return h('div', { class: 'tl-labels' }, [
     h('div', { class: 'tl-label-ruler' }),
     ...TRACKS.map((t) =>
-      h('div', { class: 'tl-track-name', style: `--c: ${t.color}` }, [
+      h('div', { class: 'tl-track-name', 'data-track': t.id, style: `--c: ${t.color}` }, [
         h('span', { class: 'dot' }),
         t.label,
       ]),

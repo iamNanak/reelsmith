@@ -1,11 +1,14 @@
 /* Timeline: ruler, ten tracks, playhead. Positions are transforms; colours from track tokens. */
 .timeline {
+  --row-h: 24px;
+  --words-h: 34px;
+  --ruler-h: 26px;
   flex: none;
-  height: 312px;
+  height: 334px;
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--bg);
 }
 
 .tl-head {
@@ -14,6 +17,7 @@
   gap: var(--s1);
   padding: var(--s1) var(--s3);
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .tl-hint {
@@ -33,29 +37,38 @@
 
 .tl-labels {
   flex: none;
-  width: 104px;
-  border-right: 1px solid var(--border);
+  width: 112px;
+  border-right: 1px solid var(--border-strong);
   background: var(--surface);
 }
 
 .tl-label-ruler {
-  height: 24px;
+  height: var(--ruler-h);
   border-bottom: 1px solid var(--border);
 }
 
 .tl-track-name {
-  height: 24px;
+  position: relative;
+  height: var(--row-h);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--s2);
+  gap: var(--s2);
+  padding: 0 var(--s3);
+  border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+.tl-track-name[data-track='words'] {
+  height: var(--words-h);
+  color: var(--text);
+  font-weight: 500;
 }
 
 .tl-track-name .dot {
-  width: 8px;
-  height: 8px;
+  flex: none;
+  width: 3px;
+  height: 12px;
   border-radius: 2px;
   background: var(--c);
 }
@@ -75,8 +88,9 @@
 
 .tl-ruler {
   position: relative;
-  height: 24px;
+  height: var(--ruler-h);
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
   cursor: ew-resize;
   touch-action: none;
 }
@@ -85,20 +99,21 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  height: 6px;
+  height: 4px;
   width: 1px;
   background: var(--border-strong);
   pointer-events: none;
 }
 
 .tick.major {
-  height: 10px;
+  height: 8px;
+  background: var(--muted);
 }
 
 .tick-label {
   position: absolute;
   bottom: 10px;
-  left: 4px;
+  left: 5px;
   font: 10px var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -107,50 +122,79 @@
 
 .tl-row {
   position: relative;
-  height: 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  height: var(--row-h);
+  border-bottom: 1px solid var(--border);
+}
+
+.tl-row:nth-child(odd of .tl-row) {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.tl-row[data-track='words'] {
+  height: var(--words-h);
+  background: var(--surface);
 }
 
 .tl-item {
   position: absolute;
   top: 3px;
   left: 0;
-  height: 18px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--c) 30%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
+  height: calc(var(--row-h) - 7px);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--c) 22%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  box-shadow: inset 3px 0 0 var(--c);
   color: var(--text);
   font-size: 11px;
-  line-height: 16px;
+  font-weight: 500;
+  line-height: calc(var(--row-h) - 9px);
   overflow: hidden;
   cursor: pointer;
   touch-action: none;
   user-select: none;
   will-change: transform;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.tl-item:hover {
+  background: color-mix(in srgb, var(--c) 34%, var(--surface));
+  border-color: var(--c);
 }
 
 .tl-row[data-track='words'] .tl-item {
+  top: 5px;
+  height: calc(var(--words-h) - 11px);
+  line-height: calc(var(--words-h) - 13px);
   background: var(--raised-2);
-  border-color: transparent;
+  /* A border in the lane's colour leaves a hairline gap between touching words. */
+  border-color: var(--surface);
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .tl-row[data-track='words'] .tl-item:hover {
-  background: #33343f;
+  background: color-mix(in srgb, var(--raised-2) 80%, white 8%);
 }
 
 .tl-item.is-cut {
-  opacity: 0.45;
+  opacity: 0.4;
   text-decoration: line-through;
   text-decoration-color: var(--t-cuts);
 }
 
-.tl-item.is-selected {
-  outline: 2px solid var(--selection);
-  outline-offset: -1px;
-  background: var(--selection-soft);
+.tl-row[data-track='words'] .tl-item.is-cut {
+  background: color-mix(in srgb, var(--t-cuts) 10%, var(--surface));
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--t-cuts) 45%, transparent);
 }
 
+.tl-item.is-selected,
 .tl-row[data-track='words'] .tl-item.is-selected {
+  outline: 2px solid var(--selection);
+  outline-offset: -1px;
   background: var(--selection-soft);
 }
 
@@ -163,13 +207,15 @@
 .tl-item.is-dragging {
   cursor: grabbing;
   z-index: 3;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    inset 3px 0 0 var(--c),
+    0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
 .tl-item.is-dragging::after {
   content: attr(data-time);
   position: absolute;
-  right: 4px;
+  right: 6px;
   top: 0;
   font: 10px var(--mono);
   font-variant-numeric: tabular-nums;
@@ -177,58 +223,59 @@
 
 .tl-label {
   display: block;
-  padding: 0 6px;
+  padding: 0 7px 0 8px;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   pointer-events: none;
 }
 
 .tl-handle {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 7px;
+  top: 2px;
+  bottom: 2px;
+  width: 5px;
+  border-radius: 2px;
   cursor: ew-resize;
-  background: color-mix(in srgb, var(--c) 85%, white 15%);
+  background: var(--text);
   opacity: 0;
-  transition: opacity 0.12s;
+  transition: opacity 120ms ease-out;
 }
 
 .tl-item:hover .tl-handle,
 .tl-item.is-dragging .tl-handle {
-  opacity: 1;
+  opacity: 0.85;
 }
 
 .tl-handle.start {
-  left: 0;
+  left: 2px;
 }
 
 .tl-handle.end {
-  right: 0;
+  right: 2px;
 }
 
 .tl-item.has-warning {
   border-color: var(--warning);
-  box-shadow: 0 0 0 1px var(--warning);
 }
 
 .tl-item.has-error {
   border-color: var(--danger);
-  box-shadow: 0 0 0 1px var(--danger);
 }
 
 .tl-badge {
   position: absolute;
-  right: 2px;
-  top: 2px;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
+  right: 3px;
+  top: 50%;
+  translate: 0 -50%;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
   border-radius: 7px;
   background: var(--warning);
   color: #111;
-  font: 700 9px/13px var(--font);
+  font: 600 10px/14px var(--font);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -245,7 +292,6 @@
   width: 2px;
   margin-left: -1px;
   background: var(--primary);
-  box-shadow: 0 0 8px var(--primary);
   pointer-events: none;
   z-index: 4;
 }
@@ -253,11 +299,18 @@
 .tl-playhead-cap {
   position: absolute;
   top: 0;
-  left: -5px;
-  width: 12px;
-  height: 10px;
-  border-radius: 2px 2px 6px 6px;
+  left: -6px;
+  width: 14px;
+  height: 14px;
   background: var(--primary);
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-item,
+  .tl-handle {
+    transition: none;
+  }
 }
 
 .popover {
