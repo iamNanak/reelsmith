@@ -154,6 +154,62 @@ Warnings (never block): `LINK_LOW_QUALITY` (no ffmpeg, so not 1080p), `LINK_CRED
 - The intro text keeps "nothing is uploaded" and adds that links are downloaded with the user's
   own yt-dlp.
 
+## Burned-in captions in the source
+
+**Problem.** Many YouTube videos (most Shorts, many talking heads) already have captions drawn
+into the picture. Reelsmith adds its own captions in the same place, so the viewer sees two
+sets stacked on top of each other.
+
+**Decision.** Warn and suggest. Reelsmith never changes captions on its own. The warning
+`SOURCE_HAS_CAPTIONS` (path `captions.enabled`) comes with two fixes the agent or user can pick:
+turn our captions off, or move them to the top.
+
+**How detection works** (`packages/mcp/src/domain/burned-captions.ts`). It is pixel maths only,
+with no OCR and no model, so it behaves the same on Mac, Windows and Linux.
+
+1. Read 12 small grey frames (216x384, a fifth of 1080x1920), cropped to 9:16, evenly across the
+   source and skipping the first and last 5%.
+2. Find text bands in each frame with clone's text-band finder.
+3. The captions count as found only when all of these hold:
+   - **25% hit rule:** a band shows up in at least 25% of the frames (the same rule clone uses).
+   - **Same-height rule:** those bands sit at one height (median centre, plus or minus 0.08).
+   - **Edge-row lock:** the band's bottom (or top) row stays on the same pixel row (within 2
+     rows) in at least 60% of its frames. Burned captions are drawn on the picture, so they do
+     not move. Text on a wall moves with the camera, so this rules it out.
+   - **Change score:** the letters change between frames (at least 0.35; real burned captions
+     score 0.56 to 0.73, a held caption 0.00 to 0.02). The score counts only columns where both
+     frames show text, so a head passing in front of a fixed banner does not look like new
+     text. Small shifts of up to 2 px are allowed, so hand-held text still counts as the same.
+
+**Caching.** The result is saved once per analysis in `burned-captions.json` next to the
+analysis, and reused. If the frames cannot be read, or the 10 s deadline passes, `{status:
+'unknown'}` is saved instead and not retried for that analysis (analysing the clip again makes a
+fresh one). No warning is shown, the plan is never blocked, and the failure is logged. The check
+runs only when captions are on and the plan has no errors.
+
+**The warning.** `SOURCE_HAS_CAPTIONS` is a warning, shown only when our caption band overlaps the
+burned one. The hint always says "Turn captions off: revise set_captions_enabled
+{enabled:false}." It adds "Or move them to the top: set_caption_tweaks {tweaks:{bottomY: N}}"
+only when the move is offered: the burned captions are in the lower half, and a second layout
+check confirms that render accepts that `bottomY` and puts the band just under the apps' top bar.
+That `bottomY: N` text is a fixed contract, because the Studio reads it (no `packages/schema`
+change).
+
+**Studio fix buttons.** The problem shows "Turn captions off" and, when the hint has
+`bottomY: N`, "Move captions to top". Both go through the normal edit path, so undo works.
+
+**Calibration.** The YouTube test video and noisy-room-01 and -02 are found. The wall banners
+in hinglish-hindi-01, jupitrr and the other golden clips are not found.
+
+**Known limits.**
+
+- Captions without an outline on a busy background can be missed (no warning).
+- A scrolling ticker can be flagged by mistake.
+- Captions in the top half get only the "turn off" fix.
+- It looks at the source only at 12 points, so captions that appear in a short part of the
+  video can be missed.
+- Whether captions exist is a guess, which is why it only warns.
+
 ## Alternatives not taken
 
 - **Bundle yt-dlp.** Its builds contain GPL parts (brief: never use GPL in the bundle).

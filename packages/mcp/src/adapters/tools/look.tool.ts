@@ -26,7 +26,8 @@ import { stillContent } from './stills.js';
 import { errorResult, textResult } from './tool-kit.js';
 
 const DESCRIPTION = `Look at a rendered reel: JPEG frames labelled with their time and the caption word on screen.
-Pass the jobId of a finished render (or an outputPath plus atMs); for a reel rendered in several canvases, canvas picks which file (default: the plan's first). Without atMs you get 6 frames spread over the reel; atMs takes up to 8 output times in ms. Each image is at most 400 KB and the reply at most 2.5 MB; use size "small" for more frames.`;
+Pass the jobId of a finished render (or an outputPath plus atMs); for a reel rendered in several canvases, canvas picks which file (default: the plan's first). Without atMs you get 6 frames spread over the reel; atMs takes up to 8 output times in ms. Each image is at most 400 KB and the reply at most 2.5 MB; use size "small" for more frames.
+Two caption sets on screen? The source has burned-in captions — see SOURCE_HAS_CAPTIONS (turn ours off or move them to the top).`;
 
 interface LookArgs {
   jobId?: string | undefined;
