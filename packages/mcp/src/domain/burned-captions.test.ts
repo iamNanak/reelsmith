@@ -1,6 +1,6 @@
 import type { GrayFrame } from '@reelsmith/clone';
 import { describe, expect, it } from 'vitest';
-import { background, drawText, shifted } from '../../test/support/text-frames.js';
+import { background, drawText, H, shifted, W } from '../../test/support/text-frames.js';
 import {
   burnedCaptionSampleTimes,
   burnedCaptionsIssue,
@@ -10,6 +10,17 @@ import {
   topBottomY,
   type BurnedCaptions,
 } from './burned-captions.js';
+
+/** Two dark blobs (heads) over part of the frame's upper text, elsewhere in each frame. */
+function coveredBy(frame: GrayFrame, index: number): GrayFrame {
+  const top = Math.round(0.3 * H) - 12;
+  for (const left of [10 + ((index * 37) % 60), 110 + ((index * 23) % 60)]) {
+    for (let y = top; y < top + 40; y += 1) {
+      for (let x = left; x < left + 40; x += 1) frame.pixels[y * W + x] = 30;
+    }
+  }
+  return frame;
+}
 
 const frames = (count: number, draw: (frame: GrayFrame, i: number) => GrayFrame): GrayFrame[] =>
   Array.from({ length: count }, (_, i) => draw(background(i + 1), i));
@@ -48,6 +59,24 @@ describe('burned-in caption detection', () => {
     );
     expect(shaken.found).toBe(false);
     expect(shaken.hitRatio).toBe(1);
+  });
+
+  it('does not count a static banner that people move in front of', () => {
+    const covered = detectBurnedCaptions(
+      frames(12, (f, i) => coveredBy(drawText(f, { yFraction: 0.3, words: 7 }), i)),
+    );
+    expect(covered.found).toBe(false);
+    expect(covered.changeScore).toBeLessThan(0.2);
+    expect(covered.hitRatio).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('does not count text in the scene that moves as the camera reframes', () => {
+    const heights = [0.27, 0.3, 0.25, 0.32, 0.28, 0.26];
+    const reframed = detectBurnedCaptions(
+      frames(12, (f, i) => drawText(f, { yFraction: heights[i % 6] ?? 0.3, words: 80 + i })),
+    );
+    expect(reframed.found).toBe(false);
+    expect(reframed.hitRatio).toBe(1);
   });
 
   it('finds changing captions under a static board', () => {

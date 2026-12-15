@@ -4,9 +4,9 @@
  * exact fixes: captions off, or captions moved to the top. Detection is pixel maths only (clone's
  * text-band finder, no OCR), so it behaves the same on every OS. Pure.
  *
- * Burned captions count as found when a text band shows at one height in enough sampled frames
- * AND its glyphs change between frames. The change rule keeps a whiteboard, a sign, a logo or a
- * fixed name title from counting: they are text at one height too, but they stay the same.
+ * Found when a text band shows at one height in enough frames, its edge stays on one pixel row
+ * (drawn on the picture, not filmed) AND its glyphs change: whiteboards, signs, logos and fixed
+ * titles stay the same; banners on a wall move with the camera.
  */
 import { findTextBands, type GrayFrame, type TextBand } from '@reelsmith/clone';
 import type { PlanIssue } from '@reelsmith/schema';
@@ -23,6 +23,15 @@ export interface BurnedCaptions {
   readonly changeScore: number;
 }
 
+/** Saved when the frames could not be read (error or deadline): the check is not retried. */
+export interface BurnedCaptionsUnknown {
+  readonly status: 'unknown';
+  readonly reason: string;
+}
+
+/** What is saved beside an analysis: the result, or why there is none. */
+export type SavedBurnedCaptions = BurnedCaptions | BurnedCaptionsUnknown;
+
 export const BURNED_CAPTION_RULES = {
   frames: 12,
   /** The first and last 5% are skipped: intros, end cards. */
@@ -34,11 +43,15 @@ export const BURNED_CAPTION_RULES = {
   minHitRatio: 0.25,
   /** Bands within this of the cluster's median centre are the same captions. */
   maxSpread: 0.08,
-  /**
-   * Median glyph change between frames at or above this counts as captions. Calibrated on real
-   * clips: one caption held on screen scores 0.00–0.02, changing burned captions 0.58–0.76.
-   */
+  /** Median glyph change between frames: one held caption 0.00–0.02, burned captions 0.56–0.73. */
   minChange: 0.35,
+  /**
+   * Share of the band's frames whose bottom (or top) row is within `lockRows` of the median: burned
+   * captions are drawn on the picture (1.0 on real clips); scene text moves with the camera
+   * (wall banners in a reframed interview: 0.25).
+   */
+  minLocked: 0.6,
+  lockRows: 2,
 } as const;
 
 /** When to read the frames: evenly over the source, skipping the first and last 5%. */
@@ -93,23 +106,52 @@ interface Shift {
   readonly dy: number;
 }
 
-/** Edges of `a` in rows from–to, and how many of them `b` has at the same place once shifted. */
-function edgeMatch(
+/** Text columns are compared in windows this wide (a glyph or two at 216 px). */
+const WINDOW_PX = 8;
+
+interface EdgeCounts {
+  edges: number;
+  matched: number;
+}
+
+/** In one window of columns: glyph edges of `a`, and how many of them `b` has once shifted. */
+function windowMatch(
+  pair: { a: GrayFrame; b: GrayFrame; shift: Shift },
+  rows: { from: number; to: number },
+  fromX: number,
+): EdgeCounts {
+  const { a, b, shift } = pair;
+  const counts = { edges: 0, matched: 0 };
+  for (let y = rows.from; y <= rows.to; y += 1) {
+    for (let x = fromX; x < fromX + WINDOW_PX && x + 1 < a.width; x += 1) {
+      if (!isEdge(a, x, y)) continue;
+      counts.edges += 1;
+      if (isEdge(b, x + shift.dx, y + shift.dy)) counts.matched += 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * Share of glyph edges one frame has and the other does not, counted only in windows where both
+ * frames show text: a window with no text in one frame is covered there (a head in front of a
+ * banner) or empty, which says nothing about whether the text itself changed.
+ */
+function shiftedChange(
   pair: { a: GrayFrame; b: GrayFrame },
   rows: { from: number; to: number },
   shift: Shift,
-) {
-  const { a, b } = pair;
-  let edges = 0;
-  let matched = 0;
-  for (let y = rows.from; y <= rows.to; y += 1) {
-    for (let x = 0; x + 1 < a.width; x += 1) {
-      if (!isEdge(a, x, y)) continue;
-      edges += 1;
-      if (isEdge(b, x + shift.dx, y + shift.dy)) matched += 1;
-    }
+): number {
+  const total = { edges: 0, matched: 0 };
+  const back = { dx: -shift.dx, dy: -shift.dy };
+  for (let x = 0; x < pair.a.width; x += WINDOW_PX) {
+    const ab = windowMatch({ ...pair, shift }, rows, x);
+    const ba = windowMatch({ a: pair.b, b: pair.a, shift: back }, rows, x + shift.dx);
+    if (ab.edges === 0 || ba.edges === 0) continue;
+    total.edges += ab.edges + ba.edges;
+    total.matched += ab.matched + ba.matched;
   }
-  return { edges, matched };
+  return total.edges === 0 ? 0 : 1 - total.matched / total.edges;
 }
 
 const SHIFTS: readonly Shift[] = [-2, -1, 0, 1, 2].flatMap((dy) =>
@@ -125,20 +167,10 @@ function rowsOf(frame: GrayFrame, bands: readonly TextBand[]): { from: number; t
   };
 }
 
-/**
- * Share of the two frames' glyph edges in the band that the other frame does not have at the
- * same pixel, at the best of small shifts (up to 2 px): text filmed with a hand-held camera
- * moves a little and is still the same text; new caption words are not.
- */
+/** How much of the band's text is new, at the best of small shifts (hand-held text stays the same). */
 function pairChange(a: Hit, b: Hit): number {
   const rows = rowsOf(a.frame, [a.band, b.band]);
-  const changes = SHIFTS.map((shift) => {
-    const ab = edgeMatch({ a: a.frame, b: b.frame }, rows, shift);
-    const ba = edgeMatch({ a: b.frame, b: a.frame }, rows, { dx: -shift.dx, dy: -shift.dy });
-    const edges = ab.edges + ba.edges;
-    return edges === 0 ? 0 : 1 - (ab.matched + ba.matched) / edges;
-  });
-  return Math.min(...changes);
+  return Math.min(...SHIFTS.map((shift) => shiftedChange({ a: a.frame, b: b.frame }, rows, shift)));
 }
 
 /** Median change between each hit and the next one in time. */
@@ -151,6 +183,24 @@ interface Cluster {
   readonly centre: number;
   readonly hits: number;
   readonly change: number;
+  /** Share of the hits whose band edge sits on the most common row. */
+  readonly locked: number;
+}
+
+/** Share of the values within `lockRows` of their median. */
+function nearMedian(rows: readonly number[]): number {
+  const middle = median(rows);
+  const near = rows.filter((row) => Math.abs(row - middle) <= BURNED_CAPTION_RULES.lockRows);
+  return rows.length === 0 ? 0 : near.length / rows.length;
+}
+
+/** How many of the bands share a bottom row, or a top row, whichever is more. */
+function lockedShare(hits: readonly Hit[]): number {
+  const rows = (edge: number) =>
+    hits.map(
+      (hit) => (hit.band.centerFraction + (edge * hit.band.heightFraction) / 2) * hit.frame.height,
+    );
+  return Math.max(nearMedian(rows(1)), nearMedian(rows(-1)));
 }
 
 function clusterAt(
@@ -161,15 +211,16 @@ function clusterAt(
   const first = hitsNear(bands, frames, seed);
   const centre = median(first.map((hit) => hit.band.centerFraction));
   const hits = hitsNear(bands, frames, centre);
-  return { centre, hits: hits.length, change: changeOf(hits) };
+  return { centre, hits: hits.length, change: changeOf(hits), locked: lockedShare(hits) };
 }
 
 const round = (value: number, places: number): number => Number(value.toFixed(places));
 
 /**
  * Whether the sampled frames show burned-in captions: a text band at one height (± 0.08) in at
- * least a quarter of the frames whose glyphs change between frames. Every band height seen is
- * tried, so a static whiteboard above the captions does not hide them.
+ * least a quarter of the frames, whose edge stays on one pixel row and whose glyphs change
+ * between frames. Every band height seen is tried, so a static whiteboard above the captions
+ * does not hide them.
  */
 export function detectBurnedCaptions(frames: readonly GrayFrame[]): BurnedCaptions {
   const rules = BURNED_CAPTION_RULES;
@@ -177,7 +228,9 @@ export function detectBurnedCaptions(frames: readonly GrayFrame[]): BurnedCaptio
   const seeds = bands.flat().map((band) => band.centerFraction);
   const clusters = seeds.map((seed) => clusterAt(bands, frames, seed));
   const enough = (c: Cluster) => frames.length > 0 && c.hits / frames.length >= rules.minHitRatio;
-  const changing = clusters.filter((c) => enough(c) && c.change >= rules.minChange);
+  const changing = clusters.filter(
+    (c) => enough(c) && c.change >= rules.minChange && c.locked >= rules.minLocked,
+  );
   const pool = changing.length > 0 ? changing : clusters;
   const best = pool.reduce<Cluster | undefined>(
     (top, c) =>

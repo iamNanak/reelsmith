@@ -157,12 +157,17 @@ describe('burned-in captions beside an analysis', () => {
     changeScore: 0.8,
   };
 
-  it('saves and loads the check, and treats a missing, broken or unsafe one as none', async () => {
+  it('saves and loads the check or its failure, and treats a missing, broken or unsafe one as none', async () => {
     expect(await work.loadBurnedCaptions('an-1')).toBeUndefined();
     await work.saveBurnedCaptions('an-1', burned);
     expect(await work.loadBurnedCaptions('an-1')).toEqual(burned);
     await writeFile(join(home, '.work', 'an-1', 'burned-captions.json'), '{"version": 2}');
     expect(await work.loadBurnedCaptions('an-1')).toBeUndefined();
+    await work.saveBurnedCaptions('an-2', { status: 'unknown', reason: 'TIMEOUT: over 10000 ms' });
+    expect(await work.loadBurnedCaptions('an-2')).toEqual({
+      status: 'unknown',
+      reason: 'TIMEOUT: over 10000 ms',
+    });
     await work.saveBurnedCaptions('../etc', burned);
     expect(await work.loadBurnedCaptions('../etc')).toBeUndefined();
   });

@@ -69,19 +69,26 @@ export async function burnedCaptionsCheck(
   return [burnedCaptionsIssue(burned, move)];
 }
 
-/** The saved result, else sampled, decided and saved; undefined when the frames cannot be read. */
+/**
+ * The saved result, else sampled, decided and saved; undefined when the frames cannot be read.
+ * A failure is saved too (`status: 'unknown'`), so later checks of this analysis do not wait
+ * again; analysing the clip again gives a new analysisId and a fresh try.
+ */
 async function burnedCaptionsOf(
   deps: BurnedCaptionsDeps,
   analysis: Analysis,
 ): Promise<BurnedCaptions | undefined> {
   const saved = await deps.work.loadBurnedCaptions(analysis.id);
-  if (saved !== undefined || deps.grayFrames === undefined) return saved;
+  if (saved !== undefined) return 'found' in saved ? saved : undefined;
+  if (deps.grayFrames === undefined) return undefined;
   const sampled = await sampleWithDeadline(deps, deps.grayFrames, analysis);
   if (!sampled.ok) {
     deps.logger?.warn('burned-in caption check skipped', {
       analysisId: analysis.id,
       ...sampled.why,
     });
+    const reason = `${sampled.why.code}: ${sampled.why.message}`;
+    await deps.work.saveBurnedCaptions(analysis.id, { status: 'unknown', reason });
     return undefined;
   }
   const burned = detectBurnedCaptions(sampled.frames);

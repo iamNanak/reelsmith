@@ -11,11 +11,18 @@ const BURNED_CAPTIONS_FILE = 'burned-captions.json';
 
 const BurnedCaptionsSchema = z.object({
   version: z.literal(1),
+  status: z.literal('checked'),
   found: z.boolean(),
   centerFraction: z.number().min(0).max(1),
   hitRatio: z.number().min(0).max(1),
   framesSampled: z.number().int().nonnegative(),
   changeScore: z.number().min(0).max(1),
+});
+
+const UnknownSchema = z.object({
+  version: z.literal(1),
+  status: z.literal('unknown'),
+  reason: z.string(),
 });
 
 type AnalysisExtras = Pick<
@@ -43,15 +50,19 @@ export function createFsAnalysisExtras(workDir: string): AnalysisExtras {
       return parsed.success ? parsed.data : undefined;
     },
     loadBurnedCaptions: async (id) => {
-      const parsed = BurnedCaptionsSchema.safeParse(await read(id, BURNED_CAPTIONS_FILE));
+      const raw = await read(id, BURNED_CAPTIONS_FILE);
+      const unknown = UnknownSchema.safeParse(raw);
+      if (unknown.success) return { status: 'unknown', reason: unknown.data.reason };
+      const parsed = BurnedCaptionsSchema.safeParse(raw);
       if (!parsed.success) return undefined;
       const { found, centerFraction, hitRatio, framesSampled, changeScore } = parsed.data;
       return { found, centerFraction, hitRatio, framesSampled, changeScore };
     },
-    saveBurnedCaptions: async (id, burned) => {
+    saveBurnedCaptions: async (id, saved) => {
       if (!SAFE_ID.test(id)) return;
+      const record = 'found' in saved ? { status: 'checked', ...saved } : saved;
       const file = join(workDir, id, BURNED_CAPTIONS_FILE);
-      await writeFileAtomic(file, JSON.stringify({ version: 1, ...burned }, null, 2));
+      await writeFileAtomic(file, JSON.stringify({ version: 1, ...record }, null, 2));
     },
   };
 }

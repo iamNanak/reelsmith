@@ -5,7 +5,7 @@ import {
   burnedCaptionsCheck,
   type BurnedCaptionsDeps,
 } from '../../src/application/burned-captions-check.js';
-import type { BurnedCaptions } from '../../src/domain/burned-captions.js';
+import type { SavedBurnedCaptions } from '../../src/domain/burned-captions.js';
 import type { Box } from '../../src/domain/safe-zones.js';
 import type { LogFields } from '../../src/ports/logger.port.js';
 import { exampleAnalysis, examplePlanJson } from '../fixtures.js';
@@ -18,7 +18,7 @@ const band = (bottomY: number): Box => ({ x: 130, y: bottomY - 260, width: 820, 
 const lowerBand = new Map([['9:16' as const, band(1400)]]);
 
 function world(over: Partial<BurnedCaptionsDeps> = {}) {
-  const saved = new Map<string, BurnedCaptions>();
+  const saved = new Map<string, SavedBurnedCaptions>();
   const warnings: { message: string; fields?: LogFields }[] = [];
   const grayFrames = createFakeGrayFrames(({ index }) => burnedCaptionFrame(index));
   const deps: BurnedCaptionsDeps = {
@@ -53,7 +53,7 @@ describe('burned-in caption check', () => {
     // Band top = bottomY − 260, so bottomY 548 puts it at 288 (15% of 1920).
     expect(issues[0]?.hint).toContain('set_caption_tweaks {tweaks:{bottomY: 548}}');
     expect(w.grayFrames.calls[0]?.atMs).toHaveLength(12);
-    expect(w.saved.get(analysis.id)?.found).toBe(true);
+    expect(w.saved.get(analysis.id)).toMatchObject({ found: true });
   });
 
   it('reads the saved result instead of sampling again', async () => {
@@ -93,7 +93,10 @@ describe('burned-in caption check', () => {
       [],
     );
     expect(failing.warnings[0]?.message).toBe('burned-in caption check skipped');
-    expect(failing.saved.size).toBe(0);
+    expect(failing.saved.get(analysis.id)).toEqual({
+      status: 'unknown',
+      reason: 'THREW: Error: ffmpeg crashed',
+    });
     let aborted = false;
     const slow = world({
       burnedCaptionsDeadlineMs: 20,
@@ -110,5 +113,22 @@ describe('burned-in caption check', () => {
     expect(await burnedCaptionsCheck(slow.deps, { plan, analysis, boxes: lowerBand })).toEqual([]);
     expect(aborted).toBe(true);
     expect(slow.warnings[0]?.fields).toMatchObject({ code: 'TIMEOUT' });
+    expect(slow.saved.get(analysis.id)).toMatchObject({ status: 'unknown' });
+  });
+
+  it('does not try again after a saved failure', async () => {
+    let calls = 0;
+    const w = world({
+      grayFrames: {
+        sample: () => {
+          calls += 1;
+          return Promise.reject(new Error('ffmpeg crashed'));
+        },
+      },
+    });
+    await burnedCaptionsCheck(w.deps, { plan, analysis, boxes: lowerBand });
+    expect(await burnedCaptionsCheck(w.deps, { plan, analysis, boxes: lowerBand })).toEqual([]);
+    expect(calls).toBe(1);
+    expect(w.warnings).toHaveLength(1);
   });
 });
