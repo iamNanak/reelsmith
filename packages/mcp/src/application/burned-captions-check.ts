@@ -21,6 +21,7 @@ import type { VisualCatalog } from '../ports/catalog.port.js';
 import type { GrayFrameSampler } from '../ports/gray-frames.port.js';
 import type { Logger } from '../ports/logger.port.js';
 import type { WorkStore } from '../ports/work-store.port.js';
+import { captionBoxes } from './talking-head-check.js';
 
 export interface BurnedCaptionsDeps {
   readonly work: Pick<WorkStore, 'loadBurnedCaptions' | 'saveBurnedCaptions'>;
@@ -49,28 +50,64 @@ const PROBE_BOTTOM_Y = Math.round(PORTRAIT.height * 0.8);
 /**
  * SOURCE_HAS_CAPTIONS when the source already has subtitles burned in where Reelsmith's
  * captions go. Worked out once per analysis and saved beside it; skipped when captions are off.
- * Never blocks a plan: a failed or slow frame read means no warning, and it is logged.
+ * Never blocks a plan: any failure (frames, saving, caption layout) means no warning, logged.
  */
 export async function burnedCaptionsCheck(
   deps: BurnedCaptionsDeps,
   req: BurnedCaptionsRequest,
 ): Promise<PlanIssue[]> {
+  if (!req.plan.captions.enabled) return [];
+  try {
+    return await burnedCaptionsIssues(deps, req);
+  } catch (error) {
+    deps.logger?.warn('burned-in caption check failed', {
+      analysisId: req.analysis.id,
+      message: String(error),
+    });
+    return [];
+  }
+}
+
+async function burnedCaptionsIssues(
+  deps: BurnedCaptionsDeps,
+  req: BurnedCaptionsRequest,
+): Promise<PlanIssue[]> {
   const { plan } = req;
-  if (!plan.captions.enabled) return [];
   const burned = await burnedCaptionsOf(deps, req.analysis);
   if (burned?.found !== true) return [];
-  const ours = req.boxes.get('9:16');
-  const band = ours && {
-    top: ours.y / PORTRAIT.height,
-    bottom: (ours.y + ours.height) / PORTRAIT.height,
-  };
-  if (band !== undefined && !overlapsBurned(burned, band)) return [];
-  const move = canMoveToTop(burned) ? await movedBottomY(deps.visuals, plan) : undefined;
+  if (!(await coversBurned(deps.visuals, { ...req, burned }))) return [];
+  const portrait = plan.canvases.includes('9:16');
+  const offer = portrait && canMoveToTop(burned);
+  const move = offer ? await movedBottomY(deps.visuals, { plan, burned }) : undefined;
   return [burnedCaptionsIssue(burned, move)];
 }
 
+/** A caption band as shares of its canvas's height. */
+function shareOf(box: Box, canvas: Canvas): { top: number; bottom: number } {
+  const { height } = canvasSize(canvas);
+  return { top: box.y / height, bottom: (box.y + box.height) / height };
+}
+
 /**
- * The saved result, else sampled, decided and saved; undefined when the frames cannot be read.
+ * Whether the plan's captions cover the burned ones on any of its canvases (bands the other
+ * checks laid out are reused; the rest are laid out here). No band at all → assume they do.
+ */
+async function coversBurned(
+  visuals: BurnedCaptionsDeps['visuals'],
+  req: BurnedCaptionsRequest & { burned: BurnedCaptions },
+): Promise<boolean> {
+  const missing = req.plan.canvases.filter((canvas) => !req.boxes.has(canvas));
+  const more = await captionBoxes(visuals, { plan: req.plan, canvases: missing });
+  const bands = [...req.boxes, ...more].filter(([canvas]) => req.plan.canvases.includes(canvas));
+  if (bands.length === 0) return true;
+  return bands.some(([canvas, box]) => overlapsBurned(req.burned, shareOf(box, canvas)));
+}
+
+/** Below this many frames read, the check says nothing and is saved as unknown. */
+const MIN_FRAMES = 8;
+
+/**
+ * The saved result, else sampled, decided and saved; undefined when too few frames can be read.
  * A failure is saved too (`status: 'unknown'`), so later checks of this analysis do not wait
  * again; analysing the clip again gives a new analysisId and a fresh try.
  */
@@ -82,12 +119,11 @@ async function burnedCaptionsOf(
   if (saved !== undefined) return 'found' in saved ? saved : undefined;
   if (deps.grayFrames === undefined) return undefined;
   const sampled = await sampleWithDeadline(deps, deps.grayFrames, analysis);
-  if (!sampled.ok) {
-    deps.logger?.warn('burned-in caption check skipped', {
-      analysisId: analysis.id,
-      ...sampled.why,
-    });
-    const reason = `${sampled.why.code}: ${sampled.why.message}`;
+  const why = failureOf(sampled);
+  if (why !== undefined || !sampled.ok) {
+    const failure = why ?? { code: 'UNKNOWN', message: '' };
+    deps.logger?.warn('burned-in caption check skipped', { analysisId: analysis.id, ...failure });
+    const reason = `${failure.code}: ${failure.message}`;
     await deps.work.saveBurnedCaptions(analysis.id, { status: 'unknown', reason });
     return undefined;
   }
@@ -99,6 +135,14 @@ async function burnedCaptionsOf(
 type Sampled =
   | { ok: true; frames: Parameters<typeof detectBurnedCaptions>[0] }
   | { ok: false; why: { code: string; message: string } };
+
+/** Why the sampled frames cannot be used, or undefined when enough came back. */
+function failureOf(sampled: Sampled): { code: string; message: string } | undefined {
+  if (!sampled.ok) return sampled.why;
+  const read = sampled.frames.length;
+  if (read >= MIN_FRAMES) return undefined;
+  return { code: 'TOO_FEW_FRAMES', message: `${String(read)} of 12 frames read` };
+}
 
 async function sampleWithDeadline(
   deps: BurnedCaptionsDeps,
@@ -147,17 +191,19 @@ function bandAt(
 /**
  * The bottomY that puts the caption band's top just under the apps' top bar. The band moves
  * with bottomY, so one layout at a known bottomY gives the offset; a second layout checks that
- * render took the value (render keeps the preset's position for a bottomY that does not fit).
- * Undefined when it cannot be confirmed: the move is then not offered.
+ * render took the value (render keeps the preset's position for a bottomY that does not fit)
+ * and that the moved band is clear of the burned captions. Undefined when either fails: the
+ * move is then not offered.
  */
 async function movedBottomY(
   visuals: BurnedCaptionsDeps['visuals'],
-  plan: EditPlan,
+  req: { plan: EditPlan; burned: BurnedCaptions },
 ): Promise<number | undefined> {
-  const probe = await bandAt(visuals, plan, PROBE_BOTTOM_Y);
+  const probe = await bandAt(visuals, req.plan, PROBE_BOTTOM_Y);
   if (probe === undefined) return undefined;
   const target = topBottomY({ bottomY: PROBE_BOTTOM_Y, boxY: probe.y }, SAFE_TOP_PX);
-  const moved = await bandAt(visuals, plan, target);
-  const landed = moved !== undefined && moved.y >= SAFE_TOP_PX && moved.y - SAFE_TOP_PX <= 2;
+  const moved = await bandAt(visuals, req.plan, target);
+  if (moved === undefined || overlapsBurned(req.burned, shareOf(moved, '9:16'))) return undefined;
+  const landed = moved.y >= SAFE_TOP_PX && moved.y - SAFE_TOP_PX <= 2;
   return landed ? target : undefined;
 }

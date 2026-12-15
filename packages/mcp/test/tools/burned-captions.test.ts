@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createFsWorkStore } from '../../src/adapters/fs-work-store.adapter.js';
 import {
   createFakeGrayFrames,
   type FakeGrayFrames,
@@ -63,6 +66,20 @@ describe('SOURCE_HAS_CAPTIONS', () => {
     const planned = await h.call('clip_to_plan', { analysisId, clipId, title: 'Stores fail' });
     expect(planned.isError).toBe(false);
     expect(planned.text).toContain('SOURCE_HAS_CAPTIONS');
+  });
+
+  it('plan_edit still saves the plan when the check cannot save its result', async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), 'reelsmith-burned-')));
+    const real = createFsWorkStore(home);
+    const work = { ...real, saveBurnedCaptions: () => Promise.reject(new Error('EPERM')) };
+    await captioned({ home, overrides: { work } });
+    try {
+      const { planId } = await analyzedAndPlanned(h);
+      expect(planId).toMatch(/^pl-/u);
+      expect(h.logs.join('\n')).toContain('burned-in caption check failed');
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
   });
 
   it('stays quiet on a source without burned captions', async () => {

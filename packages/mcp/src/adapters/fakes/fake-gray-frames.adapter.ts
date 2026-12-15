@@ -2,8 +2,12 @@ import type { GrayFrame } from '@reelsmith/clone';
 import { engineError, err, ok } from '@reelsmith/schema';
 import type { GrayFrameRequest, GrayFrameSampler } from '../../ports/gray-frames.port.js';
 
-/** The frame the fake returns for one sampled time. */
-export type GrayFrameScript = (req: { path: string; atMs: number; index: number }) => GrayFrame;
+/** The frame the fake returns for one sampled time; undefined leaves that time out (unreadable). */
+export type GrayFrameScript = (req: {
+  path: string;
+  atMs: number;
+  index: number;
+}) => GrayFrame | undefined;
 
 export interface FakeGrayFrames extends GrayFrameSampler {
   /** Every request, for tests that check the sampler was (not) called. */
@@ -32,7 +36,7 @@ export function createFakeGrayFrames(script?: GrayFrameScript): FakeGrayFrames {
       const frames = req.atMs.map((atMs, index) =>
         script === undefined ? plain(req) : script({ path: req.path, atMs, index }),
       );
-      return Promise.resolve(ok(frames));
+      return Promise.resolve(ok(frames.filter((frame) => frame !== undefined)));
     },
   };
 }

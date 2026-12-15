@@ -23,14 +23,12 @@ export interface BurnedCaptions {
   readonly changeScore: number;
 }
 
-/** Saved when the frames could not be read (error or deadline): the check is not retried. */
-export interface BurnedCaptionsUnknown {
-  readonly status: 'unknown';
-  readonly reason: string;
-}
-
-/** What is saved beside an analysis: the result, or why there is none. */
-export type SavedBurnedCaptions = BurnedCaptions | BurnedCaptionsUnknown;
+/**
+ * What is saved beside an analysis: the result, or why there is none (`unknown`: the frames
+ * could not be read in time; the check is not retried for that analysis).
+ */
+export type SavedBurnedCaptions =
+  BurnedCaptions | { readonly status: 'unknown'; readonly reason: string };
 
 export const BURNED_CAPTION_RULES = {
   frames: 12,
@@ -47,11 +45,11 @@ export const BURNED_CAPTION_RULES = {
   minChange: 0.35,
   /**
    * Share of the band's frames whose bottom (or top) row is within `lockRows` of the median: burned
-   * captions are drawn on the picture (1.0 on real clips); scene text moves with the camera
-   * (wall banners in a reframed interview: 0.25).
+   * captions are drawn on the picture (1.0 on real clips, all within 1 row at 384); scene text
+   * moves with the camera (wall banners 0.25, a landscape speaker's lower frame 0.55).
    */
   minLocked: 0.6,
-  lockRows: 2,
+  lockRows: 1,
 } as const;
 
 /** When to read the frames: evenly over the source, skipping the first and last 5%. */
@@ -225,7 +223,7 @@ const round = (value: number, places: number): number => Number(value.toFixed(pl
 export function detectBurnedCaptions(frames: readonly GrayFrame[]): BurnedCaptions {
   const rules = BURNED_CAPTION_RULES;
   const bands = frames.map((frame) => findTextBands(frame));
-  const seeds = bands.flat().map((band) => band.centerFraction);
+  const seeds = [...new Set(bands.flat().map((band) => round(band.centerFraction, 2)))];
   const clusters = seeds.map((seed) => clusterAt(bands, frames, seed));
   const enough = (c: Cluster) => frames.length > 0 && c.hits / frames.length >= rules.minHitRatio;
   const changing = clusters.filter(
