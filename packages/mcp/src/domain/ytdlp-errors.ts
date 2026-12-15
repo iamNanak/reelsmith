@@ -50,7 +50,7 @@ const RULES: readonly Rule[] = [
       engineError(
         'LINK_BOT_CHECK',
         'YouTube asked for a human check before it would give this video.',
-        'Update yt-dlp, install deno (yt-dlp needs a JavaScript runtime for YouTube), and avoid a VPN or shared network. Reelsmith never uses browser cookies.',
+        'Update yt-dlp, install deno (yt-dlp needs a JavaScript runtime for YouTube), and avoid a VPN or shared network. Reelsmith never uses browser cookies. This often happens after many downloads in a row, so wait a while (an hour) and try again.',
       ),
   },
   { match: ['private video'], build: privateVideo },

@@ -180,6 +180,12 @@ with no OCR and no model, so it behaves the same on Mac, Windows and Linux.
      score 0.56 to 0.73, a held caption 0.00 to 0.02). The score counts only columns where both
      frames show text, so a head passing in front of a fixed banner does not look like new
      text. Small shifts of up to 2 px are allowed, so hand-held text still counts as the same.
+   - **Quiet-sides rule:** the empty columns to the left plus right of the text must add up to at
+     least 8% of the width, in at least 60% of the band's frames. Real captions are a short line
+     in the middle; a patterned shirt fills the whole width, so this rejects it.
+
+**Too few frames.** If fewer than 8 of the 12 frames can be read, the result is "unknown", and
+that is cached like any other failure.
 
 **Caching.** The result is saved once per analysis in `burned-captions.json` next to the
 analysis, and reused. If the frames cannot be read, or the 10 s deadline passes, `{status:
@@ -190,10 +196,25 @@ runs only when captions are on and the plan has no errors.
 **The warning.** `SOURCE_HAS_CAPTIONS` is a warning, shown only when our caption band overlaps the
 burned one. The hint always says "Turn captions off: revise set_captions_enabled
 {enabled:false}." It adds "Or move them to the top: set_caption_tweaks {tweaks:{bottomY: N}}"
-only when the move is offered: the burned captions are in the lower half, and a second layout
-check confirms that render accepts that `bottomY` and puts the band just under the apps' top bar.
+only when the move is offered: the burned captions are in the lower half, a second layout
+check confirms that render accepts that `bottomY` and puts the band just under the apps' top bar,
+the moved band is clear of the burned band, and the plan has a 9:16 canvas. Overlap is judged on
+the plan's own canvases.
 That `bottomY: N` text is a fixed contract, because the Studio reads it (no `packages/schema`
 change).
+
+**Calibration.** Checked on real clips:
+
+| clip                                | found                |
+| ----------------------------------- | -------------------- |
+| noisy-room-01/02                    | yes                  |
+| fillers-pauses-02 (patterned shirt) | no; quiet sides 0.00 |
+| hinglish-hindi-01 (wall banners)    | no                   |
+| jupitrr and the other golden clips  | no                   |
+| YouTube portrait test video         | yes (round 1)        |
+
+**Known limits.** noisy-room-02 is at the minimum, 3 of 12 frames. Landscape subtitles as wide as
+the picture may fill the 9:16 crop and be missed.
 
 **Studio fix buttons.** The problem shows "Turn captions off" and, when the hint has
 `bottomY: N`, "Move captions to top". Both go through the normal edit path, so undo works.
