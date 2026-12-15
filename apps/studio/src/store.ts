@@ -1,4 +1,5 @@
 // The studio's state: one object, replaced by `set`, with subscribers called after each change.
+import type { OpenFailure } from './open-failure.js';
 import type { Analysis, Canvas, EditPlan, PlanIssue, StyleProfile } from '@reelsmith/schema';
 import type { AssetsInfo, JobView, RenderOutput } from './api.js';
 import type { InstallRun } from './install-text.js';
@@ -81,6 +82,8 @@ export interface StudioState {
   readonly previewCanvas: Canvas;
   readonly busy?: string | undefined;
   readonly toast?: { readonly text: string; readonly kind: 'info' | 'error' } | undefined;
+  /** Why the last open failed, shown on the open card until the next try. */
+  readonly openError?: OpenFailure | undefined;
   readonly lastChanges: readonly string[];
   readonly comments: readonly CommentEntry[];
   readonly versions: readonly VersionView[];

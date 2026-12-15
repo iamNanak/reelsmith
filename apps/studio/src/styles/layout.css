@@ -378,19 +378,26 @@
   left: 50%;
   bottom: 96px;
   translate: -50% 0;
-  max-width: min(560px, 90vw);
+  max-width: min(480px, 90vw);
   padding: var(--s2) var(--s4);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  border-radius: var(--r-md);
+  background: var(--raised);
   box-shadow: var(--shadow);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   z-index: 20;
 }
 
+.toast[hidden] {
+  display: none;
+}
+
 .toast[data-kind='error'] {
-  border-color: rgba(220, 38, 38, 0.6);
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
 }
 
 @media (max-width: 1180px) {
@@ -499,4 +506,107 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+.drop-zone.open-drop {
+  min-height: 112px;
+  align-content: center;
+  gap: var(--s1);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.drop-zone.open-drop:hover,
+.drop-zone.open-drop:focus-visible {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.drop-zone.open-drop:active {
+  transform: scale(0.99);
+}
+
+.drop-zone.open-drop.over {
+  transform: scale(1.01);
+}
+
+.drop-zone.open-drop .drop-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.drop-zone.open-drop .drop-hint {
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone.open-drop,
+  .drop-zone.open-drop.over,
+  .drop-zone.open-drop:active {
+    transform: none;
+  }
+}
+
+.open-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+
+.open-error[hidden] {
+  display: none;
+}
+
+.open-error-icon {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  color: var(--danger);
+}
+
+.open-error-body {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.empty-card .open-error-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.empty-card .open-error-reason {
+  color: var(--text);
+  max-width: 60ch;
+}
+
+.open-error-details summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.open-error-lines {
+  display: grid;
+  gap: var(--s2);
+  max-height: 160px;
+  margin: var(--s2) 0 0;
+  padding: var(--s2) var(--s3);
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  list-style: none;
+  overflow-wrap: anywhere;
 }

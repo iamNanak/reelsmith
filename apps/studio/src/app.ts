@@ -7,7 +7,7 @@ import type { InspectorCtx } from './inspector/context.js';
 import { TABS, createInspector, createToolbar } from './inspector/tabs.js';
 import { bindKeys } from './keyboard.js';
 import { openedPhase, rememberOpenClip, resumeLastClip } from './last-clip.js';
-import { cancelLink, type LinkResult } from './link-jobs.js';
+import { cancelLink } from './link-jobs.js';
 import { openLink, resumeOpenLink } from './link-open.js';
 import { createPickMoments } from './pick-moments.js';
 import { syncPlayer } from './player-sync.js';
@@ -29,15 +29,7 @@ import { createToast } from './ui/toast.js';
 import { commentOnSelection } from './producer/comment-box.js';
 import { joinForm } from './producer/join-form.js';
 import { afterOpen } from './producer/producer-actions.js';
-
-/** Opens a file: analyse, then a plan (or Pick a moment for a long source). */
-function openPath(store: Store, path: string, title?: string): Promise<void> {
-  return openClip(store, () => api.open(path), title).then(() => afterOpen(store));
-}
-
-/** Opens a downloaded video with its title. */
-const openDownload = (store: Store) => (result: LinkResult) =>
-  openPath(store, result.path, result.title);
+import { openDownload, openFile, openPath, retryOpen } from './open-actions.js';
 
 function shellHooks(store: Store): ShellHooks {
   return {
@@ -45,6 +37,8 @@ function shellHooks(store: Store): ShellHooks {
     redo: () => void step(store, 'redo'),
     render: () => void startRender(store),
     open: (path) => void openPath(store, path),
+    openFile: (file) => void openFile(store, file),
+    retryOpen: () => void retryOpen(store),
     openLink: (req) => void openLink(store, { req, open: openDownload(store) }),
     cancelLink: () => void cancelLink(store),
     reconnectLink: () => void resumeOpenLink(store, openDownload(store)),

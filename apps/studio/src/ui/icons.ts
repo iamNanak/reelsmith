@@ -6,6 +6,7 @@ import {
   AudioWaveform,
   Ban,
   Check,
+  CircleAlert,
   Bot,
   Captions,
   ChevronLeft,
@@ -51,6 +52,7 @@ import { h } from './dom.js';
 import { pressFeedback } from './motion.js';
 
 const ICONS = {
+  alert: CircleAlert,
   up: ArrowUp,
   down: ArrowDown,
   producer: Bot,

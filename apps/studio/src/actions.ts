@@ -4,6 +4,7 @@ import type { Analysis, EditPlan, PlanIssue } from '@reelsmith/schema';
 import { api, errorText, followJob, jobView, type PlanAnswer, type ToolAnswer } from './api.js';
 import { historyState, type Edit } from './commands.js';
 import { needsPicking } from './pick-model.js';
+import { OpenFailedError, failureFromAnswer, failureFromError } from './open-failure.js';
 import { localIssues, mergeIssues, starterPlan, starterStyleId } from './plan-model.js';
 import { initialState, type Store } from './store.js';
 
@@ -32,7 +33,13 @@ export async function openClip(
   ask: () => Promise<ToolAnswer>,
   sourceTitle?: string,
 ): Promise<void> {
-  store.set({ phase: 'analyzing', busy: 'Analysing the clip', analyzeJob: undefined, sourceTitle });
+  store.set({
+    phase: 'analyzing',
+    busy: 'Analysing the clip',
+    analyzeJob: undefined,
+    sourceTitle,
+    openError: undefined,
+  });
   try {
     const analysisId = await untilAnalysed(store, ask);
     const [{ analysis }, assets] = await Promise.all([api.analysis(analysisId), api.assets()]);
@@ -45,11 +52,13 @@ export async function openClip(
       startPicking(store);
       return;
     }
-    if (!applyAnswer(store, answer, 'Opened the clip')) throw new Error(errorText(answer));
+    // A refused first plan is reported on the open card, not as a toast.
+    if (!answer.ok || answer.plan === undefined || answer.planId === undefined)
+      throw new OpenFailedError(failureFromAnswer(answer, 'The first edit plan was refused.'));
+    applyAnswer(store, answer, 'Opened the clip');
     store.set({ phase: 'ready', busy: undefined });
   } catch (error) {
-    store.set({ phase: 'empty', busy: undefined });
-    toast(store, error instanceof Error ? error.message : String(error), 'error');
+    store.set({ phase: 'empty', busy: undefined, openError: failureFromError(error) });
   }
 }
 

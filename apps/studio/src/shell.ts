@@ -5,6 +5,8 @@ import { linkForm } from './link-form.js';
 import { hasSavedLink, type LinkRequest } from './link-jobs.js';
 import { downloading, linkControls } from './link-open.js';
 import { downloadLabel } from './link-text.js';
+import { openDropZone } from './open-drop.js';
+import { openErrorView } from './open-error-view.js';
 import type { StudioState } from './store.js';
 import { field, h, input } from './ui/dom.js';
 import { icon, iconButton, textButton } from './ui/icons.js';
@@ -14,6 +16,10 @@ export interface ShellHooks {
   readonly redo: () => void;
   readonly render: () => void;
   readonly open: (path: string) => void;
+  /** Copies a dropped or picked video in, then opens it like a path. */
+  readonly openFile: (file: File) => void;
+  /** Tries the last failed open again. */
+  readonly retryOpen: () => void;
   readonly story: (req: { script: string; title: string }) => void;
   /** Downloads a YouTube link with the person's own yt-dlp, then opens it like a local clip. */
   readonly openLink: (req: LinkRequest) => void;
@@ -112,11 +118,14 @@ function analyzeProgress(hooks: ShellHooks) {
 export function createEmptyState(hooks: ShellHooks, extra?: HTMLElement) {
   const progress = analyzeProgress(hooks);
   const link = linkForm(hooks);
+  const failure = openErrorView(hooks.retryOpen);
   const element = h('section', { class: 'empty', 'aria-label': 'Open a clip' }, [
     h('div', { class: 'empty-card' }, [
       h('div', { class: 'empty-icon' }, [icon('open', 28)]),
       h('h1', { text: 'Open a clip to start' }),
       h('p', { class: 'muted', text: INTRO }),
+      failure.element,
+      openDropZone(hooks),
       openForm(hooks),
       link.element,
       progress.element,
@@ -128,6 +137,7 @@ export function createEmptyState(hooks: ShellHooks, extra?: HTMLElement) {
     element.hidden = state.phase === 'ready' || state.phase === 'picking';
     progress.render(state);
     link.render(state);
+    failure.render(state.openError);
   };
   return { element, render };
 }
