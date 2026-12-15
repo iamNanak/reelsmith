@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { downloadArgs, probeArgs } from '../../src/adapters/video/ytdlp-video-args.js';
 
@@ -19,7 +20,7 @@ const TAIL = [
   '--progress-template',
   'download:RSP %(progress.status)s %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(info.format_id)s',
   '-o',
-  '/w/dl/dY7Gt90_O98.%(ext)s',
+  join('/w/dl', 'dY7Gt90_O98.%(ext)s'),
   '--print',
   'after_move:filepath',
   '--',
@@ -108,6 +109,6 @@ describe('downloadArgs', () => {
 
   it('escapes % in the folder part of -o, not in the template', () => {
     const args = downloadArgs({ ...req, folder: '/w/100% sure' }, {});
-    expect(args[args.indexOf('-o') + 1]).toBe('/w/100%% sure/dY7Gt90_O98.%(ext)s');
+    expect(args[args.indexOf('-o') + 1]).toBe(join('/w/100%% sure', 'dY7Gt90_O98.%(ext)s'));
   });
 });

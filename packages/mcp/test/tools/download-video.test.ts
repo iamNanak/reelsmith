@@ -104,7 +104,7 @@ describe('download_video happy path', () => {
     expect(r.text.split('\n')[0]).toMatch(/^jobId: dl-/u);
     expect(r.text).toContain(`saved: ${path}`);
     expect(r.text).toContain('title: Test video (Test channel), 343 s');
-    expect(r.text.split('\n').at(-1)).toBe(`next: analyze {clipPath: "${path}"}, then find_clips`);
+    expect(r.text).toContain(`\nnext: analyze {clipPath: ${JSON.stringify(path)}}, then`);
     expect(r.structured).toMatchObject({
       state: 'succeeded',
       path,

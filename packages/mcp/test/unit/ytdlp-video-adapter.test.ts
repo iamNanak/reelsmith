@@ -106,7 +106,10 @@ describe('yt-dlp video adapter', () => {
       { ...req, expectedBytes: 10_000 },
       { onProgress: (p) => seen.push(p) },
     );
-    expect(r).toEqual({ ok: true, value: { path: '/w/dl/dY7Gt90_O98.mp4', lowQuality: false } });
+    expect(r).toEqual({
+      ok: true,
+      value: { path: join('/w/dl', 'dY7Gt90_O98.mp4'), lowQuality: false },
+    });
     const percents = seen.flatMap((p) =>
       p.stage === 'downloading' && p.percent !== undefined ? [p.percent] : [],
     );
@@ -241,7 +244,7 @@ describe('yt-dlp video adapter', () => {
         onProgress: (p) => seen.push(p),
       },
     );
-    expect(r.ok && r.value.path).toBe('/w/dl/dY7Gt90_O98.mp4');
+    expect(r.ok && r.value.path).toBe(join('/w/dl', 'dY7Gt90_O98.mp4'));
     expect(seen.filter((p) => p.stage === 'downloading')).toHaveLength(2);
   });
 
