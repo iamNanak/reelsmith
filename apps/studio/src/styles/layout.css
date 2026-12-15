@@ -482,3 +482,21 @@
 .pick-back {
   justify-self: start;
 }
+
+.problem-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  padding: var(--s1) 0 0;
+}
+
+.problem-fix {
+  padding: 2px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

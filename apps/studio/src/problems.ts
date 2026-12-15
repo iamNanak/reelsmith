@@ -4,6 +4,8 @@ import type { PlanIssue } from '@reelsmith/schema';
 import type { StudioState } from './store.js';
 import { h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
+import type { Edit } from './commands.js';
+import { problemActions } from './problem-actions.js';
 import { issueGroup, issueItem, itemLink } from './issue-target.js';
 
 function title(name: Parameters<typeof icon>[0], text: string, extra?: HTMLElement): HTMLElement {
@@ -15,7 +17,7 @@ function historyItem(line: string): HTMLElement {
   return h('li', { class: current ? 'current' : '', text: line.replace('← current', '').trim() });
 }
 
-export function createProblems(onPick: (issue: PlanIssue) => void) {
+export function createProblems(onPick: (issue: PlanIssue) => void, onFix: (edit: Edit) => void) {
   const list = h('ul', { class: 'problems-list' });
   const count = h('span', { class: 'count' });
   const history = h('ol', { class: 'history-list' });
@@ -34,7 +36,7 @@ export function createProblems(onPick: (issue: PlanIssue) => void) {
     const items = grouped(issues).map((entry) =>
       typeof entry === 'string'
         ? h('li', { class: 'problem-group', text: entry })
-        : problemItem(entry, { onPick, link: linkFor(state, entry) }),
+        : problemItem(entry, { onPick, onFix, link: linkFor(state, entry) }),
     );
     list.replaceChildren(
       ...(items.length === 0 ? [h('li', { class: 'ok', text: 'No problems' })] : items),
@@ -65,7 +67,11 @@ function linkFor(state: StudioState, issue: PlanIssue): string | undefined {
 
 function problemItem(
   issue: PlanIssue,
-  req: { onPick: (issue: PlanIssue) => void; link: string | undefined },
+  req: {
+    onPick: (issue: PlanIssue) => void;
+    onFix: (edit: Edit) => void;
+    link: string | undefined;
+  },
 ): HTMLElement {
   const onPick = req.onPick;
   const button = h('button', { type: 'button', class: `problem sev-${issue.severity}` }, [
@@ -79,5 +85,19 @@ function problemItem(
   button.addEventListener('click', () => {
     onPick(issue);
   });
-  return h('li', {}, [button]);
+  return h('li', {}, [button, fixButtons(issue, req.onFix)]);
+}
+
+/** Fix buttons sit beside the problem button (never inside it), so a click only fixes. */
+function fixButtons(issue: PlanIssue, onFix: (edit: Edit) => void): HTMLElement | null {
+  const actions = problemActions(issue);
+  if (actions.length === 0) return null;
+  const buttons = actions.map((action) => {
+    const b = h('button', { type: 'button', class: 'problem-fix', text: action.label });
+    b.addEventListener('click', () => {
+      onFix(action.edit);
+    });
+    return b;
+  });
+  return h('div', { class: 'problem-fixes' }, buttons);
 }

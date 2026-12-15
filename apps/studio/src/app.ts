@@ -149,9 +149,12 @@ function editorRegions(store: Store, req: { player: Player; hooks: ShellHooks })
   const toolbar = createToolbar((tab) => {
     store.set({ tab });
   });
-  const problems = createProblems((issue) => {
-    pickIssue(store, issue);
-  });
+  const problems = createProblems(
+    (issue) => {
+      pickIssue(store, issue);
+    },
+    (edit) => void applyEdit(store, edit),
+  );
   watch(
     store,
     (s) => s.analysis?.id,
