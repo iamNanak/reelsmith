@@ -52,6 +52,15 @@ describe('fs source store', () => {
     expect(await store.find('abc.mp4', 'abc')).toBeUndefined();
   });
 
+  it('tempDir refreshes the mtime of an existing folder, so a resumed one is not stale', async () => {
+    const store = createFsSourceStore(home);
+    const folder = await store.tempDir('k');
+    const old = new Date(Date.now() - 6 * 24 * 3600 * 1000);
+    await utimes(folder, old, old);
+    await store.tempDir('k');
+    expect(Date.now() - (await stat(folder)).mtimeMs).toBeLessThan(60_000);
+  });
+
   it('never overwrites, and removeTemp deletes the folder', async () => {
     const store = createFsSourceStore(home);
     const dir = join(home, 'sources', 'youtube');

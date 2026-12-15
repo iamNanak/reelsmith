@@ -50,7 +50,7 @@ describe('download worker', () => {
     expect(await part.sources()).toContain('dY7Gt90_O98 60-80.mp4');
   });
 
-  it('fails DOWNLOAD_INCOMPLETE when the file is shorter than the video, keeping the temp folder', async () => {
+  it('fails DOWNLOAD_INCOMPLETE when the file is shorter than the video, removing the temp folder', async () => {
     const s = await setup({ inspector: fakeLength(100_000) });
     const submitted = await submitDownload(s.deps, { url: URL });
     if (!submitted.ok) throw new Error('submit failed');
@@ -59,7 +59,7 @@ describe('download worker', () => {
     expect(done.error?.code).toBe('DOWNLOAD_INCOMPLETE');
     expect(done.error?.message).toBe('The download is shorter than the video.');
     expect(await s.sources()).toEqual([]);
-    expect(await s.tempFolders()).toHaveLength(1);
+    expect(await s.tempFolders()).toHaveLength(0);
   });
 
   it('keeps the temp folder when the download fails', async () => {

@@ -1,6 +1,8 @@
 /** yt-dlp's unfinished files: `x.part`, `x.part-Frag3`, `x.ytdl`, and `x.temp.mp4` while fixing up. */
 const UNFINISHED = /\.(?:part|ytdl)(?:-.*)?$|\.temp(?:\..*)?$/;
 
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const lastPart = (path: string): string => path.split(/[\\/]/).at(-1) ?? '';
 
 /**
@@ -18,7 +20,12 @@ export function pickDownloadedFile(
     if (name === hinted) return 1;
     return name.endsWith('.mp4') ? 2 : 3;
   };
+  /** Format-split intermediates such as `<id>.f137.mp4` or `<id>.f251-9.webm`. */
+  const intermediate = new RegExp(`^${escapeRegExp(req.videoId)}\\.f[\\w-]+\\.[^.]+$`);
   return names
-    .filter((name) => name.startsWith(`${req.videoId}.`) && !UNFINISHED.test(name))
+    .filter(
+      (name) =>
+        name.startsWith(`${req.videoId}.`) && !UNFINISHED.test(name) && !intermediate.test(name),
+    )
     .sort((a, b) => rank(a) - rank(b))[0];
 }

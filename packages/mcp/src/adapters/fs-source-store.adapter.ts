@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { access, mkdir, readdir, rm, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { engineError, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import type { SourceSidecar, SourceStore } from '../ports/source-store.port.js';
@@ -104,6 +104,9 @@ export function createFsSourceStore(
     find: (fileName, videoId) => findSaved(join(sourcesDir, fileName), videoId),
     tempDir: async (key) => {
       await mkdir(tempOf(key), { recursive: true });
+      // A resumed folder counts as fresh, so the stale sweep never removes it mid-download.
+      const now = new Date();
+      await utimes(tempOf(key), now, now);
       return tempOf(key);
     },
     commit: async (req) => {

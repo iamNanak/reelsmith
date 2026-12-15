@@ -84,8 +84,11 @@ async function fetchChecked(
   if (!facts.ok) return facts;
   if (
     Math.abs(facts.value.durationMs - expectedLengthMs(input.durationSec, range)) > LENGTH_SLACK_MS
-  )
+  ) {
+    // Kept, a retry would get yt-dlp's "already downloaded" and fail the same way forever.
+    await removeTempSafely(deps, job.key);
     return err(shorter());
+  }
   return ok({ ...got.value, durationMs: facts.value.durationMs });
 }
 

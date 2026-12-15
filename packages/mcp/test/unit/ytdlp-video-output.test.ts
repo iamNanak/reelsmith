@@ -36,6 +36,22 @@ describe('yt-dlp video adapter: the saved file, progress and the version check',
       join('/w/dl', 'dY7Gt90_O98.mp4'),
     );
   });
+  it('skips yt-dlp format intermediates and picks the merged file', async () => {
+    const pick = async (files: string[]) => {
+      const { runner } = fakeRunner({ lines: [] });
+      const fetcher = createYtDlpVideoFetcher({
+        runner,
+        listDir: listed(files),
+        findBinary: find(ALL),
+      });
+      const r = await fetcher.download(req);
+      return r.ok ? r.value.path : r.error.code;
+    };
+    expect(await pick(['dY7Gt90_O98.f137.mp4', 'dY7Gt90_O98.f251-9.webm'])).toBe('DOWNLOAD_FAILED');
+    expect(await pick(['dY7Gt90_O98.f137.mp4', 'dY7Gt90_O98.mp4'])).toBe(
+      join('/w/dl', 'dY7Gt90_O98.mp4'),
+    );
+  });
   it('reports progress only when the whole percent changes', async () => {
     const { runner } = fakeRunner({
       lines: [

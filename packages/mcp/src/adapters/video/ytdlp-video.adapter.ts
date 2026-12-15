@@ -147,9 +147,14 @@ function cachedTools(options: YtDlpVideoOptions): ToolsFn {
     if (cached !== undefined && Date.now() - cached.at < TOOLS_TTL_MS) return cached.tools;
     const entry = { at: Date.now(), tools: findTools(options) };
     cached = entry;
-    void entry.tools.then((r) => {
-      if (!r.ok && cached === entry) cached = undefined;
-    });
+    void entry.tools.then(
+      (r) => {
+        if (!r.ok && cached === entry) cached = undefined;
+      },
+      () => {
+        if (cached === entry) cached = undefined;
+      },
+    );
     return entry.tools;
   };
 }
