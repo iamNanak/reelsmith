@@ -10,6 +10,7 @@
  */
 import { findTextBands, type GrayFrame, type TextBand } from '@reelsmith/clone';
 import type { PlanIssue } from '@reelsmith/schema';
+import { bandChange, quietSides, type BandHit as Hit } from './caption-band-pixels.js';
 import { warn } from './limit-kit.js';
 
 export interface BurnedCaptions {
@@ -45,11 +46,19 @@ export const BURNED_CAPTION_RULES = {
   minChange: 0.35,
   /**
    * Share of the band's frames whose bottom (or top) row is within `lockRows` of the median: burned
-   * captions are drawn on the picture (1.0 on real clips, all within 1 row at 384); scene text
-   * moves with the camera (wall banners 0.25, a landscape speaker's lower frame 0.55).
+   * captions are drawn on the picture (1.0 on real clips); scene text moves with the camera
+   * (wall banners on a reframed interview: 0.25).
    */
   minLocked: 0.6,
-  lockRows: 1,
+  lockRows: 2,
+  /**
+   * A caption line stops short of the frame's sides; a patterned shirt or texture fills the
+   * width. Text sides count as quiet when the empty columns left and right add up to at least
+   * this share of the width (17 px at 216; burned captions leave 36 px or more, a zigzag shirt
+   * 8 px or less), and at least `minQuiet` of the band's frames must have them.
+   */
+  minQuietShare: 0.08,
+  minQuiet: 0.6,
 } as const;
 
 /** When to read the frames: evenly over the source, skipping the first and last 5%. */
@@ -58,11 +67,6 @@ export function burnedCaptionSampleTimes(durationMs: number): number[] {
   const from = durationMs * edgeShare;
   const step = (durationMs * (1 - 2 * edgeShare)) / (frames - 1);
   return Array.from({ length: frames }, (_, i) => Math.round(from + i * step));
-}
-
-interface Hit {
-  readonly frame: GrayFrame;
-  readonly band: TextBand;
 }
 
 function median(values: readonly number[]): number {
@@ -91,89 +95,9 @@ function hitsNear(
   return hits;
 }
 
-/** Bright-dark glyph edges between horizontal neighbours, as clone's band finder counts them. */
-function isEdge(frame: GrayFrame, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x + 1 >= frame.width || y >= frame.height) return false;
-  const a = frame.pixels[y * frame.width + x] ?? 0;
-  const b = frame.pixels[y * frame.width + x + 1] ?? 0;
-  return Math.abs(a - b) >= 70 && Math.max(a, b) >= 170;
-}
-
-interface Shift {
-  readonly dx: number;
-  readonly dy: number;
-}
-
-/** Text columns are compared in windows this wide (a glyph or two at 216 px). */
-const WINDOW_PX = 8;
-
-interface EdgeCounts {
-  edges: number;
-  matched: number;
-}
-
-/** In one window of columns: glyph edges of `a`, and how many of them `b` has once shifted. */
-function windowMatch(
-  pair: { a: GrayFrame; b: GrayFrame; shift: Shift },
-  rows: { from: number; to: number },
-  fromX: number,
-): EdgeCounts {
-  const { a, b, shift } = pair;
-  const counts = { edges: 0, matched: 0 };
-  for (let y = rows.from; y <= rows.to; y += 1) {
-    for (let x = fromX; x < fromX + WINDOW_PX && x + 1 < a.width; x += 1) {
-      if (!isEdge(a, x, y)) continue;
-      counts.edges += 1;
-      if (isEdge(b, x + shift.dx, y + shift.dy)) counts.matched += 1;
-    }
-  }
-  return counts;
-}
-
-/**
- * Share of glyph edges one frame has and the other does not, counted only in windows where both
- * frames show text: a window with no text in one frame is covered there (a head in front of a
- * banner) or empty, which says nothing about whether the text itself changed.
- */
-function shiftedChange(
-  pair: { a: GrayFrame; b: GrayFrame },
-  rows: { from: number; to: number },
-  shift: Shift,
-): number {
-  const total = { edges: 0, matched: 0 };
-  const back = { dx: -shift.dx, dy: -shift.dy };
-  for (let x = 0; x < pair.a.width; x += WINDOW_PX) {
-    const ab = windowMatch({ ...pair, shift }, rows, x);
-    const ba = windowMatch({ a: pair.b, b: pair.a, shift: back }, rows, x + shift.dx);
-    if (ab.edges === 0 || ba.edges === 0) continue;
-    total.edges += ab.edges + ba.edges;
-    total.matched += ab.matched + ba.matched;
-  }
-  return total.edges === 0 ? 0 : 1 - total.matched / total.edges;
-}
-
-const SHIFTS: readonly Shift[] = [-2, -1, 0, 1, 2].flatMap((dy) =>
-  [-2, -1, 0, 1, 2].map((dx) => ({ dx, dy })),
-);
-
-function rowsOf(frame: GrayFrame, bands: readonly TextBand[]): { from: number; to: number } {
-  const top = Math.min(...bands.map((b) => b.centerFraction - b.heightFraction / 2));
-  const bottom = Math.max(...bands.map((b) => b.centerFraction + b.heightFraction / 2));
-  return {
-    from: Math.max(0, Math.floor(top * frame.height) - 1),
-    to: Math.min(frame.height - 1, Math.ceil(bottom * frame.height) + 1),
-  };
-}
-
-/** How much of the band's text is new, at the best of small shifts (hand-held text stays the same). */
-function pairChange(a: Hit, b: Hit): number {
-  const rows = rowsOf(a.frame, [a.band, b.band]);
-  return Math.min(...SHIFTS.map((shift) => shiftedChange({ a: a.frame, b: b.frame }, rows, shift)));
-}
-
 /** Median change between each hit and the next one in time. */
 function changeOf(hits: readonly Hit[]): number {
-  const changes = hits.slice(1).map((hit, i) => pairChange(hits[i] as Hit, hit));
+  const changes = hits.slice(1).map((hit, i) => bandChange(hits[i] as Hit, hit));
   return median(changes);
 }
 
@@ -183,6 +107,8 @@ interface Cluster {
   readonly change: number;
   /** Share of the hits whose band edge sits on the most common row. */
   readonly locked: number;
+  /** Share of the hits whose text stops short of the frame's sides. */
+  readonly quiet: number;
 }
 
 /** Share of the values within `lockRows` of their median. */
@@ -209,7 +135,14 @@ function clusterAt(
   const first = hitsNear(bands, frames, seed);
   const centre = median(first.map((hit) => hit.band.centerFraction));
   const hits = hitsNear(bands, frames, centre);
-  return { centre, hits: hits.length, change: changeOf(hits), locked: lockedShare(hits) };
+  const quiet = hits.filter((hit) => quietSides(hit, BURNED_CAPTION_RULES.minQuietShare)).length;
+  return {
+    centre,
+    hits: hits.length,
+    change: changeOf(hits),
+    locked: lockedShare(hits),
+    quiet: hits.length === 0 ? 0 : quiet / hits.length,
+  };
 }
 
 const round = (value: number, places: number): number => Number(value.toFixed(places));
@@ -227,7 +160,11 @@ export function detectBurnedCaptions(frames: readonly GrayFrame[]): BurnedCaptio
   const clusters = seeds.map((seed) => clusterAt(bands, frames, seed));
   const enough = (c: Cluster) => frames.length > 0 && c.hits / frames.length >= rules.minHitRatio;
   const changing = clusters.filter(
-    (c) => enough(c) && c.change >= rules.minChange && c.locked >= rules.minLocked,
+    (c) =>
+      enough(c) &&
+      c.change >= rules.minChange &&
+      c.locked >= rules.minLocked &&
+      c.quiet >= rules.minQuiet,
   );
   const pool = changing.length > 0 ? changing : clusters;
   const best = pool.reduce<Cluster | undefined>(

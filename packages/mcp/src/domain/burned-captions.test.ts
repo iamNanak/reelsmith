@@ -1,6 +1,15 @@
 import type { GrayFrame } from '@reelsmith/clone';
 import { describe, expect, it } from 'vitest';
-import { background, drawText, H, shifted, W } from '../../test/support/text-frames.js';
+import {
+  background,
+  drawBlob,
+  drawBoard,
+  drawText,
+  drawZigzag,
+  H,
+  shifted,
+  W,
+} from '../../test/support/text-frames.js';
 import {
   burnedCaptionSampleTimes,
   burnedCaptionsIssue,
@@ -77,6 +86,34 @@ describe('burned-in caption detection', () => {
     );
     expect(reframed.found).toBe(false);
     expect(reframed.hitRatio).toBe(1);
+  });
+
+  it('does not count a patterned shirt that moves and runs off the bottom of the frame', () => {
+    const shirt = detectBurnedCaptions(
+      frames(12, (f, i) =>
+        drawZigzag(f, { top: 0.78 + (i % 2) * 0.003, phase: i * 5, period: 9 + (i % 4) * 3 }),
+      ),
+    );
+    expect(shirt.changeScore).toBeGreaterThanOrEqual(0.35);
+    expect(shirt.found).toBe(false);
+    expect(shirt.hitRatio).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('finds highlighted captions under a whiteboard full of writing, with a person moving', () => {
+    const lecture = detectBurnedCaptions(
+      frames(12, (f, i) => {
+        drawBoard(f, { top: 0.3, bottom: 0.6 });
+        drawBlob(f, { left: 20 + ((i * 29) % 120), top: 0.35, height: 0.65 });
+        const word = (i % 4) / 5;
+        return drawText(f, {
+          yFraction: 0.75,
+          words: 300 + i,
+          highlight: { from: word, to: word + 0.2 },
+        });
+      }),
+    );
+    expect(lecture.found).toBe(true);
+    expect(lecture.centerFraction).toBeCloseTo(0.75, 1);
   });
 
   it('finds changing captions under a static board', () => {
