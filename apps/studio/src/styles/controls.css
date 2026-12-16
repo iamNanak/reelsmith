@@ -17,7 +17,7 @@
 }
 
 .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--hover);
 }
 
 .icon-btn:disabled {
@@ -31,7 +31,7 @@
   background: var(--primary);
   color: white;
   font-weight: 650;
-  box-shadow: 0 4px 18px rgba(236, 72, 153, 0.35);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 .render-btn:hover {

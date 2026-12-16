@@ -1,29 +1,81 @@
-/* Design tokens: dark OLED pro tool. Muted #9A9AA6 on #0A0A0D is ~7:1; on #1B1C23 ~5.9:1. */
-:root {
-  --bg: #0a0a0d;
-  --surface: #131318;
-  --raised: #1b1c23;
-  --raised-2: #24252e;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #f4f4f6;
-  --muted: #9a9aa6;
-  --primary: #ec4899;
-  --primary-soft: rgba(236, 72, 153, 0.16);
-  --selection: #2563eb;
-  --selection-soft: rgba(37, 99, 235, 0.28);
-  --danger: #dc2626;
-  --warning: #f59e0b;
+/*
+ * Design tokens: the Flow design system (ink, paper and lime), dark by default, light on
+ * html[data-theme='light']. Colours, type and radii from Ultrademo's tokens.json
+ * (github.com/ultrademo-hq/ultrademo, scaffold/plan/ui), Apache-2.0, Copyright 2026 Ultrademo -
+ * a brand by ReferScout Inc. Modified by the Reelsmith team: mapped onto the studio's token names,
+ * plus editor-only tokens (tracks, selection, glass).
+ */
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('../assets/fonts/InstrumentSans-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
 
-  --t-words: #3f3f46;
-  --t-cuts: #f43f5e;
-  --t-captions: #ffd23f;
-  --t-featured: #b6ff3b;
-  --t-hook: #f472b6;
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('../assets/fonts/InstrumentSans-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('../assets/fonts/InstrumentSans-SemiBold.ttf') format('truetype');
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Unbounded;
+  src: url('../assets/fonts/Unbounded-ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../assets/fonts/JetBrainsMono-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --ink: #0c0e09;
+  --lime: #dffe02;
+  --pink: #ff2070;
+
+  --bg: #13150f;
+  --surface: #0c0e09;
+  --raised: #1a1d14;
+  --raised-2: #262a1e;
+  --highlight: #262c0c;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text: #f2f3ea;
+  --muted: #b9bdb0;
+  --primary: var(--lime);
+  --primary-hover: #eaff4d;
+  --on-primary: var(--ink);
+  --primary-edge: transparent;
+  --primary-soft: rgba(223, 254, 2, 0.14);
+  --accent: var(--pink);
+  --selection: #1c73fd;
+  --selection-soft: rgba(28, 115, 253, 0.3);
+  --focus: var(--lime);
+  --danger: #ff4d6d;
+  --warning: #f8e131;
+  --hover: rgba(255, 255, 255, 0.06);
+
+  --t-words: #3a3f31;
+  --t-cuts: #ff2070;
+  --t-captions: #f8e131;
+  --t-featured: #dffe02;
+  --t-hook: #ff6aa5;
   --t-camera: #22d3ee;
   --t-grade: #a78bfa;
-  --t-visuals: #60a5fa;
-  --t-music: #34d399;
+  --t-visuals: #1c73fd;
+  --t-music: #77ca48;
   --t-sfx: #fb923c;
 
   --s1: 4px;
@@ -32,16 +84,43 @@
   --s4: 16px;
   --s5: 24px;
   --s6: 32px;
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 22px;
+  --r-pill: 999px;
 
-  --font: system-ui, -apple-system, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
-  --glass: rgba(19, 19, 24, 0.72);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --font: 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
+  --display: Unbounded, 'Arial Black', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --ease: cubic-bezier(0.76, 0, 0.24, 1);
+  --glass: var(--surface);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
 
   color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f3f6ed;
+  --surface: #ffffff;
+  --raised: #f3f6ed;
+  --raised-2: #e8ecdf;
+  --highlight: #f1ffc5;
+  --border: rgba(12, 14, 9, 0.12);
+  --border-strong: rgba(12, 14, 9, 0.22);
+  --text: #0c0e09;
+  --muted: #4f5447;
+  --primary-hover: #d2ef00;
+  --primary-edge: var(--ink);
+  --primary-soft: #f1ffc5;
+  --selection-soft: rgba(28, 115, 253, 0.18);
+  --focus: #6d1fff;
+  --danger: #d6003f;
+  --warning: #b58b00;
+  --hover: rgba(12, 14, 9, 0.05);
+  --t-words: #d9ddd0;
+  --shadow: 0 12px 32px rgba(12, 14, 9, 0.1);
+
+  color-scheme: light;
 }
 
 * {
@@ -54,7 +133,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.45 var(--font);
+  font: 14px/1.45 var(--font);
   letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
@@ -64,8 +143,8 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--selection);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
   border-radius: var(--r-sm);
 }
 
@@ -90,8 +169,11 @@ code {
   white-space: nowrap;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass: var(--surface);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

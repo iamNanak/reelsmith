@@ -23,6 +23,7 @@ import {
   Link,
   ListChecks,
   MessageSquarePlus,
+  Moon,
   Music,
   Palette,
   Pause,
@@ -36,6 +37,7 @@ import {
   Sparkles,
   Square,
   Stamp,
+  Sun,
   Star,
   Trash2,
   Type,
@@ -52,6 +54,8 @@ import { h } from './dom.js';
 import { pressFeedback } from './motion.js';
 
 const ICONS = {
+  sun: Sun,
+  moon: Moon,
   alert: CircleAlert,
   up: ArrowUp,
   down: ArrowDown,

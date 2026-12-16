@@ -1,0 +1,285 @@
+/*
+ * The Flow look on the studio's components: pill buttons, the lime primary with an ink edge on
+ * light grounds, mono eyebrows, Unbounded headings and 22 px cards. Loaded last. Shapes follow
+ * Ultrademo's ui.css and dashboard styles (github.com/ultrademo-hq/ultrademo), Apache-2.0,
+ * Copyright 2026 Ultrademo - a brand by ReferScout Inc. Modified by the Reelsmith team.
+ */
+
+/* Top bar and tool bar: solid surfaces, no glass. */
+.topbar,
+.toolbar {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.topbar {
+  height: 56px;
+}
+
+.brand {
+  font: 800 16px/1 var(--display);
+  letter-spacing: -0.035em;
+}
+
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--primary);
+  box-shadow: inset 0 0 0 1.5px var(--primary-edge);
+}
+
+.clip-name {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  font-size: 13px;
+}
+
+.clip-name:empty {
+  display: none;
+}
+
+.icon-btn {
+  border-radius: var(--r-pill);
+}
+
+.icon-btn:hover {
+  background: var(--hover);
+}
+
+.render-btn,
+.btn.primary {
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: inset 0 0 0 1.5px var(--primary-edge);
+  font-weight: 700;
+}
+
+.render-btn {
+  height: 38px;
+  padding: 0 18px 0 14px;
+  font-size: 14px;
+}
+
+.render-btn:hover,
+.btn.primary:hover {
+  background: var(--primary-hover);
+}
+
+.render-btn:disabled {
+  opacity: 0.4;
+}
+
+.btn {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font: 600 13px var(--font);
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.btn:hover {
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+.btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  background: var(--ink);
+  border-color: transparent;
+  color: #f2f3ea;
+  border-radius: var(--r-sm);
+  font: 500 12px var(--font);
+}
+
+/* Eyebrows: mono capitals after a pink dot. */
+.side-title {
+  gap: 10px;
+  font: 500 11px/1.3 var(--mono);
+  letter-spacing: 0.12em;
+}
+
+.side-title::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.side-title svg {
+  display: none;
+}
+
+.insp-title {
+  color: var(--text);
+  font: 800 17px/1.2 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.insp-title svg {
+  color: var(--text);
+}
+
+.insp-section h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field label,
+.hint {
+  font-size: 13px;
+}
+
+/* Inputs: soft fill, rounded, a clear edge on focus. */
+.input,
+select,
+textarea,
+input[type='text'],
+input[type='number'],
+input[type='search'],
+input[type='url'] {
+  border-radius: 10px;
+  border-color: var(--border-strong);
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--muted);
+}
+
+/* The stage around the preview: plain ground, no glow. */
+.preview,
+.empty {
+  background: var(--bg);
+}
+
+.side,
+.inspector,
+.timeline .tl-labels,
+.tl-head {
+  background: var(--surface);
+}
+
+/* Tool bar tabs: an underline in ink or paper, as in the Flow dashboard tabs. */
+.tab {
+  font: 600 12px var(--font);
+}
+
+.tab:hover {
+  background: var(--hover);
+}
+
+.tab[aria-selected='true'] svg {
+  color: var(--text);
+}
+
+.tab-indicator {
+  height: 2.5px;
+  background: var(--text);
+}
+
+/* The open card: a big Flow heading on a 22 px card. */
+.empty-card {
+  width: min(600px, 100%);
+  gap: var(--s4);
+  padding: 40px;
+  border-radius: var(--r-lg);
+  box-shadow: none;
+}
+
+.empty-card h1 {
+  font: 800 34px/1.04 var(--display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.empty-card > p.muted {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.empty-icon {
+  border-radius: var(--r-md);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: inset 0 0 0 1.5px var(--primary-edge);
+}
+
+.analyze-progress .bar {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.analyze-progress .fill {
+  border-radius: 3px;
+  background: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary-edge);
+}
+
+.analyze-progress .stage {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.drop-zone {
+  border-radius: var(--r-md);
+}
+
+.drop-zone.over,
+.drop-zone.open-drop:hover,
+.drop-zone.open-drop:focus-visible {
+  border-color: var(--text);
+  background: var(--highlight);
+}
+
+.busy.on::before {
+  background: var(--accent);
+}
+
+.toast {
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+/* Timeline: ink lanes, a pink playhead that reads on both grounds. */
+.tl-playhead,
+.tl-playhead-cap {
+  background: var(--accent);
+}
+
+.tick-label {
+  font-family: var(--mono);
+}
+
+/* Theme switch: a round button, as on the Flow pages. */
+.theme-btn {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.theme-btn:hover {
+  border-color: var(--text);
+  background: transparent;
+}

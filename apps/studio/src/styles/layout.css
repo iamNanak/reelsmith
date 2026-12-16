@@ -34,7 +34,7 @@
   height: 18px;
   border-radius: 5px;
   background: conic-gradient(from 210deg, var(--primary), #a78bfa, var(--t-camera), var(--primary));
-  box-shadow: 0 0 16px rgba(236, 72, 153, 0.5);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--primary) 50%, transparent);
 }
 
 .clip-name {
@@ -278,7 +278,7 @@
 
 .tab:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--hover);
 }
 
 .tab[aria-selected='true'] {

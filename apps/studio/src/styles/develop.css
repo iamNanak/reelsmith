@@ -184,11 +184,11 @@
   right: -10%;
   bottom: -1px;
   height: 2px;
-  background: linear-gradient(90deg, transparent, #fff 20%, #ffd1ea 50%, #fff 80%, transparent);
+  background: linear-gradient(90deg, transparent, #fff 20%, #f4ffb0 50%, #fff 80%, transparent);
   box-shadow:
-    0 0 12px 2px rgba(236, 72, 153, 0.9),
-    0 0 48px 10px rgba(236, 72, 153, 0.45),
-    0 -30px 60px rgba(236, 72, 153, 0.18);
+    0 0 12px 2px color-mix(in srgb, var(--primary) 90%, transparent),
+    0 0 48px 10px color-mix(in srgb, var(--primary) 45%, transparent),
+    0 -30px 60px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
 .develop.calm .develop-reveal,
@@ -251,8 +251,8 @@
 .chip[data-state='active'] {
   color: #fff;
   border-color: var(--primary);
-  background: rgba(236, 72, 153, 0.28);
-  box-shadow: 0 0 16px rgba(236, 72, 153, 0.55);
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .chip[data-state='done'] {
@@ -315,7 +315,7 @@
 
 .strip-cell[data-lit='true'] {
   opacity: 1;
-  box-shadow: 0 0 8px rgba(236, 72, 153, 0.35);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 /* Draft preview status ("Updating preview…", "Drafting…") over the picture. */

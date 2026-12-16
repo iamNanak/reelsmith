@@ -8,6 +8,7 @@ import { downloadLabel } from './link-text.js';
 import { openDropZone } from './open-drop.js';
 import { openErrorView } from './open-error-view.js';
 import type { StudioState } from './store.js';
+import { currentTheme, otherTheme, setTheme } from './theme.js';
 import { field, h, input } from './ui/dom.js';
 import { icon, iconButton, textButton } from './ui/icons.js';
 
@@ -42,13 +43,14 @@ export function createTopbar(hooks: ShellHooks) {
     className: 'render-btn',
     text: 'Render',
   });
+  const theme = themeButton();
   const element = h('header', { class: 'topbar' }, [
     h('div', { class: 'brand' }, [
       h('span', { class: 'brand-mark', 'aria-hidden': 'true' }),
       h('span', { text: 'Reelsmith Studio' }),
     ]),
     clip,
-    h('div', { class: 'top-actions' }, [busy, undo, redo, render]),
+    h('div', { class: 'top-actions' }, [busy, undo, redo, theme, render]),
   ]);
   return {
     element,
@@ -63,6 +65,23 @@ export function createTopbar(hooks: ShellHooks) {
       busy.classList.toggle('on', state.busy !== undefined);
     },
   };
+}
+
+/** Switches light and dark; the icon shows the theme it switches to. */
+function themeButton(): HTMLButtonElement {
+  const label = () => `Switch to ${otherTheme(currentTheme())} theme`;
+  const button = iconButton({
+    icon: currentTheme() === 'light' ? 'moon' : 'sun',
+    label: label(),
+    className: 'theme-btn',
+    onClick: () => {
+      setTheme(otherTheme(currentTheme()));
+      button.replaceChildren(icon(currentTheme() === 'light' ? 'moon' : 'sun', 16));
+      button.setAttribute('aria-label', label());
+      button.dataset['tip'] = label();
+    },
+  });
+  return button;
 }
 
 const INTRO =

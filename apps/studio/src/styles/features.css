@@ -121,7 +121,7 @@
 }
 
 .beat.is-on {
-  border-color: rgba(236, 72, 153, 0.45);
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
 }
 
 .beat-head,
@@ -188,7 +188,7 @@
 
 .needs {
   margin: 0;
-  color: #fcd34d;
+  color: var(--warning);
 }
 
 .receipt-fields {
@@ -218,7 +218,7 @@
 }
 
 .receipt-card dd.unknown {
-  color: #fcd34d;
+  color: var(--warning);
   font: 600 11px var(--mono);
   letter-spacing: 0.04em;
 }
@@ -449,7 +449,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #93c5fd;
+  color: var(--selection);
   font: 500 12px var(--font);
   text-decoration: underline;
   cursor: pointer;
