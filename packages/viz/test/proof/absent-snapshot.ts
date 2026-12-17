@@ -45,13 +45,21 @@ export function snapshotRequests(): { key: string; request: FrameAsk }[] {
   });
 }
 
+/**
+ * Numbers rounded to 0.01 before hashing. Map paths come from d3-geo trigonometry, whose last
+ * bits differ between macOS arm64 and Linux/Windows x64, so exact hashes only hold on one OS.
+ */
+function rounded(_key: string, value: unknown): unknown {
+  return typeof value === 'number' ? Math.round(value * 100) / 100 : value;
+}
+
 /** A short hash of each frame of one request, keyed by its ms offset from the first word. */
 export function frameHashes(request: FrameAsk): Record<string, string> {
   const out: Record<string, string> = {};
   for (const offset of OFFSETS_MS) {
     const list = visualFrame({ ...request, atMs: request.window.startMs + offset });
     out[String(offset)] = createHash('sha256')
-      .update(JSON.stringify(list))
+      .update(JSON.stringify(list, rounded))
       .digest('hex')
       .slice(0, 12);
   }
