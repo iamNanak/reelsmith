@@ -12,6 +12,7 @@ import type { BrandRule, BrandTerm } from '../domain/brand-terms.js';
 import { capabilityIssues } from '../domain/capabilities.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
+import { appUiMargins } from '../domain/safe-zones.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
 import {
   movableCaptionIssues,
@@ -262,6 +263,10 @@ function framesFrom(
   const withVisuals = (plan.visuals ?? []).length > 0;
   return (canvas) => {
     const captionBox = withVisuals ? boxes.get(canvas) : undefined;
-    return captionBox === undefined ? { canvas } : { canvas, captionBox };
+    return {
+      canvas,
+      ...(captionBox === undefined ? {} : { captionBox }),
+      ...(canvas === '9:16' ? { appUi: appUiMargins() } : {}),
+    };
   };
 }

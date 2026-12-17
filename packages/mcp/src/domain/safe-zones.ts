@@ -17,7 +17,7 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
- * Modified by Reelsmith: checked against our caption band in plan_edit, as warnings.
+ * Modified by Reelsmith: checked against our caption band and visuals in plan_edit, as warnings.
  */
 import { canvasSize, type Canvas, type PlanIssue } from '@reelsmith/schema';
 import { warn } from './limit-kit.js';
@@ -35,6 +35,14 @@ export const PLATFORM_ZONES: readonly PlatformZone[] = [
   { name: 'Instagram Reels', top: 0.13, bottom: 0.22, right: 0.17 },
   { name: 'YouTube Shorts', top: 0.15, bottom: 0.22, right: 0.15 },
 ];
+
+/** The most any app covers at the top and on the right: what a visual on 9:16 keeps clear of. */
+export function appUiMargins(): { top: number; right: number } {
+  return {
+    top: Math.max(...PLATFORM_ZONES.map((zone) => zone.top)),
+    right: Math.max(...PLATFORM_ZONES.map((zone) => zone.right)),
+  };
+}
 
 export interface Box {
   readonly x: number;

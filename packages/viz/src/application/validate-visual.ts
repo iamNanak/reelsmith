@@ -1,4 +1,5 @@
 import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmith/schema';
+import { appUiIssues, type AppUiMargins } from '../domain/app-ui.js';
 import { isBleedPicture } from '../domain/bleed.js';
 import type { DisplayItem } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
@@ -15,6 +16,11 @@ export interface ValidateVisualOptions {
   readonly size?: CanvasSize;
   /** Where captions sit on that frame (render's caption box); the visual must keep clear. */
   readonly captionBox?: Box;
+  /**
+   * What the vertical apps cover with their own UI (shares of the frame; plan_edit passes it on
+   * 9:16 only); content reaching under it gets VISUAL_UNDER_APP_UI (a warning).
+   */
+  readonly appUi?: AppUiMargins;
 }
 
 function unknownTemplate(id: string): VizIssue {
@@ -73,6 +79,7 @@ interface Layout {
 interface Frame {
   readonly size: CanvasSize;
   readonly captionBox?: Box;
+  readonly appUi?: AppUiMargins;
 }
 
 function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Frame): VizIssue[] {
@@ -80,14 +87,20 @@ function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Fra
   const report = (issue: VizIssue): void => {
     issues.set(`${issue.code} ${issue.path}`, issue);
   };
-  const request = { visual, theme: { id: visual.theme, fonts: DEFAULT_VIZ_FONTS }, ...frame };
+  const { appUi, ...drawn } = frame;
+  const request = { visual, theme: { id: visual.theme, fonts: DEFAULT_VIZ_FONTS }, ...drawn };
   const ctx = frameContext({
     request: { ...request, atMs: 0, window: { startMs: 0, endMs: 0 } },
     motion: SETTLED,
     report,
   });
   const items = template.frame(visual.data, ctx);
-  return [...issues.values(), ...safeAreaIssues(items, { ...frame, layout: visual.layout })];
+  const { layout } = visual;
+  return [
+    ...issues.values(),
+    ...safeAreaIssues(items, { ...drawn, layout }),
+    ...(appUi === undefined ? [] : appUiIssues(items, { layout, size: frame.size, appUi })),
+  ];
 }
 
 /**
@@ -116,8 +129,11 @@ export function validateVisual(visual: VizSpec, options: ValidateVisualOptions =
   ];
   if (issues.some((issue) => issue.severity === 'error')) return issues;
   const size = options.size ?? canvasSize('9:16');
-  const frame =
-    options.captionBox === undefined ? { size } : { size, captionBox: options.captionBox };
+  const frame = {
+    size,
+    ...(options.captionBox === undefined ? {} : { captionBox: options.captionBox }),
+    ...(options.appUi === undefined ? {} : { appUi: options.appUi }),
+  };
   // A split is checked as the layout really drawn (full-screen on 16:9 or under top captions).
   const drawn = { ...visual, layout: layoutOn(visual.layout, size, options.captionBox) };
   return [...issues, ...readabilityIssues(drawn, template, frame)];

@@ -125,8 +125,14 @@ describe('plan_edit with Phase 2 fields', () => {
     const visuals = [{ ...tall, data: { title: 'Steps', steps } }];
     const result = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId, { visuals }) });
     expect(result.isError).toBe(true);
-    const issues = result.structured['issues'] as { code: string; path: string }[];
-    expect(issues.map((issue) => [issue.code, issue.path])).toEqual([
+    const issues = result.structured['issues'] as {
+      code: string;
+      path: string;
+      severity: string;
+    }[];
+    // The tall list also reaches the apps' top bar: a VISUAL_UNDER_APP_UI warning, not an error.
+    const errors = issues.filter((issue) => issue.severity === 'error');
+    expect(errors.map((issue) => [issue.code, issue.path])).toEqual([
       ['OUTSIDE_SAFE_AREA', 'visuals[0].data'],
     ]);
     const captions = { enabled: false };

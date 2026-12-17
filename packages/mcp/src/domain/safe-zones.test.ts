@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeZoneIssues } from './safe-zones.js';
+import { appUiMargins, safeZoneIssues } from './safe-zones.js';
 
 describe('safeZoneIssues', () => {
   it('passes a caption band clear of every app UI', () => {
@@ -21,5 +21,11 @@ describe('safeZoneIssues', () => {
   it('checks only 9:16', () => {
     const box = { x: 0, y: 0, width: 1920, height: 1080 };
     expect(safeZoneIssues(new Map([['16:9', box]]))).toEqual([]);
+  });
+});
+
+describe('appUiMargins', () => {
+  it('takes the largest top and right cover over every app', () => {
+    expect(appUiMargins()).toEqual({ top: 0.15, right: 0.17 });
   });
 });

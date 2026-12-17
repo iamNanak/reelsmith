@@ -167,6 +167,43 @@ describe('plan_edit countdown', () => {
   });
 });
 
+describe('plan_edit app UI', () => {
+  interface PlanIssueLike {
+    readonly code: string;
+    readonly path: string;
+  }
+  const visual = {
+    id: 'viz-1',
+    template: 'steps-list',
+    anchor: { startWord: 10, endWord: 12 },
+    layout: 'full-screen',
+    data: { title: 'How we ship', steps: ['plan', 'build', 'test', 'ship', 'learn'] },
+  };
+  const underUi = async (canvases: string[]) => {
+    const plan = h.plan(clipPath, analysisId, { canvases, visuals: [visual] });
+    const result = await h.call('plan_edit', { plan });
+    // A plan with only warnings is saved and lists them under `warnings`.
+    const { issues, warnings } = result.structured as Record<string, PlanIssueLike[] | undefined>;
+    return [...(issues ?? []), ...(warnings ?? [])].filter(
+      (issue) => issue.code === 'VISUAL_UNDER_APP_UI',
+    );
+  };
+
+  it('warns VISUAL_UNDER_APP_UI when a full-screen visual on 9:16 reaches the top bar', async () => {
+    expect(await underUi(['9:16'])).toEqual([
+      expect.objectContaining({
+        path: 'visuals[0].layout',
+        severity: 'warning',
+        message: expect.stringContaining('the top bar') as string,
+      }),
+    ]);
+  });
+
+  it('does not check app UI on 16:9 only', async () => {
+    expect(await underUi(['16:9'])).toEqual([]);
+  });
+});
+
 describe('plan_edit caption band', () => {
   it("checks visuals against the band of the plan's caption preset and tweaks", async () => {
     const asked: Parameters<VisualCatalog['captionBox']>[] = [];

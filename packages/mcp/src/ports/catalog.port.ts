@@ -176,6 +176,11 @@ export interface VisualFrameCheck {
   readonly canvas: Canvas;
   /** Where captions can appear on it (`captionBox`); absent when the reel has no captions. */
   readonly captionBox?: FrameBox;
+  /**
+   * What the vertical apps cover with their own UI, as shares of the frame (9:16 only); a
+   * visual's content under it gets VISUAL_UNDER_APP_UI (a warning).
+   */
+  readonly appUi?: { readonly top: number; readonly right: number };
 }
 
 /** @reelsmith/viz for plan_edit and find_visual_moments, with render's caption band. */

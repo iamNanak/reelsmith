@@ -29,10 +29,11 @@ export function createVizVisualCatalog(deps: VizVisualCatalogDeps = {}): VisualC
         layouts: [...template.layouts],
         example: template.example,
       })),
-    validate: (visual, { canvas, captionBox }) =>
+    validate: (visual, { canvas, captionBox, appUi }) =>
       validateVisual(visual, {
         size: canvasSize(canvas),
         ...(captionBox === undefined ? {} : { captionBox }),
+        ...(appUi === undefined ? {} : { appUi }),
       }),
     captionBox: deps.captionBox ?? defaultBand,
     findMoments: (words) => findVisualMoments(words),
