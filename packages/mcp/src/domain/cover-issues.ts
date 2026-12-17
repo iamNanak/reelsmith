@@ -1,0 +1,91 @@
+import type { EditPlan, PlanIssue } from '@reelsmith/schema';
+import type { HookPresetInfo } from '../ports/catalog.port.js';
+import { warn } from './limit-kit.js';
+
+/**
+ * The hook card is also the reel's cover (the first frame). A 1:1 grid crop of the 9:16 reel
+ * shows only y 420–1500 of 1080×1920, so a cover whose text sits outside that band is cut off,
+ * and a long hook is unreadable as a thumbnail. Pure; warnings only.
+ */
+export const COVER_MAX_WORDS = 5;
+export const COVER_CROP_TOP_PX = 420;
+export const COVER_CROP_BOTTOM_PX = 1500;
+
+export interface CoverInput {
+  readonly plan: EditPlan;
+  readonly hookPresets: readonly HookPresetInfo[];
+  readonly defaultPreset?: string;
+}
+
+interface Hook {
+  readonly text: string;
+  readonly position?: string;
+  readonly preset?: string;
+}
+
+function readHook(plan: EditPlan): Hook | undefined {
+  const hook: unknown = plan.style.slots['hook'];
+  if (typeof hook !== 'object' || hook === null) return undefined;
+  const { text, position, preset } = hook as Record<string, unknown>;
+  if (typeof text !== 'string') return undefined;
+  return {
+    text,
+    ...(typeof position === 'string' ? { position } : {}),
+    ...(typeof preset === 'string' ? { preset } : {}),
+  };
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter((word) => word !== '').length;
+}
+
+function pickPreset(hook: Hook, input: CoverInput): HookPresetInfo | undefined {
+  const id = hook.preset ?? input.defaultPreset;
+  return input.hookPresets.find((p) => p.id === id) ?? input.hookPresets.find((p) => p.isDefault);
+}
+
+function inCropNames(preset: HookPresetInfo, lines: number): string[] {
+  const step = preset.lineStepPx ?? 0;
+  return Object.entries(preset.positionY ?? {})
+    .filter(([, y]) => y >= COVER_CROP_TOP_PX && y + lines * step <= COVER_CROP_BOTTOM_PX)
+    .map(([name]) => name);
+}
+
+function positionIssue(hook: Hook, preset: HookPresetInfo): PlanIssue[] {
+  const y = hook.position === undefined ? undefined : preset.positionY?.[hook.position];
+  if (y === undefined || preset.lineStepPx === undefined) return [];
+  const lines = hook.text.split('\n').length;
+  const bottom = y + lines * preset.lineStepPx;
+  if (y >= COVER_CROP_TOP_PX && bottom <= COVER_CROP_BOTTOM_PX) return [];
+  const safe = inCropNames(preset, lines);
+  return [
+    warn(
+      { code: 'COVER_OUTSIDE_CROP', path: 'style.slots.hook.position' },
+      `Hook position "${hook.position ?? ''}" puts the card at y ${String(y)}–${String(bottom)} px, outside the 1:1 crop (y ${String(COVER_CROP_TOP_PX)}–${String(COVER_CROP_BOTTOM_PX)}) that feed grids use for the cover.`,
+      safe.length > 0
+        ? `Use a position inside the crop: ${safe.join(', ')}; or leave position out.`
+        : 'Leave position out or use fewer lines.',
+    ),
+  ];
+}
+
+export function coverIssues(input: CoverInput): PlanIssue[] {
+  const hook = readHook(input.plan);
+  if (hook === undefined) return [];
+  const issues: PlanIssue[] = [];
+  const words = wordCount(hook.text);
+  if (words > COVER_MAX_WORDS) {
+    issues.push(
+      warn(
+        { code: 'COVER_TEXT_WORDS', path: 'style.slots.hook.text' },
+        `The hook has ${String(words)} words; it is also the reel's cover, and a thumbnail reads best at ${String(COVER_MAX_WORDS)} or fewer.`,
+        'Shorten it to 3–5 words that promise the payoff.',
+      ),
+    );
+  }
+  const preset = pickPreset(hook, input);
+  if (preset !== undefined && input.plan.canvases.includes('9:16')) {
+    issues.push(...positionIssue(hook, preset));
+  }
+  return issues;
+}

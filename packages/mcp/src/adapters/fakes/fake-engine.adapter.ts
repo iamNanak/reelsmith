@@ -85,6 +85,8 @@ export const FAKE_HOOK_PRESET = {
   description: 'A plate behind each line',
   palettes: ['white', 'lime'],
   positions: ['upper', 'middle', 'top'],
+  positionY: { upper: 520, middle: 860, top: 330 },
+  lineStepPx: 132,
   maxChars: 60,
   maxLines: 3,
   defaultMs: 3000,

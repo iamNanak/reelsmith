@@ -130,6 +130,8 @@ describe('style registry', () => {
     const facts = {
       palettes: ['lime', 'white'],
       positions: ['upper', 'top'],
+      positionY: { upper: 520, top: 330 },
+      lineStepPx: 132,
       maxChars: 60,
       maxLines: 3,
       defaultMs: 3000,

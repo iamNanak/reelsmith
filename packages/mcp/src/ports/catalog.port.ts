@@ -52,6 +52,10 @@ export interface HookPresetInfo {
   readonly palettes: readonly string[];
   /** Named positions (`hook.position`) in order of preference; "auto" is always allowed too. */
   readonly positions: readonly string[];
+  /** Top edge of each named position, in design pixels (a 1080×1920 canvas). */
+  readonly positionY?: Readonly<Record<string, number>>;
+  /** Distance between line centres, in design pixels. */
+  readonly lineStepPx?: number;
   readonly maxChars: number;
   readonly maxLines: number;
   readonly defaultMs: number;

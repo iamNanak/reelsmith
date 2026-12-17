@@ -45,7 +45,7 @@
     },
     "hook": {
       "type": "object",
-      "description": "Optional hook card: a bold title over the first 2–4 seconds that tells a scrolling viewer why to stay. Write one sentence that promises the payoff, 8 words or fewer where you can, numbers as digits, no emoji, not a copy of the first spoken sentence (e.g. '3 mistakes I made as a new runner'). Set untilWord to the last word of the spoken opening line. Leave it out for no hook card.",
+      "description": "Optional hook card: a bold title over the first 2–4 seconds that tells a scrolling viewer why to stay. Write one sentence that promises the payoff, 3–5 words where you can, 8 at most; it is also the reel's cover, numbers as digits, no emoji, not a copy of the first spoken sentence (e.g. '3 mistakes I made as a new runner'). Set untilWord to the last word of the spoken opening line. Leave it out for no hook card.",
       "x-reelsmith": { "binder": "hook" },
       "additionalProperties": false,
       "required": ["text"],

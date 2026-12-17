@@ -35,6 +35,10 @@ export interface HookPresetSummary {
   readonly palettes: readonly string[];
   /** Designer-named positions (`hook.position`), in order of preference; "auto" is also allowed. */
   readonly positions: readonly string[];
+  /** Top edge of each named position, in design pixels. */
+  readonly positionY: Readonly<Record<string, number>>;
+  /** Distance between line centres, in design pixels. */
+  readonly lineStepPx: number;
   readonly maxChars: number;
   readonly maxLines: number;
   readonly defaultMs: number;
@@ -125,6 +129,8 @@ function hookSummaries(set: HookPresetSet | undefined): HookPresetSummary[] {
       ...Object.keys(preset.palettes).filter((name) => name !== preset.defaultPalette),
     ],
     positions: preset.positions.map((position) => position.name),
+    positionY: Object.fromEntries(preset.positions.map((position) => [position.name, position.y])),
+    lineStepPx: preset.lineStepPx,
     maxChars: preset.maxChars,
     maxLines: preset.maxLines,
     defaultMs: preset.defaultMs,
