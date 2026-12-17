@@ -66,8 +66,6 @@ function popScale(p: number): number {
   return 1 + (ease(BACK, p) - 1) * BACK_GAIN;
 }
 
-const IDENTITY: ItemTransform = { scale: 1, originX: 0, originY: 0 };
-
 interface Motion {
   readonly scale?: number;
   readonly originX?: number;
@@ -77,29 +75,26 @@ interface Motion {
 }
 
 /**
- * Adds a scale (about `originX/originY`) and a move on top of whatever transform the item has:
- * scales multiply, moves add. The entrance's origin is used only when it actually scales.
+ * Puts the entrance (scale about its origin, then a move) outside the item's own transform,
+ * as one transform about the item's own origin.
  */
 function withMotion(item: DisplayItem, motion: Motion): DisplayItem {
-  const old = item.transform ?? IDENTITY;
-  const scale = motion.scale ?? 1;
-  const own = item.transform === undefined || scale !== 1;
-  const origin = own ? { ...old, ...defined(motion) } : old;
+  const s2 = motion.scale ?? 1;
+  const o2x = motion.originX ?? 0;
+  const o2y = motion.originY ?? 0;
+  // With no old transform, the entrance's own origin is used and the offset is just its move.
+  const old = item.transform ?? { scale: 1, originX: o2x, originY: o2y };
   const transform: ItemTransform = {
-    scale: old.scale * scale,
-    originX: origin.originX,
-    originY: origin.originY,
-    dx: (old.dx ?? 0) + (motion.dx ?? 0),
-    dy: (old.dy ?? 0) + (motion.dy ?? 0),
+    scale: old.scale * s2,
+    originX: old.originX,
+    originY: old.originY,
+    dx: (motion.dx ?? 0) + s2 * (old.dx ?? 0) + (1 - s2) * (o2x - old.originX),
+    dy: (motion.dy ?? 0) + s2 * (old.dy ?? 0) + (1 - s2) * (o2y - old.originY),
   };
   return { ...item, transform };
 }
 
-/** The origin fields of a motion, if it sets them. */
-function defined(motion: Motion): Partial<Pick<ItemTransform, 'originX' | 'originY'>> {
-  if (motion.originX === undefined || motion.originY === undefined) return {};
-  return { originX: motion.originX, originY: motion.originY };
-}
+const NO_BOX: Box = { x: 0, y: 0, width: 0, height: 0 };
 
 type Step = (item: DisplayItem, p: number, box: Box) => DisplayItem;
 
@@ -147,8 +142,6 @@ function typeText(item: DisplayText, p: number): DisplayText {
 
 const typeOn: Step = (item, p) =>
   item.kind === 'text' ? typeText(item, p) : fade(item, p, NO_BOX);
-
-const NO_BOX: Box = { x: 0, y: 0, width: 0, height: 0 };
 
 const STEPS: Record<EntranceName, Step> = {
   fade,

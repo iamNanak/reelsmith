@@ -104,18 +104,40 @@ describe('applyEntrance', () => {
       box,
     });
     expect(half[0]?.transform).toMatchObject({ scale: 2, dx: 10, dy: 5 + 0.25 * box.height });
-    const popped = run('pop', 0.5, [own])[0]?.transform;
-    expect(popped?.scale).toBeGreaterThan(1.5);
   });
 
-  it('a 300 ms pop is within 1% of settled at 299 ms', () => {
-    const [r] = applyEntrance({
-      items: [rect],
-      name: 'pop',
-      localMs: 299,
-      durationMs: 300,
-      box,
-    });
+  it('composes exactly: old transform first, then the entrance', () => {
+    type T = { scale: number; originX: number; originY: number; dx?: number; dy?: number };
+    const draw = (t: T, x: number, y: number): [number, number] => [
+      (t.dx ?? 0) + t.originX + t.scale * (x - t.originX),
+      (t.dy ?? 0) + t.originY + t.scale * (y - t.originY),
+    ];
+    const old: T = { scale: 1.5, originX: 30, originY: 70, dx: 12, dy: -8 };
+    const own = { ...rect, transform: old };
+    for (const p of [0.1, 0.4, 0.7]) {
+      const composed = run('pop', p, [own])[0]?.transform as T;
+      const step = run('pop', p, [rect])[0]?.transform as T;
+      for (const [x, y] of [
+        [0, 0],
+        [100, 40],
+        [-20, 300],
+      ] as const) {
+        const [mx, my] = draw(old, x, y);
+        const [ex, ey] = draw(step, mx, my);
+        const [cx, cy] = draw(composed, x, y);
+        expect(cx).toBeCloseTo(ex, 6);
+        expect(cy).toBeCloseTo(ey, 6);
+      }
+    }
+    const near = run('pop', 0.9999, [own])[0]?.transform as T;
+    expect(near.scale).toBeCloseTo(1.5, 3);
+    expect(near.dx).toBeCloseTo(12, 1);
+    expect(near.dy).toBeCloseTo(-8, 1);
+  });
+
+  it('a 300 ms pop is near settled just before its entrance ends, and ends before 300 ms', () => {
+    expect(entranceMs('pop', 300)).toBeLessThan(300);
+    const [r] = applyEntrance({ items: [rect], name: 'pop', localMs: 119, durationMs: 300, box });
     expect(Math.abs((r?.transform?.scale ?? 1) - 1)).toBeLessThan(0.01);
     expect(r?.opacity ?? 1).toBe(1);
   });
