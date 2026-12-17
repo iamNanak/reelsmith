@@ -1,8 +1,7 @@
 import type { Canvas, CanvasKit, Paint, Rect as CkRect } from 'canvaskit-wasm';
 import { resolveColor } from '../domain/display-color.js';
 import type { Rect } from '../domain/geometry.js';
-import type { ItemTransform, RectGradient } from '../ports/visual-frames.port.js';
-import type { Theme } from '../ports/visual-frames.port.js';
+import type { ItemTransform, RectGradient, Theme } from '../ports/visual-frames.port.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
 
 /** The parts of a Drawable these helpers need (kept structural so this file stands alone). */

@@ -37,24 +37,25 @@ function checksum(region: RgbaRegion | undefined): string {
   return hash.digest('hex');
 }
 
-const MAIN_CHECKSUM = '53385f208acb73392fd0f4c0bd700884238e77a5c83c5fd9c872c184f8659baa';
+const MAIN_CHECKSUM = '1c77e435688ed547a8c6129ca5d636d9300e2a7b5a649cbb0c547b9e1bff4289';
 
 const PLAIN: DisplayItem[] = [
   { kind: 'rect', x: 100, y: 100, width: 200, height: 80, fill: 'accent', radius: 12 },
   { kind: 'rect', x: 400, y: 100, width: 100, height: 100, fill: '#336699ff', opacity: 0.6 },
   { kind: 'path', d: 'M 100 500 L 1100 520', stroke: { color: '#ffffffff', widthPx: 10 } },
   { kind: 'path', d: 'M 600 300 L 700 300 L 650 380 Z', fill: 'text' },
-  {
-    kind: 'text',
-    text: 'Plain 123',
-    x: 640,
-    y: 600,
-    font: { family: 'Inter', weight: 700, sizePx: 48 },
-    align: 'center',
-    color: 'text',
-  },
   { kind: 'image', ref: 'solid', x: 800, y: 100, width: 120, height: 90 },
 ];
+
+const TEXT: DisplayItem = {
+  kind: 'text',
+  text: 'Plain 123',
+  x: 640,
+  y: 600,
+  font: { family: 'Inter', weight: 700, sizePx: 48 },
+  align: 'center',
+  color: 'text',
+};
 
 const RECT = { kind: 'rect', x: 100, y: 100, width: 100, height: 50, fill: '#ff0000ff' } as const;
 const PICTURE = { kind: 'image', ref: 'solid', x: 100, y: 100, width: 100, height: 100 } as const;
@@ -62,8 +63,17 @@ const PICTURE = { kind: 'image', ref: 'solid', x: 100, y: 100, width: 100, heigh
 describe('canvaskit item effects', { timeout: 30_000 }, () => {
   it('paints items without the new fields exactly as main did', async () => {
     const region = paint(await real(), PLAIN).region;
-    // Taken from the adapter before transform, radius and gradient existed.
+    // Taken from the adapter before transform, radius and gradient existed. No text: glyph
+    // rasterisation can differ per OS, so text is checked against itself below.
     expect(checksum(region)).toBe(MAIN_CHECKSUM);
+  });
+
+  it('draws text the same with a no-op transform as without one', async () => {
+    const painter = await real();
+    const plain = paint(painter, [TEXT]).region;
+    const noop = paint(painter, [{ ...TEXT, transform: { scale: 1, originX: 0, originY: 0 } }]);
+    expect(plain).toBeDefined();
+    expect(checksum(noop.region)).toBe(checksum(plain));
   });
 
   it('scales a rect about its origin: bounds and pixels', async () => {
