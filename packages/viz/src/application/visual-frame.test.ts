@@ -1,6 +1,7 @@
 import { canvasSize, type VizSpec } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { LEAD_MS } from '../domain/motion.js';
+import { entranceMs } from '../domain/entrances.js';
+import { LEAD_MS, motionAt, visualActiveRange } from '../domain/motion.js';
 import { contentBox } from '../domain/safe-area.js';
 import { visualFrame, type VisualFrameRequest } from './visual-frame.js';
 
@@ -86,5 +87,35 @@ describe('visualFrame with a motion family', () => {
     const image = list.items.find((item) => item.kind === 'image');
     expect(image).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
     expect(image?.transform).toBeUndefined();
+  });
+});
+
+describe('a visual with an entrance fades out no slower than it entered', () => {
+  // The next visual starts 700 ms after this one does, so this one lives 700 ms.
+  const first = visualActiveRange(request('full-screen', 0));
+  const short = { ...request('full-screen', 0), exitByMs: first.startMs + 700 };
+  const range = visualActiveRange(short);
+  const opacityAt = (atMs: number, family?: 'pop'): number =>
+    visualFrame({ ...short, atMs, ...(family === undefined ? {} : { family }) }).items[0]
+      ?.opacity ?? 1;
+  /** From the last ms at peak opacity (the end of the hold) to the first ms at opacity 0. */
+  const fade = (family?: 'pop'): { from: number; to: number } => {
+    const ms = Array.from({ length: range.endMs - range.startMs }, (_, i) => range.startMs + i);
+    const peak = Math.max(...ms.map((at) => opacityAt(at, family)));
+    const from = ms.findLast((at) => opacityAt(at, family) === peak) ?? range.endMs;
+    const to = ms.find((at) => at > from && opacityAt(at, family) <= 0) ?? range.endMs;
+    return { from, to };
+  };
+
+  it('fades over at most the entrance length', () => {
+    const durationMs = motionAt(short, range.startMs)?.durationMs ?? 0;
+    expect(durationMs).toBe(700);
+    const { from, to } = fade('pop');
+    expect(to - from).toBeLessThanOrEqual(entranceMs('pop', durationMs));
+  });
+
+  it('keeps the usual, slower fade when there is no entrance', () => {
+    const { from, to } = fade();
+    expect(to - from).toBeGreaterThan(entranceMs('pop', 700));
   });
 });

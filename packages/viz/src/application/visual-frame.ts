@@ -1,7 +1,8 @@
 import { SPLIT_SEAM_PX, splitRow, type VizSpec } from '@reelsmith/schema';
 import { isBleedPicture } from '../domain/bleed.js';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
-import { applyEntrance, type EntranceName } from '../domain/entrances.js';
+import { ease } from '../domain/easing.js';
+import { applyEntrance, entranceMs, type EntranceName } from '../domain/entrances.js';
 import { itemBox } from '../domain/item-box.js';
 import { motionAt, type Motion } from '../domain/motion.js';
 import { entranceFor } from '../domain/motion-family.js';
@@ -127,10 +128,24 @@ function entered(content: readonly DisplayItem[], at: Entering): DisplayItem[] {
   );
 }
 
+/**
+ * The motion with its fade-out cut to the entrance's length when that is shorter, so a short
+ * visual never leaves slower than it arrived. Only the opacity changes.
+ */
+function exitNoSlower(motion: Motion, entrance: EntranceName): Motion {
+  const { timing, localMs, durationMs } = motion;
+  const outMs = Math.min(timing.outMs, entranceMs(entrance, durationMs));
+  if (outMs >= timing.outMs) return motion;
+  const progress = Math.min(1, Math.max(0, (localMs - (durationMs - outMs)) / outMs));
+  const exit = 1 - ease(timing.exit, progress);
+  return { ...motion, opacity: Math.min(motion.entry, exit) };
+}
+
 /** The visual drawn in its box (its usual one, or where speakerPlacement moved it). */
-function placed({ request, template, motion, placement }: Placed): DisplayList {
+function placed({ request, template, motion: arrived, placement }: Placed): DisplayList {
   const box = placement === undefined ? {} : { box: placement.box };
   const entrance = entranceOf(request);
+  const motion = entrance === undefined ? arrived : exitNoSlower(arrived, entrance);
   const noRise = entrance !== undefined;
   const ctx = frameContext({ request, motion, report: () => undefined, ...box, noRise });
   const content = template.frame(request.visual.data, ctx);
