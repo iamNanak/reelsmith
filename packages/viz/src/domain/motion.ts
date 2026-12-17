@@ -42,6 +42,8 @@ export function visualActiveRange(timing: MotionTiming): TimeRange {
 
 /** A word as it is heard: its text and when it starts and ends, in ms from the visual's start. */
 export interface SpokenWord {
+  /** The transcript word index (TimelineWord.i). */
+  readonly i: number;
   readonly text: string;
   readonly startMs: number;
   readonly endMs: number;
@@ -73,6 +75,7 @@ function spokenWords(timing: MotionTiming, startMs: number): { spoken?: readonly
   const spoken = timing.words
     .filter((word) => word.joinedTo === undefined)
     .map((word) => ({
+      i: word.i,
       text: word.text,
       startMs: word.output.startMs - startMs,
       endMs: word.output.endMs - startMs,
