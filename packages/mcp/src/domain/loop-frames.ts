@@ -3,12 +3,13 @@ import { lumaOf, meanDiff, type PixelFrame, type Plane } from './broll-qc-pixels
 import { warn } from './limit-kit.js';
 
 /**
- * Mean absolute luma change (0–255, as `meanDiff`) between a short reel's first and last frame
- * above which the replay reads as a jump. Matches broll-qc's CUT_DIFF (a change it calls a hard
- * cut) and sits well above its MOVING (6): a speaker who shifts a little still passes.
- * Provisional, calibrated in Task 8 on the Jupitrr render.
+ * Mean absolute luma change (0–255, as `meanDiff`, at 64 px wide) between a short reel's first and
+ * last frame above which the replay reads as a jump. Measured on the Jupitrr talking head (one
+ * shot, 9:16): first frame against later frames of the same shot gave 14–44 (head and hand moves,
+ * captions); against a full-screen board ending, 63; against a white card, 176. 55 lets a single
+ * shot loop pass and still catches an ending on a full-screen visual or a different scene.
  */
-export const LOOP_DIFF_MAX = 30;
+export const LOOP_DIFF_MAX = 55;
 /** Mean luma (0–1) under which a frame counts as black: a fade, where any loop is fine. */
 const NEAR_BLACK = 0.05;
 

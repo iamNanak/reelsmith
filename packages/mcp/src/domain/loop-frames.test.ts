@@ -25,6 +25,16 @@ describe('loopMismatch', () => {
     expect(loopMismatch(frame(0, speaker), frame(9000, speaker))).toBeUndefined();
   });
 
+  it('the same shot after the speaker moved (difference 45) → undefined', () => {
+    const moved = (x: number, y: number): number => speaker(x, y) + 45;
+    expect(loopMismatch(frame(0, speaker), frame(9000, moved))).toBeUndefined();
+  });
+
+  it('a difference just over 55 → LOOP_MISMATCH', () => {
+    const changed = (x: number, y: number): number => speaker(x, y) + 56;
+    expect(loopMismatch(frame(0, speaker), frame(9000, changed))?.code).toBe('LOOP_MISMATCH');
+  });
+
   it('very different frames → LOOP_MISMATCH', () => {
     const found = loopMismatch(frame(0, speaker), frame(9000, broll));
     expect(found?.code).toBe('LOOP_MISMATCH');
