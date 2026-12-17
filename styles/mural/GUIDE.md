@@ -93,7 +93,7 @@ slot out for no card.
 Writing the text:
 
 - **One sentence that promises the payoff** of the reel: what the viewer will get or learn.
-- **8 words or fewer** where you can (60 characters and 3 lines at most; the engine breaks
+- **3–5 words where you can, 8 at most** (60 characters and 3 lines at most; the engine breaks
   the lines and shows them in capitals).
 - **Numbers as digits:** `3 mistakes`, not `three mistakes`.
 - **No emoji** (rejected with `HOOK_TEXT_UNSUPPORTED`). Hindi in Devanagari works.
@@ -392,7 +392,7 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `CAPTION_KEYWORD_NO_EMPHASIS`                        | Add the key words to `captions.emphasis`, or use another caption preset                                     |
 | `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (section 4 has all 15)                                        |
 | `CAPTION_TWEAK_INVALID`                              | Keep the tweak inside the range the message names, or drop it                                               |
-| `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`         | Shorten the hook text: 8 words or fewer, shorter words                                                      |
+| `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`         | Shorten the hook text: 3–5 words where you can, 8 at most                                                   |
 | `HOOK_TEXT_UNSUPPORTED`                              | Remove the emoji or symbol from the hook text                                                               |
 | `HOOK_COVERS_FACE` or `HOOK_CAPTION_COLLISION`       | Use `position: "auto"` or another named position, or `captions: "hide"`                                     |
 | `HOOK_OVERLAPS_CUE` or `HOOK_OVERLAPS_SPLIT`         | Move the featured cue or split screen after the hook card (or end the card earlier with `untilWord`)        |
