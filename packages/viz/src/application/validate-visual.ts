@@ -17,8 +17,8 @@ export interface ValidateVisualOptions {
   /** Where captions sit on that frame (render's caption box); the visual must keep clear. */
   readonly captionBox?: Box;
   /**
-   * What the vertical apps cover with their own UI (shares of the frame; plan_edit passes it on
-   * 9:16 only); content reaching under it gets VISUAL_UNDER_APP_UI (a warning).
+   * The vertical apps' top bar as a share of the frame (plan_edit passes it on 9:16 only); text
+   * of a full-screen or lower-plate visual starting above it gets VISUAL_UNDER_APP_UI (a warning).
    */
   readonly appUi?: AppUiMargins;
 }

@@ -96,39 +96,43 @@ describe('visualStepChecks', () => {
 });
 
 describe('validateVisual: app UI on 9:16', () => {
-  const appUi = { top: 0.15, right: 0.17 };
+  const appUi = { top: 0.15 };
   // Captions mid-frame push a full-screen card up into the top 15%.
   const captionBox = { x: 0, y: 900, width: 1080, height: 200 };
   const high = visualOf('stat-counter', { value: 5, label: 'x' });
   const underUi = (issues: ReturnType<typeof validateVisual>) =>
     issues.filter((issue) => issue.code === 'VISUAL_UNDER_APP_UI');
 
-  it('warns when the settled content starts in the top bar', () => {
-    const found = underUi(validateVisual(high, { captionBox, appUi }));
-    expect(found).toEqual([
+  it('warns when full-screen text on the settled frame starts above the 15% line', () => {
+    expect(underUi(validateVisual(high, { captionBox, appUi }))).toEqual([
       expect.objectContaining({
         severity: 'warning',
         path: 'layout',
-        message: expect.stringContaining('the top bar') as string,
+        message: expect.stringMatching(
+          /starts at y \d+, above the 15% line \(y 288\).*top bar/u,
+        ) as string,
         hint: expect.stringContaining('lower-plate') as string,
       }),
     ]);
-    expect(found[0]?.message).not.toContain('like and share');
   });
 
   it('stays silent without app UI margins', () => {
     expect(underUi(validateVisual(high, { captionBox }))).toEqual([]);
   });
 
-  it('warns when the content reaches the like and share column', () => {
-    const wide = visualOf('stat-counter', { value: 3_214_889, label: 'people watched' });
-    const found = underUi(validateVisual(wide, { appUi }));
-    expect(found).toHaveLength(1);
-    expect(found[0]?.message).toContain('the like and share column');
-    expect(found[0]?.message).not.toContain('top bar');
+  it('does not check split or behind-speaker: they sit at the top by design', () => {
+    const split = visualOf('stat-counter', { value: 5, label: 'x' }, 'split');
+    const behind = visualOf('key-word', { word: 'Hi' }, 'behind-speaker');
+    expect(underUi(validateVisual(split, { appUi }))).toEqual([]);
+    expect(underUi(validateVisual(behind, { appUi }))).toEqual([]);
   });
 
-  it('ignores full-bleed media and backdrops: only content counts', () => {
+  it('does not check the right edge (the like and share column)', () => {
+    const wide = visualOf('stat-counter', { value: 3_214_889, label: 'people watched' });
+    expect(underUi(validateVisual(wide, { appUi }))).toEqual([]);
+  });
+
+  it('ignores full-bleed media and backdrops', () => {
     const photo = visualOf('photo', { image: '/clips/a.png' });
     const wide = visualOf('photo', { image: '/clips/a.png', frame: 'wide' });
     expect(underUi(validateVisual(photo, { appUi }))).toEqual([]);

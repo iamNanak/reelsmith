@@ -130,10 +130,10 @@ describe('plan_edit with Phase 2 fields', () => {
       path: string;
       severity: string;
     }[];
-    // The tall list also reaches the apps' top bar: a VISUAL_UNDER_APP_UI warning, not an error.
-    const errors = issues.filter((issue) => issue.severity === 'error');
-    expect(errors.map((issue) => [issue.code, issue.path])).toEqual([
-      ['OUTSIDE_SAFE_AREA', 'visuals[0].data'],
+    // Every issue, warnings included: the tall list's text also starts under the apps' top bar.
+    expect(issues.map((issue) => [issue.code, issue.path, issue.severity])).toEqual([
+      ['OUTSIDE_SAFE_AREA', 'visuals[0].data', 'error'],
+      ['VISUAL_UNDER_APP_UI', 'visuals[0].layout', 'warning'],
     ]);
     const captions = { enabled: false };
     const off = await h.call('plan_edit', {
