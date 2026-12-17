@@ -108,14 +108,15 @@ export function holdSplitsForHook(setup: VisualSetup, hookEndMs: number | undefi
   return { ...setup, visuals: withExits(moved) };
 }
 
-const FAMILIES: readonly MotionFamily[] = ['pop', 'slide', 'type'];
+/** Every motion family; a test keeps the mural style's `motion.family` enum equal to it. */
+export const MOTION_FAMILIES = ['pop', 'slide', 'type'] as const satisfies readonly MotionFamily[];
 
 /** The style slot `motion.family`, when it names a known family (the slot check rejects others). */
 function motionFamily(slots: Readonly<Record<string, unknown>>): MotionFamily | undefined {
   const motion = slots['motion'];
   if (typeof motion !== 'object' || motion === null) return undefined;
   const family = (motion as Record<string, unknown>)['family'];
-  return FAMILIES.find((known) => known === family);
+  return MOTION_FAMILIES.find((known) => known === family);
 }
 
 export function setUpVisuals(

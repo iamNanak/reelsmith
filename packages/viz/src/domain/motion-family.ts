@@ -3,11 +3,11 @@ import { ENTRANCE_NAMES, type EntranceName } from './entrances.js';
 /** The reel-wide way data visuals enter, set once in the style slots (`motion.family`). */
 export type MotionFamily = 'pop' | 'slide' | 'type';
 
-const FAMILY_ENTRANCE: Record<MotionFamily, EntranceName> = {
+const FAMILY_ENTRANCE = {
   pop: 'pop',
   slide: 'slide-up',
   type: 'type',
-};
+} as const satisfies Record<MotionFamily, EntranceName>;
 
 /** The named entrance a motion family uses. */
 export function familyEntrance(family: MotionFamily): EntranceName {

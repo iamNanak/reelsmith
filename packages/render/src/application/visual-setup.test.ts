@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import type { EditPlan, Visual } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { billboardExample } from '../../test/fixtures/billboard-example.js';
-import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
+import { holdSplitsForHook, MOTION_FAMILIES, setUpVisuals } from './visual-setup.js';
 
 const { plan, timeline } = billboardExample();
 const frames = () => ({ items: [] });
@@ -117,5 +118,15 @@ describe('holdSplitsForHook (the hook wins the opening)', () => {
       ['plate', setup.visuals[1]?.window.startMs, 1900],
       ['late-split', 1900, undefined],
     ]);
+  });
+});
+
+describe('MOTION_FAMILIES', () => {
+  it("matches the mural style's motion.family enum", () => {
+    const url = new URL('../../../../styles/mural/slots.schema.json', import.meta.url);
+    const schema = JSON.parse(readFileSync(url, 'utf8')) as {
+      properties: { motion: { properties: { family: { enum: string[] } } } };
+    };
+    expect(schema.properties.motion.properties.family.enum).toEqual([...MOTION_FAMILIES]);
   });
 });

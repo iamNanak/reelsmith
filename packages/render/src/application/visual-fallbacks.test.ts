@@ -56,6 +56,13 @@ describe('settleFallbacks', () => {
     },
   );
 
+  it('keeps the reel motion family on a visual moved to a split', () => {
+    const item = { ...scheduled('v', 'lower-plate'), family: 'pop' as const };
+    const settled = settleFallbacks([item], noRoomUnlessSplit([]), place);
+    expect(settled.scheduled[0]?.visual.layout).toBe('split');
+    expect(settled.scheduled[0]?.family).toBe('pop');
+  });
+
   it('falls back to full-screen where the canvas cannot split', () => {
     const wide = { size: canvasSize('16:9') };
     const settled = settleFallbacks([scheduled('v', 'lower-plate')], noRoomUnlessSplit([]), wide);
