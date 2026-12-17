@@ -77,3 +77,8 @@ export {
   emojiPopRange,
   type EmojiFrameRequest,
 } from './application/emoji-pop.js';
+export {
+  countdownTiming,
+  END_HOLD_MS,
+  type CountdownTiming,
+} from './templates/countdown/countdown-timing.js';
