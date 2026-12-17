@@ -9,6 +9,7 @@ import './math-stage/index.js';
 import './photo/index.js';
 import './process-flow/index.js';
 import './progress-ring/index.js';
+import './quote-card/index.js';
 import './receipt-card/index.js';
 import './short-list/index.js';
 import './stat-counter/index.js';

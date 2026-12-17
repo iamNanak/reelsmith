@@ -9,7 +9,7 @@ export interface ProofCase {
 }
 
 /** Words spaced 300 ms apart from 1 s, one of them emphasised. */
-function spokenWords(text: string, emphasis: number): TimelineWord[] {
+export function spokenWords(text: string, emphasis: number): TimelineWord[] {
   return text.split(' ').map((word, i) => {
     const startMs = 1000 + i * 300;
     return {
@@ -22,7 +22,7 @@ function spokenWords(text: string, emphasis: number): TimelineWord[] {
   });
 }
 
-function spec(
+export function spec(
   template: string,
   data: Record<string, unknown>,
   layout: VizSpec['layout'] = 'full-screen',

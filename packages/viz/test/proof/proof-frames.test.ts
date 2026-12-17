@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { validateVisual, visualFrame } from '../../src/index.js';
 import { displayListToSvg } from './display-list-svg.js';
 import { FAMILY_PROOF_CASES, MID_ENTRANCE_OFFSET_MS, PROOF_CASES } from './proof-visuals.js';
+import { P4_PROOF_CASES } from './proof-visuals-p4.js';
 
 /**
  * Proof frames: each template's settled frame at 9:16 and 16:9, rasterised to SVG by a test
@@ -14,7 +15,7 @@ const outDir = process.env['VIZ_PROOF_DIR'];
 const CANVASES: readonly Canvas[] = ['9:16', '16:9'];
 
 describe('proof frames', () => {
-  for (const proof of PROOF_CASES) {
+  for (const proof of [...PROOF_CASES, ...P4_PROOF_CASES]) {
     for (const canvas of CANVASES) {
       it(`${proof.name} at ${canvas} validates and draws`, () => {
         const size = canvasSize(canvas);

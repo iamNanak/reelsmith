@@ -21,7 +21,7 @@ describe('template catalog', () => {
     expect(listTemplates().map((t) => t.id)).toEqual(folders);
   });
 
-  it('ships the first 8 templates from the brief, plus picture and B-roll graphics', () => {
+  it('ships the brief templates, plus picture, B-roll and Phase 4 graphics', () => {
     expect(folders).toEqual([
       'before-after',
       'comparison-bars',
@@ -32,6 +32,7 @@ describe('template catalog', () => {
       'photo',
       'process-flow',
       'progress-ring',
+      'quote-card',
       'receipt-card',
       'short-list',
       'stat-counter',
