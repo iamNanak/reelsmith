@@ -64,7 +64,8 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
   cubic) with a small rise; data values (counts, bar lengths, line draw) ease out and land at the
   end of the stressed word (the emphasised word, else the first word with a digit, else the last);
   the visual holds `HOLD_MS` (800) after its last word and fades out over `EXIT_MS` (300), ending
-  by `exitByMs`. Nothing overshoots, bounces or wiggles unless a named `pop` or `bounce` entrance is chosen (below).
+  by `exitByMs`. Nothing overshoots, bounces or wiggles unless a named `pop` or `bounce` entrance is chosen
+  (below).
 - **Readability**: no text under 4% of the frame height (77 px at 9:16); labels go 30% larger on
   wide frames. At most 5 bars, 6 steps or milestones, 5 places, 4 list items, 5 process nodes, 4 chat messages. Numbers are rounded for speech.
 - **Safe area**: a 9:16 frame keeps clear of the bottom 20% and right 12% (captions and app
@@ -83,8 +84,9 @@ counts, rings, fills) never do. With no entrance and no family the old rise and 
 
 **Steps.** A visual's `data` may carry optional `steps: [{ atWord, do, target?, text? }]` (at most
 12). `atWord` is a transcript word index; `do` is `reveal`, `focus`, `win`, `lose`, `pill` or `title`;
-`target` names the part it acts on. Each step fires when its word is spoken. `validateVisual` and
-the MCP plan check report `STEP_OUTSIDE_ANCHOR`, `STEPS_OUT_OF_ORDER`, `STEP_TARGET_UNKNOWN`,
+`target` names the part it acts on. Each step fires when its word is spoken. `validateVisual`
+reports three errors: `STEP_OUTSIDE_ANCHOR`, `STEPS_OUT_OF_ORDER` and `STEP_TARGET_UNKNOWN`. Two
+warnings need the cuts, so only the MCP plan check (`visual-step-issues.ts`) reports them:
 `STEP_WORD_CUT` (the word was cut, so the step fires on the next kept word) and `STEPS_TOO_CLOSE`.
 
 **Motion family.** A style sets one reel-wide family in its slots, `motion.family`: `pop` (the
