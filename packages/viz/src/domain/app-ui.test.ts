@@ -33,4 +33,11 @@ describe('appUiIssues', () => {
     expect(appUiIssues([text(100)], { ...frame, layout: 'split' })).toEqual([]);
     expect(appUiIssues([text(100)], { ...frame, layout: 'behind-speaker' })).toEqual([]);
   });
+
+  it('leaves out the lower-plate advice when the visual is already a lower-plate', () => {
+    const [plate] = appUiIssues([text(100)], { ...frame, layout: 'lower-plate' });
+    expect(plate?.hint).not.toContain('lower-plate');
+    const [full] = appUiIssues([text(100)], frame);
+    expect(full?.hint).toContain('lower-plate');
+  });
 });

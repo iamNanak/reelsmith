@@ -13,7 +13,7 @@ import { hookEndMs, type PacingFacts } from './pacing-issues.js';
  * should not end on a sign-off ("follow for more") or with a card still on screen; either one
  * makes the seam visible and breaks the loop. All times are output times, after cuts.
  */
-const LOOP_MAX_MS = 15_000;
+export const LOOP_MAX_MS = 15_000;
 /** How many of the last kept words are searched for a sign-off. */
 const TAIL_WORDS = 6;
 /** A visual or the hook card on screen this close to the end shows at the seam. */

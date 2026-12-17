@@ -76,6 +76,12 @@ describe('coverIssues', () => {
     ]);
   });
 
+  it('the hint names middle and never suggests auto or leaving position out', () => {
+    const [issue] = run({ text: 'one two', position: 'top' });
+    expect(issue?.hint).toContain('middle');
+    expect(issue?.hint).not.toMatch(/auto|leave/i);
+  });
+
   it('top with 1 line spans 264–396 and the hint omits top', () => {
     const [issue] = run({ text: 'one two', position: 'top' });
     expect(issue?.message).toContain('264–396');

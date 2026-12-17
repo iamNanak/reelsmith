@@ -2,5 +2,6 @@
 '@reelsmith/viz': patch
 ---
 
-A visual that reaches under the app's top bar or like column is reported (`VISUAL_UNDER_APP_UI`
-in `plan_edit`), and the exit animation is fixed so a visual leaves cleanly.
+`VISUAL_UNDER_APP_UI` (reported in `plan_edit`) checks only the text of full-screen or
+lower-plate visuals that reach the top bar (the top 15%) on 9:16. A visual with an entrance never
+fades out slower than it came in, so it leaves cleanly.

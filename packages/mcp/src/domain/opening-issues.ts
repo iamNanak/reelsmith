@@ -13,6 +13,7 @@ import {
   hookStillFires,
   type PacingFacts,
 } from './pacing-issues.js';
+import { warn } from './limit-kit.js';
 
 /**
  * Opening hook (retention): something other than speech must grab attention in the first second.
@@ -30,14 +31,11 @@ export function openingIssues(facts: PacingFacts): PlanIssue[] {
   if (hookStillFires(plan, changeTimes(plan, timeline))) return [];
   if (hookMoments(plan, timeline).some((ms) => ms <= HOOK_MOMENT_MS)) return [];
   return [
-    {
-      severity: 'warning',
-      code: 'NO_HOOK',
-      path: 'style.slots.hook',
-      message:
-        'Nothing grabs attention in the first second: no hook card, big word, visual or camera move before 1.0 s.',
-      hint: 'Add a hook card (style.slots.hook), a featured cue on a word in the first second, or start on a visual.',
-    },
+    warn(
+      { code: 'NO_HOOK', path: 'style.slots.hook' },
+      'Nothing grabs attention in the first second: no hook card, big word, visual or camera move before 1.0 s.',
+      'Add a hook card (style.slots.hook), a featured cue on a word in the first second, or start on a visual.',
+    ),
   ];
 }
 

@@ -36,11 +36,10 @@ export const PLATFORM_ZONES: readonly PlatformZone[] = [
   { name: 'YouTube Shorts', top: 0.15, bottom: 0.22, right: 0.15 },
 ];
 
-/** The most any app covers at the top and on the right: what a visual on 9:16 keeps clear of. */
-export function appUiMargins(): { top: number; right: number } {
+/** The most any app covers at the top: what text of a visual on 9:16 keeps clear of. */
+export function appUiMargins(): { top: number } {
   return {
     top: Math.max(...PLATFORM_ZONES.map((zone) => zone.top)),
-    right: Math.max(...PLATFORM_ZONES.map((zone) => zone.right)),
   };
 }
 

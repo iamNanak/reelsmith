@@ -187,7 +187,7 @@ number or a thing is named) or a **story** (visuals carry the reel, the voice le
 - **Aim for a change every 2–3 s, never more than 5 s:** a cut, a cue, a visual, an accent.
 - **One motion family per reel**, set once as `style.slots.motion.family`: `pop`, `slide` or
   `type`. Leave it out for the gentle rise and fade. Overshoot exists only in `pop` and `bounce`.
-- **The hook card is also the cover.** 3-5 words, fully inside the centre 1:1 crop, because
+- **The hook card is also the cover.** 3–5 words, fully inside the centre 1:1 crop, because
   profile grids show that crop.
 - **End on the last spoken line** so the reel loops back to its first frame. No outro line or
   closing visual on a short reel.
@@ -411,9 +411,9 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `FOOTAGE_UPSCALED`                                   | Lower the camera scales the message names; for a small or landscape clip, add 16:9 or use a sharper file    |
 | `NO_HOOK`                                            | Nothing grabs in the first second: add a hook card, or a cue or accent on the first strong word             |
 | `COVER_TEXT_WORDS`                                   | Cut the hook card to 5 words or fewer                                                                       |
-| `COVER_OUTSIDE_CROP`                                 | Move the hook card inside the centre 1:1 crop (`position: "auto"` or `middle`)                              |
+| `COVER_OUTSIDE_CROP`                                 | Move the hook card inside the centre 1:1 crop (`position: "middle"`)                                        |
 | `LOOP_BREAKER`                                       | Cut the outro line or closing visual; end the short reel on its last spoken line                            |
-| `LOOP_MISMATCH`                                      | The last frame differs from the first: end on a calm frame like the opening, or accept it                   |
-| `CUT_OFF_BEAT`                                       | Move the cut within 120 ms of a music beat, or drop the beat-sync                                           |
+| `LOOP_MISMATCH`                                      | Last frame differs from the first: end on a calm frame, or accept it; skipped with a hook card              |
+| `CUT_OFF_BEAT`                                       | Most cuts miss the beat: move the cut onto the beat if the words allow, or leave it                         |
 | `GRADE_STRONG_ON_SKIN`                               | Lower the LUT to 0.6 or less while the face fills the frame                                                 |
-| `VISUAL_UNDER_APP_UI`                                | Move the visual below the app's top bar and left of the like column                                         |
+| `VISUAL_UNDER_APP_UI`                                | Shorten the content (fewer rows or items), or use lower-plate                                               |

@@ -43,7 +43,7 @@ export function appUiIssues(
       code: 'VISUAL_UNDER_APP_UI',
       path: 'layout',
       message: `The visual's text starts at y ${String(Math.round(textY))}, above the ${String(percent)}% line (y ${String(line)}) of a ${String(frame.size.width)}x${String(frame.size.height)} frame, under the top bar of TikTok, Instagram Reels and YouTube Shorts.`,
-      hint: 'Shorten the content (fewer rows or items), or use layout "lower-plate"; ignore this if the reel is not for these apps.',
+      hint: `Shorten the content (fewer rows or items)${frame.layout === 'lower-plate' ? '' : ', or use layout "lower-plate"'}; ignore this if the reel is not for these apps.`,
     },
   ];
 }

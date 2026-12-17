@@ -33,7 +33,7 @@ function report(durationMs: number): RenderReport {
   };
 }
 
-async function asked(durationMs: number): Promise<number[][]> {
+async function asked(durationMs: number, p = plan): Promise<number[][]> {
   const calls: number[][] = [];
   const pixels = {
     read: (req: { atMs: readonly number[] }) => {
@@ -42,13 +42,24 @@ async function asked(durationMs: number): Promise<number[][]> {
     },
   };
   const work = { loadFaceTrack: () => Promise.resolve(undefined) };
-  await outputQa({ work, pixels }, { plan, analysis, canvas: '9:16', report: report(durationMs) });
+  await outputQa(
+    { work, pixels },
+    { plan: p, analysis, canvas: '9:16', report: report(durationMs) },
+  );
   return calls;
 }
 
 describe('outputQa loop check', () => {
   it('reads frame 0 and one frame before the end of a reel under 15 s', async () => {
     expect(await asked(9000)).toEqual([[0, 8960]]);
+  });
+
+  it('skips the loop check when the plan has a hook card (frame 0 is the cover)', async () => {
+    const withHook = {
+      ...plan,
+      style: { ...plan.style, slots: { hook: { text: 'Wait for it' } } },
+    };
+    expect(await asked(9000, withHook)).toEqual([]);
   });
 
   it('skips reels of 15 s or more', async () => {

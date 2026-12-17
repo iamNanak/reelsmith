@@ -73,8 +73,8 @@ function positionIssue(hook: Hook, preset: HookPresetInfo): PlanIssue[] {
       { code: 'COVER_OUTSIDE_CROP', path: 'style.slots.hook.position' },
       `Hook position "${hook.position ?? ''}" puts the card at y ${String(top)}–${String(bottom)} px, outside the 1:1 crop (y ${String(COVER_CROP_TOP_PX)}–${String(COVER_CROP_BOTTOM_PX)}) that feed grids use for the cover.`,
       safe.length > 0
-        ? `Use a position inside the crop: ${safe.join(', ')}; or leave position out.`
-        : 'Leave position out or use fewer lines.',
+        ? `Use a position inside the crop: ${safe.join(', ')}.`
+        : 'Use fewer lines, or position "middle".',
     ),
   ];
 }

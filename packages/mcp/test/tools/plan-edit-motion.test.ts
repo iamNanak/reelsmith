@@ -99,7 +99,8 @@ describe('plan_edit motion checks', () => {
     expect(await warningCodes(s, { visuals: [visual] })).toContain('LOOP_BREAKER');
   });
 
-  it("warns CUT_OFF_BEAT when cuts miss the music's clear beat", async () => {
+  // The example plan has two cuts; both miss the beat, so two thirds (rounded up) are off.
+  it("warns CUT_OFF_BEAT when most cuts miss the music's clear beat", async () => {
     const s = await setup({ overrides: { music: clearBeatMusic() } });
     expect(await warningCodes(s)).toContain('CUT_OFF_BEAT');
   });

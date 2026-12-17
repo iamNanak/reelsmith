@@ -25,7 +25,7 @@ describe('safeZoneIssues', () => {
 });
 
 describe('appUiMargins', () => {
-  it('takes the largest top and right cover over every app', () => {
-    expect(appUiMargins()).toEqual({ top: 0.15, right: 0.17 });
+  it('takes the largest top cover over every app', () => {
+    expect(appUiMargins()).toEqual({ top: 0.15 });
   });
 });

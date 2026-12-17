@@ -1,4 +1,6 @@
 import type { Analysis, Canvas, EditPlan, PlanIssue, RenderReport } from '@reelsmith/schema';
+import { LOOP_MAX_MS } from '../domain/loop-issues.js';
+import { hookSlot } from '../domain/pacing-issues.js';
 import { loopMismatch } from '../domain/loop-frames.js';
 import type { Box } from '../domain/safe-zones.js';
 import type { FramePixels } from '../ports/broll-research.port.js';
@@ -22,8 +24,6 @@ export interface OutputQaRequest {
   readonly report: RenderReport;
 }
 
-/** Reels shorter than this replay into their opening; only they get the loop check. */
-const LOOP_MAX_MS = 15_000;
 /** Small frames are enough to compare the two ends. */
 const LOOP_FRAME_WIDTH = 64;
 
@@ -51,9 +51,13 @@ export async function outputQa(deps: OutputQaDeps, req: OutputQaRequest): Promis
 /** First vs last frame of a short reel; a failed read adds nothing and never fails the job. */
 async function loopCheck(
   pixels: OutputQaDeps['pixels'],
-  { report, signal }: OutputQaRequest,
+  { report, signal, plan }: OutputQaRequest,
 ): Promise<PlanIssue[]> {
-  if (pixels === undefined || report.durationMs >= LOOP_MAX_MS) return [];
+  // Only reels under LOOP_MAX_MS replay into their opening. A hook card makes frame 0 the cover
+  // by design, so the last frame is not meant to match it.
+  if (pixels === undefined || report.durationMs >= LOOP_MAX_MS || hookSlot(plan) !== undefined) {
+    return [];
+  }
   const frameMs = (1000 * report.frameRate.den) / report.frameRate.num;
   const lastMs = Math.max(0, Math.floor(report.durationMs - frameMs));
   try {

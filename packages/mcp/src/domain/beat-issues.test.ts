@@ -37,6 +37,15 @@ describe('beatIssues', () => {
     expect(issues([], 'legend')).toEqual([]);
   });
 
+  it('stays silent when only 1 of 3 cuts is off the beat', () => {
+    expect(issues([1200, 3000, 5000], 'legend')).toEqual([]);
+  });
+
+  it('warns when 2 of 3 cuts are off the beat, and when 3 of 3 are', () => {
+    expect(issues([1200, 3200, 5000], 'legend')).toHaveLength(1);
+    expect(issues([1200, 3200, 5200], 'legend')).toHaveLength(1);
+  });
+
   it('gives one issue for many off-beat cuts, listing the first three', () => {
     const found = issues([1200, 3200, 5200, 7200, 9200, 11_200], 'legend');
     expect(found).toHaveLength(1);

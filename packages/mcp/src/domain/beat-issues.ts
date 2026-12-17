@@ -24,23 +24,21 @@ function nearest(ms: number, beats: readonly number[]): number | undefined {
 }
 
 /**
- * One warning when cuts miss the music's beat by more than the snap window. Silent without
- * music, with an unclear beat, or without cuts.
+ * One warning when most cuts (two thirds, rounded up) miss the music's beat by more than the
+ * snap window. Silent without music, with an unclear beat, or without cuts.
  */
 export function beatIssues(input: BeatIssueInput): PlanIssue[] {
   const timeline = buildTimeline(input.plan, input.analysis);
   const grid = beatGrid(input.plan, timeline, input.tracks);
   if (grid.snap !== 'on-beat') return [];
   const beats = grid.beats.flatMap((b) => toOutputMs(timeline, b) ?? []);
-  const off = timeline.segments
-    .slice(1)
-    .map((s) => s.outputStartMs)
-    .flatMap((cut) => {
-      const beat = nearest(cut, beats);
-      return beat !== undefined && Math.abs(beat - cut) > BEAT_WINDOW_MS ? [{ cut, beat }] : [];
-    });
+  const cuts = timeline.segments.slice(1).map((s) => s.outputStartMs);
+  const off = cuts.flatMap((cut) => {
+    const beat = nearest(cut, beats);
+    return beat !== undefined && Math.abs(beat - cut) > BEAT_WINDOW_MS ? [{ cut, beat }] : [];
+  });
   const first = off[0];
-  if (first === undefined) return [];
+  if (first === undefined || off.length < Math.ceil((cuts.length * 2) / 3)) return [];
   const times = off.slice(0, LISTED).map((o) => seconds(o.cut));
   const more = off.length > LISTED ? ' and more' : '';
   return [
