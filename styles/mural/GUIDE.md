@@ -32,7 +32,8 @@ $5 trillion company get this leaked?"), direct command ("Okay, pay attention for
   have already gone crazy with it" beat, and one balanced or sceptical beat ("Still, this is an
   early build…").
 
-**Retention:** the hook opens a question and the end answers it. Mid-reel re-hooks ("And the
+**Retention:** the hook opens a question and the end answers it. Aim for a change every 2–3 s,
+never more than 5 s. Mid-reel re-hooks ("And the
 best part is…") restart attention. The last line is a mic drop or an invitation, never a summary.
 
 ## 2. Choosing the featured words
@@ -183,8 +184,7 @@ number or a thing is named) or a **story** (visuals carry the reel, the voice le
 
 - **Small captions when a board is up.** A big visual and big captions fight for the same
   space; use a small caption preset while a visual or B-roll is on screen.
-- **Something changes every 3-5 s:** a cut, a cue, a visual, an accent. Never leave the picture
-  still longer than that.
+- **Aim for a change every 2–3 s, never more than 5 s:** a cut, a cue, a visual, an accent.
 - **One motion family per reel**, set once as `style.slots.motion.family`: `pop`, `slide` or
   `type`. Leave it out for the gentle rise and fade. Overshoot exists only in `pop` and `bounce`.
 - **The hook card is also the cover.** 3-5 words, fully inside the centre 1:1 crop, because
@@ -225,7 +225,7 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
     - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
       energetic talk.
     - `neon`: pink-glowing sentence case, the spoken word in cyan. Night, music and lifestyle on
-      dark footage; not bright daylight.
+      dark footage; avoid bright daylight, where the glow washes out.
   - **Keywords only:**
     - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill.
     - `gradient`: the classic two lines with emphasis words filled pink to orange.
@@ -240,11 +240,14 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   `clear_caption_tweaks`) and `look` at a caption frame.
 
 - **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
-  the spoken words: static, mixed case, up to 2 lines, white, in the preset's caption font
-  (`karaoke-box` and `word-boxes` use a dark line on their plates). Keep each segment short (about
-  one caption page, never over 120 characters). After rendering, `look` at one frame of a two-line
-  translation and check it does not crowd the main caption or the bottom safe zone. `show: false`
-  keeps the translation for a subtitle file without drawing it.
+  the spoken words. It is static, mixed case (never upper-cased), in the preset's caption font
+  (Devanagari and emoji fall back to the bundled Noto fonts): 62 px, line height 1.2, 12 px under
+  the main caption, up to 2 lines, white. This is an engineering stand-in until the motion
+  designer's look replaces it. `karaoke-box` uses dark `#111111` (14 px gap) so it reads on the
+  yellow plate; `word-boxes` puts it on a dark plate 18 px under the word boxes. Keep each segment
+  short (about one caption page, never over 120 characters). After rendering, `look` at one frame
+  of a two-line translation and check it does not crowd the main caption or the bottom safe zone.
+  `show: false` keeps the translation for a subtitle file without drawing it.
 
 - **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one
   on the twist. Nothing on the tutorial steps, where the viewer needs to read.
@@ -314,11 +317,12 @@ When `story` asks you to write the script, write it for this structure:
 - **Research first.** Look up exact dates, numbers, benchmarks, prices and reactions. Never write
   from vague memory.
 - **Pick the mode** (tutorial or news) and the hook pattern from section 1.
-- **Voice:** conversational, "you" throughout, first-person proof only when true, short
-  sentences, one grounded beat. End on identity, taste or the debate. No em dashes; commas and
-  full stops set the pauses.
-- **Self-check:** hook opens a question, a number in the first 20 seconds, a twist, a CTA, under
-  180 words.
+- **Voice:** conversational ("So,", "Here's the thing,", "And boom,", "Now, to be fair,"), "you"
+  throughout, first-person proof only when true, short sentences, mild hype with one grounded
+  beat. End on identity, taste or the debate. Cut any summary after the CTA. No em dashes;
+  commas and full stops set the pauses.
+- **Self-check:** hook opens a question, a number in the first 20 seconds, a twist or balanced beat,
+  a CTA of one of the three types, under 180 words.
 
 Then plan the featured words as in section 2. With no speaker there is no face, so
 `CUE_PLACEMENT_NO_FACE` is fine here. If the user asks what to say on camera, write the same
