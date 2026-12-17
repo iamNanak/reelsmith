@@ -9,6 +9,8 @@ export type {
   DisplayRect,
   DisplayStroke,
   DisplayText,
+  ItemTransform,
+  RectGradient,
   TextHighlight,
   ThemeToken,
 } from './domain/display-list.js';

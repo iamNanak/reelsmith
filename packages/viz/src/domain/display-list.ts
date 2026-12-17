@@ -10,9 +10,29 @@ export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background';
 /** A theme token or a literal colour written as `#rrggbbaa`. */
 export type DisplayColor = ThemeToken | `#${string}`;
 
+/**
+ * Drawn as translate(dx, dy), then scale about (originX, originY), all in canvas px. Missing
+ * means the item is drawn where its own fields place it.
+ */
+export interface ItemTransform {
+  readonly scale: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly dx?: number;
+  readonly dy?: number;
+}
+
 interface ItemBase {
   /** 0..1, multiplied into the paint alpha. Missing means 1. */
   readonly opacity?: number;
+  readonly transform?: ItemTransform;
+}
+
+/** A straight two-colour fill across a rect, at `angleDeg` (0 runs left to right). */
+export interface RectGradient {
+  readonly from: DisplayColor;
+  readonly to: DisplayColor;
+  readonly angleDeg: number;
 }
 
 export interface DisplayRect extends ItemBase {
@@ -24,6 +44,8 @@ export interface DisplayRect extends ItemBase {
   readonly fill: DisplayColor;
   /** Corner radius in px. */
   readonly radius?: number;
+  /** When set it replaces `fill` for painting; `fill` stays as the fallback. */
+  readonly gradient?: RectGradient;
 }
 
 export interface DisplayStroke {
@@ -96,6 +118,8 @@ export interface DisplayImage extends ItemBase {
   readonly cover?: ImageCover;
   /** `ref` is a video: show its frame at this time, in ms from the clip's start. */
   readonly frameMs?: number;
+  /** Rounded clip of the picture, in px. */
+  readonly radius?: number;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;
