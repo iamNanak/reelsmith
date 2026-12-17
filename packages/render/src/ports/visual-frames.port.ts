@@ -146,6 +146,9 @@ export interface Theme {
   readonly fonts?: { readonly display?: ThemeFont; readonly body?: ThemeFont };
 }
 
+/** The reel-wide way visuals enter (style slot `motion.family`); mirrors viz's MotionFamily. */
+export type MotionFamily = 'pop' | 'slide' | 'type';
+
 export interface VisualFrameRequest {
   readonly visual: Visual;
   readonly theme: Theme;
@@ -168,6 +171,8 @@ export interface VisualFrameRequest {
   readonly speakerBoxes?: readonly Rect[];
   /** The speaker's head; viz never covers it. */
   readonly faceBox?: Rect;
+  /** The reel's motion family; absent gives today's gentle rise and fade. */
+  readonly family?: MotionFamily;
 }
 
 /** viz's pure frame function. */

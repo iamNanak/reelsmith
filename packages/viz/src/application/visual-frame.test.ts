@@ -1,0 +1,59 @@
+import { canvasSize, type VizSpec } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { LEAD_MS } from '../domain/motion.js';
+import { contentBox } from '../domain/safe-area.js';
+import { visualFrame, type VisualFrameRequest } from './visual-frame.js';
+
+const size = canvasSize('9:16');
+const window = { startMs: 1000, endMs: 2500 };
+
+function request(layout: VizSpec['layout'], atMs: number): VisualFrameRequest {
+  const visual: VizSpec = {
+    template: 'stat-counter',
+    anchor: { startWord: 0, endWord: 3 },
+    layout,
+    data: { value: 29, unit: 'USD', label: 'a month' },
+    theme: 'style-default',
+  };
+  return { visual, theme: { id: 'test' }, size, atMs, window };
+}
+
+/** 100 ms into the visual's life (it starts LEAD_MS before its first word). */
+const at100 = window.startMs - LEAD_MS + 100;
+
+describe('visualFrame with a motion family', () => {
+  it('pops the content in about the unshifted content box, never past 1.12', () => {
+    const list = visualFrame({ ...request('full-screen', at100), family: 'pop' });
+    const [backdrop, ...content] = list.items;
+    expect(backdrop?.transform).toBeUndefined();
+    expect(content.length).toBeGreaterThan(0);
+    const box = contentBox('full-screen', size);
+    for (const item of content) {
+      expect(item.transform?.scale).toBeLessThan(1.12);
+      // No entry rise: the pop's origin is the content box's own centre.
+      expect(item.transform?.originY).toBe(box.y + box.height / 2);
+    }
+  });
+
+  it('settles to the same content as no entrance once the entrance is over', () => {
+    const late = window.endMs;
+    const popped = visualFrame({ ...request('full-screen', late), family: 'pop' });
+    expect(popped).toEqual(visualFrame(request('full-screen', late)));
+  });
+
+  it('checks the captions on the settled content, so a slide-in never blinks out', () => {
+    const captionBox = { x: 90, y: 1250, width: 900, height: 260 };
+    const plain = visualFrame({ ...request('lower-plate', at100), captionBox });
+    const slide = visualFrame({ ...request('lower-plate', at100), captionBox, family: 'slide' });
+    expect(plain.items.length).toBeGreaterThan(0);
+    expect(slide.items.length).toBe(plain.items.length);
+    expect(slide.items.slice(1).every((item) => (item.transform?.dy ?? 0) > 0)).toBe(true);
+  });
+
+  it('never gives a hard-cut split an entrance', () => {
+    const plain = visualFrame(request('split', window.startMs + 100));
+    const family = visualFrame({ ...request('split', window.startMs + 100), family: 'pop' });
+    expect(family).toEqual(plain);
+    expect(family.items.some((item) => item.transform !== undefined)).toBe(false);
+  });
+});

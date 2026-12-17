@@ -1,8 +1,10 @@
 import { SPLIT_SEAM_PX, splitRow, type VizSpec } from '@reelsmith/schema';
 import { isBleedPicture } from '../domain/bleed.js';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
+import { applyEntrance, type EntranceName } from '../domain/entrances.js';
 import { itemBox } from '../domain/item-box.js';
 import { motionAt, type Motion } from '../domain/motion.js';
+import { entranceFor } from '../domain/motion-family.js';
 import { boxesOverlap, layoutOn, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
 import { stageBackdrop } from '../domain/stage.js';
 import type { VisualTemplate } from '../domain/template.js';
@@ -100,16 +102,32 @@ interface Placed {
   readonly placement: Exclude<SpeakerPlacement, { noRoom: true }> | undefined;
 }
 
+/** The named entrance this visual uses; a split cuts in hard and never gets one. */
+function entranceOf(request: VisualFrameRequest): EntranceName | undefined {
+  if (request.visual.layout === 'split') return undefined;
+  const { family } = request;
+  return entranceFor({ data: request.visual.data, ...(family === undefined ? {} : { family }) });
+}
+
 /** The visual drawn in its box (its usual one, or where speakerPlacement moved it). */
 function placed({ request, template, motion, placement }: Placed): DisplayList {
   const box = placement === undefined ? {} : { box: placement.box };
-  const ctx = frameContext({ request, motion, report: () => undefined, ...box });
+  const entrance = entranceOf(request);
+  const noRise = entrance !== undefined;
+  const ctx = frameContext({ request, motion, report: () => undefined, ...box, noRise });
   const content = template.frame(request.visual.data, ctx);
   if (content.length === 0) return EMPTY;
   // A split's content sits in the top half; the captions sit on the speaker below it.
   const split = request.visual.layout === 'split';
+  // Checked on the settled content, so a mid-entrance scale never makes the visual blink out.
   if (!split && reachesCaptions(content, request)) return EMPTY;
-  const items = [...backdrop(request, { template, movedPlate: placement?.plate }), ...content].map(
+  const { localMs, durationMs } = motion;
+  const entering =
+    entrance === undefined
+      ? content
+      : applyEntrance({ items: content, name: entrance, localMs, durationMs, box: ctx.box });
+  // The backdrop keeps today's fade; the entrance moves the content only.
+  const items = [...backdrop(request, { template, movedPlate: placement?.plate }), ...entering].map(
     (item) => fadeItem(item, motion.opacity),
   );
   return placement?.inFront === true ? { items, inFront: true } : { items };

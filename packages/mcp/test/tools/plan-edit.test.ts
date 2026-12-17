@@ -1,5 +1,9 @@
 import { utimes, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { createRenderer } from '@reelsmith/render';
+import { createFakeStyleCatalog } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import { createRealSlotValidator } from '../../src/adapters/real/real-slot-validator.adapter.js';
 import { createVizVisualCatalog } from '../../src/adapters/viz-visual-catalog.adapter.js';
 import type { VisualCatalog } from '../../src/ports/catalog.port.js';
 import { startHarness, type Harness } from '../harness.js';
@@ -239,5 +243,37 @@ describe('plan_edit caption band', () => {
     } finally {
       await harness.close();
     }
+  });
+});
+
+describe('plan_edit motion family (the real slot check on styles/mural)', () => {
+  /** The fake billboard style listed as "mural", checked by render's ajv slot validator. */
+  async function muralHarness(): Promise<Harness> {
+    const [billboard] = await createFakeStyleCatalog().listStyles();
+    if (billboard === undefined) throw new Error('the fake catalog has a style');
+    const stylesDir = fileURLToPath(new URL('../../../../styles/', import.meta.url));
+    const styles = { listStyles: () => Promise.resolve([{ ...billboard, id: 'mural' }]) };
+    const validator = createRealSlotValidator(createRenderer({ stylesDir }));
+    return startHarness({ overrides: { styles, validator } });
+  }
+
+  it('rejects an unknown family with the slot validator, naming style.slots.motion.family', async () => {
+    await h.close();
+    h = await muralHarness();
+    clipPath = await h.clip('take1.mov', 'original bytes');
+    analysisId = String((await h.call('analyze', { clipPath })).structured['analysisId']);
+    const featured = [{ id: 'f-one', anchor: { startWord: 1, endWord: 1 } }];
+    const style = { id: 'mural', slots: { featured, motion: { family: 'bouncy' } } };
+    const result = await h.call('plan_edit', { plan: h.plan(clipPath, analysisId, { style }) });
+    expect(result.isError).toBe(true);
+    const issues = result.structured['issues'] as {
+      code: string;
+      path: string;
+      severity: string;
+    }[];
+    expect(issues.filter((issue) => issue.severity === 'error')).toMatchObject([
+      { code: 'SLOT_INVALID', path: 'style.slots.motion.family' },
+    ]);
+    expect(result.text).toContain('style.slots.motion.family');
   });
 });

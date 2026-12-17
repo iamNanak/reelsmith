@@ -272,6 +272,10 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   in and out on its words. Keep the hook word in `captions.emphasis`: the captions stay on the
   speaker half, but the Mural big-word cue is hidden while the split is on. Only 9:16 and 1:1
   split; other canvases show the visual full-screen.
+- **Motion family:** `style.slots.motion.family` sets how every visual in the reel enters:
+  `"pop"` scales it in with a small bounce, `"slide"` slides it up as it fades in, and
+  `"type"` types its words in. Pick one for the whole reel so the visuals feel like one set.
+  Leave `motion` out for today's gentle rise and fade; a split always cuts in hard.
 
 ## 5. Check the render before you hand it over
 

@@ -48,6 +48,7 @@ export { safeBox, type Box } from './domain/safe-area.js';
 export { formatForSpeech } from './domain/number-format.js';
 export type { VisualTemplate, VizIssue } from './domain/template.js';
 export { visualFrame, type VisualFrameRequest } from './application/visual-frame.js';
+export type { MotionFamily } from './domain/motion-family.js';
 export { validateVisual, type ValidateVisualOptions } from './application/validate-visual.js';
 export { listTemplates } from './application/templates.js';
 export { findVisualMoments, type MomentWord } from './application/find-visual-moments.js';

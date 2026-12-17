@@ -9,7 +9,7 @@ import {
 import type { Rect } from '../domain/geometry.js';
 import { windowAfterHook } from '../domain/hook-wins.js';
 import { defaultTheme, findTheme, themeIds } from '../domain/visual-themes.js';
-import type { Theme, VisualFrameFn } from '../ports/visual-frames.port.js';
+import type { MotionFamily, Theme, VisualFrameFn } from '../ports/visual-frames.port.js';
 
 /**
  * Places plan.visuals on the output timeline for the visual pass: each one's anchored window,
@@ -28,6 +28,8 @@ export interface ScheduledVisual {
   readonly faceBox?: Rect;
   /** Where a split's speaker half aims if this visual falls back to a split (split-band.ts). */
   readonly splitAim?: { readonly x: number; readonly y: number };
+  /** The reel's motion family, from the style slot `motion.family`. */
+  readonly family?: MotionFamily;
 }
 
 export interface VisualSetup {
@@ -73,7 +75,7 @@ function withExits(visuals: readonly ScheduledVisual[]): ScheduledVisual[] {
 
 /** The visual without its exit, which withExits works out again. */
 function withoutExit(item: ScheduledVisual): ScheduledVisual {
-  const { visual, theme, window, words, speakerBoxes, faceBox, splitAim } = item;
+  const { visual, theme, window, words, speakerBoxes, faceBox, splitAim, family } = item;
   return {
     visual,
     theme,
@@ -82,6 +84,7 @@ function withoutExit(item: ScheduledVisual): ScheduledVisual {
     ...(speakerBoxes === undefined ? {} : { speakerBoxes }),
     ...(faceBox === undefined ? {} : { faceBox }),
     ...(splitAim === undefined ? {} : { splitAim }),
+    ...(family === undefined ? {} : { family }),
   };
 }
 
@@ -105,6 +108,16 @@ export function holdSplitsForHook(setup: VisualSetup, hookEndMs: number | undefi
   return { ...setup, visuals: withExits(moved) };
 }
 
+const FAMILIES: readonly MotionFamily[] = ['pop', 'slide', 'type'];
+
+/** The style slot `motion.family`, when it names a known family (the slot check rejects others). */
+function motionFamily(slots: Readonly<Record<string, unknown>>): MotionFamily | undefined {
+  const motion = slots['motion'];
+  if (typeof motion !== 'object' || motion === null) return undefined;
+  const family = (motion as Record<string, unknown>)['family'];
+  return FAMILIES.find((known) => known === family);
+}
+
 export function setUpVisuals(
   plan: EditPlan,
   timeline: Timeline,
@@ -119,7 +132,11 @@ export function setUpVisuals(
       issues: [warning({ code: 'VISUALS_UNAVAILABLE', path: 'visuals', message })],
     };
   }
+  const family = motionFamily(plan.style.slots);
+  const withFamily = family === undefined ? {} : { family };
   const results = planned.map((visual, i) => placed(visual, `visuals[${String(i)}]`, timeline));
-  const visuals = results.flatMap((result) => (result.visual === undefined ? [] : [result.visual]));
+  const visuals = results.flatMap((result) =>
+    result.visual === undefined ? [] : [{ ...result.visual, ...withFamily }],
+  );
   return { visuals: withExits(visuals), issues: results.flatMap((result) => result.issues) };
 }

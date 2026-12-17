@@ -1,5 +1,6 @@
 import type { CanvasSize, VizSpec } from '@reelsmith/schema';
 import type { Motion, MotionTiming } from '../domain/motion.js';
+import type { MotionFamily } from '../domain/motion-family.js';
 import { motionTiming } from '../domain/motion-timing.js';
 import { bodyTextPx, contentBox, entryRisePx, minTextPx, type Box } from '../domain/safe-area.js';
 import type { FrameContext, VizIssue } from '../domain/template.js';
@@ -26,6 +27,11 @@ export interface VisualFrameRequest extends MotionTiming {
   readonly speakerBoxes?: readonly Box[];
   /** The speaker's head (face with hair room), in canvas pixels: no visual ever covers it. */
   readonly faceBox?: Box;
+  /**
+   * The reel's motion family (style slot `motion.family`): every visual enters with its named
+   * entrance instead of the gentle rise. Absent: today's rise and fade.
+   */
+  readonly family?: MotionFamily;
 }
 
 /** The last frame before the fade-out: values settled and every part on screen. */
@@ -46,13 +52,16 @@ interface ContextOptions {
   readonly report: (issue: VizIssue) => void;
   /** Lay out in this box instead of the placement's own. */
   readonly box?: Box;
+  /** A named entrance moves the content instead: the box stays put (no entry rise). */
+  readonly noRise?: boolean;
 }
 
 /** The frame context for a template, with the content box moved by the entry rise. */
 export function frameContext(options: ContextOptions): FrameContext {
   const { request, motion } = options;
   const box = options.box ?? contentBox(request.visual.layout, request.size, request.captionBox);
-  const rise = Math.round((1 - motion.entry) * entryRisePx(request.size));
+  const rise =
+    options.noRise === true ? 0 : Math.round((1 - motion.entry) * entryRisePx(request.size));
   return {
     box: { ...box, y: box.y + rise },
     size: request.size,

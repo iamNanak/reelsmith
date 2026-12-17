@@ -80,6 +80,14 @@
           "description": "Hide captions while the card shows (the default) or show both."
         }
       }
+    },
+    "motion": {
+      "type": "object",
+      "description": "Optional reel-wide motion family: how every data visual enters. 'pop' scales in with a small overshoot, 'slide' slides up and fades in, 'type' types its words in. Leave it out for the gentle rise and fade.",
+      "additionalProperties": false,
+      "properties": {
+        "family": { "type": "string", "enum": ["pop", "slide", "type"] }
+      }
     }
   }
 }

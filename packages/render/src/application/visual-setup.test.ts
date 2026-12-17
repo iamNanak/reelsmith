@@ -53,6 +53,26 @@ describe('setUpVisuals', () => {
     ]);
   });
 
+  it('reads the reel motion family from the style slots onto every visual', () => {
+    const styled = {
+      ...withVisuals([visual('v1', 1)]),
+      style: { ...plan.style, slots: { motion: { family: 'slide' } } },
+    };
+    const setup = setUpVisuals(styled, timeline, frames);
+    expect(setup.visuals[0]?.family).toBe('slide');
+  });
+
+  it('leaves the family out when the slots set none, or an unknown one', () => {
+    expect(
+      setUpVisuals(withVisuals([visual('v1', 1)]), timeline, frames).visuals[0],
+    ).not.toHaveProperty('family');
+    const odd = {
+      ...withVisuals([visual('v1', 1)]),
+      style: { ...plan.style, slots: { motion: { family: 'bouncy' } } },
+    };
+    expect(setUpVisuals(odd, timeline, frames).visuals[0]).not.toHaveProperty('family');
+  });
+
   it('drops a visual whose words were all cut, with a warning', () => {
     // Word 8 ("Um,") is inside the 2900–3450 cut.
     const setup = setUpVisuals(withVisuals([visual('gone', 8)]), timeline, frames);
