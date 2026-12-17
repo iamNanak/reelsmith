@@ -75,6 +75,15 @@ describe('visualStepIssues', () => {
     expect(found?.message).toContain('never fires');
   });
 
+  it('ACTION_WORD_CUT never looks past the anchor: a cut at its end means it never fires', () => {
+    // Words 18-20 (the anchor's last words) are cut; word 21 is shown but outside the anchor.
+    const end = { ...cut, range: { startMs: 8900, endMs: 10_400 } };
+    const [found] = run([reveal(19)], [end]);
+    expect(found?.code).toBe('ACTION_WORD_CUT');
+    expect(found?.message).toContain('never fires');
+    expect(found?.message).not.toContain('word 21');
+  });
+
   it('ACTIONS_TOO_CLOSE when two steps fire under 250 ms apart in the output', () => {
     // Words 10 and 11 are cut, so both steps land on the same shown word (0 ms apart).
     const found = run([reveal(10), reveal(11)], [cut]);

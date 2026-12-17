@@ -12,7 +12,7 @@ export const STEP_GAP_MS = 250;
 interface Fired {
   readonly n: number;
   readonly atWord: number;
-  /** The shown word the step fires on (first with i >= atWord); undefined when none is shown. */
+  /** The shown word it fires on (first with i >= atWord, inside the anchor); undefined if none. */
   readonly word: Timeline['words'][number] | undefined;
 }
 
@@ -29,7 +29,7 @@ export function visualStepIssues(plan: EditPlan, analysis: Analysis): PlanIssue[
     const fired = atWords(visual.data).map((atWord, n): Fired => ({
       n,
       atWord,
-      word: timeline.words.find((word) => word.i >= atWord),
+      word: timeline.words.find((word) => word.i >= atWord && word.i <= visual.anchor.endWord),
     }));
     const base = `visuals[${String(i)}].data.actions`;
     return [...cutIssues(fired, base, timeline), ...closeIssues(fired, base)];
@@ -50,7 +50,7 @@ function cutIssues(fired: readonly Fired[], base: string, timeline: Timeline): P
     const where = `${base}[${String(n)}]`;
     const lands =
       word === undefined
-        ? 'no later word is shown, so it never fires'
+        ? "no later word in this visual's anchor is shown, so it never fires"
         : `it will fire on word ${String(word.i)} ("${word.text}") instead`;
     return [
       {
