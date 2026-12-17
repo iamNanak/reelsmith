@@ -34,7 +34,7 @@ import { createBrollKit, createInstaller } from './container-assets.js';
 import { draftServiceFor, fakeDraftAdapters } from './container-draft.js';
 import { fakeAdapters } from './container-fake.js';
 import { createVideoKit } from './container-video.js';
-import { withReelPixels } from './container-research.js';
+import { noteLoopCheck, withReelPixels } from './container-research.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import type { JobKind } from './domain/job.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
@@ -134,9 +134,8 @@ export async function createContainer(
     ...video,
     ...options.overrides,
   };
-  for (const warning of config.warnings) {
-    infra.logger.warn(warning);
-  }
+  for (const warning of config.warnings) infra.logger.warn(warning);
+  noteLoopCheck(infra, options.mode);
   const engine =
     options.mode === 'real'
       ? await realEngine({ options, env, homeDir, infra })

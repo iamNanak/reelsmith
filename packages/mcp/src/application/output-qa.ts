@@ -69,6 +69,7 @@ async function loopCheck(
     const issue = loopMismatch(first, last);
     return issue === undefined ? [] : [issue];
   } catch {
+    // Deliberately swallowed, a cancelled read (the job's signal) included: QA never fails a render.
     return [];
   }
 }

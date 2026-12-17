@@ -12,6 +12,7 @@ import { createFfmpegFramePixels } from './adapters/research/ffmpeg-frame-pixels
 import { createFsResearchStore } from './adapters/research/fs-research-store.adapter.js';
 import { createYtDlpDownloader } from './adapters/research/ytdlp-downloader.adapter.js';
 import type { BrollResearchKit, FramePixels } from './ports/broll-research.port.js';
+import type { Logger } from './ports/logger.port.js';
 
 export function createResearchKit(options: {
   readonly real: boolean;
@@ -37,4 +38,14 @@ export function withReelPixels<K extends { brollResearch?: { pixels: FramePixels
 ): K & { framePixels?: FramePixels } {
   const pixels = kit.brollResearch?.pixels;
   return mode === 'real' && pixels !== undefined ? { ...kit, framePixels: pixels } : kit;
+}
+
+/** Real mode without a reel frame reader: says once, at start, that the loop check is off. */
+export function noteLoopCheck(
+  infra: { readonly logger: Logger; readonly framePixels?: FramePixels },
+  mode: 'real' | 'fake',
+): void {
+  if (mode === 'real' && infra.framePixels === undefined) {
+    infra.logger.warn('output QA loop check is off: no reel frame reader (ffmpeg frame pixels)');
+  }
 }
