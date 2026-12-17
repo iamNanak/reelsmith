@@ -85,7 +85,8 @@ counts, rings, fills) never do. With no entrance and no family the old rise and 
 **Steps.** A visual's `data` may carry optional `steps: [{ atWord, do, target?, text? }]` (at most
 12). `atWord` is a transcript word index; `do` is `reveal`, `focus`, `win`, `lose`, `pill` or `title`;
 `target` names the part it acts on. Each step fires when its word is spoken. `validateVisual`
-reports three errors: `STEP_OUTSIDE_ANCHOR`, `STEPS_OUT_OF_ORDER` and `STEP_TARGET_UNKNOWN`. Two
+reports two errors: `STEP_OUTSIDE_ANCHOR` and `STEPS_OUT_OF_ORDER`. `STEP_TARGET_UNKNOWN` is checked
+only when target names are given (templates supply them in Phase 2). Two
 warnings need the cuts, so only the MCP plan check (`visual-step-issues.ts`) reports them:
 `STEP_WORD_CUT` (the word was cut, so the step fires on the next kept word) and `STEPS_TOO_CLOSE`.
 
