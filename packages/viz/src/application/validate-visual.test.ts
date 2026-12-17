@@ -1,7 +1,7 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { visualOf } from '../../test/support/frames.js';
-import { validateVisual } from './validate-visual.js';
+import { validateVisual, visualStepChecks } from './validate-visual.js';
 import { visualFrame } from './visual-frame.js';
 
 describe('validateVisual', () => {
@@ -70,5 +70,25 @@ describe('visualFrame', () => {
       visual: visualOf('stat-counter', data, 'behind-speaker'),
     });
     expect(behind.items[0]?.kind).toBe('text');
+  });
+});
+
+describe('visualStepChecks', () => {
+  const withSteps = (steps: unknown) => ({
+    ...visualOf('stat-counter', { steps }),
+    anchor: { startWord: 40, endWord: 52 },
+  });
+
+  it('does nothing without data.steps', () => {
+    expect(visualStepChecks(withSteps(undefined))).toEqual([]);
+  });
+
+  it('ignores steps that do not parse (the slot schema reports those)', () => {
+    expect(visualStepChecks(withSteps([{ atWord: 'x' }]))).toEqual([]);
+  });
+
+  it('checks steps that parse against the anchor', () => {
+    const found = visualStepChecks(withSteps([{ atWord: 57, do: 'reveal' }]));
+    expect(found.map((i) => [i.code, i.path])).toEqual([['STEP_OUTSIDE_ANCHOR', 'data.steps.0']]);
   });
 });

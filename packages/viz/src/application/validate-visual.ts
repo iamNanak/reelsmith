@@ -2,6 +2,8 @@ import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmit
 import { isBleedPicture } from '../domain/bleed.js';
 import type { DisplayItem } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
+import { stepIssues } from '../domain/step-issues.js';
+import { stepsSlot } from '../domain/steps-slot.js';
 import { allowedArea, boxContains, layoutOn, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate, VizIssue } from '../domain/template.js';
 import { DEFAULT_VIZ_FONTS } from '../domain/theme.js';
@@ -89,6 +91,17 @@ function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Fra
 }
 
 /**
+ * Step checks (anchor, order) for a visual whose `data.steps` parses as steps. Steps that do not
+ * parse are skipped here: the template's slot schema reports them as SLOT_INVALID.
+ */
+export function visualStepChecks(visual: VizSpec): VizIssue[] {
+  const data = visual.data as { steps?: unknown } | null | undefined;
+  if (data?.steps === undefined) return [];
+  const parsed = stepsSlot.safeParse(data.steps);
+  return parsed.success ? stepIssues(parsed.data, visual.anchor, undefined) : [];
+}
+
+/**
  * Every problem with a visual, written for the agent: unknown template, unsupported layout,
  * data that does not match the slot schema, template rules (one highlight, known places) and
  * readability on the given frame (text at the 4% minimum fits, nothing in the unsafe zones).
@@ -96,7 +109,11 @@ function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Fra
 export function validateVisual(visual: VizSpec, options: ValidateVisualOptions = {}): VizIssue[] {
   const template = findTemplate(visual.template);
   if (template === undefined) return [unknownTemplate(visual.template)];
-  const issues = [...layoutIssue(visual, template), ...template.validate(visual.data)];
+  const issues = [
+    ...layoutIssue(visual, template),
+    ...template.validate(visual.data),
+    ...visualStepChecks(visual),
+  ];
   if (issues.some((issue) => issue.severity === 'error')) return issues;
   const size = options.size ?? canvasSize('9:16');
   const frame =
