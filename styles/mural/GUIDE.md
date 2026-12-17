@@ -273,9 +273,11 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   speaker half, but the Mural big-word cue is hidden while the split is on. Only 9:16 and 1:1
   split; other canvases show the visual full-screen.
 - **Motion family:** `style.slots.motion.family` sets how every visual in the reel enters:
-  `"pop"` scales it in with a small bounce, `"slide"` slides it up as it fades in, and
-  `"type"` types its words in. Pick one for the whole reel so the visuals feel like one set.
-  Leave `motion` out for today's gentle rise and fade; a split always cuts in hard.
+  `"pop"` scales it in with a small overshoot, `"slide"` slides it up as it fades in, and
+  `"type"` types its words in (numbers fade in and count). Pick one for the whole reel so the
+  visuals feel like one set. Leave `motion` out for today's gentle rise and fade; a split always
+  cuts in hard. Per-visual `data.entrance` and `data.actions` come in Phase 2/3; until then the
+  plan check rejects them, so do not write them.
 
 ## 5. Check the render before you hand it over
 

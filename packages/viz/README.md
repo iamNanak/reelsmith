@@ -74,21 +74,29 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
 - **One point per visual**: one item is drawn in `accent` (`highlight: true`, else a sensible
   default per template); everything else is `neutral` or `text`.
 
-## Entrances, steps and motion families
+## Entrances, actions and motion families
 
-**Entrances.** A visual may name how it arrives with `data.entrance`: `fade`, `rise`, `pop`,
+**Not on templates yet.** `data.entrance` and `data.actions` are built and checked here, but no
+template's slot schema accepts them until Phase 2/3; until then the slot check rejects them
+(`SLOT_INVALID`). Today only the motion family reaches visuals.
+
+**Entrances.** A visual will name how it arrives with `data.entrance`: `fade`, `rise`, `pop`,
 `bounce`, `slide-up`, `slide-left`, `draw-on`, `count-up` or `type`. Each lasts 300-500 ms
 (shorter on a short visual) and is built from item `transform` and `opacity`. Only `pop` (back-out,
 peak scale <= 1.12) and `bounce` (<= 3 bounces, settled by 600 ms) overshoot; values (bars,
-counts, rings, fills) never do. With no entrance and no family the old rise and fade is untouched.
+counts, rings, fills) never do. `type` types text by whole grapheme clusters from a fixed start
+edge; text with digits is never typed (numbers count), it fades. A full-bleed photo or video is
+never moved or scaled by an entrance; it fades like the backdrop. With no entrance and no family
+the old rise and fade is untouched.
 
-**Steps.** A visual's `data` may carry optional `steps: [{ atWord, do, target?, text? }]` (at most
-12). `atWord` is a transcript word index; `do` is `reveal`, `focus`, `win`, `lose`, `pill` or `title`;
-`target` names the part it acts on. Each step fires when its word is spoken. `validateVisual`
-reports two errors: `STEP_OUTSIDE_ANCHOR` and `STEPS_OUT_OF_ORDER`. `STEP_TARGET_UNKNOWN` is checked
-only when target names are given (templates supply them in Phase 2). Two
-warnings need the cuts, so only the MCP plan check (`visual-step-issues.ts`) reports them:
-`STEP_WORD_CUT` (the word was cut, so the step fires on the next kept word) and `STEPS_TOO_CLOSE`.
+**Actions.** A visual's `data` will carry optional `actions: [{ atWord, do, target?, text? }]` (at
+most 12; `data.steps` stays the steps-list's own list of strings). `atWord` is a transcript word
+index; `do` is `reveal`, `focus`, `win`, `lose`, `pill` or `title`; `target` names the part it
+acts on. Each action fires when its word is spoken. `validateVisual` reports two errors:
+`ACTION_OUTSIDE_ANCHOR` and `ACTIONS_OUT_OF_ORDER`. `ACTION_TARGET_UNKNOWN` is checked only when
+target names are given (templates supply them in Phase 2). Two warnings need the cuts, so only the
+MCP plan check (`visual-step-issues.ts`) reports them: `ACTION_WORD_CUT` (the word was cut, so the
+action fires on the next kept word inside the anchor, or never) and `ACTIONS_TOO_CLOSE`.
 
 **Motion family.** A style sets one reel-wide family in its slots, `motion.family`: `pop` (the
 `pop` entrance), `slide` (`slide-up`) or `type` (`type`). Render passes it as `family` on
