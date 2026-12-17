@@ -6,7 +6,6 @@ import {
   type Canvas,
   type EditPlan,
   type EngineError,
-  type PlanIssue,
   type Result,
 } from '@reelsmith/schema';
 import { creditsPathFor, footageCredits } from '../domain/footage-credits.js';
@@ -18,7 +17,7 @@ import {
   type AppliedOptions,
   type VoiceRequest,
 } from '../domain/render-options.js';
-import type { Box } from '../domain/safe-zones.js';
+import type { FramePixels } from '../ports/broll-research.port.js';
 import type { VisualCatalog } from '../ports/catalog.port.js';
 import type { ProgressFn } from '../ports/clip-analyzer.port.js';
 import type { ReelRenderer } from '../ports/reel-renderer.port.js';
@@ -26,8 +25,8 @@ import type { ShareCopier } from '../ports/share-copier.port.js';
 import type { FileInspector, WorkStore } from '../ports/work-store.port.js';
 import { makeCover, type CoverDeps } from './clip-cover.js';
 import type { JobWorker } from './job-queue.js';
+import { outputQa } from './output-qa.js';
 import { loadPlanAndAnalysis } from './render-reel.js';
-import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
 export interface RenderWorkerDeps {
   readonly renderer: ReelRenderer;
@@ -39,6 +38,8 @@ export interface RenderWorkerDeps {
   readonly covers?: CoverDeps;
   /** The style's caption band, for the output QA's app safe zones; without it they are skipped. */
   readonly visuals?: Pick<VisualCatalog, 'captionBox'>;
+  /** Reads the rendered reel's first and last frames (loop check); without it, it is skipped. */
+  readonly pixels?: Pick<FramePixels, 'read'>;
 }
 
 /**
@@ -158,7 +159,10 @@ interface CanvasRun {
 const RENDER_SHARE = 95;
 
 async function renderCanvases(
-  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier' | 'files' | 'work' | 'visuals'>,
+  deps: Pick<
+    RenderWorkerDeps,
+    'renderer' | 'shareCopier' | 'files' | 'work' | 'visuals' | 'pixels'
+  >,
   run: CanvasRun,
 ): Promise<Result<JobResult, EngineError>> {
   const outputs: ReelOutput[] = [];
@@ -204,7 +208,7 @@ async function withPreviousPath(
 
 /** One canvas: the reel, then (when a copier is wired) its share copy or a warning why not. */
 async function renderCanvas(
-  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier' | 'work' | 'visuals'>,
+  deps: Pick<RenderWorkerDeps, 'renderer' | 'shareCopier' | 'work' | 'visuals' | 'pixels'>,
   run: CanvasRun,
   at: { index: number; canvas: Canvas },
 ): Promise<Result<ReelOutput, EngineError>> {
@@ -224,7 +228,7 @@ async function renderCanvas(
     signal: run.signal,
   });
   if (!report.ok) return report;
-  const qa = await outputQa(deps, run, at.canvas);
+  const qa = await outputQa(deps, { ...run, canvas: at.canvas, report: report.value });
   const checked = { ...report.value, issues: [...report.value.issues, ...qa] };
   const output = { canvas: at.canvas, outputPath: checked.outputPath, report: checked };
   if (shareCopier === undefined) return ok(output);
@@ -263,24 +267,6 @@ async function withCover(
     hint: 'The reel is fine; take a frame with look if you need a cover.',
   };
   return ok({ ...result, warnings: [...(result.warnings ?? []), warning] });
-}
-
-/** Output QA: the talking-head limits and app safe zones, checked again on the rendered canvas. */
-async function outputQa(
-  deps: Pick<RenderWorkerDeps, 'work' | 'visuals'>,
-  run: CanvasRun,
-  canvas: Canvas,
-): Promise<PlanIssue[]> {
-  const boxes =
-    deps.visuals === undefined
-      ? new Map<Canvas, Box>()
-      : await captionBoxes(deps.visuals, { plan: run.plan, canvases: [canvas] });
-  const issues = await talkingHeadCheck(deps.work, {
-    plan: run.plan,
-    analysis: run.analysis,
-    boxes,
-  });
-  return issues.map((issue) => ({ ...issue, message: `Output QA: ${issue.message}` }));
 }
 
 /** One progress bar over every canvas; the stage names the canvas when there are several. */

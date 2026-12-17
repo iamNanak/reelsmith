@@ -11,7 +11,7 @@ import {
 import { createFfmpegFramePixels } from './adapters/research/ffmpeg-frame-pixels.adapter.js';
 import { createFsResearchStore } from './adapters/research/fs-research-store.adapter.js';
 import { createYtDlpDownloader } from './adapters/research/ytdlp-downloader.adapter.js';
-import type { BrollResearchKit } from './ports/broll-research.port.js';
+import type { BrollResearchKit, FramePixels } from './ports/broll-research.port.js';
 
 export function createResearchKit(options: {
   readonly real: boolean;
@@ -28,4 +28,13 @@ export function createResearchKit(options: {
     pixels: createFfmpegFramePixels({ runner, findBinary: lookup }),
     downloader: createYtDlpDownloader({ runner, findBinary: lookup }),
   };
+}
+
+/** The kit plus the reel frame reader for output QA, in real mode only: fake reels have no frames. */
+export function withReelPixels<K extends { brollResearch?: { pixels: FramePixels } }>(
+  kit: K,
+  mode: 'real' | 'fake',
+): K & { framePixels?: FramePixels } {
+  const pixels = kit.brollResearch?.pixels;
+  return mode === 'real' && pixels !== undefined ? { ...kit, framePixels: pixels } : kit;
 }

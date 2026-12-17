@@ -67,7 +67,8 @@ export function hookSlot(plan: EditPlan): { readonly untilWord?: unknown } | und
   return typeof hook === 'object' && hook !== null ? hook : undefined;
 }
 
-function hookEndMs(plan: EditPlan, timeline: Timeline): number | undefined {
+/** When the hook card leaves, in output ms; undefined without a hook card. */
+export function hookEndMs(plan: EditPlan, timeline: Timeline): number | undefined {
   const hook = hookSlot(plan);
   if (hook === undefined) return undefined;
   const until = Number(hook.untilWord);

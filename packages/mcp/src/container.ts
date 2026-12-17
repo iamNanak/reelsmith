@@ -34,6 +34,7 @@ import { createBrollKit, createInstaller } from './container-assets.js';
 import { draftServiceFor, fakeDraftAdapters } from './container-draft.js';
 import { fakeAdapters } from './container-fake.js';
 import { createVideoKit } from './container-video.js';
+import { withReelPixels } from './container-research.js';
 import { createRealEngine, type BinaryLookup, type EngineAdapters } from './container-real.js';
 import type { JobKind } from './domain/job.js';
 import { readConfig, type ServerConfig } from './domain/config.js';
@@ -46,6 +47,7 @@ import type { VideoFetcher } from './ports/video-fetcher.port.js';
 import type { ReceiptSource } from './ports/receipt-source.port.js';
 import type { Clock } from './ports/clock.port.js';
 import type { EngineLock, JobStore, ProcessInfo } from './ports/job-store.port.js';
+import type { FramePixels } from './ports/broll-research.port.js';
 import type { Logger } from './ports/logger.port.js';
 import type { FileInspector, Hasher, WorkStore } from './ports/work-store.port.js';
 
@@ -74,6 +76,8 @@ export interface Adapters extends EngineAdapters {
   readonly videoFetcher: VideoFetcher;
   /** Downloaded videos: `<home>/sources/youtube`. */
   readonly sourceStore: SourceStore;
+  /** Small frames of a rendered reel for output QA (ffmpeg); none in fake mode. */
+  readonly framePixels?: FramePixels;
 }
 
 export interface ContainerOptions {
@@ -126,7 +130,7 @@ export async function createContainer(
   const infra = {
     ...infraAdapters(config, options),
     installer,
-    ...kit,
+    ...withReelPixels(kit, options.mode),
     ...video,
     ...options.overrides,
   };
@@ -219,6 +223,7 @@ function renderWorker(a: Adapters): JobWorker {
     covers: { clips: a.clips, grabber: a.grabber },
     visuals: a.visuals,
     ...(a.shareCopier === undefined ? {} : { shareCopier: a.shareCopier }),
+    ...(a.framePixels === undefined ? {} : { pixels: a.framePixels }),
   });
 }
 
