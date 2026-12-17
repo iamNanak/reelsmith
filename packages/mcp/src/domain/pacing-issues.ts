@@ -22,7 +22,7 @@ export interface PacingFacts {
 }
 
 const HOOK_CHANGE_MS = 2000;
-const STILL_MAX_MS = 6000;
+const STILL_MAX_MS = 5000;
 const STILL_REPORTS = 3;
 const FLASH_MS = 300;
 const LEAD_MAX_MS = 600;
@@ -54,7 +54,7 @@ export function pacingIssues(facts: PacingFacts): PlanIssue[] {
 
 const seconds = (ms: number): string => (ms / 1000).toFixed(1);
 
-function anchorOf(value: unknown): WordAnchor | undefined {
+export function anchorOf(value: unknown): WordAnchor | undefined {
   const anchor = (value as { anchor?: { startWord?: unknown; endWord?: unknown } }).anchor;
   const startWord = Number(anchor?.startWord);
   const endWord = Number(anchor?.endWord ?? startWord);
@@ -62,7 +62,7 @@ function anchorOf(value: unknown): WordAnchor | undefined {
   return { startWord, endWord };
 }
 
-function hookSlot(plan: EditPlan): { readonly untilWord?: unknown } | undefined {
+export function hookSlot(plan: EditPlan): { readonly untilWord?: unknown } | undefined {
   const hook = plan.style.slots['hook'];
   return typeof hook === 'object' && hook !== null ? hook : undefined;
 }
@@ -76,7 +76,7 @@ function hookEndMs(plan: EditPlan, timeline: Timeline): number | undefined {
 }
 
 /** Every output moment where the picture visibly changes, sorted, once each. */
-function changeTimes(plan: EditPlan, timeline: Timeline): number[] {
+export function changeTimes(plan: EditPlan, timeline: Timeline): number[] {
   const featured = plan.style.slots['featured'];
   const anchored = [
     ...(Array.isArray(featured) ? featured : []).map(anchorOf),
@@ -89,11 +89,16 @@ function changeTimes(plan: EditPlan, timeline: Timeline): number[] {
     const range = resolveAnchor(timeline, visual.anchor);
     return range === undefined ? [] : [range.startMs, range.endMs];
   });
+  const broll = (plan.broll ?? []).flatMap((item) => {
+    const range = resolveAnchor(timeline, item.anchor);
+    return range === undefined ? [] : [range.startMs, range.endMs];
+  });
   const camera = (plan.camera?.moves ?? []).map((move) => toOutputMs(timeline, move.range.startMs));
   const times = [
     ...timeline.segments.slice(1).map((segment) => segment.outputStartMs),
     ...anchored,
     ...visuals,
+    ...broll,
     ...camera,
     hookEndMs(plan, timeline),
   ].filter((t): t is number => t !== undefined && t >= 0 && t < timeline.durationMs);
@@ -124,9 +129,15 @@ interface HookInput {
   readonly candidates: readonly Candidate[];
 }
 
+/** HOOK_STILL's condition: no hook card and the first visible change is later than 2 s. */
+export function hookStillFires(plan: EditPlan, changes: readonly number[]): boolean {
+  const first = changes[0];
+  return hookSlot(plan) === undefined && (first === undefined || first > HOOK_CHANGE_MS);
+}
+
 function hookIssues({ plan, changes, candidates }: HookInput): PlanIssue[] {
   const first = changes[0];
-  if (hookSlot(plan) !== undefined || (first !== undefined && first <= HOOK_CHANGE_MS)) return [];
+  if (!hookStillFires(plan, changes)) return [];
   const words = listBetween(candidates, 0, HOOK_CHANGE_MS);
   const message =
     first === undefined

@@ -3,7 +3,6 @@ import {
   hasErrors,
   parseEditPlan,
   type Canvas,
-  type Analysis,
   type EditPlan,
   type PlanIssue,
 } from '@reelsmith/schema';
@@ -11,9 +10,6 @@ import { brollSoundIssues } from '../domain/broll-issues.js';
 import { withBrandTerms } from '../domain/brand-plan.js';
 import type { BrandRule, BrandTerm } from '../domain/brand-terms.js';
 import { capabilityIssues } from '../domain/capabilities.js';
-import { craftIssues } from '../domain/craft-issues.js';
-import { footageIssues } from '../domain/footage-issues.js';
-import { pacingIssues } from '../domain/pacing-issues.js';
 import { sortIssues } from '../domain/format-issues.js';
 import { planIdFromHash } from '../domain/naming.js';
 import { canonicalJson, normalizePlanInput } from '../domain/plan-input.js';
@@ -40,6 +36,7 @@ import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { brollMediaFor } from './broll-media.js';
 import { burnedCaptionsCheck, type BurnedCaptionsDeps } from './burned-captions-check.js';
+import { allCraftIssues } from './craft-checks.js';
 import { loadFreshAnalysis } from './fresh-analysis.js';
 import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
@@ -203,24 +200,13 @@ async function engineIssues(check: EngineCheck): Promise<PlanIssue[]> {
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
-  const craft = allCraftIssues(plan, stored.analysis, {
+  const craft = allCraftIssues({
+    plan,
+    analysis: stored.analysis,
     featuredSlot: hasFeatured(styles, plan),
     brandTerms: check.terms.map((t) => t.term),
   });
   return [...capability, ...visuals, ...broll, ...(styleMissing ? [] : slotIssues), ...craft];
-}
-
-/** Craft, pacing and footage hints: warnings only, never errors. */
-function allCraftIssues(
-  plan: EditPlan,
-  analysis: Analysis,
-  craft: { featuredSlot: boolean; brandTerms: readonly string[] },
-): PlanIssue[] {
-  return [
-    ...craftIssues({ plan, analysis, ...craft }),
-    ...pacingIssues({ plan, analysis }),
-    ...footageIssues(plan, analysis),
-  ];
 }
 
 function trackInstalls(

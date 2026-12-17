@@ -100,6 +100,34 @@ describe('pacingIssues', () => {
     expect(issue(plan(featured(1, 8, 16)), 'STATIC_STRETCH')?.message).toContain('8.0–18.7 s');
   });
 
+  it('a 5.5 s still stretch is reported', () => {
+    const found = issue(plan(featured(1, 12, 16, 24, 32)), 'STATIC_STRETCH');
+    expect(found?.message).toContain('0.5–6.0 s (5.5 s)');
+  });
+
+  it('a 4.9 s still stretch is not', () => {
+    const camera = {
+      camera: { moves: [{ id: 'a', kind: 'punch', range: { startMs: 5400, endMs: 5800 } }] },
+    };
+    expect(codes(plan({ ...featured(1, 16, 24, 32), ...camera }))).not.toContain('STATIC_STRETCH');
+  });
+
+  it('a B-roll picture coming and going counts as a change', () => {
+    const stretch = featured(1, 20, 28, 36);
+    const broll = {
+      broll: [
+        {
+          id: 'b1',
+          path: '/pics/a.jpg',
+          anchor: { startWord: 8, endWord: 11 },
+          layout: 'full',
+        },
+      ],
+    };
+    expect(codes(plan(stretch))).toContain('STATIC_STRETCH');
+    expect(codes(plan({ ...stretch, ...broll }))).not.toContain('STATIC_STRETCH');
+  });
+
   it('FLASH_PIECE when a kept piece between two cuts is shorter than 300 ms', () => {
     const cuts = [
       { id: 'a', range: { startMs: 5000, endMs: 6000 }, reason: 'retake' },
