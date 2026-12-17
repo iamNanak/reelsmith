@@ -28,7 +28,6 @@ import type {
   MusicLibrary,
   SlotValidator,
   StyleCatalog,
-  StyleInfo,
   VisualCatalog,
   VisualFrameCheck,
 } from '../ports/catalog.port.js';
@@ -36,7 +35,7 @@ import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { brollMediaFor } from './broll-media.js';
 import { burnedCaptionsCheck, type BurnedCaptionsDeps } from './burned-captions-check.js';
-import { allCraftIssues } from './craft-checks.js';
+import { planCraftIssues } from './craft-checks.js';
 import { loadFreshAnalysis } from './fresh-analysis.js';
 import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
@@ -200,12 +199,7 @@ async function engineIssues(check: EngineCheck): Promise<PlanIssue[]> {
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
-  const craft = allCraftIssues({
-    plan,
-    analysis: stored.analysis,
-    featuredSlot: hasFeatured(styles, plan),
-    brandTerms: check.terms.map((t) => t.term),
-  });
+  const craft = await planCraftIssues(check, { styles, tracks });
   return [...capability, ...visuals, ...broll, ...(styleMissing ? [] : slotIssues), ...craft];
 }
 
@@ -218,13 +212,6 @@ function trackInstalls(
       .filter((t) => !t.installed)
       .map((t) => [t.id, { call: music.installCall([t.id]), sizeBytes: t.sizeBytes }]),
   );
-}
-
-/** The plan's style has a `featured` slot, so craft checks count its big words. */
-function hasFeatured(styles: readonly StyleInfo[], plan: EditPlan): boolean {
-  const style = styles.find((s) => s.id === plan.style.id);
-  const schema = style?.slots as { properties?: Record<string, unknown> } | undefined;
-  return schema?.properties?.['featured'] !== undefined;
 }
 
 /**
