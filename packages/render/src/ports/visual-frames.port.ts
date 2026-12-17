@@ -14,9 +14,29 @@ export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background';
 /** A theme token or a literal `#rrggbbaa` (`#rrggbb` is read as opaque). */
 export type DisplayColor = ThemeToken | `#${string}`;
 
-/** Every item may fade: 0–1, multiplied into its paint alpha (default 1). */
+/**
+ * Where an item is drawn: moved by dx/dy, then scaled about (originX, originY). Mirrors viz's
+ * ItemTransform; a scale of 0 or less draws nothing.
+ */
+export interface ItemTransform {
+  readonly scale: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly dx?: number;
+  readonly dy?: number;
+}
+
+/** A straight two-colour fill across a rect, at `angleDeg` (0 runs left to right). */
+export interface RectGradient {
+  readonly from: DisplayColor;
+  readonly to: DisplayColor;
+  readonly angleDeg: number;
+}
+
+/** Every item may fade: 0–1, multiplied into its paint alpha (default 1), and may be transformed. */
 interface Fades {
   readonly opacity?: number;
+  readonly transform?: ItemTransform;
 }
 
 export interface DisplayRect extends Fades {
@@ -28,6 +48,8 @@ export interface DisplayRect extends Fades {
   readonly fill: DisplayColor;
   /** Corner radius in px. */
   readonly radius?: number;
+  /** When set it replaces `fill` for painting; `fill` stays as the fallback. */
+  readonly gradient?: RectGradient;
 }
 
 export interface DisplayStroke {
@@ -96,6 +118,8 @@ export interface DisplayImage extends Fades {
   readonly cover?: ImageCover;
   /** `ref` is a video clip: draw its frame at this time (ms from the clip's start). */
   readonly frameMs?: number;
+  /** Rounded clip of the picture, in px. */
+  readonly radius?: number;
 }
 
 export type DisplayItem = DisplayRect | DisplayPath | DisplayText | DisplayImage;

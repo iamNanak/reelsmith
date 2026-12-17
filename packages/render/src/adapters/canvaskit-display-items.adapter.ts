@@ -15,6 +15,7 @@ import type {
 import { BUNDLED_FAMILIES, ckFontWeight } from './canvaskit-text.adapter.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
 import { textHighlights } from './canvaskit-text-highlights.adapter.js';
+import { gradientPaint, roundedClip, withTransform } from './canvaskit-item-effects.adapter.js';
 
 /**
  * One display-list item made ready to draw with CanvasKit: its bounds (for the layer region)
@@ -55,7 +56,9 @@ function makePaint(ctx: ItemContext, color: DisplayColor, opacity?: number): Pai
 }
 
 function rectDrawable(ctx: ItemContext, item: DisplayRect): Drawable | undefined {
-  const paint = makePaint(ctx, item.fill, item.opacity);
+  const paint =
+    (item.gradient === undefined ? undefined : gradientPaint(ctx, item, item.gradient)) ??
+    makePaint(ctx, item.fill, item.opacity);
   if (paint === undefined) return undefined;
   const { ck } = ctx.stage;
   const rect = ck.XYWHRect(item.x, item.y, item.width, item.height);
@@ -188,7 +191,11 @@ function imageDrawable(ctx: ItemContext, item: DisplayImage): Drawable | undefin
     draw: (canvas) => {
       // Mitchell cubic: a slow Ken Burns move stays sharp and never shimmers frame to frame.
       const dest = ck.XYWHRect(item.x, item.y, item.width, item.height);
+      canvas.save();
+      if (item.radius !== undefined && item.radius > 0)
+        roundedClip(canvas, ck, { rect: dest, radius: item.radius });
       canvas.drawImageRectCubic(image, src, dest, 1 / 3, 1 / 3, paint);
+      canvas.restore();
     },
     dispose: () => {
       image.delete();
@@ -197,7 +204,7 @@ function imageDrawable(ctx: ItemContext, item: DisplayImage): Drawable | undefin
   };
 }
 
-export function buildDrawable(ctx: ItemContext, item: DisplayItem): Drawable | undefined {
+function baseDrawable(ctx: ItemContext, item: DisplayItem): Drawable | undefined {
   switch (item.kind) {
     case 'rect':
       return rectDrawable(ctx, item);
@@ -208,4 +215,13 @@ export function buildDrawable(ctx: ItemContext, item: DisplayItem): Drawable | u
     case 'image':
       return imageDrawable(ctx, item);
   }
+}
+
+/** The item as a drawable, moved and scaled by its transform (none draws nothing at scale 0). */
+export function buildDrawable(ctx: ItemContext, item: DisplayItem): Drawable | undefined {
+  const drawable = baseDrawable(ctx, item);
+  if (drawable === undefined || item.transform === undefined) return drawable;
+  const moved = withTransform(drawable, item.transform);
+  if (moved === undefined) drawable.dispose();
+  return moved;
 }
