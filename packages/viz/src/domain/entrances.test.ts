@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DisplayItem, DisplayPath, DisplayText } from './display-list.js';
 import { applyEntrance, ENTRANCE_NAMES, entranceMs } from './entrances.js';
 import type { EntranceName } from './entrances.js';
+import { itemBox } from './item-box.js';
 
 const box = { x: 100, y: 200, width: 800, height: 1000 };
 const rect: DisplayItem = { kind: 'rect', x: 100, y: 200, width: 50, height: 50, fill: 'accent' };
@@ -69,13 +70,48 @@ describe('applyEntrance', () => {
   });
 
   it('type never leaves a lone surrogate', () => {
+    const emoji: DisplayText = { ...text, text: 'Pizza 🍕🍕 night' };
     for (let i = 0; i <= 100; i += 1) {
-      const shown = (run('type', i / 100, [text])[0] as DisplayText).text;
+      const shown = (run('type', i / 100, [emoji])[0] as DisplayText).text;
       expect(shown).not.toMatch(
         /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
       );
     }
-    expect((run('type', 0, [text])[0] as DisplayText).text).toBe('');
+    expect((run('type', 0, [emoji])[0] as DisplayText).text).toBe('');
+  });
+
+  it('type never types a number: text with digits only fades', () => {
+    const [shown] = run('type', 0.5, [text]);
+    expect((shown as DisplayText).text).toBe(text.text);
+    expect(shown?.opacity).toBeLessThan(1);
+  });
+
+  it.each(['center', 'right'] as const)('typed %s text keeps its start edge fixed', (align) => {
+    const words: DisplayText = { ...text, text: 'Hello there world', x: 500, align };
+    const left = itemBox(words)?.x ?? 0;
+    for (let i = 1; i <= 20; i += 1) {
+      const shown = run('type', i / 20, [words])[0] as DisplayText;
+      expect(Math.abs((itemBox(shown)?.x ?? 0) - left)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('type never shows part of a grapheme cluster', () => {
+    const hindi: DisplayText = { ...text, text: 'नमस्ते दुनिया' };
+    const clusters = [
+      ...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(hindi.text),
+    ];
+    const prefixes = new Set(
+      clusters.map((_, n) =>
+        clusters
+          .slice(0, n + 1)
+          .map((c) => c.segment)
+          .join(''),
+      ),
+    );
+    prefixes.add('');
+    for (let i = 0; i <= 100; i += 1) {
+      expect(prefixes.has((run('type', i / 100, [hindi])[0] as DisplayText).text)).toBe(true);
+    }
   });
 
   it('draw-on trims paths and fades the rest; keeps an existing trim start', () => {

@@ -109,6 +109,24 @@ function entranceOf(request: VisualFrameRequest): EntranceName | undefined {
   return entranceFor({ data: request.visual.data, ...(family === undefined ? {} : { family }) });
 }
 
+interface Entering {
+  readonly request: VisualFrameRequest;
+  readonly motion: Motion;
+  readonly entrance: EntranceName;
+  readonly box: Box;
+}
+
+/** The content mid-entrance; a full-bleed picture keeps only the backdrop's fade, in place. */
+function entered(content: readonly DisplayItem[], at: Entering): DisplayItem[] {
+  const { request, motion, entrance: name, box } = at;
+  const { localMs, durationMs } = motion;
+  return content.map((item) =>
+    isBleedPicture(item, request.visual.layout, request.size)
+      ? item
+      : (applyEntrance({ items: [item], name, localMs, durationMs, box })[0] ?? item),
+  );
+}
+
 /** The visual drawn in its box (its usual one, or where speakerPlacement moved it). */
 function placed({ request, template, motion, placement }: Placed): DisplayList {
   const box = placement === undefined ? {} : { box: placement.box };
@@ -121,11 +139,10 @@ function placed({ request, template, motion, placement }: Placed): DisplayList {
   const split = request.visual.layout === 'split';
   // Checked on the settled content, so a mid-entrance scale never makes the visual blink out.
   if (!split && reachesCaptions(content, request)) return EMPTY;
-  const { localMs, durationMs } = motion;
   const entering =
     entrance === undefined
       ? content
-      : applyEntrance({ items: content, name: entrance, localMs, durationMs, box: ctx.box });
+      : entered(content, { request, motion, entrance, box: ctx.box });
   // The backdrop keeps today's fade; the entrance moves the content only.
   const items = [...backdrop(request, { template, movedPlate: placement?.plate }), ...entering].map(
     (item) => fadeItem(item, motion.opacity),

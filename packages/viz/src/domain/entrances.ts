@@ -1,8 +1,9 @@
 import { easeBounceOut } from 'd3-ease';
 import { fadeItem } from './display-list.js';
-import type { DisplayItem, DisplayPath, DisplayText, ItemTransform } from './display-list.js';
+import type { DisplayItem, DisplayPath, ItemTransform } from './display-list.js';
 import { ease } from './easing.js';
 import type { Box } from './safe-area.js';
+import { isTypeable, typeText } from './type-on.js';
 
 /** The named ways a visual can arrive. */
 export type EntranceName =
@@ -128,20 +129,8 @@ function drawPath(item: DisplayPath, p: number): DisplayPath {
 const drawOn: Step = (item, p) =>
   item.kind === 'path' ? drawPath(item, p) : fade(item, p, NO_BOX);
 
-/** Characters to show: `ceil(p × length)`, never ending between the halves of a surrogate pair. */
-function visibleChars(text: string, p: number): number {
-  const count = Math.ceil(p * text.length);
-  if (count <= 0 || count >= text.length) return Math.min(count, text.length);
-  const last = text.charCodeAt(count - 1);
-  return last >= 0xd800 && last <= 0xdbff ? count + 1 : count;
-}
-
-function typeText(item: DisplayText, p: number): DisplayText {
-  return { ...item, text: item.text.slice(0, visibleChars(item.text, p)) };
-}
-
 const typeOn: Step = (item, p) =>
-  item.kind === 'text' ? typeText(item, p) : fade(item, p, NO_BOX);
+  item.kind === 'text' && isTypeable(item) ? typeText(item, p) : fade(item, p, NO_BOX);
 
 const STEPS: Record<EntranceName, Step> = {
   fade,

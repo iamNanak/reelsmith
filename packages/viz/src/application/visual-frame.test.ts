@@ -7,12 +7,27 @@ import { visualFrame, type VisualFrameRequest } from './visual-frame.js';
 const size = canvasSize('9:16');
 const window = { startMs: 1000, endMs: 2500 };
 
-function request(layout: VizSpec['layout'], atMs: number): VisualFrameRequest {
+interface Shown {
+  readonly template: string;
+  readonly data: Record<string, unknown>;
+}
+
+const COUNTER: Shown = {
+  template: 'stat-counter',
+  data: { value: 29, unit: 'USD', label: 'a month' },
+};
+const PHOTO: Shown = { template: 'photo', data: { image: '/pics/cinema.jpg' } };
+
+function request(
+  layout: VizSpec['layout'],
+  atMs: number,
+  { template, data }: Shown = COUNTER,
+): VisualFrameRequest {
   const visual: VizSpec = {
-    template: 'stat-counter',
+    template,
     anchor: { startWord: 0, endWord: 3 },
     layout,
-    data: { value: 29, unit: 'USD', label: 'a month' },
+    data,
     theme: 'style-default',
   };
   return { visual, theme: { id: 'test' }, size, atMs, window };
@@ -55,5 +70,21 @@ describe('visualFrame with a motion family', () => {
     const family = visualFrame({ ...request('split', window.startMs + 100), family: 'pop' });
     expect(family).toEqual(plain);
     expect(family.items.some((item) => item.transform !== undefined)).toBe(false);
+  });
+
+  it('never types a number: type keeps the full counter string mid-entrance', () => {
+    const numbers = (family: 'pop' | 'type'): string[] =>
+      visualFrame({ ...request('full-screen', at100), family })
+        .items.flatMap((item) => (item.kind === 'text' ? [item.text] : []))
+        .filter((text) => /\d/u.test(text));
+    expect(numbers('type').length).toBeGreaterThan(0);
+    expect(numbers('type')).toEqual(numbers('pop'));
+  });
+
+  it.each(['pop', 'slide'] as const)('gives a full-bleed photo no %s geometry', (family) => {
+    const list = visualFrame({ ...request('full-screen', at100, PHOTO), family });
+    const image = list.items.find((item) => item.kind === 'image');
+    expect(image).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
+    expect(image?.transform).toBeUndefined();
   });
 });
