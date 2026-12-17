@@ -70,6 +70,24 @@ describe('openingIssues', () => {
     expect(codes(plan(visual, { featured: cue(3) }))).toEqual([]);
   });
 
+  it('silent when a B-roll item, camera move or grade range starts by 1000 ms', () => {
+    const broll = [
+      { id: 'b', path: '/p/a.jpg', anchor: { startWord: 1, endWord: 3 }, layout: 'full' },
+    ];
+    expect(codes(plan({ broll }, { featured: cue(3) }))).toEqual([]);
+    const move = {
+      id: 'm',
+      kind: 'zoom',
+      range: { startMs: 600, endMs: 2000 },
+      target: 'face',
+      scale: 1.15,
+    };
+    expect(codes(plan({ camera: { moves: [move] } }, { featured: cue(3) }))).toEqual([]);
+    const ranges = [{ anchor: { startWord: 2, endWord: 4 }, lutId: 'warm', strength: 0.5 }];
+    const grade = { lutId: 'neutral', strength: 0, ranges };
+    expect(codes(plan({ grade }, { featured: cue(3) }))).toEqual([]);
+  });
+
   it('silent when HOOK_STILL already fires', () => {
     const p = plan({}, { featured: cue(6) });
     expect(codes(p)).toEqual([]);

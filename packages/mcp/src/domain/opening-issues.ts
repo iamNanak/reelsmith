@@ -41,7 +41,7 @@ export function openingIssues(facts: PacingFacts): PlanIssue[] {
   ];
 }
 
-/** Output starts of every non-cut change: featured cue, visual, B-roll, camera move, grade range. */
+/** Output starts of the hook moment types: featured cue, visual, B-roll, camera move, grade range. */
 function hookMoments(plan: EditPlan, timeline: Timeline): number[] {
   const featured = plan.style.slots['featured'];
   const anchors = [

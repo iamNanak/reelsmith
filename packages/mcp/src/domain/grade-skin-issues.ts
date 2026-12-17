@@ -59,6 +59,7 @@ export function gradeSkinIssues({ plan, analysis, faceTrack }: GradeSkinFacts): 
   const grade = plan.grade;
   if (grade === undefined || faceTrack === undefined) return [];
   const timeline = reelTimeline(plan, analysis);
+  // The base grade is measured over the whole reel, even where ranges override it.
   const whole = { startMs: 0, endMs: timeline.durationMs };
   const issues: PlanIssue[] = [];
   if (

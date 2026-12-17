@@ -21,13 +21,14 @@ const ANALYSIS = {
   transcript: { words: WORDS },
 } as unknown as Analysis;
 
-function plan(grade: Record<string, unknown>): EditPlan {
+function plan(grade: Record<string, unknown>, over: Record<string, unknown> = {}): EditPlan {
   const parsed = parseEditPlan({
     version: 1,
     source: { kind: 'clip', path: '/clips/take.mov', analysisId: 'an-1' },
     canvases: ['9:16'],
     style: { id: 'mural', slots: {} },
     grade,
+    ...over,
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
   return parsed.value;
@@ -81,6 +82,40 @@ describe('gradeSkinIssues', () => {
       ),
     };
     expect(run(plan({ lutId: 'neutral', strength: 0, ranges: [RANGE] }), small)).toEqual([]);
+  });
+
+  it('ignores footage a cut removes', () => {
+    const track = face(0.1, 0.1);
+    const bigInCut: FaceTrack = {
+      ...track,
+      samples: track.samples.map((s) =>
+        s.atMs >= 2000 && s.atMs < 18_000
+          ? { atMs: s.atMs, box: { x: 0, y: 0, w: 0.4, h: 0.4 } }
+          : s,
+      ),
+    };
+    const strong = { lutId: 'teal-orange', strength: 0.9 };
+    expect(run(plan(strong), bigInCut)).toHaveLength(1);
+    const cuts = [{ id: 'cut-1', range: { startMs: 2000, endMs: 18_000 }, reason: 'dead-air' }];
+    expect(run(plan(strong, { cuts }), bigInCut)).toEqual([]);
+  });
+
+  it('skips samples with no box in the median', () => {
+    const track = face(0.3, 0.4);
+    // Seven in ten samples saw no face; counted as zero area they would hide the big face.
+    const sparse: FaceTrack = {
+      ...track,
+      samples: track.samples.map((s, k) => (k % 10 < 7 ? { atMs: s.atMs } : s)),
+    };
+    expect(run(plan({ lutId: 'teal-orange', strength: 0.9 }), sparse)).toHaveLength(1);
+  });
+
+  it('reads an omitted strength as 1 and warns', () => {
+    const p = plan({ lutId: 'teal-orange' });
+    expect(p.grade?.strength).toBe(1);
+    const out = run(p, face(0.3, 0.4));
+    expect(out).toHaveLength(1);
+    expect(out[0]?.message).toContain('strength 1 ');
   });
 
   it('is silent without a face track or without any box', () => {
