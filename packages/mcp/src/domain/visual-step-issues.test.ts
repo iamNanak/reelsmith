@@ -35,7 +35,7 @@ function plan(steps: unknown, cuts: unknown[] = []): EditPlan {
         template: 'counter',
         anchor: { startWord: 4, endWord: 20 },
         layout: 'full-screen',
-        data: { to: 100, steps },
+        data: { to: 100, actions: steps },
       },
     ],
   });
@@ -57,30 +57,30 @@ describe('visualStepIssues', () => {
     expect(run('nope')).toEqual([]);
   });
 
-  it('STEP_WORD_CUT names the word the step fires on instead', () => {
+  it('ACTION_WORD_CUT names the word the step fires on instead', () => {
     const found = run([reveal(5), reveal(10)], [cut]);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({
       severity: 'warning',
-      code: 'STEP_WORD_CUT',
-      path: 'visuals[0].data.steps[1]',
+      code: 'ACTION_WORD_CUT',
+      path: 'visuals[0].data.actions[1]',
     });
     expect(found[0]?.message).toContain('word 10');
     expect(found[0]?.message).toContain('word 13 ("w13")');
   });
 
-  it('STEP_WORD_CUT says the step never fires when no later word is shown', () => {
+  it('ACTION_WORD_CUT says the step never fires when no later word is shown', () => {
     const [found] = run([reveal(29)], [{ ...cut, range: { startMs: 14_000, endMs: 15_000 } }]);
-    expect(found?.code).toBe('STEP_WORD_CUT');
+    expect(found?.code).toBe('ACTION_WORD_CUT');
     expect(found?.message).toContain('never fires');
   });
 
-  it('STEPS_TOO_CLOSE when two steps fire under 250 ms apart in the output', () => {
+  it('ACTIONS_TOO_CLOSE when two steps fire under 250 ms apart in the output', () => {
     // Words 10 and 11 are cut, so both steps land on the same shown word (0 ms apart).
     const found = run([reveal(10), reveal(11)], [cut]);
-    const close = found.find((i) => i.code === 'STEPS_TOO_CLOSE');
-    expect(close).toMatchObject({ severity: 'warning', path: 'visuals[0].data.steps[1]' });
-    expect(close?.message).toContain('Steps 0 and 1');
+    const close = found.find((i) => i.code === 'ACTIONS_TOO_CLOSE');
+    expect(close).toMatchObject({ severity: 'warning', path: 'visuals[0].data.actions[1]' });
+    expect(close?.message).toContain('Actions 0 and 1');
   });
 
   it('does not flag steps on the same word as too close', () => {

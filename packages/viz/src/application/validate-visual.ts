@@ -3,7 +3,7 @@ import { isBleedPicture } from '../domain/bleed.js';
 import type { DisplayItem } from '../domain/display-list.js';
 import { itemBox } from '../domain/item-box.js';
 import { stepIssues } from '../domain/step-issues.js';
-import { stepsSlot } from '../domain/steps-slot.js';
+import { actionsSlot } from '../domain/steps-slot.js';
 import { allowedArea, boxContains, layoutOn, type Box } from '../domain/safe-area.js';
 import type { VisualTemplate, VizIssue } from '../domain/template.js';
 import { DEFAULT_VIZ_FONTS } from '../domain/theme.js';
@@ -91,13 +91,13 @@ function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Fra
 }
 
 /**
- * Step checks (anchor, order) for a visual whose `data.steps` parses as steps. Steps that do not
+ * Action checks (anchor, order) for a visual whose `data.actions` parses as actions. Actions that do not
  * parse are skipped here: the template's slot schema reports them as SLOT_INVALID.
  */
 export function visualStepChecks(visual: VizSpec): VizIssue[] {
-  const data = visual.data as { steps?: unknown } | null | undefined;
-  if (data?.steps === undefined) return [];
-  const parsed = stepsSlot.safeParse(data.steps);
+  const data = visual.data as { actions?: unknown } | null | undefined;
+  if (data?.actions === undefined) return [];
+  const parsed = actionsSlot.safeParse(data.actions);
   return parsed.success ? stepIssues(parsed.data, visual.anchor, undefined) : [];
 }
 

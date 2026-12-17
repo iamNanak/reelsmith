@@ -131,19 +131,21 @@ describe('plan_edit', () => {
 });
 
 describe('plan_edit visual steps', () => {
-  it('warns STEP_WORD_CUT when a step sits on a word the video never reaches', async () => {
+  it('warns ACTION_WORD_CUT when a step sits on a word the video never reaches', async () => {
     const visual = {
       id: 'viz-1',
       template: 'stat-counter',
       anchor: { startWord: 10, endWord: 12 },
       layout: 'lower-plate',
-      data: { value: 100, label: 'first orders', steps: [{ atWord: 9999, do: 'reveal' }] },
+      data: { value: 100, label: 'first orders', actions: [{ atWord: 9999, do: 'reveal' }] },
     };
     const result = await h.call('plan_edit', {
       plan: h.plan(clipPath, analysisId, { visuals: [visual] }),
     });
     const issues = result.structured['issues'] as { code: string; path: string }[];
-    expect(issues.find((i) => i.code === 'STEP_WORD_CUT')?.path).toBe('visuals[0].data.steps[0]');
+    expect(issues.find((i) => i.code === 'ACTION_WORD_CUT')?.path).toBe(
+      'visuals[0].data.actions[0]',
+    );
   });
 });
 

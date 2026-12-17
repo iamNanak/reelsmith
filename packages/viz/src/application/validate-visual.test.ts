@@ -75,11 +75,11 @@ describe('visualFrame', () => {
 
 describe('visualStepChecks', () => {
   const withSteps = (steps: unknown) => ({
-    ...visualOf('stat-counter', { steps }),
+    ...visualOf('stat-counter', { actions: steps }),
     anchor: { startWord: 40, endWord: 52 },
   });
 
-  it('does nothing without data.steps', () => {
+  it('does nothing without data.actions', () => {
     expect(visualStepChecks(withSteps(undefined))).toEqual([]);
   });
 
@@ -89,6 +89,8 @@ describe('visualStepChecks', () => {
 
   it('checks steps that parse against the anchor', () => {
     const found = visualStepChecks(withSteps([{ atWord: 57, do: 'reveal' }]));
-    expect(found.map((i) => [i.code, i.path])).toEqual([['STEP_OUTSIDE_ANCHOR', 'data.steps.0']]);
+    expect(found.map((i) => [i.code, i.path])).toEqual([
+      ['ACTION_OUTSIDE_ANCHOR', 'data.actions.0'],
+    ]);
   });
 });

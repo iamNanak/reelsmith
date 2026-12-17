@@ -6,7 +6,7 @@ import {
   type Timeline,
 } from '@reelsmith/schema';
 
-/** Two steps closer than this in output time blur into one beat. */
+/** Two actions closer than this in output time blur into one beat. */
 export const STEP_GAP_MS = 250;
 
 interface Fired {
@@ -17,9 +17,9 @@ interface Fired {
 }
 
 /**
- * Word-driven steps against the cuts: a step on a cut word fires on the next shown word
- * (STEP_WORD_CUT), and two steps under 250 ms apart in the output read as one (STEPS_TOO_CLOSE).
- * Steps that are malformed are left to the viz slot check.
+ * Word-driven actions (`data.actions`) against the cuts: an action on a cut word fires on the next shown word
+ * (ACTION_WORD_CUT), and two actions under 250 ms apart in the output read as one (ACTIONS_TOO_CLOSE).
+ * Actions that are malformed are left to the viz slot check.
  */
 export function visualStepIssues(plan: EditPlan, analysis: Analysis): PlanIssue[] {
   const visuals = plan.visuals ?? [];
@@ -31,14 +31,14 @@ export function visualStepIssues(plan: EditPlan, analysis: Analysis): PlanIssue[
       atWord,
       word: timeline.words.find((word) => word.i >= atWord),
     }));
-    const base = `visuals[${String(i)}].data.steps`;
+    const base = `visuals[${String(i)}].data.actions`;
     return [...cutIssues(fired, base, timeline), ...closeIssues(fired, base)];
   });
 }
 
-/** The `atWord` of each step in `data.steps`, or none when steps are absent or malformed. */
+/** The `atWord` of each action in `data.actions`, or none when absent or malformed. */
 function atWords(data: unknown): number[] {
-  const steps = (data as { steps?: unknown } | null | undefined)?.steps;
+  const steps = (data as { actions?: unknown } | null | undefined)?.actions;
   if (!Array.isArray(steps)) return [];
   const words = steps.map((step: { atWord?: unknown } | null) => step?.atWord);
   return words.every((w): w is number => typeof w === 'number') ? words : [];
@@ -55,9 +55,9 @@ function cutIssues(fired: readonly Fired[], base: string, timeline: Timeline): P
     return [
       {
         severity: 'warning',
-        code: 'STEP_WORD_CUT',
+        code: 'ACTION_WORD_CUT',
         path: where,
-        message: `Step ${String(n)} is on word ${String(atWord)}, which the cuts remove; ${lands}.`,
+        message: `Action ${String(n)} is on word ${String(atWord)}, which the cuts remove; ${lands}.`,
         hint: `Move atWord to a word that stays in the video${timeline.words.length === 0 ? '' : ' (see the transcript after your cuts)'}.`,
       } satisfies PlanIssue,
     ];
@@ -74,10 +74,10 @@ function closeIssues(fired: readonly Fired[], base: string): PlanIssue[] {
     return [
       {
         severity: 'warning',
-        code: 'STEPS_TOO_CLOSE',
+        code: 'ACTIONS_TOO_CLOSE',
         path: `${base}[${String(step.n)}]`,
-        message: `Steps ${String(before.n)} and ${String(step.n)} fire ${String(Math.max(gap, 0))} ms apart; under ${String(STEP_GAP_MS)} ms they blur into one beat.`,
-        hint: 'Space the steps at least 250 ms of speech apart, or put them on the same word to fire together.',
+        message: `Actions ${String(before.n)} and ${String(step.n)} fire ${String(Math.max(gap, 0))} ms apart; under ${String(STEP_GAP_MS)} ms they blur into one beat.`,
+        hint: 'Space the actions at least 250 ms of speech apart, or put them on the same word to fire together.',
       } satisfies PlanIssue,
     ];
   });

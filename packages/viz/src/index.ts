@@ -24,7 +24,7 @@ export {
   visualActiveRange,
   type MotionTiming,
 } from './domain/motion.js';
-export { stepsSlot, type Step } from './domain/steps-slot.js';
+export { actionsSlot, type VisualAction } from './domain/steps-slot.js';
 export { cubicBezier, ease, type Bezier, type Easing } from './domain/easing.js';
 export {
   DEFAULT_MOTION_INTENSITY,

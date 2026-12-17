@@ -1,13 +1,13 @@
 import type { WordAnchor } from '@reelsmith/schema';
 import type { VizIssue } from './template.js';
-import type { Step } from './steps-slot.js';
+import type { VisualAction } from './steps-slot.js';
 
 /**
- * Problems with a visual's steps that need only the anchor (and, when the template says which
+ * Problems with a visual's actions (`data.actions`) that need only the anchor (and, when the template says which
  * targets exist, the targets). `targets` undefined skips the target check.
  */
 export function stepIssues(
-  steps: readonly Step[] | undefined,
+  steps: readonly VisualAction[] | undefined,
   anchor: WordAnchor,
   targets: readonly string[] | undefined,
 ): VizIssue[] {
@@ -18,46 +18,50 @@ export function stepIssues(
   ]);
 }
 
-const at = (n: number): string => `data.steps.${String(n)}`;
+const at = (n: number): string => `data.actions.${String(n)}`;
 
-function anchorIssue(step: Step, n: number, anchor: WordAnchor): VizIssue[] {
+function anchorIssue(step: VisualAction, n: number, anchor: WordAnchor): VizIssue[] {
   if (step.atWord >= anchor.startWord && step.atWord <= anchor.endWord) return [];
   return [
     {
       severity: 'error',
-      code: 'STEP_OUTSIDE_ANCHOR',
+      code: 'ACTION_OUTSIDE_ANCHOR',
       path: at(n),
-      message: `Step ${String(n)} is on word ${String(step.atWord)}, outside this visual's words ${String(anchor.startWord)}-${String(anchor.endWord)}.`,
-      hint: 'Move the step inside the anchor, or widen the anchor.',
+      message: `Action ${String(n)} is on word ${String(step.atWord)}, outside this visual's words ${String(anchor.startWord)}-${String(anchor.endWord)}.`,
+      hint: 'Move the action inside the anchor, or widen the anchor.',
     },
   ];
 }
 
-function orderIssue(steps: readonly Step[], n: number): VizIssue[] {
+function orderIssue(steps: readonly VisualAction[], n: number): VizIssue[] {
   const before = steps[n - 1];
   const step = steps[n];
   if (before === undefined || step === undefined || step.atWord >= before.atWord) return [];
   return [
     {
       severity: 'error',
-      code: 'STEPS_OUT_OF_ORDER',
+      code: 'ACTIONS_OUT_OF_ORDER',
       path: at(n),
-      message: `Step ${String(n)} is on word ${String(step.atWord)}, earlier than step ${String(n - 1)} (word ${String(before.atWord)}).`,
-      hint: 'List steps in the order the words are spoken (lowest atWord first).',
+      message: `Action ${String(n)} is on word ${String(step.atWord)}, earlier than action ${String(n - 1)} (word ${String(before.atWord)}).`,
+      hint: 'List actions in the order the words are spoken (lowest atWord first).',
     },
   ];
 }
 
-function targetIssue(step: Step, n: number, targets: readonly string[] | undefined): VizIssue[] {
+function targetIssue(
+  step: VisualAction,
+  n: number,
+  targets: readonly string[] | undefined,
+): VizIssue[] {
   if (targets === undefined || step.target === undefined || targets.includes(step.target)) {
     return [];
   }
   return [
     {
       severity: 'error',
-      code: 'STEP_TARGET_UNKNOWN',
+      code: 'ACTION_TARGET_UNKNOWN',
       path: at(n),
-      message: `Step ${String(n)} targets "${step.target}", which this visual does not have.`,
+      message: `Action ${String(n)} targets "${step.target}", which this visual does not have.`,
       hint: `Use one of: ${targets.join(', ')}.`,
     },
   ];

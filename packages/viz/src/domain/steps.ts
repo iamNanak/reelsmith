@@ -1,12 +1,12 @@
 import { easedProgress, type Motion, type SpokenWord } from './motion.js';
-import type { Step } from './steps-slot.js';
+import type { VisualAction } from './steps-slot.js';
 
 /**
  * Local ms (from the visual's start) of the first shown word with `i >= step.atWord`.
  * Undefined when no such word is shown (the step never fires) or words are unknown.
  */
 export function stepStartMs(
-  step: Step,
+  step: VisualAction,
   spoken: readonly SpokenWord[] | undefined,
 ): number | undefined {
   return spoken?.find((word) => word.i >= step.atWord)?.startMs;
@@ -14,11 +14,11 @@ export function stepStartMs(
 
 /** Steps whose word has been reached, in listed order, with eased progress over one item entrance. */
 export function activeSteps(
-  steps: readonly Step[],
+  steps: readonly VisualAction[],
   motion: Motion,
-): readonly { step: Step; progress: number }[] {
+): readonly { step: VisualAction; progress: number }[] {
   const { itemInMs } = motion.timing;
-  const active: { step: Step; progress: number }[] = [];
+  const active: { step: VisualAction; progress: number }[] = [];
   for (const step of steps) {
     const startMs = stepStartMs(step, motion.spoken);
     if (startMs === undefined || motion.localMs < startMs) continue;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { WINDOW, WORDS } from '../../test/support/frames.js';
 import { motionAt, type Motion, type SpokenWord } from './motion.js';
 import { activeSteps, stepStartMs } from './steps.js';
-import { stepsSlot } from './steps-slot.js';
+import { actionsSlot } from './steps-slot.js';
 
 function spokenOf(words: readonly TimelineWord[]): SpokenWord[] {
   return words
@@ -68,13 +68,13 @@ describe('activeSteps', () => {
   });
 });
 
-describe('stepsSlot', () => {
+describe('actionsSlot', () => {
   it('accepts up to 12 steps, rejects more or unknown keys', () => {
     const step = { atWord: 0, do: 'reveal' };
-    expect(stepsSlot.safeParse(undefined).success).toBe(true);
-    expect(stepsSlot.safeParse(Array.from({ length: 12 }, () => step)).success).toBe(true);
-    expect(stepsSlot.safeParse(Array.from({ length: 13 }, () => step)).success).toBe(false);
-    expect(stepsSlot.safeParse([{ ...step, extra: 1 }]).success).toBe(false);
-    expect(stepsSlot.safeParse([{ atWord: 0, do: 'spin' }]).success).toBe(false);
+    expect(actionsSlot.safeParse(undefined).success).toBe(true);
+    expect(actionsSlot.safeParse(Array.from({ length: 12 }, () => step)).success).toBe(true);
+    expect(actionsSlot.safeParse(Array.from({ length: 13 }, () => step)).success).toBe(false);
+    expect(actionsSlot.safeParse([{ ...step, extra: 1 }]).success).toBe(false);
+    expect(actionsSlot.safeParse([{ atWord: 0, do: 'spin' }]).success).toBe(false);
   });
 });

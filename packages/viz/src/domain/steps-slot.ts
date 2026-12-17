@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const StepSchema = z.strictObject({
+const ActionSchema = z.strictObject({
   atWord: z.number().int().nonnegative(),
   do: z.enum(['reveal', 'focus', 'win', 'lose', 'pill', 'title']),
   target: z.string().max(24).optional(),
@@ -8,7 +8,7 @@ const StepSchema = z.strictObject({
 });
 
 /** One beat of a visual that fires when a spoken word is reached. */
-export type Step = z.infer<typeof StepSchema>;
+export type VisualAction = z.infer<typeof ActionSchema>;
 
-/** Optional word-driven steps for a visual's data (at most 12). */
-export const stepsSlot = z.array(StepSchema).max(12).optional();
+/** Optional word-driven actions for a visual's `data.actions` (at most 12). */
+export const actionsSlot = z.array(ActionSchema).max(12).optional();
