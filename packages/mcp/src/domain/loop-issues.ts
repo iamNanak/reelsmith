@@ -29,9 +29,10 @@ const HINT = 'End on the last spoken line so the reel loops into its opening.';
 
 export function loopIssues(facts: PacingFacts): PlanIssue[] {
   const timeline = buildTimeline(facts.plan, facts.analysis);
-  if (timeline.words.length === 0 || timeline.durationMs >= LOOP_MAX_MS) return [];
+  if (timeline.durationMs <= 0 || timeline.durationMs >= LOOP_MAX_MS) return [];
   const issues: PlanIssue[] = [];
-  const signOff = signOffAtEnd(timeline);
+  // No kept words only rules out a spoken sign-off; a card can still sit at the seam.
+  const signOff = timeline.words.length === 0 ? undefined : signOffAtEnd(timeline);
   if (signOff !== undefined) {
     issues.push(
       breaker(
@@ -73,9 +74,10 @@ function signOffAtEnd(timeline: Timeline): string | undefined {
 
 function cardAtEnd(plan: EditPlan, timeline: Timeline): string | undefined {
   const from = timeline.durationMs - END_CLEAR_MS;
-  const visual = (plan.visuals ?? []).some(
-    (v) => (resolveAnchor(timeline, v.anchor)?.endMs ?? 0) > from,
-  );
+  const visual = (plan.visuals ?? []).some((v) => {
+    const endMs = resolveAnchor(timeline, v.anchor)?.endMs;
+    return endMs !== undefined && endMs > from;
+  });
   if (visual) return 'visual';
   const hookEnd = hookEndMs(plan, timeline);
   return hookEnd !== undefined && hookEnd > from ? 'hook card' : undefined;

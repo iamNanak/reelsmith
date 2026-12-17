@@ -95,6 +95,19 @@ describe('loopIssues', () => {
     expect(run(plan(), long)).toEqual([]);
   });
 
+  it('still checks the hook card when no words are kept', () => {
+    // A 3.5 s clip with no speech: the hook card shows its default 3 s, into the last second.
+    const silent = {
+      media: { durationMs: 3500 },
+      transcript: { words: [] },
+    } as unknown as Analysis;
+    const hook = { style: { id: 'mural', slots: { hook: { text: 'Fold' } } } };
+    const out = loopIssues({ plan: plan(hook), analysis: silent });
+    expect(out.map((i) => i.code)).toEqual(['LOOP_BREAKER']);
+    expect(out[0]?.message).toContain('hook card');
+    expect(loopIssues({ plan: plan(), analysis: silent })).toEqual([]);
+  });
+
   it('silent when the reel ends on plain speech', () => {
     expect(run(plan(), SPEECH)).toEqual([]);
   });
