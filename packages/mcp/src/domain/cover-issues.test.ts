@@ -61,8 +61,32 @@ describe('coverIssues', () => {
     ]);
   });
 
-  it('silent for position upper', () => {
+  it('silent for position upper (454–586)', () => {
     expect(run({ text: 'one two', position: 'upper' })).toEqual([]);
+  });
+
+  it('warns for upper with 2 lines (388–652) and names in-crop positions for 2 lines', () => {
+    const issues = run({ text: 'one\ntwo', position: 'upper' });
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: 'COVER_OUTSIDE_CROP',
+        message: expect.stringContaining('388–652') as string,
+        hint: expect.stringContaining('middle') as string,
+      }),
+    ]);
+  });
+
+  it('top with 1 line spans 264–396 and the hint omits top', () => {
+    const [issue] = run({ text: 'one two', position: 'top' });
+    expect(issue?.message).toContain('264–396');
+    expect(issue?.hint).not.toContain('top');
+  });
+
+  it('no in-crop names when lineStepPx is missing', () => {
+    const noStep: HookPresetInfo = { ...PRESET };
+    delete (noStep as { lineStepPx?: number }).lineStepPx;
+    const plan = planWith({ text: 'one two', position: 'top' });
+    expect(coverIssues({ plan, hookPresets: [noStep] })).toEqual([]);
   });
 
   it('silent for auto or no position', () => {
@@ -83,7 +107,7 @@ describe('coverIssues', () => {
   });
 
   it('warns when the block runs past the crop bottom', () => {
-    const tall = { ...PRESET, positionY: { ...PRESET.positionY, low: 1400 } };
+    const tall = { ...PRESET, positionY: { ...PRESET.positionY, low: 1400 } }; // 1334–1466 ok, 2 lines 1268–1532 not
     const plan = planWith({ text: 'a\nb', position: 'low' });
     expect(coverIssues({ plan, hookPresets: [tall] })).toEqual([
       expect.objectContaining({ code: 'COVER_OUTSIDE_CROP' }),

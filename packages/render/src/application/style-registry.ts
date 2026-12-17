@@ -35,7 +35,7 @@ export interface HookPresetSummary {
   readonly palettes: readonly string[];
   /** Designer-named positions (`hook.position`), in order of preference; "auto" is also allowed. */
   readonly positions: readonly string[];
-  /** Top edge of each named position, in design pixels. */
+  /** Block centre y of each named position, in design pixels. */
   readonly positionY: Readonly<Record<string, number>>;
   /** Distance between line centres, in design pixels. */
   readonly lineStepPx: number;

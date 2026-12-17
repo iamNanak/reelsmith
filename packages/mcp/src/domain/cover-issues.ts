@@ -44,10 +44,20 @@ function pickPreset(hook: Hook, input: CoverInput): HookPresetInfo | undefined {
   return input.hookPresets.find((p) => p.id === id) ?? input.hookPresets.find((p) => p.isDefault);
 }
 
+/** Positions are block centres: the card spans centre ± lines × step / 2. */
+function span(centre: number, lines: number, step: number): { top: number; bottom: number } {
+  const half = (lines * step) / 2;
+  return { top: centre - half, bottom: centre + half };
+}
+
 function inCropNames(preset: HookPresetInfo, lines: number): string[] {
-  const step = preset.lineStepPx ?? 0;
+  const step = preset.lineStepPx;
+  if (step === undefined) return [];
   return Object.entries(preset.positionY ?? {})
-    .filter(([, y]) => y >= COVER_CROP_TOP_PX && y + lines * step <= COVER_CROP_BOTTOM_PX)
+    .filter(([, y]) => {
+      const { top, bottom } = span(y, lines, step);
+      return top >= COVER_CROP_TOP_PX && bottom <= COVER_CROP_BOTTOM_PX;
+    })
     .map(([name]) => name);
 }
 
@@ -55,13 +65,13 @@ function positionIssue(hook: Hook, preset: HookPresetInfo): PlanIssue[] {
   const y = hook.position === undefined ? undefined : preset.positionY?.[hook.position];
   if (y === undefined || preset.lineStepPx === undefined) return [];
   const lines = hook.text.split('\n').length;
-  const bottom = y + lines * preset.lineStepPx;
-  if (y >= COVER_CROP_TOP_PX && bottom <= COVER_CROP_BOTTOM_PX) return [];
+  const { top, bottom } = span(y, lines, preset.lineStepPx);
+  if (top >= COVER_CROP_TOP_PX && bottom <= COVER_CROP_BOTTOM_PX) return [];
   const safe = inCropNames(preset, lines);
   return [
     warn(
       { code: 'COVER_OUTSIDE_CROP', path: 'style.slots.hook.position' },
-      `Hook position "${hook.position ?? ''}" puts the card at y ${String(y)}–${String(bottom)} px, outside the 1:1 crop (y ${String(COVER_CROP_TOP_PX)}–${String(COVER_CROP_BOTTOM_PX)}) that feed grids use for the cover.`,
+      `Hook position "${hook.position ?? ''}" puts the card at y ${String(top)}–${String(bottom)} px, outside the 1:1 crop (y ${String(COVER_CROP_TOP_PX)}–${String(COVER_CROP_BOTTOM_PX)}) that feed grids use for the cover.`,
       safe.length > 0
         ? `Use a position inside the crop: ${safe.join(', ')}; or leave position out.`
         : 'Leave position out or use fewer lines.',
