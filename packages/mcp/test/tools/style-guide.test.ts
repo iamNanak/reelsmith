@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createFakeStyleCatalog,
@@ -140,5 +141,12 @@ describe('bilingual captions for agents', () => {
     expect(text).toContain('only when I ask');
     expect(text).toContain('about 22 characters per line');
     expect(text).toContain('export_subtitles with translation: true');
+  });
+});
+
+describe('the Mural guide', () => {
+  it('the Mural guide stays under 32 000 bytes', () => {
+    const guide = new URL('../../../../styles/mural/GUIDE.md', import.meta.url);
+    expect(statSync(guide).size).toBeLessThanOrEqual(32_000);
   });
 });

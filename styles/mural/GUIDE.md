@@ -32,9 +32,8 @@ $5 trillion company get this leaked?"), direct command ("Okay, pay attention for
   have already gone crazy with it" beat, and one balanced or sceptical beat ("Still, this is an
   early build…").
 
-**Retention:** the hook opens a question and the end answers it. Something new lands every 2–3
-lines. Mid-reel re-hooks ("Just look at how this works…", "And the best part is…") restart
-attention. The last line is a mic drop or an invitation, never a summary.
+**Retention:** the hook opens a question and the end answers it. Mid-reel re-hooks ("And the
+best part is…") restart attention. The last line is a mic drop or an invitation, never a summary.
 
 ## 2. Choosing the featured words
 
@@ -139,7 +138,7 @@ B-roll is a picture or clip the user gave you, shown over the speaker for a few 
 Rules of thumb:
 
 - **At most one B-roll every 3–4 seconds.** More than that feels busy.
-- **Leave the first sentence to the speaker.** Start B-roll after they have said hello.
+- **Leave the first sentence to the speaker.**
 - **Never over the hook card.** Full, fit, split and cutout wait for the hook to end; card and
   overlay stay but the hook draws on top.
 - **Check every B-roll's middle frame with `look`** before you call the reel done.
@@ -156,8 +155,6 @@ You can't change what was said, but you can cut it so the beats land.
   nearest kept word (`plan_edit` flags cuts that don't). Some clips have no gap at all between
   words: then put the cut exactly on the word edges, accept the `CUT_TOO_TIGHT` warning, and tell
   the user which output times to listen to, because you cannot hear them.
-- **Cut any summary after the CTA.** The last line should land, then the reel ends.
-- **Keep the sceptical beat.** It reads as honest and keeps news reels credible.
 - **Give hard endings room.** Whisper tends to end a word early when it finishes on a stop
   sound (t, d, k, p, b, g): "date" can come out as "day" if the cut sits on the transcript's
   word end. After such a word, keep 150 ms or more before the cut edge, and list those cuts
@@ -174,10 +171,26 @@ visual coming or going, a camera move or accent, a look change or the hook card 
 - **Move by 2 s** (`HOOK_STILL`). The first change lands by 2 s of the finished reel, unless a
   hook card holds the opening. A punch accent or the hook cue on the first strong word is
   enough.
-- **Never still for more than 6 s** (`STATIC_STRETCH`). Aim for a change every 2–3 s; the hint
+- **Never still for more than 5 s** (`STATIC_STRETCH`). Aim for a change every 2–3 s; the hint
   names words inside the still stretch to land a cue or accent on.
 - **No flashes** (`FLASH_PIECE`). A kept piece shorter than 300 ms between two cuts reads as a
   glitch, not a shot. Join the cuts or keep more.
+
+### Motion and retention
+
+Plan one of two formats: a **talking head with boards** (the speaker, a visual or B-roll when a
+number or a thing is named) or a **story** (visuals carry the reel, the voice leads).
+
+- **Small captions when a board is up.** A big visual and big captions fight for the same
+  space; use a small caption preset while a visual or B-roll is on screen.
+- **Something changes every 3-5 s:** a cut, a cue, a visual, an accent. Never leave the picture
+  still longer than that.
+- **One motion family per reel**, set once as `style.slots.motion.family`: `pop`, `slide` or
+  `type`. Leave it out for the gentle rise and fade. Overshoot exists only in `pop` and `bounce`.
+- **The hook card is also the cover.** 3-5 words, fully inside the centre 1:1 crop, because
+  profile grids show that crop.
+- **End on the last spoken line** so the reel loops back to its first frame. No outro line or
+  closing visual on a short reel.
 
 ## 4. Supporting the beats with the rest of the plan
 
@@ -189,10 +202,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   in yellow); it suits most reels. Pick another only when it fits the reel or the user asks.
   One preset per reel; `list_assets` lists them all.
   - **Fast, punchy talk:**
-    - `word-pop`: one big word at a time that pops. Short, high-energy reels; not for tutorials
-      with tool names to read.
-    - `word-cut`: one big word at a time that lands big and settles, a hard cut between words.
-      Even punchier than `word-pop`; same limits.
+    - `word-pop`: one big word at a time that pops. Short, high-energy reels; not tutorials.
+    - `word-cut`: like `word-pop` but lands and settles with a hard cut; same limits.
     - `bold-stack`: two huge stacked lines of a word or two each; emphasis words jump bigger.
       Bold claims and hooks-all-the-way reels. Needs `captions.emphasis`.
   - **Tutorials, lists and talk with things to read:**
@@ -205,18 +216,16 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   - **Story-telling and calm talk:**
     - `reveal`: outlined words that appear as they are said. Suspense, slower talk.
     - `soft-build`: sentence case; words fade and rise in as they are said. Calm explainers.
-    - `blur-in`: sentence case; each word fades in and sharpens out of a soft blur as it is
-      said. Calm, premium or reflective talk; quieter than `soft-build`.
-    - `handwritten`: handwriting, each word at its own slight tilt. Personal stories, diaries,
-      "a note to my younger self". Not for numbers-heavy talk.
-    - `minimal`: small sentence case, no outline; the spoken word bright, the rest dimmed. Dark or
-      mid-tone footage only: on white clothes, walls or sky the dimmed words disappear.
-      Interviews, podcasts, calm or premium footage.
+    - `blur-in`: sentence case; each word sharpens out of a soft blur as it is said. Calm,
+      premium or reflective talk.
+    - `handwritten`: handwriting, each word slightly tilted. Personal stories; not numbers-heavy talk.
+    - `minimal`: small sentence case; the spoken word bright, the rest dimmed. Dark or mid-tone
+      footage only (dimmed words vanish on white). Interviews, podcasts, premium footage.
   - **Rhythm and mood:**
     - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
       energetic talk.
     - `neon`: pink-glowing sentence case, the spoken word in cyan. Night, music and lifestyle on
-      dark footage; avoid on bright daylight footage, where the glow washes out.
+      dark footage; not bright daylight.
   - **Keywords only:**
     - `keyword`: one line, no word tracking; only the emphasis words sit on a yellow pill.
     - `gradient`: the classic two lines with emphasis words filled pink to orange.
@@ -226,21 +235,16 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 
   Write `captions.tweaks` (`lines`, `sizePx`, `bottomY`, `uppercase`, `pop`) **only when the user
   asks** for a change such as "bigger captions" or "one line"; colours and fonts cannot be
-  tweaked. Pop presets (`word-pop`, `word-cut`) also accept `pop: { spacing: "full" }` for a bigger pop on full lines
-  (each word gets room for its full pop, so lines wrap sooner). Use `revise` with
-  `set_caption_preset`, `set_caption_tweaks` or `clear_caption_tweaks` to change them later. In step 5, check a caption frame of the chosen
-  preset with `look`.
+  tweaked. `word-pop` and `word-cut` also accept `pop: { spacing: "full" }` (room for the full pop, so lines
+  wrap sooner). Change them later with `revise` (`set_caption_preset`, `set_caption_tweaks`,
+  `clear_caption_tweaks`) and `look` at a caption frame.
 
 - **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
-  the spoken words. It is static, mixed case (never upper-cased) and drawn in the preset's caption
-  font (Devanagari and emoji fall back to the bundled Noto fonts): 62 px, line height 1.2, 12 px
-  under the main caption, up to 2 lines, white. It is an engineering stand-in until the motion
-  designer's look replaces it. `karaoke-box` differs: its
-  second line is dark `#111111` (14 px gap) so it reads on the yellow plate; `word-boxes` puts it
-  on a dark plate 18 px under the word boxes. Keep each segment
-  short (about one caption page, never over 120 characters). After rendering, `look` at one frame
-  of a two-line translation and check that it does not crowd the main caption or the bottom
-  safe zone. `show: false` still keeps the translation for a subtitle file without drawing it.
+  the spoken words: static, mixed case, up to 2 lines, white, in the preset's caption font
+  (`karaoke-box` and `word-boxes` use a dark line on their plates). Keep each segment short (about
+  one caption page, never over 120 characters). After rendering, `look` at one frame of a two-line
+  translation and check it does not crowd the main caption or the bottom safe zone. `show: false`
+  keeps the translation for a subtitle file without drawing it.
 
 - **Camera:** at most two `punch-in` moves (target `face`, scale 1.1–1.2): one on the hook, one
   on the twist. Nothing on the tutorial steps, where the viewer needs to read.
@@ -257,12 +261,11 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
 - **Open on a person, not a chart.** A full-screen visual in the first seconds reads like an
-  ad and viewers scroll. If the hook needs the number on screen, use the split layout so the
-  speaker stays in the bottom half.
-- **Visuals that read:** one idea per visual, a number or a short label in large type, and one
-  highlight. Hold a comparison about 1.5 s and each list item at least 1 s; a visual under
-  0.6 s is gone before it is read (`VISUAL_TOO_SHORT`). Never the same visual twice
-  (`VISUAL_DUPLICATE`), and not the same template twice in a row (`VISUAL_REPEAT`).
+  ad. If the hook needs the number, use the split layout so the speaker stays in view.
+- **Visuals that read:** one idea, a number or short label in large type, one highlight. Hold a
+  comparison about 1.5 s and each list item 1 s or more; under 0.6 s is gone before it is read
+  (`VISUAL_TOO_SHORT`). Never the same visual twice (`VISUAL_DUPLICATE`) or the same template
+  twice in a row (`VISUAL_REPEAT`).
 - **Sharp footage:** keep the footage at 1.3× or less of its own size (`FOOTAGE_UPSCALED`). A
   punch-in of 1.1–1.15 with the default accents stays under it on a full-HD clip; landscape
   footage on 9:16 is already about 1.8× before any move.
@@ -283,10 +286,7 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 
 Look at the real output, not your memory of the plan.
 
-1. Read the `plan_edit` and render warnings:
-   - `CUE_TEXT_OVERFLOW`: the text is too wide. Shorten it.
-   - `CUE_PLACEMENT_NO_FACE`: no face track, so words keep the template height and the speaker may
-     cover them. Analyse again with face tracking, or check every cue closely in step 2.
+1. Read the `plan_edit` and render warnings and fix each (section 8 lists the fixes).
 2. Call `look` with the output time of the middle of each cue **and of every caption change**
    (up to 8 per call; times are after cuts; call it several times). A cue can look fine in its
    middle and still clash with a caption as it enters or leaves. For each frame, check:
@@ -304,8 +304,7 @@ Look at the real output, not your memory of the plan.
 4. Fix with `revise` (`set_style_slot` for `featured`, `add_cut` for pacing) and render again. Don't
    tell the user it's done until the frames pass.
 
-When you tell the user it's done, say what you checked and what you didn't, and name the three
-changes you'd make next.
+When done, tell the user what you checked and didn't, and the three changes you'd make next.
 
 ## 6. Story mode (no footage): writing the script
 
@@ -315,18 +314,15 @@ When `story` asks you to write the script, write it for this structure:
 - **Research first.** Look up exact dates, numbers, benchmarks, prices and reactions. Never write
   from vague memory.
 - **Pick the mode** (tutorial or news) and the hook pattern from section 1.
-- **Voice:** conversational ("So,", "Here's the thing,", "And boom,", "Now, to be fair,"), "you"
-  throughout, first-person proof when true ("I spent two weeks testing…"), short sentences with the
-  odd fragment, mild hype with one grounded beat. End on identity, taste or the debate, not a
-  feature list. No em dashes; use commas and full stops, which also set the pauses.
-- **Self-check:** does the hook open a question? Is there a number in the first 20 seconds? Is
-  there a twist or a balanced beat? Does the CTA fit one of the three types? Under 180 words?
+- **Voice:** conversational, "you" throughout, first-person proof only when true, short
+  sentences, one grounded beat. End on identity, taste or the debate. No em dashes; commas and
+  full stops set the pauses.
+- **Self-check:** hook opens a question, a number in the first 20 seconds, a twist, a CTA, under
+  180 words.
 
-Then plan the featured words exactly as in section 2. With no speaker there is no face, so expect
-`CUE_PLACEMENT_NO_FACE`; that is fine, because nothing can cover the word.
-
-**Before filming:** if the user asks what to say on camera, write the same script and tell them to
-say the hook word, the main number and the CTA keyword clearly. Those become the big words.
+Then plan the featured words as in section 2. With no speaker there is no face, so
+`CUE_PLACEMENT_NO_FACE` is fine here. If the user asks what to say on camera, write the same
+script and tell them to say the hook word, the main number and the CTA keyword clearly.
 
 ## 7. Example scripts
 
@@ -403,9 +399,17 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 | `LIKELY_MISHEARD`                                    | Look up the real spelling, then `captions.replace`; leave it if the words are right                         |
 | `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |
 | `HOOK_STILL`                                         | Put a featured cue or a punch accent on a word inside the first 2 s, or add a hook card                     |
-| `STATIC_STRETCH`                                     | Land a cue, an accent or a jump cut on one of the words the hint names                                      |
+| `STATIC_STRETCH` (after 5 s of nothing changing)     | Land a cue, an accent or a jump cut on one of the words the hint names                                      |
 | `FLASH_PIECE`                                        | Join the two cuts around the piece, or keep 300 ms or more between them                                     |
 | `LATE_FIRST_WORD` or `TRAILING_SILENCE`              | Add the `add_cut` the hint gives (reason `dead-air`)                                                        |
 | `VISUAL_TOO_SHORT`                                   | Anchor the visual to more words; 0.6 s at least, 1.5 s for a comparison                                     |
 | `VISUAL_DUPLICATE` or `VISUAL_REPEAT`                | Drop the repeat, or show it with another template or another number                                         |
 | `FOOTAGE_UPSCALED`                                   | Lower the camera scales the message names; for a small or landscape clip, add 16:9 or use a sharper file    |
+| `NO_HOOK`                                            | Nothing grabs in the first second: add a hook card, or a cue or accent on the first strong word             |
+| `COVER_TEXT_WORDS`                                   | Cut the hook card to 5 words or fewer                                                                       |
+| `COVER_OUTSIDE_CROP`                                 | Move the hook card inside the centre 1:1 crop (`position: "auto"` or `middle`)                              |
+| `LOOP_BREAKER`                                       | Cut the outro line or closing visual; end the short reel on its last spoken line                            |
+| `LOOP_MISMATCH`                                      | The last frame differs from the first: end on a calm frame like the opening, or accept it                   |
+| `CUT_OFF_BEAT`                                       | Move the cut within 120 ms of a music beat, or drop the beat-sync                                           |
+| `GRADE_STRONG_ON_SKIN`                               | Lower the LUT to 0.6 or less while the face fills the frame                                                 |
+| `VISUAL_UNDER_APP_UI`                                | Move the visual below the app's top bar and left of the like column                                         |

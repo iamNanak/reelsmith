@@ -53,34 +53,5 @@ The style's planning guide sets how many and how they look. As a starting set, p
 Short, concrete words work best. If a word is hidden behind the speaker's head or clashes with the
 background, the guide's check will catch it; pick a neighbour word or another moment.
 
-## Data visuals
-
-Run `find_visual_moments` after `analyze` or `story`. It finds steps, years, before-and-after
-changes, comparisons, percentages and places in the transcript. Use a suggestion only when:
-
-- the numbers are spoken in the clip (the visual takes them from the words, never from you), and
-- it shows something the face can't: a scale, a change, an order.
-
-Two or three strong visuals beat six weak ones.
-
-## Turning an abstract idea into a picture
-
-Pick the closest template `list_assets` offers; if none fits, keep the face and a featured word.
-
-| Idea in the script      | What tends to read                                       |
-| ----------------------- | -------------------------------------------------------- |
-| "From X to Y", growth   | A before-and-after or a counter rising to the new number |
-| "Better than", rankings | A ranked comparison with the winner last                 |
-| A price or a cost       | A counter in the creator's currency                      |
-| Steps, a process        | Numbered steps, one per beat                             |
-| A date, history         | A timeline with "now" marked                             |
-| Where something happens | A map with the place lit                                 |
-| "Tiny next to huge"     | A size comparison                                        |
-| "Works with everything" | A row of plain shapes lighting one by one, never logos   |
-
-## Captions
-
-- 1–3 words per group; the style draws them.
-- Product and people's names spelled right everywhere: fix a misheard name once with
-  `captions.replace` and it's fixed in every caption and featured word.
-- Emphasise the nouns the visuals show, so eyes and ears agree.
+Data visuals, turning ideas into pictures and caption habits are in the `reelsmith-visuals` and
+`reelsmith-captions` skills.

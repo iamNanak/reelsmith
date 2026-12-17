@@ -21,7 +21,12 @@ agent ──look──────▶ stills of the result, revise until right
 around these tools: finding a topic worth posting, researching it, writing the script, mapping
 words to visuals, checking the frames and writing the post for each platform. To use it with
 Claude Code, copy or link the folder into `~/.claude/skills/`; other agents that read `SKILL.md`
-folders take it the same way.
+folders take it the same way. The router sends the agent to four smaller skills when a job needs
+them, so install all five folders:
+[`reelsmith`](skills/reelsmith/SKILL.md), [`reelsmith-captions`](skills/reelsmith-captions/SKILL.md),
+[`reelsmith-visuals`](skills/reelsmith-visuals/SKILL.md),
+[`reelsmith-broll`](skills/reelsmith-broll/SKILL.md) and
+[`reelsmith-story`](skills/reelsmith-story/SKILL.md).
 In Studio, the **Skills** tab adds it (and the other skills in `skill-store/`) to Claude Code,
 Codex or OpenCode in one click.
 

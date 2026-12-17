@@ -17,7 +17,7 @@ choices they need: the topic, the script, the words to feature, the visuals, the
 | 2. Topic           | No topic yet? Find fresh ones, rank them, let the user pick                     | `references/find-topics.md`        |
 | 3. Research        | Open the primary sources; two sources for every key number                      | `references/find-topics.md#verify` |
 | 4. Script          | Hook, stakes, body, twist, one CTA, in the creator's voice                      | `references/script.md`             |
-| 5. Source          | Their clip (`analyze`), their voice only, or no footage (`story`)               | "Choosing the source" below        |
+| 5. Source          | Their clip (`analyze`), their voice only, or no footage (`story`)               | `reelsmith-story`                  |
 | 6. Beat map        | Map every beat to the words and visuals that carry it                           | `references/visual-beats.md`       |
 | 7. Plan and render | `list_assets`, then `plan_edit` and `render`, following the style's guide       | the style's planning guide         |
 | 8. Check           | `look` at the real frames, fix with `revise`, render again until they pass      | `references/qc.md`                 |
@@ -26,19 +26,18 @@ choices they need: the topic, the script, the words to feature, the visuals, the
 Start where the user is. A finished script skips to step 5; a clip with no script goes straight to
 `analyze`, and its transcript becomes the script you check against step 4.
 
-## Choosing the source
+## Which skill to read
 
-- **A clip of the creator talking:** `analyze` it. A real face and voice beat any backdrop, so ask
-  for a clip whenever the creator is willing to record one.
-- **A voice recording but no video:** `story` with `voiceoverPath`. Words are timed from the voice.
-- **Nothing recorded:** offer both. Either they record a take reading your script (tips in
-  `references/script.md#recording`), or you make a `story` video from the script now.
-- **A long talk or podcast:** `analyze`, then cut one idea out of it. One idea per video.
-- **Their past reels as a reference:** `clone_style` on 3–5 local files learns their cut pace and
-  caption habits. Put the profile in the plan.
+| When                                                          | Read                 |
+| ------------------------------------------------------------- | -------------------- |
+| Choosing between a clip, a voice recording or no footage      | `reelsmith-story`    |
+| The script has numbers, steps, dates, rankings or comparisons | `reelsmith-visuals`  |
+| The user gave pictures or clips to show over the speaker      | `reelsmith-broll`    |
+| Names are misheard or captions need tuning                    | `reelsmith-captions` |
 
-The `edit_reel` prompt starts an edit with the style's guide loaded; use it when the user asks for
-"a reel" with no other context.
+The core flow is: `analyze` (or `story`) -> write the plan -> `plan_edit` (fix every issue) ->
+`render` -> `look` at the frames -> `revise` and render again. The `edit_reel` prompt starts an
+edit with the style's guide loaded; use it when the user asks for "a reel" with no other context.
 
 ## Hard rules
 
