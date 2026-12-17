@@ -86,8 +86,43 @@ function deferredRenderer(store: ReturnType<typeof createMemoryDraftStore>) {
 export const finalPath = (outPath: string | undefined): string =>
   (outPath ?? '').replace(/\.r[0-9a-z]+$/, '');
 
-/** Lets pending promise callbacks run (the service awaits a few store calls first). */
-export const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Calls the service has made to its file, work and draft stores that have not answered yet. */
+let pendingIo = 0;
+
+/** The port with each promise-returning method counted in `pendingIo` until it answers. */
+function tracked<T extends object>(port: T): T {
+  return new Proxy(port, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        const result: unknown = Reflect.apply(value, target, args);
+        if (!(result instanceof Promise)) return result;
+        pendingIo += 1;
+        return result.finally(() => {
+          pendingIo -= 1;
+        });
+      };
+    },
+  });
+}
+
+const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const SETTLE_CAP_MS = 2_000;
+
+/**
+ * Waits until the service is idle: no store or file call in flight on two checks in a row (so it
+ * is waiting on the renderer, or done). A fixed 20 ms wait was not enough on slow CI runners,
+ * where disk calls took longer and a test touched a renderer call that did not exist yet.
+ */
+export async function settle(): Promise<void> {
+  await tick(20);
+  let quiet = 0;
+  for (let waited = 0; quiet < 2 && waited < SETTLE_CAP_MS; waited += 10) {
+    quiet = pendingIo === 0 ? quiet + 1 : 0;
+    await tick(10);
+  }
+}
 
 let home: string;
 let work: WorkStore;
@@ -136,9 +171,9 @@ export function service(over: { renderer?: DraftRenderer } = {}) {
   };
   const drafts = new DraftService({
     renderer: over.renderer ?? fake.renderer,
-    store,
-    work,
-    files: createNodeFileInspector(),
+    store: tracked(store),
+    work: tracked(work),
+    files: tracked(createNodeFileInspector()),
     hasher: createNodeHasher(),
     clock: createSystemClock(),
     logger,
