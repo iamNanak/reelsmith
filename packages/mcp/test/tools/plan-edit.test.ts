@@ -149,6 +149,24 @@ describe('plan_edit visual steps', () => {
   });
 });
 
+describe('plan_edit countdown', () => {
+  it('warns COUNTDOWN_COMPRESSED for a long count in a short visual, and still saves the plan', async () => {
+    const visual = {
+      id: 'viz-1',
+      template: 'countdown',
+      anchor: { startWord: 10, endWord: 12 },
+      layout: 'full-screen',
+      data: { from: 60 },
+    };
+    const result = await h.call('plan_edit', {
+      plan: h.plan(clipPath, analysisId, { visuals: [visual] }),
+    });
+    const warnings = result.structured['warnings'] as { code: string; severity: string }[];
+    expect(warnings.find((i) => i.code === 'COUNTDOWN_COMPRESSED')?.severity).toBe('warning');
+    expect(result.structured['planId']).toBeDefined();
+  });
+});
+
 describe('plan_edit caption band', () => {
   it("checks visuals against the band of the plan's caption preset and tweaks", async () => {
     const asked: Parameters<VisualCatalog['captionBox']>[] = [];

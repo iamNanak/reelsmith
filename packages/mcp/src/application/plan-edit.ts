@@ -24,6 +24,7 @@ import {
   visualIssues,
 } from '../domain/visual-issues.js';
 import { visualPacingIssues } from '../domain/visual-pacing-issues.js';
+import { countdownIssues } from '../domain/countdown-issues.js';
 import { visualStepIssues } from '../domain/visual-step-issues.js';
 import type {
   AssetCatalog,
@@ -198,6 +199,7 @@ async function engineIssues(check: EngineCheck): Promise<PlanIssue[]> {
     ...movableCaptionIssues(plan, stored.analysis),
     ...visualPacingIssues(plan, stored.analysis),
     ...visualStepIssues(plan, stored.analysis),
+    ...countdownIssues(plan, stored.analysis),
   ];
   // Slot rules only make sense for a style that exists.
   const styleMissing = capability.some((issue) => issue.code === 'STYLE_NOT_FOUND');
