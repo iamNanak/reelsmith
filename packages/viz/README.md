@@ -43,14 +43,16 @@ a time outside the active range all give `{ items: [] }`. Call `validateVisual` 
 
 Painted in order. All coordinates are output-canvas pixels for `request.size`.
 
-| Item    | Fields                                                                                                                       |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `rect`  | `x, y, width, height, fill, radius?`                                                                                         |
-| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length)                   |
-| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`                        |
-| `image` | `ref` (from the visual's data), `x, y, width, height`, `cover?: { zoom, x, y }` (fill the box with a crop; x/y 0–1 place it) |
+| Item    | Fields                                                                                                                                                    |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rect`  | `x, y, width, height, fill, radius?`, `gradient?: { from, to, angleDeg }` (two-colour fill across the rect)                                               |
+| `path`  | `d` (SVG path data), `fill?`, `stroke?: { color, widthPx, cap? }`, `trim?: { start, end }` (0–1 of length)                                                |
+| `text`  | `text` (one line), `x, y` (y is the TOP of the line box), `font: { family, weight, sizePx }`, `align`                                                     |
+| `image` | `ref` (from the visual's data), `x, y, width, height`, `cover?: { zoom, x, y }` (fill the box with a crop; x/y 0–1 place it), `radius?` (rounded corners) |
 
-Every item may carry `opacity` (0–1, multiplied into the paint alpha). Colours are theme tokens
+Every item may carry `opacity` (0–1, multiplied into the paint alpha) and `transform`
+(`{ scale, originX, originY, dx?, dy? }`: scale about the origin, then move by `dx, dy`; missing
+means drawn where its fields place it). Colours are theme tokens
 (`accent`, `neutral`, `text`, `background`), resolved by render from the reel style, or literal
 `#rrggbbaa`. `text` is horizontally anchored at `x` by `align` (`left`, `center`, `right`).
 Full-screen visuals start with a full-canvas `background` rect; lower-plate visuals with a
@@ -62,7 +64,7 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
   cubic) with a small rise; data values (counts, bar lengths, line draw) ease out and land at the
   end of the stressed word (the emphasised word, else the first word with a digit, else the last);
   the visual holds `HOLD_MS` (800) after its last word and fades out over `EXIT_MS` (300), ending
-  by `exitByMs`. Nothing overshoots, bounces or wiggles.
+  by `exitByMs`. Nothing overshoots, bounces or wiggles unless a named `pop` or `bounce` entrance is chosen (below).
 - **Readability**: no text under 4% of the frame height (77 px at 9:16); labels go 30% larger on
   wide frames. At most 5 bars, 6 steps or milestones, 5 places, 4 list items, 5 process nodes, 4 chat messages. Numbers are rounded for speech.
 - **Safe area**: a 9:16 frame keeps clear of the bottom 20% and right 12% (captions and app
@@ -70,6 +72,25 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
   with the frame. Lower-plate uses the bottom 42% of the safe box, behind-speaker the top 62%.
 - **One point per visual**: one item is drawn in `accent` (`highlight: true`, else a sensible
   default per template); everything else is `neutral` or `text`.
+
+## Entrances, steps and motion families
+
+**Entrances.** A visual may name how it arrives with `data.entrance`: `fade`, `rise`, `pop`,
+`bounce`, `slide-up`, `slide-left`, `draw-on`, `count-up` or `type`. Each lasts 300-500 ms
+(shorter on a short visual) and is built from item `transform` and `opacity`. Only `pop` (back-out,
+peak scale <= 1.12) and `bounce` (<= 3 bounces, settled by 600 ms) overshoot; values (bars,
+counts, rings, fills) never do. With no entrance and no family the old rise and fade is untouched.
+
+**Steps.** A visual's `data` may carry optional `steps: [{ atWord, do, target?, text? }]` (at most
+12). `atWord` is a transcript word index; `do` is `reveal`, `focus`, `win`, `lose`, `pill` or `title`;
+`target` names the part it acts on. Each step fires when its word is spoken. `validateVisual` and
+the MCP plan check report `STEP_OUTSIDE_ANCHOR`, `STEPS_OUT_OF_ORDER`, `STEP_TARGET_UNKNOWN`,
+`STEP_WORD_CUT` (the word was cut, so the step fires on the next kept word) and `STEPS_TOO_CLOSE`.
+
+**Motion family.** A style sets one reel-wide family in its slots, `motion.family`: `pop` (the
+`pop` entrance), `slide` (`slide-up`) or `type` (`type`). Render passes it as `family` on
+`VisualFrameRequest`. A visual's own `data.entrance` wins; an unknown family is a plan error;
+unset means today's motion.
 
 ## Templates
 
@@ -98,7 +119,8 @@ Each template lives in `src/templates/<id>/` and registers itself; see
 ## Proof frames
 
 Until render paints display lists, `test/proof` rasterises each template's settled frame to SVG
-(placeholder footage, safe area outlined in red):
+(placeholder footage, safe area outlined in red). The `stat-counter` is also drawn once per motion
+family (`FAMILY_PROOF_CASES`), mid-entrance and settled:
 
 ```sh
 VIZ_PROOF_DIR=packages/viz/test/proof/out pnpm vitest run --project unit packages/viz/test/proof

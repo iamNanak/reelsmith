@@ -4,7 +4,7 @@ import { canvasSize, type Canvas } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { validateVisual, visualFrame } from '../../src/index.js';
 import { displayListToSvg } from './display-list-svg.js';
-import { PROOF_CASES } from './proof-visuals.js';
+import { FAMILY_PROOF_CASES, MID_ENTRANCE_OFFSET_MS, PROOF_CASES } from './proof-visuals.js';
 
 /**
  * Proof frames: each template's settled frame at 9:16 and 16:9, rasterised to SVG by a test
@@ -39,5 +39,40 @@ describe('proof frames', () => {
         }
       });
     }
+  }
+});
+
+describe('proof frames by motion family', () => {
+  for (const proof of FAMILY_PROOF_CASES) {
+    it(`${proof.name} differs mid-entrance from the no-family frame and settles the same`, () => {
+      const size = canvasSize('9:16');
+      const startMs = proof.words[0]?.output.startMs ?? 0;
+      const window = { startMs, endMs: proof.words.at(-1)?.output.endMs ?? 0 };
+      const ask = {
+        visual: proof.visual,
+        theme: { id: 'proof' },
+        size,
+        window,
+        words: proof.words,
+      };
+      const mid = visualFrame({
+        ...ask,
+        family: proof.family,
+        atMs: startMs + MID_ENTRANCE_OFFSET_MS,
+      });
+      const plain = visualFrame({ ...ask, atMs: startMs + MID_ENTRANCE_OFFSET_MS });
+      expect(mid).not.toEqual(plain);
+      const settledAt = window.endMs;
+      const settled = visualFrame({ ...ask, family: proof.family, atMs: settledAt });
+      expect(settled.items.length).toBeGreaterThan(1);
+      if (outDir !== undefined) {
+        mkdirSync(outDir, { recursive: true });
+        writeFileSync(join(outDir, `${proof.name}-mid-9x16.svg`), displayListToSvg(mid, size));
+        writeFileSync(
+          join(outDir, `${proof.name}-settled-9x16.svg`),
+          displayListToSvg(settled, size),
+        );
+      }
+    });
   }
 });

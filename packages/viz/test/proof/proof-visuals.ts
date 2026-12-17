@@ -242,3 +242,18 @@ export const PROOF_CASES: readonly ProofCase[] = [
     words: spokenWords('people kept asking when the beta ships', 6),
   },
 ];
+
+/** A proof case drawn with a reel-wide motion family. Kept apart so the no-family snapshot is untouched. */
+export interface FamilyProofCase extends ProofCase {
+  readonly family: 'pop' | 'slide' | 'type';
+}
+
+const COUNTER = PROOF_CASES[0] as ProofCase;
+
+/** The `stat-counter` once per motion family. */
+export const FAMILY_PROOF_CASES: readonly FamilyProofCase[] = (
+  ['pop', 'slide', 'type'] as const
+).map((family) => ({ ...COUNTER, name: `stat-counter-${family}`, family }));
+
+/** ms from the first word: 40% into a 400 ms entrance that starts 200 ms ahead of it. */
+export const MID_ENTRANCE_OFFSET_MS = -40;

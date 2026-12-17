@@ -43,7 +43,7 @@ function pathSvg(item: Extract<DisplayItem, { kind: 'path' }>): string {
   return `<path d="${item.d}" fill="${fill}" fill-opacity="${String(fillOpacity)}"${stroke}/>`;
 }
 
-function itemSvg(item: DisplayItem): string {
+function itemShape(item: DisplayItem): string {
   switch (item.kind) {
     case 'rect':
       return `<rect x="${String(item.x)}" y="${String(item.y)}" width="${String(item.width)}" height="${String(item.height)}" rx="${String(item.radius ?? 0)}" fill="${color(item.fill)}" fill-opacity="${String(alpha(item.fill, item.opacity))}"/>`;
@@ -57,6 +57,16 @@ function itemSvg(item: DisplayItem): string {
     case 'image':
       return `<rect x="${String(item.x)}" y="${String(item.y)}" width="${String(item.width)}" height="${String(item.height)}" fill="#4a5568" fill-opacity="${String(item.opacity ?? 1)}"/><text x="${String(item.x + 12)}" y="${String(item.y + 40)}" font-size="28" fill="#fff">${escape(item.ref)}</text>`;
   }
+}
+
+/** Scale about the item's origin, then move by dx, dy; no transform draws the item as is. */
+function itemSvg(item: DisplayItem): string {
+  const t = item.transform;
+  const shape = itemShape(item);
+  if (t === undefined) return shape;
+  const move = `translate(${String(t.dx ?? 0)} ${String(t.dy ?? 0)})`;
+  const scale = `translate(${String(t.originX)} ${String(t.originY)}) scale(${String(t.scale)}) translate(${String(-t.originX)} ${String(-t.originY)})`;
+  return `<g transform="${move} ${scale}">${shape}</g>`;
 }
 
 /** Placeholder footage, the visual, then the unsafe zones outlined in red. */
