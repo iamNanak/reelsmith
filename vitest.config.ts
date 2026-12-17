@@ -5,6 +5,12 @@ import { defineConfig } from 'vitest/config';
 const sourceCondition = { conditions: ['@reelsmith/source'] };
 const sourceResolution = { resolve: sourceCondition, ssr: { resolve: sourceCondition } };
 
+// GitHub's Windows runners run the unit suite several times slower than a laptop, and a
+// different handful of tests ran past the 5 s default on each run. Locally and on the other
+// runners the default stays, so a test that really hangs is still caught fast.
+const slowRunner = process.env['CI'] !== undefined && process.platform === 'win32';
+const unitTimeoutMs = slowRunner ? 20_000 : 5_000;
+
 export default defineConfig({
   test: {
     projects: [
@@ -12,6 +18,7 @@ export default defineConfig({
         ...sourceResolution,
         test: {
           name: 'unit',
+          testTimeout: unitTimeoutMs,
           include: [
             'packages/*/src/**/*.test.ts',
             'packages/*/test/**/*.test.ts',

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -215,8 +215,11 @@ describe('createNodeAssetStore', () => {
     const store = storeFor(server);
     const pending = store.ensure(['model:beta'], {
       signal: controller.signal,
+      // Abort once bytes are on disk, not just counted: a slow disk (Windows CI) may not have
+      // written any yet, and an empty part rightly starts over instead of resuming.
       onProgress: (p) => {
-        if (p.percent >= 20) controller.abort();
+        const onDisk = statSync(join(root, 'models', 'beta.onnx.part'), { throwIfNoEntry: false });
+        if (p.percent >= 20 && (onDisk?.size ?? 0) > 0) controller.abort();
       },
     });
     expect(await pending).toMatchObject({ ok: false, error: { code: 'ABORTED' } });
