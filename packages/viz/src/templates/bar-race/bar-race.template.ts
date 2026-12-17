@@ -25,11 +25,6 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-/** The frame label is overlaid at low opacity, so it reserves no row. */
-function footerPx(ctx: FrameContext): number {
-  return ctx.bodyPx * 1.6;
-}
-
 function rowsOf(data: BarRaceData, ctx: FrameContext, body: Box): Rows {
   const textPx = ctx.bodyPx;
   const count = data.items.length;
@@ -99,7 +94,7 @@ function barItems(o: BarOptions): DisplayItem[] {
     kind: 'text',
     text: formatForSpeech(o.value, data.unit),
     x: body.x + width + rows.textPx * 0.3,
-    y: barY + (rows.thickness - rows.textPx) / 2,
+    y: Math.min(barY + (rows.thickness - rows.textPx) / 2, top + rows.rowHeight - rows.textPx),
     font: { ...displayFont(ctx.theme), sizePx: rows.textPx },
     align: 'left',
     color: isAccent ? 'accent' : 'text',
@@ -114,20 +109,60 @@ function positionOf(data: BarRaceData, ctx: FrameContext): number {
   return (data.frames.length - 1) * clamp01(raceEndMs <= 0 ? 1 : localMs / raceEndMs);
 }
 
-function frameLabelItems(ctx: FrameContext, body: Box, label: string): DisplayItem[] {
-  const px = footerPx(ctx);
+function labelPx(ctx: FrameContext): number {
+  return ctx.bodyPx * 1.25;
+}
+
+/** Width of the widest frame label, so the label never moves between frames. */
+interface LabelSize {
+  readonly text: string;
+  readonly width: number;
+}
+
+function widestLabel(data: BarRaceData, px: number): LabelSize {
+  const widths = data.frames.map((f) => ({ text: f.label, width: estimateTextWidth(f.label, px) }));
+  return widths.reduce((a, b) => (b.width > a.width ? b : a));
+}
+
+/** The frame label, right-aligned on the header row (the title's first line), at low opacity. */
+function frameLabelItems(ctx: FrameContext, y: number, label: LabelSize): DisplayItem[] {
   const block = textBlock(ctx, {
-    text: label,
+    text: label.text,
     path: 'data.frames',
-    x: body.x + body.width,
-    y: body.y + body.height - lineHeight(px),
-    maxWidth: body.width / 2,
-    preferredPx: px,
+    x: ctx.box.x + ctx.box.width,
+    y,
+    maxWidth: label.width + 1,
+    preferredPx: labelPx(ctx),
     font: displayFont(ctx.theme),
     align: 'right',
     color: 'text',
   });
   return block.items.map((item) => ({ ...item, opacity: 0.35 }));
+}
+
+interface Header {
+  readonly items: DisplayItem[];
+  readonly body: Box;
+  /** Top of the header row, where the frame label goes. */
+  readonly labelY: number;
+}
+
+/** Title (in the width the label leaves) and header row; the body keeps the full box width. */
+function headerOf(data: BarRaceData, ctx: FrameContext, widest: LabelSize): Header {
+  const hasTitle = data.title !== undefined;
+  const narrow = hasTitle
+    ? { ...ctx.box, width: ctx.box.width - widest.width - Math.round(ctx.minTextPx * 0.5) }
+    : ctx.box;
+  const titled = withTitle(
+    { ...ctx, box: narrow },
+    data.title ?? widest.text,
+    naturalHeight(data, ctx),
+  );
+  return {
+    items: hasTitle ? titled.items : [],
+    body: { ...titled.body, x: ctx.box.x, width: ctx.box.width },
+    labelY: titled.items.find((i) => i.kind === 'text')?.y ?? titled.body.y,
+  };
 }
 
 function naturalHeight(data: BarRaceData, ctx: FrameContext): number {
@@ -136,7 +171,8 @@ function naturalHeight(data: BarRaceData, ctx: FrameContext): number {
 }
 
 function frame(data: BarRaceData, ctx: FrameContext): DisplayItem[] {
-  const titled = withTitle(ctx, data.title, naturalHeight(data, ctx));
+  const widest = widestLabel(data, labelPx(ctx));
+  const titled = headerOf(data, ctx, widest);
   const body = titled.body;
   const bodyCtx = { ...ctx, box: body };
   const rows = rowsOf(data, bodyCtx, body);
@@ -158,7 +194,11 @@ function frame(data: BarRaceData, ctx: FrameContext): DisplayItem[] {
       accent,
     }),
   );
-  return [...frameLabelItems(bodyCtx, body, state.frameLabel), ...titled.items, ...bars];
+  const label = frameLabelItems(ctx, titled.labelY, {
+    text: state.frameLabel,
+    width: widest.width,
+  });
+  return [...label, ...titled.items, ...bars];
 }
 
 export const barRaceTemplate = defineTemplate({

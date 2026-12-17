@@ -1,6 +1,9 @@
+import type { Canvas } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { validateVisual } from '../../application/validate-visual.js';
+import type { DisplayItem } from '../../domain/display-list.js';
 import { EXIT_MS, HOLD_MS, LEAD_MS } from '../../domain/motion.js';
+import { estimateTextWidth } from '../../domain/text-fit.js';
 import { formatForSpeech } from '../../domain/number-format.js';
 import { frameAt, ofKind, texts, visualOf } from '../../../test/support/frames.js';
 
@@ -88,5 +91,64 @@ describe('bar-race', () => {
       'behind-speaker',
     );
     expect(validateVisual(dense).map((i) => i.code)).toContain('TOO_DENSE');
+  });
+
+  describe('frame label placement', () => {
+    interface Rect {
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+    }
+    const near = [
+      { label: '2023', values: [60, 90, 70] },
+      { label: '2024', values: [100, 99, 98] },
+    ];
+    const nearItems = [{ label: 'Alpha' }, { label: 'Beta' }, { label: 'Gamma' }];
+    const hit = (a: Rect, b: Rect): boolean =>
+      a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+    interface Boxed {
+      box: Rect;
+      label: boolean;
+    }
+
+    function boxOf(item: DisplayItem, plate: DisplayItem | undefined): Boxed | undefined {
+      if (item.kind === 'rect' && item !== plate) {
+        return { box: { x: item.x, y: item.y, w: item.width, h: item.height }, label: false };
+      }
+      if (item.kind !== 'text') return undefined;
+      const w = estimateTextWidth(item.text, item.font.sizePx);
+      const x = item.align === 'right' ? item.x - w : item.x;
+      return {
+        box: { x, y: item.y, w, h: item.font.sizePx },
+        label: near.some((f) => f.label === item.text),
+      };
+    }
+
+    function overlapsAt(spec: ReturnType<typeof visualOf>, canvas: Canvas, atMs: number): number {
+      const list = frameAt(spec, atMs, canvas);
+      const plate = ofKind(list, 'rect')[0];
+      const boxes = list.items.flatMap((i) => boxOf(i, plate) ?? []);
+      const label = boxes.filter((b) => b.label);
+      expect(label.length).toBeGreaterThan(0);
+      const others = boxes.filter((b) => !b.label);
+      return label.flatMap((l) => others.filter((b) => hit(l.box, b.box))).length;
+    }
+
+    function overlaps(spec: ReturnType<typeof visualOf>, canvas: Canvas): number {
+      let count = 0;
+      for (let t = 800; t <= 3560; t += 100) count += overlapsAt(spec, canvas, t);
+      return count;
+    }
+
+    for (const canvas of ['9:16', '16:9'] as const) {
+      for (const title of [undefined, 'Top three']) {
+        it(`the frame label never overlaps a bar or value (${canvas}, ${title ?? 'no title'})`, () => {
+          const spec = visualOf('bar-race', { title, items: nearItems, frames: near });
+          expect(overlaps(spec, canvas)).toBe(0);
+        });
+      }
+    }
   });
 });
