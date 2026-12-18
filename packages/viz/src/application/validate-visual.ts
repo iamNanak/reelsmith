@@ -118,6 +118,11 @@ export function visualStepChecks(visual: VizSpec): VizIssue[] {
   return stepIssues(parsed.data, visual.anchor, targets);
 }
 
+/** The template's own checks against the visual's anchor (e.g. scene pieces' words). */
+function anchorIssues(visual: VizSpec, template: VisualTemplate): VizIssue[] {
+  return template.anchorChecks?.(visual.data, visual.anchor) ?? [];
+}
+
 /** A split cuts in hard, so a named entrance on it never plays. */
 function splitEntranceIssues(visual: VizSpec): VizIssue[] {
   const data = visual.data as { entrance?: unknown } | null | undefined;
@@ -146,6 +151,7 @@ export function validateVisual(visual: VizSpec, options: ValidateVisualOptions =
     ...layoutIssue(visual, template),
     ...template.validate(visual.data),
     ...visualStepChecks(visual),
+    ...anchorIssues(visual, template),
     ...splitEntranceIssues(visual),
   ];
   if (issues.some((issue) => issue.severity === 'error')) return issues;

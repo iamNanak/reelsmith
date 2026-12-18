@@ -154,6 +154,44 @@ describe('visualStepChecks: a template that names its action targets', () => {
   });
 });
 
+describe('validateVisual: a template with anchor checks', () => {
+  // Test-only template: each item's word must sit inside the anchor.
+  registerTemplate(
+    defineTemplate({
+      id: 'test-anchor-checks',
+      summary: 'test only',
+      layouts: ['full-screen'],
+      slots: z.strictObject({ words: z.array(z.number()) }),
+      example: { words: [] },
+      anchorChecks: (data, anchor) =>
+        data.words
+          .filter((word) => word > anchor.endWord)
+          .map(() => ({
+            severity: 'error' as const,
+            code: 'PIECE_OUTSIDE_ANCHOR',
+            path: 'data.words',
+            message: 'outside',
+            hint: 'move it',
+          })),
+      frame: () => [],
+    }),
+  );
+  const visual = (data: Record<string, unknown>) => visualOf('test-anchor-checks', data);
+
+  it('reports what the hook finds against the anchor', () => {
+    expect(validateVisual(visual({ words: [2, 9] })).map((i) => i.code)).toEqual([
+      'PIECE_OUTSIDE_ANCHOR',
+    ]);
+    expect(validateVisual(visual({ words: [2, 5] }))).toEqual([]);
+  });
+
+  it('skips the hook when the data does not parse (the slot schema reports it)', () => {
+    expect(validateVisual(visual({ words: [9], extra: 1 })).map((i) => i.code)).toEqual([
+      'SLOT_INVALID',
+    ]);
+  });
+});
+
 describe('validateVisual: app UI on 9:16', () => {
   const appUi = { top: 0.15 };
   const font = { family: 'Inter', sizePx: 80, weight: 700 };

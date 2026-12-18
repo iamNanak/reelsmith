@@ -1,4 +1,4 @@
-import type { CanvasSize, PlanIssue } from '@reelsmith/schema';
+import type { CanvasSize, PlanIssue, WordAnchor } from '@reelsmith/schema';
 import { formatPath } from '@reelsmith/schema';
 import type { z } from 'zod';
 import { entranceSlot } from './slots.js';
@@ -47,6 +47,8 @@ export interface TemplateSpec<D> {
    * template takes no targets and the target check is skipped.
    */
   readonly actionTargets?: (data: D) => readonly string[];
+  /** Checks that need the visual's words (e.g. a piece's word inside the anchor). */
+  readonly anchorChecks?: (data: D, anchor: WordAnchor) => VizIssue[];
   /** Full-screen on the plain white stage (domain/stage.ts) instead of the theme's fill. */
   readonly stage?: boolean;
 }
@@ -65,6 +67,8 @@ export interface VisualTemplate {
   readonly frame: (data: unknown, ctx: FrameContext) => DisplayItem[];
   /** The action targets the data offers; undefined when the data does not parse. */
   readonly actionTargets?: (data: unknown) => readonly string[] | undefined;
+  /** Checks against the visual's anchor; empty when the data does not parse. */
+  readonly anchorChecks?: (data: unknown, anchor: WordAnchor) => VizIssue[];
 }
 
 /** Turns zod issues into issues under `data`. */
@@ -106,6 +110,17 @@ function actionTargetsOf<D>(spec: TemplateSpec<D>): Pick<VisualTemplate, 'action
   };
 }
 
+function anchorChecksOf<D>(spec: TemplateSpec<D>): Pick<VisualTemplate, 'anchorChecks'> {
+  const { anchorChecks } = spec;
+  if (anchorChecks === undefined) return {};
+  return {
+    anchorChecks(data, anchor) {
+      const parsed = spec.slots.safeParse(splitEntrance(data).rest);
+      return parsed.success ? anchorChecks(parsed.data, anchor) : [];
+    },
+  };
+}
+
 /** Wraps a typed template spec as a registrable template. */
 export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
   return {
@@ -116,6 +131,7 @@ export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
     example: spec.example,
     ...(spec.stage === true ? { stage: true } : {}),
     ...actionTargetsOf(spec),
+    ...anchorChecksOf(spec),
     validate(data) {
       const { rest, issues } = splitEntrance(data);
       const parsed = spec.slots.safeParse(rest);
