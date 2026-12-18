@@ -66,7 +66,7 @@ function reportTooShort(ctx: FrameContext, n: number, piece: Piece): void {
   ctx.report({
     severity: 'warning',
     code: 'CONNECTOR_TOO_SHORT',
-    path: `data.pieces.${String(n)}`,
+    path: `data.pieces[${String(n)}]`,
     message: `Piece ${String(n)} (${what}) has no room to show between them.`,
     hint: 'Leave an empty cell between the two pieces, or place them on a diagonal.',
   });

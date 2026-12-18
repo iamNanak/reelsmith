@@ -53,6 +53,13 @@ describe('visualImageIssues', () => {
     expect(visualImageIssues(plan, new Set())).toEqual([]);
   });
 
+  it('trims a glyph ref before testing it, as the viz picture slot does', () => {
+    const plan = planOn(['9:16'], {
+      visuals: [{ ...visual, data: { image: ' icon:rocket', items: [{ image: 'emoji:🔥 ' }] } }],
+    });
+    expect(visualImageIssues(plan, new Set())).toEqual([]);
+  });
+
   it('still flags a relative file path', () => {
     const plan = planOn(['9:16'], {
       visuals: [{ ...visual, data: { image: 'cup.png' } }],

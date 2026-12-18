@@ -70,7 +70,7 @@ describe('scene: a connector with no room between its pieces', () => {
           {
             severity: 'warning',
             code: 'CONNECTOR_TOO_SHORT',
-            path: 'data.pieces.3',
+            path: 'data.pieces[3]',
             message: `Piece 3 (${kind} from "a" to "b") has no room to show between them.`,
             hint: 'Leave an empty cell between the two pieces, or place them on a diagonal.',
           },
@@ -160,8 +160,17 @@ describe('scene: a label never stretches into a cell a connector crosses', () =>
     fire('a', 'top'),
     fire('b', 'bottom'),
     { kind: 'line', from: 'a', to: 'b' },
-    { id: 'c', kind: 'text', value: 'Income tax', place: 'left' },
+    { id: 'c', kind: 'text', value: 'Tax', place: 'left' },
   ];
+
+  it('reports a label that needs the crossed cell, and draws none of it', () => {
+    const long = pieces.map((p) => (p.id === 'c' ? { ...p, value: 'Income tax' } : p));
+    const issues = validateVisual(scene(long), { size: canvasSize('9:16') });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['TEXT_TOO_LONG', 'data.pieces[3].value'],
+    ]);
+    expect(textBoxes(frameAt(scene(long), SETTLED_MS))).toEqual([]);
+  });
 
   it('keeps the label out of the crossed centre cell, and the line clear of every label', () => {
     const list = frameAt(scene(pieces), SETTLED_MS);

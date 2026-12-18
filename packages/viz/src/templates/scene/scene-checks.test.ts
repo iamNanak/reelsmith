@@ -77,14 +77,14 @@ describe('sceneChecks: values', () => {
   it('rejects an unknown icon and suggests the closest names', () => {
     const [issue, ...rest] = sceneChecks(scene(icon('rocket-ship')));
     expect(rest).toEqual([]);
-    expect(issue).toMatchObject({ code: 'PIECE_VALUE_INVALID', path: 'data.pieces.0.value' });
+    expect(issue).toMatchObject({ code: 'PIECE_VALUE_INVALID', path: 'data.pieces[0].value' });
     expect(issue?.message).toMatch(/^Piece 0: no Lucide icon "rocket-ship"; closest: rocket, /u);
   });
 
   it('accepts an emoji with or without the emoji: prefix, and rejects one outside the pack', () => {
     expect(sceneChecks(scene(emoji('🔥')))).toEqual([]);
     expect(sceneChecks(scene(emoji('emoji:🔥')))).toEqual([]);
-    expect(codes(scene(emoji('🦄')))).toEqual([['PIECE_VALUE_INVALID', 'data.pieces.0.value']]);
+    expect(codes(scene(emoji('🦄')))).toEqual([['PIECE_VALUE_INVALID', 'data.pieces[0].value']]);
   });
 
   it('reports a glyph prefix that does not match the kind', () => {
@@ -92,7 +92,7 @@ describe('sceneChecks: values', () => {
     expect(rest).toEqual([]);
     expect(issue).toMatchObject({
       code: 'PIECE_VALUE_INVALID',
-      path: 'data.pieces.0.value',
+      path: 'data.pieces[0].value',
       message: 'Piece 0: value has the icon: prefix but kind is emoji; set kind to icon',
     });
     expect(sceneChecks(scene(icon('emoji:🔥')))[0]?.message).toBe(
@@ -103,24 +103,24 @@ describe('sceneChecks: values', () => {
   it('needs text to have a value and a number to have a digit within 12 characters', () => {
     const number = (value: string): Piece => ({ kind: 'number', value, place: 'center' });
     expect(codes(scene({ kind: 'text', place: 'left' }))).toEqual([
-      ['PIECE_VALUE_INVALID', 'data.pieces.0.value'],
+      ['PIECE_VALUE_INVALID', 'data.pieces[0].value'],
     ]);
     expect(sceneChecks(scene(number('₹4.5 lakh')))).toEqual([]);
-    expect(codes(scene(number('lots')))).toEqual([['PIECE_VALUE_INVALID', 'data.pieces.0.value']]);
+    expect(codes(scene(number('lots')))).toEqual([['PIECE_VALUE_INVALID', 'data.pieces[0].value']]);
     expect(codes(scene(number('1234567890123')))).toEqual([
-      ['PIECE_VALUE_INVALID', 'data.pieces.0.value'],
+      ['PIECE_VALUE_INVALID', 'data.pieces[0].value'],
     ]);
   });
 
   it('needs a place on every piece that is not an arrow or line, and no from/to', () => {
     expect(codes(scene({ kind: 'text', value: 'a' }))).toEqual([
-      ['PIECE_PLACE_MISSING', 'data.pieces.0.place'],
+      ['PIECE_PLACE_MISSING', 'data.pieces[0].place'],
     ]);
     const pieces: Piece[] = [
       { id: 'a', kind: 'text', value: 'a', place: 'left' },
       { kind: 'text', value: 'b', place: 'right', from: 'a' },
     ];
-    expect(codes(scene(...pieces))).toEqual([['PIECE_FIELD_NOT_ALLOWED', 'data.pieces.1.from']]);
+    expect(codes(scene(...pieces))).toEqual([['PIECE_FIELD_NOT_ALLOWED', 'data.pieces[1].from']]);
   });
 
   it('needs from and to on an arrow or line, and no value or place', () => {
@@ -130,12 +130,12 @@ describe('sceneChecks: values', () => {
     }));
     expect(sceneChecks(scene(...ends, { kind: 'arrow', from: 'a', to: 'b' }))).toEqual([]);
     expect(codes(scene(...ends, { kind: 'line', from: 'a' }))).toEqual([
-      ['PIECE_ENDS_MISSING', 'data.pieces.2.to'],
+      ['PIECE_ENDS_MISSING', 'data.pieces[2].to'],
     ]);
     const extra: Piece = { kind: 'arrow', from: 'a', to: 'b', value: 'x', place: 'top' };
     expect(codes(scene(...ends, extra))).toEqual([
-      ['PIECE_FIELD_NOT_ALLOWED', 'data.pieces.2.value'],
-      ['PIECE_FIELD_NOT_ALLOWED', 'data.pieces.2.place'],
+      ['PIECE_FIELD_NOT_ALLOWED', 'data.pieces[2].value'],
+      ['PIECE_FIELD_NOT_ALLOWED', 'data.pieces[2].place'],
     ]);
   });
 
@@ -144,7 +144,7 @@ describe('sceneChecks: values', () => {
       { id: 'a', kind: 'text', value: 'a', place: 'left' },
       { kind: 'text', value: 'b', place: { nextTo: 'a', side: 'left' } },
     ];
-    expect(codes(scene(...pieces))).toEqual([['PIECE_OFF_GRID', 'data.pieces.1.place']]);
+    expect(codes(scene(...pieces))).toEqual([['PIECE_OFF_GRID', 'data.pieces[1].place']]);
   });
 });
 
@@ -166,7 +166,7 @@ describe('sceneChecks: connector paths', () => {
       {
         severity: 'error',
         code: 'PIECE_ON_CONNECTOR_PATH',
-        path: 'data.pieces.3',
+        path: 'data.pieces[3]',
         message: 'Piece 3 (arrow from "a" to "b") runs through piece 1 at center.',
         hint: 'Move that piece to another cell, or connect pieces that are next to each other or on a diagonal.',
       },
@@ -201,7 +201,7 @@ describe('sceneAnchorChecks', () => {
       expect.objectContaining({
         severity: 'error',
         code: 'PIECE_OUTSIDE_ANCHOR',
-        path: 'data.pieces.1.atWord',
+        path: 'data.pieces[1].atWord',
         message: "Piece 1 is on word 21, outside this visual's words 10-20.",
       }),
     ]);

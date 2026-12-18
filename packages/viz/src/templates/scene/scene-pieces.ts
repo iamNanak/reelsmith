@@ -54,7 +54,7 @@ function fitOptions(ctx: FrameContext, piece: Piece, room: Box) {
 }
 
 function fitBlock(ctx: FrameContext, piece: Piece & { n: number }, room: Box): TextBlock {
-  const path = `data.pieces.${String(piece.n)}.value`;
+  const path = `data.pieces[${String(piece.n)}].value`;
   return textBlock(ctx, { ...fitOptions(ctx, piece, room), path, x: 0, y: 0, align: 'center' });
 }
 
@@ -67,6 +67,14 @@ function textRoom(plan: ScenePlan, n: number): Box {
 }
 
 /**
+ * A text that does not fit its room is already reported (TEXT_TOO_LONG): nothing of it is drawn,
+ * so no text spills out of its span and no second, unfixable issue follows.
+ */
+function spilled(room: Box, cell: Box): PieceShape {
+  return { box: { ...room, y: cell.y, height: cell.height }, draw: () => [] };
+}
+
+/**
  * A text or number piece: fitted to its room (see textRoom), centred on its own cell and pushed
  * sideways only as far as the room needs.
  */
@@ -75,6 +83,7 @@ function textShape(ctx: FrameContext, plan: ScenePlan, n: number): PieceShape {
   const cell = cellBox(plan.grid, plan.cells.get(n) as SceneCell);
   const room = textRoom(plan, n);
   const block = fitBlock(ctx, { ...piece, n }, room);
+  if (block.width > room.width) return spilled(room, cell);
   const half = block.width / 2;
   const centre = boxCentre(cell).x;
   const x = Math.min(Math.max(centre, room.x + half), room.x + room.width - half);

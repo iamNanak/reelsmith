@@ -64,6 +64,16 @@ describe('scene: number size', () => {
   });
 });
 
+describe('scene: a label that does not fit', () => {
+  it('reports only TEXT_TOO_LONG, at the piece, and draws nothing outside its room', () => {
+    const pieces = [text('a', 'Monthly fee', 'top-left'), fire('b', 'top')];
+    const issues = validateVisual(scene(pieces), { size: canvasSize('9:16') });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([
+      ['TEXT_TOO_LONG', 'data.pieces[0].value'],
+    ]);
+  });
+});
+
 describe('scene: a label may use the empty cells beside it on its row', () => {
   it('fits "Salary" on 9:16 with an empty cell beside it', () => {
     expect(codes([text('a', 'Salary', 'left'), fire('b', 'right')])).toEqual([]);

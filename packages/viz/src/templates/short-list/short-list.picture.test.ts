@@ -198,6 +198,20 @@ describe('short-list pictures', () => {
     expect(glyphs).toBeGreaterThan(4 + 2);
   });
 
+  it('centres the bullet on its first text line in a pictured row', () => {
+    const frame = frameAt(
+      list({ items: ['Cold', { text: 'Hook', image: 'emoji:🔥' }, 'Warm'] }),
+      SETTLE_AT_MS,
+    );
+    const hook = num(textOf(frame, 'Hook')?.y);
+    const px = num(textOf(frame, 'Hook')?.font.sizePx);
+    const [, , cy, r] =
+      /^M([\d.-]+),([\d.-]+)A([\d.-]+)/u.exec(ofKind(frame, 'path')[1]?.d ?? '') ?? [];
+    const bulletCy = Number(cy);
+    expect(Math.abs(bulletCy - (hook + lineHeight(px) / 2))).toBeLessThanOrEqual(1);
+    expect(Number(r)).toBeGreaterThan(0);
+  });
+
   it('draws a picture box for every pictured item, glyphs included', () => {
     const frame = frameAt(list({ items: pictured }, 'full-screen'), SETTLE_AT_MS);
     expect(ofKind(frame, 'image').map((i) => i.ref)).toEqual(['emoji:1f525', CUP]);

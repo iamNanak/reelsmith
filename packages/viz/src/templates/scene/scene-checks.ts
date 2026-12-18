@@ -15,7 +15,7 @@ import {
 const MAX_PIECES = 6;
 const MAX_NUMBER_LENGTH = 12;
 
-const at = (n: number, field: string): string => `data.pieces.${String(n)}.${field}`;
+const at = (n: number, field: string): string => `data.pieces[${String(n)}].${field}`;
 
 function issue(code: string, path: string, text: { message: string; hint: string }): VizIssue {
   return { severity: 'error', code, path, ...text };
@@ -130,7 +130,7 @@ function pathIssues(pieces: readonly Piece[], cells: ReadonlyMap<number, SceneCe
       const piece = pieces[n] as Piece;
       const what = `${piece.kind} from "${piece.from ?? ''}" to "${piece.to ?? ''}"`;
       return [
-        issue('PIECE_ON_CONNECTOR_PATH', `data.pieces.${String(n)}`, {
+        issue('PIECE_ON_CONNECTOR_PATH', `data.pieces[${String(n)}]`, {
           message: `Piece ${String(n)} (${what}) runs through piece ${String(other)} at ${cell}.`,
           hint: 'Move that piece to another cell, or connect pieces that are next to each other or on a diagonal.',
         }),

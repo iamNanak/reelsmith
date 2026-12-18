@@ -81,6 +81,7 @@ export function dropsPictures(
 ): boolean {
   if (!pictured) return false;
   const px = blocks[0]?.sizePx ?? ctx.bodyPx;
+  // A guard only: pictureSide is about 1.5 x px and px >= minTextPx, so this does not fire today.
   if (pictureSide(px) >= 1.4 * ctx.minTextPx) return false;
   reportDropped(ctx);
   return true;
@@ -169,9 +170,12 @@ export function rowParts({ block, top, body, accent, tone, picture }: Row): {
   text: DisplayItem[];
 } {
   const px = block.sizePx;
+  // From the first line's own y, so a text centred in a taller (pictured) row keeps its bullet.
+  // A pictured row centres on the line's middle; plain rows keep their 0.55 x px (drawn as before).
+  const inLine = picture === undefined ? px * 0.55 : lineHeight(px) / 2;
   const bullet = dot({
     cx: body.x + Math.round(px * 0.2),
-    cy: top + px * 0.55,
+    cy: top + (block.items[0]?.y ?? 0) + inLine,
     r: Math.round(px * 0.16),
     fill: tone ?? (accent ? 'accent' : 'neutral'),
   });

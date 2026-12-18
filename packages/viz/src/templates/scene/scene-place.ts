@@ -17,7 +17,7 @@ const STEP: Readonly<Record<Side, readonly [number, number]>> = {
 };
 
 const at = (n: number, field?: string): string =>
-  `data.pieces.${String(n)}${field === undefined ? '' : `.${field}`}`;
+  `data.pieces[${String(n)}]${field === undefined ? '' : `.${field}`}`;
 
 /** The cell one step to `side` of `cell`, or undefined off the 3×3 grid. */
 function neighbour(cell: SceneCell, side: Side): SceneCell | undefined {

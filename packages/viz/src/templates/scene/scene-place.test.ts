@@ -41,7 +41,7 @@ describe('placePieces', () => {
 
   it('reports a neighbour outside the grid', () => {
     const pieces = [icon('left', 'a'), icon({ nextTo: 'a', side: 'left' }, 'b')];
-    expect(codes(pieces)).toEqual([['PIECE_OFF_GRID', 'data.pieces.1.place']]);
+    expect(codes(pieces)).toEqual([['PIECE_OFF_GRID', 'data.pieces[1].place']]);
     expect(placePieces(pieces).cells.has(1)).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe('placePieces', () => {
       expect.objectContaining({
         severity: 'error',
         code: 'PIECE_PLACE_CYCLE',
-        path: 'data.pieces.0.place',
+        path: 'data.pieces[0].place',
         message: expect.stringContaining('a → b → a') as string,
       }),
     ]);
@@ -61,7 +61,7 @@ describe('placePieces', () => {
 
   it('reports a piece placed next to itself as a loop', () => {
     expect(codes([icon({ nextTo: 'a' }, 'a')])).toEqual([
-      ['PIECE_PLACE_CYCLE', 'data.pieces.0.place'],
+      ['PIECE_PLACE_CYCLE', 'data.pieces[0].place'],
     ]);
   });
 
@@ -71,7 +71,7 @@ describe('placePieces', () => {
     expect(issues).toEqual([
       expect.objectContaining({
         code: 'PIECES_OVERLAP',
-        path: 'data.pieces.2.place',
+        path: 'data.pieces[2].place',
         message: 'Piece 2 ("c") and piece 0 ("a") both land on "center".',
         hint: 'Move one of them to a free cell. Free cells: top-left, top, top-right, right, bottom-left, bottom, bottom-right.',
       }),
@@ -80,7 +80,7 @@ describe('placePieces', () => {
 
   it('reports a duplicate id', () => {
     expect(codes([icon('left', 'a'), icon('right', 'a')])).toEqual([
-      ['PIECE_ID_DUPLICATE', 'data.pieces.1.id'],
+      ['PIECE_ID_DUPLICATE', 'data.pieces[1].id'],
     ]);
   });
 
@@ -91,12 +91,12 @@ describe('placePieces', () => {
     expect(issues.map((issue) => [issue.code, issue.path, issue.message])).toEqual([
       [
         'PIECE_TARGET_UNKNOWN',
-        'data.pieces.1.place',
+        'data.pieces[1].place',
         'Piece 1 points at "ghost", but no piece has that id',
       ],
       [
         'PIECE_TARGET_UNKNOWN',
-        'data.pieces.2.to',
+        'data.pieces[2].to',
         'Piece 2 points at "boss", but no piece has that id',
       ],
     ]);
@@ -115,7 +115,7 @@ describe('placePieces', () => {
       { id: 'link', kind: 'line', from: 'a', to: 'b' },
       { kind: 'arrow', from: 'a', to: 'link' },
     ];
-    expect(codes(pieces)).toEqual([['PIECE_TARGET_UNKNOWN', 'data.pieces.3.to']]);
+    expect(codes(pieces)).toEqual([['PIECE_TARGET_UNKNOWN', 'data.pieces[3].to']]);
   });
 
   it('never gives an arrow or line a cell', () => {

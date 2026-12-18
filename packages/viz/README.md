@@ -146,7 +146,8 @@ Each template lives in `src/templates/<id>/` and registers itself; see
 **Pictures.** `versus` (left/right), `comparison-bars` (item) and `short-list` (object items) take an
 `image` (`pictureSlot`). With no room the pictures are dropped, the frame is laid out as without
 them and `PICTURES_DROPPED` warns (hint: use full-screen, or fewer or shorter items). The floor is
-2 x `minTextPx` for `versus` and 1.4 x `minTextPx` for bar and list rows. In `comparison-bars` the
+2 x `minTextPx` for `versus` and 1.4 x `minTextPx` for `comparison-bars` rows; `short-list` drops
+its pictures when the pictured list would overflow a frame that fits without them. In `comparison-bars` the
 pictures take their own left column and every row shifts by the same amount.
 
 **Anchor checks.** A template may set `anchorChecks(data, anchor)`; `validateVisual` calls it with
