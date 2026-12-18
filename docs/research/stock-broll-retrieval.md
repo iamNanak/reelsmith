@@ -1905,9 +1905,9 @@ Some gaps above are already covered by the motion master plan
 | Icons (4.1, B.2, B.4): Lucide pack, pinned and hash-checked | Phase 3 #18 (`icon:lucide`, `find_icon` tool)              | Merged on local main d59bed8                      |
 | More emoji (4.1, B.4)                                       | Phase 3 #12 (table from 38 to about 120 Noto files)        | Merged on local main d59bed8                      |
 | An `image` slot taking `icon:` and `emoji:` (B.4)           | Phase 3 #12 (shared `glyphSlot`)                           | Merged on local main d59bed8                      |
-| Cut-out object pictures from stock search (B.6)             | Phase 3 #11 (PNG with alpha per item)                      | In progress (3B)                                  |
+| Cut-out object pictures from stock search (B.6)             | Phase 3 #11 (PNG with alpha per item)                      | Merged on local main 604c966                      |
 | Named entrances the agent picks (B.6 type moves)            | Phase 3 #19 (`entrance` on pieces and visuals)             | Merged on local main d59bed8                      |
-| Icon and word compositions (B.6 objects)                    | Phase 3 #21 (`scene` template, engine-placed 3×3 grid)     | In progress (3B)                                  |
+| Icon and word compositions (B.6 objects)                    | Phase 3 #21 (`scene` template, engine-placed 3×3 grid)     | Merged on local main 604c966                      |
 | A web page shown as proof (B.3 UI showcase)                 | Phase 5 (`source-card`: screenshot plus highlighted quote) | Merged on local main 160b6dc                      |
 | Several B-roll clips at once (B.6 objects, collage)         | Phase 7 #10 (`collage` layout)                             | Merged on local main 775a1bd (pictures and video) |
 | Brand logos (`logo:` slot)                                  | Not planned; add to Phase 3's `glyphSlot` later            | Open                                              |
