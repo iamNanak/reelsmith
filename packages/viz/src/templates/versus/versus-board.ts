@@ -2,7 +2,7 @@ import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import type { FrameContext } from '../../domain/template.js';
 import { lineHeight } from '../../domain/text-fit.js';
 import { bodyFont } from '../../domain/theme.js';
-import type { BoardState, BoardText } from '../../layout/step-effects.js';
+import type { BoardText } from '../../layout/step-effects.js';
 import { textBlock, type TextBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import type { SlotText } from './versus-texts.js';
@@ -86,14 +86,12 @@ export function pillLayout(
 }
 
 /** The pill: a rounded `win` rect with its text, centred under the cards, fading in. */
-export function pillItems(
-  ctx: FrameContext,
-  pill: NonNullable<BoardState['pill']>,
-  at: { readonly layout: PillLayout; readonly centerX: number; readonly top: number },
-): DisplayItem[] {
+type PillAt = { readonly layout: PillLayout; readonly centerX: number; readonly top: number };
+
+function onePill(ctx: FrameContext, text: string, at: PillAt): DisplayItem[] {
   const pad = pillPadding(ctx);
   const { px, maxWidth } = at.layout;
-  const block = pillText(ctx, { text: pill.text, path: 'data.actions' }, { maxWidth, px });
+  const block = pillText(ctx, { text, path: 'data.actions' }, { maxWidth, px });
   const width = Math.ceil(block.width) + 2 * pad.x;
   const height = block.height + 2 * pad.y;
   const rect: DisplayItem = {
@@ -102,6 +100,18 @@ export function pillItems(
     fill: 'win',
     radius: Math.round((lineHeight(block.sizePx) + 2 * pad.y) / 2),
   };
-  const text = block.items.map((item) => ({ ...item, x: at.centerX, y: item.y + at.top + pad.y }));
-  return [rect, ...text].map((item) => fadeItem(item, pill.progress));
+  const lines = block.items.map((item) => ({ ...item, x: at.centerX, y: item.y + at.top + pad.y }));
+  return [rect, ...lines];
+}
+
+/**
+ * The pill: a rounded `win` rect with its text, centred under the cards. The first fades in;
+ * a later one cross-fades from the one before.
+ */
+export function pillItems(ctx: FrameContext, pill: BoardText, at: PillAt): DisplayItem[] {
+  const fresh = onePill(ctx, pill.text, at).map((i) => fadeItem(i, pill.progress));
+  const { prevText } = pill;
+  if (prevText === undefined || prevText === pill.text || pill.progress >= 1) return fresh;
+  const old = onePill(ctx, prevText, at).map((i) => fadeItem(i, 1 - pill.progress));
+  return [...old, ...fresh];
 }

@@ -143,6 +143,17 @@ describe('versus actions', () => {
     expect(pillLines(settled)[0]?.y ?? 0).toBeGreaterThan(pill?.y ?? Infinity);
   });
 
+  it('cross-fades a second pill from the first', () => {
+    const visual = board([
+      { atWord: 2, do: 'pill', text: 'Renting cheaper' },
+      { atWord: 4, do: 'pill', text: 'Buying cheaper' },
+    ]);
+    const swapping = texts(frameAt(visual, at(4) + 100));
+    expect(swapping).toContain('Renting cheaper');
+    expect(swapping).toContain('Buying cheaper');
+    expect(texts(frameAt(visual, after(4)))).not.toContain('Renting cheaper');
+  });
+
   it('swaps the title and the values for the next scenario, and the winner flips', () => {
     const visual = board([
       ...reveals,
