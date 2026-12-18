@@ -5,7 +5,7 @@ import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { withTitle } from '../../layout/title.js';
 import { connectorShape } from './scene-arrows.js';
 import { sceneAnchorChecks, sceneChecks } from './scene-checks.js';
-import { sceneGrid } from './scene-grid.js';
+import { crossedCells, sceneGrid } from './scene-grid.js';
 import { countedText, pieceShapes, type PieceShape, type ScenePlan } from './scene-pieces.js';
 import { placePieces } from './scene-place.js';
 import { entering, entranceOf, halfIn, sceneStarts } from './scene-timing.js';
@@ -53,7 +53,23 @@ function connectorItems(f: SceneFrame, n: number): DisplayItem[] {
   if (from === undefined || to === undefined) return [];
   const kind = piece.kind === 'arrow' ? 'arrow' : 'line';
   const shape = connectorShape(f.ctx, f.grid, { kind, from: from.box, to: to.box });
-  return shape === undefined ? [] : enter(f, n, { items: [shape.path], box: shape.box });
+  if (shape === undefined) {
+    reportTooShort(f.ctx, n, piece);
+    return [];
+  }
+  return enter(f, n, { items: [shape.path], box: shape.box });
+}
+
+/** The pieces sit too close for the arrow or line to read: it is left out, with a warning. */
+function reportTooShort(ctx: FrameContext, n: number, piece: Piece): void {
+  const what = `${piece.kind} from "${piece.from ?? ''}" to "${piece.to ?? ''}"`;
+  ctx.report({
+    severity: 'warning',
+    code: 'CONNECTOR_TOO_SHORT',
+    path: `data.pieces.${String(n)}`,
+    message: `Piece ${String(n)} (${what}) has no room to show between them.`,
+    hint: 'Leave an empty cell between the two pieces, or place them on a diagonal.',
+  });
 }
 
 /** A number counting up over its count-up entrance, at the size of its final text. */
@@ -79,10 +95,12 @@ function pieceFrame(f: SceneFrame, n: number): DisplayItem[] {
 /** Title on top; the 3×3 grid fills the rest; each piece enters on its word. */
 function frame(data: SceneData, ctx: FrameContext): DisplayItem[] {
   const titled = withTitle(ctx, data.title);
+  const { cells } = placePieces(data.pieces);
   const plan = {
     grid: sceneGrid(titled.body),
     pieces: data.pieces,
-    cells: placePieces(data.pieces).cells,
+    cells,
+    crossed: crossedCells(data.pieces, cells),
   };
   const base = {
     ...plan,
@@ -97,7 +115,7 @@ function frame(data: SceneData, ctx: FrameContext): DisplayItem[] {
 export const sceneTemplate = defineTemplate({
   id: 'scene',
   summary:
-    'A small diagram that builds piece by piece on a 3×3 grid: icons, emoji, short text and numbers on cells, joined by arrows or lines that draw on; each piece appears on its spoken word (a cut word: the next spoken one; none after it: from the start) and the newest is highlighted. Place a piece on a cell or next to another piece. Labels: one or two short words; on 9:16 a word of up to 5 letters, or up to 12 when the cell beside it on the row is empty (9 when a text piece on the far side shares that cell); write numbers short (₹4.5L, 25k). Data: title?, pieces (1–6: { id?, kind: icon|emoji|text|number|arrow|line, value, atWord?, entrance?, place: cell or { nextTo, side? }, from/to for arrow|line })',
+    'A small diagram that builds piece by piece on a 3×3 grid: icons, emoji, short text and numbers on cells, joined by arrows or lines that draw on; each piece appears on its spoken word (a cut word: the next spoken one; none after it: from the start) and the newest is highlighted. Place a piece on a cell or next to another piece. Labels: one or two short words; on 9:16 a word of up to 5 letters, or up to 12 when the cell beside it on the row is empty and no arrow or line runs through it (9 when a text piece on the far side shares that cell); write numbers short (₹4.5L, 25k). Data: title?, pieces (1–6: { id?, kind: icon|emoji|text|number|arrow|line, value, atWord?, entrance?, place: cell or { nextTo, side? }, from/to for arrow|line })',
   layouts: ['full-screen', 'split'],
   slots: SceneSlots,
   example: {

@@ -1,5 +1,5 @@
 import type { Box } from '../../domain/safe-area.js';
-import { SCENE_CELLS, type Piece, type SceneCell } from './slots.schema.js';
+import { isConnector, SCENE_CELLS, type Piece, type SceneCell } from './slots.schema.js';
 
 /** The 3×3 grid in canvas px: its box and one cell's size. */
 export interface SceneGrid {
@@ -32,6 +32,13 @@ export function boxCentre(box: Box): { x: number; y: number } {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+/** Where the pieces sit, and the cells their arrows and lines run through. */
+export interface PlacedPieces {
+  readonly pieces: readonly Piece[];
+  readonly cells: ReadonlyMap<number, SceneCell>;
+  readonly crossed: ReadonlySet<SceneCell>;
+}
+
 /** A left-to-right stretch of a row, in canvas px. */
 export interface Span {
   readonly x: number;
@@ -47,10 +54,14 @@ interface RowPieces {
   readonly pieces: readonly Piece[];
 }
 
-/** What one row holds: the piece index on each column, if any. */
-function rowPieces(cells: ReadonlyMap<number, SceneCell>, row: number): (number | undefined)[] {
+/** A cell an arrow or line runs through: taken, but by no label (never shared). */
+const CROSSED = -1;
+
+/** What one row holds: the piece index on each column (CROSSED under a connector), if any. */
+function rowPieces(placed: PlacedPieces, row: number): (number | undefined)[] {
   const cols: (number | undefined)[] = [undefined, undefined, undefined];
-  for (const [n, cell] of cells) if (rowOf(cell) === row) cols[colOf(cell)] = n;
+  for (const cell of placed.crossed) if (rowOf(cell) === row) cols[colOf(cell)] = CROSSED;
+  for (const [n, cell] of placed.cells) if (rowOf(cell) === row) cols[colOf(cell)] = n;
   return cols;
 }
 
@@ -76,13 +87,9 @@ function freeCells(row: RowPieces, col: number, step: number): number {
  * beside it (shared with a text piece on the far side). It depends on where every piece is
  * placed, not on which are shown yet, so a label never moves when a later piece appears.
  */
-export function textSpan(
-  grid: SceneGrid,
-  placed: { pieces: readonly Piece[]; cells: ReadonlyMap<number, SceneCell> },
-  n: number,
-): Span {
+export function textSpan(grid: SceneGrid, placed: PlacedPieces, n: number): Span {
   const cell = placed.cells.get(n) ?? 'center';
-  const cols = rowPieces(placed.cells, rowOf(cell));
+  const cols = rowPieces(placed, rowOf(cell));
   const col = colOf(cell);
   const row = { cols, pieces: placed.pieces };
   const left = freeCells(row, col, -1);
@@ -91,4 +98,43 @@ export function textSpan(
     x: grid.box.x + (col - left) * grid.cellW,
     width: (1 + left + right) * grid.cellW,
   };
+}
+
+/** Samples per connector when finding the cells it runs through. */
+const SAMPLES = 60;
+
+/** The cells, other than its two ends, that the straight line between two cells' centres crosses. */
+function cellsBetween(from: SceneCell, to: SceneCell): SceneCell[] {
+  const [r0, c0, r1, c1] = [rowOf(from), colOf(from), rowOf(to), colOf(to)];
+  const found = new Set<SceneCell>();
+  // Mid-step samples never land exactly on a cell corner, which a line between diagonal
+  // neighbours only touches.
+  for (let k = 0; k < SAMPLES; k += 1) {
+    const t = (k + 0.5) / SAMPLES;
+    const row = Math.min(2, Math.floor(r0 + 0.5 + (r1 - r0) * t));
+    const col = Math.min(2, Math.floor(c0 + 0.5 + (c1 - c0) * t));
+    const cell = SCENE_CELLS[row * 3 + col] as SceneCell;
+    if (cell !== from && cell !== to) found.add(cell);
+  }
+  return [...found];
+}
+
+/**
+ * Every cell an arrow or line runs through between its two pieces. Worked out once per scene
+ * from where the pieces are placed; a label's span never takes these cells.
+ */
+export function crossedCells(
+  pieces: readonly Piece[],
+  cells: ReadonlyMap<number, SceneCell>,
+): Set<SceneCell> {
+  const cellOf = (id: string | undefined): SceneCell | undefined =>
+    cells.get(pieces.findIndex((piece) => piece.id !== undefined && piece.id === id));
+  const crossed = new Set<SceneCell>();
+  for (const piece of pieces) {
+    if (!isConnector(piece)) continue;
+    const [from, to] = [cellOf(piece.from), cellOf(piece.to)];
+    if (from === undefined || to === undefined) continue;
+    for (const cell of cellsBetween(from, to)) crossed.add(cell);
+  }
+  return crossed;
 }

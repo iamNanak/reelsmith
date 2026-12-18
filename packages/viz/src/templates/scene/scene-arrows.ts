@@ -3,8 +3,12 @@ import type { Box } from '../../domain/safe-area.js';
 import type { FrameContext } from '../../domain/template.js';
 import { boxCentre, type SceneGrid } from './scene-grid.js';
 
-/** Space left between a piece's box and a connector's end, as a share of the cell's short side. */
-const GAP_SHARE = 0.05;
+/**
+ * Space left between a piece's box and a connector's end, as a share of the cell's short side.
+ * Two glyphs (0.7) on neighbouring cells leave a 0.22 shaft, just over the 0.20 minimum (a head
+ * plus both gaps), so neighbouring icons can still be joined.
+ */
+const GAP_SHARE = 0.04;
 const HEAD_SHARE = 0.12;
 const HEAD_ANGLE = Math.PI / 6;
 
@@ -26,6 +30,9 @@ export interface ConnectorShape {
   readonly box: Box;
 }
 
+const within = (box: Box, p: Point): boolean =>
+  p.x > box.x && p.x < box.x + box.width && p.y > box.y && p.y < box.y + box.height;
+
 const fmt = (value: number): string => String(Number(value.toFixed(2)));
 const at = (p: Point): string => `${fmt(p.x)} ${fmt(p.y)}`;
 
@@ -36,7 +43,10 @@ function exitDistance(box: Box, ux: number, uy: number): number {
   return Math.min(across, down);
 }
 
-/** The two ends, a gap outside each box on the line between their centres; none without room. */
+/**
+ * The two ends, a gap outside each box on the line between their centres. None when the shaft
+ * between them would be shorter than an arrowhead plus both gaps: too short to read.
+ */
 function ends(grid: SceneGrid, c: ConnectorDraw): [Point, Point] | undefined {
   const a = boxCentre(c.from);
   const b = boxCentre(c.to);
@@ -47,7 +57,7 @@ function ends(grid: SceneGrid, c: ConnectorDraw): [Point, Point] | undefined {
   const gap = GAP_SHARE * grid.unit;
   const pullA = exitDistance(c.from, ux, uy) + gap;
   const pullB = exitDistance(c.to, ux, uy) + gap;
-  if (pullA + pullB >= length) return undefined;
+  if (length - pullA - pullB < HEAD_SHARE * grid.unit + 2 * gap) return undefined;
   return [
     { x: a.x + ux * pullA, y: a.y + uy * pullA },
     { x: b.x - ux * pullB, y: b.y - uy * pullB },
@@ -75,7 +85,8 @@ function strokeBox(points: readonly Point[], pad: number): Box {
 
 /**
  * A straight arrow or line between two pieces' boxes, ending a gap outside each, as one path so a
- * `trim` draws the shaft first and the head last. Undefined when the boxes leave no room.
+ * `trim` draws the shaft first and the head last. Undefined when the boxes leave no room for a
+ * readable shaft, or the head would reach into either box.
  */
 export function connectorShape(
   ctx: FrameContext,
@@ -86,11 +97,13 @@ export function connectorShape(
   if (line === undefined) return undefined;
   const [start, end] = line;
   const head = c.kind === 'arrow' ? wings(grid, start, end) : undefined;
+  const tips = [start, end, ...(head ?? [])];
+  if (tips.some((p) => within(c.from, p) || within(c.to, p))) return undefined;
   const shaft = `M${at(start)}L${at(end)}`;
   const d = head === undefined ? shaft : `${shaft}M${at(head[0])}L${at(end)}L${at(head[1])}`;
   const widthPx = Math.max(4, ctx.minTextPx * 0.12);
   return {
     path: { kind: 'path', d, stroke: { color: 'text', widthPx, cap: 'round', join: 'round' } },
-    box: strokeBox([start, end, ...(head ?? [])], widthPx / 2),
+    box: strokeBox(tips, widthPx / 2),
   };
 }

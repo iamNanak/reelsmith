@@ -2,7 +2,7 @@ import type { DisplayColor, DisplayItem } from '../../domain/display-list.js';
 import { glyphItems, parseGlyph } from '../../domain/glyph.js';
 import type { Box } from '../../domain/safe-area.js';
 import type { FrameContext } from '../../domain/template.js';
-import { lineHeight } from '../../domain/text-fit.js';
+import { fitText, lineHeight } from '../../domain/text-fit.js';
 import { bodyFont, displayFont } from '../../domain/theme.js';
 import { textBlock, type TextBlock } from '../../layout/text-items.js';
 import { boxCentre, cellBox, textSpan, type SceneGrid } from './scene-grid.js';
@@ -27,6 +27,8 @@ export interface ScenePlan {
   readonly grid: SceneGrid;
   readonly pieces: readonly Piece[];
   readonly cells: ReadonlyMap<number, SceneCell>;
+  /** Cells an arrow or line runs through: never part of a label's span. */
+  readonly crossed: ReadonlySet<SceneCell>;
 }
 
 function glyphShape(plan: ScenePlan, piece: Piece, cell: Box): PieceShape | undefined {
@@ -39,31 +41,45 @@ function glyphShape(plan: ScenePlan, piece: Piece, cell: Box): PieceShape | unde
   return { box, draw: (color) => glyphItems(glyph, { box, color }) };
 }
 
-function fitBlock(ctx: FrameContext, piece: Piece & { n: number }, room: Box): TextBlock {
+/** How a piece's text is sized: the same for the fit test and the drawn block. */
+function fitOptions(ctx: FrameContext, piece: Piece, room: Box) {
   const number = piece.kind === 'number';
-  return textBlock(ctx, {
+  return {
     text: piece.value ?? '',
-    path: `data.pieces.${String(piece.n)}.value`,
-    x: 0,
-    y: 0,
     maxWidth: room.width,
     preferredPx: number ? room.height * NUMBER_HEIGHT_SHARE : ctx.bodyPx,
     font: number ? displayFont(ctx.theme) : bodyFont(ctx.theme),
     maxLines: number ? 1 : 2,
-    align: 'center',
-  });
+  };
+}
+
+function fitBlock(ctx: FrameContext, piece: Piece & { n: number }, room: Box): TextBlock {
+  const path = `data.pieces.${String(piece.n)}.value`;
+  return textBlock(ctx, { ...fitOptions(ctx, piece, room), path, x: 0, y: 0, align: 'center' });
 }
 
 /**
- * A text or number piece: fitted to its span (its cell plus the free cells beside it), centred
- * on its own cell and pushed sideways only as far as the span needs.
+ * Where a label is fitted: its own cell when it fits there (so it stays compact and leaves the
+ * free cells to arrows), else its whole span (its cell plus the free cells beside it).
+ */
+function textRoom(ctx: FrameContext, plan: ScenePlan, n: number): Box {
+  const piece = plan.pieces[n] as Piece;
+  const cell = cellBox(plan.grid, plan.cells.get(n) as SceneCell);
+  const pad = SPAN_PAD_SHARE * plan.grid.cellW;
+  const own = { ...cell, x: cell.x + pad, width: cell.width - 2 * pad };
+  if (fitText({ ...fitOptions(ctx, piece, own), minPx: ctx.minTextPx }).fits) return own;
+  const span = textSpan(plan.grid, plan, n);
+  return { x: span.x + pad, y: cell.y, width: span.width - 2 * pad, height: cell.height };
+}
+
+/**
+ * A text or number piece: fitted to its room (see textRoom), centred on its own cell and pushed
+ * sideways only as far as the room needs.
  */
 function textShape(ctx: FrameContext, plan: ScenePlan, n: number): PieceShape {
   const piece = plan.pieces[n] as Piece;
   const cell = cellBox(plan.grid, plan.cells.get(n) as SceneCell);
-  const span = textSpan(plan.grid, plan, n);
-  const pad = SPAN_PAD_SHARE * plan.grid.cellW;
-  const room = { x: span.x + pad, y: cell.y, width: span.width - 2 * pad, height: cell.height };
+  const room = textRoom(ctx, plan, n);
   const block = fitBlock(ctx, { ...piece, n }, room);
   const half = block.width / 2;
   const centre = boxCentre(cell).x;
