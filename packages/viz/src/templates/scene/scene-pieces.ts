@@ -1,80 +1,96 @@
 import type { DisplayColor, DisplayItem } from '../../domain/display-list.js';
-import { applyEntrance, entranceMs, type EntranceName } from '../../domain/entrances.js';
 import { glyphItems, parseGlyph } from '../../domain/glyph.js';
-import { easedProgress, type Motion } from '../../domain/motion.js';
 import type { Box } from '../../domain/safe-area.js';
-import { stepStartMs } from '../../domain/steps.js';
 import type { FrameContext } from '../../domain/template.js';
+import { lineHeight } from '../../domain/text-fit.js';
 import { bodyFont, displayFont } from '../../domain/theme.js';
 import { textBlock, type TextBlock } from '../../layout/text-items.js';
-import { glyphRef, SCENE_CELLS, type Piece, type SceneCell } from './slots.schema.js';
-
-/** The 3×3 grid in canvas px: its box and one cell's size. */
-export interface SceneGrid {
-  readonly box: Box;
-  readonly cellW: number;
-  readonly cellH: number;
-  /** The shorter cell side: glyphs, gaps and arrowheads scale with it. */
-  readonly unit: number;
-}
+import { boxCentre, cellBox, textSpan, type SceneGrid } from './scene-grid.js';
+import { glyphRef, isConnector, type Piece, type SceneCell } from './slots.schema.js';
 
 /** A glyph's square side, as a share of the shorter cell side. */
-export const GLYPH_SHARE = 0.7;
-const TEXT_WIDTH_SHARE = 0.9;
+const GLYPH_SHARE = 0.7;
+/** Space kept clear at each end of a text piece's span, as a share of the cell width. */
+const SPAN_PAD_SHARE = 0.05;
 const NUMBER_HEIGHT_SHARE = 0.45;
+/** A text line's box with room for descenders (the same 1.25 the item bounds use). */
+const LINE_BOX = 1.25;
 
-export function sceneGrid(box: Box): SceneGrid {
-  const cellW = box.width / 3;
-  const cellH = box.height / 3;
-  return { box, cellW, cellH, unit: Math.min(cellW, cellH) };
+/** A piece on a cell as drawn: the box it covers, and its items in a colour. */
+export interface PieceShape {
+  readonly box: Box;
+  readonly draw: (color: DisplayColor) => DisplayItem[];
 }
 
-export function cellBox(grid: SceneGrid, cell: SceneCell): Box {
-  const index = SCENE_CELLS.indexOf(cell);
-  return {
-    x: grid.box.x + (index % 3) * grid.cellW,
-    y: grid.box.y + Math.floor(index / 3) * grid.cellH,
-    width: grid.cellW,
-    height: grid.cellH,
-  };
+/** Where every piece sits: the pieces, their cells and the grid. */
+export interface ScenePlan {
+  readonly grid: SceneGrid;
+  readonly pieces: readonly Piece[];
+  readonly cells: ReadonlyMap<number, SceneCell>;
 }
 
-export function boxCentre(box: Box): { x: number; y: number } {
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+function glyphShape(plan: ScenePlan, piece: Piece, cell: Box): PieceShape | undefined {
+  if (piece.kind !== 'icon' && piece.kind !== 'emoji') return undefined;
+  const glyph = parseGlyph(glyphRef(piece.kind, piece.value ?? ''));
+  if (glyph === undefined) return undefined;
+  const side = GLYPH_SHARE * plan.grid.unit;
+  const { x, y } = boxCentre(cell);
+  const box = { x: x - side / 2, y: y - side / 2, width: side, height: side };
+  return { box, draw: (color) => glyphItems(glyph, { box, color }) };
+}
+
+function fitBlock(ctx: FrameContext, piece: Piece & { n: number }, room: Box): TextBlock {
+  const number = piece.kind === 'number';
+  return textBlock(ctx, {
+    text: piece.value ?? '',
+    path: `data.pieces.${String(piece.n)}.value`,
+    x: 0,
+    y: 0,
+    maxWidth: room.width,
+    preferredPx: number ? room.height * NUMBER_HEIGHT_SHARE : ctx.bodyPx,
+    font: number ? displayFont(ctx.theme) : bodyFont(ctx.theme),
+    maxLines: number ? 1 : 2,
+    align: 'center',
+  });
 }
 
 /**
- * Local ms the piece appears: its word's start (a cut word: the next shown word, on a beat when
- * one is near); 0 without a word, or when no word from it on is shown.
+ * A text or number piece: fitted to its span (its cell plus the free cells beside it), centred
+ * on its own cell and pushed sideways only as far as the span needs.
  */
-export function pieceStartMs(piece: Piece, motion: Motion): number {
-  if (piece.atWord === undefined) return 0;
-  const step = { atWord: piece.atWord, do: 'reveal' } as const;
-  return stepStartMs(step, motion.spoken, motion.beatsMs) ?? 0;
+function textShape(ctx: FrameContext, plan: ScenePlan, n: number): PieceShape {
+  const piece = plan.pieces[n] as Piece;
+  const cell = cellBox(plan.grid, plan.cells.get(n) as SceneCell);
+  const span = textSpan(plan.grid, plan, n);
+  const pad = SPAN_PAD_SHARE * plan.grid.cellW;
+  const room = { x: span.x + pad, y: cell.y, width: span.width - 2 * pad, height: cell.height };
+  const block = fitBlock(ctx, { ...piece, n }, room);
+  const half = block.width / 2;
+  const centre = boxCentre(cell).x;
+  const x = Math.min(Math.max(centre, room.x + half), room.x + room.width - half);
+  const top = cell.y + (cell.height - block.height) / 2;
+  const height = block.height - lineHeight(block.sizePx) + LINE_BOX * block.sizePx;
+  const box = { x: x - half, y: top, width: block.width, height };
+  const items = block.items.map((item) => ({ ...item, x, y: item.y + top }));
+  return { box, draw: (color) => items.map((item) => ({ ...item, color })) };
 }
 
-const DEFAULT_ENTRANCE: Readonly<Record<Piece['kind'], EntranceName>> = {
-  icon: 'pop',
-  emoji: 'pop',
-  text: 'fade',
-  number: 'count-up',
-  arrow: 'draw-on',
-  line: 'draw-on',
-};
-
-export function entranceOf(piece: Piece): EntranceName {
-  return piece.entrance ?? DEFAULT_ENTRANCE[piece.kind];
-}
-
-/** A piece's items as its entrance leaves them `localMs` in; nothing before it starts. */
-export function entering(
-  ctx: FrameContext,
-  piece: { items: readonly DisplayItem[]; name: EntranceName; startMs: number; box: Box },
-): DisplayItem[] {
-  const localMs = ctx.motion.localMs - piece.startMs;
-  if (localMs < 0) return [];
-  const { items, name, box } = piece;
-  return applyEntrance({ items, name, localMs, durationMs: ctx.motion.durationMs, box });
+/**
+ * The drawn shape of every piece on a cell, from where all pieces are placed (never from which
+ * are shown), so nothing moves when a later piece appears.
+ */
+export function pieceShapes(ctx: FrameContext, plan: ScenePlan): Map<number, PieceShape> {
+  const shapes = new Map<number, PieceShape>();
+  for (const [n, cellName] of plan.cells) {
+    const piece = plan.pieces[n];
+    if (piece === undefined || isConnector(piece)) continue;
+    const shape =
+      piece.kind === 'text' || piece.kind === 'number'
+        ? textShape(ctx, plan, n)
+        : glyphShape(plan, piece, cellBox(plan.grid, cellName));
+    if (shape !== undefined) shapes.set(n, shape);
+  }
+  return shapes;
 }
 
 const NUMBER_IN_TEXT = /\d[\d,]*(?:\.\d+)?/u;
@@ -93,75 +109,4 @@ export function countedText(text: string, p: number): string {
       })
     : value.toFixed(decimals);
   return `${text.slice(0, match.index)}${now}${text.slice(match.index + raw.length)}`;
-}
-
-/** Shifts a text block so it is centred on the cell's centre line. */
-function centred(block: TextBlock, cell: Box): DisplayItem[] {
-  const dy = cell.y + (cell.height - block.height) / 2;
-  return block.items.map((item) => ({ ...item, y: item.y + dy }));
-}
-
-/** What a piece on a cell needs to be drawn. */
-export interface PieceDraw {
-  readonly piece: Piece;
-  readonly n: number;
-  readonly cell: Box;
-  readonly color: DisplayColor;
-}
-
-function glyphPiece(grid: SceneGrid, d: PieceDraw, kind: 'icon' | 'emoji'): DisplayItem[] {
-  const glyph = parseGlyph(glyphRef(kind, d.piece.value ?? ''));
-  if (glyph === undefined) return [];
-  const side = GLYPH_SHARE * grid.unit;
-  const { x, y } = boxCentre(d.cell);
-  const box = { x: x - side / 2, y: y - side / 2, width: side, height: side };
-  return glyphItems(glyph, { box, color: d.color });
-}
-
-function textPiece(ctx: FrameContext, d: PieceDraw, number: boolean): TextBlock {
-  return textBlock(ctx, {
-    text: d.piece.value ?? '',
-    path: `data.pieces.${String(d.n)}.value`,
-    x: d.cell.x + d.cell.width / 2,
-    y: 0,
-    maxWidth: d.cell.width * TEXT_WIDTH_SHARE,
-    preferredPx: number ? d.cell.height * NUMBER_HEIGHT_SHARE : ctx.bodyPx,
-    font: number ? displayFont(ctx.theme) : bodyFont(ctx.theme),
-    maxLines: number ? 1 : 2,
-    align: 'center',
-    color: d.color,
-  });
-}
-
-/**
- * A number sized for its final text, so the font never changes while it counts up over its
- * count-up entrance (from `startMs`).
- */
-function numberPiece(ctx: FrameContext, d: PieceDraw, startMs: number): DisplayItem[] {
-  const items = centred(textPiece(ctx, d, true), d.cell);
-  if (entranceOf(d.piece) !== 'count-up') return items;
-  const endMs = startMs + entranceMs('count-up', ctx.motion.durationMs);
-  const p = easedProgress(ctx.motion.localMs, startMs, endMs);
-  return items.map((item) =>
-    item.kind === 'text' ? { ...item, text: countedText(item.text, p) } : item,
-  );
-}
-
-/** An icon, emoji, text or number piece on its cell, before its entrance. */
-export function pieceItems(
-  ctx: FrameContext,
-  grid: SceneGrid,
-  draw: PieceDraw & { startMs: number },
-): DisplayItem[] {
-  switch (draw.piece.kind) {
-    case 'icon':
-    case 'emoji':
-      return glyphPiece(grid, draw, draw.piece.kind);
-    case 'text':
-      return centred(textPiece(ctx, draw, false), draw.cell);
-    case 'number':
-      return numberPiece(ctx, draw, draw.startMs);
-    default:
-      return [];
-  }
 }

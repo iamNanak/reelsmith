@@ -33,7 +33,7 @@ const NEEDS: Readonly<Record<'icon' | 'emoji' | 'text' | 'number', string>> = {
   icon: 'a Lucide icon name, e.g. "rocket" (find one with find_icon)',
   emoji: 'an emoji from the pack, e.g. "🔥"',
   text: '1–28 characters of text',
-  number: `a number of at most ${String(MAX_NUMBER_LENGTH)} characters, e.g. "₹4.5 lakh" or "3x"`,
+  number: `a number of at most ${String(MAX_NUMBER_LENGTH)} characters, e.g. "₹4.5L" or "3x"`,
 };
 
 /** What is wrong with a non-connector piece's value, or undefined when it is fine. */

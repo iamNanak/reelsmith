@@ -4,7 +4,7 @@ import { findTemplate } from '../../application/templates.js';
 import { validateVisual } from '../../application/validate-visual.js';
 import { visualFrame } from '../../application/visual-frame.js';
 import type { DisplayImage, DisplayItem, DisplayList } from '../../domain/display-list.js';
-import type { Box } from '../../domain/safe-area.js';
+import { contentBox, type Box } from '../../domain/safe-area.js';
 import {
   frameAt,
   ofKind,
@@ -64,9 +64,15 @@ describe('scene: pieces appear on their words', () => {
   it('draws nothing of a piece before its word, then the piece at its cell centre', () => {
     expect(images(frameAt(visual, WORD_3_MS - 100))).toHaveLength(2);
     const shown = images(frameAt(visual, AFTER_ENTRANCE_MS)).map(boxOf).map(centre);
-    const [left, mid, right] = shown as [Point, Point, Point];
-    expect(right.y).toBeCloseTo(mid.y, 6);
-    expect(right.x - mid.x).toBeCloseTo(mid.x - left.x, 6);
+    const grid = contentBox('full-screen', canvasSize('9:16'));
+    const cellCentre = (col: number) => ({
+      x: grid.x + ((col + 0.5) * grid.width) / 3,
+      y: grid.y + (1.5 * grid.height) / 3,
+    });
+    shown.forEach((at, col) => {
+      expect(at.x).toBeCloseTo(cellCentre(col).x, 6);
+      expect(at.y).toBeCloseTo(cellCentre(col).y, 6);
+    });
   });
 
   it('shows a piece whose word is cut from the next spoken word', () => {
@@ -106,6 +112,13 @@ describe('scene: colour', () => {
     const settled = frameAt(visual, AFTER_ENTRANCE_MS);
     expect(accented(settled)).toEqual(['Bank']);
     expect(ofKind(settled, 'path').map((path) => path.stroke?.color)).toEqual(['text']);
+  });
+
+  it('keeps exactly one accent on every frame while a new piece enters', () => {
+    for (let atMs = 1100; atMs <= AFTER_ENTRANCE_MS; atMs += 10) {
+      expect(accented(frameAt(visual, atMs)), `at ${String(atMs)} ms`).toHaveLength(1);
+    }
+    expect(accented(frameAt(visual, WORD_3_MS + 100))).toEqual(['Me']);
   });
 });
 

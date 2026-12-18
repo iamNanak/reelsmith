@@ -136,4 +136,19 @@ export const P4_PROOF_CASES: ProofCase[] = [
     }),
     words: spokenWords('my pay goes to tax first', 4),
   },
+  {
+    name: 'scene-labels',
+    visual: spec('scene', {
+      title: 'One month of salary',
+      pieces: [
+        { id: 'pay', kind: 'text', value: 'Salary', place: 'top' },
+        { id: 'tax', kind: 'text', value: 'Income tax', place: 'left', atWord: 1 },
+        { id: 'cut', kind: 'number', value: '₹4.5L', place: 'bottom-left', atWord: 2 },
+        { kind: 'arrow', from: 'pay', to: 'tax', atWord: 1 },
+        { kind: 'arrow', from: 'tax', to: 'cut', atWord: 2 },
+        { id: 'save', kind: 'icon', value: 'piggy-bank', place: 'bottom-right', atWord: 4 },
+      ],
+    }),
+    words: spokenWords('my salary loses income tax first', 4),
+  },
 ];
