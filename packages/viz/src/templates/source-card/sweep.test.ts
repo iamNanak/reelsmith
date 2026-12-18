@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Motion, SpokenWord } from '../../domain/motion.js';
 import { motionTiming } from '../../domain/motion-timing.js';
-import { lineShown, quoteSweeps, SWEEP_GAP_MS, sweepMs, sweepStartMs } from './sweep.js';
+import { lineShown, PAN_MS, quoteSweeps, SWEEP_GAP_MS, sweepMs, sweepStartMs } from './sweep.js';
 
 const SETTLE = 1500;
 
@@ -69,6 +69,25 @@ describe('source-card sweep', () => {
     const [first, second] = quoteSweeps(quotes, motion);
     expect(first?.startMs).toBe(1500);
     expect(second?.startMs).toBe(1500 + 600);
+  });
+
+  it('atWord on a cut word starts at the next spoken word', () => {
+    const spoken = heard('the rent went up forty percent this year', 200).filter((w) => w.i !== 6);
+    const quote = { text: 'nothing matches here at all', atWord: 6 };
+    expect(sweepStartMs(quote, motionOf(spoken))).toBe(200 + 7 * 300);
+  });
+
+  it('a quick second quote waits for the camera pan to finish', () => {
+    const spoken: SpokenWord[] = ['w0', 'w1', 'w2', 'w3'].map((text, i) => ({
+      i,
+      text,
+      startMs: i * 150,
+      endMs: i * 150 + 150,
+    }));
+    const quotes = [{ text: 'w0 w1' }, { text: 'w2 w3' }];
+    const [first, second] = quoteSweeps(quotes, motionOf(spoken));
+    expect(first?.ms).toBe(400);
+    expect((second?.startMs ?? 0) - (first?.startMs ?? 0)).toBeGreaterThanOrEqual(PAN_MS);
   });
 
   it('lineShown fills line 1 before line 2', () => {

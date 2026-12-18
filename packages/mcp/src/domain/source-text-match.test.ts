@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeenTextLine } from '../ports/broll-library.port.js';
-import { quoteBoxes } from './source-text-match.js';
+import { quoteBoxes, tooShortToFind } from './source-text-match.js';
 
 const line = (y: number, text: string): SeenTextLine => ({
   x: 0.1,
@@ -108,6 +108,12 @@ describe('quoteBoxes', () => {
     expect(quoteBoxes('alpha xx yy zz epsilon', lines)).toBeUndefined();
     expect(quoteBoxes('alpha beta', lines)).toBeUndefined();
     expect(quoteBoxes('!!! ... ---', lines)).toBeUndefined();
+  });
+
+  it('tooShortToFind counts usable words like quoteBoxes', () => {
+    expect(tooShortToFind('alpha beta')).toBe(true);
+    expect(tooShortToFind('alpha — beta')).toBe(true);
+    expect(tooShortToFind('alpha beta gamma')).toBe(false);
   });
 
   it('picks the earliest shortest window when the phrase repeats', () => {

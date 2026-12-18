@@ -1,6 +1,6 @@
 import type { EditPlan, PlanIssue, Visual } from '@reelsmith/schema';
 import { SourceCardSlots, type FractionBox, type SourceCardData } from '@reelsmith/viz';
-import { quoteBoxes } from '../domain/source-text-match.js';
+import { quoteBoxes, tooShortToFind } from '../domain/source-text-match.js';
 import type { BrollLibrary, SeenTextLine } from '../ports/broll-library.port.js';
 import type { BrollMedia, BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector } from '../ports/work-store.port.js';
@@ -22,8 +22,9 @@ const MAX_DECODE = { width: 4096, height: 16384 } as const;
 const NOT_FOUND =
   'could not find this quote in the screenshot, so it will show without a highlight';
 const NO_FINDER_HINT =
-  'on Windows and Linux, pass boxes: 0–1 fractions of the screenshot around each quoted line';
+  "this computer cannot read the screenshot's text (Windows, Linux, or no Vision helper): pass boxes as 0–1 fractions of the screenshot around each quoted line";
 const MISREAD_HINT = 'copy the sentence exactly as the page shows it, or pass boxes';
+const SHORT_HINT = 'quote at least 3 words, or pass boxes';
 
 type Seen = { readonly lines: readonly SeenTextLine[] } | 'no-finder';
 
@@ -64,7 +65,7 @@ async function prepareOne(
   const quotes = parsed.data.quotes.map((quote) => withBoxes(quote, seen));
   const warnings = quotes.flatMap((quote, k) =>
     quote.boxes === undefined
-      ? [notFound(`visuals[${String(at)}].data.quotes[${String(k)}]`, seen)]
+      ? [notFound(`visuals[${String(at)}].data.quotes[${String(k)}]`, quote.text, seen)]
       : [],
   );
   return { visual: { ...visual, data: { ...visual.data, imageSize, quotes } }, warnings };
@@ -114,7 +115,13 @@ function clampBox(box: FractionBox): FractionBox[] {
   return width > 0 && height > 0 ? [{ x, y, width, height }] : [];
 }
 
-function notFound(path: string, seen: Seen | undefined): PlanIssue {
-  const hint = seen === 'no-finder' ? NO_FINDER_HINT : MISREAD_HINT;
+/** Why a quote has no boxes: too short to look for, nothing could read the page, or a misread. */
+function notFoundHint(text: string, seen: Seen | undefined): string {
+  if (tooShortToFind(text)) return SHORT_HINT;
+  return seen === 'no-finder' ? NO_FINDER_HINT : MISREAD_HINT;
+}
+
+function notFound(path: string, text: string, seen: Seen | undefined): PlanIssue {
+  const hint = notFoundHint(text, seen);
   return { severity: 'warning', code: 'SOURCE_TEXT_NOT_FOUND', path, message: NOT_FOUND, hint };
 }

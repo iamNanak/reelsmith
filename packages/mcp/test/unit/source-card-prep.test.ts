@@ -9,6 +9,8 @@ import type { FileInspector } from '../../src/ports/work-store.port.js';
 const IMAGE = '/Users/me/Pictures/page.png';
 const QUOTE = 'prices rose by ten percent';
 const BOX = { x: 0.1, y: 0.2, width: 0.5, height: 0.05 };
+const NO_FINDER =
+  "this computer cannot read the screenshot's text (Windows, Linux, or no Vision helper): pass boxes as 0–1 fractions of the screenshot around each quoted line";
 
 const files: FileInspector = {
   inspect: (path) => Promise.resolve(ok({ realPath: path, sizeBytes: 100, mtimeMs: 1 })),
@@ -122,7 +124,7 @@ describe('prepareSourceCards', () => {
         code: 'SOURCE_TEXT_NOT_FOUND',
         path: 'visuals[0].data.quotes[0]',
         message: 'could not find this quote in the screenshot, so it will show without a highlight',
-        hint: 'on Windows and Linux, pass boxes: 0–1 fractions of the screenshot around each quoted line',
+        hint: NO_FINDER,
       },
     ]);
     expect(quotesOf(out.plan)[0]).toEqual({ text: QUOTE });
@@ -137,6 +139,26 @@ describe('prepareSourceCards', () => {
     );
     expect(out.warnings.map((w) => w.hint)).toEqual([
       'copy the sentence exactly as the page shows it, or pass boxes',
+    ]);
+  });
+
+  it('asks for at least 3 words when a quote is too short to find', async () => {
+    const { broll } = finder(seen);
+    const out = await prepareSourceCards(
+      { files, probe: probeOf(1290, 2796), broll },
+      planWith([card([{ text: 'ten percent' }, { text: 'rose' }])]),
+    );
+    expect(out.warnings.map((w) => [w.code, w.path, w.hint])).toEqual([
+      [
+        'SOURCE_TEXT_NOT_FOUND',
+        'visuals[0].data.quotes[0]',
+        'quote at least 3 words, or pass boxes',
+      ],
+      [
+        'SOURCE_TEXT_NOT_FOUND',
+        'visuals[0].data.quotes[1]',
+        'quote at least 3 words, or pass boxes',
+      ],
     ]);
   });
 
@@ -174,9 +196,7 @@ describe('prepareSourceCards', () => {
       planWith([card([{ text: QUOTE }])]),
     );
     expect(quotesOf(out.plan)[0]).toEqual({ text: QUOTE });
-    expect(out.warnings.map((w) => w.hint)).toEqual([
-      'on Windows and Linux, pass boxes: 0–1 fractions of the screenshot around each quoted line',
-    ]);
+    expect(out.warnings.map((w) => w.hint)).toEqual([NO_FINDER]);
   });
 
   it('leaves the visual unchanged when the probe fails', async () => {

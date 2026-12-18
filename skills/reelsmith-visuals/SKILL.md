@@ -100,15 +100,17 @@ spoken. For a social post, or when there is no screenshot, keep `receipt-card`.
   only), then use the `computer` action `screenshot` with `save_to_disk: true` at scale 1.
   It returns a path in a temp folder that may be cleaned, so copy the file to a lasting
   folder (for example `~/Movies/Reelsmith/sources/`) and pass that absolute path as `image`.
+  Very tall full-page screenshots lose detail; capture the part around the quote.
 - **Quotes.** Put each quoted sentence in `quotes[].text` exactly as written on the page (1-3
   quotes, 240 characters each). Leave `imageSize` out; `plan_edit` fills it. On Windows and Linux
   also pass `boxes` (one per text line, as 0-1 fractions of the screenshot); on macOS `plan_edit`
-  finds them.
+  finds them. Changing a quote's text or the image? Drop its boxes so plan_edit finds them again.
 - **Options.** `atWord` on a quote sets when its marker starts (without it, the marker follows
   the spoken words). `source` is the site name (40 characters at most), shown under the card.
   `page: "light"` or `"dark"` says what the page looks like; dark pages get an underline instead
   of a fill. Layouts: `full-screen` or `split`.
 - **Privacy.** Never capture chats, inboxes, logged-in dashboards, or other people's names and
   avatars. Crop or blur first.
-- **Warnings.** `SOURCE_TEXT_NOT_FOUND`: the text differs from the page, so fix the copy.
+- **Warnings.** `SOURCE_TEXT_NOT_FOUND`: the text differs from the page, so fix the copy (or,
+  off macOS, pass boxes).
   `SOURCE_TEXT_SMALL`: re-take the screenshot at 150 % browser zoom.

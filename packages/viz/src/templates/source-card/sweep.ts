@@ -5,6 +5,8 @@ import type { Quote } from './slots.schema.js';
 
 /** An unread quote after the first starts this long after the one before it ends. */
 export const SWEEP_GAP_MS = 400;
+/** The camera moves from one quote to the next over this long, from the next one's sweep start. */
+export const PAN_MS = 500;
 const MIN_LINE_MS = 400;
 const MAX_LINE_MS = 1200;
 const UNMATCHED_LINE_MS = 600;
@@ -28,12 +30,14 @@ function linesOf(quote: Quote): number {
 }
 
 /**
- * When the marker starts on `quote`: its `atWord` as spoken, else the first word the speaker reads
+ * When the marker starts on `quote`: its `atWord` as spoken (or the next spoken word), else the first word the speaker reads
  * from it, else `afterMs` (the previous quote's end) plus the gap, else when values settle.
  */
 export function sweepStartMs(quote: Quote, motion: Motion, afterMs?: number): number {
   if (quote.atWord !== undefined) {
-    const word = motion.spoken?.find((w) => w.i === quote.atWord);
+    const atWord = quote.atWord;
+    // A cut word is never spoken: start on the first spoken word from it on, as steps do.
+    const word = motion.spoken?.find((w) => w.i >= atWord);
     if (word !== undefined) return word.startMs;
   }
   const matches = matchesOf(quote, motion);
@@ -53,13 +57,17 @@ export function sweepMs(quote: Quote, motion: Motion): number {
 
 /**
  * Every quote's sweep, in order; an unread quote follows the one before it. A quote never starts
- * before the one before it ends, so sweeps never overlap and the camera never cuts a pan short.
+ * before the one before it ends, nor within `PAN_MS` of its start, so sweeps never overlap and the
+ * camera never cuts a pan short.
  */
 export function quoteSweeps(quotes: readonly Quote[], motion: Motion): Sweep[] {
   const sweeps: Sweep[] = [];
   quotes.forEach((quote, k) => {
     const previous = sweeps.at(-1);
-    const after = k === 0 || previous === undefined ? undefined : previous.startMs + previous.ms;
+    const after =
+      k === 0 || previous === undefined
+        ? undefined
+        : previous.startMs + Math.max(previous.ms, PAN_MS);
     sweeps.push({
       startMs: Math.max(after ?? -Infinity, sweepStartMs(quote, motion, after)),
       ms: sweepMs(quote, motion),

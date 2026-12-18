@@ -130,6 +130,18 @@ function boxesFor(lines: readonly SeenTextLine[], hit: Hit): FractionBox[] {
   return boxes;
 }
 
+function quoteKeys(quote: string): string[] {
+  return quote
+    .split(/\s+/)
+    .map(wordKey)
+    .filter((k) => k !== '');
+}
+
+/** True when `quote` has fewer usable words than `quoteBoxes` needs to look for it. */
+export function tooShortToFind(quote: string): boolean {
+  return quoteKeys(quote).length < MIN_WORDS;
+}
+
 /**
  * Where a quoted sentence sits in the text lines seen in a screenshot: one box per line, the
  * first and last trimmed to where the quote starts and ends. `undefined` when under 80 % of
@@ -139,10 +151,7 @@ export function quoteBoxes(
   quote: string,
   seen: readonly SeenTextLine[],
 ): FractionBox[] | undefined {
-  const keys = quote
-    .split(/\s+/)
-    .map(wordKey)
-    .filter((k) => k !== '');
+  const keys = quoteKeys(quote);
   if (keys.length < MIN_WORDS) return undefined;
   const lines = sortLines(seen);
   const words = flatten(lines);

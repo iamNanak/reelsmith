@@ -2,10 +2,8 @@ import type { ImageCover } from '../../domain/display-list.js';
 import { easedProgress } from '../../domain/motion.js';
 import { coverFor, fitZoom, type Frame } from './camera.js';
 import type { FractionBox, Quote } from './slots.schema.js';
-import type { Sweep } from './sweep.js';
+import { PAN_MS, type Sweep } from './sweep.js';
 
-/** The camera moves from one quote to the next over this long, from the next one's sweep start. */
-const PAN_MS = 500;
 /** The opening push starts this far out from the first quote's fit zoom. */
 const PUSH_FROM = 0.85;
 /** Nothing marked: the top of the page, full width. */

@@ -52,4 +52,34 @@ describe('plan_edit source-card', () => {
     expect(data.imageSize).toEqual({ width: 1080, height: 1920 });
     expect(data.quotes[0]?.boxes).toHaveLength(1);
   });
+
+  it('is idempotent: the saved plan gives the same planId without reading the text again', async () => {
+    let finds = 0;
+    const counted: TextFinder = { find: (req) => ((finds += 1), text.find(req)) };
+    h = await startHarness({ overrides: { broll: createBrollLibrary({ text: counted }) } });
+    const clipPath = await h.clip('take1.mov', 'original bytes');
+    const analyzed = await h.call('analyze', { clipPath });
+    const analysisId = String(analyzed.structured['analysisId']);
+    await mkdir(join(h.home, 'Pictures'), { recursive: true });
+    const image = join(h.home, 'Pictures', 'page.png');
+    await writeFile(image, 'png bytes');
+    const visual = {
+      id: 'card-1',
+      template: 'source-card',
+      anchor: { startWord: 10, endWord: 14 },
+      layout: 'full-screen',
+      data: { image, quotes: [{ text: QUOTE }] },
+    };
+    const plan = h.plan(clipPath, analysisId, { visuals: [visual] });
+    const first = await h.call('plan_edit', { plan });
+    const planId = String(first.structured['planId']);
+    const saved = await h.container.services.work.loadPlan(planId);
+    if (!saved.ok) throw new Error(saved.error.message);
+    const again = await h.call('plan_edit', { plan: saved.value });
+    expect(again.isError).toBe(false);
+    expect(again.structured['planId']).toBe(planId);
+    expect(finds).toBe(1);
+    const repeat = await h.call('plan_edit', { plan });
+    expect(repeat.structured['planId']).toBe(planId);
+  });
 });
