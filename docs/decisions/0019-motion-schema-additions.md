@@ -20,6 +20,21 @@ keeps the 6 s limit and today's hint text.
 - **Old plans parse and check the same:** none of them has `actions` on a split, and a split with
   actions was only warned about before, never blocked.
 
-## Later additions
+## Layouts (Phase 7)
 
-Phase 7 will add its optional layouts (face-circle, top-card, B-roll collage) to this ADR.
+Three new ways to place a visual. Two are new `VizLayoutSchema` values, `face-circle` and
+`top-card`. The third, the B-roll collage, needs no schema change. All are optional enum values or
+existing fields: old plans parse and check the same, and their planId does not change (a test
+pins the ids of the example plan and the fixture plans).
+
+- **`face-circle`:** the visual fills the top (the board) and the speaker sits in a circle at the
+  bottom. Hard cuts in and out, like `split`. Only 9:16 and 4:5 draw it; on other canvases, or
+  when captions sit in the top half, the visual is drawn full-screen. Offered on every template
+  that offers `split`, except photo, video and math-stage.
+- **`top-card`:** a card in the top third, the size of the lower-plate, with the speaker
+  full-frame below. When the card would touch the speaker's face it falls back to `lower-plate`,
+  and then to `split`. Offered on the 8 templates that offer `lower-plate`.
+- **B-roll collage:** 2 to 4 still pictures (`path` plus `extraPaths`) in a grid above the
+  captions, on black. The tiles appear one after another, and while `holdMs` runs an outline
+  steps from tile to tile. A video in a collage is an error for now (a follow-up). Like other
+  covering layouts, it waits for the hook to end.
