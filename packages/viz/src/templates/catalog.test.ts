@@ -43,6 +43,7 @@ describe('template catalog', () => {
       'search-bar',
       'short-list',
       'social-proof',
+      'source-card',
       'stat-counter',
       'steps-list',
       'timeline',

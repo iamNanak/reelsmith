@@ -20,6 +20,7 @@ import './receipt-card/index.js';
 import './search-bar/index.js';
 import './short-list/index.js';
 import './social-proof/index.js';
+import './source-card/index.js';
 import './stat-counter/index.js';
 import './steps-list/index.js';
 import './timeline/index.js';

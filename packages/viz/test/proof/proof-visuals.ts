@@ -257,3 +257,38 @@ export const FAMILY_PROOF_CASES: readonly FamilyProofCase[] = (
 
 /** ms from the first word: 40% into a 400 ms entrance that starts 200 ms ahead of it. */
 export const MID_ENTRANCE_OFFSET_MS = -40;
+
+/** Source-card proofs: a tall light article and a dark landscape page. Kept apart from the absent snapshot. */
+export const SOURCE_CARD_PROOF_CASES: readonly ProofCase[] = [
+  {
+    name: 'source-card-article',
+    visual: spec('source-card', {
+      image: '/clips/article.png',
+      imageSize: { width: 1290, height: 2796 },
+      quotes: [
+        {
+          text: 'Rents in the city rose forty percent in two years',
+          boxes: [
+            { x: 0.06, y: 0.42, width: 0.88, height: 0.024 },
+            { x: 0.06, y: 0.446, width: 0.5, height: 0.024 },
+          ],
+        },
+      ],
+      source: 'example.com',
+    }),
+    words: spokenWords('rents in the city rose forty percent', 5),
+  },
+  {
+    name: 'source-card-dark-landscape',
+    visual: spec('source-card', {
+      image: '/clips/dashboard.png',
+      imageSize: { width: 1440, height: 900 },
+      page: 'dark',
+      quotes: [
+        { text: 'Revenue doubled in Q3', boxes: [{ x: 0.3, y: 0.4, width: 0.4, height: 0.05 }] },
+      ],
+      source: 'example.org',
+    }),
+    words: spokenWords('look revenue doubled in Q3 alone', 2),
+  },
+];
