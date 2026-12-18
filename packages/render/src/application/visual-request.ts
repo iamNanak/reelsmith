@@ -15,7 +15,7 @@ export function visualRequest(
   atMs: number,
   place: VisualPlace,
 ): VisualFrameRequest {
-  const { visual, theme, window, words, exitByMs, speakerBoxes, faceBox, family } = item;
+  const { visual, theme, window, words, exitByMs, speakerBoxes, faceBox, family, beatsMs } = item;
   const { size, captionBox } = place;
   return {
     visual,
@@ -29,5 +29,6 @@ export function visualRequest(
     ...(speakerBoxes === undefined ? {} : { speakerBoxes }),
     ...(faceBox === undefined ? {} : { faceBox }),
     ...(family === undefined ? {} : { family }),
+    ...(beatsMs === undefined ? {} : { beatsMs }),
   };
 }

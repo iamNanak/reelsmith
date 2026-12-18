@@ -30,7 +30,7 @@ function hasNoRoom(item: ScheduledVisual, frames: VisualFrameFn, place: VisualPl
 }
 
 function asSplit(item: ScheduledVisual): ScheduledVisual {
-  const { visual, theme, window, words, exitByMs, family } = item;
+  const { visual, theme, window, words, exitByMs, family, beatsMs } = item;
   const split = { ...visual, layout: 'split' as const };
   return {
     visual: split,
@@ -39,6 +39,7 @@ function asSplit(item: ScheduledVisual): ScheduledVisual {
     words,
     ...(exitByMs === undefined ? {} : { exitByMs }),
     ...(family === undefined ? {} : { family }),
+    ...(beatsMs === undefined ? {} : { beatsMs }),
   };
 }
 

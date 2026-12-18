@@ -16,6 +16,7 @@ import { pickEmojiPops } from '@reelsmith/viz';
 import { createNodeFileInspector } from './adapters/node-file-inspector.adapter.js';
 import { createFolderAssetCatalog } from './adapters/real/folder-asset-catalog.adapter.js';
 import type { ReelEngines } from './adapters/real/real-reel-engines.js';
+import { renderBeats } from './adapters/real/render-beats.js';
 import { brollMediaForRender } from './application/broll-media.js';
 import { faceTrackPathIn, maskPathIn, shotChangesIn } from './container-real-analyze.js';
 import type { BrollProbe } from './ports/broll-probe.port.js';
@@ -36,17 +37,25 @@ export interface ClipReadOptions {
   readonly maxSkipFrames?: number;
 }
 
-/** Video B-roll decoders live for one render and stop with it; caption pages break at shots. */
+/**
+ * Video B-roll decoders live for one render and stop with it; caption pages break at shots;
+ * data visuals land on the music's beats (`music`: the catalogue, for every caller alike).
+ */
 export function renderWithClips(
   encode: Encode,
   renderer: Renderer,
-  options: { readonly workDir: string; readonly clipOptions?: ClipReadOptions },
+  options: {
+    readonly workDir: string;
+    readonly music: Pick<EncodeMusicLibrary, 'list'>;
+    readonly clipOptions?: ClipReadOptions;
+  },
 ): Renderer['render'] {
   return async (req) => {
     const shots = await shotChangesIn(req.analysis, options.workDir);
+    const beats = renderBeats(options.music, req);
     const clips = encode.openClipFrames(req.signal, options.clipOptions);
     try {
-      return await renderer.render({ ...req, ...shots, clips });
+      return await renderer.render({ ...req, ...shots, ...beats, clips });
     } finally {
       await clips.close();
     }
@@ -55,11 +64,11 @@ export function renderWithClips(
 
 /** The engine calls the reel renderer joins. */
 export function reelEngines(parts: ReelParts): ReelEngines<FrameSource, FrameSink> {
-  const { encode, renderer, workDir } = parts;
+  const { encode, renderer, workDir, music } = parts;
   return {
     ...sharedEngines(parts),
     openReelEncoder: (req) => encode.openReelEncoder(req),
-    render: renderWithClips(encode, renderer, { workDir }),
+    render: renderWithClips(encode, renderer, { workDir, music }),
   };
 }
 

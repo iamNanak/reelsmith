@@ -29,11 +29,11 @@ import type { FileInspector, Hasher, WorkStore } from './ports/work-store.port.j
  * frames are the ones the full render decodes, wherever the window starts.
  */
 export function draftEngines(parts: ReelParts): DraftEngines<FrameSource, DraftSink> {
-  const { encode, renderer, workDir } = parts;
+  const { encode, renderer, workDir, music } = parts;
   const clipOptions = { maxSkipFrames: Number.POSITIVE_INFINITY };
   return {
     ...sharedEngines(parts),
-    render: renderWithClips(encode, renderer, { workDir, clipOptions }),
+    render: renderWithClips(encode, renderer, { workDir, music, clipOptions }),
     openDraftEncoder: (req) => encode.openDraftEncoder(req),
     renderReelAudio: (req) => encode.renderReelAudio(req),
   };

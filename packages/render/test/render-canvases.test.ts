@@ -159,6 +159,28 @@ describe('render with data visuals', HEAVY, () => {
     ]);
     expect(harness.surfaces[0]?.calls.filter((call) => call === 'layer').length).toBeGreaterThan(1);
   });
+
+  it("passes the request's music beats to every visual frame, and none without them", async () => {
+    const asked: VisualFrameRequest[] = [];
+    const harness = fakeHarness({
+      visualFrames: (request) => {
+        asked.push(request);
+        return { items: [] };
+      },
+    });
+    const run = (beats: { beatsMs?: readonly number[] }) =>
+      job(harness)({
+        plan: withVisual,
+        analysis: fixtureAnalysis,
+        source: syntheticSource({ frameCount: 1 }),
+        sink: recordingSink(),
+        ...beats,
+      });
+    await run({ beatsMs: [500, 1000] });
+    expect(asked.map((request) => request.beatsMs)).toEqual([[500, 1000]]);
+    await run({});
+    expect(asked[1]).not.toHaveProperty('beatsMs');
+  });
 });
 
 describe('captions and the face on 16:9', HEAVY, () => {

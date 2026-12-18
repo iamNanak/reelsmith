@@ -260,17 +260,14 @@ async function openEncode(
   return ok(createEncode({ runner, ffmpegPath, ffprobePath, fs: createNodeOutputFs(fs) }));
 }
 
-function projectExporter(parts: {
-  encode: Encode;
-  renderer: Renderer;
-  fs: WorkFs;
-  workDir: string;
-}): ProjectExporter {
-  const { encode, renderer, fs, workDir } = parts;
+function projectExporter(
+  parts: Pick<ReelParts, 'encode' | 'renderer' | 'fs' | 'workDir' | 'music'>,
+): ProjectExporter {
+  const { encode, renderer, fs, workDir, music } = parts;
   return createRealProjectExporter({
     openSourceFrames: (req) => encode.openSourceFrames(req),
     openOverlayEncoder: (req) => encode.openOverlayEncoder(req),
-    render: renderWithClips(encode, renderer, { workDir }),
+    render: renderWithClips(encode, renderer, { workDir, music }),
     maskPath: (analysis) => maskPathIn(analysis, workDir),
     faceTrackPath: (analysis) => faceTrackPathIn(analysis, workDir),
     emojiPops: (words, overrides) => pickEmojiPops(words, { overrides }),

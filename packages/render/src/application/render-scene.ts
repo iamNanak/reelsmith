@@ -41,7 +41,7 @@ import {
 } from './stage-setup.js';
 import { stageFace } from '../domain/stage-face.js';
 import { setUpSplits, type SplitCandidate } from './split-setup.js';
-import { holdSplitsForHook, setUpVisuals } from './visual-setup.js';
+import { holdSplitsForHook, setUpVisuals, withBeats } from './visual-setup.js';
 import { setUpEmojis, type ScheduledEmoji } from './emoji-setup.js';
 import type { EmojiFrameFn, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 
@@ -97,6 +97,8 @@ export interface SceneRequest {
   readonly framing?: { readonly crops: readonly Rect[]; readonly rate: FrameRate };
   /** Emoji pops to draw (viz's pickEmojiPops); absent or empty draws none. */
   readonly emojis?: readonly EmojiPopSpec[];
+  /** Output ms of the music's beats (RenderRequest.beatsMs). */
+  readonly beatsMs?: readonly number[];
 }
 
 const NO_IMAGES: ImageSource = { image: () => undefined };
@@ -155,7 +157,7 @@ async function sceneVisuals(
   const { size, toFrame } = context;
   const { timeline, cues } = context.prepared;
   // The hook wins the opening: a split in its time starts after it (decision 0013).
-  const all = setUpVisuals(req.plan, timeline, deps.visualFrames);
+  const all = withBeats(setUpVisuals(req.plan, timeline, deps.visualFrames), req.beatsMs);
   const scheduled = holdSplitsForHook(all, hookEndOf(cues));
   const track = {
     faceTracks: deps.faceTracks,

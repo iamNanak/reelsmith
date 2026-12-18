@@ -1,4 +1,5 @@
 import { splitActiveRange, type TimeRange, type TimelineWord } from '@reelsmith/schema';
+import { snapToBeats } from './beat-snap.js';
 import { ease } from './easing.js';
 import { motionTiming, type MotionIntensity, type OverlayTiming } from './motion-timing.js';
 
@@ -24,6 +25,11 @@ export interface MotionTiming {
   readonly hardCut?: boolean;
   /** The shared motion table's intensity; normal when absent. */
   readonly intensity?: MotionIntensity;
+  /**
+   * Output ms of the music's beats, sorted (mcp sends them only for a clear beat). The entrance
+   * and each action move onto the nearest one within 120 ms; absent or empty, nothing moves.
+   */
+  readonly beatsMs?: readonly number[];
 }
 
 function rowOf(timing: MotionTiming): OverlayTiming {
@@ -34,7 +40,8 @@ function rowOf(timing: MotionTiming): OverlayTiming {
 export function visualActiveRange(timing: MotionTiming): TimeRange {
   if (timing.hardCut === true) return splitActiveRange(timing.window, timing.exitByMs);
   const row = rowOf(timing);
-  const startMs = Math.max(0, timing.window.startMs - row.leadMs);
+  // A split's hard cut stays on its word: render cuts the footage there too.
+  const startMs = Math.max(0, snapToBeats(timing.window.startMs, timing.beatsMs) - row.leadMs);
   const holdEnd = timing.window.endMs + row.holdMs;
   const endMs = Math.min(holdEnd, timing.exitByMs ?? holdEnd);
   return { startMs, endMs: Math.max(startMs, endMs) };
@@ -67,6 +74,8 @@ export interface Motion {
   readonly timing: OverlayTiming;
   /** The anchored words in the order spoken; missing when the timing has none. */
   readonly spoken?: readonly SpokenWord[];
+  /** The music's beats in local ms (MotionTiming.beatsMs); missing without beats. */
+  readonly beatsMs?: readonly number[];
 }
 
 /** The words heard on screen, in local ms; a word joined to another shows under that one. */
@@ -81,6 +90,13 @@ function spokenWords(timing: MotionTiming, startMs: number): { spoken?: readonly
       endMs: word.output.endMs - startMs,
     }));
   return { spoken };
+}
+
+/** The beats in local ms, so actions can land on them; nothing without beats. */
+function localBeats(timing: MotionTiming, startMs: number): { beatsMs?: readonly number[] } {
+  const beats = timing.beatsMs;
+  if (beats === undefined || beats.length === 0) return {};
+  return { beatsMs: beats.map((beat) => beat - startMs) };
 }
 
 /** The word values settle on: the emphasised one, else the first with a digit, else the last. */
@@ -130,6 +146,7 @@ export function motionAt(timing: MotionTiming, atMs: number): Motion | undefined
     value: easedProgress(localMs, 0, settleMs),
     timing: row,
     ...spokenWords(timing, range.startMs),
+    ...localBeats(timing, range.startMs),
   };
 }
 
@@ -147,5 +164,6 @@ function hardCutMotion(timing: MotionTiming, range: TimeRange, localMs: number):
     value: easedProgress(localMs, 0, settleMs),
     timing: rowOf(timing),
     ...spokenWords(timing, range.startMs),
+    ...localBeats(timing, range.startMs),
   };
 }

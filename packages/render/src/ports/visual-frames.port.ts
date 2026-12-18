@@ -173,6 +173,8 @@ export interface VisualFrameRequest {
   readonly faceBox?: Rect;
   /** The reel's motion family; absent gives today's gentle rise and fade. */
   readonly family?: MotionFamily;
+  /** Output ms of the music's beats, sorted; viz lands the entrance and actions on them. */
+  readonly beatsMs?: readonly number[];
 }
 
 /** viz's pure frame function. */

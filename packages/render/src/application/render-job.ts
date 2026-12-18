@@ -106,6 +106,11 @@ export interface RenderRequest {
   readonly transitions?: TransitionMode;
   /** Emoji pops (viz's pickEmojiPops), drawn above the captions; absent draws none. */
   readonly emojis?: readonly EmojiPopSpec[];
+  /**
+   * Output ms of the plan's music beats, sorted; mcp sends them only for catalogue music with
+   * a clear beat. Data visuals' entrances and actions land on them; absent, nothing moves.
+   */
+  readonly beatsMs?: readonly number[];
   /** Video B-roll frames (`video` visuals); the caller opens and closes it. */
   readonly clips?: ClipFrames;
   /** Source ms where a new shot starts (analyze's shots.json): no caption page crosses one. */

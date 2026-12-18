@@ -30,6 +30,8 @@ export interface ScheduledVisual {
   readonly splitAim?: { readonly x: number; readonly y: number };
   /** The reel's motion family, from the style slot `motion.family`. */
   readonly family?: MotionFamily;
+  /** Output ms of the music's beats (RenderRequest.beatsMs); absent: nothing snaps. */
+  readonly beatsMs?: readonly number[];
 }
 
 export interface VisualSetup {
@@ -75,7 +77,7 @@ function withExits(visuals: readonly ScheduledVisual[]): ScheduledVisual[] {
 
 /** The visual without its exit, which withExits works out again. */
 function withoutExit(item: ScheduledVisual): ScheduledVisual {
-  const { visual, theme, window, words, speakerBoxes, faceBox, splitAim, family } = item;
+  const { visual, theme, window, words, speakerBoxes, faceBox, splitAim, family, beatsMs } = item;
   return {
     visual,
     theme,
@@ -85,6 +87,7 @@ function withoutExit(item: ScheduledVisual): ScheduledVisual {
     ...(faceBox === undefined ? {} : { faceBox }),
     ...(splitAim === undefined ? {} : { splitAim }),
     ...(family === undefined ? {} : { family }),
+    ...(beatsMs === undefined ? {} : { beatsMs }),
   };
 }
 
@@ -140,4 +143,13 @@ export function setUpVisuals(
     result.visual === undefined ? [] : [{ ...result.visual, ...withFamily }],
   );
   return { visuals: withExits(visuals), issues: results.flatMap((result) => result.issues) };
+}
+
+/**
+ * Every visual with the music's beats (RenderRequest.beatsMs, output ms), so viz lands its
+ * entrance and actions on them (#32). Unchanged without beats, or with an empty list.
+ */
+export function withBeats(setup: VisualSetup, beatsMs: readonly number[] | undefined): VisualSetup {
+  if (beatsMs === undefined || beatsMs.length === 0) return setup;
+  return { ...setup, visuals: setup.visuals.map((item) => ({ ...item, beatsMs })) };
 }
