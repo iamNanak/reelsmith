@@ -41,10 +41,12 @@ function arcCircle(from: Point, args: readonly number[]): Point[] {
 }
 
 const ORIGIN: Point = { x: 0, y: 0 };
-const STEP: Readonly<Record<string, number>> = { M: 2, L: 2, C: 6, A: 7 };
+const STEP: Readonly<Record<string, number>> = { M: 2, L: 2, H: 1, V: 1, C: 6, A: 7 };
 
 /** The points one segment adds, ending at its end point. */
 function segmentPoints(command: string, from: Point, chunk: readonly number[]): Point[] {
+  if (command === 'H') return [{ x: chunk[0] ?? 0, y: from.y }];
+  if (command === 'V') return [{ x: from.x, y: chunk[0] ?? 0 }];
   const end = { x: chunk.at(-2) ?? 0, y: chunk.at(-1) ?? 0 };
   if (command === 'A') return [...arcCircle(from, chunk), end];
   if (command === 'C') {
@@ -55,7 +57,7 @@ function segmentPoints(command: string, from: Point, chunk: readonly number[]): 
 }
 
 /**
- * Points that bound an absolute M/L/C/A/Z path (a cubic lies inside its control points);
+ * Points that bound an absolute M/L/H/V/C/A/Z path (a cubic lies inside its control points);
  * throws on any other command.
  */
 function pathPoints(d: string): Point[] {

@@ -66,3 +66,9 @@ export type SceneData = z.output<typeof SceneSlots>;
 export function isConnector(piece: Piece): boolean {
   return (CONNECTOR_KINDS as readonly string[]).includes(piece.kind);
 }
+
+/** icon → `icon:<name>`, emoji → `emoji:<…>`: the agent may leave the prefix off. */
+export function glyphRef(kind: 'icon' | 'emoji', value: string): string {
+  const prefix = `${kind}:`;
+  return value.startsWith(prefix) ? value : `${prefix}${value}`;
+}

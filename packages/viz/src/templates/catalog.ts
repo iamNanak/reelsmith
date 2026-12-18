@@ -17,6 +17,7 @@ import './process-flow/index.js';
 import './progress-ring/index.js';
 import './quote-card/index.js';
 import './receipt-card/index.js';
+import './scene/index.js';
 import './search-bar/index.js';
 import './short-list/index.js';
 import './social-proof/index.js';

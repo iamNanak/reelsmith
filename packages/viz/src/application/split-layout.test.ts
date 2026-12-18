@@ -8,9 +8,10 @@ describe('split layout fits every template that declares it', () => {
   for (const canvas of ['9:16', '1:1'] as const) {
     it.each(split.map((t) => t.id))(`%s fits the top half on ${canvas}`, (id) => {
       const template = split.find((t) => t.id === id);
+      // Two words: an example may put a piece on its second word (scene).
       const visual = {
         template: id,
-        anchor: { startWord: 0, endWord: 0 },
+        anchor: { startWord: 0, endWord: 1 },
         layout: 'split' as const,
         data: { ...template?.example },
         theme: 'style-default',

@@ -2,7 +2,7 @@ import type { WordAnchor } from '@reelsmith/schema';
 import { glyphSlot } from '../../domain/glyph.js';
 import type { VizIssue } from '../../domain/template.js';
 import { placePieces } from './scene-place.js';
-import { isConnector, type Piece, type SceneData } from './slots.schema.js';
+import { glyphRef, isConnector, type Piece, type SceneData } from './slots.schema.js';
 
 /** More pieces than this crowd the frame: one idea per scene. */
 const MAX_PIECES = 6;
@@ -18,12 +18,6 @@ function issue(code: string, path: string, text: { message: string; hint: string
 function glyphProblem(ref: string): string | undefined {
   const parsed = glyphSlot.safeParse(ref);
   return parsed.success ? undefined : parsed.error.issues.map((i) => i.message).join('; ');
-}
-
-/** icon → `icon:<name>`, emoji → `emoji:<…>`: the agent may leave the prefix off. */
-function glyphRef(kind: 'icon' | 'emoji', value: string): string {
-  const prefix = `${kind}:`;
-  return value.startsWith(prefix) ? value : `${prefix}${value}`;
 }
 
 /** A value with the other glyph kind's prefix names the wrong kind; else the glyph check. */

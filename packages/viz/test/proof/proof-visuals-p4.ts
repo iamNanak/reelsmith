@@ -115,4 +115,25 @@ export const P4_PROOF_CASES: ProofCase[] = [
     }),
     words: spokenWords('then you just tap here', 4),
   },
+  {
+    name: 'scene',
+    visual: spec('scene', {
+      title: 'Where my salary goes',
+      pieces: [
+        { id: 'me', kind: 'icon', value: 'user', place: 'left' },
+        { id: 'bank', kind: 'icon', value: 'landmark', place: 'right', atWord: 2 },
+        { kind: 'arrow', from: 'me', to: 'bank', atWord: 2 },
+        {
+          id: 'tax',
+          kind: 'number',
+          value: '30%',
+          place: { nextTo: 'bank', side: 'below' },
+          atWord: 4,
+        },
+        { kind: 'line', from: 'bank', to: 'tax', atWord: 4 },
+        { kind: 'emoji', value: '🔥', place: 'top', atWord: 1 },
+      ],
+    }),
+    words: spokenWords('my pay goes to tax first', 4),
+  },
 ];

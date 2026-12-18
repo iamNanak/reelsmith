@@ -40,6 +40,7 @@ describe('template catalog', () => {
       'progress-ring',
       'quote-card',
       'receipt-card',
+      'scene',
       'search-bar',
       'short-list',
       'social-proof',
