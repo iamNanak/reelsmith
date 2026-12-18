@@ -1,7 +1,7 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { faceCircleGeometry } from './face-circle.js';
-import { allowedArea, contentBox, layoutOn, safeBox } from './safe-area.js';
+import { allowedArea, captionGapPx, contentBox, layoutOn, safeBox } from './safe-area.js';
 
 describe('faceCircleGeometry', () => {
   it('puts a 410 px circle at y 1356 on 1080x1920, the board ending at 1106', () => {
@@ -21,9 +21,18 @@ describe('faceCircleGeometry', () => {
     expect(faceCircleGeometry(canvasSize(canvas))).toBeUndefined();
   });
 
-  it('is undefined when the captions start above half the height', () => {
-    expect(faceCircleGeometry(canvasSize('9:16'), 500)).toBeUndefined();
-    expect(faceCircleGeometry(canvasSize('9:16'), 1300)).toBeDefined();
+  it('is undefined when the captions start less than a caption gap below the board', () => {
+    const size = canvasSize('9:16');
+    // boardBottom 1106 + captionGapPx 97 (half of 77 px text, plus the 58 px entry rise).
+    expect(captionGapPx(size)).toBe(97);
+    expect(faceCircleGeometry(size, 500)).toBeUndefined();
+    expect(faceCircleGeometry(size, 1000)).toBeUndefined();
+    expect(faceCircleGeometry(size, 1202)).toBeUndefined();
+    expect(faceCircleGeometry(size, 1203)).toBeDefined();
+    const portrait = canvasSize('4:5');
+    const edge = 656 + captionGapPx(portrait);
+    expect(faceCircleGeometry(portrait, edge - 1)).toBeUndefined();
+    expect(faceCircleGeometry(portrait, edge)).toBeDefined();
   });
 });
 

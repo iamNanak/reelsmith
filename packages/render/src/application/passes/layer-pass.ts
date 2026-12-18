@@ -52,8 +52,9 @@ export interface PassContext {
    * Set while a face-circle visual is on screen (never during a split): viz drew an opaque
    * backdrop and a disc at `circle` (canvas px); the speaker is drawn into it from `src` (frame
    * px, the crop round the face seen through `view`), not as footage or a full-frame cut-out.
+   * Captions lift above the circle, but their text top stays below `boardBottom` (canvas y).
    */
-  readonly faceCircle?: { readonly circle: Rect; readonly src: Rect };
+  readonly faceCircle?: { readonly circle: Rect; readonly src: Rect; readonly boardBottom: number };
   /** Fresh for each frame. */
   readonly marks: FrameMarks;
 }

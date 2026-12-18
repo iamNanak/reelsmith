@@ -12,6 +12,8 @@ export interface FaceCircleWindow {
   readonly range: TimeRange;
   /** Canvas px, from faceCircleGeometry. */
   readonly circle: Rect;
+  /** Where viz's board ends (canvas y, from faceCircleGeometry): captions stay below it. */
+  readonly boardBottom: number;
   /** Canvas px square round the face, before the camera view. */
   readonly crop: Rect;
 }
@@ -71,8 +73,8 @@ export function faceCircleIssuesOf(issues: readonly PlanIssue[], emptyFrames: nu
 
 /**
  * The face-circle windows for one canvas, once its caption box is known. A canvas too wide for
- * the layout gets none and a warning; captions in the top half get none (viz draws those
- * visuals full-screen, like a split that cannot fit).
+ * the layout gets none and a warning; captions starting less than a caption gap below the board
+ * get none and no warning (viz draws those visuals full-screen, like a split that cannot fit).
  */
 export function faceCircleWindows(
   visuals: readonly ScheduledVisual[],
@@ -90,6 +92,7 @@ export function faceCircleWindows(
     .map((item) => ({
       range: splitActiveRange(item.window, item.exitByMs),
       circle: geometry.circle,
+      boardBottom: geometry.boardBottom,
       crop: cropFor(item.faceBox, frame),
     }))
     .filter((win) => win.range.endMs > win.range.startMs);
@@ -129,5 +132,6 @@ export function faceCircleContext(
   const { atMs } = ctx;
   const on = windows.find((w) => w.range.startMs <= atMs && atMs < w.range.endMs);
   if (on === undefined) return ctx;
-  return { ...ctx, faceCircle: { circle: on.circle, src: throughView(on.crop, ctx.view, frame) } };
+  const src = throughView(on.crop, ctx.view, frame);
+  return { ...ctx, faceCircle: { circle: on.circle, src, boardBottom: on.boardBottom } };
 }

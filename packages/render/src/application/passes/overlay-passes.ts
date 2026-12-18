@@ -9,6 +9,7 @@ import { popScaleFor, type PopClock } from '../../domain/caption-pop.js';
 import type { CaptionUnit } from '../../domain/caption-units.js';
 import { cueAt, type ScheduledCue } from '../../domain/cue-schedule.js';
 import type { CueLayer } from '../../domain/hook-cue.js';
+import { minTextPx } from '../../domain/geometry.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { CueAnimation, LayerPainter } from '../../ports/layer-painter.port.js';
 import type { RgbaRegion, Surface } from '../../ports/surface.port.js';
@@ -23,6 +24,15 @@ export interface PassCue {
   readonly animation: CueAnimation;
   /** 'back' draws behind the speaker cut-out (style cues); 'front' after it (the hook card). */
   readonly layer: CueLayer;
+}
+
+/**
+ * The highest a face-circle page's text may lift: half a minimum text line below the board,
+ * so it never sits on the board. Undefined without a face-circle.
+ */
+function textTopMinY(faceCircle: PassContext['faceCircle'], frameHeight: number) {
+  if (faceCircle === undefined) return undefined;
+  return faceCircle.boardBottom + Math.round(minTextPx(frameHeight) / 2);
 }
 
 /**
@@ -186,7 +196,12 @@ export class CaptionPass implements LayerPass {
       this.drawScrim(page, layout, at);
       return 0;
     }
-    const dy = this.pills.liftFor(layout, faceCircle?.circle.y ?? stage?.headTopY);
+    const headTopY = faceCircle?.circle.y ?? stage?.headTopY;
+    const dy = this.pills.liftFor(
+      layout,
+      headTopY,
+      textTopMinY(faceCircle, this.input.look.frame.height),
+    );
     const pill = this.pills.pillFor(page, layout, dy);
     if (pill !== undefined) this.input.surface.drawLayer(pill);
     return dy;

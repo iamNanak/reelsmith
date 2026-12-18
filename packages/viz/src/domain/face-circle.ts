@@ -26,20 +26,28 @@ const BOTTOM_SHARE = 0.92;
 const GAP_SHARE = 0.13;
 
 /**
+ * Room kept between the board and the captions: the same value as captionGapPx in
+ * safe-area.ts (half the 4% minimum text size plus the 3% entry rise), computed here because
+ * safe-area imports this file.
+ */
+function captionGap(size: CanvasSize): number {
+  return Math.round(Math.ceil(size.height * 0.04) * 0.5) + Math.round(size.height * 0.03);
+}
+
+/**
  * The circle and board edge of a face-circle layout. Undefined where the layout cannot be
- * drawn: a canvas wider than 0.85, or captions whose top is above half the height.
+ * drawn: a canvas wider than 0.85, or captions whose top is less than a caption gap below
+ * the board's bottom.
  */
 export function faceCircleGeometry(
   size: CanvasSize,
   captionTopY?: number,
 ): FaceCircleGeometry | undefined {
   if (size.width / size.height > MAX_ASPECT) return undefined;
-  if (captionTopY !== undefined && captionTopY < size.height / 2) return undefined;
   const d = Math.round(DIAMETER_SHARE * size.width);
   const y = Math.round(BOTTOM_SHARE * size.height) - d;
+  const boardBottom = y - Math.round(GAP_SHARE * size.height);
+  if (captionTopY !== undefined && captionTopY < boardBottom + captionGap(size)) return undefined;
   const x = Math.round((size.width - d) / 2);
-  return {
-    circle: { x, y, width: d, height: d },
-    boardBottom: y - Math.round(GAP_SHARE * size.height),
-  };
+  return { circle: { x, y, width: d, height: d }, boardBottom };
 }

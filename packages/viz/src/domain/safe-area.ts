@@ -139,7 +139,8 @@ function topCardFloorY(size: CanvasSize): number {
 /**
  * The layout a visual really uses on this frame: a split falls back to full-screen where the
  * canvas cannot split (16:9, 4:5, 4:3) or the captions sit in the top half; a face-circle falls
- * back the same way where its circle does not fit (see faceCircleGeometry).
+ * back the same way on canvases wider than 4:5 or with captions too close under its board (see
+ * faceCircleGeometry).
  */
 export function layoutOn(layout: VizLayout, size: CanvasSize, captionBox?: Box): VizLayout {
   if (layout === 'face-circle') {

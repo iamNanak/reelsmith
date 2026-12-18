@@ -72,14 +72,17 @@ function isFaceCircleDisc(item: DisplayItem, layout: VizSpec['layout'], size: Ca
 }
 
 /**
- * Where render puts a face-circle's captions: between its board and its circle. The strip starts
- * half a text line below the board edge, since these test bounds give text a generous line box.
+ * Where render may put a face-circle's captions: it lifts them toward the circle, but their text
+ * top never goes above the board's bottom plus half a minimum text line (render caption-pills.ts
+ * liftFor), and a tall page may reach over the circle. So the strip runs from that line to the
+ * circle's bottom; only the disc is exempt.
  */
 function liftedCaptions(size: CanvasSize, captionBox: Box): Box {
   const geometry = faceCircleGeometry(size, captionBox.y);
   if (geometry === undefined) return captionBox;
-  const y = geometry.boardBottom + Math.round(minTextPx(size) * 0.5);
-  return { ...captionBox, y, height: geometry.circle.y - y };
+  const { boardBottom, circle } = geometry;
+  const y = boardBottom + Math.round(minTextPx(size) * 0.5);
+  return { ...captionBox, y, height: circle.y + circle.height - y };
 }
 
 function overCaptions(

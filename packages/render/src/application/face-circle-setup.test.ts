@@ -39,6 +39,7 @@ describe('faceCircleWindows', () => {
       {
         range: { startMs: 1000, endMs: 2500 },
         circle: CIRCLE,
+        boardBottom: 1106,
         crop: { x: 240, y: 150, width: 600, height: 600 },
       },
     ]);
@@ -77,9 +78,14 @@ describe('faceCircleWindows', () => {
     ]);
   });
 
-  it('gives no windows (and no warning) when the captions sit in the top half', () => {
-    const out = faceCircleWindows([scheduled('face-circle')], TALL, 800);
-    expect(out).toEqual({ windows: [], issues: [] });
+  it('gives no windows (and no warning) when the captions start less than a gap below the board', () => {
+    // boardBottom 1106 + the 97 px caption gap: captions must start at y 1203 or lower.
+    expect(faceCircleWindows([scheduled('face-circle')], TALL, 800)).toEqual({
+      windows: [],
+      issues: [],
+    });
+    expect(faceCircleWindows([scheduled('face-circle')], TALL, 1202).windows).toEqual([]);
+    expect(faceCircleWindows([scheduled('face-circle')], TALL, 1203).windows).toHaveLength(1);
   });
 
   it('ignores every other layout', () => {
@@ -92,7 +98,9 @@ describe('faceCircleWindows', () => {
 
 describe('faceCircleContext', () => {
   const crop = { x: 240, y: 150, width: 600, height: 600 };
-  const windows = [{ range: { startMs: 1000, endMs: 2500 }, circle: CIRCLE, crop }];
+  const windows = [
+    { range: { startMs: 1000, endMs: 2500 }, circle: CIRCLE, boardBottom: 1106, crop },
+  ];
   const ctx = (atMs: number, extra: Partial<PassContext> = {}): PassContext => ({
     index: 0,
     atMs,
@@ -105,6 +113,7 @@ describe('faceCircleContext', () => {
     expect(faceCircleContext(windows, TALL, ctx(1000)).faceCircle).toEqual({
       circle: CIRCLE,
       src: crop,
+      boardBottom: 1106,
     });
     const before = ctx(999);
     expect(faceCircleContext(windows, TALL, before)).toBe(before);
@@ -131,7 +140,9 @@ describe('faceCircleContext', () => {
       height: 1920 / scale,
     };
     const edge = { x: 1080 - 291, y: 1920 - 291, width: 291, height: 291 };
-    const wins = [{ range: { startMs: 1000, endMs: 2500 }, circle: CIRCLE, crop: edge }];
+    const wins = [
+      { range: { startMs: 1000, endMs: 2500 }, circle: CIRCLE, boardBottom: 1106, crop: edge },
+    ];
     const src = faceCircleContext(wins, TALL, ctx(1500, { view })).faceCircle?.src;
     if (src === undefined) throw new Error('no circle');
     expect(src.x + src.width).toBeLessThanOrEqual(1080);

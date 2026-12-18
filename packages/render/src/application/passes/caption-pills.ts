@@ -20,11 +20,16 @@ export class CaptionPills {
 
   constructor(private readonly look: CaptionLook) {}
 
-  /** How far up the page moves to clear a head whose top is at `headTopY`; 0 for none. */
-  liftFor(layout: CaptionLayout, headTopY: number | undefined): number {
+  /**
+   * How far up the page moves to clear a head whose top is at `headTopY`; 0 for none. With
+   * `textTopMinY`, the text top never goes above it (a tall page may then touch the head).
+   */
+  liftFor(layout: CaptionLayout, headTopY: number | undefined, textTopMinY?: number): number {
     if (headTopY === undefined) return 0;
     const text = scrimTextRect(layout, this.look);
-    return Math.min(0, Math.round(headTopY - HEAD_GAP * layout.fontPx - (text.y + text.height)));
+    const dy = Math.round(headTopY - HEAD_GAP * layout.fontPx - (text.y + text.height));
+    const capped = textTopMinY === undefined ? dy : Math.max(dy, textTopMinY - text.y);
+    return Math.min(0, capped);
   }
 
   pillFor(page: number, layout: CaptionLayout, dy: number): RgbaRegion | undefined {

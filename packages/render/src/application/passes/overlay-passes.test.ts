@@ -90,7 +90,7 @@ describe('CuePass', () => {
   });
 
   it('hides back cues while a face-circle is on; front cues still draw', () => {
-    const faceCircle = { circle: box, src: box };
+    const faceCircle = { circle: box, src: box, boardBottom: 0 };
     const on = { ...ctx(500), faceCircle };
     const surface = createFakeSurface(SIZE);
     new CuePass(surface, [cue(red, 'back')]).render(FRAME, on);

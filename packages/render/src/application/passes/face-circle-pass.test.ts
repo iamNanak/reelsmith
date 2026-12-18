@@ -23,7 +23,10 @@ describe('FaceCirclePass', () => {
     const { draws, surface } = spy();
     const circle = { x: 335, y: 1356, width: 410, height: 410 };
     const src = { x: 240, y: 150, width: 600, height: 600 };
-    new FaceCirclePass(surface).render(FRAME, ctx({ faceCircle: { circle, src } }));
+    new FaceCirclePass(surface).render(
+      FRAME,
+      ctx({ faceCircle: { circle, src, boardBottom: 1106 } }),
+    );
     expect(draws).toEqual([
       {
         image: FRAME,

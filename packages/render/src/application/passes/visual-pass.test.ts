@@ -55,7 +55,7 @@ describe('VisualPass paint cache', () => {
 
 describe('VisualPass empty face-circle frames', () => {
   const circle = { x: 0, y: 0, width: 4, height: 4 };
-  const on = { atMs: 0, faceCircle: { circle, src: circle } };
+  const on = { atMs: 0, faceCircle: { circle, src: circle, boardBottom: 0 } };
   const item = (id: string, layout: string) =>
     ({ ...VISUAL, visual: { id, layout } }) as unknown as ScheduledVisual;
 
