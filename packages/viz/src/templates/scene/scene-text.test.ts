@@ -8,6 +8,7 @@ import { visualFrame } from '../../application/visual-frame.js';
 import { frameAt, ofKind, visualOf } from '../../../test/support/frames.js';
 import { P4_PROOF_CASES } from '../../../test/proof/proof-visuals-p4.js';
 import type { Piece } from './slots.schema.js';
+import { countedText } from './scene-pieces.js';
 
 /** Word 3 starts at 1900 ms; every piece entrance is over by 2350. */
 const WORD_3_MS = 1900;
@@ -160,6 +161,17 @@ describe('scene: connectors clear the drawn text and number boxes', () => {
       });
     }
   }
+
+  it("counts up in the number's own digit grouping, so Indian lakhs never jump at the end", () => {
+    expect(countedText('₹10,00,000', 0.5)).toBe('₹5,00,000');
+    expect(countedText('₹1,00,000', 0.5)).toBe('₹50,000');
+    expect(countedText('₹1,00,000', 0.99999)).toBe('₹99,999');
+    expect(countedText('₹1,00,00,000 a year', 0.5)).toBe('₹50,00,000 a year');
+    expect(countedText('₹1,00,000', 1)).toBe('₹1,00,000');
+    expect(countedText('1,000,000', 0.5)).toBe('500,000');
+    expect(countedText('2,500.50', 0.5)).toBe('1,250.25');
+    expect(countedText('4500', 0.5)).toBe('2250');
+  });
 });
 
 type SceneCellName = Extract<Piece['place'], string>;

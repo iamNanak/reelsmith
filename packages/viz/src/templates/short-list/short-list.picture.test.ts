@@ -134,7 +134,10 @@ describe('short-list pictures', () => {
     ]);
     expect(dropsPictures(ctx as never, block(100), true)).toBe(false);
     expect(dropsPictures(ctx as never, block(60), false)).toBe(false);
-    expect(withoutPictures([{ text: 'A', image: CUP }, 'B'] as never)).toEqual(['A', 'B']);
+    expect(withoutPictures([{ text: 'A', image: CUP }, 'B'] as never)).toEqual([
+      { text: 'A' },
+      'B',
+    ]);
   });
 
   describe('through the template frame', () => {
@@ -200,6 +203,39 @@ describe('short-list pictures', () => {
     expect(ofKind(frame, 'image').map((i) => i.ref)).toEqual(['emoji:1f525', CUP]);
     // Four bullets, plus the rocket icon's strokes.
     expect(ofKind(frame, 'path').length).toBeGreaterThan(4);
+  });
+
+  describe('when the pictures would make a list that fits without them overflow (9:16)', () => {
+    const dropped = [['PICTURES_DROPPED', 'data']];
+    const check = (texts: string[], layout: Layout, actions?: unknown[]) => {
+      const bare = list({ items: texts, ...(actions ? { actions } : {}) }, layout);
+      const items = texts.map((text) => ({ text, image: 'icon:rocket' }));
+      const withPics = list({ items, ...(actions ? { actions } : {}) }, layout);
+      expect(validateVisual(bare)).toEqual([]);
+      expect(validateVisual(withPics).map((i) => [i.code, i.path])).toEqual(dropped);
+      for (const at of [1000, 1700, SETTLE_AT_MS, 2700])
+        expect(frameAt(withPics, at)).toEqual(frameAt(bare, at));
+    };
+
+    it('drops them on a full-screen cover whose text would no longer fit', () => {
+      check(['Write the hook before filmin', 'Cut every pause over a beat'], 'full-screen');
+    });
+
+    it('drops them on a lower plate whose 4 rows would be too tall', () => {
+      check(
+        ['Hook in one line', 'Cut the pauses', 'Add captions', 'End with an ask'],
+        'lower-plate',
+      );
+    });
+
+    it('drops them the same way on the board frame with a reveal action', () => {
+      const actions = [{ atWord: 1, do: 'reveal', target: '2' }];
+      check(
+        ['Write the hook before filmin', 'Cut every pause over a beat'],
+        'full-screen',
+        actions,
+      );
+    });
   });
 
   it('keeps pictures, with no warning, when they are at least 1.4 x the minimum text size', () => {

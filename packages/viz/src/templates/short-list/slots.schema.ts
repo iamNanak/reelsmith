@@ -22,13 +22,18 @@ export const ShortListSlots = z.strictObject({
 
 export type ShortListData = z.output<typeof ShortListSlots>;
 
-/** One item as the layout reads it: its text and optional picture. */
+/** One item as the layout reads it: its text, optional picture and the text's path for issues. */
 export interface ListItem {
   readonly text: string;
   readonly image?: Picture | undefined;
+  /** `data.items[N]` for a plain string, `data.items[N].text` for an object item. */
+  readonly path: string;
 }
 
-/** Plain-string and object items normalised once to `{ text, image? }`. */
+/** Plain-string and object items normalised once to `{ text, image?, path }`. */
 export function listItems(items: ShortListData['items']): ListItem[] {
-  return items.map((item) => (typeof item === 'string' ? { text: item } : item));
+  return items.map((item, index) => {
+    const path = `data.items[${String(index)}]`;
+    return typeof item === 'string' ? { text: item, path } : { ...item, path: `${path}.text` };
+  });
 }

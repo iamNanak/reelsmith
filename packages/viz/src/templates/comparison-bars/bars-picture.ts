@@ -2,7 +2,7 @@ import type { DisplayItem } from '../../domain/display-list.js';
 import { pictureItems } from '../../domain/picture.js';
 import type { Box } from '../../domain/safe-area.js';
 import type { FrameContext } from '../../domain/template.js';
-import { lineHeight } from '../../domain/text-fit.js';
+import { fitText, lineHeight } from '../../domain/text-fit.js';
 import type { ComparisonBarsData } from './slots.schema.js';
 
 type Item = ComparisonBarsData['items'][number];
@@ -20,13 +20,15 @@ interface BandSize {
 
 /**
  * Side of each item's square picture: the row's label line plus its bar, capped by the row pitch.
- * 0 when no item has a picture, or when the side would be under 1.4 × the smallest text size: then
- * every picture is left out (and reported), so the frame is laid out as if no item had one.
+ * 0 when no item has a picture, when the side would be under 1.4 × the smallest text size, or when
+ * a label that fits the full width would not fit beside the picture column: then every picture is
+ * left out (and reported), so the frame is laid out as if no item had one.
  */
 export function pictureSide(data: ComparisonBarsData, ctx: FrameContext, band: BandSize): number {
   if (!data.items.some((item) => item.image !== undefined)) return 0;
   const side = Math.min(lineHeight(band.textPx) + band.thickness, band.pitch);
-  if (side >= ctx.minTextPx * MIN_SIDE) return side;
+  const narrowed = ctx.box.width - pictureColumn(side, band.textPx);
+  if (side >= ctx.minTextPx * MIN_SIDE && !labelsSqueezed(data, ctx, narrowed)) return side;
   ctx.report({
     severity: 'warning',
     code: 'PICTURES_DROPPED',
@@ -35,6 +37,13 @@ export function pictureSide(data: ComparisonBarsData, ctx: FrameContext, band: B
     hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
   });
   return 0;
+}
+
+/** True when some label fits the full width at the smallest text size but not `narrowed`. */
+function labelsSqueezed(data: ComparisonBarsData, ctx: FrameContext, narrowed: number): boolean {
+  const fits = (text: string, maxWidth: number): boolean =>
+    fitText({ text, maxWidth, preferredPx: ctx.bodyPx, minPx: ctx.minTextPx, maxLines: 1 }).fits;
+  return data.items.some((item) => fits(item.label, ctx.box.width) && !fits(item.label, narrowed));
 }
 
 /** Width of the picture column, gap included: every label and bar starts after it. */

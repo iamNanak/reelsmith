@@ -22,6 +22,7 @@ import {
   itemBlock,
   itemGap,
   dropsPictures,
+  overflowDropsPictures,
   withoutPictures,
   rowParts,
   stackHeight,
@@ -81,7 +82,7 @@ function boardRow(board: Board, at: RowAt): DisplayItem[] {
   const blockOf = (text: string): TextBlock =>
     text === at.reserve
       ? at.block
-      : itemBlock(ctx, { text, index: at.index, pictured }, at.block.sizePx);
+      : itemBlock(ctx, { text, path: item?.path ?? 'data.items', pictured }, at.block.sizePx);
   const tone = toneOf(target);
   const row = (text: string) =>
     rowParts({
@@ -110,6 +111,7 @@ const textBox = ({ block, top }: RowAt): Box => ({
 function slotsOf(items: readonly ListItem[], actions: readonly VisualAction[]) {
   return items.map((own, i) => ({
     text: widestText(targetTexts(actions, String(i + 1), own.text)),
+    path: own.path,
     pictured: own.image !== undefined,
   }));
 }
@@ -123,6 +125,8 @@ export function boardFrame(data: ShortListData, ctx: FrameContext): DisplayItem[
   const pill = pillRoom(ctx, actions);
   const titleInput = { title: data.title, actions, state: board.state };
   const room = boardTitle(ctx, titleInput).body.height - bottomGap(ctx) - pill;
+  if (overflowDropsPictures(ctx, { slots, room }))
+    return boardFrame({ ...data, items: withoutPictures(data.items) }, ctx);
   const blocks = fittedBlocks(slots, ctx, room);
   const pictured = slots.some((slot) => slot.pictured);
   if (dropsPictures(ctx, blocks, pictured))

@@ -8,6 +8,7 @@ import { boardFrame } from './list-actions.js';
 import {
   bottomGap,
   dropsPictures,
+  overflowDropsPictures,
   withoutPictures,
   fittedBlocks,
   itemGap,
@@ -21,11 +22,14 @@ function plainFrame(data: ShortListData, ctx: FrameContext): DisplayItem[] {
   const room = withTitle(ctx, data.title).body.height - bottomGap(ctx);
   const items = listItems(data.items);
   const pictured = items.some((item) => item.image !== undefined);
-  const blocks = fittedBlocks(
-    items.map(({ text, image }) => ({ text, pictured: image !== undefined })),
-    ctx,
-    room,
-  );
+  const slots = items.map(({ text, path, image }) => ({
+    text,
+    path,
+    pictured: image !== undefined,
+  }));
+  if (overflowDropsPictures(ctx, { slots, room }))
+    return plainFrame({ ...data, items: withoutPictures(data.items) }, ctx);
+  const blocks = fittedBlocks(slots, ctx, room);
   if (dropsPictures(ctx, blocks, pictured))
     return plainFrame({ ...data, items: withoutPictures(data.items) }, ctx);
   const gap = itemGap(ctx, blocks, pictured);
@@ -69,7 +73,7 @@ function frame(data: ShortListData, ctx: FrameContext): DisplayItem[] {
 export const shortListTemplate = defineTemplate({
   id: 'short-list',
   summary:
-    'A short bullet list that builds in item by item as the speaker says each one (start each item with the word spoken); the newest is highlighted. Fits a lower plate; big and centred as a full-screen cover. Optional actions target an item by its position ("1".."4"); a reveal shows its item on the word instead of the spoken build-in. Data: title?, items[2–4] (≤ 28 chars each, the spoken words), actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "1".."4", text?}]',
+    'A short bullet list that builds in item by item as the speaker says each one (start each item with the word spoken); the newest is highlighted. Fits a lower plate; big and centred as a full-screen cover. Optional actions target an item by its position ("1".."4"); a reveal shows its item on the word instead of the spoken build-in. Data: title?, items[2–4] (≤ 28 chars each, the spoken words; or {text, image? (file path, icon:name or emoji:x, left of the text)}), actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "1".."4", text?}]',
   layouts: ['lower-plate', 'top-card', 'behind-speaker', 'split', 'face-circle', 'full-screen'],
   slots: ShortListSlots,
   example: { title: 'What works', items: ['Hook fast', 'Cut pauses', 'Ask a question'] },

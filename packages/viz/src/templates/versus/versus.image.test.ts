@@ -16,12 +16,18 @@ const cardsOf = (list: DisplayList) => ofKind(list, 'rect').filter((r) => r.fill
 const label = (list: DisplayList, text: string) =>
   ofKind(list, 'text').find((t) => t.text === text);
 
+/** Every canvas full-screen; split only on 16:9 and 1:1, where pictures are kept (9:16 drops them). */
+const KEPT = [
+  ...CANVASES.map((c) => [c, 'full-screen'] as const),
+  ...(['16:9', '1:1'] as const).map((c) => [c, 'split'] as const),
+];
+
 describe('versus pictures', () => {
-  it.each(CANVASES.map((c) => [c, 'full-screen'] as const))(
+  it.each(KEPT)(
     'draws each picture above its label inside its card, small enough, on %s %s',
     (canvas, layout) => {
       const visual = visualOf('versus', sides, layout);
-      expect(validateVisual(visual).map((i) => i.code)).toEqual([]);
+      expect(validateVisual(visual, { size: canvasSize(canvas) }).map((i) => i.code)).toEqual([]);
       const list = frameAt(visual, SETTLE_AT_MS, canvas);
       const cards = cardsOf(list);
       const pictures = ofKind(list, 'image');

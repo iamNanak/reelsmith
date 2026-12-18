@@ -41,7 +41,7 @@ const nextToPlace = z.strictObject({
  * One piece of the scene. icon/emoji/text/number sit on a cell (`place`) and show `value`;
  * arrow/line join two pieces (`from` → `to`). The rules between fields live in scene-checks.ts.
  */
-export const PieceSlot = z.strictObject({
+const PieceSlot = z.strictObject({
   id: pieceId.optional(),
   kind: z.enum(['icon', 'emoji', 'text', 'number', ...CONNECTOR_KINDS]),
   value: z.string().trim().max(28).optional(),

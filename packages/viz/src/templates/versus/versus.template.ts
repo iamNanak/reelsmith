@@ -225,7 +225,7 @@ function frame(data: VersusData, ctx: FrameContext): DisplayItem[] {
 export const versusTemplate = defineTemplate({
   id: 'versus',
   summary:
-    'Two named sides compared, each with an optional value box (e.g. "₹18 L") and up to 3 short points, "vs" between; the left shows first, then the right; the highlighted side (default right) is in the accent colour. Stacked on tall frames, side by side on wide ones. With actions (targets "left", "right") it builds up on spoken words: reveal a value from "?", focus a side, win/lose, a pill under the cards, a new title (reveal with text swaps a value). Data: title?, left{label, value?, points?[≤3]}, right{label, value?, points?[≤3]}, highlight? ("left" | "right"), actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "left"|"right", text?}]',
+    'Two named sides compared, each with an optional value box (e.g. "₹18 L") and up to 3 short points, "vs" between; the left shows first, then the right; the highlighted side (default right) is in the accent colour. Stacked on tall frames, side by side on wide ones. With actions (targets "left", "right") it builds up on spoken words: reveal a value from "?", focus a side, win/lose, a pill under the cards, a new title (reveal with text swaps a value). Data: title?, left{label, value?, points?[≤3], image? (file path, icon:name or emoji:x, above the name)}, right{label, value?, points?[≤3], image?}, highlight? ("left" | "right"), actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "left"|"right", text?}]',
   layouts: ['full-screen', 'split', 'face-circle'],
   slots: VersusSlots,
   example: {

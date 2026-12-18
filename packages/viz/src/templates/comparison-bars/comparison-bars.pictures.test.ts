@@ -181,6 +181,20 @@ describe('comparison-bars item pictures', () => {
     expect(frameAt(dropped, SETTLE_AT_MS)).toEqual(frameAt(same, SETTLE_AT_MS));
   });
 
+  it('drops the pictures when a label would only fit without the picture column (9:16)', () => {
+    const labels = ['Monthly subscription', 'Freelance designer', 'Agency retainer fee'];
+    const bare = labels.map((label, i) => ({ label, value: (i + 1) * 20 }));
+    const items = bare.map((item) => ({ ...item, image: CUP }));
+    const dropped = visualOf('comparison-bars', { items });
+    const same = visualOf('comparison-bars', { items: bare });
+    const plainCodes = validateVisual(same).map((i) => [i.code, i.path]);
+    const codes = validateVisual(dropped).map((i) => [i.code, i.path]);
+    expect(codes.sort()).toEqual([...plainCodes, ['PICTURES_DROPPED', 'data']].sort());
+    expect(codes).not.toContainEqual(['TEXT_TOO_LONG', 'data.items[1].label']);
+    expect(codes).not.toContainEqual(['TEXT_TOO_LONG', 'data.items[2].label']);
+    expect(frameAt(dropped, SETTLE_AT_MS)).toEqual(frameAt(same, SETTLE_AT_MS));
+  });
+
   it('keeps the pictures, without a warning, when the side is at least 1.4 x minTextPx', () => {
     const codes = validateVisual(withPictures).map((i) => i.code);
     expect(codes).not.toContain('PICTURES_DROPPED');

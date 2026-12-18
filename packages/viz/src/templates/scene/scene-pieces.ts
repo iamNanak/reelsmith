@@ -110,13 +110,28 @@ export function countedText(text: string, p: number): string {
   const match = NUMBER_IN_TEXT.exec(text);
   if (p >= 1 || match === null) return text;
   const raw = match[0];
-  const decimals = raw.split('.')[1]?.length ?? 0;
+  const [whole = '', fraction] = raw.split('.');
+  const decimals = fraction?.length ?? 0;
   const value = Number(raw.replaceAll(',', '')) * Math.max(0, p);
-  const now = raw.includes(',')
-    ? value.toLocaleString('en-US', {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals,
-      })
-    : value.toFixed(decimals);
+  const [digits = '0', cents] = value.toFixed(decimals).split('.');
+  const grouped = whole.includes(',') ? groupLike(digits, whole) : digits;
+  const now = cents === undefined ? grouped : `${grouped}.${cents}`;
   return `${text.slice(0, match.index)}${now}${text.slice(match.index + raw.length)}`;
+}
+
+/**
+ * `digits` grouped the way `source` is: its last group's size, then the size of the group before it
+ * (3,3 for "1,000,000"; 3,2 for the Indian "1,00,000"), so a count never changes style on landing.
+ */
+function groupLike(digits: string, source: string): string {
+  const groups = source.split(',');
+  const last = groups.at(-1)?.length ?? 3;
+  const rest = groups.length > 2 ? (groups.at(-2)?.length ?? last) : last;
+  const parts: string[] = [];
+  let end = digits.length;
+  for (let size = last; end > 0; size = rest) {
+    parts.unshift(digits.slice(Math.max(0, end - size), end));
+    end -= size;
+  }
+  return parts.join(',');
 }

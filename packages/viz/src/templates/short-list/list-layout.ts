@@ -1,6 +1,6 @@
 import type { DisplayColor, DisplayItem } from '../../domain/display-list.js';
 import { pictureItems, type Picture } from '../../domain/picture.js';
-import { listItems, type ShortListData } from './slots.schema.js';
+import type { ShortListData } from './slots.schema.js';
 import type { Box } from '../../domain/safe-area.js';
 import type { FrameContext } from '../../domain/template.js';
 import { lineHeight } from '../../domain/text-fit.js';
@@ -39,18 +39,21 @@ export function itemGap(ctx: FrameContext, blocks: readonly TextBlock[], picture
   return Math.round((ctx.minTextPx * (pictured ? 0.09 : 0.3) * px) / ctx.bodyPx);
 }
 
+/** An item as it is fitted: its text, the path its issues point at, and whether it has a picture. */
+export interface ListSlot {
+  readonly text: string;
+  readonly path: string;
+  readonly pictured: boolean;
+}
+
 /** One item's text at `preferredPx`, laid out from y = 0; placed later by its offset. */
-export function itemBlock(
-  ctx: FrameContext,
-  item: { readonly text: string; readonly index: number; readonly pictured?: boolean },
-  preferredPx: number,
-): TextBlock {
-  const { text, index, pictured = false } = item;
+export function itemBlock(ctx: FrameContext, item: ListSlot, preferredPx: number): TextBlock {
+  const { text, path, pictured } = item;
   const side = pictured ? pictureSide(preferredPx) : 0;
   const room = bulletRoom(preferredPx) + (pictured ? side + Math.round(preferredPx * 0.3) : 0);
   const block = textBlock(ctx, {
     text,
-    path: `data.items[${String(index)}]`,
+    path,
     ...{ x: ctx.box.x + room, y: 0, maxWidth: ctx.box.width - room },
     preferredPx,
     font: bodyFont(ctx.theme),
@@ -79,6 +82,42 @@ export function dropsPictures(
   if (!pictured) return false;
   const px = blocks[0]?.sizePx ?? ctx.bodyPx;
   if (pictureSide(px) >= 1.4 * ctx.minTextPx) return false;
+  reportDropped(ctx);
+  return true;
+}
+
+/** The items with their pictures taken away; object items stay objects, so issue paths hold. */
+export function withoutPictures(items: ShortListData['items']): ShortListData['items'] {
+  return items.map((item) => (typeof item === 'string' ? item : { text: item.text }));
+}
+
+/**
+ * True when the pictures would make a list overflow (a text that no longer fits, or a stack taller
+ * than `room`) that fits without them: they are then left out, with the warning. Decided from the
+ * layout alone, before anything is drawn, so a frame never switches mid-visual.
+ */
+export function overflowDropsPictures(
+  ctx: FrameContext,
+  list: { readonly slots: readonly ListSlot[]; readonly room: number },
+): boolean {
+  const { slots, room } = list;
+  if (!slots.some((slot) => slot.pictured)) return false;
+  const bare = slots.map((slot) => ({ ...slot, pictured: false }));
+  if (!overflows(ctx, slots, room) || overflows(ctx, bare, room)) return false;
+  reportDropped(ctx);
+  return true;
+}
+
+/** Whether the slots, fitted in `room`, leave a text too long or a stack too tall. Reports nothing. */
+function overflows(ctx: FrameContext, slots: readonly ListSlot[], room: number): boolean {
+  const tooLong: unknown[] = [];
+  const quiet: FrameContext = { ...ctx, report: (issue) => tooLong.push(issue) };
+  const blocks = fittedBlocks(slots, quiet, room);
+  const pictured = slots.some((slot) => slot.pictured);
+  return tooLong.length > 0 || stackHeight(blocks, itemGap(ctx, blocks, pictured)) > room;
+}
+
+function reportDropped(ctx: FrameContext): void {
   ctx.report({
     severity: 'warning',
     code: 'PICTURES_DROPPED',
@@ -86,12 +125,6 @@ export function dropsPictures(
     message: 'No room for the item pictures here; they are left out.',
     hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
   });
-  return true;
-}
-
-/** The items with their pictures taken away. */
-export function withoutPictures(items: ShortListData['items']): string[] {
-  return listItems(items).map((item) => item.text);
 }
 
 export function stackHeight(blocks: readonly TextBlock[], gap: number): number {
@@ -100,7 +133,7 @@ export function stackHeight(blocks: readonly TextBlock[], gap: number): number {
 
 /** Items as large as fit `room` px of height, from startPx down. */
 export function fittedBlocks(
-  items: readonly { readonly text: string; readonly pictured: boolean }[],
+  items: readonly ListSlot[],
   ctx: FrameContext,
   room: number,
 ): TextBlock[] {
@@ -110,9 +143,7 @@ export function fittedBlocks(
     minPx: ctx.minTextPx,
     build: (px) => ({
       px,
-      blocks: items.map(({ text, pictured }, index) =>
-        itemBlock(ctx, { text, index, pictured }, px),
-      ),
+      blocks: items.map((item) => itemBlock(ctx, item, px)),
     }),
     // Every item at the one size: a list in mixed sizes reads as a mistake.
     fits: ({ px, blocks }) =>

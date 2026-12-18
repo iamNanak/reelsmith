@@ -100,11 +100,7 @@ function popBox(own: Box, room: Room): Box | undefined {
  * moves along (or a pop's centre shifted) so the piece never leaves the grid. A pop with no room
  * at all fades in instead.
  */
-export function entranceBox(
-  name: EntranceName,
-  own: Box,
-  grid: Box,
-): { name: EntranceName; box: Box } {
+function entranceBox(name: EntranceName, own: Box, grid: Box): { name: EntranceName; box: Box } {
   const room = roomIn(own, grid);
   const tall = (share: number, space: number): Box => ({
     ...own,

@@ -58,6 +58,10 @@ describe('short-list', () => {
     });
     const long = validateVisual(list({ items: ['a', 'x'.repeat(29)] }))[0];
     expect(long?.path).toBe('data.items[1]');
+    const longObject = validateVisual(list({ items: ['a', { text: 'x'.repeat(28) }] }));
+    expect(longObject.map((i) => [i.code, i.path])).toEqual([
+      ['TEXT_TOO_LONG', 'data.items[1].text'],
+    ]);
   });
 
   it('draws items much bigger on a full-screen cover than on a lower plate', () => {

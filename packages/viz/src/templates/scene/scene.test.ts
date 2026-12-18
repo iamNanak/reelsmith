@@ -43,7 +43,7 @@ describe('scene: example', () => {
 
   it('says what data it takes', () => {
     expect(template?.summary).toMatch(
-      /Data: title\?, pieces \(1–6: \{ id\?, kind: icon\|emoji\|text\|number\|arrow\|line, value, atWord\?, entrance\?, place: cell or \{ nextTo, side\? \}, from\/to for arrow\|line \}\)$/u,
+      /Data: title\?, pieces \(1–6, arrows and lines included: \{ id\?, kind: icon\|emoji\|text\|number\|arrow\|line, value, atWord\?, entrance\?, place: cell or \{ nextTo, side\? \}, from\/to for arrow\|line \}\)$/u,
     );
   });
 
