@@ -48,7 +48,7 @@ function shownOf(board: Board): (index: number) => number {
 function accentOf(board: Board): number | undefined {
   const { ctx, items, actions, state } = board;
   if (!state.anyReveal) return newestStarted(ctx, itemStarts(ctx, items));
-  const latest = latestRevealed(actions, ctx, items.length);
+  const latest = latestRevealed(state, items.length);
   if (latest !== undefined) return latest;
   const targeted = revealTargets(actions);
   return items.map((_, i) => i).findLast((i) => !targeted.has(String(i + 1)));
@@ -77,8 +77,8 @@ function boardRow(board: Board, at: RowAt): DisplayItem[] {
   const row = (text: string): DisplayItem[] =>
     rowItems({ ...at, block: blockOf(text), ...(tone === undefined ? {} : { tone }) });
   const [bullet, ...words] = row(target.text ?? own);
-  const text = swappedText(board, {
-    ...{ id, own, target, items: words, box: textBox(at) },
+  const text = swappedText({
+    ...{ own, target, items: words, box: textBox(at) },
     draw: (old) => row(old).slice(1),
   });
   return [...(bullet ? [bullet] : []), ...text].map((item) => fadeItem(item, target.dim));

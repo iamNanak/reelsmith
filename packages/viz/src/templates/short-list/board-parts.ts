@@ -1,12 +1,11 @@
 import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import { applyEntrance, entranceMs } from '../../domain/entrances.js';
 import type { Box } from '../../domain/safe-area.js';
-import { stepStartMs } from '../../domain/steps.js';
 import type { VisualAction } from '../../domain/steps-slot.js';
 import type { FrameContext } from '../../domain/template.js';
 import { estimateTextWidth, lineHeight } from '../../domain/text-fit.js';
 import { bodyFont } from '../../domain/theme.js';
-import type { BoardState, TargetState } from '../../layout/step-effects.js';
+import { revealTexts, type BoardState, type TargetState } from '../../layout/step-effects.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle, type TitledArea } from '../../layout/title.js';
 
@@ -28,14 +27,6 @@ export function toneOf(target: TargetState): 'win' | 'lose' | undefined {
   return target.tone !== undefined && target.tone.progress > 0 ? target.tone.token : undefined;
 }
 
-/** The actions whose word has been reached, in listed order. */
-function reached(actions: readonly VisualAction[], ctx: FrameContext): VisualAction[] {
-  return actions.filter((action) => {
-    const startMs = stepStartMs(action, ctx.motion.spoken);
-    return startMs !== undefined && ctx.motion.localMs >= startMs;
-  });
-}
-
 /** The longest text by width: what a slot must keep room for so nothing jumps when it lands. */
 export function widestText(texts: readonly string[]): string {
   const size = (text: string): number => estimateTextWidth(text, 100);
@@ -47,8 +38,7 @@ export function widestText(texts: readonly string[]): string {
 
 /** Every text a 1-based target can show: the data's own, then each `reveal` text for it. */
 export function targetTexts(actions: readonly VisualAction[], id: string, own: string): string[] {
-  const reveals = actions.filter((a) => a.do === 'reveal' && a.target === id);
-  return [own, ...reveals.flatMap((a) => (a.text === undefined ? [] : [a.text]))];
+  return [own, ...revealTexts(actions, id)];
 }
 
 /** The ids that have their own `reveal`: they wait for it. */
@@ -56,34 +46,10 @@ export function revealTargets(actions: readonly VisualAction[]): ReadonlySet<str
   return new Set(actions.flatMap((a) => (a.do === 'reveal' && a.target ? [a.target] : [])));
 }
 
-/** The 0-based item whose reveal started last (ties: listed later); undefined before any. */
-export function latestRevealed(
-  actions: readonly VisualAction[],
-  ctx: FrameContext,
-  count: number,
-): number | undefined {
-  let latest: { index: number; startMs: number } | undefined;
-  for (const action of reached(actions, ctx)) {
-    const index = Number(action.target) - 1;
-    const startMs = stepStartMs(action, ctx.motion.spoken) ?? 0;
-    const isItem = action.do === 'reveal' && Number.isInteger(index) && index >= 0;
-    if (isItem && index < count && (latest === undefined || startMs >= latest.startMs)) {
-      latest = { index, startMs };
-    }
-  }
-  return latest?.index;
-}
-
-/**
- * The text shown before the latest `reveal` with text for `id`, to fade out under the new one;
- * undefined when that reveal is also the one that first showed the item (nothing was on screen).
- */
-function replacedText({ actions, ctx }: ActionBoard, id: string, own: string): string | undefined {
-  const reveals = reached(actions, ctx).filter((a) => a.do === 'reveal' && a.target === id);
-  const last = reveals.findLastIndex((a) => a.text !== undefined);
-  if (last <= 0) return undefined;
-  const before = reveals.slice(0, last).findLast((a) => a.text !== undefined);
-  return before?.text ?? own;
+/** The 0-based item of the most recently reached reveal; undefined before any (or not an item). */
+export function latestRevealed(state: BoardState, count: number): number | undefined {
+  const index = Number(state.latestReveal?.id) - 1;
+  return Number.isInteger(index) && index >= 0 && index < count ? index : undefined;
 }
 
 /** New text pops in over `progress` (the named `pop`, peak ≤ 1.12) about its own box. */
@@ -94,7 +60,6 @@ function popIn(items: readonly DisplayItem[], progress: number, box: Box): Displ
 }
 
 export interface Swap {
-  readonly id: string;
   /** The data's own text for the target. */
   readonly own: string;
   readonly target: TargetState;
@@ -105,11 +70,16 @@ export interface Swap {
   readonly draw: (text: string) => readonly DisplayItem[];
 }
 
-/** The shown text; while a later `reveal` text eases in, the old one fades out under it. */
-export function swappedText(board: ActionBoard, swap: Swap): DisplayItem[] {
-  const textIn = swap.target.textIn ?? 1;
-  const old = textIn < 1 ? replacedText(board, swap.id, swap.own) : undefined;
-  if (old === undefined) return [...swap.items];
+/**
+ * The shown text; while a later `reveal` text eases in over an item already on screen, the old
+ * text (the previous reveal's, else the data's own) fades out under it. A reveal that first shows
+ * the item with its text just fades in with the item.
+ */
+export function swappedText(swap: Swap): DisplayItem[] {
+  const { target } = swap;
+  const textIn = target.textIn ?? 1;
+  if (textIn >= 1 || target.shown < 1) return [...swap.items];
+  const old = target.prevText ?? swap.own;
   const fading = swap.draw(old).map((item) => fadeItem(item, 1 - textIn));
   return [...fading, ...popIn(swap.items, textIn, swap.box)];
 }

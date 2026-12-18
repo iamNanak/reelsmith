@@ -55,7 +55,7 @@ function shownOf({ ctx, steps, state }: Board): (index: number) => number {
 /** The newest revealed step; before any reveal, the last step without its own reveal. */
 function accentOf({ ctx, steps, actions, state }: Board): number | undefined {
   if (!state.anyReveal) return newestStep(ctx, steps.length);
-  const latest = latestRevealed(actions, ctx, steps.length);
+  const latest = latestRevealed(state, steps.length);
   if (latest !== undefined) return latest;
   const targeted = revealTargets(actions);
   return steps.map((_, i) => i).findLast((i) => !targeted.has(String(i + 1)));
@@ -80,8 +80,8 @@ function boardStep(board: Board, at: StepAt): DisplayItem[] {
   const options = { ctx, ...at, preferredPx, ...(tone === undefined ? {} : { tone }) };
   const label = stepLabel({ ...options, text: target.text ?? own });
   const badge = stepItems({ ...options, text: target.text ?? own }).slice(0, 2);
-  const text = swappedText(board, {
-    ...{ id, own, target, items: label.items },
+  const text = swappedText({
+    ...{ own, target, items: label.items },
     box: { x: label.items[0]?.x ?? 0, y: at.top, width: label.width, height: label.height },
     draw: (old) => stepLabel({ ...options, text: old }).items,
   });
