@@ -1,12 +1,44 @@
+import type * as Layout from './list-layout.js';
 import { canvasSize } from '@reelsmith/schema';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { frameContext, SETTLED } from '../../application/frame-context.js';
+import { motionAt } from '../../domain/motion.js';
+import type { VizIssue } from '../../domain/template.js';
+import { shortListTemplate } from './short-list.template.js';
 import { dropsPictures, withoutPictures } from './list-layout.js';
 import { validateVisual } from '../../application/validate-visual.js';
 import type { DisplayList } from '../../domain/display-list.js';
 import { lineHeight } from '../../domain/text-fit.js';
-import { frameAt, ofKind, SETTLE_AT_MS, texts, visualOf } from '../../../test/support/frames.js';
+import {
+  frameAt,
+  ofKind,
+  SETTLE_AT_MS,
+  texts,
+  visualOf,
+  WINDOW,
+  WORDS,
+} from '../../../test/support/frames.js';
 
 type Layout = 'lower-plate' | 'full-screen' | 'split' | 'behind-speaker';
+/**
+ * A valid list never has text below the minimum size, so no real frame reaches the drop; the
+ * frame tests below make `dropsPictures` see a huge minimum (only inside the drop decision), so
+ * the template's own call sites are exercised.
+ */
+const force = vi.hoisted(() => ({ drop: false }));
+vi.mock('./list-layout.js', async (importOriginal) => {
+  const original = await importOriginal<typeof Layout>();
+  return {
+    ...original,
+    dropsPictures: (...args: Parameters<typeof original.dropsPictures>) =>
+      original.dropsPictures(
+        force.drop ? { ...args[0], minTextPx: 1000 } : args[0],
+        args[1],
+        args[2],
+      ),
+  };
+});
+
 const CUP = '/tmp/x/cup.png';
 const pictured = [
   'A',
@@ -23,6 +55,10 @@ const textOf = (frame: DisplayList, text: string) =>
 const num = (n: number | undefined): number => n ?? 0;
 
 describe('short-list pictures', () => {
+  afterEach(() => {
+    force.drop = false;
+  });
+
   it('accepts plain strings and { text, image } items together', () => {
     expect(
       validateVisual(list({ items: ['A', { text: 'B', image: 'emoji:🔥' }] }, 'full-screen')),
@@ -99,6 +135,54 @@ describe('short-list pictures', () => {
     expect(dropsPictures(ctx as never, block(100), true)).toBe(false);
     expect(dropsPictures(ctx as never, block(60), false)).toBe(false);
     expect(withoutPictures([{ text: 'A', image: CUP }, 'B'] as never)).toEqual(['A', 'B']);
+  });
+
+  describe('through the template frame', () => {
+    const dropped = { severity: 'warning', code: 'PICTURES_DROPPED' };
+    const run = (data: unknown, drop: boolean) => {
+      force.drop = drop;
+      const issues: VizIssue[] = [];
+      const request = {
+        visual: list({}, 'lower-plate'),
+        theme: { id: 'test' },
+        size: canvasSize('9:16'),
+      };
+      const motion = motionAt({ window: WINDOW, words: WORDS }, 2700) ?? SETTLED;
+      const base = frameContext({
+        ...{ request: { ...request, atMs: 2700, window: WINDOW, words: WORDS }, motion },
+        report: (issue) => issues.push(issue),
+      });
+      const items = shortListTemplate.frame(data, base);
+      return { items, issues };
+    };
+    const texts4 = ['Hook', 'Cut', 'Ask', 'End'];
+    const withPics = texts4.map((text) => ({ text, image: CUP }));
+
+    it('lays out as the plain list when the drop is forced', () => {
+      const shown = run({ items: withPics }, true);
+      const plain = run({ items: texts4 }, true);
+      expect(shown.items).toEqual(plain.items);
+      expect(ofKind({ items: shown.items }, 'image')).toEqual([]);
+      expect(shown.issues.filter((i) => i.code === 'PICTURES_DROPPED')).toEqual([
+        expect.objectContaining(dropped),
+      ]);
+      expect(plain.issues.filter((i) => i.code === 'PICTURES_DROPPED')).toEqual([]);
+    });
+
+    it('does the same for the board frame with a reveal action', () => {
+      const actions = [{ atWord: 1, do: 'reveal', target: '2' }];
+      const shown = run({ items: withPics, actions }, true);
+      const plain = run({ items: texts4, actions }, true);
+      expect(shown.items).toEqual(plain.items);
+      expect(shown.items.length).toBeGreaterThan(0);
+      expect(shown.issues.filter((i) => i.code === 'PICTURES_DROPPED')).toHaveLength(1);
+    });
+
+    it('keeps the pictures at the real minimum', () => {
+      const kept = run({ items: withPics }, false);
+      expect(ofKind({ items: kept.items }, 'image').length).toBe(4);
+      expect(kept.issues.filter((i) => i.code === 'PICTURES_DROPPED')).toEqual([]);
+    });
   });
 
   it('keeps 4 pictures on a 9:16 lower plate with no warning and no overflow', () => {
