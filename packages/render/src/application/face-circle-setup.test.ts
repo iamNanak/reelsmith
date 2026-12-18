@@ -78,14 +78,21 @@ describe('faceCircleWindows', () => {
     ]);
   });
 
-  it('gives no windows (and no warning) when the captions start less than a gap below the board', () => {
+  it('gives no windows and a FACE_CIRCLE_FALLBACK warning when the captions start less than a gap below the board', () => {
     // boardBottom 1106 + the 97 px caption gap: captions must start at y 1203 or lower.
-    expect(faceCircleWindows([scheduled('face-circle')], TALL, 800)).toEqual({
-      windows: [],
-      issues: [],
-    });
+    const out = faceCircleWindows([scheduled('face-circle'), scheduled('face-circle')], TALL, 1180);
+    expect(out.windows).toEqual([]);
+    expect(out.issues.map((i) => [i.code, i.severity, i.path])).toEqual([
+      ['FACE_CIRCLE_FALLBACK', 'warning', 'visuals'],
+    ]);
+    expect(out.issues[0]?.message).toBe(
+      'Captions on this canvas start at y 1180, above y 1203 (a caption gap under the board), so 2 face-circle visuals are drawn full-screen.',
+    );
+    expect(out.issues[0]?.hint).toContain('captions.tweaks.sizePx');
     expect(faceCircleWindows([scheduled('face-circle')], TALL, 1202).windows).toEqual([]);
-    expect(faceCircleWindows([scheduled('face-circle')], TALL, 1203).windows).toHaveLength(1);
+    const edge = faceCircleWindows([scheduled('face-circle')], TALL, 1203);
+    expect(edge.windows).toHaveLength(1);
+    expect(edge.issues.map((i) => i.code)).toEqual(['FACE_CIRCLE_FACE_UNKNOWN']);
   });
 
   it('ignores every other layout', () => {

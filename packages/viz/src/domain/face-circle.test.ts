@@ -1,6 +1,6 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { faceCircleGeometry } from './face-circle.js';
+import { faceCircleCaptionLimit, faceCircleGeometry } from './face-circle.js';
 import { allowedArea, captionGapPx, contentBox, layoutOn, safeBox } from './safe-area.js';
 
 describe('faceCircleGeometry', () => {
@@ -33,6 +33,17 @@ describe('faceCircleGeometry', () => {
     const edge = 656 + captionGapPx(portrait);
     expect(faceCircleGeometry(portrait, edge - 1)).toBeUndefined();
     expect(faceCircleGeometry(portrait, edge)).toBeDefined();
+  });
+});
+
+describe('faceCircleCaptionLimit', () => {
+  it('is the highest caption top that keeps the circle: the board edge plus a caption gap', () => {
+    expect(faceCircleCaptionLimit(canvasSize('9:16'))).toBe(1203);
+    expect(faceCircleCaptionLimit(canvasSize('4:5'))).toBe(656 + captionGapPx(canvasSize('4:5')));
+  });
+
+  it.each(['16:9', '1:1', '4:3'] as const)('is undefined on %s', (canvas) => {
+    expect(faceCircleCaptionLimit(canvasSize(canvas))).toBeUndefined();
   });
 });
 

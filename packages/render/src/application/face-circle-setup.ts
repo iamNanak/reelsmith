@@ -1,5 +1,5 @@
 import { splitActiveRange, type PlanIssue, type TimeRange } from '@reelsmith/schema';
-import { faceCircleGeometry } from '@reelsmith/viz';
+import { faceCircleCaptionLimit, faceCircleGeometry } from '@reelsmith/viz';
 import type { FrameView, Rect, Size } from '../domain/geometry.js';
 import type { PassContext } from './passes/layer-pass.js';
 import type { ScheduledVisual } from './visual-setup.js';
@@ -64,6 +64,21 @@ function canvasFallback(count: number): PlanIssue {
   };
 }
 
+/** plan_edit warns the same code before the render, naming the plan's own caption settings. */
+const FACE_CIRCLE_FALLBACK_HINT =
+  'Move the captions down (no burned-in translation line, a smaller captions.tweaks.sizePx, a larger captions.tweaks.bottomY or a one-line preset), or use layout "split" or "full-screen".';
+
+function captionsTooHigh(count: number, at: { top: number; limit: number }): PlanIssue {
+  const many = count === 1 ? ' is' : 's are';
+  return {
+    severity: 'warning',
+    code: 'FACE_CIRCLE_FALLBACK',
+    path: 'visuals',
+    message: `Captions on this canvas start at y ${String(at.top)}, above y ${String(at.limit)} (a caption gap under the board), so ${String(count)} face-circle visual${many} drawn full-screen.`,
+    hint: FACE_CIRCLE_FALLBACK_HINT,
+  };
+}
+
 /** The canvas's face-circle warnings, plus one for frames where viz drew nothing (like splits). */
 export function faceCircleIssuesOf(issues: readonly PlanIssue[], emptyFrames: number): PlanIssue[] {
   if (emptyFrames === 0) return [...issues];
@@ -73,8 +88,8 @@ export function faceCircleIssuesOf(issues: readonly PlanIssue[], emptyFrames: nu
 
 /**
  * The face-circle windows for one canvas, once its caption box is known. A canvas too wide for
- * the layout gets none and a warning; captions starting less than a caption gap below the board
- * get none and no warning (viz draws those visuals full-screen, like a split that cannot fit).
+ * the layout gets none and FACE_CIRCLE_CANVAS_FALLBACK; captions starting less than a caption
+ * gap below the board get none and FACE_CIRCLE_FALLBACK (viz draws those visuals full-screen).
  */
 export function faceCircleWindows(
   visuals: readonly ScheduledVisual[],
@@ -83,11 +98,13 @@ export function faceCircleWindows(
 ): { windows: FaceCircleWindow[]; issues: PlanIssue[] } {
   const items = visuals.filter((item) => item.visual.layout === 'face-circle');
   if (items.length === 0) return { windows: [], issues: [] };
-  if (faceCircleGeometry(frame) === undefined) {
-    return { windows: [], issues: [canvasFallback(items.length)] };
-  }
+  const limit = faceCircleCaptionLimit(frame);
+  if (limit === undefined) return { windows: [], issues: [canvasFallback(items.length)] };
   const geometry = faceCircleGeometry(frame, captionTopY);
-  if (geometry === undefined) return { windows: [], issues: [] };
+  if (geometry === undefined) {
+    const top = captionTopY ?? limit;
+    return { windows: [], issues: [captionsTooHigh(items.length, { top, limit })] };
+  }
   const windows = items
     .map((item) => ({
       range: splitActiveRange(item.window, item.exitByMs),
