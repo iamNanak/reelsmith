@@ -105,14 +105,16 @@ function placementHeight(share: number, size: CanvasSize, area: Box): number {
 }
 
 /**
- * Where the plate behind a lower-plate visual sits (at the bottom of the visual area, just
- * above the captions), or undefined for the other layouts.
+ * Where the plate behind a lower-plate or top-card visual sits (a lower plate at the bottom of
+ * the visual area just above the captions, a top card at its top), or undefined for the other
+ * layouts. Both are the same size.
  */
 export function plateBox(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box | undefined {
-  if (layout !== 'lower-plate') return undefined;
+  if (layout !== 'lower-plate' && layout !== 'top-card') return undefined;
   const area = visualArea(size, captionBox);
   const height = placementHeight(LOWER_PLATE_SHARE, size, area);
-  return { x: area.x, y: area.y + area.height - height, width: area.width, height };
+  const y = layout === 'top-card' ? area.y : area.y + area.height - height;
+  return { x: area.x, y, width: area.width, height };
 }
 
 /**

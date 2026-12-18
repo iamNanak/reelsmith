@@ -91,10 +91,13 @@ function choosePlate(
   request: VisualFrameRequest,
 ): SpeakerPlacement | undefined {
   const { size, captionBox } = request;
-  const usual = plateBox('lower-plate', size, captionBox);
+  const { layout } = request.visual;
+  const usual = plateBox(layout, size, captionBox);
   if (usual === undefined) return undefined;
   const keepOut = facesOf(request).map((box) => growBox(box, captionGapPx(size)));
   if (!keepOut.some((face) => boxesOverlap(usual, face))) return undefined;
+  // A top card stays at the top: over the face it has no room, and render falls back.
+  if (layout === 'top-card') return { noRoom: true };
   const inset = Math.round(minTextPx(size) * 0.6);
   for (const room of faceRooms(request)) {
     const plate = fitted(room, usual);
@@ -138,13 +141,14 @@ const cache = new Map<string, SpeakerPlacement | undefined>();
 const CACHE_SIZE = 32;
 
 function placementFor(template: VisualTemplate, request: VisualFrameRequest) {
-  return request.visual.layout === 'lower-plate'
+  const { layout } = request.visual;
+  return layout === 'lower-plate' || layout === 'top-card'
     ? choosePlate(template, request)
     : chooseBehind(template, request);
 }
 
 /**
- * Where a lower-plate or behind-speaker visual goes so it never covers the face (and a
+ * Where a lower-plate, top-card or behind-speaker visual goes so it never covers the face (and a
  * behind-speaker one is not hidden by the speaker): undefined keeps its usual layout, which
  * is also the answer for other layouts or when render does not say where the speaker is.
  * `noRoom` means no face-clear room keeps it readable, so nothing should be drawn there.
@@ -154,7 +158,9 @@ export function speakerPlacement(
   request: VisualFrameRequest,
 ): SpeakerPlacement | undefined {
   const { layout } = request.visual;
-  if (layout !== 'behind-speaker' && layout !== 'lower-plate') return undefined;
+  if (layout !== 'behind-speaker' && layout !== 'lower-plate' && layout !== 'top-card') {
+    return undefined;
+  }
   if (facesOf(request).length === 0) return undefined;
   const { visual, theme, size, captionBox, speakerBoxes, faceBox } = request;
   const key = JSON.stringify({ visual, theme, size, captionBox, speakerBoxes, faceBox });

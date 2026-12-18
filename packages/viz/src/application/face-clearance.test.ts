@@ -112,3 +112,21 @@ describe('a lower-plate the face is clear of', () => {
     expect(list).toEqual(plain);
   });
 });
+
+describe('a top-card stat-counter', () => {
+  const visual = visualOf('stat-counter', STAT, 'top-card');
+
+  it('has no room when the face is where the card sits', () => {
+    const high: Fractions = [0.38, 0.1, 0.62, 0.26];
+    const { speaker, list } = settled(visual, '9:16', high);
+    expect(list.noRoom).toBe(true);
+    expect(list.items).toEqual([]);
+    expect(speaker.faceBox.y).toBeLessThan(500);
+  });
+
+  it('keeps its place when the face is clear of the card', () => {
+    const { list } = settled(visual, '9:16', LOW);
+    expect(list.noRoom).toBeUndefined();
+    expect(list.items.length).toBeGreaterThan(0);
+  });
+});

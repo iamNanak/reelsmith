@@ -97,7 +97,7 @@ function checkPills(ctx: FrameContext, data: BuildUpTableData, table: TableLayou
 
 function checkDensity(ctx: FrameContext, data: BuildUpTableData, fits: boolean): void {
   const rows = data.rows.length;
-  if (ctx.layout === 'lower-plate' && rows > LOWER_PLATE_ROWS) {
+  if ((ctx.layout === 'lower-plate' || ctx.layout === 'top-card') && rows > LOWER_PLATE_ROWS) {
     reportTooDense(
       ctx,
       'data.rows',
@@ -135,7 +135,7 @@ export const buildUpTableTemplate = defineTemplate({
   id: 'build-up-table',
   summary:
     'A comparison table: row labels down the left, 2–3 value columns. Only a cell with its own `reveal` action waits as "?" and fills in (accent outline and a pop) on its word; every other cell shows at once. Lower plate: at most 2 rows. Targets are cells "<row>.<col>", 1-based ("2.1"). Data: title?, columns[2–3] (≤ 14), rows[2–5]{label (≤ 16), cells[one per column] (≤ 10, "" for empty)}, actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "row.col" e.g. "2.1", text?}]',
-  layouts: ['full-screen', 'behind-speaker', 'lower-plate', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'lower-plate', 'top-card', 'split'],
   slots: BuildUpTableSlots,
   example: {
     title: '₹1 crore buys…',

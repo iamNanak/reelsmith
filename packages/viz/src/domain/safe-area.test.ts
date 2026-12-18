@@ -69,4 +69,20 @@ describe('safeBox', () => {
     expect(plate && plate.y + plate.height).toBe(safe.y + safe.height);
     expect(plateBox('full-screen', size)).toBeUndefined();
   });
+
+  it('puts the top-card plate at the top of the visual area, as tall as a lower plate', () => {
+    const size = canvasSize('9:16');
+    const card = plateBox('top-card', size);
+    expect(card?.y).toBe(safeBox(size).y);
+    expect(card?.height).toBe(plateBox('lower-plate', size)?.height);
+    expect(contentBox('top-card', size).y).toBeGreaterThan(card?.y ?? 0);
+  });
+
+  it('moves the top-card plate below captions placed at the top', () => {
+    const size = canvasSize('9:16');
+    const captions = { x: 106, y: 120, width: 868, height: 277 };
+    const card = plateBox('top-card', size, captions);
+    expect(card && card.y).toBe(captions.y + captions.height + captionGapPx(size));
+    expect(card?.height).toBe(plateBox('top-card', size)?.height);
+  });
 });

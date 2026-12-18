@@ -37,7 +37,7 @@ export const shortListTemplate = defineTemplate({
   id: 'short-list',
   summary:
     'A short bullet list that builds in item by item as the speaker says each one (start each item with the word spoken); the newest is highlighted. Fits a lower plate; big and centred as a full-screen cover. Optional actions target an item by its position ("1".."4"); a reveal shows its item on the word instead of the spoken build-in. Data: title?, items[2–4] (≤ 28 chars each, the spoken words), actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "1".."4", text?}]',
-  layouts: ['lower-plate', 'behind-speaker', 'split', 'full-screen'],
+  layouts: ['lower-plate', 'top-card', 'behind-speaker', 'split', 'full-screen'],
   slots: ShortListSlots,
   example: { title: 'What works', items: ['Hook fast', 'Cut pauses', 'Ask a question'] },
   actionTargets: (data) => data.items.map((_, index) => String(index + 1)),

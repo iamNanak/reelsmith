@@ -106,7 +106,8 @@ function measure(data: BuildUpTableData, ctx: FrameContext, at: Try): TableLayou
   const line = lineHeight(px);
   const gap = Math.round(ctx.minTextPx * 0.2);
   // A lower plate keeps cells snug so two rows and a title fit over the speaker.
-  const inset = 2 * Math.round(px * (ctx.layout === 'lower-plate' ? 0.12 : 0.25));
+  const inset =
+    2 * Math.round(px * (ctx.layout === 'lower-plate' || ctx.layout === 'top-card' ? 0.12 : 0.25));
   const labelHeight = stacked ? line : 0;
   const rowHeight = line + inset;
   const pillHeight = hasPill(data) ? line + inset : 0;

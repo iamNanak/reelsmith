@@ -74,7 +74,7 @@ function frame(data: HypeMeterData, ctx: FrameContext): DisplayItem[] {
 export const hypeMeterTemplate = defineTemplate({
   id: 'hype-meter',
   summary: 'A meter that fills to a level with a warm gradient. Data: label, value (0–100)',
-  layouts: ['full-screen', 'lower-plate', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'lower-plate', 'top-card', 'behind-speaker', 'split'],
   slots: HypeMeterSlots,
   example: { label: 'Hype', value: 90 },
   frame,
