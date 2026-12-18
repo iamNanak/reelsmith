@@ -85,6 +85,8 @@ function hookCue(input: BindInput, chosen: ChosenPreset & { hook: HookSlot }, is
     captions: hook.captions ?? chosen.preset.captionsDuringHook,
     maxLines: chosen.preset.maxLines,
     lineStepPx: chosen.preset.lineStepPx,
+    ...(hook.image === undefined ? {} : { image: hook.image }),
+    ...(hook.count === undefined ? {} : { count: hook.count }),
   };
   return { endMs: span.endMs, cue };
 }

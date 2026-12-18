@@ -1,3 +1,4 @@
+import type { HookCount } from './hook-count.js';
 import type { HookPosition } from './hook-preset-parts.js';
 
 /**
@@ -13,6 +14,11 @@ export type CueLayer = 'back' | 'front';
 
 /** The marker group a hook Lottie names its phases with: `hook.in`, `hook.hold`, `hook.out`. */
 export const HOOK_MARKER_GROUP = 'hook';
+
+/** The picture over the hook text: a Noto emoji (by code) or an image file the user named. */
+export type HookImage =
+  | { readonly kind: 'emoji'; readonly code: string }
+  | { readonly kind: 'file'; readonly path: string };
 
 export interface HookCue {
   /** Preset id in hooks.json; its Lottie is `StyleFiles.hookTemplates[preset]`. */
@@ -33,4 +39,8 @@ export interface HookCue {
   readonly maxLines: number;
   /** Distance between line centres in the designed `maxLines` case, design px. */
   readonly lineStepPx: number;
+  /** Optional picture that pops in first, over the text. Absent when the slot has none. */
+  readonly image?: HookImage;
+  /** Optional big number that counts up while the card enters. Absent when the slot has none. */
+  readonly count?: HookCount;
 }

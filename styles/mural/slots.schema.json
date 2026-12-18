@@ -78,6 +78,36 @@
         "captions": {
           "enum": ["hide", "show"],
           "description": "Hide captions while the card shows (the default) or show both."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Optional picture over the hook text: an emoji (💰) or an absolute path to a PNG, JPG or WebP (a cut-out PNG looks best). It pops in first."
+        },
+        "count": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["to"],
+          "description": "Optional big number over the hook text that counts up while the card enters, e.g. { \"to\": 7271947, \"prefix\": \"₹\", \"grouping\": \"indian\" }.",
+          "properties": {
+            "from": { "type": "number", "description": "Start value; default 0." },
+            "to": { "type": "number", "description": "The value it lands on, as spoken." },
+            "prefix": {
+              "type": "string",
+              "maxLength": 3,
+              "description": "Before the number, e.g. ₹ or $."
+            },
+            "suffix": {
+              "type": "string",
+              "maxLength": 6,
+              "description": "After the number, e.g. %, +, x."
+            },
+            "grouping": {
+              "enum": ["western", "indian", "none"],
+              "description": "Digit groups: 1,234,567 (western, default), 12,34,567 (indian) or none."
+            }
+          }
         }
       }
     },
