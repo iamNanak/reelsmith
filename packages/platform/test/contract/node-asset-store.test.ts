@@ -271,6 +271,28 @@ describe('createNodeAssetStore', () => {
     expect(server.requests).toHaveLength(2);
   });
 
+  it('an asset whose manifest grew after install counts as not installed and fetches only the new file', async () => {
+    const extra = bytes(7_000, 5);
+    const server = await serve({ '/alpha/Extra.ttf': { body: extra } });
+    const first = file(server, 'alpha/Alpha-Regular.ttf', ALPHA);
+    const second = file(server, 'alpha/Extra.ttf', extra);
+    const storeWith = (files: AssetEntry['files']) =>
+      createNodeAssetStore({
+        manifests: [{ kind: 'font', dir: 'fonts', entries: [entry('font:alpha', files)] }],
+        root,
+      });
+    expect((await storeWith([first]).ensure(['font:alpha'])).ok).toBe(true);
+    server.requests.length = 0;
+
+    const grown = storeWith([first, second]);
+    expect(await grown.list('font')).toMatchObject([
+      { id: 'font:alpha', state: 'available', downloadBytes: extra.length },
+    ]);
+    expect((await grown.ensure(['font:alpha'])).ok).toBe(true);
+    expect(server.requests.map((r) => r.url)).toEqual(['/alpha/Extra.ttf']);
+    expect((await grown.list('font'))[0]?.state).toBe('installed');
+  });
+
   it('goes through HTTP_PROXY when it is set', async () => {
     const proxy = await serve();
     const far = 'http://assets.invalid';
