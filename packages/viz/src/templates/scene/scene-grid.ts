@@ -119,6 +119,26 @@ function cellsBetween(from: SceneCell, to: SceneCell): SceneCell[] {
   return [...found];
 }
 
+/** One arrow or line, by piece index, and the cells it runs through between its two pieces. */
+export interface Crossing {
+  readonly n: number;
+  readonly cells: readonly SceneCell[];
+}
+
+/** Each arrow or line whose two pieces sit on cells, with the cells its straight path crosses. */
+export function connectorCrossings(
+  pieces: readonly Piece[],
+  cells: ReadonlyMap<number, SceneCell>,
+): Crossing[] {
+  const cellOf = (id: string | undefined): SceneCell | undefined =>
+    cells.get(pieces.findIndex((piece) => piece.id !== undefined && piece.id === id));
+  return pieces.flatMap((piece, n) => {
+    if (!isConnector(piece)) return [];
+    const [from, to] = [cellOf(piece.from), cellOf(piece.to)];
+    return from === undefined || to === undefined ? [] : [{ n, cells: cellsBetween(from, to) }];
+  });
+}
+
 /**
  * Every cell an arrow or line runs through between its two pieces. Worked out once per scene
  * from where the pieces are placed; a label's span never takes these cells.
@@ -127,14 +147,5 @@ export function crossedCells(
   pieces: readonly Piece[],
   cells: ReadonlyMap<number, SceneCell>,
 ): Set<SceneCell> {
-  const cellOf = (id: string | undefined): SceneCell | undefined =>
-    cells.get(pieces.findIndex((piece) => piece.id !== undefined && piece.id === id));
-  const crossed = new Set<SceneCell>();
-  for (const piece of pieces) {
-    if (!isConnector(piece)) continue;
-    const [from, to] = [cellOf(piece.from), cellOf(piece.to)];
-    if (from === undefined || to === undefined) continue;
-    for (const cell of cellsBetween(from, to)) crossed.add(cell);
-  }
-  return crossed;
+  return new Set(connectorCrossings(pieces, cells).flatMap((crossing) => crossing.cells));
 }

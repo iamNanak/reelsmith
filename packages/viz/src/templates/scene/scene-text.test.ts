@@ -4,7 +4,9 @@ import { validateVisual } from '../../application/validate-visual.js';
 import type { DisplayList } from '../../domain/display-list.js';
 import { itemBox } from '../../domain/item-box.js';
 import { contentBox, type Box } from '../../domain/safe-area.js';
+import { visualFrame } from '../../application/visual-frame.js';
 import { frameAt, ofKind, visualOf } from '../../../test/support/frames.js';
+import { P4_PROOF_CASES } from '../../../test/proof/proof-visuals-p4.js';
 import type { Piece } from './slots.schema.js';
 
 /** Word 3 starts at 1900 ms; every piece entrance is over by 2350. */
@@ -32,6 +34,34 @@ const fire = (id: string, place: Piece['place'], atWord?: number): Piece => ({
 });
 const codes = (pieces: Piece[], canvas: Canvas = '9:16') =>
   validateVisual(scene(pieces), { size: canvasSize(canvas) }).map((issue) => issue.code);
+
+describe('scene: number size', () => {
+  it('draws a lone number at 0.45 of the cell height on 9:16', () => {
+    const visual = scene([{ kind: 'number', value: '₹4.5L', place: 'center' }]);
+    const cellH = contentBox('full-screen', canvasSize('9:16')).height / 3;
+    const [number] = ofKind(frameAt(visual, SETTLED_MS), 'text');
+    expect(number?.font.sizePx).toBe(Math.round(cellH * 0.45));
+  });
+
+  it("draws the labels proof's ₹4.5L at 150 px or more on 9:16", () => {
+    const proof = P4_PROOF_CASES.find((c) => c.name === 'scene-labels');
+    const words = proof?.words ?? [];
+    const window = {
+      startMs: words[0]?.output.startMs ?? 0,
+      endMs: words.at(-1)?.output.endMs ?? 0,
+    };
+    const list = visualFrame({
+      visual: proof?.visual ?? scene([]),
+      theme: { id: 'proof' },
+      size: canvasSize('9:16'),
+      atMs: window.endMs,
+      window,
+      words,
+    });
+    const number = ofKind(list, 'text').find((item) => item.text === '₹4.5L');
+    expect(number?.font.sizePx).toBeGreaterThanOrEqual(150);
+  });
+});
 
 describe('scene: a label may use the empty cells beside it on its row', () => {
   it('fits "Salary" on 9:16 with an empty cell beside it', () => {

@@ -2,7 +2,7 @@ import type { DisplayColor, DisplayItem } from '../../domain/display-list.js';
 import { glyphItems, parseGlyph } from '../../domain/glyph.js';
 import type { Box } from '../../domain/safe-area.js';
 import type { FrameContext } from '../../domain/template.js';
-import { fitText, lineHeight } from '../../domain/text-fit.js';
+import { lineHeight } from '../../domain/text-fit.js';
 import { bodyFont, displayFont } from '../../domain/theme.js';
 import { textBlock, type TextBlock } from '../../layout/text-items.js';
 import { boxCentre, cellBox, textSpan, type SceneGrid } from './scene-grid.js';
@@ -41,7 +41,7 @@ function glyphShape(plan: ScenePlan, piece: Piece, cell: Box): PieceShape | unde
   return { box, draw: (color) => glyphItems(glyph, { box, color }) };
 }
 
-/** How a piece's text is sized: the same for the fit test and the drawn block. */
+/** How a piece's text is sized in its room: numbers large in the display font, text in the body font. */
 function fitOptions(ctx: FrameContext, piece: Piece, room: Box) {
   const number = piece.kind === 'number';
   return {
@@ -58,16 +58,10 @@ function fitBlock(ctx: FrameContext, piece: Piece & { n: number }, room: Box): T
   return textBlock(ctx, { ...fitOptions(ctx, piece, room), path, x: 0, y: 0, align: 'center' });
 }
 
-/**
- * Where a label is fitted: its own cell when it fits there (so it stays compact and leaves the
- * free cells to arrows), else its whole span (its cell plus the free cells beside it).
- */
-function textRoom(ctx: FrameContext, plan: ScenePlan, n: number): Box {
-  const piece = plan.pieces[n] as Piece;
+/** Where a label is fitted: its span (its cell plus the free cells beside it), less the pads. */
+function textRoom(plan: ScenePlan, n: number): Box {
   const cell = cellBox(plan.grid, plan.cells.get(n) as SceneCell);
   const pad = SPAN_PAD_SHARE * plan.grid.cellW;
-  const own = { ...cell, x: cell.x + pad, width: cell.width - 2 * pad };
-  if (fitText({ ...fitOptions(ctx, piece, own), minPx: ctx.minTextPx }).fits) return own;
   const span = textSpan(plan.grid, plan, n);
   return { x: span.x + pad, y: cell.y, width: span.width - 2 * pad, height: cell.height };
 }
@@ -79,7 +73,7 @@ function textRoom(ctx: FrameContext, plan: ScenePlan, n: number): Box {
 function textShape(ctx: FrameContext, plan: ScenePlan, n: number): PieceShape {
   const piece = plan.pieces[n] as Piece;
   const cell = cellBox(plan.grid, plan.cells.get(n) as SceneCell);
-  const room = textRoom(ctx, plan, n);
+  const room = textRoom(plan, n);
   const block = fitBlock(ctx, { ...piece, n }, room);
   const half = block.width / 2;
   const centre = boxCentre(cell).x;

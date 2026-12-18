@@ -148,6 +148,45 @@ describe('sceneChecks: values', () => {
   });
 });
 
+describe('sceneChecks: connector paths', () => {
+  const fire = (id: string, place: Piece['place']): Piece => ({
+    id,
+    kind: 'emoji',
+    value: '🔥',
+    place,
+  });
+
+  it('reports an arrow that runs through another piece', () => {
+    const data = scene(fire('a', 'left'), fire('m', 'center'), fire('b', 'right'), {
+      kind: 'arrow',
+      from: 'a',
+      to: 'b',
+    });
+    expect(sceneChecks(data)).toEqual([
+      {
+        severity: 'error',
+        code: 'PIECE_ON_CONNECTOR_PATH',
+        path: 'data.pieces.3',
+        message: 'Piece 3 (arrow from "a" to "b") runs through piece 1 at center.',
+        hint: 'Move that piece to another cell, or connect pieces that are next to each other or on a diagonal.',
+      },
+    ]);
+  });
+
+  it('accepts neighbours, a path through empty cells and diagonal neighbours', () => {
+    const line = (from: string, to: string): Piece => ({ kind: 'line', from, to });
+    expect(sceneChecks(scene(fire('a', 'left'), fire('b', 'center'), line('a', 'b')))).toEqual([]);
+    expect(sceneChecks(scene(fire('a', 'left'), fire('b', 'right'), line('a', 'b')))).toEqual([]);
+    const diagonal = scene(
+      fire('a', 'top'),
+      fire('b', 'left'),
+      fire('c', 'center'),
+      line('a', 'b'),
+    );
+    expect(sceneChecks(diagonal)).toEqual([]);
+  });
+});
+
 describe('sceneAnchorChecks', () => {
   const anchor = { startWord: 10, endWord: 20 };
 

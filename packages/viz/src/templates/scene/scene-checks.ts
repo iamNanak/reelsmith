@@ -1,8 +1,15 @@
 import type { WordAnchor } from '@reelsmith/schema';
 import { glyphSlot } from '../../domain/glyph.js';
 import type { VizIssue } from '../../domain/template.js';
+import { connectorCrossings } from './scene-grid.js';
 import { placePieces } from './scene-place.js';
-import { glyphRef, isConnector, type Piece, type SceneData } from './slots.schema.js';
+import {
+  glyphRef,
+  isConnector,
+  type Piece,
+  type SceneCell,
+  type SceneData,
+} from './slots.schema.js';
 
 /** More pieces than this crowd the frame: one idea per scene. */
 const MAX_PIECES = 6;
@@ -113,6 +120,25 @@ function densityIssues(pieces: readonly Piece[]): VizIssue[] {
   ];
 }
 
+/** An arrow or line must not run through a piece on a cell between its two ends. */
+function pathIssues(pieces: readonly Piece[], cells: ReadonlyMap<number, SceneCell>): VizIssue[] {
+  const onCell = new Map([...cells].map(([n, cell]) => [cell, n]));
+  return connectorCrossings(pieces, cells).flatMap(({ n, cells: crossed }) =>
+    crossed.flatMap((cell) => {
+      const other = onCell.get(cell);
+      if (other === undefined) return [];
+      const piece = pieces[n] as Piece;
+      const what = `${piece.kind} from "${piece.from ?? ''}" to "${piece.to ?? ''}"`;
+      return [
+        issue('PIECE_ON_CONNECTOR_PATH', `data.pieces.${String(n)}`, {
+          message: `Piece ${String(n)} (${what}) runs through piece ${String(other)} at ${cell}.`,
+          hint: 'Move that piece to another cell, or connect pieces that are next to each other or on a diagonal.',
+        }),
+      ];
+    }),
+  );
+}
+
 /** Scene rules beyond the slot schema: how many pieces, each piece's fields, and the grid. */
 export function sceneChecks(data: SceneData): VizIssue[] {
   const { pieces } = data;
@@ -120,7 +146,13 @@ export function sceneChecks(data: SceneData): VizIssue[] {
     ...valueIssues(piece, n),
     ...(isConnector(piece) ? connectorFieldIssues(piece, n) : cellFieldIssues(piece, n)),
   ]);
-  return [...densityIssues(pieces), ...fieldIssues, ...placePieces(pieces).issues];
+  const placement = placePieces(pieces);
+  return [
+    ...densityIssues(pieces),
+    ...fieldIssues,
+    ...placement.issues,
+    ...pathIssues(pieces, placement.cells),
+  ];
 }
 
 /** Each piece's word must be one of the visual's own words. */
