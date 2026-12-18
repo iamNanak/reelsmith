@@ -4,7 +4,10 @@ import type { CaptionPaint } from '../../src/domain/caption-paint.js';
 import type { Rect, Size } from '../../src/domain/geometry.js';
 import { isObject } from '../../src/domain/lottie-json.js';
 import { graphemeCount, graphemes } from '../../src/domain/scripts.js';
-import type { DisplayListPainter } from '../../src/ports/display-list-painter.port.js';
+import type {
+  DisplayListPainter,
+  DisplayTextMeasurer,
+} from '../../src/ports/display-list-painter.port.js';
 import type { LayerPainter } from '../../src/ports/layer-painter.port.js';
 import type { RgbaRegion } from '../../src/ports/surface.port.js';
 import { fakePaintDisplayList } from './fake-display-list.js';
@@ -72,9 +75,13 @@ function fakeCue(box: Rect | undefined) {
   };
 }
 
-export function createFakePainter(size: Size = NINE_SIXTEEN): LayerPainter & DisplayListPainter {
+export function createFakePainter(
+  size: Size = NINE_SIXTEEN,
+): LayerPainter & DisplayListPainter & DisplayTextMeasurer {
   return {
     paintDisplayList: (paint) => fakePaintDisplayList(paint, size),
+    // As fake-display-list.ts draws text: half the font size a character.
+    measureDisplayText: (text, font) => graphemeCount(text) * font.sizePx * 0.5,
     measurer: {
       measure: (text, fontPx) => graphemeCount(text) * fontPx * 0.5,
       fontMetrics: (fontPx) => ({ ascent: fontPx, capHeight: 0.7 * fontPx, descent: 0.2 * fontPx }),

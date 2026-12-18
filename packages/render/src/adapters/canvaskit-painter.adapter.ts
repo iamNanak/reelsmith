@@ -1,6 +1,9 @@
 import type { Size } from '../domain/geometry.js';
 import { padAndClip } from '../domain/alpha-bounds.js';
-import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
+import type {
+  DisplayListPainter,
+  DisplayTextMeasurer,
+} from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace } from '../ports/font-provider.port.js';
 import type { CueAnimation, LayerPainter, PainterFonts } from '../ports/layer-painter.port.js';
 import { loadCkCue } from './canvaskit-cue.adapter.js';
@@ -38,7 +41,7 @@ function painterFonts(options: CanvasKitPainterOptions): PainterFonts {
  */
 export async function createCanvasKitPainter(
   options: CanvasKitPainterOptions,
-): Promise<LayerPainter & DisplayListPainter> {
+): Promise<LayerPainter & DisplayListPainter & DisplayTextMeasurer> {
   const { size } = options;
   const ck = await loadCanvasKit();
   const stage = createStage(ck, size);
@@ -52,7 +55,7 @@ export async function createCanvasKitPainter(
   const cues: CueAnimation[] = [];
   const visuals = createCkDisplayListPainter(stage, text.fonts, text.match);
   return {
-    paintDisplayList: (paint) => visuals.paintDisplayList(paint),
+    ...visuals,
     measurer: text.measurer,
     measureCueText: (request) => text.measureCueText(request),
     missingGlyphs: (value) => text.missingGlyphs(value),

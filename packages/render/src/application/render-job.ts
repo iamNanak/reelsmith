@@ -17,7 +17,7 @@ import type { CaptionDesign } from '../domain/caption-paint.js';
 import type { Size } from '../domain/geometry.js';
 import type { ClipFrames } from '../ports/clip-frames.port.js';
 import type { BrollClipSource } from '../ports/broll-clip.port.js';
-import type { DisplayListPainter } from '../ports/display-list-painter.port.js';
+import type { DisplayPainter } from '../ports/display-list-painter.port.js';
 import type { BundledFont, FontFace, FontProvider } from '../ports/font-provider.port.js';
 import type { FrameSink, FrameSource } from '../ports/frame.port.js';
 import type { TextFitRule } from '../domain/text-fit.js';
@@ -54,7 +54,7 @@ import type { EmojiImages, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 import type { TransitionMode } from '../domain/transition-schedule.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
 
-type Painter = LayerPainter & DisplayListPainter;
+type Painter = LayerPainter & DisplayPainter;
 
 interface PainterOptions {
   readonly fonts: readonly BundledFont[];

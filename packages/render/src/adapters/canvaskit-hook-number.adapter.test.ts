@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { hookHeaderFrame } from '../domain/hook-header-frame.js';
@@ -15,6 +16,10 @@ import { createFsFontProvider } from './fs-font-provider.adapter.js';
  * and capital height (the digits' ink), not by the font size.
  */
 const SIZE = canvasSize('9:16');
+const ANTON = new URL(
+  '../../test/fixtures/static-style/presets-fixture/fonts/Anton-Regular.ttf',
+  import.meta.url,
+);
 
 async function setUp() {
   const fonts = await createFsFontProvider({ stylesDir: '/nonexistent' }).bundled();
@@ -23,6 +28,22 @@ async function setUp() {
   if (latin === undefined) throw new Error('no bundled latin font');
   const painter = await createCanvasKitPainter({ fonts: fonts.value, size: SIZE });
   return { painter, latin };
+}
+
+/** First and last columns with any ink. */
+function inkColumns(region: RgbaRegion | undefined): { left: number; right: number } {
+  if (region === undefined) throw new Error('nothing drawn');
+  const { box, data } = region;
+  let left = Number.POSITIVE_INFINITY;
+  let right = -1;
+  for (let y = 0; y < box.height; y += 1) {
+    for (let x = 0; x < box.width; x += 1) {
+      if ((data[(y * box.width + x) * 4 + 3] ?? 0) < 128) continue;
+      left = Math.min(left, box.x + x);
+      right = Math.max(right, box.x + x);
+    }
+  }
+  return { left, right };
 }
 
 /** First and last rows with any ink. */
@@ -73,6 +94,43 @@ describe('hook number on a real CanvasKit paint', { timeout: 30_000 }, () => {
     expect(Math.abs((ink.top + ink.bottom) / 2 - plateCentre)).toBeLessThanOrEqual(2);
     expect(ink.top).toBeGreaterThanOrEqual(box.top);
     expect(ink.bottom).toBeLessThanOrEqual(box.top + box.height);
+    painter.dispose();
+  });
+
+  it('measures text the way it draws it, fallback fonts included', async () => {
+    const fonts = await createFsFontProvider({ stylesDir: '/nonexistent' }).bundled();
+    if (!fonts.ok) throw new Error(fonts.error.message);
+    const anton = new Uint8Array(readFileSync(ANTON));
+    const faces = [{ family: 'Anton', weight: 400, bytes: anton }];
+    const painter = await createCanvasKitPainter({ fonts: fonts.value, size: SIZE, faces });
+    // Anton has no Devanagari: "लाख" comes from the bundled Devanagari face.
+    const font = { family: 'Anton', weight: 400, sizePx: 150 };
+    const text = '72 लाख';
+    const width = painter.measureDisplayText(text, font);
+    const item: DisplayItem = {
+      kind: 'text',
+      text,
+      x: 100,
+      y: 300,
+      font,
+      align: 'left',
+      color: 'text',
+    };
+    const painted = painter.paintDisplayList({
+      list: { items: [item] },
+      theme: defaultTheme(),
+      images: { image: () => undefined },
+    });
+    const ink = inkColumns(painted.region);
+    // Advance width vs ink: side bearings only, a few px either way.
+    expect(Math.abs(ink.right - ink.left + 1 - width)).toBeLessThanOrEqual(12);
+    // The cue measurer (one font, no fallback) counts "लाख" as missing-glyph boxes instead.
+    const cue = painter.measureCueText({
+      text,
+      sizePx: 150,
+      font: { name: 'Anton', bytes: anton },
+    });
+    expect(Math.abs(cue - width)).toBeGreaterThan(20);
     painter.dispose();
   });
 });

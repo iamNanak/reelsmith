@@ -1,8 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { CaptionPaint } from '../src/domain/caption-paint.js';
-import type { DisplayListPainter } from '../src/ports/display-list-painter.port.js';
-import type { LayerPainter } from '../src/ports/layer-painter.port.js';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
 import { createFakePainter } from './fakes/fake-painter.js';
 import { fakeHarness, fixtureAnalysis, fixturePlan, job } from './render-harness.js';
@@ -12,14 +10,14 @@ const CAPTIONS_DIR = fileURLToPath(new URL('./fixtures/captions-style/', import.
 const captionsPlan = { ...fixturePlan, style: { ...fixturePlan.style, id: 'billboard-captions' } };
 
 interface Spy {
-  readonly painter: LayerPainter & DisplayListPainter;
+  readonly painter: ReturnType<typeof createFakePainter>;
   readonly paints: CaptionPaint[];
 }
 
 function spyPainter(): Spy {
   const inner = createFakePainter();
   const paints: CaptionPaint[] = [];
-  const painter: LayerPainter & DisplayListPainter = {
+  const painter: ReturnType<typeof createFakePainter> = {
     ...inner,
     paintCaption(paint) {
       paints.push(paint);

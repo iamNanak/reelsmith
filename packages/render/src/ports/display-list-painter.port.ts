@@ -1,5 +1,5 @@
 import type { RgbaImage, RgbaRegion } from './surface.port.js';
-import type { DisplayList, Theme } from './visual-frames.port.js';
+import type { DisplayFont, DisplayList, Theme } from './visual-frames.port.js';
 
 /** Decoded pixels now live beside the compositor (which draws them); kept here for importers. */
 export type { RgbaImage } from './surface.port.js';
@@ -29,3 +29,14 @@ export interface PaintedList {
 export interface DisplayListPainter {
   paintDisplayList(paint: DisplayListPaint): PaintedList;
 }
+
+/**
+ * The width a display-list text item of `text` in `font` is drawn at, px: the same shaping and
+ * font fallbacks as paintDisplayList, so a glyph the font lacks counts at its fallback's width.
+ */
+export interface DisplayTextMeasurer {
+  measureDisplayText(text: string, font: DisplayFont): number;
+}
+
+/** Paints display lists and measures their text the same way. */
+export type DisplayPainter = DisplayListPainter & DisplayTextMeasurer;

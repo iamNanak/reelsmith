@@ -18,6 +18,7 @@ import {
 import { minTextPx, type Rect, type Size } from '../domain/geometry.js';
 import { captionGlyphIssues, translationGlyphIssues } from '../domain/caption-warnings.js';
 import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text-fit.js';
+import type { DisplayTextMeasurer } from '../ports/display-list-painter.port.js';
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import { cueMeasurer, planFontsFor, type FontFiles } from './cue-fonts.js';
 import type { PassCue } from './frame-passes.js';
@@ -86,7 +87,7 @@ interface FilledCue {
  * filled first, in the font the whole hook will use (hook-setup.ts).
  */
 function fillCue(
-  painter: LayerPainter,
+  painter: LayerPainter & DisplayTextMeasurer,
   cue: PreparedCue,
   context: { job: CueJob; files: FontFiles },
 ): Result<FilledCue, EngineError> {
@@ -139,7 +140,7 @@ function cueDest(place: CuePlace, cue: PreparedCue, filled: FilledCue) {
 }
 
 export function loadCues(
-  painter: LayerPainter,
+  painter: LayerPainter & DisplayTextMeasurer,
   job: CueJob,
   place: CuePlace,
 ): Result<CueSetup, EngineError> {

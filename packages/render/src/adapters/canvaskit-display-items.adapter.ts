@@ -1,10 +1,11 @@
-import type { Canvas, Paint, Path, TypefaceFontProvider } from 'canvaskit-wasm';
-import { resolveColor } from '../domain/display-color.js';
+import type { Canvas, Paint, Paragraph, Path, TypefaceFontProvider } from 'canvaskit-wasm';
+import { resolveColor, type Rgba } from '../domain/display-color.js';
 import type { Rect } from '../domain/geometry.js';
 import { coverSource } from '../domain/image-cover.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type {
   DisplayColor,
+  DisplayFont,
   DisplayImage,
   DisplayItem,
   DisplayPath,
@@ -123,29 +124,42 @@ function pathDrawable(ctx: ItemContext, item: DisplayPath): Drawable | undefined
   };
 }
 
-function fontWeight(ctx: ItemContext, weight: number) {
-  return ckFontWeight(ctx.stage.ck, weight);
-}
+/** The fonts a display text is shaped with: the requested family, then the bundled chain. */
+export type TextFonts = Pick<ItemContext, 'stage' | 'fonts' | 'match'>;
 
-function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined {
-  const rgba = resolveColor(item.color, ctx.theme.colors, item.opacity);
-  if (rgba === undefined || item.text.length === 0) return undefined;
+/**
+ * One line of display text as CanvasKit shapes it, laid out on one line: `font.family` (as
+ * matched) first, then the bundled Latin → Devanagari → emoji fallbacks. Drawing and measuring
+ * both build it here, so a measured width is the drawn width.
+ */
+export function textParagraph(
+  ctx: TextFonts,
+  run: { readonly text: string; readonly font: DisplayFont; readonly rgba: Rgba },
+): Paragraph {
   const { ck } = ctx.stage;
-  const font = ctx.match?.(item.font.family, item.font.weight) ?? item.font;
+  const { rgba } = run;
+  const font = ctx.match?.(run.font.family, run.font.weight) ?? run.font;
   const textStyle = {
     color: ck.Color(rgba[0], rgba[1], rgba[2], rgba[3] / 255),
     fontFamilies: [font.family, ...BUNDLED_FAMILIES],
-    fontSize: item.font.sizePx,
-    fontStyle: { weight: fontWeight(ctx, font.weight) },
+    fontSize: run.font.sizePx,
+    fontStyle: { weight: ckFontWeight(ck, font.weight) },
   };
   const builder = ck.ParagraphBuilder.MakeFromFontProvider(
     new ck.ParagraphStyle({ textStyle }),
     ctx.fonts,
   );
-  builder.addText(item.text);
+  builder.addText(run.text);
   const paragraph = builder.build();
   builder.delete();
   paragraph.layout(WIDE);
+  return paragraph;
+}
+
+function textDrawable(ctx: ItemContext, item: DisplayText): Drawable | undefined {
+  const rgba = resolveColor(item.color, ctx.theme.colors, item.opacity);
+  if (rgba === undefined || item.text.length === 0) return undefined;
+  const paragraph = textParagraph(ctx, { text: item.text, font: item.font, rgba });
   const width = paragraph.getMaxIntrinsicWidth();
   const shift = { left: 0, center: width / 2, right: width }[item.align];
   const bounds = { x: item.x - shift, y: item.y, width, height: paragraph.getHeight() };

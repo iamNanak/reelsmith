@@ -1,8 +1,7 @@
 import type { NumberMetrics, PlacedHookHeader } from '../domain/hook-header-frame.js';
 import { readCapHeight, readLineMetrics, readSfntFace } from '../domain/sfnt-face.js';
-import type { ImageSource } from '../ports/display-list-painter.port.js';
+import type { DisplayTextMeasurer, ImageSource } from '../ports/display-list-painter.port.js';
 import type { EmojiImages } from '../ports/emoji-frames.port.js';
-import type { LayerPainter } from '../ports/layer-painter.port.js';
 import type { ThemeFont } from '../ports/visual-frames.port.js';
 import type { FontFiles } from './cue-fonts.js';
 import type { PassHookHeader } from './frame-pass-types.js';
@@ -26,14 +25,15 @@ const LATIN_NAME = 'reelsmith-latin';
 
 /**
  * The hook's own Latin font: the first font its Lottie names that is not a bundled script
- * switch (lottie-fonts.ts), else the bundled Latin face. Digits and ₹/$ are Latin, so a
- * Devanagari hook's number still uses the Latin face.
+ * switch (lottie-fonts.ts), else the bundled Latin face, so a Devanagari hook's number is set in
+ * a Latin face too. Characters that face lacks (₹ in some display fonts, a Devanagari suffix such
+ * as "लाख") come from the painter's fallback fonts, in drawing and in measuring alike.
  */
-function numberFile(fonts: Readonly<Record<string, Uint8Array>>, files: FontFiles) {
+function numberFile(fonts: Readonly<Record<string, Uint8Array>>, files: FontFiles): Uint8Array {
   const own = Object.entries(fonts).find(([name]) => !name.startsWith('reelsmith-'));
-  if (own !== undefined) return { name: own[0], bytes: own[1] };
+  if (own !== undefined) return own[1];
   const bytes = fonts[LATIN_NAME] ?? files.bundled.find((font) => font.role === 'latin')?.bytes;
-  return { name: LATIN_NAME, bytes: bytes ?? new Uint8Array() };
+  return bytes ?? new Uint8Array();
 }
 
 function metricsOf(bytes: Uint8Array): NumberMetrics | undefined {
@@ -44,21 +44,24 @@ function metricsOf(bytes: Uint8Array): NumberMetrics | undefined {
 }
 
 /**
- * The number's font: measured with the exact file (as cue text is), drawn under the family
- * named inside that file, which the painter registers for style and library fonts. An
- * unreadable file is drawn in the bundled Latin face, as the painter would fall back anyway.
+ * The number's font: the family named inside the hook's font file (the painter registers style
+ * and library fonts under it), measured through the painter's own display-text path, fallback
+ * fonts included, so the plate and the too-wide check match what is drawn. An unreadable file
+ * is drawn in the bundled Latin face, as the painter would fall back anyway. The file's own
+ * metrics centre the digits on the plate.
  */
 export function hookNumberFont(
-  painter: Pick<LayerPainter, 'measureCueText'>,
+  painter: DisplayTextMeasurer,
   fonts: Readonly<Record<string, Uint8Array>>,
   files: FontFiles,
 ): HookNumberFont {
-  const file = numberFile(fonts, files);
-  const face = readSfntFace(file.bytes);
-  const metrics = metricsOf(file.bytes);
+  const bytes = numberFile(fonts, files);
+  const face = readSfntFace(bytes);
+  const metrics = metricsOf(bytes);
+  const font = face === undefined ? BUNDLED_LATIN : { family: face.family, weight: face.weight };
   return {
-    font: face === undefined ? BUNDLED_LATIN : { family: face.family, weight: face.weight },
-    measure: (text, fontPx) => painter.measureCueText({ text, sizePx: fontPx, font: file }),
+    font,
+    measure: (text, fontPx) => painter.measureDisplayText(text, { ...font, sizePx: fontPx }),
     ...(metrics === undefined ? {} : { metrics }),
   };
 }

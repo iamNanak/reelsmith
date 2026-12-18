@@ -41,7 +41,7 @@ describe('hookImageIssues', () => {
     ]);
   });
 
-  it('emoji with pack installed → none (the render reports a missing pack)', () => {
+  it('an emoji picture → none: plan_edit checks only files, the render reports a missing emoji', () => {
     expect(run('🔥')).toEqual([]);
     expect(run('1f525')).toEqual([]);
   });

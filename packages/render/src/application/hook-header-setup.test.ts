@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutHookHeader } from '../domain/hook-header.js';
 import type { HookCue } from '../domain/hook-cue.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
+import type { DisplayFont } from '../ports/visual-frames.port.js';
 import type { FontFiles } from './cue-fonts.js';
 import { hookHeaderDraw, hookHeaderPart, hookNumberFont } from './hook-header-setup.js';
 import type { HookHeaderDraw } from './passes/hook-header-pass.js';
@@ -19,32 +20,32 @@ const ANTON = new Uint8Array(
 const LATIN = new Uint8Array([3]);
 const files: FontFiles = { bundled: [{ role: 'latin', bytes: LATIN }], style: new Map() };
 
-function painter(seen: Uint8Array[]) {
+function painter(seen: DisplayFont[]) {
   return {
-    measureCueText: (request: { text: string; sizePx: number; font: { bytes: Uint8Array } }) => {
-      seen.push(request.font.bytes);
-      return request.text.length * request.sizePx * 0.5;
+    measureDisplayText: (text: string, font: DisplayFont) => {
+      seen.push(font);
+      return text.length * font.sizePx * 0.5;
     },
   };
 }
 
 describe('hookNumberFont', () => {
-  it("measures and draws the number in the hook's own font, with its metrics", () => {
-    const seen: Uint8Array[] = [];
+  it("measures the number as the painter draws it, in the hook's own font, with its metrics", () => {
+    const seen: DisplayFont[] = [];
     const fonts = { 'reelsmith-devanagari': new Uint8Array([2]), 'Anton-Regular': ANTON };
     const number = hookNumberFont(painter(seen), fonts, files);
     expect(number.font).toEqual({ family: 'Anton', weight: 400 });
     expect(number.measure('12', 100)).toBe(100);
-    expect(seen).toEqual([ANTON]);
+    expect(seen).toEqual([{ family: 'Anton', weight: 400, sizePx: 100 }]);
     expect(number.metrics?.ascentEm).toBeGreaterThan(0.8);
     expect(number.metrics?.capHeightEm).toBeGreaterThan(0.5);
   });
 
   it('falls back to the bundled Latin face when the hook names only bundled fonts', () => {
-    const seen: Uint8Array[] = [];
+    const seen: DisplayFont[] = [];
     const number = hookNumberFont(painter(seen), { 'reelsmith-devanagari': ANTON }, files);
     number.measure('1', 10);
-    expect(seen).toEqual([LATIN]);
+    expect(seen).toEqual([{ family: 'RS Latin', weight: 700, sizePx: 10 }]);
     expect(number.font.family).toBe('RS Latin');
     expect(number).not.toHaveProperty('metrics');
   });
