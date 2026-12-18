@@ -214,6 +214,12 @@ describe('entrance on a split', () => {
     });
   });
 
+  it('gives only SLOT_INVALID for an unknown entrance on a split', () => {
+    const found = codes(visualOf('stat-counter', { ...data, entrance: 'zoom' }, 'split'));
+    expect(found).toContain('SLOT_INVALID');
+    expect(found).not.toContain('ENTRANCE_ON_SPLIT');
+  });
+
   it('stays quiet on full-screen and when no entrance is set', () => {
     expect(codes(visualOf('stat-counter', { ...data, entrance: 'pop' }))).not.toContain(
       'ENTRANCE_ON_SPLIT',

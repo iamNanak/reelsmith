@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { DisplayColor, DisplayItem } from './display-list.js';
 import { packEmojis } from './emoji-assets.js';
 import { emojiCode } from './emoji-moments.js';
-import { hasIcon, iconNames } from './icons/lucide-icons.js';
+import { currentIconName, hasIcon, iconNames } from './icons/lucide-icons.js';
 import { iconItems } from './icons/icon-path.js';
 import type { Box } from './safe-area.js';
 
@@ -27,15 +27,30 @@ function distance(a: string, b: string): number {
   return row[b.length] ?? 0;
 }
 
-/** Up to 3 icon names: those containing the query (or inside it) first, then by edit distance. */
+/**
+ * Up to 3 current icon names: those containing the query (or inside it) first, then by edit
+ * distance. An alias scores for its current name, so only current names are suggested.
+ */
 function closestIcons(query: string): string[] {
   const q = query.toLowerCase();
-  const scored = iconNames().map((name) => {
+  const best = new Map<string, number>();
+  for (const name of iconNames()) {
     const related = name.includes(q) || (q.includes(name) && name.length >= 4);
-    return { name, score: distance(q, name) - (related ? 100 : 0) };
-  });
-  scored.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
-  return scored.slice(0, SUGGESTIONS).map((entry) => entry.name);
+    const score = distance(q, name) - (related ? 100 : 0);
+    const current = currentIconName(name) ?? name;
+    if (score < (best.get(current) ?? Infinity)) best.set(current, score);
+  }
+  return [...best]
+    .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+    .slice(0, SUGGESTIONS)
+    .map(([name]) => name);
+}
+
+/** The pack's emoji as characters, for an error that says what is allowed. */
+function packCharacters(): string {
+  return packEmojis()
+    .map((code) => String.fromCodePoint(...code.split('_').map((cp) => Number.parseInt(cp, 16))))
+    .join(' ');
 }
 
 /** The glyph a string names, or undefined when it names none that exists. */
@@ -56,10 +71,11 @@ export function parseGlyph(value: string): Glyph | undefined {
 function whyNot(text: string): string {
   if (text.startsWith('icon:')) {
     const name = text.slice('icon:'.length);
+    if (name.trim() === '') return BAD_PREFIX;
     return `no Lucide icon "${name}"; closest: ${closestIcons(name).join(', ')} (or call find_icon)`;
   }
   if (text.startsWith('emoji:')) {
-    return `emoji "${text.slice('emoji:'.length)}" is not in the emoji pack; use one list_assets lists, or an icon`;
+    return `emoji "${text.slice('emoji:'.length)}" is not in the emoji pack; use one of: ${packCharacters()} (or an icon)`;
   }
   return BAD_PREFIX;
 }

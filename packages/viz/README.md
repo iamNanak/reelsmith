@@ -80,8 +80,8 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
 
 ## Entrances, actions and motion families
 
-**Where they apply.** `data.entrance` works on every template (a split never plays it; `defineTemplate`
-turns it off centrally). `data.actions` is accepted by the templates whose slot schema includes
+**Where they apply.** `data.entrance` works on every template (`defineTemplate` splits `entrance` off before the
+template's slot check; a split never plays it, since visual-frame skips entrances on splits, and the plan check warns `ENTRANCE_ON_SPLIT`). `data.actions` is accepted by the templates whose slot schema includes
 `actionsSlot`: `comparison-bars`, `short-list`, `steps-list`, `build-up-table` and `versus`.
 
 **Entrances.** A visual names how it arrives with `data.entrance`: `fade`, `rise`, `pop`,

@@ -19,6 +19,9 @@
     "packages/encode": {
       "entry": ["scripts/*.ts"]
     },
+    "packages/viz": {
+      "entry": ["scripts/*.mjs"]
+    },
     "packages/platform": {
       "entry": ["src/adapters/frame-pump.worker.ts"]
     },

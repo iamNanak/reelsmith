@@ -2,6 +2,7 @@ import { canvasSize, closestKey, type CanvasSize, type VizSpec } from '@reelsmit
 import { appUiIssues, type AppUiMargins } from '../domain/app-ui.js';
 import { isBleedPicture } from '../domain/bleed.js';
 import type { DisplayItem } from '../domain/display-list.js';
+import { ENTRANCE_NAMES } from '../domain/entrances.js';
 import { itemBox } from '../domain/item-box.js';
 import { stepIssues } from '../domain/step-issues.js';
 import { actionsSlot } from '../domain/steps-slot.js';
@@ -121,6 +122,7 @@ export function visualStepChecks(visual: VizSpec): VizIssue[] {
 function splitEntranceIssues(visual: VizSpec): VizIssue[] {
   const data = visual.data as { entrance?: unknown } | null | undefined;
   if (visual.layout !== 'split' || typeof data?.entrance !== 'string') return [];
+  if (!(ENTRANCE_NAMES as readonly string[]).includes(data.entrance)) return [];
   return [
     {
       severity: 'warning',

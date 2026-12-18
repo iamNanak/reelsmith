@@ -28,6 +28,7 @@ describe('findIcons', () => {
   });
 
   it('returns nothing for nonsense', () => {
+    expect(findIcons('a b')).toEqual({ icons: [], emojis: [] });
     expect(findIcons('zzqqx')).toEqual({ icons: [], emojis: [] });
   });
 

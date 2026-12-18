@@ -8,7 +8,7 @@ import { peak, row, type EmojiRow } from './emoji-row.js';
 import { PEOPLE_ROWS } from './emoji-rows-people.js';
 import { THING_ROWS } from './emoji-rows-things.js';
 
-export { glyphOnly, type EmojiRow } from './emoji-row.js';
+export { type EmojiRow } from './emoji-row.js';
 
 /** Filler words no row may trigger on; icon search skips them too. */
 export const GLUE_WORDS: readonly string[] =

@@ -20,7 +20,7 @@ const SHOWN_TAGS = 5;
 /** Lowercase words of a query, without filler words. */
 function queryWords(query: string): string[] {
   const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u);
-  return words.filter((word) => word !== '' && !GLUE.has(word));
+  return words.filter((word) => word.length >= 2 && !GLUE.has(word));
 }
 
 /** A search word: the user's own (weight 2, prefix matches count) or borrowed (weight 1). */

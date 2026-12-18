@@ -376,6 +376,10 @@ createValidateStyleSlots({ styles, validator }); createAjvSlotValidator()
 // and VisualFrameFn are render's own port; viz exports the same shapes.
 ```
 
+`FsImageSourceOptions.emoji?: { dir, fileFor(code) }` lets the default image source decode
+`emoji:<code>` refs from the emoji folder; a missing file is a miss and misses are never cached, so
+installing the pack mid-session works.
+
 Sizes come only from `canvasSize()`; safe zones and the minimum text size scale with the frame, and
 the design safe box is fitted into each canvas. A wrong-size source frame fails
 `SOURCE_SIZE_MISMATCH`. 9:16 output is byte-identical to Phase 1. Camera moves (`punch-in`, eased
@@ -513,9 +517,15 @@ on screen, off the grown face box, or `{ items: [], noRoom: true }`. Glyphs are 
 
 **Revision (Phase 3A, icons): `findIcons`.** `findIcons(query, limit = 6): { icons: IconMatch[]; emojis: string[] }`
 (`IconMatch = { name, glyph: 'icon:<name>', tags }`, first 5 tags) scores Lucide names and tags against the
-query words, skipping glue words (except `time` and `work`) and expanding a word through the emoji rows
-that list it (`paisa` gives `money cash ...`); a phrase mixes the best icons of each word. `emojis` are up
-to 3 `emoji:<char>` from rows whose words or name match.
+query words, skipping glue words (except `time` and `work`) and words under 2 characters. Picks come
+from the curated emoji-row to icon table; emoji-row synonyms (`paisa` gives `money cash ...`) are used
+only when a word matches no icon. A phrase mixes the best icons of each word, and results use current
+Lucide names (an alias gives its current name). `emojis` are up to 3 `emoji:<char>` from rows whose
+words or name match.
+Also exported: `glyphSlot` (zod: `icon:<name>` or `emoji:<char or hex>` to a `Glyph`), `parseGlyph(value)`
+and `glyphItems(glyph, { box, color, opacity? })` (icon paths, or one square emoji image);
+`entranceSlot` and `ENTRANCE_NAMES` (`data.entrance`; a split never plays it, `ENTRANCE_ON_SPLIT`
+warns); `DisplayStroke.join` (`miter` | `round` | `bevel`, painter default miter).
 
 ## `@reelsmith/clone` (P2-5, `55cdbc8`)
 

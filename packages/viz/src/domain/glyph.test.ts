@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packEmojis } from './emoji-assets.js';
+import { currentIconName } from './icons/lucide-icons.js';
 import { glyphItems, glyphSlot, parseGlyph } from './glyph.js';
 
 function messageOf(value: string): string {
@@ -29,9 +30,25 @@ describe('glyphSlot', () => {
 
   it('rejects an emoji outside the pack', () => {
     expect(packEmojis()).not.toContain('1f984');
-    expect(messageOf('emoji:🦄')).toBe(
-      'emoji "🦄" is not in the emoji pack; use one list_assets lists, or an icon',
+    const message = messageOf('emoji:🦄');
+    expect(message).toMatch(
+      /^emoji "🦄" is not in the emoji pack; use one of: .*🔥.* \(or an icon\)$/u,
     );
+    expect(message).not.toContain('list_assets');
+  });
+
+  it('suggests only current icon names, never an alias', () => {
+    expect(messageOf('icon:home-icon')).toContain('closest: house');
+    expect(messageOf('icon:home-icon')).not.toMatch(/closest: (.*, )?home(,|\s)/u);
+    const names =
+      /closest: (.*) \(or call/u.exec(messageOf('icon:warning'))?.[1]?.split(', ') ?? [];
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) expect(currentIconName(name)).toBe(name);
+  });
+
+  it('gives the format message for an empty icon name', () => {
+    expect(messageOf('icon:')).toContain('glyph must be');
+    expect(messageOf('icon:  ')).toContain('glyph must be');
   });
 
   it('rejects a value without a known prefix', () => {

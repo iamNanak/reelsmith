@@ -15,7 +15,7 @@ describe('lucide icons', () => {
     expect(hasIcon('dice-1')).toBe(true);
   });
 
-  it('knows icons that are missing from the tag index, with no tags', () => {
+  it('accepts Lucide aliases, which are missing from the tag index', () => {
     expect(hasIcon('smile')).toBe(true);
     expect(hasIcon('triangle-alert')).toBe(true);
     expect(hasIcon('frown')).toBe(true);
