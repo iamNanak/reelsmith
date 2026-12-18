@@ -31,6 +31,11 @@ export interface EmojiFrameRequest {
   readonly faceCore?: Box;
   /** Output ms it must be gone by (the next pop); it fades out before. */
   readonly exitByMs?: number;
+  /**
+   * The caption line holding the pop's word (frame px, with its pill or plate pad): the emoji
+   * sits at that line's end, as tall as the line. Absent: the usual spots above the captions.
+   */
+  readonly beside?: Box;
   /** The shared motion table's intensity; normal when absent. */
   readonly intensity?: MotionIntensity;
 }
@@ -129,15 +134,46 @@ function besideHead(req: EmojiFrameRequest, face: Box): Box | undefined {
   return best !== undefined && best.width >= short * MIN_SHARE ? best : undefined;
 }
 
-/** Where the pop sits: the first spot clear of the face, else room by the head; undefined when none. */
+/** Share of the line height kept between the line's end and the emoji. */
+const BESIDE_GAP_SHARE = 0.25;
+
+/**
+ * The line-height square at the end of the `beside` line: right of it, else left, inside the
+ * safe box and clear of the face itself. At the line's end, never after a mid-line word, so
+ * it covers no other word.
+ */
+function besideLine(req: EmojiFrameRequest, line: Box, face: Box | undefined): Box | undefined {
+  const safe = safeBox(req.size);
+  const side = line.height;
+  const gap = Math.round(BESIDE_GAP_SHARE * side);
+  const xs = [line.x + line.width + gap, line.x - gap - side];
+  return xs
+    .map((x) => ({ x, y: line.y, width: side, height: side }))
+    .find(
+      (box) =>
+        box.x >= safe.x &&
+        box.x + box.width <= safe.x + safe.width &&
+        box.y >= safe.y &&
+        box.y + box.height <= safe.y + safe.height &&
+        (face === undefined || !boxesOverlap(box, face)),
+    );
+}
+
+/**
+ * Where the pop sits: beside its caption line when asked and there is room, else the first
+ * spot clear of the face, else room by the head; undefined when none.
+ */
 export function emojiSpot(req: EmojiFrameRequest): Box | undefined {
   const short = Math.min(req.size.width, req.size.height);
   const side = Math.round(short * SIZE_SHARE);
   const margin = Math.round(short * FACE_MARGIN_SHARE);
+  const core = req.faceCore === undefined ? undefined : growBox(req.faceCore, margin);
+  const line = req.beside === undefined ? undefined : besideLine(req, req.beside, core);
+  if (line !== undefined) return line;
   const face = req.faceBox === undefined ? undefined : growBox(req.faceBox, margin);
   const above = spots(req, side).find((box) => face === undefined || !boxesOverlap(box, face));
   if (above !== undefined || face === undefined) return above;
-  return besideHead(req, req.faceCore === undefined ? face : growBox(req.faceCore, margin));
+  return besideHead(req, core ?? face);
 }
 
 /**

@@ -3,8 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { syntheticSource } from '../../test/fakes/fake-frames.js';
 import { createFakePainter } from '../../test/fakes/fake-painter.js';
 import { createFakeSurface } from '../../test/fakes/fake-surface.js';
-import { captionLookFor, captionPaintFor } from '../domain/caption-paint.js';
+import {
+  captionLookFor,
+  captionPaintAt,
+  captionPaintFor,
+  captionTextArea,
+  DEFAULT_CAPTION_DESIGN,
+} from '../domain/caption-paint.js';
 import { frameLayout } from '../domain/frame-layout.js';
+import { unionRect } from '../domain/geometry.js';
 import type { EmojiFrameRequest } from '../ports/emoji-frames.port.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
 import { createPasses, type PassInput } from './frame-passes.js';
@@ -97,6 +104,92 @@ describe('createPasses with emoji pops', () => {
     const { draw } = passes({ emojis: emojis(() => ({ items: [], noRoom: true })) });
     draw.draw(await firstFrame(), 10);
     expect(draw.emojiNoRoom).toEqual([3]);
+  });
+});
+
+describe('createPasses with emoji placement "caption"', () => {
+  const metrics = { ascent: 88, capHeight: 62, descent: 18 };
+  const unit = (words: number[], emphasis = false) => ({
+    words,
+    text: 'Hi',
+    emphasis,
+    startMs: 900,
+    endMs: 1100,
+    highlightEndMs: 1100,
+  });
+  const keyed = unit([3], true);
+  const other = unit([2]);
+  const layout = {
+    fontPx: 88,
+    metrics,
+    issues: [],
+    lines: [
+      { width: 300, pieces: [{ unit: other, text: 'So', x: 100, width: 300 }] },
+      { width: 200, pieces: [{ unit: keyed, text: 'Hi', x: 150, width: 200 }] },
+    ],
+  };
+  const page = { lines: [[other], [keyed]], startMs: 900, endMs: 1500 };
+  const scheduled = [
+    { pop: { word: 3, atMs: 1000, emoji: '1f525' }, exitByMs: 3000 },
+    { pop: { word: 9, atMs: 3000, emoji: '1f525' } },
+  ];
+  const ask = (extra: Partial<PassInput>) => {
+    const asked: EmojiFrameRequest[] = [];
+    const frames = (req: EmojiFrameRequest) => (asked.push(req), drawn());
+    const base = emojis(frames);
+    const { draw } = passes({
+      ...extra,
+      emojis: { ...base, scheduled, placement: 'caption' },
+    });
+    return { asked, draw };
+  };
+
+  it('caption emoji exits when its page ends', async () => {
+    const { asked, draw } = ask({ captions: { pages: [page], layouts: [layout] } });
+    draw.draw(await firstFrame(), 10);
+    expect(asked[0]?.exitByMs).toBe(1500);
+    expect(asked[0]?.beside).toBeDefined();
+  });
+
+  it('captions off → no beside, auto spot used', async () => {
+    const { asked, draw } = ask({});
+    draw.draw(await firstFrame(), 10);
+    expect(asked[0]?.beside).toBeUndefined();
+    expect(asked[0]?.exitByMs).toBe(3000);
+  });
+
+  it('keyword pill page: beside box includes the pill pad', async () => {
+    const pill = { kind: 'keyword', style: 'pill', color: '#FF3B30' } as const;
+    const look = captionLookFor(frameLayout(canvasSize('9:16'), canvasSize('9:16')), {
+      ...DEFAULT_CAPTION_DESIGN,
+      highlight: pill,
+    });
+    const { asked, draw } = ask({ look, captions: { pages: [page], layouts: [layout] } });
+    draw.draw(await firstFrame(), 10);
+    const beside = asked[0]?.beside;
+    if (beside === undefined) throw new Error('expected a beside box');
+    const pitch = Math.round(88 * look.lineHeight);
+    const row = {
+      x: Math.round(captionTextArea(look).x + 150),
+      y: look.bottomY - pitch,
+      width: 200,
+      height: pitch,
+    };
+    const [plate] = captionPaintAt(layout, look, { unit: keyed, popScale: 1 }).plates;
+    if (plate === undefined) throw new Error('expected the key word pill');
+    // The second line's row, grown to the pill, which reaches past the text at both sides.
+    expect(beside).toEqual(unionRect([row, plate.rect]));
+    expect(beside.x).toBeLessThan(row.x);
+    expect(beside.x + beside.width).toBeGreaterThan(row.x + row.width);
+    const plain = ask({ captions: { pages: [page], layouts: [layout] } });
+    plain.draw.draw(await firstFrame(), 10);
+    const base = captionLookFor(frameLayout(canvasSize('9:16'), canvasSize('9:16')));
+    expect(plain.asked[0]?.beside).toEqual({
+      x: Math.round(captionTextArea(base).x + 150),
+      y: base.bottomY - pitch,
+      width: 200,
+      height: pitch,
+    });
   });
 });
 

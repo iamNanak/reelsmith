@@ -302,15 +302,21 @@ function boxPlates(treatment: Treatment, main: PlacedMain, second: PlacedTransla
   return withTranslationPlates(plates, second, treatment);
 }
 
+/** How the page's main lines stack: the first line's top, the pitch, and the translation's room below. */
+export function pageRows(layout: CaptionLayout, look: CaptionLook) {
+  const lineHeightPx = linePitchPx(layout, look.lineHeight);
+  const belowPx = translationReservePx(look.translation, layout.translation);
+  const top = look.bottomY - belowPx - layout.lines.length * lineHeightPx;
+  return { top, lineHeightPx, belowPx };
+}
+
 /** A caption page on one frame; the box never depends on the moment. */
 export function captionPaintAt(
   layout: CaptionLayout,
   look: CaptionLook,
   moment: CaptionMoment,
 ): CaptionPaint {
-  const lineHeightPx = linePitchPx(layout, look.lineHeight);
-  const belowPx = translationReservePx(look.translation, layout.translation);
-  const top = look.bottomY - belowPx - layout.lines.length * lineHeightPx;
+  const { top, lineHeightPx, belowPx } = pageRows(layout, look);
   const marks = pageMarks(layout, look, moment);
   const left = captionTextArea(look).x;
   const rows = { left, top, lineHeightPx, marks, ...growths(look, moment.popScale) };

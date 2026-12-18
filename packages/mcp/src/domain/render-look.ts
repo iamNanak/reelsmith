@@ -11,6 +11,8 @@ export interface RenderLook {
   readonly emojis?: 'off' | 'auto';
   /** The agent's say on single words: this emoji, or null for none. */
   readonly emojiOverrides?: readonly { readonly word: number; readonly emoji: string | null }[];
+  /** "auto" (default): above the captions; "caption": at the end of the word's caption line. */
+  readonly emojiPlacement?: 'auto' | 'caption';
   readonly transitions?: TransitionMode;
   readonly autoColour?: 'off' | 'on';
   /** 0–1, default DEFAULT_COLOUR_STRENGTH. */
@@ -22,12 +24,17 @@ export const TRANSITION_MODES = ['none', 'auto', ...TRANSITION_KINDS] as const;
 /** Subtle enough for skin and a lit room's mood, still a visible fix. */
 export const DEFAULT_COLOUR_STRENGTH = 0.7;
 
-function emojiPart(look: RenderLook): Pick<RenderLook, 'emojis' | 'emojiOverrides'> {
+type EmojiPart = Pick<RenderLook, 'emojis' | 'emojiOverrides' | 'emojiPlacement'>;
+
+/** Emojis on, their overrides, and the placement only when it is "caption" (auto is the default). */
+function emojiPart(look: RenderLook): EmojiPart {
   const overrides = look.emojiOverrides ?? [];
   if (look.emojis !== 'auto' && overrides.length === 0) return {};
-  return overrides.length === 0
-    ? { emojis: 'auto' }
-    : { emojis: 'auto', emojiOverrides: overrides };
+  return {
+    emojis: 'auto',
+    ...(overrides.length === 0 ? {} : { emojiOverrides: overrides }),
+    ...(look.emojiPlacement === 'caption' ? { emojiPlacement: 'caption' } : {}),
+  };
 }
 
 function colourPart(look: RenderLook): Pick<RenderLook, 'autoColour' | 'colourStrength'> {
@@ -54,11 +61,16 @@ export function renderKey(planId: string, look: RenderLook): string {
   return Object.keys(active).length === 0 ? planId : `${planId}#${JSON.stringify(active)}`;
 }
 
+function emojiWords(active: RenderLook): string | undefined {
+  if (active.emojis === undefined) return undefined;
+  return active.emojiPlacement === 'caption' ? 'emoji pops beside the captions' : 'emoji pops';
+}
+
 /** One line for the reply: what the look added, or undefined when it adds nothing. */
 export function lookLine(look: RenderLook | undefined): string | undefined {
   const active = activeLook(look ?? {});
   const parts = [
-    active.emojis === undefined ? undefined : 'emoji pops',
+    emojiWords(active),
     active.transitions === undefined ? undefined : `${active.transitions} transitions`,
     active.autoColour === undefined ? undefined : `auto colour at ${String(active.colourStrength)}`,
   ].filter((part): part is string => part !== undefined);

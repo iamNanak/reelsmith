@@ -111,6 +111,8 @@ export interface RenderRequest {
    * a clear beat. Data visuals' entrances and actions land on them; absent, nothing moves.
    */
   readonly beatsMs?: readonly number[];
+  /** Where the pops sit (SceneRequest.emojiPlacement); absent: above the captions. */
+  readonly emojiPlacement?: 'caption';
   /** Video B-roll frames (`video` visuals); the caller opens and closes it. */
   readonly clips?: ClipFrames;
   /** Source ms where a new shot starts (analyze's shots.json): no caption page crosses one. */
@@ -227,7 +229,7 @@ async function framePasses(
   );
   if (!broll.ok) return broll;
   const { pass, splits, close: closeBroll } = broll.value;
-  const emojis = await emojiPassInput(deps, scene.emojis);
+  const emojis = await emojiPassInput(deps, scene.emojis, req.emojiPlacement);
   const passes = createPasses({
     surface,
     painter,

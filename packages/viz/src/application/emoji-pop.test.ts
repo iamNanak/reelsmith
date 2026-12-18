@@ -1,5 +1,5 @@
 import { canvasSize } from '@reelsmith/schema';
-import { safeBox } from '../domain/safe-area.js';
+import { captionGapPx, safeBox } from '../domain/safe-area.js';
 import { describe, expect, it } from 'vitest';
 import {
   EMOJI_IN_MS,
@@ -123,5 +123,50 @@ describe('emojiPopFrame', () => {
   it('sits in the lower third without captions', () => {
     const spot = emojiSpot({ pop, atMs: 2700, size });
     expect(spot?.y).toBe(Math.round(size.height * 0.62));
+  });
+});
+
+describe('emojiSpot beside the caption line', () => {
+  const safe = safeBox(size);
+  const line = { x: 300, y: 1400, width: 400, height: 120 };
+  const gap = Math.round(0.25 * line.height);
+
+  it('beside: right of the line when room', () => {
+    expect(emojiSpot(request(2700, { beside: line }))).toEqual({
+      x: line.x + line.width + gap,
+      y: line.y,
+      width: line.height,
+      height: line.height,
+    });
+  });
+
+  it('beside: left when the line touches the right edge', () => {
+    const right = { ...line, x: safe.x + safe.width - line.width };
+    expect(emojiSpot(request(2700, { beside: right }))).toEqual({
+      x: right.x - gap - line.height,
+      y: line.y,
+      width: line.height,
+      height: line.height,
+    });
+  });
+
+  it('beside: neither side → the above-captions spot', () => {
+    const full = { ...line, x: safe.x, width: safe.width };
+    expect(emojiSpot(request(2700, { beside: full }))).toEqual(emojiSpot(request(2700)));
+  });
+
+  it('beside: a side on the face core is skipped', () => {
+    const faceCore = { x: line.x + line.width, y: line.y - 50, width: 200, height: 300 };
+    const spot = emojiSpot(request(2700, { beside: line, faceCore }));
+    expect(spot?.x).toBe(line.x - gap - line.height);
+  });
+
+  it('beside: no beside → unchanged spots', () => {
+    expect(emojiSpot(request(2700))).toEqual({
+      x: Math.round(size.width / 2 - 81),
+      y: captionBox.y - Math.round(captionGapPx(size) * 0.5) - 162,
+      width: 162,
+      height: 162,
+    });
   });
 });

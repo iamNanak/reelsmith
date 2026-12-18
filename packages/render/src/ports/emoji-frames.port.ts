@@ -25,6 +25,8 @@ export interface EmojiFrameRequest {
   /** The face without hair room (eyes and mouth); a pop by the head never covers it. */
   readonly faceCore?: Rect;
   readonly exitByMs?: number;
+  /** The caption line holding the pop's word (with its pill or plate pad): the emoji sits at its end. */
+  readonly beside?: Rect;
 }
 
 export type EmojiFrameFn = (request: EmojiFrameRequest) => DisplayList;

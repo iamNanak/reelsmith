@@ -86,6 +86,8 @@ export interface PassEmojis {
   readonly frames: EmojiFrameFn;
   readonly images: ImageSource;
   readonly scheduled: readonly ScheduledEmoji[];
+  /** "caption": each pop sits at the end of its word's caption line; absent: above the captions. */
+  readonly placement?: 'caption';
 }
 
 export interface FramePasses {

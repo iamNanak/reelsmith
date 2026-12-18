@@ -16,6 +16,8 @@ export interface ScheduledEmoji {
   readonly faceCore?: Rect;
   /** The caption page on screen when it pops; absent: the whole caption band. */
   readonly captionBox?: Rect;
+  /** Placement "caption" only: the caption line holding the pop's word; the emoji sits at its end. */
+  readonly beside?: Rect;
 }
 
 export interface EmojiSetupInput {

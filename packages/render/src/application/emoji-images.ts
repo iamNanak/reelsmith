@@ -23,6 +23,7 @@ function packMissing(codes: readonly string[]): PlanIssue {
 export async function emojiPassInput(
   deps: { readonly emojiFrames?: EmojiFrameFn; readonly emojiImages?: EmojiImages },
   scheduled: readonly ScheduledEmoji[],
+  placement?: 'caption',
 ): Promise<{ emojis?: PassEmojis; issues: PlanIssue[] }> {
   const frames = deps.emojiFrames;
   if (scheduled.length === 0 || frames === undefined) return { issues: [] };
@@ -33,5 +34,6 @@ export async function emojiPassInput(
   const drawable = scheduled.filter((item) => !missing.has(item.pop.emoji));
   const issues = missing.size === 0 ? [] : [packMissing([...missing].sort())];
   if (drawable.length === 0) return { issues };
-  return { emojis: { frames, images: loaded.images, scheduled: drawable }, issues };
+  const emojis = { frames, images: loaded.images, scheduled: drawable };
+  return { emojis: placement === undefined ? emojis : { ...emojis, placement }, issues };
 }

@@ -77,7 +77,7 @@ function autoColourOf(look: RenderLook | undefined): { strength: number } | unde
   return { strength: look.colourStrength ?? DEFAULT_COLOUR_STRENGTH };
 }
 
-/** The look's render options: transitions, and the pops picked on the kept words. */
+/** The look's render options: transitions, the pops picked on the kept words, and where they sit. */
 export function lookOptions<Source, Sink extends AbortableSink>(
   engines: Pick<ReelEngines<Source, Sink>, 'emojiPops'>,
   look: RenderLook | undefined,
@@ -85,9 +85,11 @@ export function lookOptions<Source, Sink extends AbortableSink>(
 ) {
   const emojis =
     look?.emojis === 'auto' ? engines.emojiPops(timeline.words, look.emojiOverrides ?? []) : [];
+  const byCaption = emojis.length > 0 && look?.emojiPlacement === 'caption';
   return withOptional({
     transitions: look?.transitions,
     emojis: emojis.length === 0 ? undefined : emojis,
+    emojiPlacement: byCaption ? ('caption' as const) : undefined,
   });
 }
 

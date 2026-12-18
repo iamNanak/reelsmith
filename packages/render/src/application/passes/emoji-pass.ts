@@ -19,6 +19,16 @@ export interface EmojiPassInput {
   readonly captionBox?: Rect;
 }
 
+/** The scheduled pop's optional placement fields, forwarded to viz as they are. */
+function placedBy(emoji: ScheduledEmoji) {
+  return {
+    ...(emoji.faceBox === undefined ? {} : { faceBox: emoji.faceBox }),
+    ...(emoji.faceCore === undefined ? {} : { faceCore: emoji.faceCore }),
+    ...(emoji.exitByMs === undefined ? {} : { exitByMs: emoji.exitByMs }),
+    ...(emoji.beside === undefined ? {} : { beside: emoji.beside }),
+  };
+}
+
 /** Longest a pop can be on screen; frames outside it are skipped without asking viz. */
 const MAX_POP_MS = 2000;
 
@@ -59,9 +69,7 @@ export class EmojiPass implements LayerPass {
       atMs,
       size,
       ...(captionBox === undefined ? {} : { captionBox }),
-      ...(emoji.faceBox === undefined ? {} : { faceBox: emoji.faceBox }),
-      ...(emoji.faceCore === undefined ? {} : { faceCore: emoji.faceCore }),
-      ...(emoji.exitByMs === undefined ? {} : { exitByMs: emoji.exitByMs }),
+      ...placedBy(emoji),
     });
     if (list.noRoom === true) this.withoutRoom.add(emoji.pop.word);
     if (list.items.length === 0) return undefined;

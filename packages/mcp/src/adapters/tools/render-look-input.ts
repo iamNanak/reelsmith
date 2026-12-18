@@ -22,6 +22,12 @@ export const LOOK_SHAPE = {
     .max(40)
     .optional()
     .describe('Pin or remove single pops; turns emoji pops on'),
+  emojiPlacement: z
+    .enum(['auto', 'caption'])
+    .optional()
+    .describe(
+      'Where emoji pops sit: "auto" above the captions (default), "caption" beside the caption line of the word',
+    ),
   transitions: z
     .enum(TRANSITION_MODES)
     .optional()
