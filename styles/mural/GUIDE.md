@@ -282,8 +282,17 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   `"pop"` scales it in with a small overshoot, `"slide"` slides it up as it fades in, and
   `"type"` types its words in (numbers fade in and count). Pick one for the whole reel so the
   visuals feel like one set. Leave `motion` out for today's gentle rise and fade; a split always
-  cuts in hard. Per-visual `data.entrance` and `data.actions` come in Phase 2/3; until then the
-  plan check rejects them, so do not write them.
+  cuts in hard. Per-visual `data.entrance` comes in Phase 3; until then the plan check rejects it.
+
+**Boards that build up.** One board, one action per spoken value: `data.actions`
+`[{ atWord, do, target?, text? }]` (max 12) fire on `atWord`, in word order.
+
+- `reveal`: "?" becomes its value (`text` swaps it). `focus`: dims the rest. `win`, `lose`: last
+  until a `title`. `pill`: a verdict. `title`: new scenario, clears the pill.
+- Targets: `versus` `"left"`/`"right"`; bars the label; lists `"1"`; table `"2.1"` (row.col).
+  One accent at a time; a win or lose tone replaces it.
+- Change something every 3-5 s. Long boards: `lower-plate` or `behind-speaker`; a split with
+  actions may run 20 s. With music, actions land on the beat.
 
 ## 5. Check the render before you hand it over
 

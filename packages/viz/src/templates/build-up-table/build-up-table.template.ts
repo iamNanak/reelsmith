@@ -134,7 +134,7 @@ function frame(data: BuildUpTableData, ctx: FrameContext): DisplayItem[] {
 export const buildUpTableTemplate = defineTemplate({
   id: 'build-up-table',
   summary:
-    'A comparison table: row labels down the left, 2–3 value columns. With `reveal` actions each cell waits as "?" and fills in (accent outline and a pop) as its value is spoken, until the whole comparison is on screen; without actions every cell shows at once. Lower plate: at most 2 rows. Targets are cells "<row>.<col>", 1-based ("2.1"). Data: title?, columns[2–3] (≤ 14), rows[2–5]{label (≤ 16), cells[one per column] (≤ 10, "" for empty)}, actions?',
+    'A comparison table: row labels down the left, 2–3 value columns. With `reveal` actions each cell waits as "?" and fills in (accent outline and a pop) as its value is spoken, until the whole comparison is on screen; without actions every cell shows at once. Lower plate: at most 2 rows. Targets are cells "<row>.<col>", 1-based ("2.1"). Data: title?, columns[2–3] (≤ 14), rows[2–5]{label (≤ 16), cells[one per column] (≤ 10, "" for empty)}, actions? [{atWord, do: reveal|focus|win|lose|pill|title, target?: "row.col" e.g. "2.1", text?}]',
   layouts: ['full-screen', 'behind-speaker', 'lower-plate', 'split'],
   slots: BuildUpTableSlots,
   example: {

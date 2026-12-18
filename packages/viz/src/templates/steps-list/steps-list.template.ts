@@ -39,7 +39,7 @@ function frame(data: StepsListData, ctx: FrameContext): DisplayItem[] {
 export const stepsListTemplate = defineTemplate({
   id: 'steps-list',
   summary:
-    'Numbered steps that tick in one by one; the newest is highlighted. Optional actions target a step by its number ("1".."6"); a reveal shows its step on the word instead of the even tick-in. Data: title?, steps[2–6], actions?',
+    'Numbered steps that tick in one by one; the newest is highlighted. Optional actions target a step by its number ("1".."6"); a reveal shows its step on the word instead of the even tick-in. Data: title?, steps[2–6], actions? [{atWord, do: reveal|focus|win|lose|pill|title, target?: "1".."6", text?}]',
   layouts: ['full-screen', 'behind-speaker', 'split'],
   slots: StepsListSlots,
   example: {

@@ -31,3 +31,32 @@ Pick the closest template `list_assets` offers; if none fits, keep the face and 
 | Where something happens | A map with the place lit                                 |
 | "Tiny next to huge"     | A size comparison                                        |
 | "Works with everything" | A row of plain shapes lighting one by one, never logos   |
+
+## Boards that build up
+
+A comparison, ranking or table can fill in as it is spoken instead of showing everything at once.
+Add `data.actions` to the visual (`versus`, `comparison-bars`, `short-list`, `steps-list` and
+`build-up-table` take them): one action per spoken value, firing on `atWord`, in word order, at
+most 12. The full rules (what each `do` does, targets, timing) are in the style guide, section
+"Boards that build up".
+
+```json
+{
+  "template": "versus",
+  "anchor": { "startWord": 0, "endWord": 19 },
+  "layout": "full-screen",
+  "data": {
+    "title": "Rent or buy? (5 years)",
+    "left": { "label": "Rent", "value": "₹18 L" },
+    "right": { "label": "Buy", "value": "₹25 L" },
+    "actions": [
+      { "atWord": 8, "do": "reveal", "target": "left" },
+      { "atWord": 12, "do": "reveal", "target": "right" },
+      { "atWord": 17, "do": "win", "target": "left" },
+      { "atWord": 19, "do": "pill", "text": "Renting cheaper by ₹7 L" }
+    ]
+  }
+}
+```
+
+`atWord` is the word's index in the transcript; the values come from what the speaker says.
