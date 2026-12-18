@@ -13,10 +13,18 @@ const plan = (() => {
   return parsed.value;
 })();
 
+/** 40 words, one every 500 ms: a 20 s reel. */
+const words = Array.from({ length: 40 }, (_, i) => ({
+  i,
+  text: `w${String(i)}`,
+  range: { startMs: i * 500, endMs: i * 500 + 400 },
+  confidence: 0.9,
+  filler: false,
+}));
 const analysis = {
   id: 'an-1',
   media: { durationMs: 20_000 },
-  transcript: { words: [] },
+  transcript: { words },
 } as unknown as Analysis;
 
 function report(durationMs: number): RenderReport {
@@ -64,5 +72,35 @@ describe('outputQa loop check', () => {
 
   it('skips reels of 15 s or more', async () => {
     expect(await asked(15_000)).toEqual([]);
+  });
+});
+
+describe('outputQa face-circle budgets', () => {
+  const circle = {
+    ...plan,
+    canvases: ['9:16', '1:1'] as ('9:16' | '1:1')[],
+    visuals: [
+      {
+        id: 'v1',
+        template: 'steps-list',
+        anchor: { startWord: 4, endWord: 18 },
+        layout: 'face-circle' as const,
+        data: {},
+        theme: 'style-default' as const,
+      },
+    ],
+  };
+  const codesOn = async (canvas: '9:16' | '1:1') => {
+    const work = { loadFaceTrack: () => Promise.resolve(undefined) };
+    const issues = await outputQa(
+      { work },
+      { plan: circle, analysis, canvas, report: report(20_000) },
+    );
+    return issues.map((i) => i.code);
+  };
+
+  it('counts a face-circle as full-screen only on the canvas that draws it so', async () => {
+    expect(await codesOn('9:16')).not.toContain('FULL_SCREEN_SHARE_HIGH');
+    expect(await codesOn('1:1')).toContain('FULL_SCREEN_SHARE_HIGH');
   });
 });

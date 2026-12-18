@@ -16,17 +16,30 @@ export interface VisualWindow {
   readonly range: TimeRange;
 }
 
-/** Layouts that hide (full-screen), halve (split) or shrink (face-circle) the speaker: cutaways. */
+/**
+ * Layouts that hide (full-screen), halve (split) or shrink (face-circle) the speaker: cutaways.
+ * A face-circle that falls back to full-screen stays a cutaway; visualWindows gives it the
+ * 'full-screen' layout so the full-screen budget counts it too.
+ */
 export const CUTAWAY_LAYOUTS: ReadonlySet<string> = new Set([
   'full-screen',
   'split',
   'face-circle',
 ]);
 
-export function visualWindows(plan: EditPlan, timeline: Timeline): VisualWindow[] {
+/**
+ * The plan's visuals on the output timeline, each with the layout that is drawn: one listed in
+ * `fullScreen` (a face-circle that falls back on some canvas) is 'full-screen'.
+ */
+export function visualWindows(
+  plan: EditPlan,
+  timeline: Timeline,
+  fullScreen: ReadonlySet<number> = new Set(),
+): VisualWindow[] {
   return (plan.visuals ?? []).flatMap((visual, index) => {
     const range = resolveAnchor(timeline, visual.anchor);
-    return range === undefined ? [] : [{ index, id: visual.id, layout: visual.layout, range }];
+    const layout = fullScreen.has(index) ? 'full-screen' : visual.layout;
+    return range === undefined ? [] : [{ index, id: visual.id, layout, range }];
   });
 }
 

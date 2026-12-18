@@ -133,6 +133,16 @@ describe('talkingHeadIssues', () => {
     ]);
   });
 
+  it('counts a face-circle drawn full-screen on some canvas as full-screen', () => {
+    const long = plan({ visuals: [visual('v1', [4, 18], 'face-circle')] });
+    expect(codes(long)).not.toContain('FULL_SCREEN_SHARE_HIGH');
+    const fallen = talkingHeadIssues({ plan: long, analysis: ANALYSIS, fullScreen: new Set([0]) });
+    expect(fallen.map((i) => i.code)).toContain('FULL_SCREEN_SHARE_HIGH');
+    expect(fallen.find((i) => i.code === 'FULL_SCREEN_SHARE_HIGH')?.hint).toContain(
+      'visuals[0] (v1)',
+    );
+  });
+
   it('flags a real look-away left on screen, not a blink, and not one under a cutaway', () => {
     const blinkAndAway = track(
       [

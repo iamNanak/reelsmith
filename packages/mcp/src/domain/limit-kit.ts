@@ -45,6 +45,11 @@ export interface TalkingHeadFacts {
   /** Without one the face counts as on screen whenever no visual covers it. */
   readonly faceTrack?: FaceTrack;
   readonly limits?: Partial<TalkingHeadLimits>;
+  /**
+   * Visuals (by index) drawn full-screen although their layout says otherwise: a face-circle
+   * that falls back on some canvas (face-circle-fallback.ts). They count as full-screen.
+   */
+  readonly fullScreen?: ReadonlySet<number>;
 }
 
 export interface LimitContext extends TalkingHeadFacts {

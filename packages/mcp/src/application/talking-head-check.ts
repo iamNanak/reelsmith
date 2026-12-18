@@ -1,5 +1,6 @@
 import { drawsTranslation } from '@reelsmith/render';
 import type { Analysis, Canvas, EditPlan, PlanIssue } from '@reelsmith/schema';
+import { faceCircleFullScreen } from '../domain/face-circle-fallback.js';
 import { safeZoneIssues, type Box } from '../domain/safe-zones.js';
 import { talkingHeadIssues } from '../domain/talking-head-limits.js';
 import type { VisualCatalog } from '../ports/catalog.port.js';
@@ -10,17 +11,24 @@ export interface TalkingHeadRequest {
   readonly analysis: Analysis;
   /** Caption bands by canvas; the 9:16 one is checked against the apps' UI. */
   readonly boxes: ReadonlyMap<Canvas, Box>;
+  /** The canvases the reel is drawn on; default the plan's (output QA: the rendered one). */
+  readonly canvases?: readonly Canvas[];
 }
 
-/** Talking-head budgets, real look-aways and app safe zones, as warnings only. */
+/**
+ * Talking-head budgets, real look-aways and app safe zones, as warnings only. A face-circle the
+ * caption band (or the canvas) forces full-screen counts as full-screen in the budgets.
+ */
 export async function talkingHeadCheck(
   work: Pick<WorkStore, 'loadFaceTrack'>,
-  { plan, analysis, boxes }: TalkingHeadRequest,
+  { plan, analysis, boxes, canvases }: TalkingHeadRequest,
 ): Promise<PlanIssue[]> {
   const faceTrack = await work.loadFaceTrack(analysis.id);
+  const frames = { bands: boxes, ...(canvases === undefined ? {} : { canvases }) };
   const limits = talkingHeadIssues({
     plan,
     analysis,
+    fullScreen: faceCircleFullScreen(plan, frames),
     ...(faceTrack === undefined ? {} : { faceTrack }),
   });
   return [...limits, ...safeZoneIssues(boxes)];

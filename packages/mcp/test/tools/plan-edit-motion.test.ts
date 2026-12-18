@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeMusicLibrary } from '../../src/adapters/fakes/fake-engine.adapter.js';
+import { createVizVisualCatalog } from '../../src/adapters/viz-visual-catalog.adapter.js';
 import type { MusicLibrary } from '../../src/ports/catalog.port.js';
 import { startHarness, type Harness, type HarnessOptions } from '../harness.js';
 
@@ -156,5 +157,36 @@ describe('plan_edit app UI', () => {
 
   it('does not check app UI on 16:9 only', async () => {
     expect(await underUi(['16:9'])).toEqual([]);
+  });
+});
+
+describe('plan_edit face-circle with high captions', () => {
+  const visual = {
+    id: 'viz-1',
+    template: 'steps-list',
+    anchor: { startWord: 10, endWord: 12 },
+    layout: 'face-circle',
+    data: { title: 'How we ship', steps: ['plan', 'build', 'ship'] },
+  };
+  /** plan_edit's warnings with render's 9:16 caption band starting at `top`. */
+  const warningsAt = async (top: number) => {
+    const band = { x: 100, y: top, width: 880, height: 300 };
+    const visuals = createVizVisualCatalog({ captionBox: () => Promise.resolve(band) });
+    const s = await setup({ overrides: { visuals } });
+    const plan = s.h.plan(s.clipPath, s.analysisId, { visuals: [visual] });
+    const result = await s.h.call('plan_edit', { plan });
+    expect(result.isError).toBe(false);
+    return result.structured['warnings'] as { code: string; message: string }[];
+  };
+
+  it('warns FACE_CIRCLE_FALLBACK when the captions start above the board limit (y 1203)', async () => {
+    const warnings = await warningsAt(1202);
+    const fallback = warnings.find((w) => w.code === 'FACE_CIRCLE_FALLBACK');
+    expect(fallback?.message).toContain('On 9:16 the captions start at y 1202');
+  });
+
+  it('stays quiet when the captions start at the limit', async () => {
+    const warnings = await warningsAt(1203);
+    expect(warnings.map((w) => w.code)).not.toContain('FACE_CIRCLE_FALLBACK');
   });
 });

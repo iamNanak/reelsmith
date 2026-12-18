@@ -40,6 +40,7 @@ export async function outputQa(deps: OutputQaDeps, req: OutputQaRequest): Promis
     plan: req.plan,
     analysis: req.analysis,
     boxes,
+    canvases: [req.canvas],
   });
   const loop = await loopCheck(deps.pixels, req);
   return [...issues, ...loop].map((issue) => ({

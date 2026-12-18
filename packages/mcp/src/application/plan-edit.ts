@@ -22,6 +22,7 @@ import {
 } from '../domain/visual-issues.js';
 import { visualPacingIssues } from '../domain/visual-pacing-issues.js';
 import { countdownIssues } from '../domain/countdown-issues.js';
+import { faceCircleFallbackIssues } from '../domain/face-circle-fallback.js';
 import { visualStepIssues } from '../domain/visual-step-issues.js';
 import type {
   AssetCatalog,
@@ -137,6 +138,7 @@ async function checkedPlan(
   const issues = [
     ...engine,
     ...(await talkingHeadCheck(deps.work, { plan, analysis, boxes })),
+    ...faceCircleFallbackIssues(plan, boxes),
     ...(await burnedCaptionsCheck(deps, { plan, analysis, boxes })),
   ];
   return { ok: true, plan, issues, added };

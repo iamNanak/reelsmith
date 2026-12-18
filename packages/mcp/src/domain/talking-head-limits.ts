@@ -47,7 +47,7 @@ const STEP_MS = 50;
 export function talkingHeadIssues(facts: TalkingHeadFacts): PlanIssue[] {
   const limits = { ...TALKING_HEAD_LIMITS, ...facts.limits };
   const timeline = reelTimeline(facts.plan, facts.analysis);
-  const windows = visualWindows(facts.plan, timeline);
+  const windows = visualWindows(facts.plan, timeline, facts.fullScreen);
   const context = { ...facts, limits, timeline, windows };
   return [
     ...shareIssues(context),

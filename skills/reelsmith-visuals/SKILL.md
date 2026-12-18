@@ -40,8 +40,9 @@ bottom (9:16 and 4:5; captions sit between), and `top-card` puts a rounded card 
 while the speaker stays full-frame. If the card would cover the face it drops to lower-plate, then
 split, on its own (`VISUAL_LAYOUT_FALLBACK`). With no face track the circle shows the upper middle
 of the frame (`FACE_CIRCLE_FACE_UNKNOWN`); on canvases other than 9:16 and 4:5 it draws full-screen
-(`FACE_CIRCLE_CANVAS_FALLBACK`), and with captions too high for the strip under the board it
-draws full-screen silently, like split.
+(`FACE_CIRCLE_CANVAS_FALLBACK`), and with captions too high for the strip under the board (a
+translation line, a bigger caption size or a higher `bottomY`) it draws full-screen and plan_edit
+warns `FACE_CIRCLE_FALLBACK`; it then counts as full-screen in the talking-head limits.
 
 ## Boards that build up
 
