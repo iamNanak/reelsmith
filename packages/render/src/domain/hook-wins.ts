@@ -72,6 +72,12 @@ export function windowAfterHook(window: TimeRange, endMs: number): TimeRange | u
   return { ...window, startMs: endMs };
 }
 
+/**
+ * Visual layouts that cut the footage on their words, so the hook holds them back until it ends
+ * (viz's cutsHard, which viz does not export: keep the two lists equal).
+ */
+export const HELD_FOR_HOOK: readonly string[] = ['split', 'face-circle'];
+
 /** True when `window` shows while the hook card (0 ms to `endMs`) is on. */
 export function overlapsHook(window: TimeRange, endMs: number): boolean {
   return window.startMs < endMs && window.endMs > 0;
@@ -108,7 +114,7 @@ export function hookOverlapsCue(
 
 /** HOOK_OVERLAPS_SPLIT or HOOK_OVERLAPS_VISUAL for one visual in the hook time. */
 export function hookOverlapsVisual(
-  visual: { id: string; split: boolean; path: string },
+  visual: { id: string; split: boolean; path: string; layout?: string },
   overlap: { endMs: number; window: TimeRange },
 ): PlanIssue {
   const { endMs, window } = overlap;
@@ -131,7 +137,7 @@ export function hookOverlapsVisual(
     severity: 'warning',
     code: 'HOOK_OVERLAPS_SPLIT',
     path: visual.path,
-    message: `${until}, which wins the opening, so split screen "${visual.id}" ${fate}.`,
+    message: `${until}, which wins the opening, so ${visual.layout === 'face-circle' ? 'face-circle' : 'split screen'} "${visual.id}" ${fate}.`,
     hint: 'Anchor the split to words spoken after the hook, or end the hook earlier (untilWord).',
   };
 }

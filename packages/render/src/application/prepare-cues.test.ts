@@ -155,4 +155,23 @@ describe('prepareRender: the hook card wins the opening (T9)', () => {
       ['HOOK_OVERLAPS_VISUAL', 'visuals[1]'],
     ]);
   });
+
+  it('warns about a face-circle in the hook time as it does a split', () => {
+    const visuals: Visual[] = [
+      {
+        id: 'v-circle',
+        template: 'counter',
+        data: { value: 1 },
+        theme: 'style-default',
+        anchor: { startWord: 1, endWord: 2 },
+        layout: 'face-circle',
+      },
+    ];
+    const plan = { ...planWith({ hook: { text: 'WAIT' } }), visuals };
+    const result = prepareRender(plan, example.analysis, style);
+    const issues = result.ok ? result.value.issues : [];
+    const [issue] = issues.filter((i) => i.path === 'visuals[0]');
+    expect(issue?.code).toBe('HOOK_OVERLAPS_SPLIT');
+    expect(issue?.message).toContain('so face-circle "v-circle"');
+  });
 });

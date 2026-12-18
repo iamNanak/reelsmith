@@ -112,6 +112,17 @@ describe('holdSplitsForHook (the hook wins the opening)', () => {
     expect(held.issues).toBe(setup.issues);
   });
 
+  it('holds a face-circle in the hook time like a split: it starts when the hook ends', () => {
+    const circle = setUpVisuals(
+      withVisuals([visual('circle', 1, { layout: 'face-circle' }), visual('plate', 3)]),
+      timeline,
+      frames,
+    );
+    const held = holdSplitsForHook(circle, 900);
+    expect(held.visuals[0]?.visual.id).toBe('circle');
+    expect(held.visuals[0]?.window.startMs).toBe(900);
+  });
+
   it('leaves out a split whose words end before the hook, and works out exits again', () => {
     const held = holdSplitsForHook(setup, 1900);
     expect(rows(held.visuals)).toEqual([

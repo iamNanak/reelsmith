@@ -7,7 +7,7 @@ import {
   type Visual,
 } from '@reelsmith/schema';
 import type { Rect } from '../domain/geometry.js';
-import { windowAfterHook } from '../domain/hook-wins.js';
+import { HELD_FOR_HOOK, windowAfterHook } from '../domain/hook-wins.js';
 import { defaultTheme, findTheme, themeIds } from '../domain/visual-themes.js';
 import type { MotionFamily, Theme, VisualFrameFn } from '../ports/visual-frames.port.js';
 
@@ -92,16 +92,16 @@ function withoutExit(item: ScheduledVisual): ScheduledVisual {
 }
 
 /**
- * The hook card wins the opening (decision 0013): a split visual that would show while the
- * hook is on (until `hookEndMs`) starts when it ends, and one whose words end first is left
- * out; the footage split and the viz half both follow the window, so they still cut together.
+ * The hook card wins the opening (decision 0013): a split or face-circle visual that would show
+ * while the hook is on (until `hookEndMs`) starts when it ends, and one whose words end first is
+ * left out; the footage cut and the viz board both follow the window, so they still cut together.
  * Exits are worked out again. The warnings come from the plan check (hook-overlaps.ts).
  * Unchanged without a hook or a split in the hook time.
  */
 export function holdSplitsForHook(setup: VisualSetup, hookEndMs: number | undefined): VisualSetup {
   if (hookEndMs === undefined) return setup;
   const inHook = (item: ScheduledVisual) =>
-    item.visual.layout === 'split' && item.window.startMs < hookEndMs;
+    HELD_FOR_HOOK.includes(item.visual.layout) && item.window.startMs < hookEndMs;
   if (!setup.visuals.some(inHook)) return setup;
   const moved = setup.visuals.flatMap((item) => {
     if (!inHook(item)) return [withoutExit(item)];
