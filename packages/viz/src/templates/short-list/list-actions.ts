@@ -21,23 +21,28 @@ import {
   fittedBlocks,
   itemBlock,
   itemGap,
-  rowItems,
+  dropsPictures,
+  withoutPictures,
+  rowParts,
   stackHeight,
 } from './list-layout.js';
-import type { ShortListData } from './slots.schema.js';
+import { listItems, type ListItem, type ShortListData } from './slots.schema.js';
 
 interface Board {
   readonly ctx: FrameContext;
-  readonly items: readonly string[];
+  readonly items: readonly ListItem[];
   readonly actions: readonly VisualAction[];
   readonly state: BoardState;
 }
+
+/** The words each item is spoken as. */
+const spoken = (items: readonly ListItem[]): string[] => items.map((item) => item.text);
 
 /** How far each item has appeared: on its reveal when any item has one, else as it is spoken. */
 function shownOf(board: Board): (index: number) => number {
   const { ctx, items, state } = board;
   if (state.anyReveal) return (index) => state.target(String(index + 1)).shown;
-  const starts = itemStarts(ctx, items);
+  const starts = itemStarts(ctx, spoken(items));
   return (index) => progressFrom(ctx, starts[index] ?? 0);
 }
 
@@ -47,7 +52,7 @@ function shownOf(board: Board): (index: number) => number {
  */
 function accentOf(board: Board): number | undefined {
   const { ctx, items, actions, state } = board;
-  if (!state.anyReveal) return newestStarted(ctx, itemStarts(ctx, items));
+  if (!state.anyReveal) return newestStarted(ctx, itemStarts(ctx, spoken(items)));
   const latest = latestRevealed(state, items.length);
   if (latest !== undefined) return latest;
   const targeted = revealTargets(actions);
@@ -70,18 +75,27 @@ function boardRow(board: Board, at: RowAt): DisplayItem[] {
   const { ctx } = board;
   const id = String(at.index + 1);
   const target = board.state.target(id);
-  const own = board.items[at.index] ?? '';
+  const item = board.items[at.index];
+  const own = item?.text ?? '';
+  const pictured = item?.image !== undefined;
   const blockOf = (text: string): TextBlock =>
-    text === at.reserve ? at.block : itemBlock(ctx, { text, index: at.index }, at.block.sizePx);
+    text === at.reserve
+      ? at.block
+      : itemBlock(ctx, { text, index: at.index, pictured }, at.block.sizePx);
   const tone = toneOf(target);
-  const row = (text: string): DisplayItem[] =>
-    rowItems({ ...at, block: blockOf(text), ...(tone === undefined ? {} : { tone }) });
-  const [bullet, ...words] = row(target.text ?? own);
+  const row = (text: string) =>
+    rowParts({
+      ...at,
+      block: blockOf(text),
+      ...(tone === undefined ? {} : { tone }),
+      ...(item?.image === undefined ? {} : { picture: item.image }),
+    });
+  const { lead, text: words } = row(target.text ?? own);
   const text = swappedText({
     ...{ own, target, items: words, box: textBox(at) },
-    draw: (old) => row(old).slice(1),
+    draw: (old) => row(old).text,
   });
-  return [...(bullet ? [bullet] : []), ...text].map((item) => fadeItem(item, target.dim));
+  return [...lead, ...text].map((shown) => fadeItem(shown, target.dim));
 }
 
 /** Where the item's text sits: the box a replaced text pops about. */
@@ -92,16 +106,28 @@ const textBox = ({ block, top }: RowAt): Box => ({
   height: block.height,
 });
 
+/** The text each item can show (its widest, so nothing jumps) and whether it has a picture. */
+function slotsOf(items: readonly ListItem[], actions: readonly VisualAction[]) {
+  return items.map((own, i) => ({
+    text: widestText(targetTexts(actions, String(i + 1), own.text)),
+    pictured: own.image !== undefined,
+  }));
+}
+
 /** The list when `data.actions` drive it (Decisions 2 and 3); absent actions never come here. */
 export function boardFrame(data: ShortListData, ctx: FrameContext): DisplayItem[] {
   const actions = data.actions ?? [];
-  const board: Board = { ctx, items: data.items, actions, state: boardState(actions, ctx) };
-  const reserve = data.items.map((own, i) => widestText(targetTexts(actions, String(i + 1), own)));
+  const items = listItems(data.items);
+  const board: Board = { ctx, items, actions, state: boardState(actions, ctx) };
+  const slots = slotsOf(items, actions);
   const pill = pillRoom(ctx, actions);
   const titleInput = { title: data.title, actions, state: board.state };
   const room = boardTitle(ctx, titleInput).body.height - bottomGap(ctx) - pill;
-  const blocks = fittedBlocks(reserve, ctx, room);
-  const gap = itemGap(ctx, blocks);
+  const blocks = fittedBlocks(slots, ctx, room);
+  const pictured = slots.some((slot) => slot.pictured);
+  if (dropsPictures(ctx, blocks, pictured))
+    return boardFrame({ ...data, items: withoutPictures(data.items) }, ctx);
+  const gap = itemGap(ctx, blocks, pictured);
   const height = stackHeight(blocks, gap);
   const titled = boardTitle(ctx, { ...titleInput, contentHeight: height + pill });
   if (height + pill > titled.body.height)
@@ -110,15 +136,8 @@ export function boardFrame(data: ShortListData, ctx: FrameContext): DisplayItem[
   const accent = accentOf(board);
   let top = titled.body.y;
   const rows = blocks.flatMap((block, index) => {
-    const reserved = reserve[index] ?? '';
-    const at = {
-      block,
-      reserve: reserved,
-      index,
-      top,
-      body: titled.body,
-      accent: index === accent,
-    };
+    const reserve = slots[index]?.text ?? '';
+    const at = { block, reserve, index, top, body: titled.body, accent: index === accent };
     top += block.height + gap;
     const progress = shown(index);
     return progress <= 0 ? [] : boardRow(board, at).map((item) => fadeItem(item, progress));

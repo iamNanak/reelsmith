@@ -1,30 +1,63 @@
 import { fadeItem, type DisplayItem } from '../../domain/display-list.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { itemStarts, newestStarted, progressFrom, reportTooDense } from '../../layout/reveal.js';
+import type { Box } from '../../domain/safe-area.js';
+import type { TextBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import { boardFrame } from './list-actions.js';
-import { bottomGap, fittedBlocks, itemGap, rowItems, stackHeight } from './list-layout.js';
-import { ShortListSlots, type ShortListData } from './slots.schema.js';
+import {
+  bottomGap,
+  dropsPictures,
+  withoutPictures,
+  fittedBlocks,
+  itemGap,
+  rowItems,
+  stackHeight,
+} from './list-layout.js';
+import { listItems, ShortListSlots, type ListItem, type ShortListData } from './slots.schema.js';
 
 /** Today's list: items build in as their first word is spoken; the newest is the accent. */
 function plainFrame(data: ShortListData, ctx: FrameContext): DisplayItem[] {
   const room = withTitle(ctx, data.title).body.height - bottomGap(ctx);
-  const blocks = fittedBlocks(data.items, ctx, room);
-  const gap = itemGap(ctx, blocks);
+  const items = listItems(data.items);
+  const pictured = items.some((item) => item.image !== undefined);
+  const blocks = fittedBlocks(
+    items.map(({ text, image }) => ({ text, pictured: image !== undefined })),
+    ctx,
+    room,
+  );
+  if (dropsPictures(ctx, blocks, pictured))
+    return plainFrame({ ...data, items: withoutPictures(data.items) }, ctx);
+  const gap = itemGap(ctx, blocks, pictured);
   const height = stackHeight(blocks, gap);
   const titled = withTitle(ctx, data.title, height);
   if (height > titled.body.height)
     reportTooDense(ctx, 'data.items', `${String(blocks.length)} items`);
-  const starts = itemStarts(ctx, data.items);
+  return [...titled.items, ...plainRows({ ctx, items, blocks }, { body: titled.body, gap })];
+}
+
+/** The rows, each shown as its item is spoken; the newest is the accent. */
+function plainRows(
+  list: { ctx: FrameContext; items: readonly ListItem[]; blocks: readonly TextBlock[] },
+  place: { body: Box; gap: number },
+): DisplayItem[] {
+  const { ctx, items, blocks } = list;
+  const starts = itemStarts(
+    ctx,
+    items.map((item) => item.text),
+  );
   const newest = newestStarted(ctx, starts);
-  let top = titled.body.y;
-  const rows = blocks.flatMap((block, index) => {
+  let top = place.body.y;
+  return blocks.flatMap((block, index) => {
     const shown = progressFrom(ctx, starts[index] ?? 0);
-    const items = rowItems({ block, top, body: titled.body, accent: index === newest });
-    top += block.height + gap;
-    return shown <= 0 ? [] : items.map((item) => fadeItem(item, shown));
+    const picture = items[index]?.image;
+    const drawn = rowItems({
+      ...{ block, top, body: place.body, accent: index === newest },
+      ...(picture === undefined ? {} : { picture }),
+    });
+    top += block.height + place.gap;
+    return shown <= 0 ? [] : drawn.map((item) => fadeItem(item, shown));
   });
-  return [...titled.items, ...rows];
 }
 
 function frame(data: ShortListData, ctx: FrameContext): DisplayItem[] {
