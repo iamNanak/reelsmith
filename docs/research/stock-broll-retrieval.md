@@ -12,6 +12,16 @@ How to read the evidence labels:
 
 I am not a lawyer. The licensing sections summarise public terms; they are not legal advice.
 
+> **Corrections (2026-12-18).** A later audit verified facts this report had as unconfirmed, and
+> found errors. Read [`production-engine-gap-analysis.md`](production-engine-gap-analysis.md),
+> section 13, before acting on this report:
+>
+> - **Pexels has paused new API keys**, so Pixabay goes first.
+> - **Pixabay's 24 h request cache is mandatory**, so it belongs in the MVP.
+> - **Openverse allows anonymous clients only 10 searches a day**, so each user registers a client.
+> - **Unsplash discourages each user bringing their own key.**
+> - **The A.10 claim that moodboard pictures cannot reach a render is false.**
+
 ---
 
 ## 1. Executive summary
@@ -1396,10 +1406,10 @@ silently become renderable "own" footage. Config refuses overlapping paths with 
 
 **Rule 2: two kinds of picture, kept apart by their sidecar.**
 
-| Origin                                            | Sidecar `origin`               | Licence                                         | Can it ever reach a video?                                                                                                                     |
-| ------------------------------------------------- | ------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Saved by the user (part 1, incl. from Pinterest)  | `"user-saved"` (or no sidecar) | Unknown: treated as **reference only**          | **Never.** There is no path from the moodboard to render.                                                                                      |
-| Saved by the agent from an open provider (part 2) | `"open-licence"`               | Known, with a provenance record v2 (section 11) | Only by being picked again through `find_broll` / `get_broll`, which run the normal licence gate. The moodboard copy itself is never rendered. |
+| Origin                                            | Sidecar `origin`               | Licence                                         | Can it ever reach a video?                                                                                                                                                                                               |
+| ------------------------------------------------- | ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Saved by the user (part 1, incl. from Pinterest)  | `"user-saved"` (or no sidecar) | Unknown: treated as **reference only**          | **Not by search.** Correction (2026-12-18): plan fields accept any absolute path, so a moodboard file _can_ be rendered if its path is written into a plan. See `production-engine-gap-analysis.md` 6.4 and decision D1. |
+| Saved by the agent from an open provider (part 2) | `"open-licence"`               | Known, with a provenance record v2 (section 11) | Only by being picked again through `find_broll` / `get_broll`, which run the normal licence gate. The moodboard copy itself is never rendered.                                                                           |
 
 #### Part 1: user saves, agent organises
 
