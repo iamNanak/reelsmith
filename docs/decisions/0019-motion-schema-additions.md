@@ -34,7 +34,8 @@ below.
   `split`. Only 9:16 and 4:5 draw it; on other canvases, or when the captions start less than a
   caption gap below the board, the visual is drawn full-screen. plan_edit (from render's caption
   band) and the render report warn `FACE_CIRCLE_FALLBACK` for the captions case, and such a visual
-  counts as full-screen in the talking-head limits (mcp only; no schema change). Render lifts the
+  counts as full-screen in the talking-head limits, as it does on a canvas with no room for it
+  (mcp only; no schema change). Render lifts the
   captions toward the circle but never above the board. Offered on every template that offers `split`, except
   photo, video and math-stage.
 - **`top-card`:** a card in the top third, the size of the lower-plate, with the speaker
