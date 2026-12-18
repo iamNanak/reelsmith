@@ -37,10 +37,11 @@ Pick the closest template `list_assets` offers; if none fits, keep the face and 
 `layout` is chosen per visual; the style guide has the rules. Two more besides full-screen, lower-plate
 and split: `face-circle` puts the board on the top of the frame and the speaker in a circle at the
 bottom (9:16 and 4:5; captions sit between), and `top-card` puts a rounded card in the top third
-while the speaker stays full-frame. If the card would cover the face it drops to lower-plate on
-its own (`VISUAL_LAYOUT_FALLBACK`). With no face track the circle shows the upper middle of the
-frame (`FACE_CIRCLE_FACE_UNKNOWN`); on other canvases it draws full-screen
-(`FACE_CIRCLE_CANVAS_FALLBACK`).
+while the speaker stays full-frame. If the card would cover the face it drops to lower-plate, then
+split, on its own (`VISUAL_LAYOUT_FALLBACK`). With no face track the circle shows the upper middle
+of the frame (`FACE_CIRCLE_FACE_UNKNOWN`); on canvases other than 9:16 and 4:5 it draws full-screen
+(`FACE_CIRCLE_CANVAS_FALLBACK`), and with captions too high for the strip under the board it
+draws full-screen silently, like split.
 
 ## Boards that build up
 

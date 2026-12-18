@@ -28,9 +28,11 @@ existing fields: old plans parse and check the same, and their planId does not c
 pins the ids of the example plan and the fixture plans).
 
 - **`face-circle`:** the visual fills the top (the board) and the speaker sits in a circle at the
-  bottom. Hard cuts in and out, like `split`. Only 9:16 and 4:5 draw it; on other canvases, or
-  when captions sit in the top half, the visual is drawn full-screen. Offered on every template
-  that offers `split`, except photo, video and math-stage.
+  bottom. Hard cuts in and out, like `split`, and held back until the hook card ends, like
+  `split`. Only 9:16 and 4:5 draw it; on other canvases, or when the captions start less than a
+  caption gap below the board, the visual is drawn full-screen. Render lifts the captions toward
+  the circle but never above the board. Offered on every template that offers `split`, except
+  photo, video and math-stage.
 - **`top-card`:** a card in the top third, the size of the lower-plate, with the speaker
   full-frame below. When the card would touch the speaker's face it falls back to `lower-plate`,
   and then to `split`. Offered on the 8 templates that offer `lower-plate`.
