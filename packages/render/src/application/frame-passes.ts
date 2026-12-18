@@ -8,6 +8,7 @@ import type { ContextFn, FramePasses, PassInput, VisualPair } from './frame-pass
 import { emojiPass, missingImagesOf } from './frame-passes-emoji.js';
 import {
   faceCircleContext,
+  faceCircleIssuesOf,
   faceCircleWindows,
   type FaceCircleWindow,
 } from './face-circle-setup.js';
@@ -221,6 +222,19 @@ function canvasWindows(
   };
 }
 
+/** Where the splits, face-circles and covering B-roll are on (back cues are hidden there). */
+function rangesOf(
+  input: PassInput,
+  windows: readonly SplitWindow[],
+  circles: readonly FaceCircleWindow[],
+): Pick<FramePasses, 'splitRanges' | 'faceCircleRanges' | 'brollCoverRanges'> {
+  return {
+    splitRanges: windows.map((w) => w.range),
+    faceCircleRanges: circles.map((w) => w.range),
+    brollCoverRanges: brollCoverRanges(input.broll?.placed ?? []),
+  };
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = speakerPassOf(passInput);
   const captionBox = captionBoxFor(passInput.captions.layouts, passInput.look);
@@ -249,10 +263,10 @@ export function createPasses(passInput: PassInput): FramePasses {
       return visuals?.behind.inFront ?? [];
     },
     visualFallbacks: fallbacks,
-    splitRanges: windows.map((w) => w.range),
-    faceCircleRanges: circles.windows.map((w) => w.range),
-    faceCircleIssues: circles.issues,
-    brollCoverRanges: brollCoverRanges(input.broll?.placed ?? []),
+    ...rangesOf(input, windows, circles.windows),
+    get faceCircleIssues() {
+      return faceCircleIssuesOf(circles.issues, visuals?.front.emptyFaceCircleFrames ?? 0);
+    },
     get emptySplitFrames() {
       return visuals?.front.emptySplitFrames ?? 0;
     },

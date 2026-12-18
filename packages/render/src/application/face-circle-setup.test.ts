@@ -121,6 +121,25 @@ describe('faceCircleContext', () => {
     });
   });
 
+  it('keeps the source inside the frame when the view and the crop both reach its far edge', () => {
+    // Unclamped, x + width comes out as 1080.0000000000002 here (float rounding).
+    const scale = 1.8320000000000027;
+    const view = {
+      x: 1080 - 1080 / scale,
+      y: 1920 - 1920 / scale,
+      width: 1080 / scale,
+      height: 1920 / scale,
+    };
+    const edge = { x: 1080 - 291, y: 1920 - 291, width: 291, height: 291 };
+    const wins = [{ range: { startMs: 1000, endMs: 2500 }, circle: CIRCLE, crop: edge }];
+    const src = faceCircleContext(wins, TALL, ctx(1500, { view })).faceCircle?.src;
+    if (src === undefined) throw new Error('no circle');
+    expect(src.x + src.width).toBeLessThanOrEqual(1080);
+    expect(src.y + src.height).toBeLessThanOrEqual(1920);
+    expect(src.x).toBeCloseTo(view.x + 789 / scale, 2);
+    expect(src.width).toBeCloseTo(291 / scale, 2);
+  });
+
   it('gives way to a split', () => {
     const split = ctx(1500, { split: { srcY: 0, destY: 0, height: 10 } });
     expect(faceCircleContext(windows, TALL, split)).toBe(split);

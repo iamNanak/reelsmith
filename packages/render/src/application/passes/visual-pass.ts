@@ -74,6 +74,7 @@ export class VisualPass implements LayerPass {
   /** This frame's display lists, asked for once by `clipRequests` and again by `render`. */
   private lists = { atMs: Number.NaN, byId: new Map<string, DisplayList>() };
   private emptySplits = 0;
+  private emptyFaceCircles = 0;
   /** Regions to draw over the speaker this frame. */
   deferred: RgbaRegion[] = [];
 
@@ -87,6 +88,11 @@ export class VisualPass implements LayerPass {
   /** Split frames where no split visual drew anything, so the top half stayed black. */
   get emptySplitFrames(): number {
     return this.emptySplits;
+  }
+
+  /** Face-circle frames where no face-circle visual drew anything, so the board stayed black. */
+  get emptyFaceCircleFrames(): number {
+    return this.emptyFaceCircles;
   }
 
   /** Ids of behind-speaker visuals drawn in front of the speaker (clear of the face), sorted. */
@@ -112,14 +118,23 @@ export class VisualPass implements LayerPass {
     this.deferred = [];
     // A behind-speaker visual has no speaker to sit behind while a split is on screen.
     if (ctx.split !== undefined && this.input.behindSpeaker === true) return;
-    let splitDrawn = false;
+    const drawn = new Set<string>();
     for (const item of this.input.visuals) {
-      const drawn = this.draw(item, ctx);
-      if (drawn && item.visual.layout === 'split') splitDrawn = true;
+      if (this.draw(item, ctx)) drawn.add(item.visual.layout);
     }
+    this.countEmpty(ctx, drawn);
+  }
+
+  /** Counts a split or face-circle frame whose visual drew nothing (the panel stays black). */
+  private countEmpty(ctx: PassContext, drawn: ReadonlySet<string>): void {
     // A B-roll split (decision 0014) fills its own picture half; only a visual split counts.
     const brollSplit = ctx.broll?.split === true;
-    if (ctx.split !== undefined && !splitDrawn && !brollSplit) this.emptySplits += 1;
+    if (ctx.split !== undefined && !drawn.has('split') && !brollSplit) this.emptySplits += 1;
+    // The face-circle visuals are all in the front pass (frame-passes.ts visualPasses).
+    const front = this.input.behindSpeaker !== true;
+    if (ctx.faceCircle !== undefined && front && !drawn.has('face-circle')) {
+      this.emptyFaceCircles += 1;
+    }
   }
 
   /**

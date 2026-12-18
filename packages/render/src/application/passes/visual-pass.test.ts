@@ -52,3 +52,36 @@ describe('VisualPass paint cache', () => {
     expect(run(() => ({ items: [CARD] }), [0, 40])).toBe(1);
   });
 });
+
+describe('VisualPass empty face-circle frames', () => {
+  const circle = { x: 0, y: 0, width: 4, height: 4 };
+  const on = { atMs: 0, faceCircle: { circle, src: circle } };
+  const item = (id: string, layout: string) =>
+    ({ ...VISUAL, visual: { id, layout } }) as unknown as ScheduledVisual;
+
+  function empties(frames: VisualFrameFn, at: object, behindSpeaker = false): number {
+    const region = { box: circle, data: new Uint8Array(64) };
+    const pass = new VisualPass({
+      surface: { drawLayer: () => undefined } as unknown as Surface,
+      painter: { paintDisplayList: () => ({ region, missingImages: [] }) },
+      frames,
+      images: { image: () => undefined },
+      size: canvasSize('9:16'),
+      visuals: [item('fc', 'face-circle'), item('other', 'lower-plate')],
+      behindSpeaker,
+    });
+    pass.render(FRAME, { marks: { drawnUnderSpeaker: false }, ...at } as PassContext);
+    return pass.emptyFaceCircleFrames;
+  }
+
+  it('counts a face-circle frame where its visual drew nothing', () => {
+    const others: VisualFrameFn = ({ visual }) => ({ items: visual.id === 'fc' ? [] : [CARD] });
+    expect(empties(others, on)).toBe(1);
+  });
+
+  it('does not count when the visual drew, off a face-circle, or in the behind pass', () => {
+    expect(empties(() => ({ items: [CARD] }), on)).toBe(0);
+    expect(empties(() => ({ items: [] }), { atMs: 0 })).toBe(0);
+    expect(empties(() => ({ items: [] }), on, true)).toBe(0);
+  });
+});

@@ -137,7 +137,10 @@ export interface FramePasses {
   readonly brollCoverRanges: readonly TimeRange[];
   /** Output ms a face-circle is on (back cues are hidden there); absent or empty for none. */
   readonly faceCircleRanges?: readonly TimeRange[];
-  /** This canvas's face-circle warnings (face-circle-setup.ts); absent or empty for none. */
+  /**
+   * This canvas's face-circle warnings (face-circle-setup.ts), with frames where viz drew nothing
+   * behind the circle once they are drawn; absent or empty for none.
+   */
   readonly faceCircleIssues?: readonly PlanIssue[];
   /** Words whose emoji pop found no spot clear of the face, so it was not drawn. */
   readonly emojiNoRoom: readonly number[];

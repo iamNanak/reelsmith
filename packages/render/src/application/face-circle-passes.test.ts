@@ -68,7 +68,13 @@ describe('face-circle passes', () => {
     draw.draw(f, 60);
     expect(surface.calls.splice(0)).toEqual(['frame']);
     expect(hiddenCueRanges(draw)).toEqual([{ startMs: 1000, endMs: 2000 }]);
-    expect(passIssues(draw)).toEqual([]);
+    // viz drew nothing on the one face-circle frame: reported, like an empty split.
+    expect(passIssues(draw).map((i) => [i.code, i.message])).toEqual([
+      [
+        'FACE_CIRCLE_PANEL_EMPTY',
+        '1 face-circle frames had nothing drawn behind the circle, so the board stayed black.',
+      ],
+    ]);
   });
 
   it('reports a wide canvas and draws no circle there', async () => {

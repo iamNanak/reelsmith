@@ -186,7 +186,7 @@ export class CaptionPass implements LayerPass {
       this.drawScrim(page, layout, at);
       return 0;
     }
-    const dy = this.pills.liftFor(layout, stage?.headTopY ?? faceCircle?.circle.y);
+    const dy = this.pills.liftFor(layout, faceCircle?.circle.y ?? stage?.headTopY);
     const pill = this.pills.pillFor(page, layout, dy);
     if (pill !== undefined) this.input.surface.drawLayer(pill);
     return dy;

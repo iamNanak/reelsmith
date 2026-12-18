@@ -137,6 +137,12 @@ describe('CaptionPass on white', () => {
     expect(text?.box.y ?? 0).toBeLessThan(layers({})[0]?.box.y ?? 0);
   });
 
+  it('lifts to the face-circle, not the stage head, when both are on', () => {
+    const both = layers({ headTopY: 600, circleY: 1356 })[1]?.box.y;
+    expect(both).toBe(layers({ circleY: 1356 })[1]?.box.y);
+    expect(both).not.toBe(layers({ headTopY: 600 })[1]?.box.y);
+  });
+
   it('puts a face-circle page on a pill, lifted clear of the circle', () => {
     const [pill, text] = layers({ circleY: 1356 });
     const [plain] = layers({});

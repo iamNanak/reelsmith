@@ -62,6 +62,13 @@ function canvasFallback(count: number): PlanIssue {
   };
 }
 
+/** The canvas's face-circle warnings, plus one for frames where viz drew nothing (like splits). */
+export function faceCircleIssuesOf(issues: readonly PlanIssue[], emptyFrames: number): PlanIssue[] {
+  if (emptyFrames === 0) return [...issues];
+  const message = `${String(emptyFrames)} face-circle frames had nothing drawn behind the circle, so the board stayed black.`;
+  return [...issues, { severity: 'warning', code: 'FACE_CIRCLE_PANEL_EMPTY', path: '', message }];
+}
+
 /**
  * The face-circle windows for one canvas, once its caption box is known. A canvas too wide for
  * the layout gets none and a warning; captions in the top half get none (viz draws those
@@ -90,12 +97,23 @@ export function faceCircleWindows(
   return { windows, issues: blind === 0 ? [] : [faceUnknown(blind)] };
 }
 
-/** A canvas rect seen through the camera view: the frame rect it shows. */
+/** Source px are snapped to 1/1024 px, so the sums the surface checks are exact in floats. */
+const SNAP = 1024;
+
+/** One axis snapped and kept inside [0, max]: a far-edge view and crop can overshoot by a float ulp. */
+function inside(at: number, length: number, max: number): { at: number; length: number } {
+  const len = Math.min(Math.round(length * SNAP) / SNAP, max);
+  return { at: clamp(Math.round(at * SNAP) / SNAP, 0, max - len), length: len };
+}
+
+/** A canvas rect seen through the camera view: the frame rect it shows, inside the frame. */
 function throughView(p: Rect, view: FrameView | undefined, frame: Size): Rect {
   if (view === undefined) return p;
   const sx = view.width / frame.width;
   const sy = view.height / frame.height;
-  return { x: view.x + p.x * sx, y: view.y + p.y * sy, width: p.width * sx, height: p.height * sy };
+  const x = inside(view.x + p.x * sx, p.width * sx, frame.width);
+  const y = inside(view.y + p.y * sy, p.height * sy, frame.height);
+  return { x: x.at, y: y.at, width: x.length, height: y.length };
 }
 
 /**
