@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { canvasSize } from '@reelsmith/schema';
 import { validateVisual } from '../../application/validate-visual.js';
 import type { DisplayList } from '../../domain/display-list.js';
+import { minTextPx } from '../../domain/safe-area.js';
 import { frameAt, ofKind, SETTLE_AT_MS, visualOf } from '../../../test/support/frames.js';
 
 const CANVASES = ['9:16', '16:9', '1:1'] as const;
-const LAYOUTS = ['full-screen', 'split'] as const;
 const side = (name: string, image: string) => ({
   label: name,
   points: ['$2,000 a month'],
@@ -16,7 +17,7 @@ const label = (list: DisplayList, text: string) =>
   ofKind(list, 'text').find((t) => t.text === text);
 
 describe('versus pictures', () => {
-  it.each(CANVASES.flatMap((c) => LAYOUTS.map((l) => [c, l] as const)))(
+  it.each(CANVASES.map((c) => [c, 'full-screen'] as const))(
     'draws each picture above its label inside its card, small enough, on %s %s',
     (canvas, layout) => {
       const visual = visualOf('versus', sides, layout);
@@ -24,7 +25,7 @@ describe('versus pictures', () => {
       const list = frameAt(visual, SETTLE_AT_MS, canvas);
       const cards = cardsOf(list);
       const pictures = ofKind(list, 'image');
-      expect(pictures.map((p) => p.ref)).toEqual(['/tmp/x/cup.png', expect.stringContaining('')]);
+      expect(pictures.map((p) => p.ref)).toEqual(['/tmp/x/cup.png', 'emoji:1f680']);
       expect(pictures[0]?.fit).toBe('contain');
       for (const [i, name] of ['Agency', 'Reelsmith'].entries()) {
         const [card, pic, text] = [cards[i], pictures[i], label(list, name)];
@@ -77,5 +78,52 @@ describe('versus pictures', () => {
   it('rejects a bad picture reference', () => {
     const bad = visualOf('versus', { ...sides, left: { label: 'A', image: 'cup.gif' } });
     expect(validateVisual(bad)[0]?.path).toBe('data.left.image');
+  });
+
+  describe('when there is little room', () => {
+    const minPicture = 2 * minTextPx(canvasSize('9:16'));
+    const dropped = (v: ReturnType<typeof visualOf>) =>
+      validateVisual(v).filter((i) => i.code === 'PICTURES_DROPPED');
+    const longPoints = ['Two weeks to deliver a draft', 'Three rounds of notes a time'];
+    const crowded = (image: boolean) => {
+      const one = (name: string) => ({
+        label: name,
+        points: longPoints,
+        ...(image ? { image: '/tmp/x/cup.png' } : {}),
+      });
+      return visualOf('versus', {
+        title: 'Agency or app, which to pick?',
+        left: one('Agency'),
+        right: one('App'),
+      });
+    };
+
+    it('drops the pictures and warns when a split frame leaves no room (9:16, one point)', () => {
+      const split = visualOf('versus', { left: sides.left, right: sides.right }, 'split');
+      const list = frameAt(split, SETTLE_AT_MS);
+      expect(ofKind(list, 'image')).toHaveLength(0);
+      expect(dropped(split)).toMatchObject([
+        {
+          severity: 'warning',
+          path: 'data',
+          hint: 'Shorten the points, drop the pill, or use the full-screen layout.',
+        },
+      ]);
+    });
+
+    it('lays a crowded frame out exactly as without images, with one warning', () => {
+      expect(dropped(crowded(true))).toHaveLength(1);
+      expect(validateVisual(crowded(true)).map((i) => i.code)).not.toContain('TOO_DENSE');
+      expect(frameAt(crowded(true), SETTLE_AT_MS).items).toEqual(
+        frameAt(crowded(false), SETTLE_AT_MS).items,
+      );
+    });
+
+    it('never draws a picture smaller than twice the minimum text size', () => {
+      const roomy = visualOf('versus', sides);
+      expect(dropped(roomy)).toEqual([]);
+      for (const pic of ofKind(frameAt(roomy, SETTLE_AT_MS), 'image'))
+        expect(pic.width).toBeGreaterThanOrEqual(minPicture);
+    });
   });
 });

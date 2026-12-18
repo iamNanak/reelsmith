@@ -61,6 +61,13 @@ function minPicture(ctx: FrameContext): number {
   return ctx.minTextPx * 2;
 }
 
+interface PictureRoom {
+  readonly sides: readonly [SideLayout, SideLayout];
+  readonly cardWidth: number;
+  /** Room left beside one card of this height once all the text and the pill are placed. */
+  readonly spare: (cardHeight: number) => number;
+}
+
 /**
  * Sides with an `image` get one shared picture size and the room for it above the label. The size
  * is also capped by what is left of `room` once the text and pill are placed.
@@ -68,9 +75,7 @@ function minPicture(ctx: FrameContext): number {
 function withPictures(
   ctx: FrameContext,
   data: VersusData,
-  o: { readonly sides: readonly [SideLayout, SideLayout]; readonly cardWidth: number } & {
-    readonly spare: (cardHeight: number) => number;
-  },
+  o: PictureRoom,
 ): readonly [SideLayout, SideLayout] {
   const [a, b] = o.sides;
   const has = [data.left.image !== undefined, data.right.image !== undefined];
@@ -105,15 +110,35 @@ function measure(
   };
 }
 
-/** Points as large as the box allows, from a little over the label size down to the minimum. */
-function fitted(data: VersusData, ctx: FrameContext, r: Reserve): Measured {
+/** The data without its side pictures: what a frame with no room for them draws. */
+function withoutPictures(data: VersusData): VersusData {
+  const bare = (side: VersusData['left']): VersusData['left'] => {
+    const rest: VersusData['left'] = { ...side };
+    delete rest.image;
+    return rest;
+  };
+  return { ...data, left: bare(data.left), right: bare(data.right) };
+}
+
+/** Whether the pictures were left out because they would shrink below the smallest worth drawing. */
+type Fitted = Measured & { readonly dropped: boolean };
+
+/**
+ * Points as large as the box allows, from a little over the label size down to the minimum. When
+ * the pictures cannot stay worth drawing, the sides are laid out as if they had none.
+ */
+function fitted(data: VersusData, ctx: FrameContext, r: Reserve): Fitted {
   const room = withTitle(ctx, r.title).body.height;
-  return largestFit({
-    fromPx: ctx.bodyPx * 1.3,
-    minPx: ctx.minTextPx,
-    build: (px) => measure(data, ctx, { px, r, room }),
-    fits: (m) => m.height <= room && !m.small,
-  });
+  const fit = (d: VersusData) =>
+    largestFit({
+      fromPx: ctx.bodyPx * 1.3,
+      minPx: ctx.minTextPx,
+      build: (px) => measure(d, ctx, { px, r, room }),
+      fits: (m) => m.height <= room && !m.small,
+    });
+  const withPics = fit(data);
+  if (!withPics.small) return { ...withPics, dropped: false };
+  return { ...fit(withoutPictures(data)), dropped: true };
 }
 
 function cards(m: Measured, body: Box, ctx: FrameContext): [Box, Box] {
@@ -156,11 +181,22 @@ function plainSide(ctx: FrameContext, parts: SideParts, side: VersusSideData): D
   return [parts.card, ...pictureOf(parts, side), ...parts.label, ...valued, ...parts.points];
 }
 
+function reportPicturesDropped(ctx: FrameContext): void {
+  ctx.report({
+    severity: 'warning',
+    code: 'PICTURES_DROPPED',
+    path: 'data',
+    message: 'No room for the side pictures at this text length; they are left out.',
+    hint: 'Shorten the points, drop the pill, or use the full-screen layout.',
+  });
+}
+
 function placed(data: VersusData, ctx: FrameContext): Placed {
   const reserve = reserveOf(data, ctx);
   const m = fitted(data, ctx, reserve);
   const titled = withTitle(ctx, reserve.title, m.height);
   if (m.height > titled.body.height) reportTooDense(ctx, 'data', 'The two sides');
+  if (m.dropped) reportPicturesDropped(ctx);
   const boxes = cards(m, titled.body, ctx);
   const accent: SideName = data.highlight ?? 'right';
   const part = (i: 0 | 1, name: SideName) =>
