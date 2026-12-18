@@ -146,6 +146,20 @@ describe('setUpHookScene', () => {
 
 const COUNT = { from: 0, to: 100, grouping: 'western' } as const;
 
+describe('setUpHookScene header width', () => {
+  it('drops a number too wide at the minimum text size when given the font measure', async () => {
+    const wide = { from: 0, to: 999999999999, prefix: 'Rs ', suffix: ' views' } as const;
+    const hook = { ...HOOK, count: { ...wide, grouping: 'indian' } } as const;
+    const placer = (await setUpHookScene(input([hookCue(hook)]))).placer;
+    const measure = (text: string, fontPx: number): number => text.length * fontPx * 0.5;
+    expect(placer?.place(1).header?.layout.number).toBeDefined();
+    const placed = placer?.place(1, measure);
+    expect(placed?.header).toBeUndefined();
+    const dropped = placed?.issues.filter((issue) => issue.code === 'HOOK_HEADER_DROPPED');
+    expect(dropped?.map((issue) => issue.path)).toEqual(['style.slots.hook.count']);
+  });
+});
+
 function withExit(cue: PreparedCue): PreparedCue {
   const timing = { anchorEndMs: 2800, endMs: 3300 };
   return { ...cue, schedule: { ...cue.schedule, ...timing } };

@@ -5,7 +5,8 @@ import type { CaptionLook } from '../domain/caption-paint.js';
 import { captionBlockTop } from '../domain/caption-placement.js';
 import { coverBand } from '../domain/cover-band.js';
 import type { FrameLayout } from '../domain/frame-layout.js';
-import { safeBox, type Rect, type Size } from '../domain/geometry.js';
+import { minTextPx, safeBox, type Rect, type Size } from '../domain/geometry.js';
+import { countWidth } from '../domain/hook-count.js';
 import type { HookCue } from '../domain/hook-cue.js';
 import { headerExit, type PlacedHookHeader } from '../domain/hook-header-frame.js';
 import { fitHookHeader, headerHeight, headerInFrame } from '../domain/hook-header.js';
@@ -27,9 +28,14 @@ export interface HookPlacer {
   /**
    * The vertical move for a block of `lines` lines, in whole frame pixels, and its warnings;
    * with a picture or number on the hook, also the header above the text, in frame pixels.
+   * `measure` (text width at a font size, the number's real font) lets the number be dropped
+   * here, with a warning, when it is too wide to draw at the minimum text size.
    */
-  place(lines: number): HookPlaced;
+  place(lines: number, measure?: TextMeasure): HookPlaced;
 }
+
+/** Width of `text` set at `fontPx`, px. */
+export type TextMeasure = (text: string, fontPx: number) => number;
 
 export interface HookPlaced {
   readonly shiftPx: number;
@@ -126,8 +132,9 @@ function hiddenRanges(cue: HookPrepared): CaptionHiddenRanges {
 function placeWithHeader(
   input: HookSceneInput,
   cue: HookPrepared,
-  place: HookPlaceInput,
+  request: { readonly place: HookPlaceInput; readonly measure?: TextMeasure | undefined },
 ): HookPlaced {
+  const { place, measure } = request;
   const { image, count } = cue.hook;
   const parts = { image: image !== undefined, count: count !== undefined };
   const extra = headerHeight(parts);
@@ -142,6 +149,10 @@ function placeWithHeader(
     safeTop: box.y,
     centreX: box.x + box.width / 2,
     maxWidth: box.width,
+    minTextPx: minTextPx(input.designSize.height),
+    ...(measure === undefined || count === undefined
+      ? {}
+      : { numberWidth: (fontPx: number) => countWidth(count, measure, fontPx) }),
   });
   const issues = [...placed.issues, ...fit.issues];
   if (fit.layout === undefined) return { shiftPx, issues };
@@ -157,7 +168,7 @@ export async function setUpHookScene(input: HookSceneInput): Promise<HookScene> 
   if (base === undefined) return { captionHiddenRanges };
   const placer: HookPlacer = {
     key: cue.key,
-    place: (lines) => placeWithHeader(input, cue, { ...base, lines }),
+    place: (lines, measure) => placeWithHeader(input, cue, { place: { ...base, lines }, measure }),
   };
   return { captionHiddenRanges, placer };
 }

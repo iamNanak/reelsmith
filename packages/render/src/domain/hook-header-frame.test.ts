@@ -18,6 +18,7 @@ const layout = layoutHookHeader({
   safeTop: 0,
   centreX: 540,
   maxWidth: 820,
+  minTextPx: 77,
 });
 if (layout === undefined) throw new Error('no layout');
 const LAYOUT = layout;
@@ -130,10 +131,25 @@ describe('hookHeaderFrame', () => {
   });
 
   it('shrinks a number too wide for the safe box', () => {
-    const wide: HookCount = { from: 0, to: 999_999_999_99, grouping: 'western' };
+    const wide: HookCount = { from: 0, to: 999_999_999, grouping: 'western' };
     const { plate, text } = parts(1300, { cue: { count: wide, colors: {} } });
     expect(plate?.width).toBeCloseTo(820, 6);
     expect(text?.font.sizePx).toBeLessThan(150);
+    expect(text?.font.sizePx).toBeGreaterThanOrEqual(77);
+  });
+
+  it('draws no number rather than one under the minimum text size', () => {
+    const wide: HookCount = {
+      from: 0,
+      to: 999_999_999_999,
+      prefix: 'Rs ',
+      suffix: ' views',
+      grouping: 'indian',
+    };
+    const { image, plate, text } = parts(1300, { cue: { count: wide, colors: {} } });
+    expect([plate, text]).toEqual([undefined, undefined]);
+    expect(image).toBeUndefined();
+    expect(frame(1300, { cue: { count: wide, colors: {} } }).items).toEqual([]);
   });
 });
 

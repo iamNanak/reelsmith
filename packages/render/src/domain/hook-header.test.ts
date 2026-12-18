@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { countWidth, type HookCount } from './hook-count.js';
 import {
   fitHookHeader,
   headerHeight,
@@ -19,6 +20,7 @@ function input(patch: Partial<HeaderInput> = {}): HeaderInput {
     safeTop: SAFE_TOP,
     centreX: 540,
     maxWidth: 820,
+    minTextPx: 77,
     ...patch,
   };
 }
@@ -126,5 +128,52 @@ describe('headerInFrame', () => {
     expect(frame.number?.padX).toBe(10);
     expect(frame.centreX).toBe(10 + 270);
     expect(frame.maxWidth).toBe(410);
+  });
+});
+
+describe('fitHookHeader never draws the number under the minimum text size', () => {
+  /** 0.5 px per char per font px. */
+  const measure = (text: string, fontPx: number): number => text.length * fontPx * 0.5;
+  const wide: HookCount = {
+    from: 0,
+    to: 999999999999,
+    prefix: 'Rs ',
+    suffix: ' views',
+    grouping: 'indian',
+  };
+  const numberWidth = (fontPx: number): number => countWidth(wide, measure, fontPx);
+
+  it('drops a number too wide for the card at a readable size, one warning', () => {
+    const fit = fitHookHeader(input({ numberWidth }));
+    expect(fit.layout?.number).toBeUndefined();
+    expect(fit.layout?.image).toBeDefined();
+    expect(fit.layout?.scale).toBe(1);
+    expect(fit.issues).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'HOOK_HEADER_DROPPED',
+        path: 'style.slots.hook.count',
+        hint: 'The number is too wide for the card; use fewer digits or a shorter prefix/suffix.',
+      }),
+    ]);
+  });
+
+  it('keeps a number that only needs a little shrinking', () => {
+    const short: HookCount = { from: 0, to: 7271947, prefix: '₹', grouping: 'indian' };
+    const width = (fontPx: number): number => countWidth(short, measure, fontPx);
+    const fit = fitHookHeader(input({ numberWidth: width }));
+    expect(fit.layout?.number?.minFontPx).toBe(77);
+    expect(fit.issues).toEqual([]);
+  });
+
+  it('shrinks no further than minTextPx allows, then drops the number', () => {
+    // Room for 0.65 of the count alone: over 0.6, but 150 × 0.65 = 97.5 is under a 100 px floor.
+    const fit = fitHookHeader(
+      input({ image: false, textTopY: SAFE_TOP + 198 * 0.65, minTextPx: 100 }),
+    );
+    expect(fit.layout).toBeUndefined();
+    expect(fit.issues.map((issue) => issue.path)).toEqual(['style.slots.hook.count']);
+    const roomy = fitHookHeader(input({ image: false, textTopY: SAFE_TOP + 198 * 0.7 }));
+    expect(roomy.layout?.number?.fontPx).toBeCloseTo(105, 6);
   });
 });

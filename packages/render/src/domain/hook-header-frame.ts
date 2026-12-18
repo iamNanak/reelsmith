@@ -6,9 +6,9 @@ import type {
   DisplayList,
   ThemeFont,
 } from '../ports/visual-frames.port.js';
-import { countAt, formatCount, type HookCount } from './hook-count.js';
+import { countAt, countWidth, formatCount, type HookCount } from './hook-count.js';
 import type { HookCue, HookImage } from './hook-cue.js';
-import type { HeaderNumberBox, HookHeaderLayout } from './hook-header.js';
+import { fitNumberFont, type HeaderNumberBox, type HookHeaderLayout } from './hook-header.js';
 
 /**
  * One frame of the hook header (motion item #13): the picture pops in over 0–350 ms with the
@@ -103,14 +103,11 @@ function imageItem(input: HeaderFrameInput, image: HookImage, opacity: number): 
   return [{ ...item, transform: { scale, originX, originY } }];
 }
 
-/** The font size that fits the widest string the count shows, and that string's width. */
+/** The font that fits the widest string the count shows, and the plate's text width. */
 function numberFit(input: HeaderFrameInput, box: HeaderNumberBox, count: HookCount) {
-  const { measure } = input;
-  const strings = [formatCount(count.to, count), formatCount(count.from, count)];
-  const widest = Math.max(...strings.map((text) => measure(text, box.fontPx)));
-  const room = input.header.layout.maxWidth - 2 * box.padX;
-  const fontPx = widest > room ? (box.fontPx * room) / widest : box.fontPx;
-  return { fontPx, textWidth: Math.min(widest, room) };
+  const widest = countWidth(count, input.measure, box.fontPx);
+  const fontPx = fitNumberFont(box, input.header.layout.maxWidth, widest);
+  return { fontPx, textWidth: (widest * fontPx) / box.fontPx };
 }
 
 function countProgress(localMs: number): number {
@@ -123,6 +120,7 @@ function numberItems(input: HeaderFrameInput, count: HookCount, exit: number): D
   if (box === undefined) return [];
   const opacity = Math.min(1, Math.max(0, input.localMs / HEADER_NUMBER_FADE_MS)) * exit;
   const { fontPx, textWidth } = numberFit(input, box, count);
+  if (fontPx < box.minFontPx) return [];
   const { colors } = input.cue;
   const width = textWidth + 2 * box.padX;
   const plate = (colors.plate ?? '#000000') as DisplayColor;

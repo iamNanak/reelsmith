@@ -50,3 +50,16 @@ export function countAt(count: HookCount, progress: number): number {
   const high = Math.max(count.from, count.to);
   return Math.min(high, Math.max(low, value));
 }
+
+/**
+ * Width of the widest string the count shows (its `from` or `to`) at `fontPx`, measured by the
+ * caller's font. The plate is sized to it once, so its width never changes while counting.
+ */
+export function countWidth(
+  count: HookCount,
+  measure: (text: string, fontPx: number) => number,
+  fontPx: number,
+): number {
+  const strings = [formatCount(count.to, count), formatCount(count.from, count)];
+  return Math.max(...strings.map((text) => measure(text, fontPx)));
+}

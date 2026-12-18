@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countAt, formatCount, type HookCount } from './hook-count.js';
+import { countAt, countWidth, formatCount, type HookCount } from './hook-count.js';
 
 const base: HookCount = { from: 0, to: 100, grouping: 'western' };
 
@@ -42,5 +42,13 @@ describe('countAt', () => {
   it('clamps progress', () => {
     expect(countAt(base, 2)).toBe(100);
     expect(countAt(base, -1)).toBe(0);
+  });
+});
+
+describe('countWidth', () => {
+  it('is the widest of the from and to strings', () => {
+    const measure = (text: string, fontPx: number): number => text.length * fontPx;
+    expect(countWidth({ ...base, from: 100000, to: 5 }, measure, 2)).toBe(14);
+    expect(countWidth({ ...base, from: 0, to: 1000 }, measure, 2)).toBe(10);
   });
 });
