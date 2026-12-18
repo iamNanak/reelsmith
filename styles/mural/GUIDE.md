@@ -293,7 +293,9 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   `"pop"` scales it in with a small overshoot, `"slide"` slides it up as it fades in, and
   `"type"` types its words in (numbers fade in and count). Pick one for the whole reel so the
   visuals feel like one set. Leave `motion` out for today's gentle rise and fade; a split always
-  cuts in hard. Per-visual `data.entrance` comes in Phase 3; until then the plan check rejects it.
+  cuts in hard. A visual can override it with `data.entrance` (fade, rise, pop, bounce, slide-up,
+  slide-left, draw-on, count-up, type): keep one style per reel. `key-word` takes `glyph`
+  (`"icon:<name>"`, call `find_icon`, or `"emoji:<emoji>"`). Details: the `reelsmith-visuals` skill.
 
 **Boards that build up.** `data.actions` `[{ atWord, do, target, text? }]` (≤ 12, word order;
 `target` for reveal/focus/win/lose): one per spoken value, every 3-5 s.

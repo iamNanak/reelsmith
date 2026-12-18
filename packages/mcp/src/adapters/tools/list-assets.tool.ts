@@ -15,6 +15,24 @@ import { textResult } from './tool-kit.js';
 
 const CANVASES = ['9:16', '16:9', '1:1', '4:5', '4:3'] as const;
 
+/** The lines after the template rows: entrances for every template, glyphs for key-word. */
+const GLYPH_AND_ENTRANCE_LINES = [
+  "  every template also takes data.entrance: fade, rise, pop, bounce, slide-up, slide-left, draw-on, count-up, type (absent: the style's motion family; a split never plays it)",
+  '  glyphs (key-word\'s glyph): "icon:<name>" (any Lucide icon; find_icon finds one) or "emoji:<emoji>" (the emoji pack, install_assets emoji:noto)',
+];
+
+/** The visual template rows, then the lines every template shares. */
+function templateLines(templates: ReturnType<Services['visuals']['listTemplates']>): string[] {
+  return [
+    'visual templates (visuals[].template):',
+    ...templates.map(
+      (t) =>
+        `  ${t.id} (layouts: ${t.layouts.join(', ')}): ${t.summary} Example data: ${JSON.stringify(t.example)}`,
+    ),
+    ...GLYPH_AND_ENTRANCE_LINES,
+  ];
+}
+
 const DESCRIPTION = `List every id a plan can name: styles (style.id), data-visual templates (visuals[].template, with layouts and example data), colour LUTs (grade.lutId), sound effects (audio.sfx[].trackId), music tracks (audio.music.trackId, with mood, bpm, length and whether each is installed), saved style profiles (style.profileId, from clone_style), canvases, each style's caption presets (captions.preset) with their second line for bilingual captions (captions.translation), and each style's B-roll transitions (broll[].transition; the sound each plays is in brackets, and broll[].sound can name any sound effect or "none"). Call it before writing a plan that uses any of them.
 Also lists the optional downloads (font families, models): bundled, installed or available, with size and licence. Install what a plan needs with install_assets after telling the user the size.`;
 
@@ -43,11 +61,7 @@ async function listAssets(services: Services): Promise<CallToolResult> {
   const templates = services.visuals.listTemplates();
   const lines = [
     `styles (style.id): ${idList(styles.map((s) => ({ id: s.id, title: s.title })))}`,
-    'visual templates (visuals[].template):',
-    ...templates.map(
-      (t) =>
-        `  ${t.id} (layouts: ${t.layouts.join(', ')}): ${t.summary} Example data: ${JSON.stringify(t.example)}`,
-    ),
+    ...templateLines(templates),
     `colour LUTs (grade.lutId): ${idList(luts)}`,
     ...soundLines(sounds),
     ...musicLines(tracks, services.music),

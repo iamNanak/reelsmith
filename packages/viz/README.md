@@ -8,19 +8,23 @@ depends on viz, never the other way round (decision 0007).
 
 ## Public API
 
-| Export                        | What it does                                                                                       |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| `visualFrame(request)`        | One frame of one visual as a `DisplayList`. Pure; never throws                                     |
-| `visualActiveRange(timing)`   | Output ms during which a visual draws anything (skip frames cheaply)                               |
-| `validateVisual(visual, opt)` | Typed `PlanIssue`s for the agent: template, layout, slot data, readability                         |
-| `listTemplates()`             | Every template: `id`, `summary`, `layouts`, zod `slots`, an `example` `data`                       |
-| `findVisualMoments(words)`    | Candidate spans in a transcript, with word indexes and a suggested template                        |
-| `formatForSpeech(n, unit)`    | Numbers as they are read: `3.2M`, `$2,000`, `68%`                                                  |
-| `safeBox(size)`               | The part of a frame visuals may use                                                                |
-| `pickEmojiPops(words, opts)`  | Emoji pops on emotional and key words (curated English/Hinglish table), ≥ 5 s apart; overrides win |
-| `emojiPopFrame(request)`      | One frame of an emoji pop: overshoot in, hold, fade; above the captions, off the face, or `noRoom` |
-| `emojiAssetManifest()`        | The Noto Emoji PNG pack (googlefonts/noto-emoji, Apache-2.0) for the asset store                   |
-| Types                         | `DisplayList`, `DisplayItem`, `DisplayColor`, `VizTheme`, `VisualFrameRequest` …                   |
+| Export                           | What it does                                                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `visualFrame(request)`           | One frame of one visual as a `DisplayList`. Pure; never throws                                                         |
+| `visualActiveRange(timing)`      | Output ms during which a visual draws anything (skip frames cheaply)                                                   |
+| `validateVisual(visual, opt)`    | Typed `PlanIssue`s for the agent: template, layout, slot data, readability                                             |
+| `listTemplates()`                | Every template: `id`, `summary`, `layouts`, zod `slots`, an `example` `data`                                           |
+| `findVisualMoments(words)`       | Candidate spans in a transcript, with word indexes and a suggested template                                            |
+| `formatForSpeech(n, unit)`       | Numbers as they are read: `3.2M`, `$2,000`, `68%`                                                                      |
+| `safeBox(size)`                  | The part of a frame visuals may use                                                                                    |
+| `pickEmojiPops(words, opts)`     | Emoji pops on emotional and key words (curated English/Hinglish table), ≥ 5 s apart; overrides win                     |
+| `emojiPopFrame(request)`         | One frame of an emoji pop: overshoot in, hold, fade; above the captions, off the face, or `noRoom`                     |
+| `emojiAssetManifest()`           | The Noto Emoji PNG pack (googlefonts/noto-emoji, Apache-2.0) for the asset store                                       |
+| `glyphSlot`, `parseGlyph`        | Zod slot for `glyph` (`icon:<lucide-name>` or `emoji:<char or hex>`; add `.optional()` at the use site) and its parser |
+| `glyphItems(glyph, opts)`        | `DisplayItem`s for a glyph in `{ box, color, opacity? }`: Lucide strokes or an emoji image ref                         |
+| `findIcons(query)`               | Closest Lucide icons (with tags) and emoji for plain words; behind the `find_icon` tool                                |
+| `entranceSlot`, `ENTRANCE_NAMES` | Zod slot and names for `data.entrance` (fade, rise, pop, bounce, slide-up, slide-left, draw-on, count-up, type)        |
+| Types                            | `DisplayList`, `DisplayItem`, `DisplayColor`, `VizTheme`, `VisualFrameRequest` …                                       |
 
 ### `visualFrame` request
 

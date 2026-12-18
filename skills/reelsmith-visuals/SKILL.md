@@ -60,3 +60,31 @@ most 12. The full rules (what each `do` does, targets, timing) are in the style 
 ```
 
 `atWord` is the word's index in the transcript; the values come from what the speaker says.
+
+## Pictures on a word: glyphs
+
+`key-word` takes an optional `glyph`, drawn above the word in the accent colour. Use one when the
+word names a thing a small picture makes instant (money, a rocket, a warning), not on every beat.
+
+- `"icon:<lucide-name>"`: never guess the name. Call `find_icon` with plain words (English or
+  common Hinglish like `paisa`); it returns up to 6 `icon:<name>` with tags and up to 3
+  `emoji:<char>`. An unknown icon is an error that lists the 3 closest names.
+- `"emoji:<emoji>"` (or hex, `emoji:1f525`): only the 124 emoji in the emoji pack. Install it
+  first with `install_assets { "ids": ["emoji:noto"] }`; a missing file at render is a warning
+  with that hint.
+
+## Entrances
+
+Every visual takes an optional `data.entrance`: `fade`, `rise`, `pop`, `bounce`, `slide-up`,
+`slide-left`, `draw-on`, `count-up`, `type`. Leave it out and the style's motion family
+(`style.slots.motion.family`) applies, else a gentle rise. An unknown name is `SLOT_INVALID` at
+`data.entrance`.
+
+- `pop`: a small thing that should feel punchy (a key word, a badge). `bounce`: playful only.
+- `slide-up`: a calm board or card that arrives with the line. `slide-left`: a next item or step.
+- `draw-on`: lines and paths (line charts, timelines, routes). `count-up`: a number that rises.
+- `type`: words that should appear as if typed (a quote, a search).
+- Overshoot exists only in `pop` and `bounce`; use one entrance style for the whole reel and
+  change it only when a beat calls for it.
+- Never on `layout: "split"`: a split always cuts in hard, and the plan warns
+  `ENTRANCE_ON_SPLIT`.

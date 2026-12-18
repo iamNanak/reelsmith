@@ -40,6 +40,7 @@ slots, example, check?, frame })`.
    - No random motion. Overshoot is allowed only inside the named `pop` (peak scale ≤ 1.12) and
      `bounce` entrances; values (bars, numbers, rings, fills) never overshoot. Use `easedProgress`
      (ease-out cubic) for data motion.
+   - Pictures of things: use `glyphSlot` + `glyphItems`; `data.entrance` is handled for you.
 5. Look at it: add a case to `test/proof/proof-visuals.ts`, run
    `VIZ_PROOF_DIR=packages/viz/test/proof/out pnpm vitest run --project unit packages/viz/test/proof`
    and open the SVGs at 9:16 and 16:9. Put them in your report.

@@ -70,3 +70,13 @@ describe('real style catalog', () => {
     ]);
   });
 });
+
+describe('list_assets glyphs and entrances', () => {
+  it('tells the agent about data.entrance, glyphs and find_icon', async () => {
+    h = await startHarness();
+    const result = await h.call('list_assets', {});
+    expect(result.text).toContain('data.entrance: fade, rise, pop, bounce, slide-up, slide-left');
+    expect(result.text).toContain('find_icon');
+    expect(result.text).toContain('install_assets emoji:noto');
+  });
+});
