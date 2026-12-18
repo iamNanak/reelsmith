@@ -34,7 +34,8 @@ const MAX_POP_MS = 2000;
 
 /**
  * Emoji pops: asks viz for each pop's display list this frame and paints it over the footage
- * and visuals, under the captions. Not drawn during a split. An unchanged list reuses its region.
+ * and visuals, under the captions. Not drawn during a split or a face-circle (the visual owns the
+ * frame and the face is shrunk into the circle). An unchanged list reuses its region.
  */
 export class EmojiPass implements LayerPass {
   private readonly last = new Map<number, { key: string; region: RgbaRegion | undefined }>();
@@ -53,7 +54,7 @@ export class EmojiPass implements LayerPass {
   }
 
   render(_frame: RgbaFrame, ctx: PassContext): void {
-    if (ctx.split !== undefined) return;
+    if (ctx.split !== undefined || ctx.faceCircle !== undefined) return;
     for (const emoji of this.input.emojis) {
       if (ctx.atMs < emoji.pop.atMs || ctx.atMs >= emoji.pop.atMs + MAX_POP_MS) continue;
       const region = this.paint(emoji, ctx.atMs);
