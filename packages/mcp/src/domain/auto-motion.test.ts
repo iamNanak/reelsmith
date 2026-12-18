@@ -153,6 +153,22 @@ describe('auto motion', () => {
     }
   });
 
+  it('stays out of face-circle visuals', () => {
+    const circle = {
+      id: 'stat',
+      template: 'stat-counter',
+      anchor: { startWord: 30, endWord: 36 },
+      layout: 'face-circle',
+      data: { value: 15, label: 'references' },
+      theme: 'style-default',
+    };
+    const out = run(plan({ visuals: [circle] }), 'punchy');
+    const range = { startMs: 30 * 700, endMs: 36 * 700 + 600 };
+    for (const m of moves(out)) {
+      expect(m.range.endMs <= range.startMs || m.range.startMs >= range.endMs, m.id).toBe(true);
+    }
+  });
+
   it('stays out of full-screen visuals, and keeps accents off a visual entrance', () => {
     const photo = (startWord: number, endWord: number) => ({
       id: `p-${String(startWord)}`,

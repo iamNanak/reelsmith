@@ -54,9 +54,10 @@ export interface BrollCheck {
 const LEAD_MS = 200;
 const HOLD_MS = 800;
 
-function kindOf(visual: Visual): RhythmScene['kind'] {
+/** A face-circle shrinks the speaker like a split, so the rhythm check treats it as one. */
+export function kindOf(visual: Visual): RhythmScene['kind'] {
   if (visual.layout === 'full-screen') return 'cover';
-  return visual.layout === 'split' ? 'split' : 'overlay';
+  return visual.layout === 'split' || visual.layout === 'face-circle' ? 'split' : 'overlay';
 }
 
 /** The plan's visuals as scenes in output ms, each gone when the next one enters. */

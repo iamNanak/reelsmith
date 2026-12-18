@@ -32,6 +32,16 @@ Pick the closest template `list_assets` offers; if none fits, keep the face and 
 | "Tiny next to huge"     | A size comparison                                        |
 | "Works with everything" | A row of plain shapes lighting one by one, never logos   |
 
+## Where the board sits
+
+`layout` is chosen per visual; the style guide has the rules. Two more besides full-screen, lower-plate
+and split: `face-circle` puts the board on the top of the frame and the speaker in a circle at the
+bottom (9:16 and 4:5; captions sit between), and `top-card` puts a rounded card in the top third
+while the speaker stays full-frame. If the card would cover the face it drops to lower-plate on
+its own (`VISUAL_LAYOUT_FALLBACK`). With no face track the circle shows the upper middle of the
+frame (`FACE_CIRCLE_FACE_UNKNOWN`); on other canvases it draws full-screen
+(`FACE_CIRCLE_CANVAS_FALLBACK`).
+
 ## Boards that build up
 
 A comparison, ranking or table can fill in as it is spoken instead of showing everything at once.

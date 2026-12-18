@@ -16,8 +16,12 @@ export interface VisualWindow {
   readonly range: TimeRange;
 }
 
-/** Layouts that hide (full-screen) or halve (split) the speaker: cutaways. */
-export const CUTAWAY_LAYOUTS: ReadonlySet<string> = new Set(['full-screen', 'split']);
+/** Layouts that hide (full-screen), halve (split) or shrink (face-circle) the speaker: cutaways. */
+export const CUTAWAY_LAYOUTS: ReadonlySet<string> = new Set([
+  'full-screen',
+  'split',
+  'face-circle',
+]);
 
 export function visualWindows(plan: EditPlan, timeline: Timeline): VisualWindow[] {
   return (plan.visuals ?? []).flatMap((visual, index) => {

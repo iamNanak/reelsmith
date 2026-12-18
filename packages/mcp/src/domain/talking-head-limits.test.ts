@@ -124,6 +124,15 @@ describe('talkingHeadIssues', () => {
     ]);
   });
 
+  it('counts a face-circle visual as a cutaway', () => {
+    const crowded = plan({
+      visuals: [visual('v1', [6, 7], 'face-circle'), visual('v2', [9, 10], 'face-circle')],
+    });
+    expect(issues(crowded).map((i) => [i.code, i.path])).toEqual([
+      ['CUTAWAYS_TOO_CLOSE', 'visuals[1]'],
+    ]);
+  });
+
   it('flags a real look-away left on screen, not a blink, and not one under a cutaway', () => {
     const blinkAndAway = track(
       [

@@ -40,13 +40,16 @@ function busyRanges(ctx: MotionContext): TimeRange[] {
   return [...bases, ...visualRanges(ctx)];
 }
 
+/** Layouts where a camera move is lost or clashes: the speaker is hidden or boxed in. */
+const STILL_LAYOUTS: ReadonlySet<string> = new Set(['split', 'face-circle', 'full-screen']);
+
 /**
- * Source ranges of split and full-screen visuals: the camera holds still in a split
+ * Source ranges of split, face-circle and full-screen visuals: the camera holds still in a split
  * (CAMERA_IN_SPLIT) and a full-screen picture hides the speaker, so a move there is lost.
  */
 export function visualRanges(ctx: Pick<MotionContext, 'plan' | 'timeline'>): TimeRange[] {
   return (ctx.plan.visuals ?? [])
-    .filter((visual) => visual.layout === 'split' || visual.layout === 'full-screen')
+    .filter((visual) => STILL_LAYOUTS.has(visual.layout))
     .flatMap((visual) => {
       const words = ctx.timeline.words.filter(
         (w) => w.i >= visual.anchor.startWord && w.i <= visual.anchor.endWord,
