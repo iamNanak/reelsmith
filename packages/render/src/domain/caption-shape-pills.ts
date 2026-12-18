@@ -71,7 +71,30 @@ export function shapeProgress(unit: CaptionUnit, clock: ShapeClock, ms: number):
   return Math.round(Math.min(1, Math.max(0, ease(GROW, t))) * 1000) / 1000;
 }
 
-/** True while a shaped key word waits for its shape: it keeps its rest colour and stroke. */
+/** Highlighter and brush sweep across their word from the left; tape fades in whole. */
+function sweeps(shape: PillShape): boolean {
+  return shape !== 'tape';
+}
+
+/**
+ * A sweeping key word's progress while its shape is part-grown (0 < p < 1), so its text can
+ * take the shape's colour just behind the sweep; undefined otherwise.
+ */
+export function shapeSweep(
+  unit: CaptionUnit,
+  highlight: Highlight,
+  clock: ShapeClock | undefined,
+): number | undefined {
+  const shaping = pillShapeOf(highlight);
+  if (shaping === undefined || !unit.emphasis || !sweeps(shaping.shape)) return undefined;
+  const progress = shapeProgress(unit, clock ?? {}, shaping.ms);
+  return progress > 0 && progress < 1 ? progress : undefined;
+}
+
+/**
+ * True while a shaped key word waits for its shape (or, for a sweep, until it has fully grown):
+ * it keeps its rest colour and stroke, and a sweep's covered part is wiped (caption-run-looks).
+ */
 export function shapeWaits(
   unit: CaptionUnit,
   highlight: Highlight,
@@ -79,7 +102,8 @@ export function shapeWaits(
 ): boolean {
   const shaping = pillShapeOf(highlight);
   if (shaping === undefined || !unit.emphasis) return false;
-  return shapeProgress(unit, clock ?? {}, shaping.ms) === 0;
+  const progress = shapeProgress(unit, clock ?? {}, shaping.ms);
+  return progress === 0 || shapeSweep(unit, highlight, clock) !== undefined;
 }
 
 /** The repaint key of a shaped look: every key word's grow; undefined for every other look. */

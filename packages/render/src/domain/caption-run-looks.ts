@@ -3,6 +3,7 @@ import { wipesSpoken, type PageMarks } from './caption-highlight.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { entranceOf, type MotionClock } from './caption-motion.js';
 import { markPad } from './caption-plates.js';
+import { pillShapeOf, shapeSweep } from './caption-shape-pills.js';
 import type { RunTilt, TextRun } from './caption-runs.js';
 
 /** Adds a look's wipe, entrance, wobble tilt and emphasis gradient to its placed runs. */
@@ -73,16 +74,32 @@ function tiltOf({ run, piece }: Placed, ctx: RunLooksContext, wobble: Wobble): R
   };
 }
 
-/** The share of the text a wipe covers: a marker's bar starts padX left of the word. */
+/** Looks whose bar or shape starts padX left of the word and sweeps across it. */
+function barSweeps(highlight: Highlight): boolean {
+  return highlight.kind === 'marker' || pillShapeOf(highlight) !== undefined;
+}
+
+/** The share of the text a wipe covers: a marker's bar or a shape starts padX left of the word. */
 function textShare(look: RunLooksLook, wipe: number, width: number): number {
-  const padX = look.highlight.kind === 'marker' ? (markPad(look)?.padX ?? 0) : 0;
+  const padX = barSweeps(look.highlight) ? (markPad(look)?.padX ?? 0) : 0;
   if (width <= 0) return wipe;
   const share = (wipe * (width + 2 * padX) - padX) / width;
   return Math.round(Math.min(1, Math.max(0, share)) * 1000) / 1000;
 }
 
+/** A key word's text darkens behind its growing highlighter or brush, stroke dropped there. */
+function shapeSweepRun(piece: Piece, look: RunLooksLook, ctx: RunLooksContext) {
+  const sweep = shapeSweep(piece.unit, look.highlight, ctx.marks.clock);
+  if (sweep === undefined) return undefined;
+  const width = Math.round(piece.width);
+  const share = textShare(look, sweep, width);
+  return { wipe: { color: look.highlightColor, share, width, bare: true as const } };
+}
+
 function spokenWipeRun(piece: Piece, look: RunLooksLook, ctx: RunLooksContext) {
   const { unit } = piece;
+  const shaped = shapeSweepRun(piece, look, ctx);
+  if (shaped !== undefined) return shaped;
   if (ctx.wipe === undefined || unit !== ctx.marks.spoken || !wipesSpoken(look.highlight)) {
     return {};
   }
@@ -112,6 +129,7 @@ function decorates(look: RunLooksLook): boolean {
   const { highlight } = look;
   return (
     wipesSpoken(highlight) ||
+    pillShapeOf(highlight) !== undefined ||
     highlight.kind === 'build' ||
     look.wobble !== undefined ||
     look.emphasisGradient !== undefined

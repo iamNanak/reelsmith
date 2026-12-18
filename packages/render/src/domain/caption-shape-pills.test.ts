@@ -72,14 +72,46 @@ describe('shaped key words', () => {
     expect(paint.stroke).toEqual(BASE.stroke);
   });
 
-  it('shaped key word mid-grow has a plate with an outline and no stroke', () => {
+  it.each(['highlighter', 'brush'] as const)(
+    '%s mid-sweep: text keeps its rest colour and stroke, the covered part wiped dark',
+    (shape) => {
+      const run = storeRun(at(shaped(shape), 550));
+      expect(run).toMatchObject({ color: '#FF00AA', wipe: { color: BASE.highlightColor } });
+      expect(run).not.toHaveProperty('onPill');
+      const wipe = run?.wipe ?? { share: 0, bare: false };
+      expect(wipe.bare).toBe(true);
+      expect(wipe.share).toBeGreaterThan(0);
+      expect(wipe.share).toBeLessThan(1);
+    },
+  );
+
+  it('a fully grown sweep: text on its shape, no wipe', () => {
+    const run = storeRun(at(shaped('brush'), 1000));
+    expect(run?.onPill).toBe(true);
+    expect(run?.color).toBe(BASE.highlightColor);
+    expect(run?.wipe).toBeUndefined();
+  });
+
+  it('tape fading in: text is on its strip at once, no wipe', () => {
+    const run = storeRun(at(shaped('tape'), 550));
+    expect(run?.onPill).toBe(true);
+    expect(run?.color).toBe(BASE.highlightColor);
+    expect(run?.wipe).toBeUndefined();
+  });
+
+  it('no emphasisColor: a waiting key word is in textColor, not its dark highlight colour', () => {
+    const look: CaptionLook = { ...shaped('highlighter'), highlightColor: '#111111' };
+    delete (look as { emphasisColor?: string }).emphasisColor;
+    expect(storeRun(at(look, 300))?.color).toBe(look.textColor);
+    expect(storeRun(at(look, 550))?.color).toBe(look.textColor);
+  });
+
+  it('shaped key word mid-grow has a plate with an outline', () => {
     const paint = at(shaped('highlighter'), 550);
     expect(paint.plates).toHaveLength(1);
     const [plate] = paint.plates;
     expect(plate?.outline).toHaveLength(4);
     expect(plate?.color).toBe('#1E90FF');
-    expect(storeRun(paint)?.onPill).toBe(true);
-    expect(storeRun(paint)?.color).toBe(BASE.highlightColor);
     // Half-way through its 300 ms on an ease-out: more than half, less than all of its width.
     const full = outlineBounds(at(shaped('highlighter'), 1000).plates[0]?.outline ?? []);
     const grown = outlineBounds(plate?.outline ?? []);

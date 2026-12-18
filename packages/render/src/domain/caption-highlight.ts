@@ -86,11 +86,14 @@ function restColor(unit: CaptionUnit, look: HighlightLook): string {
   return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
 }
 
-/** Keyword: emphasis words in `highlightColor`, a shaped one at rest until its shape starts. */
+/**
+ * Keyword: emphasis words in `highlightColor`. A shaped one waits in `emphasisColor ??
+ * textColor` (its highlight colour is meant for its shape, so it may not read off it).
+ */
 function keywordColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook): string {
   if (!unit.emphasis) return look.textColor;
   return shapeWaits(unit, look.highlight, marks.clock)
-    ? restColor(unit, look)
+    ? (look.emphasisColor ?? look.textColor)
     : look.highlightColor;
 }
 
