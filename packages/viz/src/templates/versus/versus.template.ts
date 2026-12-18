@@ -4,10 +4,15 @@ import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { bodyFont } from '../../domain/theme.js';
 import { largestFit } from '../../layout/fit-size.js';
 import { reportTooDense, revealProgress } from '../../layout/reveal.js';
+import { boardState } from '../../layout/step-effects.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import { VersusSlots, type VersusData } from './slots.schema.js';
-import { sideItems, sideLayout, type SideLayout, type SideName } from './versus-sides.js';
+import { actedSides, type Placed } from './versus-acted.js';
+import { pillLayout, reserveTitle, type PillLayout } from './versus-board.js';
+import { sideLayout, sideParts, type SideLayout, type SideParts } from './versus-sides.js';
+import { pillTexts, titleTexts, valueTexts, type SideName, type SlotText } from './versus-texts.js';
+import { valueItems } from './versus-value.js';
 
 /** Side by side on wide and square frames, stacked top and bottom on tall ones. */
 function sideBySide(ctx: FrameContext): boolean {
@@ -19,31 +24,51 @@ function gapSize(ctx: FrameContext): number {
   return Math.round(ctx.minTextPx * (sideBySide(ctx) ? 1.8 : 1));
 }
 
+/** Room kept for every text an action may show, so nothing moves when one lands. */
+interface Reserve {
+  readonly values: Readonly<Record<SideName, readonly SlotText[]>>;
+  readonly pills: readonly SlotText[];
+  readonly title?: string;
+}
+
+function reserveOf(data: VersusData, ctx: FrameContext): Reserve {
+  const values = { left: valueTexts(data, 'left'), right: valueTexts(data, 'right') };
+  const title = reserveTitle(ctx, titleTexts(data));
+  return { values, pills: pillTexts(data), ...(title === undefined ? {} : { title }) };
+}
+
 interface Measured {
   readonly sides: readonly [SideLayout, SideLayout];
   readonly cardWidth: number;
   readonly cardHeight: number;
+  readonly pill?: PillLayout;
   readonly height: number;
 }
 
-function measure(data: VersusData, ctx: FrameContext, px: number): Measured {
+function measure(
+  data: VersusData,
+  ctx: FrameContext,
+  { px, r }: { readonly px: number; readonly r: Reserve },
+): Measured {
   const across = sideBySide(ctx);
   const cardWidth = across ? (ctx.box.width - gapSize(ctx)) / 2 : ctx.box.width;
   const side = (name: SideName) =>
-    sideLayout(ctx, { side: data[name], name, width: cardWidth, px });
+    sideLayout(ctx, { side: data[name], name, width: cardWidth, px, values: r.values[name] });
   const sides = [side('left'), side('right')] as const;
   const cardHeight = Math.max(sides[0].height, sides[1].height);
-  const height = across ? cardHeight : 2 * cardHeight + gapSize(ctx);
-  return { sides, cardWidth, cardHeight, height };
+  const pill = pillLayout(ctx, r.pills, ctx.box.width);
+  const pillHeight = pill === undefined ? 0 : pill.gap + pill.height;
+  const height = (across ? cardHeight : 2 * cardHeight + gapSize(ctx)) + pillHeight;
+  return { sides, cardWidth, cardHeight, height, ...(pill === undefined ? {} : { pill }) };
 }
 
 /** Points as large as the box allows, from a little over the label size down to the minimum. */
-function fitted(data: VersusData, ctx: FrameContext): Measured {
-  const room = withTitle(ctx, data.title).body.height;
+function fitted(data: VersusData, ctx: FrameContext, r: Reserve): Measured {
+  const room = withTitle(ctx, r.title).body.height;
   return largestFit({
     fromPx: ctx.bodyPx * 1.3,
     minPx: ctx.minTextPx,
-    build: (px) => measure(data, ctx, px),
+    build: (px) => measure(data, ctx, { px, r }),
     fits: (m) => m.height <= room,
   });
 }
@@ -79,30 +104,54 @@ function vsItems(ctx: FrameContext, [a, b]: [Box, Box]): DisplayItem[] {
   return vs.items.map((item) => ({ ...item, y: cy - item.font.sizePx / 2 }));
 }
 
-function frame(data: VersusData, ctx: FrameContext): DisplayItem[] {
-  const m = fitted(data, ctx);
-  const titled = withTitle(ctx, data.title, m.height);
+/** A side as data alone draws it: the card, its name, its value (if any) and its points. */
+function plainSide(ctx: FrameContext, parts: SideParts, value?: string): DisplayItem[] {
+  const box = parts.valueBox;
+  const valued =
+    box === undefined ? [] : valueItems(ctx, { box, ...(value === undefined ? {} : { value }) });
+  return [parts.card, ...parts.label, ...valued, ...parts.points];
+}
+
+function placed(data: VersusData, ctx: FrameContext): Placed {
+  const reserve = reserveOf(data, ctx);
+  const m = fitted(data, ctx, reserve);
+  const titled = withTitle(ctx, reserve.title, m.height);
   if (m.height > titled.body.height) reportTooDense(ctx, 'data', 'The two sides');
   const boxes = cards(m, titled.body, ctx);
   const accent: SideName = data.highlight ?? 'right';
-  const left = sideItems(ctx, { layout: m.sides[0], card: boxes[0], accent: accent === 'left' });
-  const right = sideItems(ctx, { layout: m.sides[1], card: boxes[1], accent: accent === 'right' });
+  const part = (i: 0 | 1, name: SideName) =>
+    sideParts(ctx, { layout: m.sides[i], card: boxes[i], accent: accent === name });
+  const sides = [part(0, 'left'), part(1, 'right')] as const;
+  const body = { ...titled.body, height: m.height };
+  return { titled, body, boxes, sides, vs: vsItems(ctx, boxes), ...pillOf(m) };
+}
+
+function pillOf(m: Measured): Pick<Placed, 'pill'> {
+  return m.pill === undefined ? {} : { pill: m.pill };
+}
+
+function frame(data: VersusData, ctx: FrameContext): DisplayItem[] {
+  const p = placed(data, ctx);
+  const state = data.actions === undefined ? undefined : boardState(data.actions, ctx);
+  if (state?.has === true) return actedSides(data, ctx, { placed: p, state });
+  const left = plainSide(ctx, p.sides[0], data.left.value);
+  const right = plainSide(ctx, p.sides[1], data.right.value);
   const first = revealProgress(ctx, 0, 2);
   const second = revealProgress(ctx, 1, 2);
-  const later =
-    second <= 0 ? [] : [...vsItems(ctx, boxes), ...right].map((i) => fadeItem(i, second));
-  return [...titled.items, ...left.map((i) => fadeItem(i, first)), ...later];
+  const later = second <= 0 ? [] : [...p.vs, ...right].map((i) => fadeItem(i, second));
+  return [...p.titled.items, ...left.map((i) => fadeItem(i, first)), ...later];
 }
 
 export const versusTemplate = defineTemplate({
   id: 'versus',
   summary:
-    'Two named sides compared, each with up to 3 short points and "vs" between; the left shows first, then the right; the highlighted side (default right) is in the accent colour. Stacked on tall frames, side by side on wide ones. Data: title?, left{label, points?[≤3]}, right{label, points?[≤3]}, highlight? ("left" | "right")',
+    'Two named sides compared, each with an optional value box (e.g. "₹18 L") and up to 3 short points, "vs" between; the left shows first, then the right; the highlighted side (default right) is in the accent colour. Stacked on tall frames, side by side on wide ones. With actions (targets "left", "right") it builds up on spoken words: reveal a value from "?", focus a side, win/lose, a pill under the cards, a new title (reveal with text swaps a value). Data: title?, left{label, value?, points?[≤3]}, right{label, value?, points?[≤3]}, highlight? ("left" | "right"), actions?',
   layouts: ['full-screen', 'split'],
   slots: VersusSlots,
   example: {
     left: { label: 'Agency', points: ['$2,000 a month', 'Two weeks'] },
     right: { label: 'Reelsmith', points: ['Free', 'Two minutes'] },
   },
+  actionTargets: () => ['left', 'right'],
   frame,
 });

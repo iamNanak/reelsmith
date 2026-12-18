@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { slotText, titleSlot } from '../../domain/slots.js';
+import { actionsSlot } from '../../domain/steps-slot.js';
 
 const VersusSide = z.strictObject({
   /** The side's name as spoken, e.g. "Agency". */
@@ -9,6 +10,8 @@ const VersusSide = z.strictObject({
     .array(slotText(32))
     .max(3, { error: 'at most 3 points per side stay readable' })
     .optional(),
+  /** The side's number in a box under its name, e.g. "₹18 L". Can wait as "?" for a `reveal`. */
+  value: slotText(12).optional(),
 });
 
 export const VersusSlots = z.strictObject({
@@ -19,6 +22,8 @@ export const VersusSlots = z.strictObject({
   right: VersusSide,
   /** The side the point is about, its name in the accent colour. Default "right". */
   highlight: z.enum(['left', 'right'], { error: 'highlight must be "left" or "right"' }).optional(),
+  /** Beats on spoken words; targets are "left" and "right". */
+  actions: actionsSlot,
 });
 
 export type VersusData = z.output<typeof VersusSlots>;
