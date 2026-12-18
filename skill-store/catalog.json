@@ -9,6 +9,38 @@
       "dir": "skills/reelsmith"
     },
     {
+      "id": "reelsmith-captions",
+      "name": "Reelsmith: captions",
+      "blurb": "Caption presets, emphasis and replace rules. Add it with Reelsmith; the Reelsmith skill sends the agent here.",
+      "license": "Apache-2.0",
+      "source": "https://github.com/iamNanak/reelsmith",
+      "dir": "skills/reelsmith-captions"
+    },
+    {
+      "id": "reelsmith-visuals",
+      "name": "Reelsmith: visuals",
+      "blurb": "Data visuals, layouts and motion. Add it with Reelsmith; the Reelsmith skill sends the agent here.",
+      "license": "Apache-2.0",
+      "source": "https://github.com/iamNanak/reelsmith",
+      "dir": "skills/reelsmith-visuals"
+    },
+    {
+      "id": "reelsmith-broll",
+      "name": "Reelsmith: B-roll",
+      "blurb": "The user's own pictures or clips as B-roll over the speaker. Add it with Reelsmith; the Reelsmith skill sends the agent here.",
+      "license": "Apache-2.0",
+      "source": "https://github.com/iamNanak/reelsmith",
+      "dir": "skills/reelsmith-broll"
+    },
+    {
+      "id": "reelsmith-story",
+      "name": "Reelsmith: story",
+      "blurb": "Videos with no footage, or from a voice recording only. Add it with Reelsmith; the Reelsmith skill sends the agent here.",
+      "license": "Apache-2.0",
+      "source": "https://github.com/iamNanak/reelsmith",
+      "dir": "skills/reelsmith-story"
+    },
+    {
       "id": "antialgorithm",
       "name": "Antialgorithm",
       "blurb": "Pushes covers, posters and visuals away from the look every AI tool defaults to.",
