@@ -131,7 +131,10 @@ async function savePlan(planId: string, plan: EditPlan): Promise<void> {
   await work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
 }
 
-/** Registers a temp REELSMITH_HOME with two saved plans (pl-one, pl-two differing in captions). */
+/**
+ * Registers a temp REELSMITH_HOME with saved plans: pl-one, pl-two (differing in captions) and
+ * pl-quiet (pl-one without its music track).
+ */
 export function useDraftHome(): void {
   beforeEach(async () => {
     home = await realpath(await mkdtemp(join(tmpdir(), 'reelsmith-draft-')));
@@ -150,6 +153,8 @@ export function useDraftHome(): void {
     await savePlan('pl-one', examplePlan({ source }));
     const captions = { enabled: true, emphasis: [], overrides: [{ word: 2, text: 'HI' }] };
     await savePlan('pl-two', examplePlan({ source, captions }));
+    const quiet = { ...examplePlan({ source }).audio, music: undefined };
+    await savePlan('pl-quiet', examplePlan({ source, audio: quiet }));
   });
 
   afterEach(async () => {
@@ -159,7 +164,7 @@ export function useDraftHome(): void {
 
 /** The service on the deferred renderer, or on `renderer` when a test needs its own. */
 export function service(over: { renderer?: DraftRenderer } = {}) {
-  const stamps = { style: 'style-1', shots: 'none', sounds: 'sounds-1' };
+  const stamps = { style: 'style-1', shots: 'none', sounds: 'sounds-1', beats: 'beats-1' };
   const store = createMemoryDraftStore();
   const fake = deferredRenderer(store);
   const logger = { info: vi.fn<LogFn>(), warn: vi.fn<LogFn>(), error: vi.fn<LogFn>() };
@@ -168,6 +173,7 @@ export function service(over: { renderer?: DraftRenderer } = {}) {
     styleStamp: vi.fn(() => Promise.resolve(stamps.style)),
     shotsStamp: vi.fn(() => Promise.resolve(stamps.shots)),
     soundsStamp: vi.fn(() => Promise.resolve(stamps.sounds)),
+    beatsStamp: vi.fn(() => Promise.resolve(stamps.beats)),
   };
   const drafts = new DraftService({
     renderer: over.renderer ?? fake.renderer,

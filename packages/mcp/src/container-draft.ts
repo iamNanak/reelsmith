@@ -125,6 +125,8 @@ export interface DraftInputDirs {
   readonly soundsDir?: string;
   /** The installed music file of a track id; undefined when it is not installed. */
   readonly musicPath?: (trackId: string) => string | undefined;
+  /** The catalogue's beat facts of a track id as one line; undefined when it is not listed. */
+  readonly musicBeats?: (trackId: string) => string | undefined;
 }
 
 /** The music file and the sound effects folder, as one stamp. */
@@ -147,7 +149,17 @@ export async function createDraftInputs(dirs: DraftInputDirs): Promise<DraftInpu
     styleStamp: (styleId) => styleStamp(dirs.stylesDir, styleId),
     shotsStamp: (analysisId) => shotsStamp(dirs.workDir, analysisId),
     soundsStamp: (req) => soundsStamp(dirs, req),
+    beatsStamp: (trackId) => Promise.resolve(dirs.musicBeats?.(trackId) ?? 'none'),
   };
+}
+
+/** A catalogue track's beat facts (what renderBeats reads), as one line; undefined when unlisted. */
+function beatFacts(music: ReelParts['music'], trackId: string): string | undefined {
+  const listed = music.list();
+  const track = listed.ok ? listed.value.find((t) => t.track.id === trackId)?.track : undefined;
+  if (track === undefined) return undefined;
+  const { bpm, firstBeatMs, durationMs, beatStrength } = track;
+  return [bpm, firstBeatMs, durationMs, beatStrength ?? 'none'].map(String).join(':');
 }
 
 /** Real mode's draft adapters: the renderer and the inputs its keys stamp. */
@@ -159,9 +171,11 @@ export async function realDraftAdapters(
     const path = parts.music.trackPath(trackId);
     return path.ok ? path.value : undefined;
   };
+  const musicBeats = (trackId: string): string | undefined => beatFacts(parts.music, trackId);
+  const dirs = { workDir: parts.workDir, stylesDir, musicPath, musicBeats };
   return {
     draftRenderer: createRealDraftRenderer(draftEngines(parts)),
-    draftInputs: await createDraftInputs({ workDir: parts.workDir, stylesDir, musicPath }),
+    draftInputs: await createDraftInputs(dirs),
   };
 }
 
@@ -175,6 +189,7 @@ export function fakeDraftAdapters(): { draftRenderer: DraftRenderer; draftInputs
       styleStamp: none,
       shotsStamp: none,
       soundsStamp: none,
+      beatsStamp: none,
     },
   };
 }

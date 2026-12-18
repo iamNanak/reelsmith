@@ -85,12 +85,14 @@ async function draftFiles(
   plan: EditPlan,
   analysis: Analysis,
 ): Promise<DraftFiles> {
-  const [style, shots, broll] = await Promise.all([
+  const music = plan.audio.music;
+  const [style, shots, broll, beats] = await Promise.all([
     deps.inputs.styleStamp(plan.style.id),
     deps.inputs.shotsStamp(analysis.id),
     brollStamps(deps.files, plan),
+    music === undefined ? undefined : deps.inputs.beatsStamp(music.trackId),
   ]);
-  return { style, shots, broll };
+  return { style, shots, broll, ...(beats === undefined ? {} : { beats }) };
 }
 
 /** Everything the audio master depends on, as its key text. */

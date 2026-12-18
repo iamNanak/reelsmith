@@ -68,6 +68,13 @@ describe('videoKeyText', () => {
     ).not.toBe(base);
   });
 
+  it("changes with the music's beat facts, which visuals land on", () => {
+    const files = (beats: string) => ({ style: 'style-1', shots: 'none', broll: [], beats });
+    const beats = videoKey({ files: files('100:118:60000:1.48') });
+    expect(beats).not.toBe(videoKey());
+    expect(videoKey({ files: files('100:118:60000:1.07') })).not.toBe(beats);
+  });
+
   it('ignores fields it does not name', () => {
     const extra = { audio: true, planId: 'pl-1' } as unknown as Partial<
       Parameters<typeof videoKeyText>[0]

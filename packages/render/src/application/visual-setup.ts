@@ -145,11 +145,26 @@ export function setUpVisuals(
   return { visuals: withExits(visuals), issues: results.flatMap((result) => result.issues) };
 }
 
+/** How far viz moves a moment onto a beat (viz's beat snap); beats further off never matter. */
+const BEAT_REACH_MS = 120;
+
+/** The beats a visual can land on: within reach of its words (entrance and actions alike). */
+function beatsNear(window: TimeRange, beatsMs: readonly number[]): readonly number[] {
+  const from = window.startMs - BEAT_REACH_MS;
+  const to = window.endMs + BEAT_REACH_MS;
+  return beatsMs.filter((beat) => beat >= from && beat <= to);
+}
+
 /**
- * Every visual with the music's beats (RenderRequest.beatsMs, output ms), so viz lands its
- * entrance and actions on them (#32). Unchanged without beats, or with an empty list.
+ * Every visual with the music's beats near its words (RenderRequest.beatsMs, output ms), so
+ * viz lands its entrance and actions on them (#32); picked once per visual, so viz's per-frame
+ * work stays small. Unchanged without beats; a visual with none in reach gets none.
  */
 export function withBeats(setup: VisualSetup, beatsMs: readonly number[] | undefined): VisualSetup {
   if (beatsMs === undefined || beatsMs.length === 0) return setup;
-  return { ...setup, visuals: setup.visuals.map((item) => ({ ...item, beatsMs })) };
+  const visuals = setup.visuals.map((item) => {
+    const near = beatsNear(item.window, beatsMs);
+    return near.length === 0 ? item : { ...item, beatsMs: near };
+  });
+  return { ...setup, visuals };
 }

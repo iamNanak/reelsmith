@@ -38,9 +38,9 @@ function rowOf(timing: MotionTiming): OverlayTiming {
 
 /** Output ms during which the visual draws anything. */
 export function visualActiveRange(timing: MotionTiming): TimeRange {
+  // A split's hard cut stays on its word (no beat snap): render cuts the footage there too.
   if (timing.hardCut === true) return splitActiveRange(timing.window, timing.exitByMs);
   const row = rowOf(timing);
-  // A split's hard cut stays on its word: render cuts the footage there too.
   const startMs = Math.max(0, snapToBeats(timing.window.startMs, timing.beatsMs) - row.leadMs);
   const holdEnd = timing.window.endMs + row.holdMs;
   const endMs = Math.min(holdEnd, timing.exitByMs ?? holdEnd);

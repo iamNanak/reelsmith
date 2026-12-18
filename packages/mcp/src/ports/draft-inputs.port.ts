@@ -16,4 +16,10 @@ export interface DraftInputs {
    * voiceover is muxed into its backdrop clip, so the clip's sha already covers it.
    */
   soundsStamp(req: { readonly musicTrackId?: string }): Promise<string>;
+  /**
+   * The music track's beat facts in the catalogue (bpm, first beat, length, beat strength):
+   * render lands visuals on its beats, so a catalogue edit is a new draft even when the music
+   * file stays the same. 'none' for a track the catalogue does not have.
+   */
+  beatsStamp(musicTrackId: string): Promise<string>;
 }

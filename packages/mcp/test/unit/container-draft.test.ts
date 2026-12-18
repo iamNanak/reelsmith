@@ -72,6 +72,17 @@ describe('createDraftInputs', () => {
     await writeFile(join(workDir, 'an-1', 'shots.json'), '{"shots":[]}');
     expect(await inputs.shotsStamp('an-1')).toMatch(/^12:/);
   });
+  it("stamps a track's catalogue beat facts, 'none' for an unlisted one", async () => {
+    const inputs = await createDraftInputs({
+      workDir: root,
+      stylesDir: join(root, 'styles'),
+      packageDirs: [],
+      musicBeats: (id) => (id === 'legend' ? '100:118:60000:1.48' : undefined),
+    });
+    expect(await inputs.beatsStamp('legend')).toBe('100:118:60000:1.48');
+    expect(await inputs.beatsStamp('gone')).toBe('none');
+  });
+
   it('stamps the music file and the bundled sounds for the audio', async () => {
     const stylesDir = join(root, 'styles');
     const soundsDir = join(root, 'sfx');

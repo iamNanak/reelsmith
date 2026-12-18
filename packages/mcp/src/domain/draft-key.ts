@@ -15,6 +15,8 @@ export interface DraftFiles {
   readonly shots: string;
   /** Each B-roll file as `<path> <size>:<mtime>` (or `<path> missing`). */
   readonly broll: readonly string[];
+  /** The music's beat facts (DraftInputs.beatsStamp): visuals land on its beats. Absent without music. */
+  readonly beats?: string;
 }
 
 /**

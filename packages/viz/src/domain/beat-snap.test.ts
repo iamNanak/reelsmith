@@ -17,15 +17,13 @@ describe('snapToBeats', () => {
     expect(snapToBeats(1000, [900, 1050, 1100])).toBe(1050);
   });
 
-  it('falls back to the half-beat between two beats when no whole beat is in reach', () => {
-    expect(snapToBeats(1240, [0, 500, 1000, 1500])).toBe(1250);
-    // A whole beat in reach wins over a nearer half-beat.
-    expect(snapToBeats(1110, [0, 500, 1000, 1500, 2000])).toBe(1000);
-  });
-
-  it('has no half-beat across a loop seam, where the gap is not the beat', () => {
-    expect(snapToBeats(1560, [0, 500, 1000, 1300, 1800])).toBe(1550);
-    expect(snapToBeats(1150, [0, 500, 1000, 1300, 1800])).toBe(1150);
+  it('snaps to whole beats only: a moment between two beats on a real grid stays put', () => {
+    // 100 bpm: a beat every 600 ms. 1300 is 300 ms from both 1000 and 1600.
+    const grid = [400, 1000, 1600, 2200, 2800];
+    expect(snapToBeats(1300, grid)).toBe(1300);
+    expect(snapToBeats(1240, grid)).toBe(1240);
+    expect(snapToBeats(1500, grid)).toBe(1600);
+    expect(snapToBeats(1110, grid)).toBe(1000);
   });
 
   it('leaves the moment alone without beats', () => {

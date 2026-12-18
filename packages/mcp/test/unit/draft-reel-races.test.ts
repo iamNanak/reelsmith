@@ -132,6 +132,31 @@ describe('DraftService races and inputs', () => {
     s.videos[0]?.finish();
     expect(await first).toMatchObject({ ok: true, value: { cached: false } });
   });
+  it('a changed catalogue beat draws a new window for a plan with music, and only then', async () => {
+    const s = service();
+    const first = s.drafts.draft(ask());
+    await settle();
+    s.videos[0]?.finish();
+    expect(await first).toMatchObject({ ok: true });
+    expect(s.inputs.beatsStamp).toHaveBeenCalledTimes(1);
+    expect(await s.drafts.draft(ask())).toMatchObject({
+      ok: true,
+      value: { cached: true },
+    });
+    s.stamps.beats = 'beats-2';
+    const second = s.drafts.draft(ask());
+    await settle();
+    expect(s.videos).toHaveLength(2);
+    s.videos[1]?.finish();
+    expect(await second).toMatchObject({ ok: true, value: { cached: false } });
+    s.inputs.beatsStamp.mockClear();
+    const plain = s.drafts.draft(ask({ planId: 'pl-quiet' }));
+    await settle();
+    s.videos[2]?.finish();
+    await plain;
+    expect(s.inputs.beatsStamp).not.toHaveBeenCalled();
+  });
+
   it('a changed music or sound file builds a new audio master', async () => {
     const s = service();
     const first = s.drafts.draft(ask({ audio: true }));
