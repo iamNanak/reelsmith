@@ -75,7 +75,7 @@ describe("Mural's caption presets", () => {
     const want = [
       ['highlighter', 'highlighter', 300, '#FFE14D', '#111111'],
       ['tape', 'tape', 260, '#F0E4C8', '#222222'],
-      ['brush', 'brush', 320, '#E5322D', '#FFFFFF'],
+      ['brush', 'brush', 320, '#D42A25', '#FFFFFF'],
     ] as const;
     for (const [id, shape, ms, color, text] of want) {
       const design = set.presets.get(id)?.design;

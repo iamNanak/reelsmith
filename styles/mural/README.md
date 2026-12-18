@@ -95,7 +95,7 @@ style-pack work; same rule: the team's designs replace them before a public rele
 | `blur-in`      | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke                | Build with blur: words fade in, rise 16 px and sharpen from a 12 px blur on the shared caption-word timing (220 ms at normal). |
 | `highlighter`  | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#FFE14D` highlighter swipe grows across each emphasis word in 300 ms; its text turns `#111111`.                      |
 | `tape`         | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#F0E4C8` strip of tape fades in and grows behind each emphasis word in 260 ms; its text turns `#222222`.             |
-| `brush`        | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#E5322D` brush stroke sweeps across each emphasis word in 320 ms; its text turns white.                              |
+| `brush`        | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#D42A25` brush stroke sweeps across each emphasis word in 320 ms; its text turns white.                              |
 
 Aa: sentence case (not upper-cased). `word-boxes` has its own second-line block (white on a dark
 plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack`, `gradient`, `highlighter`, `tape` and
