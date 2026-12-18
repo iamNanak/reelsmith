@@ -99,8 +99,6 @@ export interface SceneRequest {
   readonly emojis?: readonly EmojiPopSpec[];
   /** Output ms of the music's beats (RenderRequest.beatsMs). */
   readonly beatsMs?: readonly number[];
-  /** "caption": pops sit at the end of their word's caption line; absent: above the captions. */
-  readonly emojiPlacement?: 'caption';
 }
 
 const NO_IMAGES: ImageSource = { image: () => undefined };

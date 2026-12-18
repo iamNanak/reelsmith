@@ -20,7 +20,8 @@ export function captionLineBox(
   at: { readonly moment: CaptionMoment; readonly word: number },
 ): Rect | undefined {
   const { moment, word } = at;
-  const index = layout.lines.findIndex((line) =>
+  // A word split over lines ends on the last one: the emoji follows its real end.
+  const index = layout.lines.findLastIndex((line) =>
     line.pieces.some((piece) => piece.unit.words.includes(word)),
   );
   const line = layout.lines[index];

@@ -111,7 +111,7 @@ export interface RenderRequest {
    * a clear beat. Data visuals' entrances and actions land on them; absent, nothing moves.
    */
   readonly beatsMs?: readonly number[];
-  /** Where the pops sit (SceneRequest.emojiPlacement); absent: above the captions. */
+  /** "caption": pops sit at the end of their word's caption line; absent: above the captions. */
   readonly emojiPlacement?: 'caption';
   /** Video B-roll frames (`video` visuals); the caller opens and closes it. */
   readonly clips?: ClipFrames;
