@@ -23,7 +23,8 @@ export type TabId =
   | 'canvas'
   | 'brand'
   | 'versions'
-  | 'export';
+  | 'export'
+  | 'skills';
 
 /** One comment in the producer thread and what became of it. */
 export interface CommentEntry {

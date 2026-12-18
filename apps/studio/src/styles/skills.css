@@ -1,0 +1,36 @@
+/* The Skills tab: one card per bundled agent skill. */
+.skill-list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--raised);
+}
+
+.skill-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.skill-meta {
+  display: flex;
+  gap: var(--s2);
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+.skill-card .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}

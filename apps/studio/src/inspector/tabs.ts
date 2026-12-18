@@ -19,6 +19,7 @@ import { featuredTab } from './featured-tab.js';
 import { scrollAfter } from './form-rules.js';
 import { lookTab } from './look-tab.js';
 import { researchTab } from './research-tab.js';
+import { skillsTab } from './skills-tab.js';
 import { textTab } from './text-tab.js';
 import { visualsTab } from './visuals-tab.js';
 
@@ -45,6 +46,7 @@ export const TABS: readonly TabDef[] = [
   { id: 'clips', label: 'Clips', icon: 'clips', panel: clipsTab },
   { id: 'versions', label: 'Versions', icon: 'versions', panel: versionsTab },
   { id: 'export', label: 'Export', icon: 'download', panel: exportTab },
+  { id: 'skills', label: 'Skills', icon: 'skills', panel: skillsTab },
 ];
 
 function tabButton(tab: TabDef, req: { index: number; onSelect: (tab: TabId) => void }) {

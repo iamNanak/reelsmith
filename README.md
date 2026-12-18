@@ -22,6 +22,8 @@ around these tools: finding a topic worth posting, researching it, writing the s
 words to visuals, checking the frames and writing the post for each platform. To use it with
 Claude Code, copy or link the folder into `~/.claude/skills/`; other agents that read `SKILL.md`
 folders take it the same way.
+In Studio, the **Skills** tab adds it (and the other skills in `skill-store/`) to Claude Code,
+Codex or OpenCode in one click.
 
 ## Use it
 

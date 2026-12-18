@@ -137,3 +137,36 @@ checksums: `packages/encode/assets/sfx/PROVENANCE.md`.
 
 Catalogue tracks are not bundled; they download on demand. Each track's CC0 proof is in
 `packages/encode/assets/music/index.json` (`source.licenceProof`).
+
+## Bundled agent skills
+
+### antialgorithm (mankidev), MIT
+
+- Source: <https://github.com/mankidev/antialgorithm> (commit 8e00a8e, 2026-12-13).
+- In Reelsmith: `skill-store/antialgorithm/` (SKILL.md, visuals.md, scripts/), copied unchanged and
+  offered in the Studio Skills tab. Its scripts need Python; it is optional and not part of
+  Reelsmith's runtime.
+
+```
+MIT License
+
+Copyright (c) 2026 mankidev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

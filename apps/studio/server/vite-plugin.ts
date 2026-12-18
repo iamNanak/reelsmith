@@ -11,6 +11,7 @@ import type { ProducerDeps } from './producer/producer-kit.js';
 import { createProcessPort } from './producer/process-run.js';
 import { createStudioStore } from './producer/studio-store.js';
 import { sendJson } from './http-kit.js';
+import { createSkillStore } from './skill-store.js';
 import { createWorkFiles, defaultHome } from './work-files.js';
 
 /** Short tool waits so render and analyze hand back a jobId at once and progress can stream. */
@@ -62,6 +63,7 @@ async function startBridge(
     settings: producer.store,
     sfxDir: resolve(root, '../../packages/encode/assets/sfx'),
     stylesDir: resolve(root, '../../styles'),
+    skills: createSkillStore({ repoRoot: resolve(root, '../..'), home: homedir() }),
     ...brollDir(env, home),
   });
   return { client, bridge };

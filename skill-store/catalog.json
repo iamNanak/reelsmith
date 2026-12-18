@@ -1,0 +1,20 @@
+{
+  "skills": [
+    {
+      "id": "reelsmith",
+      "name": "Reelsmith",
+      "blurb": "Runs the whole reel: topic, research, script, edit, frame checks and the post for each platform.",
+      "license": "Apache-2.0",
+      "source": "https://github.com/iamNanak/reelsmith",
+      "dir": "skills/reelsmith"
+    },
+    {
+      "id": "antialgorithm",
+      "name": "Antialgorithm",
+      "blurb": "Pushes covers, posters and visuals away from the look every AI tool defaults to.",
+      "license": "MIT",
+      "source": "https://github.com/mankidev/antialgorithm",
+      "dir": "skill-store/antialgorithm"
+    }
+  ]
+}

@@ -9,11 +9,14 @@ import { featureRoutes, type FeatureDirs } from './routes-features.js';
 import { draftRoutes } from './routes-draft.js';
 import { renderRoutes } from './routes-render.js';
 import { researchRoutes } from './routes-research.js';
+import { skillRoutes } from './routes-skills.js';
+import type { SkillStore } from './skill-store.js';
 
 export type { BridgeDeps } from './routes-plan.js';
 
 /** Everything the bridge can be given; only tools, files and pollMs are required. */
-export type AllDeps = BridgeDeps & FeatureDirs & { producer?: ProducerDeps; brollDir?: string };
+export type AllDeps = BridgeDeps &
+  FeatureDirs & { producer?: ProducerDeps; brollDir?: string; skills?: SkillStore };
 
 /** Resolves true when the request was an /api request (answered), false to pass it on. */
 export type BridgeHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
@@ -62,6 +65,7 @@ function allRoutes(deps: AllDeps): Route[] {
     ...brollRoutes(deps),
     ...researchRoutes(deps),
     ...featureRoutes(deps),
+    ...skillRoutes(deps.skills),
     ...extra,
   ];
 }

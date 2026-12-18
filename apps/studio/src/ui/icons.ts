@@ -5,6 +5,7 @@ import {
   AudioLines,
   AudioWaveform,
   Ban,
+  Blocks,
   Check,
   CircleAlert,
   Bot,
@@ -101,6 +102,7 @@ const ICONS = {
   search: Search,
   stop: Square,
   wand: WandSparkles,
+  skills: Blocks,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ICONS;

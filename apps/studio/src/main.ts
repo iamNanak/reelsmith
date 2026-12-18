@@ -6,6 +6,7 @@ import './styles/timeline.css';
 import './styles/develop.css';
 import './styles/controls.css';
 import './styles/producer.css';
+import './styles/skills.css';
 import './styles/features.css';
 import './styles/research.css';
 import './styles/flow.css';
