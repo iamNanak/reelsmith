@@ -31,16 +31,26 @@ interface BoardRow {
   readonly board: BoardState;
   /** Labels with their own `reveal`: they wait for it instead of growing with the visual. */
   readonly waitsFor: ReadonlySet<string>;
+  /** Labels whose first reveal carries `text`: that text replaces "?" directly, no count-up. */
+  readonly firstHasText: ReadonlySet<string>;
 }
 
+type Reveals = Pick<BoardRow, 'waitsFor' | 'firstHasText'> & { readonly texts: string[] };
+
 /** The reveal texts aimed at each label, and the labels that wait for a reveal. */
-function reveals(data: ComparisonBarsData): { waitsFor: Set<string>; texts: string[] } {
+function reveals(data: ComparisonBarsData): Reveals {
   const labels = new Set(data.items.map((item) => item.label));
   const aimed = (data.actions ?? []).filter(
     (action) => action.do === 'reveal' && action.target !== undefined && labels.has(action.target),
   );
+  const first = new Map<string, boolean>();
+  for (const action of aimed) {
+    const target = action.target ?? '';
+    if (!first.has(target)) first.set(target, action.text !== undefined);
+  }
   return {
-    waitsFor: new Set(aimed.map((action) => action.target ?? '')),
+    waitsFor: new Set(first.keys()),
+    firstHasText: new Set([...first].flatMap(([target, text]) => (text ? [target] : []))),
     texts: data.items.flatMap((item) => revealTexts(data.actions, item.label)),
   };
 }
@@ -73,15 +83,18 @@ function valueItems(row: BoardRow, state: TargetState, at: ValueAt): DisplayItem
   const item = data.items[row.index];
   if (item === undefined) return [];
   const font = { ...displayFont(ctx.theme), sizePx: rows.textPx };
-  const text = (shown: string, color: ThemeToken): DisplayText => ({
-    ...{ kind: 'text', text: shown, x: at.x, y: at.y, font, align: 'left', color },
-  });
+  const { x, y } = at;
+  const text = (shown: string, color: ThemeToken): DisplayText => {
+    const align = 'left';
+    return { kind: 'text', text: shown, x, y, font, align, color };
+  };
   if (state.waiting) return [text(UNKNOWN, 'text')];
   const number = text(formatLike(item.value * at.progress, item.value, data.unit), at.color);
   const own = row.waitsFor.has(item.label);
   if (state.text === undefined) return own ? popped(number, state.shown, ctx) : [number];
   const textIn = state.textIn ?? 1;
-  const was = state.prevText === undefined ? number : text(state.prevText, at.color);
+  const fresh = row.firstHasText.has(item.label) ? text(UNKNOWN, 'text') : number;
+  const was = state.prevText === undefined ? fresh : text(state.prevText, at.color);
   const before = textIn >= 1 ? [] : [fadeItem(was, 1 - textIn)];
   const after = popped(text(state.text, at.color), textIn, ctx).map((i) => fadeItem(i, textIn));
   return [...before, ...after];
@@ -95,40 +108,65 @@ function growOf(row: BoardRow, state: TargetState, label: string): number {
   return easedProgress(motion.localMs, delay, motion.settleMs);
 }
 
+function labelItems(row: BoardRow, text: string): DisplayItem[] {
+  const { ctx, rows, index } = row;
+  const font = bodyFont(ctx.theme);
+  const path = `data.items[${String(index)}].label`;
+  const { x, width: maxWidth } = ctx.box;
+  const y = rows.band(index);
+  return textBlock(ctx, { text, path, x, y, maxWidth, preferredPx: rows.textPx, font }).items;
+}
+
+interface BarAt {
+  readonly y: number;
+  readonly width: number;
+  readonly fill: ThemeToken;
+  /** Opacity of the empty track behind the bar; 0 draws none. */
+  readonly track: number;
+}
+
+/** The faint empty track (while a reveal waits) and the bar itself. */
+function barItems(row: BoardRow, at: BarAt): DisplayItem[] {
+  const { rows, ctx } = row;
+  const { x } = ctx.box;
+  const { y, width, fill, track } = at;
+  const height = rows.thickness;
+  const radius = height * 0.2;
+  const parts: DisplayItem[] = [];
+  if (track > 0) {
+    const trackWidth = rows.trackWidth;
+    parts.push({
+      kind: 'rect',
+      x,
+      y,
+      width: trackWidth,
+      height,
+      radius,
+      fill: 'neutral',
+      opacity: track,
+    });
+  }
+  if (width >= 1) parts.push({ kind: 'rect', x, y, width, height, radius, fill });
+  return parts;
+}
+
 function boardRow(row: BoardRow): DisplayItem[] {
   const { data, ctx, rows, index } = row;
   const item = data.items[index];
   if (item === undefined) return [];
   const state = row.board.target(item.label);
-  const label = textBlock(ctx, {
-    text: item.label,
-    path: `data.items[${String(index)}].label`,
-    ...{ x: ctx.box.x, y: rows.band(index), maxWidth: ctx.box.width },
-    ...{ preferredPx: rows.textPx, font: bodyFont(ctx.theme) },
-  });
   const progress = growOf(row, state, item.label);
   const y = rows.band(index) + lineHeight(rows.textPx);
   const width = rows.barX(item.value * progress);
   const fill = fillOf(state, index === row.accent);
-  const bar = {
-    kind: 'rect',
-    x: ctx.box.x,
-    y,
-    height: rows.thickness,
-    radius: rows.thickness * 0.2,
-  } as const;
-  const trackOpacity = row.waitsFor.has(item.label) ? TRACK_OPACITY * (1 - state.shown) : 0;
-  const value = valueItems(row, state, {
-    ...{ x: ctx.box.x + width + rows.textPx * 0.3, y: y + (rows.thickness - rows.textPx) / 2 },
-    ...{ progress, color: fill === 'neutral' ? 'text' : fill },
-  });
+  const track = row.waitsFor.has(item.label) ? TRACK_OPACITY * (1 - state.shown) : 0;
+  const valueX = ctx.box.x + width + rows.textPx * 0.3;
+  const valueY = y + (rows.thickness - rows.textPx) / 2;
+  const color = fill === 'neutral' ? 'text' : fill;
   return [
-    ...label.items,
-    ...(trackOpacity > 0
-      ? [{ ...bar, width: rows.trackWidth, fill: 'neutral', opacity: trackOpacity } as const]
-      : []),
-    ...(width < 1 ? [] : [{ ...bar, width, fill }]),
-    ...value,
+    ...labelItems(row, item.label),
+    ...barItems(row, { y, width, fill, track }),
+    ...valueItems(row, state, { x: valueX, y: valueY, progress, color }),
   ].map((part) => fadeItem(part, state.dim));
 }
 
@@ -160,11 +198,11 @@ export function boardFrame(
   const chrome = boardChrome(ctx, { data, board }, naturalHeight(ctx, data.items.length));
   const bodyCtx = { ...ctx, box: chrome.rows };
   checkRevealTexts(data, bodyCtx);
-  const { waitsFor, texts } = reveals(data);
+  const { waitsFor, firstHasText, texts } = reveals(data);
   const rows = rowsLayout(data, bodyCtx, [UNKNOWN, ...texts]);
   const accent = accentIndex(data);
   const bars = data.items.flatMap((_, index) =>
-    boardRow({ data, ctx: bodyCtx, rows, index, accent, board, waitsFor }),
+    boardRow({ data, ctx: bodyCtx, rows, index, accent, board, waitsFor, firstHasText }),
   );
   return [...chrome.titleItems, ...bars, ...pillItems(ctx, board.pill, chrome.pillTop)];
 }

@@ -132,13 +132,13 @@ function onePill(ctx: FrameContext, text: string, top: number): DisplayItem[] {
     y: top,
     width,
     height,
-    fill: 'accent',
+    fill: 'win',
     radius: height / 2,
   };
   return [shape, ...block.items];
 }
 
-/** The pill under the bars: a rounded accent shape with the text, cross-faded from the last. */
+/** The pill under the bars: a rounded `win` shape with the text, cross-faded from the last. */
 export function pillItems(ctx: FrameContext, pill: BoardState['pill'], top: number): DisplayItem[] {
   if (pill === undefined) return [];
   const fade = (text: string | undefined, opacity: number): DisplayItem[] =>

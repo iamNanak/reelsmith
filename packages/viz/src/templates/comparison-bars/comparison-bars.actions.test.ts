@@ -59,6 +59,8 @@ describe('comparison-bars with actions', () => {
     const full = barsOf(settled, 'Agency').at(-1);
     let last = 0;
     for (let at = WORD(3); at <= DONE; at += 25) {
+      const shown = Number((valueOf(frameAt(visual, at), 'Agency') ?? '').replace(/[$,]/gu, ''));
+      expect(shown).toBeLessThanOrEqual(2000);
       const bar = barsOf(frameAt(visual, at), 'Agency').find((r) => r.opacity === undefined);
       const width = bar?.kind === 'rect' ? bar.width : 0;
       expect(width).toBeGreaterThanOrEqual(last);
@@ -104,6 +106,19 @@ describe('comparison-bars with actions', () => {
     expect(barsOf(swapped, 'Our tool')).toEqual(barsOf(shown, 'Our tool'));
   });
 
+  it('a first reveal with text cross-fades from "?" and never shows a counting number', () => {
+    const visual = withActions([{ atWord: 3, do: 'reveal', target: 'Our tool', text: 'Free' }]);
+    for (let at = WORD(3); at <= DONE; at += 25) {
+      const shown = row(frameAt(visual, at), 'Our tool').flatMap((i) =>
+        i.kind === 'text' ? [i.text] : [],
+      );
+      expect(shown.filter((text) => text.includes('$'))).toEqual([]);
+    }
+    const mid = row(frameAt(visual, WORD(3) + 100), 'Our tool');
+    expect(mid.some((i) => i.kind === 'text' && i.text === '?')).toBe(true);
+    expect(valueOf(frameAt(visual, DONE), 'Our tool')).toBe('Free');
+  });
+
   it('focus dims the rest; win and lose colour their target to the end', () => {
     const visual = withActions([
       { atWord: 1, do: 'focus', target: 'Freelancer' },
@@ -135,7 +150,7 @@ describe('comparison-bars with actions', () => {
     expect(barsOf(after, 'Freelancer')[0]?.opacity).toBeUndefined();
     const pill = ofKind(after, 'rect').at(-1);
     const lastBar = barsOf(after, 'Our tool')[0];
-    expect(pill).toMatchObject({ fill: 'accent' });
+    expect(pill).toMatchObject({ fill: 'win' });
     expect(texts(after).at(-1)).toBe('70x cheaper');
     if (pill === undefined || lastBar?.kind !== 'rect') throw new Error('missing items');
     expect(pill.y).toBeGreaterThan(lastBar.y + lastBar.height);
@@ -164,5 +179,7 @@ describe('comparison-bars with actions', () => {
     );
     const plain = visualOf('comparison-bars', { items: twins });
     expect(validateVisual(plain).map((i) => i.code)).not.toContain('DUPLICATE_LABEL');
+    const empty = visualOf('comparison-bars', { items: twins, actions: [] });
+    expect(validateVisual(empty).map((i) => i.code)).not.toContain('DUPLICATE_LABEL');
   });
 });

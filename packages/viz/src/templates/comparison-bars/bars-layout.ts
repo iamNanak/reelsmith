@@ -72,7 +72,7 @@ export function accentIndex(data: ComparisonBarsData): number {
 
 /** Labels are the action targets: with actions, two bars with one label make a target ambiguous. */
 export function checkDuplicateLabels(data: ComparisonBarsData): VizIssue[] {
-  if (data.actions === undefined) return [];
+  if ((data.actions?.length ?? 0) === 0) return [];
   const seen = new Set<string>();
   return data.items.flatMap((item, index) => {
     if (!seen.has(item.label)) {
