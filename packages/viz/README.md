@@ -80,11 +80,11 @@ rounded plate; behind-speaker visuals with nothing (render draws them under the 
 
 ## Entrances, actions and motion families
 
-**Not on templates yet.** `data.entrance` and `data.actions` are built and checked here, but no
-template's slot schema accepts them until Phase 2/3; until then the slot check rejects them
-(`SLOT_INVALID`). Today only the motion family reaches visuals.
+**Where they apply.** `data.entrance` works on every template (a split never plays it; `defineTemplate`
+turns it off centrally). `data.actions` is accepted by the templates whose slot schema includes
+`actionsSlot`: `comparison-bars`, `short-list`, `steps-list`, `build-up-table` and `versus`.
 
-**Entrances.** A visual will name how it arrives with `data.entrance`: `fade`, `rise`, `pop`,
+**Entrances.** A visual names how it arrives with `data.entrance`: `fade`, `rise`, `pop`,
 `bounce`, `slide-up`, `slide-left`, `draw-on`, `count-up` or `type`. Each lasts 300-500 ms
 (shorter on a short visual) and is built from item `transform` and `opacity`. Only `pop` (back-out,
 peak scale <= 1.12) and `bounce` (<= 3 bounces, settled by 600 ms) overshoot; values (bars,

@@ -63,7 +63,7 @@ most 12. The full rules (what each `do` does, targets, timing) are in the style 
 
 ## Pictures on a word: glyphs
 
-`key-word` takes an optional `glyph`, drawn above the word in the accent colour. Use one when the
+`key-word` takes an optional `glyph`, drawn above the word in the accent colour (dark text on a white stage). Use one when the
 word names a thing a small picture makes instant (money, a rocket, a warning), not on every beat.
 
 - `"icon:<lucide-name>"`: never guess the name. Call `find_icon` with plain words (English or
