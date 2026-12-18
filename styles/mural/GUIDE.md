@@ -138,12 +138,14 @@ B-roll is a picture or clip the user gave you, shown over the speaker for a few 
 - `overlay`: point at the thing while you keep the face on screen.
 - `split-*`: compare two things, or show a demo next to the speaker.
 - `cutout`: put the speaker "in" the place the picture shows.
+- `collage`: 2-4 pictures or clips (`path` + 1-3 `extraPaths`) in a grid above the captions on
+  black, one tile at a time; `holdMs` 600-5000 steps an outline.
 
 Rules of thumb:
 
 - **At most one B-roll every 3–4 seconds**, and leave the first sentence to the speaker.
-- **Never over the hook card.** Full, fit, split and cutout wait for the hook to end; card and
-  overlay stay but the hook draws on top.
+- **Never over the hook card.** Full, fit, split, collage and cutout wait for the hook to end;
+  card and overlay stay but the hook draws on top.
 - **Check every B-roll's middle frame with `look`** before you call the reel done.
 
 Pick a `transition` by name from `list_assets`; leave it out for the default (fade), and always
@@ -291,6 +293,14 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   in and out on its words. Keep the hook word in `captions.emphasis`: the captions stay on the
   speaker half, but the Mural big-word cue is hidden during the split. Only 9:16 and 1:1 split;
   other canvases show it full-screen.
+- **Face circle:** `layout: "face-circle"` (templates with split, not photo, video, math-stage):
+  board on top, speaker in a circle at the bottom, captions between; cuts hard in and out on its
+  words, like split. Only 9:16 and 4:5, else full-screen (`FACE_CIRCLE_CANVAS_FALLBACK`);
+  captions too high: same (`FACE_CIRCLE_FALLBACK`). No face track: the circle shows the upper
+  middle (`FACE_CIRCLE_FACE_UNKNOWN`).
+- **Top card:** `layout: "top-card"` (the lower-plate templates): a rounded card in the top
+  third, the speaker full-frame. If it would touch the face it falls back to lower-plate, then
+  split (`VISUAL_LAYOUT_FALLBACK`).
 - **Motion family:** `style.slots.motion.family` sets how every visual in the reel enters:
   `"pop"` scales it in with a small overshoot, `"slide"` slides it up as it fades in, and
   `"type"` types its words in (numbers fade in and count). Pick one for the whole reel so the
