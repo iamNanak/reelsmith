@@ -5,7 +5,7 @@
  */
 
 /** Colours that render resolves from the active reel style. */
-export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background';
+export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background' | 'win' | 'lose';
 
 /** A theme token or a literal colour written as `#rrggbbaa`. */
 export type DisplayColor = ThemeToken | `#${string}`;
@@ -139,7 +139,7 @@ export interface DisplayList {
   readonly noRoom?: boolean;
 }
 
-const THEME_TOKENS: readonly string[] = ['accent', 'neutral', 'text', 'background'];
+const THEME_TOKENS: readonly string[] = ['accent', 'neutral', 'text', 'background', 'win', 'lose'];
 const HEX_COLOR = /^#[0-9a-fA-F]{8}$/;
 
 /** True for a theme token or a `#rrggbbaa` colour. */

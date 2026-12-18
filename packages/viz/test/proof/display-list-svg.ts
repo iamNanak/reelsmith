@@ -12,6 +12,8 @@ const PROOF_PALETTE: Readonly<Record<ThemeToken, string>> = {
   neutral: '#8a93a3ff',
   text: '#ffffffff',
   background: '#12151cff',
+  win: '#2fd06aff',
+  lose: '#ff5050ff',
 };
 
 function color(value: DisplayColor): string {

@@ -108,3 +108,12 @@ describe.each(listTemplates().map((t) => [t.id, t] as const))('template %s', (_i
     });
   });
 });
+
+describe('the colour rule', () => {
+  it('accepts every theme token, including win and lose, and #rrggbbaa', () => {
+    for (const token of ['accent', 'neutral', 'text', 'background', 'win', 'lose', '#2FD06AFF']) {
+      expect(isDisplayColor(token), token).toBe(true);
+    }
+    expect(isDisplayColor('green')).toBe(false);
+  });
+});

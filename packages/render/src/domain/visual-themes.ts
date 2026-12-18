@@ -9,6 +9,10 @@ export interface ThemePalette {
     readonly neutral: string;
     readonly text: string;
     readonly background: string;
+    /** A board's winning item (motion Phase 2 `win` action). */
+    readonly win: string;
+    /** A board's losing item (`lose` action), drawn tinted and dimmed. */
+    readonly lose: string;
   };
 }
 
@@ -20,6 +24,8 @@ const STYLE_DEFAULT: ThemePalette = {
     neutral: '#8A8F98FF',
     text: '#FFFFFFFF',
     background: '#000000B3',
+    win: '#2FD06AFF',
+    lose: '#FF5050FF',
   },
 };
 
@@ -30,6 +36,8 @@ const LIGHT: ThemePalette = {
     neutral: '#6E7781FF',
     text: '#111111FF',
     background: '#FFFFFFE6',
+    win: '#1A7F37FF',
+    lose: '#CF222EFF',
   },
 };
 
@@ -47,6 +55,8 @@ const PAPER: ThemePalette = {
     neutral: '#6E7781FF',
     text: '#1E1D1CFF',
     background: '#FFFFFFFF',
+    win: '#1A7F37FF',
+    lose: '#CF222EFF',
   },
 };
 

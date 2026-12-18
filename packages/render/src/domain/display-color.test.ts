@@ -24,7 +24,15 @@ describe('display colours', () => {
       const theme = findTheme(id);
       expect(theme).toBeDefined();
       for (const hex of Object.values(theme?.colors ?? {})) expect(hex).toMatch(/^#[0-9A-F]{8}$/);
+      expect(theme?.colors.win, `${id} win`).toMatch(/^#[0-9A-F]{8}$/);
+      expect(theme?.colors.lose, `${id} lose`).toMatch(/^#[0-9A-F]{8}$/);
     }
+  });
+
+  it('colours the default win green and lose red', () => {
+    const { colors } = defaultTheme();
+    expect(resolveColor('win', colors)).toEqual([47, 208, 106, 255]);
+    expect(resolveColor('lose', colors)).toEqual([255, 80, 80, 255]);
   });
 
   it('paints the cover theme backdrop fully opaque, so a cover hides the speaker', () => {

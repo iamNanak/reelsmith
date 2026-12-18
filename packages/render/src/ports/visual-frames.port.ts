@@ -9,7 +9,7 @@ import type { Rect } from '../domain/geometry.js';
  */
 
 /** Colours a style themes; viz names them, render resolves them. */
-export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background';
+export type ThemeToken = 'accent' | 'neutral' | 'text' | 'background' | 'win' | 'lose';
 
 /** A theme token or a literal `#rrggbbaa` (`#rrggbb` is read as opaque). */
 export type DisplayColor = ThemeToken | `#${string}`;
