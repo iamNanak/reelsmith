@@ -1,4 +1,5 @@
 import { canvasSize } from '@reelsmith/schema';
+import { safeBox } from '../../domain/safe-area.js';
 import { describe, expect, it } from 'vitest';
 import { validateVisual } from '../../application/validate-visual.js';
 import { visualActiveRange } from '../../domain/motion.js';
@@ -87,10 +88,7 @@ describe('source-card', () => {
     const visual = card({ imageSize: { width: 1440, height: 900 } });
     const list = frameAt(visual, SWEPT_AT_MS);
     const image = imageOf(list);
-    const fullWidth = imageOf(
-      frameAt(card({ imageSize: { width: 1290, height: 12_000 } }), SWEPT_AT_MS),
-    );
-    expect(image.width).toBe(fullWidth.width);
+    expect(image.width).toBe(safeBox(canvasSize('9:16')).width);
     expect(image.height).toBeLessThan(image.width);
   });
 
@@ -104,6 +102,24 @@ describe('source-card', () => {
     const bottom = screenOf(list, size, { x: BOX.x, y: BOX.y + BOX.height });
     expect(bar.height).toBeLessThan(bottom.y - top.y);
     expect(bar.y).toBeGreaterThanOrEqual(bottom.y - 1);
+  });
+
+  it('markers on adjacent lines never stack', () => {
+    const boxes = [
+      { x: 0.06, y: 0.42, width: 0.88, height: 0.024 },
+      { x: 0.06, y: 0.446, width: 0.6, height: 0.024 },
+    ];
+    const [top, bottom] = markers(
+      frameAt(card({ quotes: [{ text: 'two lines', boxes }] }), SETTLE_AT_MS + 1250),
+    );
+    if (top === undefined || bottom === undefined) throw new Error('two markers expected');
+    expect(top.y + top.height).toBeLessThanOrEqual(bottom.y + 1e-6);
+  });
+
+  it('without imageSize nothing is marked, the card still draws', () => {
+    const list = frameAt(card({ imageSize: undefined }), SWEPT_AT_MS);
+    expect(markers(list)).toEqual([]);
+    expect(ofKind(list, 'image')).toHaveLength(1);
   });
 
   it('no boxes: no marker, no error', () => {

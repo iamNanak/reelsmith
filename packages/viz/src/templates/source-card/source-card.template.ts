@@ -22,7 +22,10 @@ function pillRoom(data: SourceCardData, ctx: FrameContext): number {
   return Math.round(lineHeight(ctx.bodyPx) + ctx.bodyPx * 1.3);
 }
 
-/** The card and the screenshot size; without `imageSize` the picture takes the card's own shape. */
+/**
+ * The card and the screenshot size; without `imageSize` the picture takes the card's own shape.
+ * plan_edit always fills `imageSize`; without it the boxes cannot be placed, so nothing is marked.
+ */
 function frameOf(data: SourceCardData, ctx: FrameContext): Frame {
   const area: Box = { ...ctx.box, height: ctx.box.height - pillRoom(data, ctx) };
   if (data.imageSize !== undefined)
@@ -51,13 +54,33 @@ function onCard(rect: Box, card: Box): Box | undefined {
   return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : undefined;
 }
 
+/**
+ * The marker's pad above and below `box`, as a share of its height: 8 %, but at most half the gap
+ * to another line of the same quote above or below it, so two 40 % markers never stack.
+ */
+function padShare(box: FractionBox, boxes: readonly FractionBox[]): number {
+  let pad = box.height * MARKER_PAD;
+  for (const other of boxes) {
+    if (other === box) continue;
+    const gap = Math.max(other.y - (box.y + box.height), box.y - (other.y + other.height));
+    if (gap >= 0) pad = Math.min(pad, gap / 2);
+  }
+  return pad / box.height;
+}
+
+interface Line {
+  readonly rect: Box;
+  readonly shown: number;
+  readonly pad: number;
+}
+
 /** The marker (light page) or underline (dark page) for one line, `shown` of the way across. */
-function mark(line: Box, shown: number, dark: boolean): Box {
-  const width = line.width * shown;
+function mark({ rect, shown, pad }: Line, dark: boolean): Box {
+  const width = rect.width * shown;
   if (dark)
-    return { x: line.x, y: line.y + line.height, width, height: line.height * UNDERLINE_SHARE };
-  const pad = line.height * MARKER_PAD;
-  return { x: line.x, y: line.y - pad, width, height: line.height + 2 * pad };
+    return { x: rect.x, y: rect.y + rect.height, width, height: rect.height * UNDERLINE_SHARE };
+  const px = rect.height * pad;
+  return { x: rect.x, y: rect.y - px, width, height: rect.height + 2 * px };
 }
 
 interface Marking {
@@ -68,10 +91,11 @@ interface Marking {
 }
 
 function quoteMarks(m: Marking, boxes: readonly FractionBox[], sweep: Sweep): DisplayRect[] {
-  return boxes.flatMap((box, line): DisplayRect[] => {
-    const shown = lineShown(sweep, m.localMs, line);
+  return boxes.flatMap((box, k): DisplayRect[] => {
+    const shown = lineShown(sweep, m.localMs, k);
     if (shown <= 0) return [];
-    const rect = onCard(mark(screenRect(m.frame, m.cover, box), shown, m.dark), m.frame.card);
+    const line = { rect: screenRect(m.frame, m.cover, box), shown, pad: padShare(box, boxes) };
+    const rect = onCard(mark(line, m.dark), m.frame.card);
     if (rect === undefined) return [];
     return [{ kind: 'rect', ...rect, fill: m.dark ? UNDERLINE : MARKER }];
   });
@@ -127,11 +151,14 @@ function frame(data: SourceCardData, ctx: FrameContext): DisplayItem[] {
   const radius = ctx.bodyPx * 0.4;
   const image: DisplayItem = { kind: 'image', ref: data.image, ...shot.card, radius, cover };
   const marking = { frame: shot, cover, dark: data.page === 'dark', localMs };
-  const marks = data.quotes.flatMap((quote, k) => {
-    const sweep = sweeps[k];
-    if (sweep === undefined || localMs < sweep.startMs) return [];
-    return quoteMarks(marking, quote.boxes ?? [], sweep);
-  });
+  const marks =
+    data.imageSize === undefined
+      ? []
+      : data.quotes.flatMap((quote, k) => {
+          const sweep = sweeps[k];
+          if (sweep === undefined || localMs < sweep.startMs) return [];
+          return quoteMarks(marking, quote.boxes ?? [], sweep);
+        });
   const pill = data.source === undefined ? [] : sourcePill(data.source, shot.card, ctx);
   return [image, ...marks, ...pill];
 }

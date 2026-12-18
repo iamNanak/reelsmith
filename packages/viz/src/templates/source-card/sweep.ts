@@ -51,14 +51,17 @@ export function sweepMs(quote: Quote, motion: Motion): number {
   return Math.min(MAX_LINE_MS * lines, Math.max(MIN_LINE_MS * lines, span));
 }
 
-/** Every quote's sweep, in order; an unread quote follows the one before it. */
+/**
+ * Every quote's sweep, in order; an unread quote follows the one before it. A quote never starts
+ * before the one before it ends, so sweeps never overlap and the camera never cuts a pan short.
+ */
 export function quoteSweeps(quotes: readonly Quote[], motion: Motion): Sweep[] {
   const sweeps: Sweep[] = [];
   quotes.forEach((quote, k) => {
     const previous = sweeps.at(-1);
     const after = k === 0 || previous === undefined ? undefined : previous.startMs + previous.ms;
     sweeps.push({
-      startMs: sweepStartMs(quote, motion, after),
+      startMs: Math.max(after ?? -Infinity, sweepStartMs(quote, motion, after)),
       ms: sweepMs(quote, motion),
       widths: (quote.boxes ?? []).map((box) => box.width),
     });

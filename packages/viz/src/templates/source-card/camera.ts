@@ -7,7 +7,7 @@ type Point = { x: number; y: number };
 /** The card on screen plus the pixel size of the screenshot it shows. */
 export type Frame = { card: Box; image: Size };
 
-export const MAX_ZOOM = 3;
+const MAX_ZOOM = 3;
 const FILL_WIDTH = 0.9;
 const FILL_HEIGHT = 0.7;
 const MAX_CARD_SHARE = 0.8;

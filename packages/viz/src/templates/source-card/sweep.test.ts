@@ -60,6 +60,17 @@ describe('source-card sweep', () => {
     expect(second?.startMs).toBe(SETTLE + 600 + SWEEP_GAP_MS);
   });
 
+  it('a quote read before the one above it waits until that one ends', () => {
+    const motion = motionOf(heard('w0 w1 w2 w3 w4 w5 w6 w7', 0));
+    const quotes = [
+      { text: 'alpha beta', atWord: 5 },
+      { text: 'gamma delta', atWord: 1 },
+    ];
+    const [first, second] = quoteSweeps(quotes, motion);
+    expect(first?.startMs).toBe(1500);
+    expect(second?.startMs).toBe(1500 + 600);
+  });
+
   it('lineShown fills line 1 before line 2', () => {
     const wide = { ...box, width: 0.75 };
     const narrow = { ...box, width: 0.25 };
