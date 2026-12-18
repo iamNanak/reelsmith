@@ -6,7 +6,7 @@ import { contentBox } from '../../domain/safe-area.js';
 import { lineHeight } from '../../domain/text-fit.js';
 import { frameAt, ofKind, SETTLE_AT_MS, texts, visualOf } from '../../../test/support/frames.js';
 
-type Layout = 'lower-plate' | 'full-screen' | 'split';
+type Layout = 'lower-plate' | 'full-screen' | 'split' | 'face-circle';
 const list = (data: Record<string, unknown>, layout: Layout = 'lower-plate') =>
   visualOf('short-list', data, layout);
 const visual = list({ items: ['Hook fast', 'Cut pauses', 'Ask a question'] });
@@ -68,6 +68,13 @@ describe('short-list', () => {
     const plateBullets = ofKind(frameAt(visual, SETTLE_AT_MS), 'path');
     expect(bullets[0]?.d.length).toBeGreaterThan(0);
     expect(bullets[0]?.d).not.toBe(plateBullets[0]?.d);
+  });
+
+  it('treats a face-circle board as a cover: items much bigger than on a lower plate', () => {
+    const size = (layout: Layout) =>
+      ofKind(frameAt(list(visual.data, layout), SETTLE_AT_MS), 'text')[0]?.font.sizePx ?? 0;
+    // The board is shorter than a full-screen box, so a little under the full-screen 2x.
+    expect(size('face-circle')).toBeGreaterThanOrEqual(size('lower-plate') * 1.5);
   });
 
   it('centres the list in the box on a full-screen cover', () => {

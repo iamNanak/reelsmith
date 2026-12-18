@@ -13,7 +13,7 @@ function bulletRoom(px: number): number {
 
 /** Where items start fitting from: big on a cover, the label size on a plate over the speaker. */
 function startPx(ctx: FrameContext): number {
-  const cover = ctx.layout === 'full-screen' || ctx.layout === 'split';
+  const cover = ['full-screen', 'split', 'face-circle'].includes(ctx.layout);
   return cover ? Math.round(ctx.bodyPx * 2.5) : ctx.bodyPx;
 }
 
