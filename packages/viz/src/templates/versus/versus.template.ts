@@ -187,7 +187,7 @@ function reportPicturesDropped(ctx: FrameContext): void {
     code: 'PICTURES_DROPPED',
     path: 'data',
     message: 'No room for the side pictures at this text length; they are left out.',
-    hint: 'Shorten the points, drop the pill, or use the full-screen layout.',
+    hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
   });
 }
 

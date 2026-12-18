@@ -106,7 +106,7 @@ describe('versus pictures', () => {
         {
           severity: 'warning',
           path: 'data',
-          hint: 'Shorten the points, drop the pill, or use the full-screen layout.',
+          hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
         },
       ]);
     });
