@@ -1,4 +1,5 @@
 import { engineError, err, ok, type EditPlan } from '@reelsmith/schema';
+import { SourceCardSlots } from '@reelsmith/viz';
 import { describe, expect, it } from 'vitest';
 import { prepareSourceCards } from '../../src/application/source-card-prep.js';
 import type { BrollLibrary, SeenTextLine } from '../../src/ports/broll-library.port.js';
@@ -136,6 +137,45 @@ describe('prepareSourceCards', () => {
     );
     expect(out.warnings.map((w) => w.hint)).toEqual([
       'copy the sentence exactly as the page shows it, or pass boxes',
+    ]);
+  });
+
+  it('clamps a found box that runs past the right edge into the image', async () => {
+    const wide = [{ ...seen[0], x: 0.3, width: 0.72 } as SeenTextLine];
+    const out = await prepareSourceCards(
+      { files, probe: probeOf(1290, 2796), broll: finder(wide).broll },
+      planWith([card([{ text: QUOTE }])]),
+    );
+    const box = (quotesOf(out.plan)[0]?.boxes as { x: number; width: number }[])[0];
+    expect(box?.x).toBeGreaterThan(0.3);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1);
+    expect(SourceCardSlots.safeParse(dataOf(out.plan)).success).toBe(true);
+    expect(out.warnings).toEqual([]);
+  });
+
+  it('drops a box clamped to nothing and warns', async () => {
+    const outside = [{ ...seen[0], x: 1, width: 0.5 } as SeenTextLine];
+    const out = await prepareSourceCards(
+      { files, probe: probeOf(1290, 2796), broll: finder(outside).broll },
+      planWith([card([{ text: QUOTE }])]),
+    );
+    expect(quotesOf(out.plan)[0]).toEqual({ text: QUOTE });
+    expect(out.warnings.map((w) => w.hint)).toEqual([
+      'copy the sentence exactly as the page shows it, or pass boxes',
+    ]);
+  });
+
+  it('treats a finder that throws as no finder', async () => {
+    const broll: Pick<BrollLibrary, 'findText'> = {
+      findText: () => Promise.reject(new Error('vision helper crashed')),
+    };
+    const out = await prepareSourceCards(
+      { files, probe: probeOf(1290, 2796), broll },
+      planWith([card([{ text: QUOTE }])]),
+    );
+    expect(quotesOf(out.plan)[0]).toEqual({ text: QUOTE });
+    expect(out.warnings.map((w) => w.hint)).toEqual([
+      'on Windows and Linux, pass boxes: 0–1 fractions of the screenshot around each quoted line',
     ]);
   });
 

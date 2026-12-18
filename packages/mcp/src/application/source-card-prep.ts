@@ -1,5 +1,5 @@
 import type { EditPlan, PlanIssue, Visual } from '@reelsmith/schema';
-import { SourceCardSlots, type SourceCardData } from '@reelsmith/viz';
+import { SourceCardSlots, type FractionBox, type SourceCardData } from '@reelsmith/viz';
 import { quoteBoxes } from '../domain/source-text-match.js';
 import type { BrollLibrary, SeenTextLine } from '../ports/broll-library.port.js';
 import type { BrollMedia, BrollProbe } from '../ports/broll-probe.port.js';
@@ -82,7 +82,8 @@ async function probeImage(deps: SourceCardDeps, path: string): Promise<BrollMedi
 async function seenText(broll: SourceCardDeps['broll'], media: BrollMedia): Promise<Seen> {
   if (broll?.findText === undefined) return 'no-finder';
   const size = decodeSize(media);
-  const frames = await broll.findText({ path: media.path, atMs: [0], size });
+  // A finder that throws could not look, the same as one that answers undefined.
+  const frames = await broll.findText({ path: media.path, atMs: [0], size }).catch(() => undefined);
   return frames === undefined ? 'no-finder' : { lines: frames[0] ?? [] };
 }
 
@@ -100,8 +101,17 @@ type Quote = SourceCardData['quotes'][number];
 
 function withBoxes(quote: Quote, seen: Seen | undefined): Quote {
   if (quote.boxes !== undefined || seen === undefined || seen === 'no-finder') return quote;
-  const boxes = quoteBoxes(quote.text, seen.lines);
-  return boxes === undefined ? quote : { ...quote, boxes };
+  const boxes = (quoteBoxes(quote.text, seen.lines) ?? []).flatMap(clampBox);
+  return boxes.length === 0 ? quote : { ...quote, boxes };
+}
+
+/** A found box kept inside the image; none when nothing of it is left. */
+function clampBox(box: FractionBox): FractionBox[] {
+  const x = Math.min(1, Math.max(0, box.x));
+  const y = Math.min(1, Math.max(0, box.y));
+  const width = Math.min(box.x + box.width, 1) - x;
+  const height = Math.min(box.y + box.height, 1) - y;
+  return width > 0 && height > 0 ? [{ x, y, width, height }] : [];
 }
 
 function notFound(path: string, seen: Seen | undefined): PlanIssue {
