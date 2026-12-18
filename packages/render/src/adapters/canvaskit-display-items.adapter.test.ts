@@ -126,4 +126,19 @@ describe('canvaskit item effects', { timeout: 30_000 }, () => {
     const { region } = paint(await real(), [{ ...RECT, fill: 'accent', gradient, transform }]);
     expect(pixel(region, 290, 190)[2] ?? 0).toBeGreaterThan(200);
   });
+
+  it('joins stroke corners as miters by default and rounds them when asked', async () => {
+    const corner = {
+      kind: 'path',
+      d: 'M 200 200 L 400 200 L 400 400',
+      stroke: { color: '#ff0000ff', widthPx: 40 },
+    } as const;
+    const painter = await real();
+    // The outer corner tip at (418, 182): inside a miter, 25 px from the joint, so outside a
+    // round join of radius 20.
+    expect(pixel(paint(painter, [corner]).region, 417, 183)[3]).toBe(255);
+    const round = { ...corner, stroke: { ...corner.stroke, join: 'round' } } as const;
+    expect(pixel(paint(painter, [round]).region, 417, 183)[3]).toBe(0);
+    expect(pixel(paint(painter, [round]).region, 410, 190)[3]).toBe(255);
+  });
 });

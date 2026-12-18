@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { glyphSlot } from '../../domain/glyph.js';
 import { slotText } from '../../domain/slots.js';
 
 export const KeyWordSlots = z.strictObject({
@@ -6,6 +7,8 @@ export const KeyWordSlots = z.strictObject({
   word: slotText(24),
   /** An optional short line under it, from the speaker's own words. */
   sub: slotText(48).optional(),
+  /** An optional icon ("icon:rocket") or emoji ("emoji:🔥") drawn above the word. */
+  glyph: glyphSlot.optional(),
 });
 
 export type KeyWordData = z.output<typeof KeyWordSlots>;

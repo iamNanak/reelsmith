@@ -85,6 +85,12 @@ function strokePaint(ctx: ItemContext, item: DisplayPath): Paint | undefined {
   paint.setStyle(ck.PaintStyle.Stroke);
   paint.setStrokeWidth(item.stroke.widthPx);
   paint.setStrokeCap(caps[item.stroke.cap ?? 'butt']);
+  const joins = {
+    miter: ck.StrokeJoin.Miter,
+    round: ck.StrokeJoin.Round,
+    bevel: ck.StrokeJoin.Bevel,
+  };
+  if (item.stroke.join !== undefined) paint.setStrokeJoin(joins[item.stroke.join]);
   return paint;
 }
 

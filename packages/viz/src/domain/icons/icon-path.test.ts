@@ -102,7 +102,7 @@ describe('iconItems', () => {
     expect(items).toHaveLength(4);
     for (const item of items) {
       expect(item.kind).toBe('path');
-      expect(item.stroke).toEqual({ color: 'text', widthPx: 4, cap: 'round' });
+      expect(item.stroke).toEqual({ color: 'text', widthPx: 4, cap: 'round', join: 'round' });
       expect(item.fill).toBeUndefined();
       for (const [x, y] of coordinates(item.d)) {
         expect(x).toBeGreaterThanOrEqual(100);

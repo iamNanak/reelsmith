@@ -120,7 +120,7 @@ function piecesOf(name: string): readonly Piece[] | undefined {
 
 /**
  * The named Lucide icon as stroked path items, scaled uniformly to fit `box` and centred in it,
- * with Lucide's 2-unit round-capped stroke. Elements Lucide fills (`fill="currentColor"`) are
+ * with Lucide's 2-unit stroke, round-capped and round-joined. Elements Lucide fills (`fill="currentColor"`) are
  * filled too. Empty for an unknown icon.
  */
 export function iconItems(
@@ -138,7 +138,7 @@ export function iconItems(
       {
         kind: 'path',
         d,
-        stroke: { color, widthPx: STROKE * s, cap: 'round' },
+        stroke: { color, widthPx: STROKE * s, cap: 'round', join: 'round' },
         ...(piece.filled ? { fill: color } : {}),
         ...(opacity === undefined ? {} : { opacity }),
       },

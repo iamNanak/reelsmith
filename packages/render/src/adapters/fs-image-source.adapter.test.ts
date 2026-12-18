@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
@@ -58,5 +58,31 @@ describe('createFsImageSource', () => {
     expect(images.image(a)).toBe(first);
     images.image(b);
     expect(images.image(a)).not.toBe(first);
+  });
+
+  describe('emoji refs', () => {
+    const emojiDir = mkdtempSync(join(tmpdir(), 'rs-emoji-'));
+    mkdirSync(join(emojiDir, 'noto'));
+    const canvas = createCanvas(4, 4);
+    canvas.getContext('2d').fillRect(0, 0, 4, 4);
+    writeFileSync(join(emojiDir, 'noto', 'emoji_u1f525.png'), canvas.toBuffer('image/png'));
+    const emoji = { dir: emojiDir, fileFor: (code: string) => `noto/emoji_u${code}.png` };
+
+    it('decodes emoji:<code> from the emoji pack folder', () => {
+      const image = createFsImageSource({ emoji }).image('emoji:1f525');
+      expect(image).toMatchObject({ width: 4, height: 4 });
+      expect(image?.data.length).toBe(4 * 4 * 4);
+    });
+
+    it('knows no emoji without the pack option, or when its file is missing', () => {
+      expect(createFsImageSource().image('emoji:1f525')).toBeUndefined();
+      expect(createFsImageSource({ emoji }).image('emoji:1f600')).toBeUndefined();
+      expect(createFsImageSource({ emoji }).image('emoji:../noto/emoji_u1f525')).toBeUndefined();
+    });
+
+    it('still decodes pictures by absolute path with the pack option', () => {
+      const image = createFsImageSource({ emoji }).image(picture('also.png', 2, 2));
+      expect(image).toMatchObject({ width: 2, height: 2 });
+    });
   });
 });

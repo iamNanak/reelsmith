@@ -36,7 +36,8 @@ function pathSvg(item: Extract<DisplayItem, { kind: 'path' }>): string {
   let stroke = '';
   if (item.stroke !== undefined) {
     const s = item.stroke;
-    stroke = ` stroke="${color(s.color)}" stroke-opacity="${String(alpha(s.color, item.opacity))}" stroke-width="${String(s.widthPx)}" stroke-linecap="${s.cap ?? 'butt'}" stroke-linejoin="round"`;
+    stroke = ` stroke="${color(s.color)}" stroke-opacity="${String(alpha(s.color, item.opacity))}" stroke-width="${String(s.widthPx)}" stroke-linecap="${s.cap ?? 'butt'}"`;
+    if (s.join !== undefined) stroke += ` stroke-linejoin="${s.join}"`;
     if (item.trim !== undefined) {
       const length = Math.max(0, item.trim.end - item.trim.start);
       stroke += ` pathLength="1" stroke-dasharray="${String(length)} 2" stroke-dashoffset="${String(-item.trim.start)}"`;

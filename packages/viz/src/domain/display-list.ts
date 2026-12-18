@@ -52,6 +52,8 @@ export interface DisplayStroke {
   readonly color: DisplayColor;
   readonly widthPx: number;
   readonly cap?: 'butt' | 'round' | 'square';
+  /** How corners are joined. Missing means the painter's default (miter). */
+  readonly join?: 'miter' | 'round' | 'bevel';
 }
 
 export interface DisplayPath extends ItemBase {

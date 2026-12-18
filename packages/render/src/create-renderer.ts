@@ -102,7 +102,8 @@ export function createRenderer(deps: RendererDeps): Renderer {
     captionDesign: DEFAULT_CAPTION_DESIGN,
     faceTracks: createFsFaceTrackSource(),
     ...(deps.visualFrames === undefined ? {} : { visualFrames: deps.visualFrames }),
-    images: deps.images ?? createFsImageSource(),
+    images:
+      deps.images ?? createFsImageSource(deps.emojis === undefined ? {} : { emoji: deps.emojis }),
     imageDecoder: deps.imageDecoder ?? createNapiImageDecoder(),
     ...(deps.emojis === undefined
       ? {}

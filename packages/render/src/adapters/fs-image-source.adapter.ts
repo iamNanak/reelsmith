@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { createCanvas, Image } from '@napi-rs/canvas';
 import type { ImageSource, RgbaImage } from '../ports/display-list-painter.port.js';
 
@@ -10,12 +10,17 @@ export interface FsImageSourceOptions {
   readonly maxBytes?: number;
   /** Decoded pictures kept in memory, most recently used first. */
   readonly maxCached?: number;
+  /** The emoji pack: `emoji:<code>` refs decode from `join(dir, fileFor(code))`. */
+  readonly emoji?: { readonly dir: string; readonly fileFor: (code: string) => string };
 }
 
 const IMAGE_FILE = /\.(?:jpe?g|png|webp)$/iu;
 const DEFAULTS = { maxSide: 2160, maxBytes: 40 * 1024 * 1024, maxCached: 8 };
+const EMOJI_PREFIX = 'emoji:';
+/** Code points in hex joined by `_`, as viz writes them: never a path of its own. */
+const EMOJI_CODE = /^[0-9a-f]{4,6}(?:_[0-9a-f]{4,6})*$/u;
 
-function decode(path: string, options: typeof DEFAULTS): RgbaImage | undefined {
+function decode(path: string, options: Limits): RgbaImage | undefined {
   if (!isAbsolute(path) || !IMAGE_FILE.test(path)) return undefined;
   try {
     if (statSync(path).size > options.maxBytes) return undefined;
@@ -37,12 +42,24 @@ function decode(path: string, options: typeof DEFAULTS): RgbaImage | undefined {
   }
 }
 
+type Limits = typeof DEFAULTS;
+
+/** The file a ref names: an absolute path as is, `emoji:<code>` inside the emoji pack. */
+function fileOf(ref: string, emoji: FsImageSourceOptions['emoji']): string | undefined {
+  if (!ref.startsWith(EMOJI_PREFIX)) return ref;
+  const code = ref.slice(EMOJI_PREFIX.length);
+  if (emoji === undefined || !EMOJI_CODE.test(code)) return undefined;
+  return join(emoji.dir, emoji.fileFor(code));
+}
+
 /**
- * Pictures that display lists name by absolute path (JPEG, PNG, WebP), decoded synchronously
- * with Skia on first use and kept in a small cache. Anything else is unknown (undefined).
+ * Pictures that display lists name by absolute path (JPEG, PNG, WebP), or as `emoji:<code>`
+ * from the emoji pack when `emoji` is given, decoded synchronously with Skia on first use and
+ * kept in a small cache. Anything else is unknown (undefined).
  */
 export function createFsImageSource(options: FsImageSourceOptions = {}): ImageSource {
-  const settings = { ...DEFAULTS, ...options };
+  const { emoji, ...limits } = options;
+  const settings: Limits = { ...DEFAULTS, ...limits };
   const cache = new Map<string, RgbaImage | undefined>();
   return {
     image(ref) {
@@ -52,7 +69,8 @@ export function createFsImageSource(options: FsImageSourceOptions = {}): ImageSo
         cache.set(ref, hit);
         return hit;
       }
-      const decoded = decode(ref, settings);
+      const file = fileOf(ref, emoji);
+      const decoded = file === undefined ? undefined : decode(file, settings);
       cache.set(ref, decoded);
       const oldest = cache.keys().next().value;
       if (cache.size > settings.maxCached && oldest !== undefined) cache.delete(oldest);

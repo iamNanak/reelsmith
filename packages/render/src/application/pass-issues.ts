@@ -22,6 +22,17 @@ function hookImageIssue(missing: readonly string[]): PlanIssue | undefined {
   };
 }
 
+/** Images the visuals named that were not found; an emoji among them asks for the pack. */
+function missingImageIssue(missing: readonly string[]): PlanIssue | undefined {
+  if (missing.length === 0) return undefined;
+  const message = `Visual images not found, so they were skipped: ${missing.join(', ')}.`;
+  const issue = warning('VISUAL_IMAGE_MISSING', message);
+  if (!missing.some((ref) => ref.startsWith('emoji:'))) return issue;
+  const hint =
+    'Install the emoji pack with install_assets { "ids": ["emoji:noto"] }, then render again.';
+  return { ...issue, hint };
+}
+
 /** The passes' own warnings, counted while the frames were drawn. */
 export function passIssues(passes: FramePasses): PlanIssue[] {
   const issues: PlanIssue[] = [];
@@ -30,10 +41,8 @@ export function passIssues(passes: FramePasses): PlanIssue[] {
     const message = `${String(misses)} frames had no person mask, so the cue covers the speaker there.`;
     issues.push(warning('MASK_UNAVAILABLE', message));
   }
-  if (passes.missingImages.length > 0) {
-    const message = `Visual images not found, so they were skipped: ${passes.missingImages.join(', ')}.`;
-    issues.push(warning('VISUAL_IMAGE_MISSING', message));
-  }
+  const images = missingImageIssue(passes.missingImages);
+  if (images !== undefined) issues.push(images);
   if (passes.emptySplitFrames > 0) {
     const message = `${String(passes.emptySplitFrames)} split-screen frames had nothing to show in the top half, so it stayed black.`;
     issues.push(warning('SPLIT_PANEL_EMPTY', message));
