@@ -58,7 +58,7 @@ function itemShape(item: DisplayItem): string {
       return `<text x="${String(item.x)}" y="${String(baseline)}" font-family="${item.font.family}, Helvetica, Arial, sans-serif" font-weight="${String(item.font.weight)}" font-size="${String(item.font.sizePx)}" text-anchor="${anchor}" fill="${color(item.color)}" fill-opacity="${String(alpha(item.color, item.opacity))}">${escape(item.text)}</text>`;
     }
     case 'image':
-      return `<rect x="${String(item.x)}" y="${String(item.y)}" width="${String(item.width)}" height="${String(item.height)}" fill="#4a5568" fill-opacity="${String(item.opacity ?? 1)}"/><text x="${String(item.x + 12)}" y="${String(item.y + 40)}" font-size="28" fill="#fff">${escape(item.ref)}</text>`;
+      return `<rect x="${String(item.x)}" y="${String(item.y)}" width="${String(item.width)}" height="${String(item.height)}" fill="#4a5568" fill-opacity="${String(item.opacity ?? 1)}"${item.fit === 'contain' ? ' preserveAspectRatio="xMidYMid meet"' : ''}/><text x="${String(item.x + 12)}" y="${String(item.y + 40)}" font-size="28" fill="#fff">${escape(item.ref)}</text>`;
   }
 }
 

@@ -1,6 +1,7 @@
 import type { Canvas, Paint, Paragraph, Path, TypefaceFontProvider } from 'canvaskit-wasm';
 import { resolveColor, type Rgba } from '../domain/display-color.js';
 import type { Rect } from '../domain/geometry.js';
+import { containRect } from '../domain/contain-rect.js';
 import { coverSource } from '../domain/image-cover.js';
 import type { ImageSource } from '../ports/display-list-painter.port.js';
 import type {
@@ -206,11 +207,13 @@ function imageDrawable(ctx: ItemContext, item: DisplayImage): Drawable | undefin
   const crop = coverSource(pixels, item, item.cover);
   const src = ck.XYWHRect(crop.x, crop.y, crop.width, crop.height);
   const bounds = { x: item.x, y: item.y, width: item.width, height: item.height };
+  const contained = item.fit === 'contain' && item.cover === undefined;
+  const target = contained ? containRect(pixels, bounds) : bounds;
   return {
     bounds,
     draw: (canvas) => {
       // Mitchell cubic: a slow Ken Burns move stays sharp and never shimmers frame to frame.
-      const dest = ck.XYWHRect(item.x, item.y, item.width, item.height);
+      const dest = ck.XYWHRect(target.x, target.y, target.width, target.height);
       canvas.save();
       if (item.radius !== undefined && item.radius > 0)
         roundedClip(canvas, ck, { rect: dest, radius: item.radius });

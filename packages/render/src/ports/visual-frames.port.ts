@@ -118,6 +118,8 @@ export interface DisplayImage extends Fades {
   readonly width: number;
   readonly height: number;
   readonly cover?: ImageCover;
+  /** `contain`: draw the whole picture, aspect kept, centred in the box. Ignored with `cover`. */
+  readonly fit?: 'contain';
   /** `ref` is a video clip: draw its frame at this time (ms from the clip's start). */
   readonly frameMs?: number;
   /** Rounded clip of the picture, in px. */

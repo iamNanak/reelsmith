@@ -1,6 +1,6 @@
 import type { Analysis, Canvas, EditPlan } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { movableCaptionIssues } from './visual-issues.js';
+import { movableCaptionIssues, visualImageIssues } from './visual-issues.js';
 
 const visual = {
   id: 'v1',
@@ -42,5 +42,23 @@ describe('movableCaptionIssues', () => {
     const silent = planOn(['16:9'], { captions: { enabled: false } } as Partial<EditPlan>);
     expect(movableCaptionIssues(silent, tracked)).toEqual([]);
     expect(movableCaptionIssues(planOn(['16:9'], { visuals: [] }), tracked)).toEqual([]);
+  });
+});
+
+describe('visualImageIssues', () => {
+  it('does not treat icon: and emoji: refs as files', () => {
+    const plan = planOn(['9:16'], {
+      visuals: [{ ...visual, data: { image: 'icon:rocket', items: [{ image: 'emoji:🔥' }] } }],
+    });
+    expect(visualImageIssues(plan, new Set())).toEqual([]);
+  });
+
+  it('still flags a relative file path', () => {
+    const plan = planOn(['9:16'], {
+      visuals: [{ ...visual, data: { image: 'cup.png' } }],
+    });
+    expect(visualImageIssues(plan, new Set()).map((issue) => issue.code)).toEqual([
+      'VISUAL_IMAGE_PATH',
+    ]);
   });
 });

@@ -104,6 +104,8 @@ interface ImageRef {
   readonly file: string;
 }
 
+/** `icon:<name>` and `emoji:<emoji>` are glyphs, not files. */
+const GLYPH_REF = /^(?:icon|emoji):/u;
 const IMAGE_KEYS = new Set(['image', 'video', 'logo']);
 
 function imagePaths(value: unknown, path: string): ImageRef[] {
@@ -112,8 +114,9 @@ function imagePaths(value: unknown, path: string): ImageRef[] {
   }
   return Object.entries(value).flatMap(([key, inner]) => {
     const here = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
-    return IMAGE_KEYS.has(key) && typeof inner === 'string'
-      ? [{ path: here, file: inner }]
-      : imagePaths(inner, here);
+    if (IMAGE_KEYS.has(key) && typeof inner === 'string') {
+      return GLYPH_REF.test(inner) ? [] : [{ path: here, file: inner }];
+    }
+    return imagePaths(inner, here);
   });
 }

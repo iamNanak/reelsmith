@@ -118,6 +118,8 @@ export interface DisplayImage extends ItemBase {
   readonly height: number;
   /** Crop to fill the box instead of stretching the whole picture into it. */
   readonly cover?: ImageCover;
+  /** `contain`: draw the whole picture, aspect kept, centred in the box. Ignored with `cover`. */
+  readonly fit?: 'contain';
   /** `ref` is a video: show its frame at this time, in ms from the clip's start. */
   readonly frameMs?: number;
   /** Rounded clip of the picture, in px. */

@@ -9,7 +9,7 @@ export function slotText(maxLength: number) {
   return visibleTextSchema(maxLength);
 }
 
-const IMAGE_FILE = /\.(?:jpe?g|png|webp)$/iu;
+export const IMAGE_FILE = /\.(?:jpe?g|png|webp)$/iu;
 
 /** Absolute path of a JPEG, PNG or WebP on this computer; `error` says where to get one. */
 export function imagePathSlot(error: string) {

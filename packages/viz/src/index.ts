@@ -46,6 +46,7 @@ export {
 } from './domain/motion-timing.js';
 export { ENTRANCE_NAMES, type EntranceName } from './domain/entrances.js';
 export { entranceSlot } from './domain/slots.js';
+export { pictureItems, pictureSlot, type Picture } from './domain/picture.js';
 export { glyphItems, glyphSlot, parseGlyph, type Glyph } from './domain/glyph.js';
 export { safeBox, type Box } from './domain/safe-area.js';
 export {

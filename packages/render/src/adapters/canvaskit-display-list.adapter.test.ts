@@ -178,4 +178,20 @@ describe('canvaskit display lists', { timeout: 30_000 }, () => {
     expect(left.red).toBeGreaterThan(left.blue * 20);
     expect(right.blue).toBeGreaterThan(right.red * 20);
   });
+
+  it('draws a contained picture whole, centred, without stretching', async () => {
+    const painter = await real();
+    const data = new Uint8Array(20 * 10 * 4);
+    for (let i = 0; i < 200; i += 1) data.set([255, 0, 0, 255], i * 4);
+    const images: ImageSource = { image: () => ({ width: 20, height: 10, data }) };
+    const box = { kind: 'image', ref: 'red', x: 100, y: 100, width: 40, height: 40 } as const;
+    const { region } = paint(painter, [{ ...box, fit: 'contain' }], images);
+    expect(pixel(region, 120, 109)[3]).toBe(0);
+    expect(pixel(region, 120, 110)).toEqual([255, 0, 0, 255]);
+    expect(pixel(region, 120, 129)).toEqual([255, 0, 0, 255]);
+    expect(pixel(region, 120, 130)[3]).toBe(0);
+    // Without fit the same picture is stretched over every row of the box.
+    const stretched = paint(painter, [box], images).region;
+    expect(pixel(stretched, 120, 105)[3]).toBe(255);
+  });
 });
