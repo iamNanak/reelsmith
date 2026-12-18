@@ -88,3 +88,23 @@ Every visual takes an optional `data.entrance`: `fade`, `rise`, `pop`, `bounce`,
   change it only when a beat calls for it.
 - Never on `layout: "split"`: a split always cuts in hard, and the plan warns
   `ENTRANCE_ON_SPLIT`.
+
+## Quoting a real web page
+
+When the speaker cites a real article, study or post and its exact wording matters, use
+`source-card`: it shows the page screenshot, zooms to the quoted sentence and marks it as it is
+spoken. For a social post, or when there is no screenshot, keep `receipt-card`.
+
+- **Capture.** Reelsmith never opens the page. Use your own browser tool, or ask the user to save
+  a screenshot. In Claude in Chrome, scroll the quote into view (it captures the visible part
+  only), then use the `computer` action `screenshot` with `save_to_disk: true` at the default
+  scale 1. It returns a path in a temp folder that gets cleaned, so copy the file to a lasting
+  folder (for example `~/Movies/Reelsmith/sources/`) and pass that absolute path as `image`.
+- **Quotes.** Put each quoted sentence in `quotes[].text` exactly as written on the page (1-3
+  quotes, 240 characters each). Leave `imageSize` out; `plan_edit` fills it. On Windows and Linux
+  also pass `boxes` (one per text line, as 0-1 fractions of the screenshot); on macOS `plan_edit`
+  finds them.
+- **Privacy.** Never capture chats, inboxes, logged-in dashboards, or other people's names and
+  avatars. Crop or blur first.
+- **Warnings.** `SOURCE_TEXT_NOT_FOUND`: the text differs from the page, so fix the copy. `SOURCE_TEXT_SMALL`: re-take the
+  screenshot at 150 % browser zoom.

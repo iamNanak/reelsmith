@@ -96,20 +96,19 @@ Writing the text:
 - **3–5 words where you can, 8 at most** (60 characters and 3 lines at most; the engine breaks
   the lines and shows them in capitals).
 - **Numbers as digits:** `3 mistakes`, not `three mistakes`.
-- **No emoji** (rejected with `HOOK_TEXT_UNSUPPORTED`). Hindi in Devanagari works.
+- **No emoji** (`HOOK_TEXT_UNSUPPORTED`). Hindi in Devanagari works.
 - **Not a copy of the first spoken sentence:** the captions already say that. Promise the
   outcome instead ("Why your 5K time is stuck", not "So today I want to talk about running").
 
 Timing: set `untilWord` to the **last word of the spoken opening line**, so the card shows for
 2–4 seconds and leaves as the speaker moves on. Without it the card shows for 3 s; it is always
-kept between 1.5 and 5 s. Cut warm-up before the hook as usual (section 3): the card starts at
-the first frame of the reel.
+kept between 1.5 and 5 s. The card starts at the reel's first frame, so cut warm-up first.
 
 Choices (leave them out for the defaults):
 
 - `preset`: `pills` (default; a rounded plate behind each line, the safe all-round choice) or
   `box` (one dark box behind the block, first line in an accent colour; news and bold claims).
-  Both are engineering stand-ins until the designer's presets land; `list_assets` lists them.
+  Both are stand-ins until the designer's presets land.
 - `palette`: `pills`: `white` (default), `lime`, `ink`. `box`: `ink` (default), `paper`,
   `night`. Use `"captions"` to match the caption highlight, but only with a caption preset whose
   spoken word is a bright colour (`classic`, `word-pop`, `word-cut`, `reveal`, `handwritten`,
@@ -126,8 +125,7 @@ The hook wins the first seconds: with a hook card, the first featured cue and an
 start after the card ends. The engine moves one that you plan inside the hook time, with a
 warning (`HOOK_OVERLAPS_CUE`, `HOOK_OVERLAPS_SPLIT`), so plan them after it.
 
-Change or remove it later with `revise`: `set_style_slot` (slot `hook`, the whole object) or
-`clear_style_slot` (slot `hook`).
+Change or remove it later with `revise`: `set_style_slot` or `clear_style_slot` (slot `hook`).
 
 ### B-roll (your own pictures)
 
@@ -142,13 +140,12 @@ B-roll is a picture or clip the user gave you, shown over the speaker for a few 
 
 Rules of thumb:
 
-- **At most one B-roll every 3–4 seconds.** More than that feels busy.
-- **Leave the first sentence to the speaker.**
+- **At most one B-roll every 3–4 seconds**, and leave the first sentence to the speaker.
 - **Never over the hook card.** Full, fit, split and cutout wait for the hook to end; card and
   overlay stay but the hook draws on top.
 - **Check every B-roll's middle frame with `look`** before you call the reel done.
 
-Pick a `transition` by name from the list in `list_assets`; leave it out for the default (fade). Split layouts always cut in and out, so leave `transition` out for them.
+Pick a `transition` by name from `list_assets`; leave it out for the default (fade), and always for split layouts (they cut).
 
 ## 3. Shaping the clip around the beats
 
@@ -275,18 +272,20 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
 - **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
   counter or chart. Don't feature the same number as a Mural word in the same seconds.
 - **Open on a person, not a chart.** A full-screen visual in the first seconds reads like an
-  ad. If the hook needs the number, use the split layout so the speaker stays in view.
+  ad. If the hook needs the number, use split so the speaker stays in view.
 - **Visuals that read:** one idea, a number or short label in large type, one highlight. Hold a
   comparison about 1.5 s and each list item 1 s or more; under 0.6 s is gone before it is read
   (`VISUAL_TOO_SHORT`). Never the same visual twice (`VISUAL_DUPLICATE`) or the same template
   twice in a row (`VISUAL_REPEAT`).
+- **Quoting a real page:** when the speaker cites an article or study and its exact words matter,
+  use `source-card` (screenshot `image`; each sentence exact in `quotes[].text`). Social post or
+  no screenshot: `receipt-card`. Never capture chats, inboxes or logged-in pages.
 - **Sharp footage:** keep the footage at 1.3× or less of its own size (`FOOTAGE_UPSCALED`). A
   punch-in of 1.1–1.15 with the default accents stays under it on a full-HD clip; landscape
-  footage on 9:16 is already about 1.8× before any move.
+  footage on 9:16 is already about 1.8×.
 - **Split screen:** at most one visual with `layout: "split"`, for the hook number, anchored to
-  2–5 s of words. With a hook card, anchor it after the card ends (it is moved there anyway,
-  with `HOOK_OVERLAPS_SPLIT`). The visual fills the top half and the speaker the bottom half, with hard cuts
-  in and out on its words. Keep the hook word in `captions.emphasis`: the captions stay on the
+  2–5 s of words. With a hook card, anchor it after the card ends (else it is moved there, with
+  `HOOK_OVERLAPS_SPLIT`). The visual fills the top half, the speaker the bottom, with hard cuts. Keep the hook word in `captions.emphasis`: the captions stay on the
   speaker half, but the Mural big-word cue is hidden while the split is on. Only 9:16 and 1:1
   split; other canvases show the visual full-screen.
 - **Motion family:** `style.slots.motion.family` sets how every visual in the reel enters:
