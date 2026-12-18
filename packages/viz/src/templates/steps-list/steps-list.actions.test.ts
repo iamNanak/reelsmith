@@ -32,6 +32,14 @@ describe('steps-list actions', () => {
     expect(validateVisual(list([{ atWord: 1, do: 'focus', target: '1' }]))).toEqual([]);
   });
 
+  it('reports target "0" and one past the last step ("4" of three) as unknown', () => {
+    for (const target of ['0', '4']) {
+      expect(validateVisual(list([{ atWord: 1, do: 'focus', target }]))).toEqual([
+        expect.objectContaining({ code: 'ACTION_TARGET_UNKNOWN' }),
+      ]);
+    }
+  });
+
   describe('with reveals', () => {
     const reveals = list([
       { atWord: 2, do: 'reveal', target: '2' },
