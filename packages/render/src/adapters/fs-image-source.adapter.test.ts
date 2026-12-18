@@ -50,6 +50,14 @@ describe('createFsImageSource', () => {
     expect(createFsImageSource({ maxBytes: 10 }).image(picture('small.png', 4, 4))).toBeUndefined();
   });
 
+  it('finds a picture written after a miss, with the same source', () => {
+    const images = createFsImageSource();
+    const later = join(dir, 'later.png');
+    expect(images.image(later)).toBeUndefined();
+    picture('later.png', 3, 3);
+    expect(images.image(later)).toMatchObject({ width: 3, height: 3 });
+  });
+
   it('decodes each picture once while it stays in the cache', () => {
     const images = createFsImageSource({ maxCached: 1 });
     const a = picture('a.png', 2, 2);
@@ -78,6 +86,13 @@ describe('createFsImageSource', () => {
       expect(createFsImageSource().image('emoji:1f525')).toBeUndefined();
       expect(createFsImageSource({ emoji }).image('emoji:1f600')).toBeUndefined();
       expect(createFsImageSource({ emoji }).image('emoji:../noto/emoji_u1f525')).toBeUndefined();
+    });
+
+    it('finds an emoji installed after a miss, with the same source', () => {
+      const images = createFsImageSource({ emoji });
+      expect(images.image('emoji:1f680')).toBeUndefined();
+      writeFileSync(join(emojiDir, 'noto', 'emoji_u1f680.png'), canvas.toBuffer('image/png'));
+      expect(images.image('emoji:1f680')).toMatchObject({ width: 4, height: 4 });
     });
 
     it('still decodes pictures by absolute path with the pack option', () => {

@@ -55,22 +55,25 @@ function fileOf(ref: string, emoji: FsImageSourceOptions['emoji']): string | und
 /**
  * Pictures that display lists name by absolute path (JPEG, PNG, WebP), or as `emoji:<code>`
  * from the emoji pack when `emoji` is given, decoded synchronously with Skia on first use and
- * kept in a small cache. Anything else is unknown (undefined).
+ * kept in a small cache. Anything else is unknown (undefined). Misses are never cached: the
+ * source lives as long as the server, so a picture or emoji pack installed after a miss is
+ * found on the next look.
  */
 export function createFsImageSource(options: FsImageSourceOptions = {}): ImageSource {
   const { emoji, ...limits } = options;
   const settings: Limits = { ...DEFAULTS, ...limits };
-  const cache = new Map<string, RgbaImage | undefined>();
+  const cache = new Map<string, RgbaImage>();
   return {
     image(ref) {
-      if (cache.has(ref)) {
-        const hit = cache.get(ref);
+      const hit = cache.get(ref);
+      if (hit !== undefined) {
         cache.delete(ref);
         cache.set(ref, hit);
         return hit;
       }
       const file = fileOf(ref, emoji);
       const decoded = file === undefined ? undefined : decode(file, settings);
+      if (decoded === undefined) return undefined;
       cache.set(ref, decoded);
       const oldest = cache.keys().next().value;
       if (cache.size > settings.maxCached && oldest !== undefined) cache.delete(oldest);
