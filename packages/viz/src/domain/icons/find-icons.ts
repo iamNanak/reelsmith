@@ -1,6 +1,6 @@
 import { EMOJI_TABLE, GLUE_WORDS } from '../emoji-keywords.js';
 import { ICON_PICKS } from './icon-picks.js';
-import { iconNames, iconShapeId, iconTags } from './lucide-icons.js';
+import { iconNames, currentIconName, iconTags } from './lucide-icons.js';
 
 /** One suggested Lucide icon: its glyph string for a visual, and a few of its search tags. */
 export interface IconMatch {
@@ -112,25 +112,26 @@ interface Scored {
   readonly score: number;
 }
 
-/** Every icon that scores above 0 (or is picked for the word), best first (ties: shorter, then A-Z), one per shape. */
+/**
+ * Every icon that scores above 0 (or is picked for the word), best first, one per shape.
+ * Aliases are scored too (so `home` still finds the house) but the result carries the
+ * current name and its tags. Ties go to the shorter name, then A-Z.
+ */
 function rank(words: readonly string[]): Scored[] {
   const terms = expand(words);
-  const scored: Scored[] = [];
+  const best = new Map<string, number>();
   for (const name of iconNames()) {
-    const tags = iconTags(name);
-    const score = scoreIcon(name, tags, terms) + pickBoost(name, words);
-    if (score > 0) {
-      scored.push({ name, tags, score });
+    const score = scoreIcon(name, iconTags(name), terms) + pickBoost(name, words);
+    const current = currentIconName(name) ?? name;
+    if (score > (best.get(current) ?? 0)) {
+      best.set(current, score);
     }
   }
-  scored.sort(
-    (a, b) => b.score - a.score || a.name.length - b.name.length || (a.name < b.name ? -1 : 1),
-  );
-  const seen = new Set<string | undefined>();
-  return scored.filter(({ name }) => {
-    const id = iconShapeId(name);
-    return !seen.has(id) && seen.add(id);
-  });
+  return [...best]
+    .map(([name, score]) => ({ name, tags: iconTags(name), score }))
+    .sort(
+      (a, b) => b.score - a.score || a.name.length - b.name.length || (a.name < b.name ? -1 : 1),
+    );
 }
 
 /**

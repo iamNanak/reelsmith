@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import tagIndex from './lucide-tags.json' with { type: 'json' };
-import { hasIcon, iconNames, iconNode, iconShapeId, iconTags } from './lucide-icons.js';
+import { hasIcon, iconNames, iconNode, currentIconName, iconTags } from './lucide-icons.js';
 
 describe('lucide icons', () => {
   it('lists well over 1500 icons, sorted', () => {
@@ -22,7 +22,8 @@ describe('lucide icons', () => {
   });
 
   it('gives an alias the same shape id and tags as its icon', () => {
-    expect(iconShapeId('home')).toBe(iconShapeId('house'));
+    expect(currentIconName('home')).toBe('house');
+    expect(currentIconName('house')).toBe('house');
     expect(iconTags('home')).toEqual(iconTags('house'));
   });
 

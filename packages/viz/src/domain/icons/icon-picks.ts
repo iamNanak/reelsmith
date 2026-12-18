@@ -2,7 +2,7 @@
  * Hand-picked Lucide icons for emoji rows, so a plain word finds the obvious icon first.
  * Keys are emoji codes as in the emoji table (`1f4b0` is the money bag). When a query word is
  * one of the row's words (or its name), these icons outrank every tag match, in this order.
- * Every name here is checked against the icon set by icon-picks.test.ts.
+ * Every name here must be a current Lucide name (not an alias); icon-picks.test.ts checks it.
  */
 export const ICON_PICKS: Readonly<Record<string, readonly string[]>> = {
   '1f4b0': ['indian-rupee', 'wallet', 'banknote', 'piggy-bank'],
@@ -14,7 +14,7 @@ export const ICON_PICKS: Readonly<Record<string, readonly string[]>> = {
   '1f4c8': ['trending-up', 'chart-line'],
   '1f4c9': ['trending-down'],
   '1f4ca': ['chart-column'],
-  '26a0': ['triangle-alert'],
+  '26a0': ['triangle-exclamation-point'],
   '2705': ['circle-check', 'trophy'],
   '274c': ['circle-x'],
   '1f64c': ['trophy', 'award'],
@@ -27,10 +27,10 @@ export const ICON_PICKS: Readonly<Record<string, readonly string[]>> = {
   '1f916': ['bot'],
   '1f4bb': ['laptop'],
   '2764': ['heart'],
-  '1f62d': ['frown'],
-  '1f622': ['frown'],
-  '1f602': ['laugh'],
-  '1f621': ['angry'],
+  '1f62d': ['face-slightly-frowning'],
+  '1f622': ['face-slightly-frowning'],
+  '1f602': ['face-grinning'],
+  '1f621': ['face-angry'],
   '1f525': ['flame'],
   '1f3af': ['target'],
   '1f440': ['eye'],
@@ -54,11 +54,11 @@ export const ICON_PICKS: Readonly<Record<string, readonly string[]>> = {
   '1f4e6': ['package'],
   '1f4e7': ['mail'],
   '1f5fa': ['map'],
-  '1f3e2': ['building-2'],
+  '1f3e2': ['building-complex'],
   '1f3eb': ['school'],
   '1f3e5': ['hospital'],
   '1f48a': ['pill'],
-  '1f3b5': ['music'],
+  '1f3b5': ['eighth-notes'],
   '1f3ae': ['gamepad-2'],
   '1f48e': ['gem'],
   '1f451': ['crown'],
@@ -90,5 +90,5 @@ export const ICON_PICKS: Readonly<Record<string, readonly string[]>> = {
   '1f436': ['dog'],
   '1f431': ['cat'],
   '1f308': ['rainbow'],
-  '1f30a': ['waves'],
+  '1f30a': ['waves-horizontal'],
 };

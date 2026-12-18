@@ -26,7 +26,7 @@ const CORE_ROWS: readonly EmojiRow[] = [
   row(
     '1f4b0',
     'money bag',
-    'money cash rich salary profit income revenue earn earned earning paisa paise rupees rupaye crore crores lakh lakhs dollars kamai',
+    'money cash rich salary profit income revenue earn earned earning paisa paise rupee rupees rupaye crore crores lakh lakhs dollars kamai',
   ),
   peak(
     '1f631',

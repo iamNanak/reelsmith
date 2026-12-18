@@ -82,7 +82,7 @@ function nameIndex(): NameIndex {
 
 /**
  * Every Lucide name with a shape, sorted, aliases included (`home` and `house`). Names that
- * share a shape have the same `iconShapeId`; search dedupes on it.
+ * share a shape have the same `currentIconName`; search dedupes on it.
  */
 export function iconNames(): readonly string[] {
   return nameIndex().names;
@@ -92,8 +92,11 @@ export function hasIcon(name: string): boolean {
   return nameIndex().shapeIds.has(name);
 }
 
-/** Same id for a name and its aliases; undefined for an unknown name. */
-export function iconShapeId(name: string): string | undefined {
+/**
+ * The current name of an icon, the one in the tag index: `home` gives `house`. Lucide drops
+ * aliases in later majors, so suggest this name; `hasIcon` still accepts the alias.
+ */
+export function currentIconName(name: string): string | undefined {
   return nameIndex().shapeIds.get(name);
 }
 
