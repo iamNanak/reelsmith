@@ -103,6 +103,8 @@ describe('split checks', () => {
       const issues = issuesFor(21_000, steps);
       expect(issues.map((issue) => issue.code)).toEqual(['SPLIT_TOO_LONG']);
       expect(issues[0]?.hint).toContain('20000 ms');
+      expect(issues[0]?.hint).toContain('a layout that keeps the face');
+      expect(issues[0]?.hint).toContain('if the template has one');
     });
 
     it('keeps the 6 s limit without actions or with an empty list', () => {

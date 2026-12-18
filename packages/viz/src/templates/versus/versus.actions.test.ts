@@ -114,7 +114,20 @@ describe('versus actions', () => {
     expect(text(settled, '₹25 L')?.color).toBe('background');
     expect(rects(settled, 'lose')).toHaveLength(1);
     expect(opacity(settled, 'Rent')).toBeCloseTo(0.35);
-    expect(ofKind(settled, 'text').filter((t) => t.color === 'accent')).toHaveLength(1);
+    expect(ofKind(settled, 'text').filter((t) => t.color === 'accent')).toEqual([]);
+  });
+
+  it('drops the accent from a toned side: lose right with highlight right', () => {
+    const data = { ...rentBuy, highlight: 'right' };
+    const visual = board([{ atWord: 5, do: 'lose', target: 'right' }], data);
+    const before = frameAt(visual, at(5) - 50);
+    expect(text(before, 'Buy')?.color).toBe('accent');
+    const settled = frameAt(visual, after(5));
+    const right = ofKind(settled, 'text').filter((t) => ['Buy', '₹25 L'].includes(t.text));
+    expect(right).toHaveLength(2);
+    expect(right.filter((t) => t.color === 'accent')).toEqual([]);
+    expect(text(settled, 'Buy')?.color).toBe('text');
+    expect(rects(settled, 'lose')).toHaveLength(1);
   });
 
   it('tints the cards when the sides have no values', () => {

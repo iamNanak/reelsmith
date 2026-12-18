@@ -64,13 +64,13 @@ function rowItems(ctx: FrameContext, rc: RowContext, row: number): DisplayItem[]
   const cells = (data.rows[row]?.cells ?? []).flatMap((value, col) => {
     const id = cellId(row, col);
     const filling = rc.reveals.newest?.id === id ? rc.reveals.newest.startMs : undefined;
-    const revealedAt = rc.reveals.first.get(id);
+    const poppedAt = rc.reveals.popAt.get(id);
     return cellItems(ctx, {
       box: { x: x + colLeft(table, col), y: top, width: table.colWidth, height: table.rowHeight },
       ...{ table, value, path: `data.rows[${String(row)}].cells[${String(col)}]` },
       hasText: value !== '' || revealTexts(data.actions, id).length > 0,
       state: rc.board.target(id),
-      ...(revealedAt === undefined ? {} : { revealedAt }),
+      ...(poppedAt === undefined ? {} : { poppedAt }),
       ...(filling === undefined ? {} : { fillingAt: filling }),
     });
   });
@@ -134,7 +134,7 @@ function frame(data: BuildUpTableData, ctx: FrameContext): DisplayItem[] {
 export const buildUpTableTemplate = defineTemplate({
   id: 'build-up-table',
   summary:
-    'A comparison table: row labels down the left, 2–3 value columns. With `reveal` actions each cell waits as "?" and fills in (accent outline and a pop) as its value is spoken, until the whole comparison is on screen; without actions every cell shows at once. Lower plate: at most 2 rows. Targets are cells "<row>.<col>", 1-based ("2.1"). Data: title?, columns[2–3] (≤ 14), rows[2–5]{label (≤ 16), cells[one per column] (≤ 10, "" for empty)}, actions? [{atWord, do: reveal|focus|win|lose|pill|title, target?: "row.col" e.g. "2.1", text?}]',
+    'A comparison table: row labels down the left, 2–3 value columns. Only a cell with its own `reveal` action waits as "?" and fills in (accent outline and a pop) on its word; every other cell shows at once. Lower plate: at most 2 rows. Targets are cells "<row>.<col>", 1-based ("2.1"). Data: title?, columns[2–3] (≤ 14), rows[2–5]{label (≤ 16), cells[one per column] (≤ 10, "" for empty)}, actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): "row.col" e.g. "2.1", text?}]',
   layouts: ['full-screen', 'behind-speaker', 'lower-plate', 'split'],
   slots: BuildUpTableSlots,
   example: {

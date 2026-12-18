@@ -101,6 +101,8 @@ export function pillRoom(ctx: FrameContext, actions: readonly VisualAction[]): n
 
 /** The pill drawn in the `pillRoom` that starts at `top`: one width for every pill text. */
 export function pillItems({ ctx, actions, state }: ActionBoard, top: number): DisplayItem[] {
+  const { pill } = state;
+  if (pill === undefined) return [];
   const pad = pillPad(ctx);
   const y = top + Math.round(ctx.minTextPx * 0.5);
   const centre = ctx.box.x + ctx.box.width / 2;
@@ -116,17 +118,23 @@ export function pillItems({ ctx, actions, state }: ActionBoard, top: number): Di
       color: 'background',
     }),
   }));
-  const shown = blocks.findLast((b) => b.text === state.pill?.text);
-  if (state.pill === undefined || shown === undefined) return [];
+  const linesOf = (text: string | undefined) =>
+    blocks.findLast((b) => b.text === text)?.block.items;
+  const shown = linesOf(pill.text);
+  if (shown === undefined) return [];
+  const swapping = pill.progress < 1 && pill.prevText !== pill.text;
+  const swapped = swapping ? linesOf(pill.prevText) : undefined;
   const width = Math.max(...blocks.map((b) => b.block.width)) + 2 * pad;
-  const height = pillHeight(ctx);
   const rect: DisplayItem = {
     kind: 'rect',
-    ...{ x: centre - width / 2, y, width, height },
+    ...{ x: centre - width / 2, y, width, height: pillHeight(ctx) },
     fill: 'win',
-    radius: Math.round(height / 2),
+    radius: Math.round(pillHeight(ctx) / 2),
   };
-  return [rect, ...shown.block.items].map((item) => fadeItem(item, state.pill?.progress ?? 0));
+  // A later pill cross-fades its text from the one before; the shared-width rect stays up.
+  const old = (swapped ?? []).map((item) => fadeItem(item, 1 - pill.progress));
+  const fresh = shown.map((item) => fadeItem(item, pill.progress));
+  return [fadeItem(rect, swapped === undefined ? pill.progress : 1), ...old, ...fresh];
 }
 
 const firstY = (items: readonly DisplayItem[]): number | undefined => {

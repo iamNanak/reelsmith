@@ -11,9 +11,12 @@ import { textBlock } from '../../layout/text-items.js';
 import { roundedRectPath } from './rounded-rect.js';
 import { WAITING_TEXT, type TableLayout } from './table-layout.js';
 
-/** When reveals fired: each cell's first, and the newest of all (the cell being filled). */
+/**
+ * When reveals fired: each cell's latest pop (its first reveal, or a later one with new text),
+ * and the newest of all (the cell being filled).
+ */
 export interface RevealTimes {
-  readonly first: ReadonlyMap<string, number>;
+  readonly popAt: ReadonlyMap<string, number>;
   readonly newest?: { readonly id: string; readonly startMs: number };
 }
 
@@ -21,12 +24,12 @@ export interface RevealTimes {
 function reached(
   actions: readonly VisualAction[],
   motion: Motion,
-): { id: string; startMs: number }[] {
+): { id: string; startMs: number; swaps: boolean }[] {
   return actions.flatMap((step) => {
     if (step.do !== 'reveal' || step.target === undefined) return [];
     const startMs = stepStartMs(step, motion.spoken, motion.beatsMs);
     if (startMs === undefined || motion.localMs < startMs) return [];
-    return [{ id: step.target, startMs }];
+    return [{ id: step.target, startMs, swaps: step.text !== undefined }];
   });
 }
 
@@ -34,13 +37,13 @@ export function revealTimes(
   actions: readonly VisualAction[] | undefined,
   motion: Motion,
 ): RevealTimes {
-  const first = new Map<string, number>();
+  const popAt = new Map<string, number>();
   let newest: RevealTimes['newest'];
-  for (const reveal of reached(actions ?? [], motion)) {
-    if (!first.has(reveal.id)) first.set(reveal.id, reveal.startMs);
-    if (newest === undefined || reveal.startMs >= newest.startMs) newest = reveal;
+  for (const { id, startMs, swaps } of reached(actions ?? [], motion)) {
+    if (swaps || !popAt.has(id)) popAt.set(id, startMs);
+    if (newest === undefined || startMs >= newest.startMs) newest = { id, startMs };
   }
-  return newest === undefined ? { first } : { first, newest };
+  return newest === undefined ? { popAt } : { popAt, newest };
 }
 
 /** The cell being filled: its outline is in for one item entrance, then fades over another. */
@@ -59,8 +62,8 @@ export interface CellInput {
   readonly hasText: boolean;
   readonly path: string;
   readonly state: TargetState;
-  /** When this cell's first reveal fired, if it has. */
-  readonly revealedAt?: number;
+  /** When this cell last popped (its first reveal, or a later one with text), if it has. */
+  readonly poppedAt?: number;
   /** When this cell is the one being filled: its newest reveal's start. */
   readonly fillingAt?: number;
 }
@@ -81,11 +84,11 @@ function centred(ctx: FrameContext, cell: CellInput, text: string): DisplayText[
 }
 
 function popped(ctx: FrameContext, cell: CellInput, items: DisplayItem[]): DisplayItem[] {
-  if (cell.revealedAt === undefined) return items;
+  if (cell.poppedAt === undefined) return items;
   return applyEntrance({
     items,
     name: 'pop',
-    localMs: ctx.motion.localMs - cell.revealedAt,
+    localMs: ctx.motion.localMs - cell.poppedAt,
     durationMs: ctx.motion.durationMs,
     box: cell.box,
   });
@@ -101,7 +104,7 @@ function swapIn(ctx: FrameContext, cell: CellInput, items: DisplayItem[]): Displ
   return [...old.map((i) => fadeItem(i, 1 - textIn)), ...items.map((i) => fadeItem(i, textIn))];
 }
 
-/** The value as it lands: popped (peak ≤ 1.12) since its reveal, faded in by `shown`. */
+/** The value as it lands: popped (peak ≤ 1.12) since its latest pop, faded in by `shown`. */
 function valueItems(ctx: FrameContext, cell: CellInput): DisplayItem[] {
   const { state } = cell;
   const text = state.text ?? cell.value;

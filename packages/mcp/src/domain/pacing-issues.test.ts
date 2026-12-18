@@ -1,11 +1,12 @@
 import {
+  buildTimeline,
   parseEditPlan,
   type Analysis,
   type EditPlan,
   type TranscriptWord,
 } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
-import { pacingIssues } from './pacing-issues.js';
+import { changeTimes, pacingIssues } from './pacing-issues.js';
 
 const TEXT =
   'Apple just shipped a foldable phone and nobody noticed the price tag of 2400 dollars which is wild because Samsung did this in 2019 and they still sell it today for less money than Apple asks now';
@@ -148,6 +149,35 @@ describe('pacingIssues', () => {
     }));
     expect(codes(plan({ ...stretch, ...board() }))).toContain('STATIC_STRETCH');
     expect(codes(plan({ ...stretch, ...board(actions) }))).not.toContain('STATIC_STRETCH');
+  });
+
+  it('counts an action whose word was cut at the next kept word in the visual, as render fires it', () => {
+    const visual = (atWord: number) => ({
+      visuals: [
+        {
+          id: 'v1',
+          template: 'versus',
+          anchor: { startWord: 2, endWord: 26 },
+          layout: 'full-screen',
+          data: {
+            left: { label: 'A' },
+            right: { label: 'B' },
+            actions: [{ atWord, do: 'focus', target: 'left' }],
+          },
+        },
+      ],
+    });
+    // Words 13–14 (6500–7400 ms) are cut: 1 s out, so word 15 plays at 6.5 s.
+    const cuts = [{ id: 'k', range: { startMs: 6450, endMs: 7450 }, reason: 'retake' }];
+    const p = plan({ ...visual(14), cuts });
+    const timeline = buildTimeline(p, analysis());
+    const word15 = timeline.words.find((w) => w.i === 15)?.output.startMs;
+    expect(word15).toBeGreaterThan(6450);
+    expect(changeTimes(p, timeline)).toContain(word15);
+    // One past the visual's last kept word never fires.
+    const late = plan({ ...visual(27), cuts });
+    const word27 = timeline.words.find((w) => w.i === 27)?.output.startMs;
+    expect(changeTimes(late, buildTimeline(late, analysis()))).not.toContain(word27);
   });
 
   it('FLASH_PIECE when a kept piece between two cuts is shorter than 300 ms', () => {

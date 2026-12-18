@@ -160,6 +160,21 @@ describe('build-up-table', () => {
     expect(rects(wordAt(1) - 50)).toEqual(rects(SETTLE_AT_MS + 600));
   });
 
+  it('pops the new text of a later reveal with text, as on the first reveal', () => {
+    const actions = [
+      { atWord: 1, do: 'reveal', target: '1.1' },
+      { atWord: 3, do: 'reveal', target: '1.1', text: '2BHK+' },
+    ];
+    const visual = visualOf('build-up-table', { ...data, actions });
+    let peak = 1;
+    for (let t = wordAt(3); t < wordAt(3) + 500; t += 10) {
+      const value = ofKind(frameAt(visual, t), 'text').find((i) => i.text === '2BHK+');
+      peak = Math.max(peak, value?.transform?.scale ?? 1);
+    }
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(1.12);
+  });
+
   it('shows "?" on an empty cell until a reveal brings it text; stays empty without one', () => {
     const empty = { ...data, rows: [data.rows[0], { label: 'Gym', cells: ['', ''] }] };
     const actions = [

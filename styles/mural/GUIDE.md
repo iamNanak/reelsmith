@@ -284,15 +284,14 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   visuals feel like one set. Leave `motion` out for today's gentle rise and fade; a split always
   cuts in hard. Per-visual `data.entrance` comes in Phase 3; until then the plan check rejects it.
 
-**Boards that build up.** One board, one action per spoken value: `data.actions`
-`[{ atWord, do, target?, text? }]` (max 12) fire on `atWord`, in word order.
+**Boards that build up.** `data.actions` `[{ atWord, do, target, text? }]` (≤ 12, word order;
+`target` for reveal/focus/win/lose): one per spoken value, every 3-5 s.
 
-- `reveal`: "?" becomes its value (`text` swaps it). `focus`: dims the rest. `win`, `lose`: last
-  until a `title`. `pill`: a verdict. `title`: new scenario, clears the pill.
-- Targets: `versus` `"left"`/`"right"`; bars the label; lists `"1"`; table `"2.1"` (row.col).
-  One accent at a time; a win or lose tone replaces it.
-- Change something every 3-5 s. Long boards: `lower-plate` or `behind-speaker`; a split with
-  actions may run 20 s. With music, actions land on the beat.
+- `reveal`: "?" to value (`text` swaps). `focus` dims the rest. `win`, `lose`: a toned item
+  drops its accent colour. `pill`: verdict. `title`: new scenario, clears all.
+- Targets: versus `"left"`/`"right"`; bars the label; lists `"1"`; table `"row.col"`.
+- Long boards: versus a split ≤ 20 s; bars, steps `behind-speaker`; short-list, table
+  `lower-plate`. Actions land on a music beat when one is close.
 
 ## 5. Check the render before you hand it over
 

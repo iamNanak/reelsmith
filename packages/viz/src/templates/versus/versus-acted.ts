@@ -30,9 +30,17 @@ function cardTone(card: DisplayRect, t: TargetState): DisplayItem[] {
   return [{ ...card, fill: tone.token, opacity: CARD_TINT[tone.token] * tone.progress }];
 }
 
+/** A toned side drops its accent: the label turns to `text`, the box or card carries the tone. */
+function labelOf(parts: SideParts, t: TargetState): readonly DisplayItem[] {
+  if (t.tone === undefined || t.tone.progress <= 0) return parts.label;
+  return parts.label.map((item) =>
+    item.kind === 'text' && item.color === 'accent' ? { ...item, color: 'text' } : item,
+  );
+}
+
 /**
  * One side under its actions: the value box waits, pops and takes the tone; without a value box
- * the card takes the tone, and a side waiting for its `reveal` stays hidden until it lands.
+ * the card takes the tone (and the label drops its accent), and a side waiting for its `reveal` stays hidden until it lands.
  */
 function actedSide(
   ctx: FrameContext,
@@ -47,7 +55,7 @@ function actedSide(
       : valueItems(ctx, { box, state: t, ...(value === undefined ? {} : { value }) });
   const tint = box === undefined ? cardTone(parts.card, t) : [];
   const shown = box === undefined ? t.shown : 1;
-  const items = [parts.card, ...tint, ...parts.label, ...valued, ...parts.points];
+  const items = [parts.card, ...tint, ...labelOf(parts, t), ...valued, ...parts.points];
   return items.map((item) => fadeItem(item, t.dim * shown));
 }
 

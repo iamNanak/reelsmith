@@ -87,14 +87,20 @@ function actionWords(data: unknown): number[] {
   });
 }
 
-/** A visual coming, going, and each of its actions landing. */
+/**
+ * A visual coming, going, and each of its actions landing. An action whose word was cut lands on
+ * the next kept word inside the visual, as render fires it (viz `stepStartMs`).
+ */
 function visualTimes(plan: EditPlan, timeline: Timeline): number[] {
   return (plan.visuals ?? []).flatMap((visual) => {
     const range = resolveAnchor(timeline, visual.anchor);
     if (range === undefined) return [];
+    const kept = timeline.words.filter(
+      (w) => w.i >= visual.anchor.startWord && w.i <= visual.anchor.endWord,
+    );
     const steps = actionWords(visual.data).flatMap((word) => {
-      const at = resolveAnchor(timeline, { startWord: word, endWord: word });
-      return at === undefined ? [] : [at.startMs];
+      const at = kept.find((w) => w.i >= word);
+      return at === undefined ? [] : [at.output.startMs];
     });
     return [range.startMs, range.endMs, ...steps];
   });

@@ -119,4 +119,21 @@ describe('short-list actions', () => {
     const plate = list(visual.data.actions as unknown[], { title: 'What works' });
     expect(validateVisual(plate).map((i) => i.code)).toEqual(['TOO_DENSE']);
   });
+
+  it('cross-fades a second pill from the first', () => {
+    const visual = list(
+      [
+        { atWord: 2, do: 'pill', text: 'Do one' },
+        { atWord: 4, do: 'pill', text: 'Do all' },
+      ],
+      {},
+      'full-screen',
+    );
+    const swapping = frameAt(visual, wordAt(4) + ITEM_IN_MS / 3);
+    const pillOpacity = (text: string) => lineOf(swapping, text)?.opacity ?? 0;
+    expect(pillOpacity('Do one')).toBeGreaterThan(0);
+    expect(pillOpacity('Do one')).toBeLessThan(1);
+    expect(pillOpacity('Do all')).toBeGreaterThan(0);
+    expect(texts(frameAt(visual, doneAt(4)))).not.toContain('Do one');
+  });
 });
