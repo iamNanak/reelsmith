@@ -14,6 +14,7 @@ export const BROLL_LAYOUTS = [
   'split-bottom',
   'cutout',
   'sequence',
+  'collage',
 ] as const;
 
 export const BrollLayoutSchema = z.enum(BROLL_LAYOUTS);
@@ -33,6 +34,7 @@ export const BROLL_COVERING_LAYOUTS: readonly BrollLayout[] = [
   'split-bottom',
   'cutout',
   'sequence',
+  'collage',
 ];
 
 /** Covering layouts that may run in the hook time: the opening split keeps the speaker in view. */
@@ -46,11 +48,12 @@ export function brollWaitsForHook(layout: BrollLayout): boolean {
 /**
  * Pictures a layout takes in all (`path` plus `extraPaths`); absent means exactly one. A
  * split-top with more than one changes its top picture in turn (the opening split); a sequence
- * shows its pictures one at a time, full width.
+ * shows its pictures one at a time, full width; a collage shows 2 to 4 together in a grid.
  */
 export const BROLL_PICTURE_COUNTS: Partial<Record<BrollLayout, { min: number; max: number }>> = {
   'split-top': { min: 1, max: 4 },
   sequence: { min: 2, max: 12 },
+  collage: { min: 2, max: 4 },
 };
 
 /** The shortest hold of one picture in a run: under it a picture cannot be read. */
@@ -88,9 +91,12 @@ export const BrollItemSchema = z.strictObject({
   transition: IdSchema.optional(),
   /** An SFX id, or "none"; absent means the style default. */
   sound: IdSchema.optional(),
-  /** split-top and sequence: the pictures after `path`, shown in turn. */
+  /** split-top and sequence: the pictures after `path`, shown in turn; collage: its other tiles. */
   extraPaths: z.array(AbsolutePathSchema).min(1).max(11).optional(),
-  /** With extraPaths: ms each picture holds, 600–5000; absent splits the window evenly. */
+  /**
+   * With extraPaths: ms each picture holds, 600–5000; absent splits the window evenly. In a
+   * collage: ms the outline rests on each tile; absent, no outline.
+   */
   holdMs: z.number().int().min(600).max(5_000).optional(),
 });
 

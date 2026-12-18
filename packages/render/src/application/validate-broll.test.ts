@@ -140,6 +140,25 @@ describe('validateBroll', () => {
     ]);
   });
 
+  it('BROLL_VIDEO_IN_RUN names collage: its tiles must be still pictures for now', async () => {
+    const collage = { ...item('a'), layout: 'collage' as const, extraPaths: ['/pics/b.mov'] };
+    const video = { kind: 'video' as const, path: '/pics/b.mov', width: 1920, height: 1080 };
+    const issues = await validate(plan([collage]), fixtureAnalysis, {
+      ...picture('a'),
+      'a#1': video,
+    });
+    expect(codes(issues)).toEqual([['BROLL_VIDEO_IN_RUN', 'broll[0].extraPaths[0]']]);
+    expect(issues[0]?.severity).toBe('error');
+    expect(issues[0]?.message).toContain('collage tiles must be still pictures for now');
+    expect(issues[0]?.hint).toContain('its own B-roll item');
+  });
+
+  it('a collage picture is sized against its tile, not the frame (no BROLL_UPSCALED)', async () => {
+    const collage = { ...item('a'), layout: 'collage' as const, extraPaths: ['/pics/b.jpg'] };
+    const media = { ...picture('a', 1600, 1200), ...picture('a#1', 1600, 1200) };
+    expect(await validate(plan([collage]), fixtureAnalysis, media)).toEqual([]);
+  });
+
   it('BROLL_LOW_RES for 400×300 full on 9:16; none for 2400×1800', async () => {
     const small = await validate(plan([item('a')]), fixtureAnalysis, picture('a', 400, 300));
     expect(codes(small)).toEqual([['BROLL_LOW_RES', 'broll[0].path']]);

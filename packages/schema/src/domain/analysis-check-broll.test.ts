@@ -216,6 +216,43 @@ describe('brollIssues', () => {
     expect(run({ broll: [item({ layout: 'split-top', extraPaths: ['/b.jpg'] })] })).toEqual([]);
   });
 
+  it('BROLL_PICTURE_COUNT (error) when a collage has 1 or 5 pictures; 2 to 4 pass', () => {
+    const one = run({ broll: [item({ layout: 'collage' })] });
+    expect(one).toEqual([
+      expect.objectContaining({ severity: 'error', code: 'BROLL_PICTURE_COUNT' }),
+    ]);
+    expect(one[0]?.message).toContain('2–4');
+    expect(one[0]?.hint).toContain('grid');
+    const four = ['/b.jpg', '/c.jpg', '/d.jpg'];
+    expect(run({ broll: [item({ layout: 'collage', extraPaths: four })] })).toEqual([]);
+    const five = run({ broll: [item({ layout: 'collage', extraPaths: [...four, '/e.jpg'] })] });
+    expect(five).toEqual([
+      expect.objectContaining({ severity: 'error', code: 'BROLL_PICTURE_COUNT' }),
+    ]);
+  });
+
+  it('never warns BROLL_RUN_TOO_SHORT for a collage: its tiles show together', () => {
+    // Words 1..2: 1500 ms, under 600 ms for each of four pictures in turn.
+    const collage = item({
+      layout: 'collage',
+      anchor: { startWord: 1, endWord: 2 },
+      extraPaths: ['/b.jpg', '/c.jpg', '/d.jpg'],
+    });
+    expect(run({ broll: [collage] }).map((i) => i.code)).not.toContain('BROLL_RUN_TOO_SHORT');
+  });
+
+  it('names collage in the hints for extraPaths and holdMs nothing reads', () => {
+    const issues = run({
+      broll: [
+        item({ extraPaths: ['/p/b.jpg'] }),
+        item({ id: 'b2', anchor: { startWord: 5, endWord: 7 }, holdMs: 800 }),
+      ],
+    });
+    expect(issues[0]?.message).toContain('collage');
+    expect(issues[0]?.hint).toContain('collage');
+    expect(issues[1]?.hint).toContain('collage');
+  });
+
   it('BROLL_RUN_TOO_SHORT (warning) when the window gives a picture under 600 ms', () => {
     // Words 1..3: 2500 ms; four pictures fit at 625 ms each, five do not.
     const four = ['/b.jpg', '/c.jpg', '/d.jpg'];

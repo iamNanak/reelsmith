@@ -149,4 +149,36 @@ describe('placeBroll', () => {
     ]);
     expect(result.placed.every((p) => JSON.stringify(p.box) === JSON.stringify(frame))).toBe(true);
   });
+
+  it('collage: tiles in a column above low captions, on black over the frame, framed in the card look', () => {
+    const extraPaths = ['/pics/c1.jpg', '/pics/c2.jpg'];
+    const result = place({
+      items: [scheduled('c', { layout: 'collage', extraPaths, holdMs: 800 })],
+      canvas: '9:16',
+      captionBox: { x: 100, y: 1500, width: 880, height: 200 },
+    });
+    const [collage] = result.placed;
+    expect(collage).toMatchObject({
+      layout: 'collage',
+      mode: 'cover',
+      backdrop: 'black',
+      box: { x: 0, y: 0, width: 1080, height: 1920 },
+      radiusPx: style.card.radiusPx,
+      border: { color: style.card.frame.color, widthPx: style.card.frame.widthPx },
+    });
+    expect(collage?.tiles?.sources).toEqual(['c', 'c#1', 'c#2']);
+    expect(collage?.tiles?.holdMs).toBe(800);
+    expect(collage?.tiles?.cells).toEqual([
+      { box: { x: 22, y: 22, width: 1036, height: 470 }, appearMs: 0 },
+      { box: { x: 22, y: 514, width: 1036, height: 470 }, appearMs: 400 },
+      { box: { x: 22, y: 1006, width: 1036, height: 470 }, appearMs: 800 },
+    ]);
+    expect(collage?.run).toBeUndefined();
+  });
+
+  it('a collage with one picture (a plan error) draws it alone on black, without tiles', () => {
+    const result = place({ items: [scheduled('c', { layout: 'collage' })], canvas: '9:16' });
+    expect(result.placed[0]).toMatchObject({ layout: 'collage', mode: 'cover', backdrop: 'black' });
+    expect(result.placed[0]?.tiles).toBeUndefined();
+  });
 });

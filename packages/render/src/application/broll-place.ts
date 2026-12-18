@@ -13,6 +13,7 @@ import type { ScheduledBroll } from '../domain/broll-schedule.js';
 import type { BrollStyle } from '../domain/broll-style.js';
 import { scaled, type FrameLayout } from '../domain/frame-layout.js';
 import type { Rect } from '../domain/geometry.js';
+import { collagePlacement, type CollageRun, type CollageTiles } from './broll-collage.js';
 import type { BrollSceneSetup } from './broll-scene.js';
 import type { SplitCandidate } from './split-setup.js';
 
@@ -34,6 +35,8 @@ export interface PlacedBroll extends ScheduledBroll {
   readonly speakerHalf?: 'top' | 'bottom';
   /** A run (extraPaths): the art keys (brollSources) shown one at a time, and their holds. */
   readonly run?: { readonly sources: readonly string[]; readonly timing: RunTiming };
+  /** A collage: its pictures shown together, each in its own cell (ADR 0019). */
+  readonly tiles?: CollageTiles;
 }
 
 /** How one layout sits on the canvas, without its timing. */
@@ -116,6 +119,18 @@ export function sequencePlacement(input: PlacementInput): BrollPlacement {
   return { box: sequenceArea(input), mode: 'full-width', backdrop: 'white' };
 }
 
+/** A collage: 2 to 4 pictures in a grid above low captions, on black over the frame (ADR 0019). */
+export function collagePlacementOf(input: PlacementInput, run: CollageRun): BrollPlacement {
+  const look = { layout: input.layout, style: input.style, frame: frameRect(input.layout) };
+  return collagePlacement({ ...look, area: sequenceArea(input) }, run);
+}
+
+/** A collage item's pictures and window. */
+function collageRunOf(s: Pick<ScheduledBroll, 'item' | 'startMs' | 'endMs'>): CollageRun {
+  const sources = brollSources(s.item).map((source) => source.key);
+  return { sources, windowMs: s.endMs - s.startMs, holdMs: s.item.holdMs };
+}
+
 /** The pictures of an item with extraPaths, taking turns over its window. */
 export function runOf(
   s: Pick<ScheduledBroll, 'item' | 'startMs' | 'endMs'>,
@@ -172,6 +187,18 @@ function placeSplit(
   return { placed: run === undefined ? placed : { ...placed, run }, split };
 }
 
+/** A sequence (one picture at a time) or a collage (all together in a grid). */
+function placeMany(
+  s: ScheduledBroll,
+  input: PlacementInput,
+  layout: 'sequence' | 'collage',
+): PlacedBroll {
+  if (layout === 'collage') return { ...s, layout, ...collagePlacementOf(input, collageRunOf(s)) };
+  const run = runOf(s, layout);
+  const placed = { ...s, layout, ...sequencePlacement(input) };
+  return run === undefined ? placed : { ...placed, run };
+}
+
 function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollSceneSetup }): Placed {
   const { id, position } = s.item;
   const layout = s.item.layout;
@@ -188,11 +215,9 @@ function placeOne(s: ScheduledBroll, input: PlacementInput & { scene: BrollScene
       const aim = input.scene.aims.get(id) ?? { x: 0.5, y: 0.5 };
       return placeSplit(s, { ...input, aim }, layout);
     }
-    case 'sequence': {
-      const run = runOf(s, layout);
-      const placed = { ...s, layout, ...sequencePlacement(input) };
-      return { placed: run === undefined ? placed : { ...placed, run } };
-    }
+    case 'sequence':
+    case 'collage':
+      return { placed: placeMany(s, input, layout) };
     default:
       return { placed: { ...s, layout, ...wholeFramePlacement(input, layout) } };
   }

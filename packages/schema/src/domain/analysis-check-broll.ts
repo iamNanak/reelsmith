@@ -135,6 +135,12 @@ function fieldIssues({ plan, masks }: BrollCheckInput): PlanIssue[] {
   });
 }
 
+const COUNT_HINTS: Partial<Record<BrollItem['layout'], string>> = {
+  sequence: 'Give path and 1 to 11 extraPaths: the pictures show one at a time.',
+  collage: 'Give path and 1 to 3 extraPaths: the pictures show together in a grid.',
+};
+const SPLIT_COUNT_HINT = 'Give path and at most 3 extraPaths: the top picture changes in turn.';
+
 function countIssue(item: BrollItem, i: number): PlanIssue[] {
   const count = BROLL_PICTURE_COUNTS[item.layout];
   const have = 1 + (item.extraPaths ?? []).length;
@@ -145,8 +151,8 @@ function countIssue(item: BrollItem, i: number): PlanIssue[] {
         severity: 'warning',
         code: 'BROLL_IGNORED_FIELD',
         path: brollPath(i, 'extraPaths'),
-        message: `B-roll "${item.id}" sets extraPaths, which only split-top and sequence use.`,
-        hint: 'Remove extraPaths, or change the layout to split-top or sequence.',
+        message: `B-roll "${item.id}" sets extraPaths, which only split-top, sequence and collage use.`,
+        hint: 'Remove extraPaths, or change the layout to split-top, sequence or collage.',
       },
     ];
   }
@@ -156,10 +162,7 @@ function countIssue(item: BrollItem, i: number): PlanIssue[] {
   return [
     error('BROLL_PICTURE_COUNT', brollPath(i, 'extraPaths'), {
       message: `${item.layout} B-roll "${item.id}" has ${String(have)} picture${have === 1 ? '' : 's'}; it needs ${wanted} (path plus extraPaths).`,
-      hint:
-        item.layout === 'sequence'
-          ? 'Give path and 1 to 11 extraPaths: the pictures show one at a time.'
-          : 'Give path and at most 3 extraPaths: the top picture changes in turn.',
+      hint: COUNT_HINTS[item.layout] ?? SPLIT_COUNT_HINT,
     }),
   ];
 }
@@ -173,16 +176,20 @@ function holdIgnored(item: BrollItem, i: number): PlanIssue[] {
       code: 'BROLL_IGNORED_FIELD',
       path: brollPath(i, 'holdMs'),
       message: `B-roll "${item.id}" sets holdMs but has one picture, so nothing changes.`,
-      hint: 'Remove holdMs, or add extraPaths to split-top or sequence.',
+      hint: 'Remove holdMs, or add extraPaths to split-top, sequence or collage.',
     },
   ];
 }
 
-/** A run whose window cannot give every picture BROLL_MIN_HOLD_MS: the last ones never show. */
+/**
+ * A run whose window cannot give every picture BROLL_MIN_HOLD_MS: the last ones never show. A
+ * collage shows its pictures together, so it is never a run here.
+ */
 function runIssues(input: BrollCheckInput, placed: readonly Placed[]): PlanIssue[] {
   const items = input.plan.broll ?? [];
   return placed.flatMap((p): PlanIssue[] => {
     const item = items[p.i];
+    if (item?.layout === 'collage') return [];
     const count = 1 + (item?.extraPaths ?? []).length;
     const hold = item?.holdMs ?? (p.window.endMs - p.window.startMs) / count;
     const fits = Math.floor(

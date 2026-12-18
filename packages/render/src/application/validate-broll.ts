@@ -20,8 +20,10 @@ import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js'
 import { designSizeOf, frameLayout } from '../domain/frame-layout.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import { createIndexedBrollSounds } from './broll-sounds-for.js';
+import { runVideos } from './validate-broll-runs.js';
 import {
   cardPlacement,
+  collagePlacementOf,
   overlayPlacement,
   sequencePlacement,
   splitPlacement,
@@ -113,6 +115,10 @@ function placementOn(item: BrollItem, input: PlacementInput): BrollPlacement {
     return row === undefined ? cardPlacement(input) : splitPlacement(input, { row, layout });
   }
   if (layout === 'sequence') return sequencePlacement(input);
+  if (layout === 'collage') {
+    const sources = brollSources(item).map((source) => source.key);
+    return collagePlacementOf(input, { sources, windowMs: 0 });
+  }
   return wholeFramePlacement(input, layout);
 }
 
@@ -126,8 +132,11 @@ interface MediaCheck {
 /** How far each canvas blows the picture up; a full-width sequence caps itself when drawn. */
 function enlargements(check: MediaCheck): { canvas: string; times: number }[] {
   return check.places.flatMap((input) => {
-    const { box, mode } = placementOn(check.item, input);
+    const placed = placementOn(check.item, input);
+    const { mode } = placed;
     if (mode === 'full-width') return [];
+    // A collage picture fills its own tile (the path is the first), not the frame.
+    const box = placed.tiles?.cells[0]?.box ?? placed.box;
     return [{ canvas: input.canvas, times: enlargement(check.media, box, mode) }];
   });
 }
@@ -251,28 +260,6 @@ function mediaIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue
           },
         ];
   return [...ignored, ...lowRes(check)];
-}
-
-/**
- * A run (split-top or sequence with extraPaths) shows still pictures in turn: a video clip is
- * drawn only as a B-roll's single path, so one anywhere in a run is an error.
- */
-function runVideos(item: BrollItem, at: number, media: BrollMediaMap): PlanIssue[] {
-  if ((item.extraPaths ?? []).length === 0) return [];
-  return brollSources(item).flatMap((source, n) => {
-    const found = Object.hasOwn(media, source.key) ? media[source.key] : undefined;
-    if (found?.kind !== 'video') return [];
-    const where = n === 0 ? 'path' : `extraPaths[${String(n - 1)}]`;
-    return [
-      {
-        severity: 'error' as const,
-        code: 'BROLL_VIDEO_IN_RUN',
-        path: `broll[${String(at)}].${where}`,
-        message: `B-roll "${item.id}" picture ${String(n + 1)} is a video clip; pictures that take turns (extraPaths) must all be still pictures.`,
-        hint: 'Use a still from the clip, or give the clip its own B-roll item without extraPaths.',
-      },
-    ];
-  });
 }
 
 /**

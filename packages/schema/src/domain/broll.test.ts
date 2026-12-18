@@ -112,5 +112,11 @@ describe('broll plan field', () => {
     expect(brollWaitsForHook('split-bottom')).toBe(true);
     expect(brollWaitsForHook('sequence')).toBe(true);
     expect(brollWaitsForHook('card')).toBe(false);
+    expect(brollWaitsForHook('collage')).toBe(true);
+  });
+
+  it('reads a collage of 2 to 4 pictures', () => {
+    const collage = { ...item, layout: 'collage', extraPaths: ['/p/b.jpg'], holdMs: 800 };
+    expect(BrollItemSchema.parse(collage)).toEqual(collage);
   });
 });

@@ -7,6 +7,7 @@ import type { Surface } from '../../ports/surface.port.js';
 import type { BrollArt } from '../broll-art.js';
 import type { PlacedBroll } from '../broll-place.js';
 import { runIndexAt } from '../../domain/broll-run.js';
+import { collageDraws } from './broll-collage-draws.js';
 import { brollDraws, createBrollFills, type BrollFills } from './broll-draws.js';
 import type { LayerPass, PassContext } from './layer-pass.js';
 
@@ -107,8 +108,12 @@ export class BrollPass implements LayerPass {
   private draw(placed: PlacedBroll, motion: BrollMotionValues, atMs: number): true {
     const { surface } = this.input;
     const frame = { width: surface.width, height: surface.height };
-    const art = this.artOf(pictureKey(placed, atMs));
-    const draws = brollDraws({ placed, art, motion, frame, fills: this.fills });
+    const { fills } = this;
+    const { tiles } = placed;
+    const draws =
+      tiles === undefined
+        ? brollDraws({ placed, art: this.artOf(pictureKey(placed, atMs)), motion, frame, fills })
+        : collageDraws({ placed, tiles, motion, frame, fills, atMs, artOf: (k) => this.artOf(k) });
     for (const draw of draws) surface.drawImage(draw);
     return true;
   }
@@ -133,10 +138,10 @@ function pictureKey(placed: PlacedBroll, atMs: number): string {
   return run.sources[index] ?? placed.item.id;
 }
 
-/** Layouts that cover every pixel at rest (the sequence's white page included). */
-const FILLS_FRAME: readonly string[] = ['full', 'fit', 'sequence'];
+/** Layouts that cover every pixel at rest (the sequence's white page and collage's black). */
+const FILLS_FRAME: readonly string[] = ['full', 'fit', 'sequence', 'collage'];
 
-/** An opaque full, fit or sequence at rest over the whole frame (its `to` state). */
+/** An opaque full, fit, sequence or collage at rest over the whole frame (its `to` state). */
 function coversAtRest(p: PlacedBroll): boolean {
   if (!FILLS_FRAME.includes(p.layout)) return false;
   const { to } = p.entry;

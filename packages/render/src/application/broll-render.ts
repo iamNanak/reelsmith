@@ -21,6 +21,7 @@ import type { StyleSource } from '../ports/style-source.port.js';
 import type { RgbaImage } from '../ports/surface.port.js';
 import type { WantedArt } from './broll-art.js';
 import { createBrollArtStore } from './broll-art-store.js';
+import type { CollageTiles } from './broll-collage.js';
 import { placeBroll, type PlacedBroll } from './broll-place.js';
 import type { FramePasses, PassInput } from './frame-passes.js';
 import { brollDrawRanges } from './passes/broll-pass.js';
@@ -68,6 +69,15 @@ export async function checkBroll(
   return err(issuesToError(errors) ?? engineError('BROLL_UNSUPPORTED', 'B-roll check failed.'));
 }
 
+/** A collage decodes each picture to cover its own cell. */
+function tileArt(tiles: CollageTiles, range: TimeRange): WantedArt[] {
+  return tiles.sources.flatMap((id, k) => {
+    const cell = tiles.cells[k]?.box;
+    if (cell === undefined) return [];
+    return [{ id, box: { width: cell.width, height: cell.height }, mode: 'cover' as const, range }];
+  });
+}
+
 /** The picture size to decode for one placed B-roll, and the fit backdrop over the frame. */
 function wantedArt(
   placed: PlacedBroll,
@@ -78,6 +88,7 @@ function wantedArt(
   // A full-width picture is never cropped: it decodes like a contain.
   const mode = placed.mode === 'full-width' ? 'contain' : placed.mode;
   if (placed.run !== undefined) return placed.run.sources.map((id) => ({ id, box, mode, range }));
+  if (placed.tiles !== undefined) return tileArt(placed.tiles, range);
   const { trimStartMs, focus } = placed.item;
   const base = {
     id: placed.item.id,
