@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { validateVisual } from '../../application/validate-visual.js';
+import type { DisplayList } from '../../domain/display-list.js';
+import { frameAt, ofKind, SETTLE_AT_MS, visualOf } from '../../../test/support/frames.js';
+
+const CANVASES = ['9:16', '16:9', '1:1'] as const;
+const LAYOUTS = ['full-screen', 'split'] as const;
+const side = (name: string, image: string) => ({
+  label: name,
+  points: ['$2,000 a month'],
+  image,
+});
+const sides = { left: side('Agency', '/tmp/x/cup.png'), right: side('Reelsmith', 'emoji:🚀') };
+const cardsOf = (list: DisplayList) => ofKind(list, 'rect').filter((r) => r.fill === 'neutral');
+const label = (list: DisplayList, text: string) =>
+  ofKind(list, 'text').find((t) => t.text === text);
+
+describe('versus pictures', () => {
+  it.each(CANVASES.flatMap((c) => LAYOUTS.map((l) => [c, l] as const)))(
+    'draws each picture above its label inside its card, small enough, on %s %s',
+    (canvas, layout) => {
+      const visual = visualOf('versus', sides, layout);
+      expect(validateVisual(visual).map((i) => i.code)).toEqual([]);
+      const list = frameAt(visual, SETTLE_AT_MS, canvas);
+      const cards = cardsOf(list);
+      const pictures = ofKind(list, 'image');
+      expect(pictures.map((p) => p.ref)).toEqual(['/tmp/x/cup.png', expect.stringContaining('')]);
+      expect(pictures[0]?.fit).toBe('contain');
+      for (const [i, name] of ['Agency', 'Reelsmith'].entries()) {
+        const [card, pic, text] = [cards[i], pictures[i], label(list, name)];
+        if (card === undefined || pic === undefined || text === undefined) throw new Error('gone');
+        expect(pic.width).toBe(pic.height);
+        expect(pic.width).toBeLessThanOrEqual(
+          Math.min(card.width * 0.5, card.height * 0.35) + 1e-6,
+        );
+        expect(pic.x).toBeGreaterThanOrEqual(card.x);
+        expect(pic.x + pic.width).toBeLessThanOrEqual(card.x + card.width);
+        expect(pic.y).toBeGreaterThanOrEqual(card.y);
+        expect(pic.y + pic.height).toBeLessThanOrEqual(text.y + 1e-6);
+        expect(text.y + text.font.sizePx).toBeLessThanOrEqual(card.y + card.height);
+      }
+    },
+  );
+
+  it('keeps the picture at a readable size on a tall frame', () => {
+    const list = frameAt(visualOf('versus', sides), SETTLE_AT_MS);
+    expect(ofKind(list, 'image')[0]?.width).toBeGreaterThanOrEqual(60);
+  });
+
+  it('shows the picture with its side, at the label opacity', () => {
+    const early = frameAt(visualOf('versus', sides), 1100);
+    const file = ofKind(early, 'image').find((i) => i.ref === '/tmp/x/cup.png');
+    expect(file).toBeDefined();
+    expect(file?.opacity ?? 1).toBe(label(early, 'Agency')?.opacity ?? 1);
+    expect(ofKind(early, 'image')).toHaveLength(1);
+  });
+
+  it('draws an icon picture in the text colour so the label keeps the one accent', () => {
+    const icon = { ...sides, right: side('Reelsmith', 'icon:rocket') };
+    const list = frameAt(visualOf('versus', icon), SETTLE_AT_MS);
+    const strokes = ofKind(list, 'path').flatMap((p) => (p.stroke === undefined ? [] : [p.stroke]));
+    expect(strokes.length).toBeGreaterThan(0);
+    expect(strokes.every((s) => s.color !== 'accent')).toBe(true);
+    expect(label(list, 'Reelsmith')?.color).toBe('accent');
+  });
+
+  it('shows the picture of a side that waits for its reveal with that side', () => {
+    const waiting = visualOf('versus', {
+      left: { label: 'Rent', value: '₹18 L', image: '/tmp/x/cup.png' },
+      right: { label: 'Buy', value: '₹25 L' },
+      actions: [{ atWord: 3, do: 'reveal', target: 'left' }],
+    });
+    expect(validateVisual(waiting).map((i) => i.code)).toEqual([]);
+    expect(ofKind(frameAt(waiting, SETTLE_AT_MS), 'image')).toHaveLength(1);
+  });
+
+  it('rejects a bad picture reference', () => {
+    const bad = visualOf('versus', { ...sides, left: { label: 'A', image: 'cup.gif' } });
+    expect(validateVisual(bad)[0]?.path).toBe('data.left.image');
+  });
+});

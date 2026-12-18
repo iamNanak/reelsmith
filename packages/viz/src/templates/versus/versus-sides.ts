@@ -1,3 +1,4 @@
+import { pictureItems } from '../../domain/picture.js';
 import type { DisplayItem, DisplayRect } from '../../domain/display-list.js';
 import type { Box } from '../../domain/safe-area.js';
 import type { FrameContext } from '../../domain/template.js';
@@ -23,6 +24,8 @@ export interface SideLayout {
   readonly value?: ValueLayout;
   readonly points: readonly TextBlock[];
   readonly height: number;
+  /** Side of the square picture kept above the label; missing means no picture. */
+  readonly pictureSide?: number;
 }
 
 function sidePadding(ctx: FrameContext): number {
@@ -36,6 +39,28 @@ function pointGap(ctx: FrameContext): number {
 /** Room around the text inside the value box. */
 export function valuePadding(ctx: FrameContext): number {
   return Math.round(ctx.minTextPx * 0.2);
+}
+
+/** Room under the picture, the same gap the points use. */
+export function pictureGap(ctx: FrameContext): number {
+  return pointGap(ctx);
+}
+
+/**
+ * The picture side shared by the sides that have one: at most half a card wide and at most 0.35
+ * of the card height, which is at least the shortest such side's text plus the picture and gap.
+ */
+export function pictureSideOf(
+  ctx: FrameContext,
+  o: { readonly cardWidth: number; readonly textHeights: readonly number[] },
+): number {
+  const room = Math.min(...o.textHeights) + pictureGap(ctx);
+  return Math.floor(Math.min(o.cardWidth * 0.5, (room * 0.35) / 0.65));
+}
+
+/** The layout with a picture of this side kept above the label. */
+export function withPicture(ctx: FrameContext, layout: SideLayout, side: number): SideLayout {
+  return { ...layout, pictureSide: side, height: layout.height + side + pictureGap(ctx) };
 }
 
 interface SideOptions {
@@ -103,6 +128,8 @@ interface PlacedSide {
 /** A side's items in drawing order; the value box is a place the caller fills. */
 export interface SideParts {
   readonly card: DisplayRect;
+  /** Where the picture goes, when the side has one. */
+  readonly picture?: Box;
   readonly label: readonly DisplayItem[];
   readonly valueBox?: ValueBox;
   readonly points: readonly DisplayItem[];
@@ -119,6 +146,10 @@ export function sideParts(ctx: FrameContext, s: PlacedSide): SideParts {
     top += block.height + pointGap(ctx);
     return items;
   };
+  const side = layout.pictureSide;
+  const picture: Box | undefined =
+    side === undefined ? undefined : { x: x - side / 2, y: top, width: side, height: side };
+  if (side !== undefined) top += side + pictureGap(ctx);
   const rect: DisplayRect = {
     kind: 'rect',
     ...card,
@@ -127,10 +158,17 @@ export function sideParts(ctx: FrameContext, s: PlacedSide): SideParts {
     opacity: 0.2,
   };
   const label = place(layout.label, s.accent ? 'accent' : 'text');
+  const base = { card: rect, label, ...(picture === undefined ? {} : { picture }) };
   const { value } = layout;
   if (value === undefined)
-    return { card: rect, label, points: layout.points.flatMap((p) => place(p, 'text')) };
+    return { ...base, points: layout.points.flatMap((p) => place(p, 'text')) };
   const valueBox: ValueBox = { x: x - value.width / 2, y: top, ...value };
   top += value.height + pointGap(ctx);
-  return { card: rect, label, valueBox, points: layout.points.flatMap((p) => place(p, 'text')) };
+  return { ...base, valueBox, points: layout.points.flatMap((p) => place(p, 'text')) };
+}
+
+/** The side's picture items, drawn in the text colour so the label keeps the one accent. */
+export function pictureOf(parts: SideParts, side: VersusSideData): DisplayItem[] {
+  if (parts.picture === undefined || side.image === undefined) return [];
+  return pictureItems(side.image, { box: parts.picture, color: 'text' });
 }

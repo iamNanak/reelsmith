@@ -11,6 +11,7 @@ import {
   SOURCE_CARD_PROOF_CASES,
 } from './proof-visuals.js';
 import { P2_PROOF_CASES } from './proof-visuals-p2.js';
+import { P3_PROOF_CASES } from './proof-visuals-p3.js';
 import { P4_PROOF_CASES } from './proof-visuals-p4.js';
 
 /**
@@ -25,6 +26,7 @@ describe('proof frames', () => {
     ...PROOF_CASES,
     ...P4_PROOF_CASES,
     ...P2_PROOF_CASES,
+    ...P3_PROOF_CASES,
     ...SOURCE_CARD_PROOF_CASES,
   ]) {
     for (const canvas of CANVASES) {

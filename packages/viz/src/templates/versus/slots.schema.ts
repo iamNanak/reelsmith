@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pictureSlot } from '../../domain/picture.js';
 import { slotText, titleSlot } from '../../domain/slots.js';
 import { actionsSlot } from '../../domain/steps-slot.js';
 
@@ -12,6 +13,8 @@ const VersusSide = z.strictObject({
     .optional(),
   /** The side's number in a box under its name, e.g. "₹18 L". Can wait as "?" for a `reveal`. */
   value: slotText(12).optional(),
+  /** A picture above the name: an image file path, `icon:<name>` or `emoji:<emoji>`. */
+  image: pictureSlot.optional(),
 });
 
 export const VersusSlots = z.strictObject({

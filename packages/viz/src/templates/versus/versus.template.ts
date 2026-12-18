@@ -7,10 +7,19 @@ import { reportTooDense, revealProgress } from '../../layout/reveal.js';
 import { boardState } from '../../layout/step-effects.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
-import { VersusSlots, type VersusData } from './slots.schema.js';
+import { VersusSlots, type VersusData, type VersusSideData } from './slots.schema.js';
 import { actedSides, type Placed } from './versus-acted.js';
 import { pillLayout, reserveTitle, type PillLayout } from './versus-board.js';
-import { sideLayout, sideParts, type SideLayout, type SideParts } from './versus-sides.js';
+import {
+  pictureGap,
+  pictureOf,
+  pictureSideOf,
+  sideLayout,
+  sideParts,
+  withPicture,
+  type SideLayout,
+  type SideParts,
+} from './versus-sides.js';
 import { pillTexts, titleTexts, valueTexts, type SideName, type SlotText } from './versus-texts.js';
 import { valueItems } from './versus-value.js';
 
@@ -43,23 +52,57 @@ interface Measured {
   readonly cardHeight: number;
   readonly pill?: PillLayout;
   readonly height: number;
+  /** A side's picture had to shrink below the smallest worth drawing. */
+  readonly small: boolean;
+}
+
+/** The smallest picture worth drawing; below this the text shrinks first. */
+function minPicture(ctx: FrameContext): number {
+  return ctx.minTextPx * 2;
+}
+
+/**
+ * Sides with an `image` get one shared picture size and the room for it above the label. The size
+ * is also capped by what is left of `room` once the text and pill are placed.
+ */
+function withPictures(
+  ctx: FrameContext,
+  data: VersusData,
+  o: { readonly sides: readonly [SideLayout, SideLayout]; readonly cardWidth: number } & {
+    readonly spare: (cardHeight: number) => number;
+  },
+): readonly [SideLayout, SideLayout] {
+  const [a, b] = o.sides;
+  const has = [data.left.image !== undefined, data.right.image !== undefined];
+  const textHeights = [a, b].filter((_, i) => has[i]).map((l) => l.height);
+  if (textHeights.length === 0) return o.sides;
+  const wanted = pictureSideOf(ctx, { cardWidth: o.cardWidth, textHeights });
+  const room = o.spare(Math.max(a.height, b.height)) - pictureGap(ctx);
+  const size = Math.max(0, Math.floor(Math.min(wanted, room)));
+  return [has[0] ? withPicture(ctx, a, size) : a, has[1] ? withPicture(ctx, b, size) : b];
 }
 
 function measure(
   data: VersusData,
   ctx: FrameContext,
-  { px, r }: { readonly px: number; readonly r: Reserve },
+  { px, r, room }: { readonly px: number; readonly r: Reserve; readonly room: number },
 ): Measured {
   const across = sideBySide(ctx);
   const cardWidth = across ? (ctx.box.width - gapSize(ctx)) / 2 : ctx.box.width;
   const side = (name: SideName) =>
     sideLayout(ctx, { side: data[name], name, width: cardWidth, px, values: r.values[name] });
-  const sides = [side('left'), side('right')] as const;
-  const cardHeight = Math.max(sides[0].height, sides[1].height);
   const pill = pillLayout(ctx, r.pills, ctx.box.width);
   const pillHeight = pill === undefined ? 0 : pill.gap + pill.height;
-  const height = (across ? cardHeight : 2 * cardHeight + gapSize(ctx)) + pillHeight;
-  return { sides, cardWidth, cardHeight, height, ...(pill === undefined ? {} : { pill }) };
+  const total = (cardHeight: number) =>
+    (across ? cardHeight : 2 * cardHeight + gapSize(ctx)) + pillHeight;
+  const spare = (cardHeight: number) => (room - total(cardHeight)) / (across ? 1 : 2);
+  const sides = withPictures(ctx, data, { sides: [side('left'), side('right')], cardWidth, spare });
+  const cardHeight = Math.max(sides[0].height, sides[1].height);
+  const small = sides.some((s) => s.pictureSide !== undefined && s.pictureSide < minPicture(ctx));
+  return {
+    ...{ sides, cardWidth, cardHeight, height: total(cardHeight), small },
+    ...(pill === undefined ? {} : { pill }),
+  };
 }
 
 /** Points as large as the box allows, from a little over the label size down to the minimum. */
@@ -68,8 +111,8 @@ function fitted(data: VersusData, ctx: FrameContext, r: Reserve): Measured {
   return largestFit({
     fromPx: ctx.bodyPx * 1.3,
     minPx: ctx.minTextPx,
-    build: (px) => measure(data, ctx, { px, r }),
-    fits: (m) => m.height <= room,
+    build: (px) => measure(data, ctx, { px, r, room }),
+    fits: (m) => m.height <= room && !m.small,
   });
 }
 
@@ -105,11 +148,12 @@ function vsItems(ctx: FrameContext, [a, b]: [Box, Box]): DisplayItem[] {
 }
 
 /** A side as data alone draws it: the card, its name, its value (if any) and its points. */
-function plainSide(ctx: FrameContext, parts: SideParts, value?: string): DisplayItem[] {
+function plainSide(ctx: FrameContext, parts: SideParts, side: VersusSideData): DisplayItem[] {
+  const { value } = side;
   const box = parts.valueBox;
   const valued =
     box === undefined ? [] : valueItems(ctx, { box, ...(value === undefined ? {} : { value }) });
-  return [parts.card, ...parts.label, ...valued, ...parts.points];
+  return [parts.card, ...pictureOf(parts, side), ...parts.label, ...valued, ...parts.points];
 }
 
 function placed(data: VersusData, ctx: FrameContext): Placed {
@@ -134,8 +178,8 @@ function frame(data: VersusData, ctx: FrameContext): DisplayItem[] {
   const p = placed(data, ctx);
   const state = data.actions === undefined ? undefined : boardState(data.actions, ctx);
   if (state?.has === true) return actedSides(data, ctx, { placed: p, state });
-  const left = plainSide(ctx, p.sides[0], data.left.value);
-  const right = plainSide(ctx, p.sides[1], data.right.value);
+  const left = plainSide(ctx, p.sides[0], data.left);
+  const right = plainSide(ctx, p.sides[1], data.right);
   const first = revealProgress(ctx, 0, 2);
   const second = revealProgress(ctx, 1, 2);
   const later = second <= 0 ? [] : [...p.vs, ...right].map((i) => fadeItem(i, second));

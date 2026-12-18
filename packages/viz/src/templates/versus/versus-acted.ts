@@ -4,9 +4,9 @@ import type { FrameContext } from '../../domain/template.js';
 import { revealProgress } from '../../layout/reveal.js';
 import type { BoardState, TargetState } from '../../layout/step-effects.js';
 import type { TitledArea } from '../../layout/title.js';
-import type { VersusData } from './slots.schema.js';
+import type { VersusData, VersusSideData } from './slots.schema.js';
 import { pillItems, titleItems, type PillLayout } from './versus-board.js';
-import type { SideParts } from './versus-sides.js';
+import { pictureOf, type SideParts } from './versus-sides.js';
 import type { SideName } from './versus-texts.js';
 import { valueItems } from './versus-value.js';
 
@@ -45,9 +45,10 @@ function labelOf(parts: SideParts, t: TargetState): readonly DisplayItem[] {
 function actedSide(
   ctx: FrameContext,
   parts: SideParts,
-  side: { readonly value: string | undefined; readonly t: TargetState },
+  side: { readonly data: VersusSideData; readonly t: TargetState },
 ): DisplayItem[] {
-  const { value, t } = side;
+  const { value } = side.data;
+  const { t } = side;
   const box = parts.valueBox;
   const valued =
     box === undefined
@@ -55,7 +56,14 @@ function actedSide(
       : valueItems(ctx, { box, state: t, ...(value === undefined ? {} : { value }) });
   const tint = box === undefined ? cardTone(parts.card, t) : [];
   const shown = box === undefined ? t.shown : 1;
-  const items = [parts.card, ...tint, ...labelOf(parts, t), ...valued, ...parts.points];
+  const items = [
+    parts.card,
+    ...tint,
+    ...pictureOf(parts, side.data),
+    ...labelOf(parts, t),
+    ...valued,
+    ...parts.points,
+  ];
   return items.map((item) => fadeItem(item, t.dim * shown));
 }
 
@@ -78,7 +86,7 @@ export function actedSides(
 ): DisplayItem[] {
   const { placed: p, state } = board;
   const side = (i: 0 | 1, name: SideName) =>
-    actedSide(ctx, p.sides[i], { value: data[name].value, t: state.target(name) });
+    actedSide(ctx, p.sides[i], { data: data[name], t: state.target(name) });
   const first = state.anyReveal ? 1 : revealProgress(ctx, 0, 2);
   const second = state.anyReveal ? 1 : revealProgress(ctx, 1, 2);
   const later = second <= 0 ? [] : [...p.vs, ...side(1, 'right')].map((i) => fadeItem(i, second));
