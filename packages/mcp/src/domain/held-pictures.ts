@@ -3,8 +3,11 @@ import { resolveAnchor, type EditPlan, type TimeRange, type Timeline } from '@re
 /** viz and B-roll motion: a picture enters 200 ms before its words and holds 800 ms after. */
 const LEAD_MS = 200;
 const HOLD_MS = 800;
-/** B-roll layouts that fill the frame, so a still picture is all there is to see. */
-const FILLING_BROLL: ReadonlySet<string> = new Set(['full', 'fit']);
+/**
+ * B-roll layouts that fill the frame (a collage fills it above the captions), so a still
+ * picture is all there is to see.
+ */
+const FILLING_BROLL: ReadonlySet<string> = new Set(['full', 'fit', 'collage']);
 
 /**
  * Output ranges where the plan holds a full-screen card or picture. A still frame there is

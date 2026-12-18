@@ -44,4 +44,23 @@ describe('heldPictureRanges', () => {
       { startMs: at(20).startMs - 200, endMs: at(22).endMs + 800 },
     ]);
   });
+
+  it('gives a still-picture collage: it fills the frame above the captions', () => {
+    const p = plan({
+      broll: [
+        {
+          id: 'grid',
+          path: '/p/a.jpg',
+          extraPaths: ['/p/b.jpg', '/p/c.jpg'],
+          anchor: { startWord: 20, endWord: 22 },
+          layout: 'collage',
+        },
+      ],
+    });
+    const words = ANALYSIS.transcript.words;
+    const at = (i: number) => words[i]?.range ?? { startMs: 0, endMs: 0 };
+    expect(heldPictureRanges(p, buildTimeline(p, ANALYSIS))).toEqual([
+      { startMs: at(20).startMs - 200, endMs: at(22).endMs + 800 },
+    ]);
+  });
 });
