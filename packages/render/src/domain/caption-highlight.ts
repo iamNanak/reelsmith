@@ -2,6 +2,7 @@ import { revealsWords, type Highlight, type Treatment } from './caption-axes.js'
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
 import type { CaptionUnit } from './caption-units.js';
 import { markPad, padRect, plateRows, type LineBox, type Plate } from './caption-plates.js';
+import { pillShapeOf, shapedPlates, shapeWaits, type ShapeClock } from './caption-shape-pills.js';
 
 /**
  * How a caption page marks words (the highlight axis): each unit's text colour, and the pills
@@ -26,6 +27,8 @@ export interface PageMarks {
   readonly order: readonly CaptionUnit[];
   /** Reveal only: how many of `order` are drawn (the rest keep their place, undrawn). */
   readonly shown?: number;
+  /** Only on a shaped keyword look: the frame's time, which times each key word's shape. */
+  readonly clock?: ShapeClock;
 }
 
 /** The page's units once each, in reading order, from its laid-out pieces (by identity). */
@@ -83,14 +86,23 @@ function restColor(unit: CaptionUnit, look: HighlightLook): string {
   return unit.emphasis ? (look.emphasisColor ?? look.highlightColor) : look.textColor;
 }
 
+/** Keyword: emphasis words in `highlightColor`, a shaped one at rest until its shape starts. */
+function keywordColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook): string {
+  if (!unit.emphasis) return look.textColor;
+  return shapeWaits(unit, look.highlight, marks.clock)
+    ? restColor(unit, look)
+    : look.highlightColor;
+}
+
 /**
  * A unit's text colour. Emphasis words use `emphasisColor ?? highlightColor` in every mode,
- * except keyword, which gives them the full highlight look (`highlightColor`) on every frame.
+ * except keyword, which gives them the full highlight look (`highlightColor`) on every frame
+ * (a shaped key word only once its shape has started).
  * `pop` and `reveal` mark the spoken unit like `colour` here.
  */
 export function unitColor(unit: CaptionUnit, marks: PageMarks, look: HighlightLook): string {
   const { highlight } = look;
-  if (highlight.kind === 'keyword') return unit.emphasis ? look.highlightColor : look.textColor;
+  if (highlight.kind === 'keyword') return keywordColor(unit, marks, look);
   const spoken = unit === marks.spoken;
   // The run's wipe paints the highlight over a fill or marker word as it is said.
   if (spoken && wipesSpoken(highlight)) return restColor(unit, look);
@@ -116,6 +128,7 @@ function pilled(marks: PageMarks, highlight: Highlight) {
 export function onFullPill(unit: CaptionUnit, marks: PageMarks, highlight: Highlight): boolean {
   // A marker's bar grows under the word; its wipe's bare part drops the stroke instead.
   if (highlight.kind === 'marker') return false;
+  if (shapeWaits(unit, highlight, marks.clock)) return false;
   return pilled(marks, highlight)?.units.includes(unit) ?? false;
 }
 
@@ -135,19 +148,28 @@ export interface PillInput {
   readonly wipe?: number;
 }
 
-/** One pill per piece of every pilled unit: the run's rect grown by the look's mark pad. */
+/**
+ * One pill per piece of every pilled unit: the run's rect grown by the look's mark pad. On a
+ * shaped keyword look each pill becomes its word's shape (inside the pad, its slack kept free).
+ */
 export function pillsFor(input: PillInput, look: HighlightLook): Plate[] {
   const pills = pilled(input.marks, look.highlight);
   if (pills === undefined) return [];
   const pad = markPad(look);
   if (pad === undefined) return [];
   const share = look.highlight.kind === 'marker' ? (input.wipe ?? 1) : 1;
-  return input.runs
+  const slackPx = pad.slackPx ?? 0;
+  const placed = input.runs
     .filter((run) => pills.units.includes(run.unit) && isShown(run.unit, input.marks))
     .map((run) => {
-      const rect = padRect(run, plateRows(run.line, input.metrics, pad.padY), pad.padX);
-      return { rect: { ...rect, width: Math.round(rect.width * share) }, radiusPx: pad.radiusPx };
+      const rows = plateRows(run.line, input.metrics, pad.padY - slackPx);
+      const rect = padRect(run, rows, pad.padX);
+      const width = Math.round(rect.width * share);
+      return { unit: run.unit, plate: { rect: { ...rect, width }, radiusPx: pad.radiusPx } };
     })
-    .filter((pill) => pill.rect.width > 0)
-    .map((pill) => ({ ...pill, color: pills.color }));
+    .filter(({ plate }) => plate.rect.width > 0)
+    .map(({ unit, plate }) => ({ unit, plate: { ...plate, color: pills.color } }));
+  const shaping = pillShapeOf(look.highlight);
+  if (shaping === undefined) return placed.map(({ plate }) => plate);
+  return shapedPlates(placed, shaping, { clock: input.marks.clock, slackPx });
 }

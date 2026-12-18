@@ -1,5 +1,6 @@
-import type { Canvas, ImageFilter } from 'canvaskit-wasm';
+import type { Canvas, ImageFilter, Paint } from 'canvaskit-wasm';
 import type { Plate } from '../domain/caption-plates.js';
+import type { Point } from '../domain/caption-shapes.js';
 import type { CaptionPaint, CaptionShadow, CaptionStroke } from '../domain/caption-paint.js';
 import type { TextRun } from '../domain/caption-runs.js';
 import type { CkStage } from './canvaskit-runtime.adapter.js';
@@ -37,14 +38,46 @@ export function captionShadows(stage: CkStage, kind: CaptionShadow) {
   return [{ color: stage.ck.Color(0, 0, 0, alpha), offset: [...offset], blurRadius }];
 }
 
-/** Every plate, as a filled rounded rectangle, before any caption text is drawn. */
+/** A plate's colour, its alpha scaled by the plate's opacity (tape fading in). */
+function plateColor(stage: CkStage, plate: Plate) {
+  const color = hexColor(stage, plate.color);
+  if (plate.opacity !== undefined) color[3] = (color[3] ?? 1) * plate.opacity;
+  return color;
+}
+
+/** A key-word shape: its outline as one closed, filled polygon. */
+function drawOutline(
+  stage: CkStage,
+  canvas: Canvas,
+  { outline, paint }: { readonly outline: readonly Point[]; readonly paint: Paint },
+): void {
+  if (outline.length === 0) return;
+  const builder = new stage.ck.PathBuilder();
+  builder.addPolygon(
+    outline.flatMap((point) => [point.x, point.y]),
+    true,
+  );
+  const path = builder.detach();
+  canvas.drawPath(path, paint);
+  path.delete();
+  builder.delete();
+}
+
+/**
+ * Every plate before any caption text is drawn: a filled rounded rectangle, or for a key-word
+ * shape its outline filled instead.
+ */
 export function drawPlates(stage: CkStage, canvas: Canvas, plates: readonly Plate[]): void {
   const { ck } = stage;
   const paint = new ck.Paint();
   paint.setAntiAlias(true);
   for (const plate of plates) {
+    paint.setColor(plateColor(stage, plate));
+    if (plate.outline !== undefined) {
+      drawOutline(stage, canvas, { outline: plate.outline, paint });
+      continue;
+    }
     const { x, y, width, height } = plate.rect;
-    paint.setColor(hexColor(stage, plate.color));
     const rect = ck.XYWHRect(x, y, width, height);
     canvas.drawRRect(ck.RRectXY(rect, plate.radiusPx, plate.radiusPx), paint);
   }

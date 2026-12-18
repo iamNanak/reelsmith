@@ -1,5 +1,7 @@
 import type { Highlight, Treatment } from './caption-axes.js';
 import type { CaptionFontMetrics } from '../ports/text-measurer.port.js';
+import { pillShapeOf, shapePadX, shapeSlackPx } from './caption-shape-pills.js';
+import type { Point } from './caption-shapes.js';
 import type { Rect } from './geometry.js';
 
 /**
@@ -14,6 +16,10 @@ export interface Plate {
   readonly radiusPx: number;
   /** '#RRGGBB' or '#RRGGBBAA'. */
   readonly color: string;
+  /** A key-word shape: this polygon is filled instead of the rounded `rect`. */
+  readonly outline?: readonly Point[];
+  /** 0–1, on top of the colour's own alpha (tape fading in); absent: opaque. */
+  readonly opacity?: number;
 }
 
 /** Where a line sits: its top, left edge (its first run) and laid-out width. */
@@ -45,6 +51,11 @@ export interface MarkPad {
   readonly padX: number;
   readonly padY: number;
   readonly radiusPx: number;
+  /**
+   * A shaped key word's extra room on every side (already in padY): the shape's rect is built
+   * with padY − slackPx, and the text area keeps it clear at the sides. Absent: no shapes.
+   */
+  readonly slackPx?: number;
 }
 
 /** Highlights with a pill: box and marker behind the spoken unit, keyword behind emphasis. */
@@ -61,12 +72,32 @@ function drawsPills(highlight: Highlight): boolean {
  * gap (Anton's is about 0.3 em), so pills on two neighbouring keywords never touch. Undefined
  * when the look draws neither plates nor pills. One pad per look, never per page: a page
  * shrunk below the look's size keeps it, so the text area, the paint box and the pills agree.
+ * A shaped key-word look adds its slack to padY (so plan checks reserve it too), and tape
+ * reaches 0.2 em past the word.
  */
-export function markPad(look: {
+export function markPad(look: MarkLook): MarkPad | undefined {
+  const pad = basePad(look);
+  const shaping = pillShapeOf(look.highlight);
+  if (pad === undefined || shaping === undefined) return pad;
+  const slackPx = shapeSlackPx(look.fontPx);
+  const padX = shapePadX(shaping.shape, look.fontPx, pad.padX);
+  return { ...pad, padX, padY: pad.padY + slackPx, slackPx };
+}
+
+/** The room a look's pills need beside the text area: the side pad plus any shape slack. */
+export function markInset(look: MarkLook): number {
+  const pad = markPad(look);
+  return pad === undefined ? 0 : pad.padX + (pad.slackPx ?? 0);
+}
+
+interface MarkLook {
   readonly fontPx: number;
   readonly treatment: Treatment;
   readonly highlight: Highlight;
-}): MarkPad | undefined {
+}
+
+/** The pad before any shape: the box treatment's, or the engine default for a pill highlight. */
+function basePad(look: MarkLook): MarkPad | undefined {
   const { treatment, fontPx } = look;
   if (treatment.kind === 'box') {
     const { padX, padY, radiusPx } = treatment;

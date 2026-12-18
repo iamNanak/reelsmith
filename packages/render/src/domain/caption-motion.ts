@@ -3,6 +3,7 @@ import { ease, motionTiming } from '@reelsmith/viz';
 import { revealsWords, type Highlight } from './caption-axes.js';
 import { shownAtMs } from './caption-frame.js';
 import type { PageMarks } from './caption-highlight.js';
+import { shapeKey } from './caption-shape-pills.js';
 import type { CaptionUnit } from './caption-units.js';
 
 /** Timed highlight state per frame, rounded to 1/1000 so a frame paints alike in any order. */
@@ -67,7 +68,7 @@ export function entranceOf(
   return { alpha, dy, blurPx: Math.round(highlight.blurPx * (1 - alpha) * 10) / 10 };
 }
 
-/** The repaint key a timed highlight adds; undefined for every other highlight. */
+/** The repaint key a timed highlight (or a growing key-word shape) adds; undefined otherwise. */
 export function motionKey(
   highlight: Highlight,
   marks: PageMarks,
@@ -75,6 +76,8 @@ export function motionKey(
 ): string | undefined {
   const wipe = spokenWipe(highlight, marks.spoken, clock);
   if (wipe !== undefined) return String(wipe);
+  const shapes = shapeKey(highlight, marks.order, clock);
+  if (shapes !== undefined) return shapes;
   if (!revealsWords(highlight) || highlight.kind === 'reveal') return undefined;
   const shown = marks.order.slice(0, marks.shown ?? marks.order.length);
   return shown.map((unit) => entranceOf(highlight, unit, clock)?.alpha ?? 1).join(',');

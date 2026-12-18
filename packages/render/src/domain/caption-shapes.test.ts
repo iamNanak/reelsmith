@@ -24,6 +24,26 @@ describe('shapeOutline', () => {
     expect(outlineBounds(points).height).toBeLessThanOrEqual(60 + 2 * 9);
   });
 
+  it('tape with slack is tilted (right end higher) and level without it', () => {
+    const wide = { x: 0, y: 500, width: 600, height: 60 };
+    const ys = shapeOutline('tape', wide, { progress: 1, seed: 0, slackPx: 9 }).map((p) => p.y);
+    const [tl = 0, tr = 0, br = 0, bl = 0] = ys;
+    expect(tr).toBeLessThan(tl - 0.08 * 60);
+    expect(br).toBeLessThan(bl);
+    const level = shapeOutline('tape', wide, { progress: 1, seed: 0 });
+    expect(level[2]?.y).toBeCloseTo(500 + 0.92 * 60, 9);
+    expect(level[3]?.y).toBeCloseTo(560, 9);
+    expect(level[1]?.y).toBeCloseTo(500, 9);
+  });
+
+  it('highlighter at progress 1 is full width, and progress past 1 is clamped', () => {
+    const full = outlineBounds(shapeOutline('highlighter', rect, { progress: 1, seed: 0 }));
+    expect(full.x).toBeCloseTo(100 - skew, 6);
+    expect(full.x + full.width).toBeCloseTo(300 + skew, 6);
+    const over = shapeOutline('highlighter', rect, { progress: 1.5, seed: 0 });
+    expect(over).toEqual(shapeOutline('highlighter', rect, { progress: 1, seed: 0 }));
+  });
+
   it('tape grows by a uniform scale about its centre, never past full size', () => {
     const full = outlineBounds(shapeOutline('tape', rect, { progress: 1, seed: 0 }));
     const start = outlineBounds(shapeOutline('tape', rect, { progress: 0.01, seed: 0 }));

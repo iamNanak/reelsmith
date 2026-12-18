@@ -5,7 +5,14 @@ import { captionLookFor, captionPaintFor } from '../domain/caption-paint.js';
 import type { CaptionUnit } from '../domain/caption-units.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import type { RgbaRegion } from '../ports/surface.port.js';
+import { drawPlates } from './canvaskit-caption-draw.js';
 import { createCanvasKitPainter } from './canvaskit-painter.adapter.js';
+import {
+  createStage,
+  deleteStage,
+  loadCanvasKit,
+  readRegion,
+} from './canvaskit-runtime.adapter.js';
 import { createFsFontProvider } from './fs-font-provider.adapter.js';
 
 /**
@@ -108,4 +115,30 @@ describe('caption layout and paint agree (real fonts)', { timeout: 60_000 }, () 
       text.dispose();
     },
   );
+});
+
+describe('drawPlates', () => {
+  it('drawPlates with outline fills the polygon', async () => {
+    const ck = await loadCanvasKit();
+    const stage = createStage(ck, { width: 40, height: 20 });
+    try {
+      const canvas = stage.surface.getCanvas();
+      canvas.clear(ck.TRANSPARENT);
+      const rect = { x: 0, y: 0, width: 40, height: 20 };
+      const outline = [
+        { x: 20, y: 0 },
+        { x: 40, y: 20 },
+        { x: 0, y: 20 },
+      ];
+      drawPlates(stage, canvas, [{ rect, radiusPx: 0, color: '#FF0000', outline }]);
+      const pixels = readRegion(stage, canvas, rect);
+      const pixel = (x: number, y: number) => [
+        ...pixels.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 4),
+      ];
+      expect(pixel(20, 12)).toEqual([255, 0, 0, 255]);
+      expect(pixel(1, 1)[3]).toBe(0);
+    } finally {
+      deleteStage(stage);
+    }
+  });
 });

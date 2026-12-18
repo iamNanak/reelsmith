@@ -1,6 +1,7 @@
 import type { Highlight, Treatment } from './caption-axes.js';
 import { markedRows, markPad, type PageLines, type Plate } from './caption-plates.js';
 import { lookPeak, poppedRows } from './caption-pop.js';
+import { outlineBox } from './caption-shape-pills.js';
 import { clampRect, unionRect, type Rect, type Size } from './geometry.js';
 
 /** What a page's paint region depends on in the look. */
@@ -44,7 +45,7 @@ function markReserve(look: BoxLook, page: PageLines): Rect[] {
 /**
  * The region a caption page paints: the text band plus padPx all round, grown to hold every
  * plate and pill the look can draw on this page whatever word is lit (so the caption box never
- * depends on the highlight state), then cut to the frame. Pure.
+ * depends on the highlight state), then cut to the frame. A shape counts by its outline. Pure.
  */
 export function paintBox(look: BoxLook, page: BoxPage): Rect {
   const { lines } = page;
@@ -59,7 +60,9 @@ export function paintBox(look: BoxLook, page: BoxPage): Rect {
     band,
     ...markReserve(look, lines),
     ...popReserve(look, lines),
-    ...page.plates.map((plate) => plate.rect),
+    ...page.plates.map((plate) =>
+      plate.outline === undefined ? plate.rect : outlineBox(plate.outline),
+    ),
   ];
   return clampRect(unionRect(rects), look.frame);
 }

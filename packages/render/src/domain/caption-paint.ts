@@ -17,7 +17,8 @@ import {
   type PageMarks,
 } from './caption-highlight.js';
 import { spokenWipe } from './caption-motion.js';
-import { markPad, platesFor, type LineBox, type Plate } from './caption-plates.js';
+import { markInset, platesFor, type LineBox, type Plate } from './caption-plates.js';
+import { shapeMarks } from './caption-shape-pills.js';
 import type { CaptionLayout } from './caption-layout.js';
 import { paintBox } from './caption-paint-box.js';
 import { lookPeak, popMargin, popStrokePx, type PopLimits } from './caption-pop.js';
@@ -218,7 +219,7 @@ function shadowOf(treatment: Treatment): CaptionShadow {
  * wobble's or glow's ink past the words. Layout's `maxWidth` and the paint's run origin use it.
  */
 export function captionTextArea(look: CaptionLook): { x: number; width: number } {
-  const inset = markPad(look)?.padX ?? 0;
+  const inset = markInset(look);
   const width = look.safeBox.width - 2 * inset;
   const margin = popMargin(lookPeak(look), width) + inkMargin(look);
   return { x: look.safeBox.x + inset + margin, width: width - 2 * margin };
@@ -228,7 +229,7 @@ export function captionTextArea(look: CaptionLook): { x: number; width: number }
 function popLimits(look: CaptionLook): PopLimits | undefined {
   const peak = lookPeak(look);
   if (peak <= 1) return undefined;
-  const edgeRoom = popMargin(peak, look.safeBox.width - 2 * (markPad(look)?.padX ?? 0));
+  const edgeRoom = popMargin(peak, look.safeBox.width - 2 * markInset(look));
   return { peak, edgeRoom, strokePx: popStrokePx(look) };
 }
 
@@ -266,7 +267,8 @@ export function pageMarks(
   look: CaptionLook,
   moment: CaptionMoment,
 ): PageMarks {
-  const marks = { spoken: moment.unit, order: pageUnits(layout.lines) };
+  const order = pageUnits(layout.lines);
+  const marks = { spoken: moment.unit, order, ...shapeMarks(look.highlight, moment) };
   const shown = revealedCount(look.highlight, marks, moment.atMs);
   return shown === undefined ? marks : { ...marks, shown };
 }
