@@ -7,6 +7,8 @@ import { coverBand } from '../domain/cover-band.js';
 import type { FrameLayout } from '../domain/frame-layout.js';
 import { safeBox, type Rect, type Size } from '../domain/geometry.js';
 import type { HookCue } from '../domain/hook-cue.js';
+import { headerExit, type PlacedHookHeader } from '../domain/hook-header-frame.js';
+import { fitHookHeader, headerHeight, headerInFrame } from '../domain/hook-header.js';
 import { hookDesignedCentreY, hookFaceBox } from '../domain/hook-design.js';
 import { placeHook, type HookPlaceInput } from '../domain/hook-position.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
@@ -22,8 +24,18 @@ import type { PreparedCue } from './prepare-cues.js';
 export interface HookPlacer {
   /** The hook cue's key (`hook/hook`). */
   readonly key: string;
-  /** The vertical move for a block of `lines` lines, in whole frame pixels, and its warnings. */
-  place(lines: number): { readonly shiftPx: number; readonly issues: readonly PlanIssue[] };
+  /**
+   * The vertical move for a block of `lines` lines, in whole frame pixels, and its warnings;
+   * with a picture or number on the hook, also the header above the text, in frame pixels.
+   */
+  place(lines: number): HookPlaced;
+}
+
+export interface HookPlaced {
+  readonly shiftPx: number;
+  readonly issues: readonly PlanIssue[];
+  /** Absent when the hook has no picture or number, or neither fits (see `issues`). */
+  readonly header?: PlacedHookHeader;
 }
 
 export interface HookScene {
@@ -107,19 +119,45 @@ function hiddenRanges(cue: HookPrepared): CaptionHiddenRanges {
   return cue.hook.captions === 'hide' && endMs > startMs ? [{ startMs, endMs }] : [];
 }
 
+/**
+ * Places the text with room for the full-size header above it (`extraTopPx`), then fits the
+ * header into the room actually left (shrink, else drop: hook-header.ts).
+ */
+function placeWithHeader(
+  input: HookSceneInput,
+  cue: HookPrepared,
+  place: HookPlaceInput,
+): HookPlaced {
+  const { image, count } = cue.hook;
+  const parts = { image: image !== undefined, count: count !== undefined };
+  const extra = headerHeight(parts);
+  const placed = placeHook(extra > 0 ? { ...place, extraTopPx: extra } : place);
+  const { designScale: scale, designDest } = input.layout;
+  const shiftPx = Math.round(placed.shiftPx * scale);
+  if (extra === 0) return { shiftPx, issues: placed.issues };
+  const box = place.safeBox;
+  const fit = fitHookHeader({
+    ...parts,
+    textTopY: placed.textTopY,
+    safeTop: box.y,
+    centreX: box.x + box.width / 2,
+    maxWidth: box.width,
+  });
+  const issues = [...placed.issues, ...fit.issues];
+  if (fit.layout === undefined) return { shiftPx, issues };
+  const layout = headerInFrame(fit.layout, { origin: designDest, scale });
+  return { shiftPx, issues, header: { layout, exit: headerExit(cue.schedule) } };
+}
+
 export async function setUpHookScene(input: HookSceneInput): Promise<HookScene> {
   const cue = input.cues.find((item): item is HookPrepared => item.hook !== undefined);
   if (cue === undefined) return { captionHiddenRanges: [] };
   const captionHiddenRanges = hiddenRanges(cue);
   const base = await placeInput(input, cue);
   if (base === undefined) return { captionHiddenRanges };
-  const scale = input.layout.designScale;
   const placer: HookPlacer = {
     key: cue.key,
-    place: (lines) => {
-      const placed = placeHook({ ...base, lines });
-      return { shiftPx: Math.round(placed.shiftPx * scale), issues: placed.issues };
-    },
+    place: (lines) => placeWithHeader(input, cue, { ...base, lines }),
   };
   return { captionHiddenRanges, placer };
 }

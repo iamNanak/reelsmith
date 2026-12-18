@@ -100,6 +100,16 @@ describe('hook image and count slots', () => {
     }
   });
 
+  it('rejects a count whose from is too long for the card', () => {
+    for (const from of [1e12, -1e12]) {
+      const result = bind({ ...base, count: { from, to: 5 } });
+      expect(result.cues).toEqual([]);
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({ code: 'SLOT_INVALID', path: 'style.slots.hook.count.from' }),
+      );
+    }
+  });
+
   it('leaves image and count off the cue when the slot has none', () => {
     const cue = bind(base).cues[0]?.hook;
     expect(cue).toBeDefined();

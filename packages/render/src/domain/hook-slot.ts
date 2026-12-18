@@ -87,12 +87,20 @@ function toProblems(count: JsonObject, at: string): PlanIssue[] {
     : [];
 }
 
-function extrasProblems(count: JsonObject, at: string): PlanIssue[] {
-  const problems: PlanIssue[] = [];
-  const { from, prefix, suffix, grouping } = count;
-  if (from !== undefined && !(typeof from === 'number' && Number.isFinite(from))) {
-    problems.push(slotInvalid(`${at}.from`, '"from" must be a finite number.'));
+function fromProblems(count: JsonObject, at: string): PlanIssue[] {
+  const { from } = count;
+  if (from === undefined) return [];
+  if (typeof from !== 'number' || !Number.isFinite(from)) {
+    return [slotInvalid(`${at}.from`, '"from" must be a finite number.')];
   }
+  return Math.abs(from) >= COUNT_LIMIT
+    ? [slotInvalid(`${at}.from`, '"from" is too long for the card.')]
+    : [];
+}
+
+function extrasProblems(count: JsonObject, at: string): PlanIssue[] {
+  const problems = fromProblems(count, at);
+  const { prefix, suffix, grouping } = count;
   for (const [name, value] of [
     ['prefix', prefix],
     ['suffix', suffix],

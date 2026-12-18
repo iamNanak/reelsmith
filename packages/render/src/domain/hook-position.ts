@@ -58,6 +58,11 @@ export interface HookPlaceInput {
   readonly safeBox: Rect;
   /** Half the block's height; default `lines × lineStepPx / 2` (one line step per line). */
   readonly halfHeightPx?: number;
+  /**
+   * Height of the header (picture, number) stacked above the text block, design px; absent = 0.
+   * The face, caption, cover-band and safe-box checks all see the block plus this header.
+   */
+  readonly extraTopPx?: number;
   /** Median face box while the hook shows; absent without a face track. */
   readonly faceBox?: Rect;
   /** Top of the caption block; only when captions show during the hook. */
@@ -75,6 +80,8 @@ export interface HookPlacement {
   readonly position: string;
   /** Where the block's centre lands after clamping, design px. */
   readonly centreY: number;
+  /** The top of the text block (below any header), design px. */
+  readonly textTopY: number;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -102,20 +109,29 @@ function halfHeight(input: HookPlaceInput): number {
   return input.halfHeightPx ?? (input.lines * input.lineStepPx) / 2;
 }
 
-/** The centre kept so the block stays inside the safe box; a too-tall block keeps its top in. */
-function clampCentre(y: number, half: number, box: Rect): number {
-  const low = box.y + half;
-  const high = box.y + box.height - half;
-  return Math.max(low, Math.min(high, y));
+function extraTop(input: HookPlaceInput): number {
+  return input.extraTopPx ?? 0;
 }
 
 /**
- * The block's top and bottom for a centre. The one place block extent is computed, so a later
- * extra above the text (e.g. an image over the hook) only changes this helper.
+ * The centre kept so the block and its header stay inside the box. When both are too tall the
+ * text wins (its bottom sits on the box bottom and the header is shrunk later, hook-header.ts);
+ * a text block too tall on its own keeps its top in, as before headers existed.
+ */
+function clampCentre(input: HookPlaceInput, y: number, box: Rect): number {
+  const half = halfHeight(input);
+  const low = box.y + half + extraTop(input);
+  const high = box.y + box.height - half;
+  return Math.max(box.y + half, Math.min(high, Math.max(low, y)));
+}
+
+/**
+ * The block's top and bottom for a centre, the header above the text included. The one place
+ * block extent is computed, so the face, caption and cover checks all see the header.
  */
 function blockSpan(input: HookPlaceInput, centreY: number): { top: number; bottom: number } {
   const half = halfHeight(input);
-  return { top: centreY - half, bottom: centreY + half };
+  return { top: centreY - half - extraTop(input), bottom: centreY + half };
 }
 
 /** A candidate at a centre already kept inside the safe box. */
@@ -130,7 +146,7 @@ function candidateAt(input: HookPlaceInput, name: string, centreY: number): Cand
 }
 
 function designerCandidate(input: HookPlaceInput, position: HookPosition): Candidate {
-  const centreY = clampCentre(position.y, halfHeight(input), input.safeBox);
+  const centreY = clampCentre(input, position.y, input.safeBox);
   return candidateAt(input, position.name, centreY);
 }
 
@@ -140,7 +156,7 @@ function nudged(input: HookPlaceInput, band: CoverBand, from: Candidate): Candid
   const top = Math.max(band.top, box.y);
   const bottom = Math.min(band.bottom, box.y + box.height);
   const inside: Rect = { x: box.x, y: top, width: box.width, height: bottom - top };
-  return candidateAt(input, from.name, clampCentre(from.centreY, halfHeight(input), inside));
+  return candidateAt(input, from.name, clampCentre(input, from.centreY, inside));
 }
 
 function namedWarnings(candidate: Candidate): IssueCode[] {
@@ -251,6 +267,7 @@ export function placeHook(input: HookPlaceInput): HookPlacement {
     shiftPx,
     position: candidate.name,
     centreY: candidate.centreY,
+    textTopY: candidate.centreY - halfHeight(input),
     issues: codes.map((code) => issueFor(code, choice, path)),
   };
 }

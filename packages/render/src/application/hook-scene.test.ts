@@ -116,4 +116,37 @@ describe('setUpHookScene', () => {
     expect(placed?.shiftPx).toBe(520 - 959 + 132);
     expect(placed?.issues).toEqual([]);
   });
+
+  it('places no header without an image or a count', async () => {
+    const placed = (await setUpHookScene(input([hookCue(HOOK)]))).placer?.place(1);
+    expect(placed).not.toHaveProperty('header');
+  });
+
+  it('places the header above the text, in frame pixels, with the hook exit', async () => {
+    const hook = { ...HOOK, image: { kind: 'emoji', code: '1f525' }, count: COUNT } as const;
+    const scene = input([withExit(hookCue(hook))]);
+    const { designDest, designScale } = scene.layout;
+    const placed = (await setUpHookScene(scene)).placer?.place(1);
+    // "low" (1400) still clears everything with the 462 px header above it: text top 1334.
+    const number = placed?.header?.layout.number;
+    expect(number?.top).toBeCloseTo(designDest.y + (1334 - 24 - 174) * designScale, 6);
+    expect(placed?.header?.layout.image?.width).toBeCloseTo(240 * designScale, 6);
+    expect(placed?.header?.exit).toEqual({ fromMs: 2800, toMs: 3300 });
+  });
+
+  it('drops the picture with a warning when a tall block leaves no room', async () => {
+    const hook = { ...HOOK, lineStepPx: 450, image: { kind: 'emoji', code: '1f525' } } as const;
+    const scene = { ...input([hookCue({ ...hook, count: COUNT })]), coverCrop: false };
+    const placed = (await setUpHookScene(scene)).placer?.place(3);
+    expect(placed?.header?.layout.image).toBeUndefined();
+    expect(placed?.header?.layout.number).toBeDefined();
+    expect(placed?.issues.map((issue) => issue.code)).toContain('HOOK_HEADER_DROPPED');
+  });
 });
+
+const COUNT = { from: 0, to: 100, grouping: 'western' } as const;
+
+function withExit(cue: PreparedCue): PreparedCue {
+  const timing = { anchorEndMs: 2800, endMs: 3300 };
+  return { ...cue, schedule: { ...cue.schedule, ...timing } };
+}
