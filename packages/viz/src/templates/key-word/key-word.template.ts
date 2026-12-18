@@ -115,7 +115,7 @@ export const keyWordTemplate = defineTemplate({
   id: 'key-word',
   summary:
     'One key word or short phrase the speaker says, big in the accent colour, landing on the stressed word, with an optional small line under it. Data: word (≤ 24 chars, as spoken), sub? (≤ 48), glyph? ("icon:<name>" from find_icon or "emoji:<emoji>", drawn above the word)',
-  layouts: ['lower-plate', 'top-card', 'behind-speaker', 'split', 'full-screen'],
+  layouts: ['lower-plate', 'top-card', 'behind-speaker', 'split', 'face-circle', 'full-screen'],
   slots: KeyWordSlots,
   example: { word: 'Retention', sub: 'the only number that matters' },
   frame,

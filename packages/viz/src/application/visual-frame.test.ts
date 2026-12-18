@@ -118,4 +118,38 @@ describe('a visual with an entrance fades out no slower than it entered', () => 
     const { from, to } = fade();
     expect(to - from).toBeGreaterThan(entranceMs('pop', 700));
   });
+
+  it('face-circle draws an opaque backdrop over the whole frame and a disc under the circle', () => {
+    const list = visualFrame(request('face-circle', window.startMs + 100));
+    const [backdrop, disc] = list.items;
+    expect(backdrop).toMatchObject({ kind: 'rect', x: 0, y: 0, width: 1080, height: 1920 });
+    expect(backdrop?.opacity ?? 1).toBe(1);
+    expect(disc).toMatchObject({ kind: 'rect', x: 335, y: 1356, width: 410, height: 410 });
+    expect(disc).toMatchObject({ radius: 205 });
+    expect(disc?.opacity ?? 1).toBe(1);
+  });
+
+  it('face-circle cuts hard: full opacity on the first active frame, empty just before', () => {
+    const active = visualActiveRange({ window, hardCut: true });
+    const first = visualFrame(request('face-circle', active.startMs));
+    expect(first.items.length).toBeGreaterThan(0);
+    expect(first.items.every((item) => (item.opacity ?? 1) === 1)).toBe(true);
+    expect(visualFrame(request('face-circle', active.startMs - 1)).items).toEqual([]);
+    expect(visualFrame(request('face-circle', active.endMs)).items).toEqual([]);
+  });
+
+  it('never gives a face-circle an entrance', () => {
+    const at = window.startMs + 100;
+    const family = visualFrame({ ...request('face-circle', at), family: 'pop' });
+    expect(family).toEqual(visualFrame(request('face-circle', at)));
+    expect(family.items.some((item) => item.transform !== undefined)).toBe(false);
+  });
+
+  it('face-circle on 16:9 draws like full-screen', () => {
+    const wide = (layout: VizSpec['layout']) => ({
+      ...request(layout, window.startMs + 500),
+      size: canvasSize('16:9'),
+    });
+    expect(visualFrame(wide('face-circle'))).toEqual(visualFrame(wide('full-screen')));
+  });
 });

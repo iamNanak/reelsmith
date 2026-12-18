@@ -97,7 +97,7 @@ export const quoteCardTemplate = defineTemplate({
   id: 'quote-card',
   summary:
     'A pull quote that lights up word by word under a big quote mark. Data: quote (≤ 160 chars), author?',
-  layouts: ['full-screen', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: QuoteCardSlots,
   example: {
     quote: 'Ship small. Ship daily. Let users tell you what is next.',

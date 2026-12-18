@@ -3,12 +3,14 @@ import { isBleedPicture } from '../domain/bleed.js';
 import { fadeItem, type DisplayItem, type DisplayList } from '../domain/display-list.js';
 import { ease } from '../domain/easing.js';
 import { applyEntrance, entranceMs, type EntranceName } from '../domain/entrances.js';
+import { cutsHard } from '../domain/hard-cut.js';
 import { itemBox } from '../domain/item-box.js';
 import { motionAt, type Motion } from '../domain/motion.js';
 import { entranceFor } from '../domain/motion-family.js';
 import { boxesOverlap, layoutOn, minTextPx, plateBox, type Box } from '../domain/safe-area.js';
 import { stageBackdrop } from '../domain/stage.js';
 import type { VisualTemplate } from '../domain/template.js';
+import { faceCircleBackdrop } from './face-circle-backdrop.js';
 import { frameContext, type VisualFrameRequest } from './frame-context.js';
 import { speakerPlacement, type SpeakerPlacement } from './speaker-placement.js';
 import { findTemplate } from './templates.js';
@@ -37,6 +39,7 @@ function backdrop(
   const { layout } = request.visual;
   const movedPlate = at.movedPlate;
   if (layout === 'split') return splitBackdrop(request);
+  if (layout === 'face-circle') return faceCircleBackdrop(request);
   if (layout === 'full-screen' && at.template.stage === true) return stageBackdrop(size);
   if (layout === 'full-screen') {
     return [
@@ -82,14 +85,15 @@ function reachesCaptions(items: readonly DisplayItem[], request: VisualFrameRequ
  * Use validateVisual to see why. A behind-speaker visual is placed clear of `speakerBoxes`,
  * and a lower-plate or behind-speaker one never covers `faceBox`: with no face-clear room it
  * gives an empty list marked `noRoom`, and render shows it as a split instead.
- * A split visual fills the top half with hard cuts on its words; on a canvas that cannot
- * split it is drawn as full-screen.
+ * A split visual fills the top half with hard cuts on its words, and a face-circle fills the
+ * frame above its speaker circle the same way; on a canvas that cannot show either it is drawn
+ * as full-screen.
  */
 export function visualFrame(asked: VisualFrameRequest): DisplayList {
   const request = onCanvas(asked);
-  const split = request.visual.layout === 'split';
+  const hardCut = cutsHard(request.visual.layout);
   const template = usableTemplate(request.visual);
-  const motion = motionAt({ ...request, hardCut: split }, request.atMs);
+  const motion = motionAt({ ...request, hardCut }, request.atMs);
   if (template === undefined || motion === undefined) return EMPTY;
   const placement = speakerPlacement(template, request);
   if (placement !== undefined && 'noRoom' in placement) return NO_ROOM;
@@ -103,9 +107,9 @@ interface Placed {
   readonly placement: Exclude<SpeakerPlacement, { noRoom: true }> | undefined;
 }
 
-/** The named entrance this visual uses; a split cuts in hard and never gets one. */
+/** The named entrance this visual uses; a split or face-circle cuts in hard and never gets one. */
 function entranceOf(request: VisualFrameRequest): EntranceName | undefined {
-  if (request.visual.layout === 'split') return undefined;
+  if (cutsHard(request.visual.layout)) return undefined;
   const { family } = request;
   return entranceFor({ data: request.visual.data, ...(family === undefined ? {} : { family }) });
 }
@@ -150,8 +154,9 @@ function placed({ request, template, motion: arrived, placement }: Placed): Disp
   const ctx = frameContext({ request, motion, report: () => undefined, ...box, noRise });
   const content = template.frame(request.visual.data, ctx);
   if (content.length === 0) return EMPTY;
-  // A split's content sits in the top half; the captions sit on the speaker below it.
-  const split = request.visual.layout === 'split';
+  // A split's content sits in the top half, a face-circle's above its circle; the captions sit
+  // on the speaker below (render lifts a face-circle's between the board and the circle).
+  const split = cutsHard(request.visual.layout);
   // Checked on the settled content, so a mid-entrance scale never makes the visual blink out.
   if (!split && reachesCaptions(content, request)) return EMPTY;
   const entering =

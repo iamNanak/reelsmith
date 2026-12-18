@@ -145,7 +145,7 @@ export const beforeAfterTemplate = defineTemplate({
   id: 'before-after',
   summary:
     'Two states with a wipe from before to after. Data: title?, unit?, before{label, value|image}, after{label, value|image}',
-  layouts: ['full-screen', 'lower-plate', 'top-card', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'lower-plate', 'top-card', 'behind-speaker', 'split', 'face-circle'],
   slots: BeforeAfterSlots,
   example: {
     unit: 'hours',

@@ -15,7 +15,7 @@ export const socialProofTemplate = defineTemplate({
   id: 'social-proof',
   summary:
     'Social proof: a viewer comment card, a follower count ticking to a milestone, or a like count with floating hearts. Data: kind comment {handle, text, avatar?} | followers {from, to, label?, milestone?} | likes {count, label?}',
-  layouts: ['full-screen', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: SocialProofSlots,
   example: {
     kind: 'comment',

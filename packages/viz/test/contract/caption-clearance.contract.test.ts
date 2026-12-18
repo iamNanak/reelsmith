@@ -8,8 +8,15 @@ import {
   type DisplayItem,
   type DisplayList,
 } from '../../src/index.js';
+import { faceCircleGeometry } from '../../src/domain/face-circle.js';
 import { itemBox } from '../../src/domain/item-box.js';
-import { boxContains, boxesOverlap, safeBox, type Box } from '../../src/domain/safe-area.js';
+import {
+  boxContains,
+  boxesOverlap,
+  minTextPx,
+  safeBox,
+  type Box,
+} from '../../src/domain/safe-area.js';
 import { SETTLE_AT_MS, visualOf, WINDOW, WORDS } from '../support/frames.js';
 import { itemBounds } from '../support/item-bounds.js';
 
@@ -46,10 +53,46 @@ function isCardBackdrop(item: DisplayItem, size: CanvasSize): boolean {
   return kind && item.width === size.width && item.height === size.height;
 }
 
-function overCaptions(list: DisplayList, size: CanvasSize, captionBox: Box): DisplayItem[] {
+/**
+ * A face-circle's disc sits where the speaker's circle goes. Render lifts the captions into the
+ * strip between the board and the circle for this layout, so these fixed bands do not describe
+ * where its captions really are: for it the check is that nothing but the backdrop and disc
+ * reaches that strip (see liftedCaptions).
+ */
+function isFaceCircleDisc(item: DisplayItem, layout: VizSpec['layout'], size: CanvasSize): boolean {
+  const circle = faceCircleGeometry(size)?.circle;
+  return (
+    layout === 'face-circle' &&
+    item.kind === 'rect' &&
+    circle !== undefined &&
+    item.x === circle.x &&
+    item.y === circle.y &&
+    item.width === circle.width
+  );
+}
+
+/**
+ * Where render puts a face-circle's captions: between its board and its circle. The strip starts
+ * half a text line below the board edge, since these test bounds give text a generous line box.
+ */
+function liftedCaptions(size: CanvasSize, captionBox: Box): Box {
+  const geometry = faceCircleGeometry(size, captionBox.y);
+  if (geometry === undefined) return captionBox;
+  const y = geometry.boardBottom + Math.round(minTextPx(size) * 0.5);
+  return { ...captionBox, y, height: geometry.circle.y - y };
+}
+
+function overCaptions(
+  list: DisplayList,
+  frame: { size: CanvasSize; layout: VizSpec['layout'] },
+  captionBox: Box,
+): DisplayItem[] {
+  const { size, layout } = frame;
+  const lifted = layout === 'face-circle' ? liftedCaptions(size, captionBox) : captionBox;
   return list.items.filter((item) => {
-    const box = isCardBackdrop(item, size) ? undefined : itemBounds(item);
-    return box !== undefined && boxesOverlap(box, captionBox);
+    const exempt = isCardBackdrop(item, size) || isFaceCircleDisc(item, layout, size);
+    const box = exempt ? undefined : itemBounds(item);
+    return box !== undefined && boxesOverlap(box, lifted);
   });
 }
 
@@ -93,7 +136,10 @@ describe.each(cases)('$id $layout at $canvas, captions $band', (c) => {
     'draws nothing over the captions at any moment',
     () => {
       for (let atMs = range.startMs; atMs < range.endMs; atMs += 20) {
-        expect(overCaptions(frame(atMs), size, captionBox), `at ${String(atMs)} ms`).toEqual([]);
+        expect(
+          overCaptions(frame(atMs), { size, layout }, captionBox),
+          `at ${String(atMs)} ms`,
+        ).toEqual([]);
       }
     },
     SCAN_TIMEOUT_MS,

@@ -12,8 +12,8 @@ export interface AppUiMargins {
   readonly top: number;
 }
 
-/** Split and behind-speaker sit at the top of the frame by design; they are not checked. */
-const TOP_ANCHORED: readonly VizLayout[] = ['split', 'behind-speaker'];
+/** Split, face-circle and behind-speaker sit at the top of the frame by design; they are not checked. */
+const TOP_ANCHORED: readonly VizLayout[] = ['split', 'face-circle', 'behind-speaker'];
 
 /** The highest text top on the settled frame, or undefined when there is no text. */
 function highestTextY(items: readonly DisplayItem[]): number | undefined {

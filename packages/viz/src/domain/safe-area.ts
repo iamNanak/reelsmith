@@ -1,4 +1,5 @@
 import { splitRow, type CanvasSize, type VizSpec } from '@reelsmith/schema';
+import { faceCircleGeometry } from './face-circle.js';
 
 export type VizLayout = VizSpec['layout'];
 
@@ -119,9 +120,13 @@ export function plateBox(layout: VizLayout, size: CanvasSize, captionBox?: Box):
 
 /**
  * The layout a visual really uses on this frame: a split falls back to full-screen where the
- * canvas cannot split (16:9, 4:5, 4:3) or the captions sit in the top half.
+ * canvas cannot split (16:9, 4:5, 4:3) or the captions sit in the top half; a face-circle falls
+ * back the same way where its circle does not fit (see faceCircleGeometry).
  */
 export function layoutOn(layout: VizLayout, size: CanvasSize, captionBox?: Box): VizLayout {
+  if (layout === 'face-circle') {
+    return faceCircleGeometry(size, captionBox?.y) === undefined ? 'full-screen' : layout;
+  }
   if (layout !== 'split') return layout;
   return splitRow(size, captionBox?.y) === undefined ? 'full-screen' : layout;
 }
@@ -138,15 +143,28 @@ function splitPanelArea(size: CanvasSize): Box | undefined {
   return { ...safe, height: Math.max(0, bottom - safe.y) };
 }
 
-/** Where a visual's content may land at all: the split panel, else the visual area. */
+/** The board above a face-circle's speaker circle: the safe margins, ending at the board edge. */
+function faceCircleBoard(size: CanvasSize, captionBox?: Box): Box | undefined {
+  const geometry = faceCircleGeometry(size, captionBox?.y);
+  if (geometry === undefined) return undefined;
+  const safe = safeBox(size);
+  return { ...safe, height: Math.max(0, geometry.boardBottom - safe.y) };
+}
+
+/** The fixed panel a layout draws in (a split's top half, a face-circle's board), if it has one. */
+function panelArea(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box | undefined {
+  if (layout === 'split') return splitPanelArea(size);
+  return layout === 'face-circle' ? faceCircleBoard(size, captionBox) : undefined;
+}
+
+/** Where a visual's content may land at all: the layout's panel, else the visual area. */
 export function allowedArea(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box {
-  const panel = layout === 'split' ? splitPanelArea(size) : undefined;
-  return panel ?? visualArea(size, captionBox);
+  return panelArea(layout, size, captionBox) ?? visualArea(size, captionBox);
 }
 
 /** The box a template lays its content out in, for a placement mode. */
 export function contentBox(layout: VizLayout, size: CanvasSize, captionBox?: Box): Box {
-  const panel = layout === 'split' ? splitPanelArea(size) : undefined;
+  const panel = panelArea(layout, size, captionBox);
   if (panel !== undefined) return panel;
   const area = visualArea(size, captionBox);
   const plate = plateBox(layout, size, captionBox);

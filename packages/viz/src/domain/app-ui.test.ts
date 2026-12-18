@@ -31,6 +31,7 @@ describe('appUiIssues', () => {
   it('checks lower-plate, and skips split and behind-speaker', () => {
     expect(appUiIssues([text(100)], { ...frame, layout: 'lower-plate' })).toHaveLength(1);
     expect(appUiIssues([text(100)], { ...frame, layout: 'split' })).toEqual([]);
+    expect(appUiIssues([text(100)], { ...frame, layout: 'face-circle' })).toEqual([]);
     expect(appUiIssues([text(100)], { ...frame, layout: 'behind-speaker' })).toEqual([]);
   });
 

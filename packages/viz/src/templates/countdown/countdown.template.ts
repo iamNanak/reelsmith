@@ -130,7 +130,7 @@ export const countdownTemplate = defineTemplate({
   id: 'countdown',
   summary:
     'A ring that empties as the seconds count down, then an end word. Data: from (1–60 s), label?, end? (default GO)',
-  layouts: ['full-screen', 'lower-plate', 'top-card', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'lower-plate', 'top-card', 'behind-speaker', 'split', 'face-circle'],
   slots: CountdownSlots,
   example: { from: 5, label: 'Launch in' },
   frame,

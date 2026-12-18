@@ -120,7 +120,7 @@ export const processFlowTemplate = defineTemplate({
   id: 'process-flow',
   summary:
     'A process diagram: named stages in order joined by arrows, appearing one by one as they are named; one stage highlighted (else the last). A column on tall frames, a row on wide ones. Data: title?, nodes[2–5]{label (≤ 24 chars), highlight?}',
-  layouts: ['full-screen', 'split', 'behind-speaker'],
+  layouts: ['full-screen', 'split', 'face-circle', 'behind-speaker'],
   slots: ProcessFlowSlots,
   example: {
     title: 'The workflow',

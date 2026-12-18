@@ -204,7 +204,7 @@ export const pollTemplate = defineTemplate({
   id: 'poll',
   summary:
     'A poll: 2–4 options fill to their share and the winner lights up. Data: question, options[{label, percent, highlight?}], votes?',
-  layouts: ['full-screen', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: PollSlots,
   example: {
     question: 'Rent or buy?',

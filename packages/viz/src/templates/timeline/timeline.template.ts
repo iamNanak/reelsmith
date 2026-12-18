@@ -141,7 +141,7 @@ export const timelineTemplate = defineTemplate({
   id: 'timeline',
   summary:
     'Dated milestones along an axis; one highlighted. Data: title?, items[{date, label, highlight?}]',
-  layouts: ['full-screen', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: TimelineSlots,
   example: {
     items: [

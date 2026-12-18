@@ -205,7 +205,7 @@ export const barRaceTemplate = defineTemplate({
   id: 'bar-race',
   summary:
     'Bars that grow and overtake each other across 2–10 frames (years, months); one highlighted. Data: title?, unit?, items[{label, highlight?}], frames[{label, values[]}]',
-  layouts: ['full-screen', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: BarRaceSlots,
   example: {
     title: 'Monthly users',

@@ -233,7 +233,7 @@ export const searchBarTemplate = defineTemplate({
   id: 'search-bar',
   summary:
     'A plain search box that types a query, then 0–3 suggestions drop in and the first lights up. Data: query, suggestions?',
-  layouts: ['full-screen', 'behind-speaker', 'split'],
+  layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: SearchBarSlots,
   example: {
     query: 'best AI agent for coding',

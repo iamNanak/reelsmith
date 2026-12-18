@@ -1,0 +1,47 @@
+import { canvasSize } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { faceCircleGeometry } from './face-circle.js';
+import { allowedArea, contentBox, layoutOn, safeBox } from './safe-area.js';
+
+describe('faceCircleGeometry', () => {
+  it('puts a 410 px circle at y 1356 on 1080x1920, the board ending at 1106', () => {
+    expect(faceCircleGeometry(canvasSize('9:16'))).toEqual({
+      circle: { x: 335, y: 1356, width: 410, height: 410 },
+      boardBottom: 1106,
+    });
+  });
+
+  it('fits 1080x1350 too', () => {
+    const geometry = faceCircleGeometry(canvasSize('4:5'));
+    expect(geometry?.circle).toEqual({ x: 335, y: 832, width: 410, height: 410 });
+    expect(geometry?.boardBottom).toBe(656);
+  });
+
+  it.each(['16:9', '1:1', '4:3'] as const)('is undefined on %s', (canvas) => {
+    expect(faceCircleGeometry(canvasSize(canvas))).toBeUndefined();
+  });
+
+  it('is undefined when the captions start above half the height', () => {
+    expect(faceCircleGeometry(canvasSize('9:16'), 500)).toBeUndefined();
+    expect(faceCircleGeometry(canvasSize('9:16'), 1300)).toBeDefined();
+  });
+});
+
+describe('face-circle layout on a canvas', () => {
+  const size = canvasSize('9:16');
+
+  it('is kept where the circle fits and falls back to full-screen where it does not', () => {
+    expect(layoutOn('face-circle', size)).toBe('face-circle');
+    expect(layoutOn('face-circle', canvasSize('16:9'))).toBe('full-screen');
+    expect(layoutOn('face-circle', size, { x: 0, y: 400, width: 900, height: 200 })).toBe(
+      'full-screen',
+    );
+  });
+
+  it('has a content box that ends at boardBottom', () => {
+    const safe = safeBox(size);
+    for (const box of [contentBox('face-circle', size), allowedArea('face-circle', size)]) {
+      expect(box).toEqual({ ...safe, height: 1106 - safe.y });
+    }
+  });
+});

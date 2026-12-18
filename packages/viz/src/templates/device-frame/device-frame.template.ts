@@ -75,7 +75,7 @@ export const deviceFrameTemplate = defineTemplate<DeviceFrameData>({
   id: 'device-frame',
   summary:
     'A screenshot or screen recording inside a clean browser or phone frame, with an optional slow scroll (images) and a click ripple. Use phone for portrait recordings, browser for landscape. Data: device, media, startMs?, url?, scroll? (0–1), click? {x, y}',
-  layouts: ['full-screen', 'split'],
+  layouts: ['full-screen', 'split', 'face-circle'],
   slots: DeviceFrameSlots,
   example: {
     device: 'browser',

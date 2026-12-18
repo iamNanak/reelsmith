@@ -19,3 +19,20 @@ describe('split layout fits every template that declares it', () => {
     });
   }
 });
+
+describe('face-circle layout fits every template that declares it', () => {
+  const circled = listTemplates().filter((t) => t.layouts.includes('face-circle'));
+  for (const canvas of ['9:16', '4:5'] as const) {
+    it.each(circled.map((t) => t.id))(`%s fits above the circle on ${canvas}`, (id) => {
+      const template = circled.find((t) => t.id === id);
+      const visual = {
+        template: id,
+        anchor: { startWord: 0, endWord: 0 },
+        layout: 'face-circle' as const,
+        data: { ...template?.example },
+        theme: 'style-default',
+      };
+      expect(validateVisual(visual, { size: canvasSize(canvas) })).toEqual([]);
+    });
+  }
+});

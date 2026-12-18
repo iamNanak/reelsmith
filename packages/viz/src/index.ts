@@ -48,6 +48,7 @@ export { ENTRANCE_NAMES, type EntranceName } from './domain/entrances.js';
 export { entranceSlot } from './domain/slots.js';
 export { glyphItems, glyphSlot, parseGlyph, type Glyph } from './domain/glyph.js';
 export { safeBox, type Box } from './domain/safe-area.js';
+export { faceCircleGeometry, type FaceCircleGeometry } from './domain/face-circle.js';
 export { formatForSpeech } from './domain/number-format.js';
 export type { VisualTemplate, VizIssue } from './domain/template.js';
 export { visualFrame, type VisualFrameRequest } from './application/visual-frame.js';
