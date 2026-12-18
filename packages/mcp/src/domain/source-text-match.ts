@@ -16,6 +16,12 @@ interface Word {
   readonly end: number;
 }
 
+interface Found {
+  readonly first: Word | undefined;
+  readonly last: Word | undefined;
+  readonly matched: number;
+}
+
 interface Hit {
   readonly first: Word;
   readonly last: Word;
@@ -29,7 +35,7 @@ function wordKey(raw: string): string {
   return raw
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '');
+    .replace(/[^\p{L}\p{N}\p{M}]/gu, '');
 }
 
 function sortLines(lines: readonly SeenTextLine[]): SeenTextLine[] {
@@ -69,7 +75,18 @@ function flatten(lines: readonly SeenTextLine[]): Word[] {
   return out;
 }
 
-/** Greedy in-order scan from the first word on `startLine`. */
+const MAX_SKIP = 2;
+const MAX_LINE_GAP = 2;
+
+/** Quote index after matching `key`, allowing up to MAX_SKIP misread quote words; -1 if none. */
+function advance(quote: readonly string[], qi: number, key: string): number {
+  for (let skip = 0; skip <= MAX_SKIP; skip++) {
+    if (key !== '' && quote[qi + skip] === key) return qi + skip + 1;
+  }
+  return -1;
+}
+
+/** In-order scan from the first word on `startLine`; stops at a gap of more than 2 lines. */
 function scan(
   words: readonly Word[],
   quote: readonly string[],
@@ -81,15 +98,21 @@ function scan(
   let last: Word | undefined;
   for (const w of words) {
     if (w.line < startLine) continue;
-    if (qi >= quote.length) break;
-    if (w.key !== quote[qi]) continue;
+    if (qi >= quote.length || w.line > (last?.endLine ?? startLine) + MAX_LINE_GAP) break;
+    const next = advance(quote, qi, w.key);
+    if (next < 0) continue;
     first ??= w;
     last = w;
     matched++;
-    qi++;
+    qi = next;
   }
-  if (!first || !last || first.line !== startLine) return undefined;
-  if (matched < Math.ceil(quote.length * MIN_SHARE)) return undefined;
+  const need = Math.ceil(quote.length * MIN_SHARE);
+  return finish(need, { first, last, matched }, startLine);
+}
+
+function finish(need: number, found: Found, startLine: number): Hit | undefined {
+  const { first, last, matched } = found;
+  if (!first || !last || first.line !== startLine || matched < need) return undefined;
   return { first, last, span: last.endLine - first.line };
 }
 

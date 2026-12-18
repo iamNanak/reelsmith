@@ -37,10 +37,48 @@ describe('quoteBoxes', () => {
     expect(boxes).toHaveLength(2);
   });
 
-  it('tolerates one misread word', () => {
-    const lines = [line(0.2, 'alpha beta gamma delta epsilon zeta eta theta')];
-    const boxes = quoteBoxes('alpha beta gamma delta epsilon zeta eta thota', lines);
+  it('tolerates one misread word in the middle', () => {
+    const lines = [line(0.2, 'alpha beta gamxa delta epsilon zeta eta theta')];
+    const boxes = quoteBoxes('alpha beta gamma delta epsilon zeta eta theta', lines);
     expect(boxes).toHaveLength(1);
+  });
+
+  it('tolerates a misread first word', () => {
+    const lines = [line(0.2, 'alpxa beta gamma delta epsilon zeta eta theta')];
+    const boxes = quoteBoxes('alpha beta gamma delta epsilon zeta eta theta', lines);
+    expect(boxes).toHaveLength(1);
+  });
+
+  it('does not jump to a common word far below a misread last word', () => {
+    const body = Array.from({ length: 30 }, (_, i) => line(0.3 + i * 0.05, 'the'));
+    const lines = [
+      line(0.1, 'alpha beta gamma delta tho'),
+      line(0.15, 'lorem'),
+      line(0.2, 'ipsum'),
+      ...body,
+    ];
+    const boxes = quoteBoxes('alpha beta gamma delta the', lines);
+    expect(boxes).toHaveLength(1);
+    expect(boxes?.[0]?.y).toBe(0.1);
+  });
+
+  it('keeps Devanagari vowel signs so different words do not collide', () => {
+    const lines = [
+      line(
+        0.2,
+        '\u0935\u093F\u0915\u093F\u092A\u0940\u0921\u093F\u092F\u093E \u090F\u0915 \u092E\u0941\u0915\u094D\u0924 \u0915\u094B\u0936',
+      ),
+    ];
+    expect(
+      quoteBoxes(
+        '\u0935\u093F\u0915\u093F\u092A\u0940\u0921\u093F\u092F\u093E \u090F\u0915 \u092E\u0941\u0915\u094D\u0924',
+        lines,
+      ),
+    ).toHaveLength(1);
+    // Same consonants, no vowel signs: must not match.
+    expect(
+      quoteBoxes('\u0935\u0915\u092A\u0921\u092F \u090F\u0915 \u092E\u0915\u0924', lines),
+    ).toBeUndefined();
   });
 
   it('matches curly and straight quotes', () => {
