@@ -50,7 +50,7 @@ describe('quoteBoxes', () => {
   });
 
   it('does not jump to a common word far below a misread last word', () => {
-    const body = Array.from({ length: 30 }, (_, i) => line(0.3 + i * 0.05, 'the'));
+    const body = Array.from({ length: 30 }, (_, i) => line(0.15 + i * 0.05, 'one two the'));
     const lines = [
       line(0.1, 'alpha beta gamma delta tho'),
       line(0.15, 'lorem'),
@@ -60,6 +60,11 @@ describe('quoteBoxes', () => {
     const boxes = quoteBoxes('alpha beta gamma delta the', lines);
     expect(boxes).toHaveLength(1);
     expect(boxes?.[0]?.y).toBe(0.1);
+  });
+
+  it('keeps a genuine one-word last line', () => {
+    const lines = [line(0.1, 'alpha beta gamma delta'), line(0.15, 'epsilon'), line(0.2, 'zeta')];
+    expect(quoteBoxes('alpha beta gamma delta epsilon', lines)).toHaveLength(2);
   });
 
   it('keeps Devanagari vowel signs so different words do not collide', () => {

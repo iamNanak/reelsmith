@@ -11,6 +11,7 @@ export interface QuoteBox {
 interface Word {
   readonly key: string;
   readonly line: number;
+  readonly pos: number;
   readonly start: number;
   readonly endLine: number;
   readonly end: number;
@@ -55,7 +56,7 @@ function splitWords(text: string): { text: string; start: number; end: number }[
 /** Words of every line, with a word split by a line-end hyphen joined to the next line's first. */
 function flatten(lines: readonly SeenTextLine[]): Word[] {
   const out: Word[] = [];
-  let joined: { key: string; line: number; start: number } | undefined;
+  let joined: { key: string; line: number; pos: number; start: number } | undefined;
   lines.forEach((l, line) => {
     const words = splitWords(l.text);
     words.forEach((w, n) => {
@@ -66,10 +67,10 @@ function flatten(lines: readonly SeenTextLine[]): Word[] {
       }
       const hyphen = n === words.length - 1 && w.text.endsWith('-') && wordKey(w.text) !== '';
       if (hyphen && line < lines.length - 1) {
-        joined = { key: wordKey(w.text), line, start: w.start };
+        joined = { key: wordKey(w.text), line, pos: n, start: w.start };
         return;
       }
-      out.push({ key: wordKey(w.text), line, start: w.start, endLine: line, end: w.end });
+      out.push({ key: wordKey(w.text), line, pos: n, start: w.start, endLine: line, end: w.end });
     });
   });
   return out;
@@ -77,6 +78,8 @@ function flatten(lines: readonly SeenTextLine[]): Word[] {
 
 const MAX_SKIP = 2;
 const MAX_LINE_GAP = 2;
+/** A wrapped quote continues among the first words of the next line. */
+const LINE_LEAD = 2;
 
 /** Quote index after matching `key`, allowing up to MAX_SKIP misread quote words; -1 if none. */
 function advance(quote: readonly string[], qi: number, key: string): number {
@@ -84,6 +87,10 @@ function advance(quote: readonly string[], qi: number, key: string): number {
     if (key !== '' && quote[qi + skip] === key) return qi + skip + 1;
   }
   return -1;
+}
+
+function tooFar(w: Word, last: Word | undefined, startLine: number): boolean {
+  return w.line > (last?.endLine ?? startLine) + MAX_LINE_GAP;
 }
 
 /** In-order scan from the first word on `startLine`; stops at a gap of more than 2 lines. */
@@ -98,7 +105,8 @@ function scan(
   let last: Word | undefined;
   for (const w of words) {
     if (w.line < startLine) continue;
-    if (qi >= quote.length || w.line > (last?.endLine ?? startLine) + MAX_LINE_GAP) break;
+    if (qi >= quote.length || tooFar(w, last, startLine)) break;
+    if (last && w.line > last.endLine && w.pos >= LINE_LEAD) continue;
     const next = advance(quote, qi, w.key);
     if (next < 0) continue;
     first ??= w;
