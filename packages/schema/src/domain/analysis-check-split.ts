@@ -9,6 +9,8 @@ import type { Timeline } from './timeline.js';
 /** A split shorter than this reads as a glitch; longer than SPLIT_MAX_MS hides the speaker. */
 const SPLIT_MIN_MS = 1000;
 const SPLIT_MAX_MS = 6000;
+/** A stepped board (data.actions, a non-empty list) keeps changing, so it may stay longer. */
+const SPLIT_STEPPED_MAX_MS = 20_000;
 
 export interface SplitCheckInput {
   readonly plan: Pick<EditPlan, 'visuals' | 'camera' | 'canvases'>;
@@ -19,9 +21,18 @@ interface Placed {
   readonly i: number;
   readonly id: string;
   readonly split: boolean;
+  /** The visual's data is an object with a non-empty `actions` array. */
+  readonly stepped: boolean;
   readonly output: TimeRange;
   /** Source ms of the first kept word's start to the last kept word's end. */
   readonly source: TimeRange;
+}
+
+/** Looks at `data` structurally; this package must not import @reelsmith/viz. */
+function hasActions(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) return false;
+  const actions = (data as { actions?: unknown }).actions;
+  return Array.isArray(actions) && actions.length > 0;
 }
 
 function placedVisuals({ plan, timeline }: SplitCheckInput): Placed[] {
@@ -34,7 +45,16 @@ function placedVisuals({ plan, timeline }: SplitCheckInput): Placed[] {
     const last = words.at(-1);
     if (output === undefined || first === undefined || last === undefined) return [];
     const source = { startMs: first.source.startMs, endMs: last.source.endMs };
-    return [{ i, id: visual.id, split: visual.layout === 'split', output, source }];
+    return [
+      {
+        i,
+        id: visual.id,
+        split: visual.layout === 'split',
+        stepped: hasActions(visual.data),
+        output,
+        source,
+      },
+    ];
   });
 }
 
@@ -56,11 +76,15 @@ function lengthIssue(split: Placed): PlanIssue[] {
       }),
     ];
   }
-  if (ms <= SPLIT_MAX_MS) return [];
+  const max = split.stepped ? SPLIT_STEPPED_MAX_MS : SPLIT_MAX_MS;
+  if (ms <= max) return [];
+  const hint = split.stepped
+    ? `Keep a stepped split under ${String(SPLIT_STEPPED_MAX_MS)} ms, or use full-screen.`
+    : `Keep a split under ${String(SPLIT_MAX_MS)} ms (2–5 s works best), or use full-screen.`;
   return [
     warn('SPLIT_TOO_LONG', path, {
       message: `Split visual "${split.id}" is on screen for ${String(Math.round(ms))} ms, hiding half the speaker that long.`,
-      hint: `Keep a split under ${String(SPLIT_MAX_MS)} ms (2–5 s works best), or use full-screen.`,
+      hint,
     }),
   ];
 }

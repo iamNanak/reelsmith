@@ -79,6 +79,40 @@ describe('split checks', () => {
     expect(splitIssues({ plan, timeline }).map((issue) => issue.code)).toEqual(['SPLIT_TOO_LONG']);
   });
 
+  describe('stepped boards', () => {
+    const word = (i: number, startMs: number, endMs: number) => ({
+      i,
+      text: 'w',
+      emphasis: false,
+      source: { startMs, endMs },
+      output: { startMs, endMs },
+    });
+    const issuesFor = (lastMs: number, data: Record<string, unknown>) => {
+      const timeline: Timeline = {
+        durationMs: 30_000,
+        segments: [{ sourceStartMs: 0, sourceEndMs: 30_000, outputStartMs: 0 }],
+        words: [word(0, 0, 400), word(1, lastMs - 500, lastMs)],
+      };
+      const plan = parsedPlan({ visuals: [{ ...visual('v', [0, 1], 'split'), data }] });
+      return splitIssues({ plan, timeline });
+    };
+    const steps = { actions: [{ type: 'set' }] };
+
+    it('allows 15 s with actions, and warns at 21 s naming 20 s', () => {
+      expect(issuesFor(15_000, steps)).toEqual([]);
+      const issues = issuesFor(21_000, steps);
+      expect(issues.map((issue) => issue.code)).toEqual(['SPLIT_TOO_LONG']);
+      expect(issues[0]?.hint).toContain('20000 ms');
+    });
+
+    it('keeps the 6 s limit without actions or with an empty list', () => {
+      for (const data of [{}, { actions: [] }, { actions: 'x' }]) {
+        expect(issuesFor(15_000, data).map((issue) => issue.code)).toEqual(['SPLIT_TOO_LONG']);
+      }
+      expect(issuesFor(15_000, {})[0]?.hint).toContain('6000 ms (2–5 s works best)');
+    });
+  });
+
   it('warns when another visual overlaps the split', () => {
     const visuals = [visual('v', [3, 9], 'split'), visual('w', [8, 9], 'full-screen')];
     expect(codes({ visuals })).toEqual(['SPLIT_OVERLAP']);
