@@ -1,0 +1,169 @@
+import type { TimelineWord } from '@reelsmith/schema';
+import { describe, expect, it } from 'vitest';
+import { WINDOW, WORDS } from '../../test/support/frames.js';
+import { motionAt } from '../domain/motion.js';
+import type { VisualAction } from '../domain/steps-slot.js';
+import type { FrameContext } from '../domain/template.js';
+import { boardState, DIM_OPACITY } from './step-effects.js';
+
+/** Words w0..w5 are spoken from 1000 ms, 300 ms apart (output ms); word n starts at 1000 + 300n. */
+const wordAt = (n: number): number => 1000 + 300 * n;
+
+function ctxAt(atMs: number, words: readonly TimelineWord[] = WORDS): FrameContext {
+  const motion = motionAt({ window: WINDOW, words }, atMs);
+  if (motion === undefined) throw new Error('off screen');
+  return { motion } as FrameContext;
+}
+
+const ITEM_IN_MS = ctxAt(wordAt(0)).motion.timing.itemInMs;
+/** Output ms at which an action on word n has finished easing in. */
+const doneAt = (n: number): number => wordAt(n) + ITEM_IN_MS;
+
+describe('boardState without actions', () => {
+  it('has nothing and shows every target plainly', () => {
+    for (const actions of [undefined, []]) {
+      const board = boardState(actions, ctxAt(doneAt(5)));
+      expect(board.has).toBe(false);
+      expect(board.anyReveal).toBe(false);
+      expect(board.title).toBeUndefined();
+      expect(board.pill).toBeUndefined();
+      expect(board.target('left')).toEqual({ shown: 1, waiting: false, dim: 1 });
+    }
+  });
+});
+
+describe('reveal', () => {
+  const actions: VisualAction[] = [{ atWord: 2, do: 'reveal', target: 'right' }];
+
+  it('keeps its target waiting until the word, then eases it in over itemInMs', () => {
+    expect(boardState(actions, ctxAt(wordAt(1))).target('right')).toMatchObject({
+      shown: 0,
+      waiting: true,
+    });
+    const mid = boardState(actions, ctxAt(wordAt(2) + ITEM_IN_MS / 2)).target('right');
+    expect(mid.waiting).toBe(false);
+    expect(mid.shown).toBeGreaterThan(0);
+    expect(mid.shown).toBeLessThan(1);
+    expect(boardState(actions, ctxAt(doneAt(2))).target('right').shown).toBe(1);
+  });
+
+  it('leaves targets without their own reveal shown from the entrance', () => {
+    const board = boardState(actions, ctxAt(wordAt(1)));
+    expect(board.anyReveal).toBe(true);
+    expect(board.target('left')).toEqual({ shown: 1, waiting: false, dim: 1 });
+  });
+
+  it('sets the shown text, and a later reveal with text replaces it', () => {
+    const twice: VisualAction[] = [
+      { atWord: 1, do: 'reveal', target: 'a', text: '₹18 L' },
+      { atWord: 3, do: 'reveal', target: 'a', text: '₹24 L' },
+    ];
+    expect(boardState(twice, ctxAt(doneAt(1))).target('a')).toMatchObject({
+      text: '₹18 L',
+      textIn: 1,
+    });
+    const swapping = boardState(twice, ctxAt(wordAt(3) + ITEM_IN_MS / 2)).target('a');
+    expect(swapping).toMatchObject({ shown: 1, text: '₹24 L' });
+    expect(swapping.textIn).toBeGreaterThan(0);
+    expect(swapping.textIn).toBeLessThan(1);
+  });
+});
+
+describe('focus', () => {
+  const actions: VisualAction[] = [
+    { atWord: 1, do: 'focus', target: 'a' },
+    { atWord: 3, do: 'focus', target: 'b' },
+  ];
+
+  it('lights its target and dims the rest to 0.35, easing over itemInMs', () => {
+    const mid = boardState(actions, ctxAt(wordAt(1) + ITEM_IN_MS / 2));
+    expect(mid.target('a').dim).toBe(1);
+    expect(mid.target('b').dim).toBeLessThan(1);
+    expect(mid.target('b').dim).toBeGreaterThan(DIM_OPACITY);
+    const done = boardState(actions, ctxAt(doneAt(1)));
+    expect(done.target('a').dim).toBe(1);
+    expect(done.target('b').dim).toBeCloseTo(DIM_OPACITY);
+    expect(done.target('c').dim).toBeCloseTo(DIM_OPACITY);
+  });
+
+  it('moves with the next focus', () => {
+    const done = boardState(actions, ctxAt(doneAt(3)));
+    expect(done.target('a').dim).toBeCloseTo(DIM_OPACITY);
+    expect(done.target('b').dim).toBe(1);
+    expect(done.target('c').dim).toBeCloseTo(DIM_OPACITY);
+  });
+});
+
+describe('win and lose', () => {
+  const actions: VisualAction[] = [
+    { atWord: 1, do: 'win', target: 'b' },
+    { atWord: 1, do: 'lose', target: 'a' },
+  ];
+
+  it('tone their targets, and lose also dims, to the end of the visual', () => {
+    const board = boardState(actions, ctxAt(doneAt(5)));
+    expect(board.target('b')).toMatchObject({ tone: { token: 'win', progress: 1 }, dim: 1 });
+    expect(board.target('a').tone).toEqual({ token: 'lose', progress: 1 });
+    expect(board.target('a').dim).toBeCloseTo(DIM_OPACITY);
+    expect(board.target('c').tone).toBeUndefined();
+  });
+});
+
+describe('title', () => {
+  const actions: VisualAction[] = [
+    { atWord: 1, do: 'focus', target: 'a' },
+    { atWord: 1, do: 'win', target: 'a' },
+    { atWord: 1, do: 'lose', target: 'b' },
+    { atWord: 3, do: 'title', text: 'Next: rent' },
+  ];
+
+  it('replaces the title and clears focus, win and lose that came before it', () => {
+    const before = boardState(actions, ctxAt(wordAt(3) - 1));
+    expect(before.title).toBeUndefined();
+    expect(before.target('b').dim).toBeCloseTo(DIM_OPACITY);
+    const after = boardState(actions, ctxAt(doneAt(3)));
+    expect(after.title).toEqual({ text: 'Next: rent', progress: 1 });
+    expect(after.target('a')).toEqual({ shown: 1, waiting: false, dim: 1 });
+    expect(after.target('b')).toEqual({ shown: 1, waiting: false, dim: 1 });
+  });
+
+  it('applies actions on one word in listed order', () => {
+    const focusThenTitle: VisualAction[] = [
+      { atWord: 2, do: 'focus', target: 'a' },
+      { atWord: 2, do: 'title', text: 'T' },
+    ];
+    const titleThenFocus: VisualAction[] = [
+      { atWord: 2, do: 'title', text: 'T' },
+      { atWord: 2, do: 'focus', target: 'a' },
+    ];
+    expect(boardState(focusThenTitle, ctxAt(doneAt(2))).target('b').dim).toBe(1);
+    expect(boardState(titleThenFocus, ctxAt(doneAt(2))).target('b').dim).toBeCloseTo(DIM_OPACITY);
+  });
+});
+
+describe('pill', () => {
+  it('shows its text from its word, and a later pill replaces it', () => {
+    const actions: VisualAction[] = [
+      { atWord: 1, do: 'pill', text: 'Saves ₹6 L' },
+      { atWord: 3, do: 'pill', text: 'Wins' },
+    ];
+    expect(boardState(actions, ctxAt(wordAt(0))).pill).toBeUndefined();
+    expect(boardState(actions, ctxAt(doneAt(1))).pill).toEqual({ text: 'Saves ₹6 L', progress: 1 });
+    expect(boardState(actions, ctxAt(doneAt(3))).pill).toEqual({ text: 'Wins', progress: 1 });
+  });
+});
+
+describe('an action whose word is never shown', () => {
+  it('never fires and does not throw', () => {
+    const cut = WORDS.filter((w) => w.i < 4);
+    const actions: VisualAction[] = [
+      { atWord: 4, do: 'reveal', target: 'a' },
+      { atWord: 5, do: 'focus', target: 'a' },
+      { atWord: 5, do: 'title', text: 'never' },
+    ];
+    const board = boardState(actions, ctxAt(wordAt(3) + 600, cut));
+    expect(board.title).toBeUndefined();
+    expect(board.target('a')).toEqual({ shown: 0, waiting: true, dim: 1 });
+    expect(board.target('b').dim).toBe(1);
+  });
+});
