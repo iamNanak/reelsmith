@@ -51,12 +51,20 @@ describe("Mural's caption presets", () => {
       'soft-build',
       'handwritten',
       'minimal',
+      'small-plain',
       'bold-stack',
       'neon',
       'word-boxes',
       'gradient',
       'blur-in',
     ]);
+  });
+
+  it('mural presets include small-plain and it parses', async () => {
+    const set = await captionsOf(STYLES);
+    const design = set.presets.get('small-plain')?.design;
+    expect(design?.lines).toEqual({ kind: 'lines', max: 1, chars: 16 });
+    expect(design?.treatment.kind).toBe('box');
   });
 
   it('classic resolves to exactly the design Mural had before presets', async () => {

@@ -221,6 +221,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
     - `handwritten`: handwriting, each word slightly tilted. Personal stories; not numbers-heavy talk.
     - `minimal`: small sentence case; the spoken word bright, the rest dimmed. Dark or mid-tone
       footage only (dimmed words vanish on white). Interviews, podcasts, premium footage.
+    - `small-plain`: small sentence case on a dark pill, the spoken word in yellow, two or three
+      words at a time. When the visuals should lead and the captions stay out of the way.
   - **Rhythm and mood:**
     - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
       energetic talk.
