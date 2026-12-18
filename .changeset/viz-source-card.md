@@ -8,3 +8,4 @@ panning to each later quote. `quotes[].boxes` place the sentence as 0–1 fracti
 screenshot; without boxes the card shows the top of the page. Warns `SOURCE_TEXT_SMALL` when a
 quoted line stays under half the text minimum even at full zoom. Boxes must now have a width and
 height above 0.
+`SourceCardSlots`, `SourceCardData` and `FractionBox` are exported from the package index.

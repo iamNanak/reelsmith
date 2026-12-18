@@ -62,6 +62,18 @@ describe('quoteBoxes', () => {
     expect(boxes?.[0]?.y).toBe(0.1);
   });
 
+  it('stops at a gap of more than two lines after a misread last word', () => {
+    const lines = [
+      line(0.1, 'alpha beta gamma delta tho'),
+      line(0.15, 'lorem'),
+      line(0.2, 'ipsum'),
+      line(0.25, 'the'),
+    ];
+    const boxes = quoteBoxes('alpha beta gamma delta the', lines);
+    expect(boxes).toHaveLength(1);
+    expect(boxes?.[0]?.y).toBe(0.1);
+  });
+
   it('keeps a genuine one-word last line', () => {
     const lines = [line(0.1, 'alpha beta gamma delta'), line(0.15, 'epsilon'), line(0.2, 'zeta')];
     expect(quoteBoxes('alpha beta gamma delta epsilon', lines)).toHaveLength(2);

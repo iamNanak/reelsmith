@@ -32,12 +32,14 @@ import type {
   VisualCatalog,
   VisualFrameCheck,
 } from '../ports/catalog.port.js';
+import type { BrollLibrary } from '../ports/broll-library.port.js';
 import type { BrollProbe } from '../ports/broll-probe.port.js';
 import type { FileInspector, Hasher, StoredAnalysis, WorkStore } from '../ports/work-store.port.js';
 import { brollMediaFor } from './broll-media.js';
 import { burnedCaptionsCheck, type BurnedCaptionsDeps } from './burned-captions-check.js';
 import { planCraftIssues } from './craft-checks.js';
 import { loadFreshAnalysis } from './fresh-analysis.js';
+import { prepareSourceCards } from './source-card-prep.js';
 import { captionBoxes, talkingHeadCheck } from './talking-head-check.js';
 
 export interface PlanEditDeps extends Omit<BurnedCaptionsDeps, 'work' | 'visuals'> {
@@ -50,6 +52,8 @@ export interface PlanEditDeps extends Omit<BurnedCaptionsDeps, 'work' | 'visuals
   readonly assets: AssetCatalog;
   readonly visuals: VisualCatalog;
   readonly brollProbe: BrollProbe;
+  /** Reads a source card's screenshot to find its quotes; absent off macOS. */
+  readonly broll?: Pick<BrollLibrary, 'findText'>;
   readonly homeDir: string;
 }
 
@@ -80,14 +84,16 @@ export async function planEdit(deps: PlanEditDeps, input: unknown): Promise<Plan
     return failed(parsed.error);
   }
   const sourced = await withRealSourcePath(deps.files, parsed.value);
-  const checked = await checkedPlan(deps, { plan: sourced, brandTerms: true });
+  const cards = await prepareSourceCards(cardDeps(deps), sourced);
+  const checked = await checkedPlan(deps, { plan: cards.plan, brandTerms: true });
   if (!checked.ok) {
     return failed(checked.issues);
   }
   const { plan, issues, added } = checked;
   const planId = planIdFromHash(deps.hasher.sha256Hex(canonicalJson(plan)));
   await deps.work.savePlan({ analysisId: plan.source.analysisId, planId, plan });
-  return { ok: true, planId, warnings: sortIssues(issues), brandRules: added };
+  const warnings = sortIssues([...issues, ...cards.warnings]);
+  return { ok: true, planId, warnings, brandRules: added };
 }
 
 /**
@@ -138,6 +144,10 @@ async function checkedPlan(
 
 function failed(issues: readonly PlanIssue[]): PlanEditOutcome {
   return { ok: false, issues: sortIssues(issues) };
+}
+
+function cardDeps(deps: PlanEditDeps) {
+  return { files: deps.files, probe: deps.brollProbe, broll: deps.broll };
 }
 
 /** Symlinks and aliases resolve to the same path analyze recorded. */

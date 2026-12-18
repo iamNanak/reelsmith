@@ -86,3 +86,8 @@ export {
   END_HOLD_MS,
   type CountdownTiming,
 } from './templates/countdown/countdown-timing.js';
+export {
+  SourceCardSlots,
+  type FractionBox,
+  type SourceCardData,
+} from './templates/source-card/slots.schema.js';

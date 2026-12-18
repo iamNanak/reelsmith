@@ -1,12 +1,5 @@
+import type { FractionBox } from '@reelsmith/viz';
 import type { SeenTextLine } from '../ports/broll-library.port.js';
-
-/** A box in 0–1 fractions of the image, top-left origin. Same shape as viz FractionBox. */
-export interface QuoteBox {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
 
 interface Word {
   readonly key: string;
@@ -124,8 +117,8 @@ function finish(need: number, found: Found, startLine: number): Hit | undefined 
   return { first, last, span: last.endLine - first.line };
 }
 
-function boxesFor(lines: readonly SeenTextLine[], hit: Hit): QuoteBox[] {
-  const boxes: QuoteBox[] = [];
+function boxesFor(lines: readonly SeenTextLine[], hit: Hit): FractionBox[] {
+  const boxes: FractionBox[] = [];
   for (let i = hit.first.line; i <= hit.last.endLine; i++) {
     const l = lines[i];
     if (!l) continue;
@@ -142,7 +135,10 @@ function boxesFor(lines: readonly SeenTextLine[], hit: Hit): QuoteBox[] {
  * first and last trimmed to where the quote starts and ends. `undefined` when under 80 % of
  * the quote's words are found, or the quote has fewer than 3 usable words.
  */
-export function quoteBoxes(quote: string, seen: readonly SeenTextLine[]): QuoteBox[] | undefined {
+export function quoteBoxes(
+  quote: string,
+  seen: readonly SeenTextLine[],
+): FractionBox[] | undefined {
   const keys = quote
     .split(/\s+/)
     .map(wordKey)
