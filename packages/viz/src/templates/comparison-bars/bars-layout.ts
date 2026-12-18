@@ -7,6 +7,8 @@ import type { ComparisonBarsData } from './slots.schema.js';
 
 export interface RowsLayout {
   readonly band: (index: number) => number;
+  /** Distance from one row's top to the next row's top. */
+  readonly pitch: number;
   readonly thickness: number;
   readonly barX: (value: number) => number;
   /** Width of a bar at the data's largest value: an empty track's length. */
@@ -49,12 +51,12 @@ export function rowsLayout(
   const x = scaleLinear()
     .domain([0, max])
     .range([0, Math.max(0, body.width - reserve)]);
-  const barX = (value: number): number => x(value);
   return {
     band: (i) => band(i) ?? body.y,
+    pitch: band.step(),
     thickness: Math.max(thickness, 4),
-    barX,
-    trackWidth: barX(max),
+    barX: x,
+    trackWidth: x(max),
     textPx,
   };
 }

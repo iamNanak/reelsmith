@@ -17,6 +17,7 @@ import {
   type RowsLayout,
 } from './bars-layout.js';
 import { boardFrame } from './board-frame.js';
+import { labelShift, rowPicture } from './bars-picture.js';
 import { ComparisonBarsSlots, type ComparisonBarsData } from './slots.schema.js';
 
 interface RowOptions {
@@ -27,20 +28,26 @@ interface RowOptions {
   readonly accent: number;
 }
 
+/** The item's label, shifted right of its picture when it has one. */
+function labelItems(options: RowOptions, item: ComparisonBarsData['items'][number]): DisplayItem[] {
+  const { ctx, rows, index } = options;
+  const shift = labelShift(item, rows);
+  return textBlock(ctx, {
+    text: item.label,
+    path: `data.items[${String(index)}].label`,
+    x: ctx.box.x + shift,
+    y: rows.band(index),
+    maxWidth: ctx.box.width - shift,
+    preferredPx: rows.textPx,
+    font: bodyFont(ctx.theme),
+  }).items;
+}
+
 function rowItems(options: RowOptions): DisplayItem[] {
   const { data, ctx, rows, index, accent } = options;
   const body = ctx.box;
   const item = data.items[index];
   if (item === undefined) return [];
-  const label = textBlock(ctx, {
-    text: item.label,
-    path: `data.items[${String(index)}].label`,
-    x: body.x,
-    y: rows.band(index),
-    maxWidth: body.width,
-    preferredPx: rows.textPx,
-    font: bodyFont(ctx.theme),
-  });
   // Each bar starts a shared stagger after the one above it; all land on the stressed word.
   const delay = staggerOffset(ctx.motion.timing, index, data.items.length);
   const progress = easedProgress(ctx.motion.localMs, delay, ctx.motion.settleMs);
@@ -66,7 +73,8 @@ function rowItems(options: RowOptions): DisplayItem[] {
     align: 'left',
     color: index === accent ? 'accent' : 'text',
   };
-  return [...label.items, ...(width < 1 ? [] : [bar]), value];
+  const picture = rowPicture({ item, rows, body, index, opacity: progress });
+  return [...picture, ...labelItems(options, item), ...(width < 1 ? [] : [bar]), value];
 }
 
 /** Today's bars: no actions. */
@@ -89,7 +97,7 @@ function frame(data: ComparisonBarsData, ctx: FrameContext): DisplayItem[] {
 export const comparisonBarsTemplate = defineTemplate({
   id: 'comparison-bars',
   summary:
-    'Horizontal bars comparing 2–5 items; one highlighted. Data: title?, unit?, items[{label, value, highlight?}], actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): an item label, text?}]: bars grow on their words',
+    'Horizontal bars comparing 2–5 items; one highlighted. Data: title?, unit?, items[{label, value, highlight?, image? (file path, icon:name or emoji:x, left of the label)}], actions? [{atWord, do: reveal|focus|win|lose|pill|title, target (reveal/focus/win/lose): an item label, text?}]: bars grow on their words',
   layouts: ['full-screen', 'behind-speaker', 'split', 'face-circle'],
   slots: ComparisonBarsSlots,
   example: {

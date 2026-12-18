@@ -14,6 +14,7 @@ import { bodyFont, displayFont } from '../../domain/theme.js';
 import { revealTexts, type BoardState, type TargetState } from '../../layout/step-effects.js';
 import { textBlock } from '../../layout/text-items.js';
 import { accentIndex, naturalHeight, rowsLayout, type RowsLayout } from './bars-layout.js';
+import { labelShift, rowPicture } from './bars-picture.js';
 import { boardChrome, pillItems } from './board-chrome.js';
 import type { ComparisonBarsData } from './slots.schema.js';
 
@@ -112,7 +113,9 @@ function labelItems(row: BoardRow, text: string): DisplayItem[] {
   const { ctx, rows, index } = row;
   const font = bodyFont(ctx.theme);
   const path = `data.items[${String(index)}].label`;
-  const { x, width: maxWidth } = ctx.box;
+  const shift = labelShift(row.data.items[index], rows);
+  const x = ctx.box.x + shift;
+  const maxWidth = ctx.box.width - shift;
   const y = rows.band(index);
   return textBlock(ctx, { text, path, x, y, maxWidth, preferredPx: rows.textPx, font }).items;
 }
@@ -163,7 +166,15 @@ function boardRow(row: BoardRow): DisplayItem[] {
   const valueX = ctx.box.x + width + rows.textPx * 0.3;
   const valueY = y + (rows.thickness - rows.textPx) / 2;
   const color = fill === 'neutral' ? 'text' : fill;
+  const picture = rowPicture({
+    item,
+    rows,
+    body: ctx.box,
+    index,
+    opacity: Math.min(1, Math.max(0, progress)),
+  });
   return [
+    ...picture,
     ...labelItems(row, item.label),
     ...barItems(row, { y, width, fill, track }),
     ...valueItems(row, state, { x: valueX, y: valueY, progress, color }),
