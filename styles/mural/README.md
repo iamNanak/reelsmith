@@ -98,9 +98,12 @@ style-pack work; same rule: the team's designs replace them before a public rele
 | `brush`        | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#E5322D` brush stroke sweeps across each emphasis word in 320 ms; its text turns white.                              |
 
 Aa: sentence case (not upper-cased). `word-boxes` has its own second-line block (white on a dark
-plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack`, `gradient`, `highlighter`, `tape` and `brush`, like `keyword`, need
-`captions.emphasis`. Every preset was rendered on all five canvases and stays inside the safe
-zone (`packages/render/test/mural-preset-stills.test.ts`, run with `RENDER_STILLS_DIR`).
+plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack`, `gradient`, `highlighter`, `tape` and
+`brush`, like `keyword`, need `captions.emphasis`. The opt-in stills test
+(`packages/render/test/mural-preset-stills.test.ts`, run with `RENDER_STILLS_DIR`) passes for every
+preset on every canvas except 9:16 for the strong-shadow, two-line presets (`keyword`,
+`highlighter`, `tape`, `brush`), where the shadow's soft edge reaches a few px into the 12 % side
+margin (a known follow-up).
 
 Second line (`translation` block, a stand-in like the presets): every preset draws it. Base block
 (`classic`, `word-pop`, `reveal`, `keyword`): 62 px, line height 1.2, 12 px gap, up to 2 lines,

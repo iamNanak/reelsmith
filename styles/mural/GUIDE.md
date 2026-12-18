@@ -114,8 +114,12 @@ Choices (leave them out for the defaults):
   `night`. Use `"captions"` to match the caption highlight, but only with a caption preset whose
   spoken word is a bright colour (`classic`, `word-pop`, `word-cut`, `reveal`, `handwritten`,
   `bold-stack`, `gradient`, `karaoke-fill`, `neon`): with the others it reads badly.
-- `position`: `auto` (default: the first of `upper`, `middle`, `top` that is clear of the face),
-  or one of those names.
+- `position`: `auto` (default: the first of `upper`, `middle`, `top` that is clear of the face and,
+  on 9:16, inside the 1:1 cover crop; it may nudge a place into the crop), or one of those names.
+- `image`: an emoji (`"💰"`) or an absolute PNG, JPG or WebP path, drawn above the text; it pops in.
+  `count`: `{ to, from?, prefix?, suffix?, grouping? }` (`western`, `indian`, `none`) counts a number
+  up under it. Too tall: the card shrinks, then the picture goes. A number that cannot stay readable
+  is dropped (`HOOK_HEADER_DROPPED`). Keep the text short.
 - `captions`: `hide` (default) hides the captions while the card shows; `show` keeps both.
 
 The hook wins the first seconds: with a hook card, the first featured cue and any split screen
@@ -244,6 +248,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   wrap sooner). Change them later with `revise` (`set_caption_preset`, `set_caption_tweaks`,
   `clear_caption_tweaks`) and `look` at a caption frame.
 
+- **Emoji beside captions:** with render `emojis` on, `emojiPlacement: "caption"` puts each emoji at
+  the end of its word's caption line and it leaves with that page; `auto` puts it above the captions.
 - **Bilingual captions:** every Mural preset can draw a second line (`captions.translation`) under
   the spoken words. It is static, mixed case (never upper-cased), in the preset's caption font
   (Devanagari and emoji fall back to the bundled Noto fonts): 62 px, line height 1.2, 12 px under
@@ -389,44 +395,46 @@ Cues: `GENJUTSU` · `PLAN SHOTS` · `ASSETS` · `RUN IT` · `HIGGSFIELD`.
 
 ## 8. Pitfalls and fixes
 
-| What you see                                         | Fix                                                                                                         |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The head hides the middle of the big word            | Use a shorter word (7 letters or fewer); never a long phrase                                                |
-| The first frame has no big word                      | Anchor the hook cue from the first spoken word, or add a hook card                                          |
-| Lime word on a bright green or yellow background     | Move that cue to another moment or another word                                                             |
-| `CUE_TEXT_OVERFLOW`                                  | Shorten `text`                                                                                              |
-| `CUE_PLACEMENT_NO_FACE`                              | Analyse again with face tracking, or check every cue frame closely                                          |
-| A name or brand is misheard ("Wicked Club")          | Add `captions.replace: [{ from: "Wicked Club", to: "Wiki Club" }]`: it fixes every caption and the big word |
-| `CUT_SPLITS_WORD`                                    | Move the cut edge to the word's start or end                                                                |
-| `CUT_TOO_TIGHT` on a clip with no gaps between words | Keep the cut on the word edges and ask the user to listen there                                             |
-| The reel ends on "So that's all, thank you"          | Cut it; end on the last line that lands                                                                     |
-| `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`        | Move the accent to the start of a kept word, or drop one; three at most                                     |
-| `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`            | Anchor the range to kept words; leave 1 s between ranges or join them                                       |
-| `CAPTION_KEYWORD_NO_EMPHASIS`                        | Add the key words to `captions.emphasis`, or use another caption preset                                     |
-| `CAPTION_PRESET_UNKNOWN`                             | Use a preset id `list_assets` lists for Mural (section 4 has all 15)                                        |
-| `CAPTION_TWEAK_INVALID`                              | Keep the tweak inside the range the message names, or drop it                                               |
-| `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`         | Shorten the hook text: 3–5 words where you can, 8 at most                                                   |
-| `HOOK_TEXT_UNSUPPORTED`                              | Remove the emoji or symbol from the hook text                                                               |
-| `HOOK_COVERS_FACE` or `HOOK_CAPTION_COLLISION`       | Use `position: "auto"` or another named position, or `captions: "hide"`                                     |
-| `HOOK_OVERLAPS_CUE` or `HOOK_OVERLAPS_SPLIT`         | Move the featured cue or split screen after the hook card (or end the card earlier with `untilWord`)        |
-| `HOOK_PRESET_UNKNOWN` or `HOOK_PALETTE_UNKNOWN`      | Use a preset and palette `list_assets` lists for Mural (`pills`, `box`)                                     |
-| `EMPHASIS_GLUE_WORD` or `FEATURED_GLUE_WORD`         | Drop "the", "its", "on", "gets"; use the words the hint names (numbers, names, beat words)                  |
-| `FEATURED_SPARSE`                                    | One cue per beat, about one every 4–6 s; `analyze` lists candidates per beat                                |
-| `MUSIC_MISSING` or `CAMERA_MISSING` (reel over 30 s) | Add ducked CC0 music; a punch-in on the hook and the twist, up to three accents (section 4)                 |
-| `LIKELY_MISHEARD`                                    | Look up the real spelling, then `captions.replace`; leave it if the words are right                         |
-| `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`                  | Anchor the split to 2–5 s of words; move the big-word cue out of the split, or rely on the caption          |
-| `HOOK_STILL`                                         | Put a featured cue or a punch accent on a word inside the first 2 s, or add a hook card                     |
-| `STATIC_STRETCH` (after 5 s of nothing changing)     | Land a cue, an accent or a jump cut on one of the words the hint names                                      |
-| `FLASH_PIECE`                                        | Join the two cuts around the piece, or keep 300 ms or more between them                                     |
-| `LATE_FIRST_WORD` or `TRAILING_SILENCE`              | Add the `add_cut` the hint gives (reason `dead-air`)                                                        |
-| `VISUAL_TOO_SHORT`                                   | Anchor the visual to more words; 0.6 s at least, 1.5 s for a comparison                                     |
-| `VISUAL_DUPLICATE` or `VISUAL_REPEAT`                | Drop the repeat, or show it with another template or another number                                         |
-| `FOOTAGE_UPSCALED`                                   | Lower the camera scales the message names; for a small or landscape clip, add 16:9 or use a sharper file    |
-| `NO_HOOK`                                            | Nothing grabs in the first second: add a hook card, or a cue or accent on the first strong word             |
-| `COVER_TEXT_WORDS`                                   | Cut the hook card to 5 words or fewer                                                                       |
-| `COVER_OUTSIDE_CROP`                                 | Move the hook card inside the centre 1:1 crop (`position: "middle"`)                                        |
-| `LOOP_BREAKER`                                       | Cut the outro line or closing visual; end the short reel on its last spoken line                            |
-| `LOOP_MISMATCH`                                      | Last frame differs from the first: end on a calm frame, or accept it; skipped with a hook card              |
-| `CUT_OFF_BEAT`                                       | Most cuts miss the beat: move the cut onto the beat if the words allow, or leave it                         |
-| `GRADE_STRONG_ON_SKIN`                               | Lower the LUT to 0.6 or less while the face fills the frame                                                 |
-| `VISUAL_UNDER_APP_UI`                                | Shorten the content (fewer rows or items), or use lower-plate                                               |
+| What you see                                     | Fix                                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| The head hides the middle of the big word        | Use a shorter word (7 letters or fewer); never a long phrase                             |
+| The first frame has no big word                  | Anchor the hook cue from the first spoken word, or add a hook card                       |
+| Lime word on a bright green or yellow background | Move that cue to another moment or another word                                          |
+| `CUE_TEXT_OVERFLOW`                              | Shorten `text`                                                                           |
+| `CUE_PLACEMENT_NO_FACE`                          | Analyse again with face tracking, or check every cue frame closely                       |
+| A name or brand is misheard ("Wicked Club")      | Add `captions.replace: [{ from: "Wicked Club", to: "Wiki Club" }]` (fixes cues too)      |
+| `CUT_SPLITS_WORD`                                | Move the cut edge to the word's start or end                                             |
+| `CUT_TOO_TIGHT` with no gaps between words       | Keep the cut on the word edges and ask the user to listen there                          |
+| The reel ends on "So that's all, thank you"      | Cut it; end on the last line that lands                                                  |
+| `CAMERA_ACCENT_CUT` or `CAMERA_ACCENTS_CLOSE`    | Move the accent to the start of a kept word, or drop one; three at most                  |
+| `GRADE_RANGE_CUT` or `GRADE_RANGES_CLOSE`        | Anchor the range to kept words; leave 1 s between ranges or join them                    |
+| `CAPTION_KEYWORD_NO_EMPHASIS`                    | Add the key words to `captions.emphasis`, or use another caption preset                  |
+| `CAPTION_PRESET_UNKNOWN`                         | Use a preset id `list_assets` lists for Mural (section 4 has all 15)                     |
+| `CAPTION_TWEAK_INVALID`                          | Keep the tweak inside the range the message names, or drop it                            |
+| `HOOK_TEXT_TOO_LONG` or `HOOK_TEXT_OVERFLOW`     | Shorten the hook text: 3–5 words where you can, 8 at most                                |
+| `HOOK_TEXT_UNSUPPORTED`                          | Remove the emoji or symbol from the hook text                                            |
+| `HOOK_COVERS_FACE` or `HOOK_CAPTION_COLLISION`   | Use `position: "auto"` (already? fewer hook lines), or `captions: "hide"`                |
+| `HOOK_HEADER_DROPPED`                            | Shorten the hook or the number, or drop the `image`; the picture or number was left out  |
+| `HOOK_IMAGE_MISSING`                             | Fix the `image` path, or use an emoji (and install the emoji pack, `list_assets`)        |
+| `HOOK_OVERLAPS_CUE` or `HOOK_OVERLAPS_SPLIT`     | Move the featured cue or split after the hook card, or end the card sooner (`untilWord`) |
+| `HOOK_PRESET_UNKNOWN` or `HOOK_PALETTE_UNKNOWN`  | Use a preset and palette `list_assets` lists for Mural (`pills`, `box`)                  |
+| `EMPHASIS_GLUE_WORD` or `FEATURED_GLUE_WORD`     | Drop "the", "its", "on", "gets"; use the words the hint names (numbers, names)           |
+| `FEATURED_SPARSE`                                | One cue per beat, about one every 4–6 s; `analyze` lists candidates per beat             |
+| `MUSIC_MISSING` or `CAMERA_MISSING` (30 s+)      | Add ducked CC0 music; a punch-in on the hook and the twist, up to 3 accents (section 4)  |
+| `LIKELY_MISHEARD`                                | Look up the real spelling, then `captions.replace`; leave it if the words are right      |
+| `SPLIT_TOO_SHORT` or `CUE_IN_SPLIT`              | Anchor the split to 2–5 s of words; move the big-word cue out, or rely on the caption    |
+| `HOOK_STILL`                                     | Put a featured cue or a punch accent on a word inside the first 2 s, or add a hook card  |
+| `STATIC_STRETCH` (after 5 s of nothing changing) | Land a cue, an accent or a jump cut on one of the words the hint names                   |
+| `FLASH_PIECE`                                    | Join the two cuts around the piece, or keep 300 ms or more between them                  |
+| `LATE_FIRST_WORD` or `TRAILING_SILENCE`          | Add the `add_cut` the hint gives (reason `dead-air`)                                     |
+| `VISUAL_TOO_SHORT`                               | Anchor the visual to more words; 0.6 s at least, 1.5 s for a comparison                  |
+| `VISUAL_DUPLICATE` or `VISUAL_REPEAT`            | Drop the repeat, or show it with another template or another number                      |
+| `FOOTAGE_UPSCALED`                               | Lower the camera scales the message names; for a small clip, add 16:9 or a sharper file  |
+| `NO_HOOK`                                        | Nothing grabs at first: add a hook card, or a cue or accent on the first strong word     |
+| `COVER_TEXT_WORDS`                               | Cut the hook card to 5 words or fewer                                                    |
+| `COVER_OUTSIDE_CROP`                             | Use `position: "auto"` (keeps the card in the 1:1 crop), or a shorter hook               |
+| `LOOP_BREAKER`                                   | Cut the outro line or closing visual; end the short reel on its last spoken line         |
+| `LOOP_MISMATCH`                                  | Last frame differs from the first: end on a calm frame, or accept it (no hook card)      |
+| `CUT_OFF_BEAT`                                   | Most cuts miss the beat: move the cut onto the beat if the words allow, or leave it      |
+| `GRADE_STRONG_ON_SKIN`                           | Lower the LUT to 0.6 or less while the face fills the frame                              |
+| `VISUAL_UNDER_APP_UI`                            | Shorten the content (fewer rows or items), or use lower-plate                            |
