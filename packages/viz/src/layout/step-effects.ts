@@ -82,7 +82,7 @@ const focus: Apply = (fold, step, progress) => {
   fold.dim = (id) => lerp(before(id), id === target ? 1 : DIM_OPACITY, progress);
 };
 
-/** Title replaces the title text and eases focus, win and lose away. */
+/** Title replaces the title text and eases focus, win, lose and the pill away (a clean scenario). */
 const title: Apply = (fold, step, progress) => {
   if (step.text !== undefined) fold.title = boardText(fold.title, step.text, progress);
   const before = fold.dim;
@@ -92,7 +92,14 @@ const title: Apply = (fold, step, progress) => {
     if (left > 0) fold.tones.set(id, { ...tone, progress: left });
     else fold.tones.delete(id);
   }
+  fold.pill = fadedPill(fold.pill, progress);
 };
+
+/** The pill eased out by a title: its progress shrinks to 0, with no cross-fade back. */
+function fadedPill(pill: BoardText | undefined, progress: number): BoardText | undefined {
+  const left = (pill?.progress ?? 0) * (1 - progress);
+  return pill === undefined || left <= 0 ? undefined : { text: pill.text, progress: left };
+}
 
 const tone =
   (token: Tone['token']): Apply =>
@@ -131,11 +138,16 @@ const APPLY: Readonly<Record<VisualAction['do'], Apply>> = {
   title,
 };
 
+/** A loser eases down to DIM_OPACITY; a winner eases up to full strength, even outside the focus. */
 function toneParts(fold: Fold, id: string): Pick<TargetState, 'dim' | 'tone'> {
   const toneNow = fold.tones.get(id);
-  const loseDim = toneNow?.token === 'lose' ? lerp(1, DIM_OPACITY, toneNow.progress) : 1;
-  const dim = Math.min(fold.dim(id), loseDim);
-  return toneNow === undefined ? { dim } : { dim, tone: toneNow };
+  const focusDim = fold.dim(id);
+  if (toneNow === undefined) return { dim: focusDim };
+  const dim =
+    toneNow.token === 'win'
+      ? lerp(focusDim, 1, toneNow.progress)
+      : Math.min(focusDim, lerp(1, DIM_OPACITY, toneNow.progress));
+  return { dim, tone: toneNow };
 }
 
 function targetState(fold: Fold, waitsFor: ReadonlySet<string>, id: string): TargetState {

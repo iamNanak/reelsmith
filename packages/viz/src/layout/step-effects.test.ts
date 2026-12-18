@@ -179,6 +179,37 @@ describe('title', () => {
   });
 });
 
+describe('a new title starts clean', () => {
+  it('eases the pill out; a pill after the title shows its new pill', () => {
+    const actions: VisualAction[] = [
+      { atWord: 1, do: 'pill', text: 'Saves ₹6 L' },
+      { atWord: 2, do: 'title', text: 'Next' },
+      { atWord: 4, do: 'pill', text: 'Wins' },
+    ];
+    const fading = boardState(actions, ctxAt(wordAt(2) + ITEM_IN_MS / 2)).pill;
+    expect(fading?.text).toBe('Saves ₹6 L');
+    expect(fading?.progress).toBeGreaterThan(0);
+    expect(fading?.progress).toBeLessThan(1);
+    expect(boardState(actions, ctxAt(doneAt(2))).pill).toBeUndefined();
+    expect(boardState(actions, ctxAt(doneAt(4))).pill).toEqual({ text: 'Wins', progress: 1 });
+  });
+});
+
+describe('a winner', () => {
+  it('is never dimmed: outside the focus its dim eases to 1', () => {
+    const actions: VisualAction[] = [
+      { atWord: 1, do: 'focus', target: 'left' },
+      { atWord: 3, do: 'win', target: 'right' },
+    ];
+    expect(boardState(actions, ctxAt(wordAt(3))).target('right').dim).toBeCloseTo(DIM_OPACITY);
+    const mid = boardState(actions, ctxAt(wordAt(3) + ITEM_IN_MS / 2)).target('right').dim;
+    expect(mid).toBeGreaterThan(DIM_OPACITY);
+    expect(mid).toBeLessThan(1);
+    expect(boardState(actions, ctxAt(doneAt(3))).target('right').dim).toBe(1);
+    expect(boardState(actions, ctxAt(doneAt(3))).target('left').dim).toBe(1);
+  });
+});
+
 describe('pill', () => {
   it('shows its text from its word, and a later pill replaces it', () => {
     const actions: VisualAction[] = [
