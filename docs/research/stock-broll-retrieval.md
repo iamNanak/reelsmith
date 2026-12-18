@@ -1900,14 +1900,14 @@ ratio); no entrance used more than twice; at most one flood a film. Our overshoo
 Some gaps above are already covered by the motion master plan
 (`~/reelsmith-paused/plans/motion-master-plan.md`). Whoever merges a phase updates this table.
 
-| Gap in this doc                                             | Covered by                                                 | Status  |
-| ----------------------------------------------------------- | ---------------------------------------------------------- | ------- |
-| Icons (4.1, B.2, B.4): Lucide pack, pinned and hash-checked | Phase 3 #18 (`icon:lucide`, `find_icon` tool)              | Planned |
-| More emoji (4.1, B.4)                                       | Phase 3 #12 (table from 38 to about 120 Noto files)        | Planned |
-| An `image` slot taking `icon:` and `emoji:` (B.4)           | Phase 3 #12 (shared `glyphSlot`)                           | Planned |
-| Cut-out object pictures from stock search (B.6)             | Phase 3 #11 (PNG with alpha per item)                      | Planned |
-| Named entrances the agent picks (B.6 type moves)            | Phase 3 #19 (`entrance` on pieces and visuals)             | Planned |
-| Icon and word compositions (B.6 objects)                    | Phase 3 #21 (`scene` template, engine-placed 3×3 grid)     | Planned |
-| A web page shown as proof (B.3 UI showcase)                 | Phase 5 (`source-card`: screenshot plus highlighted quote) | Planned |
-| Several B-roll clips at once (B.6 objects, collage)         | Phase 7 #10 (`collage` layout)                             | Planned |
-| Brand logos (`logo:` slot)                                  | Not planned; add to Phase 3's `glyphSlot` later            | Open    |
+| Gap in this doc                                             | Covered by                                                 | Status                                    |
+| ----------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- |
+| Icons (4.1, B.2, B.4): Lucide pack, pinned and hash-checked | Phase 3 #18 (`icon:lucide`, `find_icon` tool)              | Merged on local main d59bed8              |
+| More emoji (4.1, B.4)                                       | Phase 3 #12 (table from 38 to about 120 Noto files)        | Merged on local main d59bed8              |
+| An `image` slot taking `icon:` and `emoji:` (B.4)           | Phase 3 #12 (shared `glyphSlot`)                           | Merged on local main d59bed8              |
+| Cut-out object pictures from stock search (B.6)             | Phase 3 #11 (PNG with alpha per item)                      | In progress (3B)                          |
+| Named entrances the agent picks (B.6 type moves)            | Phase 3 #19 (`entrance` on pieces and visuals)             | Merged on local main d59bed8              |
+| Icon and word compositions (B.6 objects)                    | Phase 3 #21 (`scene` template, engine-placed 3×3 grid)     | In progress (3B)                          |
+| A web page shown as proof (B.3 UI showcase)                 | Phase 5 (`source-card`: screenshot plus highlighted quote) | Merged on local main 160b6dc              |
+| Several B-roll clips at once (B.6 objects, collage)         | Phase 7 #10 (`collage` layout)                             | In progress (Phase 7, pictures and video) |
+| Brand logos (`logo:` slot)                                  | Not planned; add to Phase 3's `glyphSlot` later            | Open                                      |
