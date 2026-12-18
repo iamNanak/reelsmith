@@ -33,6 +33,7 @@ export function registerFindIconTool(server: McpServer): void {
           ? [
               `no icon matched "${query}"; try a simpler English word (money, time, growth) or an emoji`,
               ...emojiLine,
+              ...(emojis.length === 0 ? [] : [NEXT]),
             ]
           : [
               `query: ${query}`,

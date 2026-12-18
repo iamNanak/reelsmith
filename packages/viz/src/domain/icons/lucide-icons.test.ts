@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import tagIndex from './lucide-tags.json' with { type: 'json' };
-import { hasIcon, iconNames, iconNode, iconTags } from './lucide-icons.js';
+import { hasIcon, iconNames, iconNode, iconShapeId, iconTags } from './lucide-icons.js';
 
 describe('lucide icons', () => {
   it('lists well over 1500 icons, sorted', () => {
@@ -13,6 +13,17 @@ describe('lucide icons', () => {
     expect(hasIcon('rocket')).toBe(true);
     expect(hasIcon('a-arrow-down')).toBe(true);
     expect(hasIcon('dice-1')).toBe(true);
+  });
+
+  it('knows icons that are missing from the tag index, with no tags', () => {
+    expect(hasIcon('smile')).toBe(true);
+    expect(hasIcon('triangle-alert')).toBe(true);
+    expect(hasIcon('frown')).toBe(true);
+  });
+
+  it('gives an alias the same shape id and tags as its icon', () => {
+    expect(iconShapeId('home')).toBe(iconShapeId('house'));
+    expect(iconTags('home')).toEqual(iconTags('house'));
   });
 
   it('does not accept the PascalCase key or an unknown name', () => {

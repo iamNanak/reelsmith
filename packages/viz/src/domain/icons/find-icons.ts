@@ -1,5 +1,6 @@
 import { EMOJI_TABLE, GLUE_WORDS } from '../emoji-keywords.js';
-import { iconNames, iconTags } from './lucide-icons.js';
+import { ICON_PICKS } from './icon-picks.js';
+import { iconNames, iconShapeId, iconTags } from './lucide-icons.js';
 
 /** One suggested Lucide icon: its glyph string for a visual, and a few of its search tags. */
 export interface IconMatch {
@@ -22,32 +23,20 @@ function queryWords(query: string): string[] {
   return words.filter((word) => word !== '' && !GLUE.has(word));
 }
 
-/** A word's weight: the user's own words count double the ones borrowed from emoji rows. */
-type Weighted = ReadonlyMap<string, number>;
-
-/** Every query word, plus the other words of each emoji row that lists it (`paisa` → `money`). */
-function expand(words: readonly string[]): Weighted {
-  const weights = new Map<string, number>();
-  for (const word of words) {
-    weights.set(word, 2);
-  }
-  for (const word of words) {
-    for (const emojiRow of EMOJI_TABLE) {
-      if (!emojiRow.words.includes(word)) {
-        continue;
-      }
-      for (const other of emojiRow.words) {
-        weights.set(other, Math.max(weights.get(other) ?? 0, 1));
-      }
-    }
-  }
-  return weights;
+/** A search word: the user's own (weight 2, prefix matches count) or borrowed (weight 1). */
+interface Term {
+  readonly weight: number;
+  readonly prefix: boolean;
 }
+type Terms = ReadonlyMap<string, Term>;
 
-function scoreIcon(name: string, tags: readonly string[], weights: Weighted): number {
+const PICK_BOOST = 1000;
+const PICK_STEP = 10;
+
+function scoreIcon(name: string, tags: readonly string[], terms: Terms): number {
   const parts = name.split('-');
   let score = 0;
-  for (const [word, weight] of weights) {
+  for (const [word, { weight, prefix }] of terms) {
     let points = 0;
     if (name === word) {
       points += 100;
@@ -56,12 +45,48 @@ function scoreIcon(name: string, tags: readonly string[], weights: Weighted): nu
     }
     if (tags.includes(word)) {
       points += 20;
-    } else if (word.length >= 3 && tags.some((tag) => tag.startsWith(word))) {
+    } else if (prefix && word.length >= 3 && tags.some((tag) => tag.startsWith(word))) {
       points += 5;
     }
     score += points * weight;
   }
   return score;
+}
+
+function matchesAnything(word: string): boolean {
+  const own: Terms = new Map([[word, { weight: 2, prefix: true }]]);
+  return iconNames().some((name) => scoreIcon(name, iconTags(name), own) > 0);
+}
+
+/**
+ * The user's words, plus (for a word that matches no icon by itself) the other words of each
+ * emoji row that lists it: `paisa` has no icon, so it borrows `money cash ...` from the money bag.
+ */
+function expand(words: readonly string[]): Terms {
+  const terms = new Map<string, Term>();
+  for (const word of words) {
+    terms.set(word, { weight: 2, prefix: true });
+  }
+  for (const word of words.filter((w) => !matchesAnything(w))) {
+    const borrowed = EMOJI_TABLE.filter((r) => r.words.includes(word)).flatMap((r) => r.words);
+    for (const other of borrowed) {
+      if (!terms.has(other)) terms.set(other, { weight: 1, prefix: false });
+    }
+  }
+  return terms;
+}
+
+/** A fixed boost for icons picked for an emoji row that lists one of the words. */
+function pickBoost(name: string, words: readonly string[]): number {
+  let boost = 0;
+  for (const emojiRow of EMOJI_TABLE) {
+    const picks = ICON_PICKS[emojiRow.emoji];
+    const at = picks?.indexOf(name) ?? -1;
+    if (at >= 0 && words.some((w) => emojiRow.words.includes(w))) {
+      boost = Math.max(boost, PICK_BOOST - at * PICK_STEP);
+    }
+  }
+  return boost;
 }
 
 /** `1f4b0` or `1f468_200d_1f4bb` → the emoji character(s). */
@@ -87,19 +112,25 @@ interface Scored {
   readonly score: number;
 }
 
-/** Every icon that scores above 0 for these weights, best first (ties: shorter, then A-Z). */
-function rank(weights: Weighted): Scored[] {
+/** Every icon that scores above 0 (or is picked for the word), best first (ties: shorter, then A-Z), one per shape. */
+function rank(words: readonly string[]): Scored[] {
+  const terms = expand(words);
   const scored: Scored[] = [];
   for (const name of iconNames()) {
     const tags = iconTags(name);
-    const score = scoreIcon(name, tags, weights);
+    const score = scoreIcon(name, tags, terms) + pickBoost(name, words);
     if (score > 0) {
       scored.push({ name, tags, score });
     }
   }
-  return scored.sort(
+  scored.sort(
     (a, b) => b.score - a.score || a.name.length - b.name.length || (a.name < b.name ? -1 : 1),
   );
+  const seen = new Set<string | undefined>();
+  return scored.filter(({ name }) => {
+    const id = iconShapeId(name);
+    return !seen.has(id) && seen.add(id);
+  });
 }
 
 /**
@@ -107,12 +138,12 @@ function rank(weights: Weighted): Scored[] {
  * turn, so "time is money" shows clocks as well as banknotes instead of ten money icons.
  */
 function pick(words: readonly string[], limit: number): Scored[] {
-  const overall = rank(expand(words));
+  const overall = rank(words);
   if (words.length < 2) {
     return overall.slice(0, limit);
   }
   const chosen = overall.slice(0, Math.ceil(limit / 2));
-  const lists = words.map((word) => rank(expand([word])));
+  const lists = words.map((word) => rank([word]));
   for (let depth = 0; chosen.length < limit && lists.some((l) => depth < l.length); depth += 1) {
     for (const list of lists) {
       const next = list[depth];

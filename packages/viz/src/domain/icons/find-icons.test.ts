@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findIcons } from './find-icons.js';
+import { iconShapeId } from './lucide-icons.js';
 
 describe('findIcons', () => {
   it('puts the icon named like the query first', () => {
@@ -35,4 +36,41 @@ describe('findIcons', () => {
     expect(icons.length).toBeLessThanOrEqual(2);
     expect(findIcons('money').icons.every((i) => i.tags.length <= 5)).toBe(true);
   });
+
+  it('puts the obvious icon in the top 3 for money words', () => {
+    for (const query of ['money', 'paisa', 'profit']) {
+      const top = findIcons(query)
+        .icons.slice(0, 3)
+        .map((i) => i.name);
+      expect(top, query).toContain('indian-rupee');
+    }
+  });
+
+  it('finds trophy for success and win, and trending-up for growth', () => {
+    expect(names('success')).toContain('trophy');
+    expect(names('win')).toContain('trophy');
+    expect(names('growth')).toContain('trending-up');
+  });
+
+  it('puts triangle-alert first for warning', () => {
+    expect(names('warning')[0]).toBe('triangle-alert');
+  });
+
+  it('does not wander into unrelated icons for sad', () => {
+    const sad = names('sad');
+    expect(sad).toContain('frown');
+    expect(sad).not.toContain('gem');
+    expect(sad).not.toContain('gpu');
+  });
+
+  it('never returns two names for the same shape', () => {
+    for (const query of ['home', 'warning', 'check', 'money']) {
+      const ids = findIcons(query, 20).icons.map((i) => iconShapeId(i.name));
+      expect(new Set(ids).size, query).toBe(ids.length);
+    }
+  });
 });
+
+function names(query: string): string[] {
+  return findIcons(query).icons.map((i) => i.name);
+}

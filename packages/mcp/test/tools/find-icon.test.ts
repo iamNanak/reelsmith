@@ -38,4 +38,24 @@ describe('find_icon', () => {
     const found = await h.call('find_icon', { query: '   ' });
     expect(found.isError).toBe(true);
   });
+
+  it('answers a phrase with icons for each idea', async () => {
+    h = await startHarness();
+    const found = await h.call('find_icon', { query: 'time is money' });
+    expect(found.isError).toBe(false);
+    const icons = found.structured['icons'] as { name: string }[];
+    expect(icons.some((i) => i.name.includes('clock'))).toBe(true);
+    expect(icons.some((i) => i.name === 'indian-rupee' || i.name.includes('banknote'))).toBe(true);
+  });
+
+  it('keeps the next line when only emoji matched', async () => {
+    h = await startHarness();
+    const found = await h.call('find_icon', { query: 'zzqqx' });
+    expect(found.text).not.toContain('next:');
+    const emojiOnly = await h.call('find_icon', { query: 'likhna' });
+    expect(emojiOnly.structured['icons']).toEqual([]);
+    expect(emojiOnly.structured['emojis']).toEqual(['emoji:📝']);
+    expect(emojiOnly.text).toContain('no icon matched');
+    expect(emojiOnly.text).toContain('next: put one in');
+  });
 });
