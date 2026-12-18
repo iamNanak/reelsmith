@@ -58,6 +58,23 @@ describe('placeSpeakers', () => {
     expect(placed.visuals[2]?.speakerBoxes).toBeUndefined();
   });
 
+  it('gives top-card and face-circle visuals the face too', async () => {
+    const faceTracks = track([{ atMs: 2100, box }]);
+    const visuals = ['top-card', 'face-circle'] as const;
+    const input = {
+      visuals: visuals.map(scheduled),
+      toFrame,
+      frame,
+      faceTracks,
+      faceTrackPath: 'f',
+    };
+    const placed = await placeSpeakers(input);
+    for (const item of placed.visuals) {
+      expect(item.faceBox).toBeDefined();
+      expect(item.splitAim).toBeDefined();
+    }
+  });
+
   it('warns about no face track only when a behind-speaker visual needs one', async () => {
     const faceTracks: FaceTrackSource = {
       read: () => Promise.resolve(err(engineError('FACE_TRACK_UNREADABLE', 'gone'))),

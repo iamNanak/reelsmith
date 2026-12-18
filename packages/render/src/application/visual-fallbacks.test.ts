@@ -56,6 +56,36 @@ describe('settleFallbacks', () => {
     },
   );
 
+  it('top-card over the face falls back to lower-plate', () => {
+    const asked: VisualFrameRequest[] = [];
+    const frames: VisualFrameFn = (request) => {
+      asked.push(request);
+      return request.visual.layout === 'top-card' ? { items: [], noRoom: true } : { items: [rect] };
+    };
+    const settled = settleFallbacks([scheduled('v', 'top-card')], frames, place);
+    expect(settled.scheduled[0]?.visual.layout).toBe('lower-plate');
+    expect(settled.splits).toEqual([]);
+    expect(settled.fallbacks).toEqual([{ id: 'v', from: 'top-card', to: 'lower-plate' }]);
+    expect(fallbackIssue(settled.fallbacks)?.message).toContain('top-card → lower-plate');
+  });
+
+  it('top-card with no room anywhere becomes split', () => {
+    const settled = settleFallbacks([scheduled('v', 'top-card')], noRoomUnlessSplit([]), place);
+    expect(settled.scheduled[0]?.visual.layout).toBe('split');
+    expect(settled.splits).toEqual([
+      { range: { startMs: 0, endMs: 1000 }, aim: { x: 0.5, y: 0.42 } },
+    ]);
+    expect(settled.fallbacks).toEqual([{ id: 'v', from: 'top-card', to: 'split' }]);
+  });
+
+  it('top-card clear of the face is unchanged', () => {
+    const items = [scheduled('v', 'top-card')];
+    const fits: VisualFrameFn = () => ({ items: [rect] });
+    const settled = settleFallbacks(items, fits, place);
+    expect(settled.scheduled).toEqual(items);
+    expect(settled.fallbacks).toEqual([]);
+  });
+
   it('keeps the reel motion family on a visual moved to a split', () => {
     const item = { ...scheduled('v', 'lower-plate'), family: 'pop' as const };
     const settled = settleFallbacks([item], noRoomUnlessSplit([]), place);

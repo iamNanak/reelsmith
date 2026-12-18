@@ -9,7 +9,7 @@ import { readFaceSamples } from './face-track.js';
 import type { ScheduledVisual } from './visual-setup.js';
 
 /**
- * Tells each lower-plate and behind-speaker visual where the speaker and their face are (from
+ * Tells each lower-plate, behind-speaker, top-card and face-circle visual where the speaker and their face are (from
  * the face track), so viz can lay it out off the face (and from behind the person), plus where
  * a split would aim if it has to fall back to one. Without a face track the visuals keep their
  * usual place and the render warns that the speaker may hide behind-speaker ones.
@@ -53,7 +53,7 @@ function unknownSpeaker(problem: string): PlanIssue {
 }
 
 /** Layouts viz places off the face. */
-const PLACED: readonly string[] = ['behind-speaker', 'lower-plate'];
+const PLACED: readonly string[] = ['behind-speaker', 'lower-plate', 'top-card', 'face-circle'];
 
 interface Track {
   readonly samples: readonly FaceSample[];
