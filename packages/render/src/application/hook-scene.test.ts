@@ -75,12 +75,13 @@ describe('setUpHookScene', () => {
     expect(tall?.key).toBe('hook/hook');
     // No face: "low" (first) is used, as the hidden captions do not count; 1 line → + 132.
     expect(tall?.place(1).shiftPx).toBe(1400 - 959 + 132);
-    // 2 lines (block 1268–1532, inside the safe box's 1536) → + 66.
-    expect(tall?.place(2).shiftPx).toBe(1400 - 959 + 66);
+    // 2 lines at 1400 span 1268–1532, past the cover crop's bottom (1500): auto nudges the
+    // centre up to 1368 (block 1236–1500) → + 66.
+    expect(tall?.place(2).shiftPx).toBe(1368 - 959 + 66);
     expect(tall?.place(1).issues.map((issue) => issue.code)).toEqual(['CUE_PLACEMENT_NO_FACE']);
     const wide = await setUpHookScene(input([hookCue(HOOK)], '16:9'));
     const scale = frameLayout(canvasSize('16:9'), DESIGN).designScale;
-    expect(wide.placer?.place(2).shiftPx).toBe(Math.round((1400 - 959 + 66) * scale));
+    expect(wide.placer?.place(2).shiftPx).toBe(Math.round((1368 - 959 + 66) * scale));
   });
 
   it('keeps the hook above the caption block when captions show', async () => {

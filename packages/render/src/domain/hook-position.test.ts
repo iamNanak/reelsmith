@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { frameLayout } from './frame-layout.js';
 import { safeBox, type Rect } from './geometry.js';
+import { coverBand } from './cover-band.js';
 import { placeHook, type HookPlaceInput } from './hook-position.js';
 
 const DESIGN = { width: 1080, height: 1920 };
@@ -191,5 +192,76 @@ describe('placeHook across canvases (edge case 27)', () => {
     });
     expect(doubled.shiftPx).toBe(base.shiftPx * 2);
     expect(doubled.position).toBe(base.position);
+  });
+});
+
+describe('coverBand', () => {
+  it('is y 420–1500 on the 1920 design canvas', () => {
+    expect(coverBand(1920)).toEqual({ top: 420, bottom: 1500 });
+  });
+
+  it('scales and rounds with the design height', () => {
+    expect(coverBand(3840)).toEqual({ top: 840, bottom: 3000 });
+    expect(coverBand(1080)).toEqual({ top: 236, bottom: 844 });
+  });
+});
+
+describe('placeHook auto inside the cover band', () => {
+  const BAND = { top: 420, bottom: 1500 };
+  const faceAt = (y: number, bottom: number): Rect => ({
+    x: 300,
+    y,
+    width: 480,
+    height: bottom - y,
+  });
+
+  it('auto: 2-line upper outside the band is nudged down into it', () => {
+    const result = place({ coverBand: BAND, lines: 2, faceBox: faceAt(700, 1100) });
+    expect(result.position).toBe('upper');
+    expect(result.centreY).toBe(552);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('auto: in-band designer position beats a nudge', () => {
+    const result = place({ coverBand: BAND, lines: 2, faceBox: faceAt(300, 600) });
+    expect(result.position).toBe('middle');
+    expect(result.centreY).toBe(860);
+    expect(result.issues).toEqual([]);
+  });
+
+  it('auto: no in-crop place clear of the face → one warning, shorten hint', () => {
+    const result = place({ coverBand: BAND, lines: 2, faceBox: faceAt(380, 1300) });
+    expect(codes(result)).toEqual(['HOOK_COVERS_FACE']);
+    expect(result.issues[0]?.hint).toContain('Shorten the hook');
+    expect(result.centreY - STEP).toBeGreaterThanOrEqual(420);
+    expect(result.centreY + STEP).toBeLessThanOrEqual(1500);
+  });
+
+  it('auto: out-of-band place clear of the face → COVER_OUTSIDE_CROP only', () => {
+    const result = place({
+      coverBand: BAND,
+      positions: [
+        { name: 'upper', y: 520 },
+        { name: 'top', y: 330 },
+      ],
+      lines: 1,
+      faceBox: faceAt(500, 1400),
+    });
+    expect(result.position).toBe('top');
+    expect(result.centreY).toBe(330);
+    expect(codes(result)).toEqual(['COVER_OUTSIDE_CROP']);
+    expect(result.issues[0]?.path).toBe('style.slots.hook.position');
+  });
+
+  it('named position is never nudged', () => {
+    const result = place({ coverBand: BAND, requested: 'upper', lines: 2 });
+    expect(result.centreY).toBe(520);
+  });
+
+  it('a named position covering the face suggests auto', () => {
+    const result = place({ coverBand: BAND, requested: 'middle', faceBox: faceAt(700, 1100) });
+    expect(result.issues[0]?.hint).toBe(
+      'Use position "auto": it keeps the card off the face and inside the cover crop when it can.',
+    );
   });
 });

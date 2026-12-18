@@ -3,6 +3,7 @@ import type { SourceToFrameAt } from '../domain/camera-view.js';
 import type { CaptionHiddenRanges } from '../domain/caption-hidden.js';
 import type { CaptionLook } from '../domain/caption-paint.js';
 import { captionBlockTop } from '../domain/caption-placement.js';
+import { coverBand } from '../domain/cover-band.js';
 import type { FrameLayout } from '../domain/frame-layout.js';
 import { safeBox, type Rect, type Size } from '../domain/geometry.js';
 import type { HookCue } from '../domain/hook-cue.js';
@@ -90,6 +91,7 @@ async function placeInput(
     lineStepPx: hook.lineStepPx,
     designedCentreY,
     safeBox: safeBox(input.designSize),
+    coverBand: coverBand(input.designSize.height),
     ...(face === undefined ? {} : { faceBox: face }),
     ...(showsCaptions ? { captionTopY: toDesignY(input.layout, captionBlockTop(input.look)) } : {}),
   };

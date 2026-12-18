@@ -1,4 +1,5 @@
 import type { PlanIssue } from '@reelsmith/schema';
+import type { CoverBand } from './cover-band.js';
 import type { Rect } from './geometry.js';
 import { AUTO_POSITION } from './hook-choices.js';
 import type { HookPosition } from './hook-preset-parts.js';
@@ -31,6 +32,13 @@ import type { HookPosition } from './hook-preset-parts.js';
  *   both, the first that clears the captions is used (`HOOK_COVERS_FACE`); if none clears the
  *   captions, the highest position (smallest y) is used (`HOOK_CAPTION_COLLISION`). Without a
  *   face box the face counts as clear and `CUE_PLACEMENT_NO_FACE` warns.
+ * - With a `coverBand` (the 1:1 cover crop, see cover-band.ts) `auto` also keeps the card in
+ *   the crop, trying in order, each tier over the positions in designer order: (1) a designer y
+ *   inside the band and clear of face and captions; (2) the same position nudged (centre moved
+ *   just enough for the block to sit inside the band) and clear; (3) a designer y outside the
+ *   band that is clear (`COVER_OUTSIDE_CROP`: a readable card off the face beats one in the
+ *   crop); (4) the face/caption fallback above, run on the nudged places so the card at least
+ *   stays in the crop. Named positions are never nudged: the agent asked for that y.
  * - Every candidate is first clamped so the block stays inside the safe box; the checks use
  *   the clamped place. There is no extra top margin beyond the safe box in v1: designer
  *   positions decide (the top margin is still open in decision 0013).
@@ -54,6 +62,8 @@ export interface HookPlaceInput {
   readonly faceBox?: Rect;
   /** Top of the caption block; only when captions show during the hook. */
   readonly captionTopY?: number;
+  /** The cover crop band, design px; absent = no cover check (today's placement exactly). */
+  readonly coverBand?: CoverBand;
   /** Plan path for issues; default `style.slots.hook.position`. */
   readonly path?: string;
 }
@@ -73,14 +83,18 @@ interface Candidate {
   readonly centreY: number;
   readonly clearsFace: boolean;
   readonly clearsCaptions: boolean;
+  readonly inBand: boolean;
 }
 
 interface Choice {
   readonly candidate: Candidate;
   readonly codes: readonly IssueCode[];
+  /** Chosen by the `auto` search, which changes the hints (auto already tried every place). */
+  readonly auto: boolean;
 }
 
-type IssueCode = 'HOOK_COVERS_FACE' | 'HOOK_CAPTION_COLLISION' | 'CUE_PLACEMENT_NO_FACE';
+type IssueCode =
+  'HOOK_COVERS_FACE' | 'HOOK_CAPTION_COLLISION' | 'CUE_PLACEMENT_NO_FACE' | 'COVER_OUTSIDE_CROP';
 
 const DEFAULT_PATH = 'style.slots.hook.position';
 
@@ -95,15 +109,38 @@ function clampCentre(y: number, half: number, box: Rect): number {
   return Math.max(low, Math.min(high, y));
 }
 
-function candidateAt(input: HookPlaceInput, position: HookPosition): Candidate {
+/**
+ * The block's top and bottom for a centre. The one place block extent is computed, so a later
+ * extra above the text (e.g. an image over the hook) only changes this helper.
+ */
+function blockSpan(input: HookPlaceInput, centreY: number): { top: number; bottom: number } {
   const half = halfHeight(input);
-  const centreY = clampCentre(position.y, half, input.safeBox);
-  const top = centreY - half;
-  const bottom = centreY + half;
+  return { top: centreY - half, bottom: centreY + half };
+}
+
+/** A candidate at a centre already kept inside the safe box. */
+function candidateAt(input: HookPlaceInput, name: string, centreY: number): Candidate {
+  const { top, bottom } = blockSpan(input, centreY);
   const face = input.faceBox;
+  const band = input.coverBand;
   const clearsFace = face === undefined || bottom <= face.y || top >= face.y + face.height;
   const clearsCaptions = input.captionTopY === undefined || bottom <= input.captionTopY;
-  return { name: position.name, centreY, clearsFace, clearsCaptions };
+  const inBand = band === undefined || (top >= band.top && bottom <= band.bottom);
+  return { name, centreY, clearsFace, clearsCaptions, inBand };
+}
+
+function designerCandidate(input: HookPlaceInput, position: HookPosition): Candidate {
+  const centreY = clampCentre(position.y, halfHeight(input), input.safeBox);
+  return candidateAt(input, position.name, centreY);
+}
+
+/** The designer place moved just enough for the block to sit inside the band (and safe box). */
+function nudged(input: HookPlaceInput, band: CoverBand, from: Candidate): Candidate {
+  const box = input.safeBox;
+  const top = Math.max(band.top, box.y);
+  const bottom = Math.min(band.bottom, box.y + box.height);
+  const inside: Rect = { x: box.x, y: top, width: box.width, height: bottom - top };
+  return candidateAt(input, from.name, clampCentre(from.centreY, halfHeight(input), inside));
 }
 
 function namedWarnings(candidate: Candidate): IssueCode[] {
@@ -117,18 +154,46 @@ function highest(candidates: readonly Candidate[]): Candidate {
   return candidates.reduce((best, item) => (item.centreY < best.centreY ? item : best));
 }
 
-function autoChoice(candidates: readonly Candidate[]): Choice {
-  const clear = candidates.find((item) => item.clearsFace && item.clearsCaptions);
-  if (clear !== undefined) return { candidate: clear, codes: [] };
+const clear = (item: Candidate): boolean => item.clearsFace && item.clearsCaptions;
+
+/** Today's search: clear of both, else clear of the captions, else the highest. */
+function fallbackChoice(candidates: readonly Candidate[]): Choice {
+  const both = candidates.find(clear);
+  if (both !== undefined) return { candidate: both, codes: [], auto: true };
   const belowFace = candidates.find((item) => item.clearsCaptions);
-  if (belowFace !== undefined) return { candidate: belowFace, codes: ['HOOK_COVERS_FACE'] };
-  return { candidate: highest(candidates), codes: ['HOOK_CAPTION_COLLISION'] };
+  if (belowFace !== undefined) {
+    return { candidate: belowFace, codes: ['HOOK_COVERS_FACE'], auto: true };
+  }
+  return { candidate: highest(candidates), codes: ['HOOK_CAPTION_COLLISION'], auto: true };
+}
+
+/** Tiers 1–4 of the cover-band search (see the header). */
+function bandChoice(
+  input: HookPlaceInput,
+  band: CoverBand,
+  designer: readonly Candidate[],
+): Choice {
+  const inBand = designer.find((item) => item.inBand && clear(item));
+  if (inBand !== undefined) return { candidate: inBand, codes: [], auto: true };
+  const moved = designer.map((item) => nudged(input, band, item));
+  const fits = moved.find(clear);
+  if (fits !== undefined) return { candidate: fits, codes: [], auto: true };
+  const outside = designer.find(clear);
+  if (outside !== undefined) {
+    return { candidate: outside, codes: ['COVER_OUTSIDE_CROP'], auto: true };
+  }
+  return fallbackChoice(moved);
+}
+
+function autoChoice(input: HookPlaceInput, designer: readonly Candidate[]): Choice {
+  const band = input.coverBand;
+  return band === undefined ? fallbackChoice(designer) : bandChoice(input, band, designer);
 }
 
 const MESSAGES: Readonly<Record<IssueCode, { message: string; hint: string }>> = {
   HOOK_COVERS_FACE: {
     message: "covers the speaker's face while the hook shows.",
-    hint: 'Use position "auto", or a position away from the face.',
+    hint: 'Use position "auto": it keeps the card off the face and inside the cover crop when it can.',
   },
   HOOK_CAPTION_COLLISION: {
     message: 'overlaps the captions while the hook shows.',
@@ -138,19 +203,34 @@ const MESSAGES: Readonly<Record<IssueCode, { message: string; hint: string }>> =
     message: 'was placed without a face track, so it may cover the speaker.',
     hint: 'Analyze the clip again with face tracking.',
   },
+  COVER_OUTSIDE_CROP: {
+    message:
+      'sits outside the 1:1 crop feed grids use for the cover: no place inside it is clear of the face and captions.',
+    hint: 'Shorten the hook to fewer lines so it fits inside the crop clear of the face.',
+  },
 };
 
-function issueFor(code: IssueCode, position: string, path: string): PlanIssue {
+/** An `auto` hook already tried every place, so "use auto" would loop; the text must shrink. */
+const AUTO_FACE_HINT =
+  'Shorten the hook to fewer lines; there is no place clear of the face for this many.';
+
+function issueFor(code: IssueCode, choice: Choice, path: string): PlanIssue {
   const { message, hint } = MESSAGES[code];
-  return { severity: 'warning', code, path, message: `The hook at "${position}" ${message}`, hint };
+  return {
+    severity: 'warning',
+    code,
+    path,
+    message: `The hook at "${choice.candidate.name}" ${message}`,
+    hint: choice.auto && code === 'HOOK_COVERS_FACE' ? AUTO_FACE_HINT : hint,
+  };
 }
 
 function choose(input: HookPlaceInput, candidates: readonly Candidate[]): Choice {
   if (input.requested !== AUTO_POSITION) {
     const named = candidates.find((item) => item.name === input.requested);
-    if (named !== undefined) return { candidate: named, codes: namedWarnings(named) };
+    if (named !== undefined) return { candidate: named, codes: namedWarnings(named), auto: false };
   }
-  const choice = autoChoice(candidates);
+  const choice = autoChoice(input, candidates);
   if (input.faceBox !== undefined) return choice;
   return { ...choice, codes: ['CUE_PLACEMENT_NO_FACE', ...choice.codes] };
 }
@@ -161,8 +241,9 @@ function choose(input: HookPlaceInput, candidates: readonly Candidate[]): Choice
  * (hooks.json guarantees it).
  */
 export function placeHook(input: HookPlaceInput): HookPlacement {
-  const candidates = input.positions.map((position) => candidateAt(input, position));
-  const { candidate, codes } = choose(input, candidates);
+  const candidates = input.positions.map((position) => designerCandidate(input, position));
+  const choice = choose(input, candidates);
+  const { candidate, codes } = choice;
   const unusedLines = input.maxLines - input.lines;
   const shiftPx = candidate.centreY - input.designedCentreY + (unusedLines * input.lineStepPx) / 2;
   const path = input.path ?? DEFAULT_PATH;
@@ -170,6 +251,6 @@ export function placeHook(input: HookPlaceInput): HookPlacement {
     shiftPx,
     position: candidate.name,
     centreY: candidate.centreY,
-    issues: codes.map((code) => issueFor(code, candidate.name, path)),
+    issues: codes.map((code) => issueFor(code, choice, path)),
   };
 }

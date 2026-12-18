@@ -1,3 +1,4 @@
+import { coverBand } from '@reelsmith/render';
 import type { EditPlan, PlanIssue } from '@reelsmith/schema';
 import type { HookPresetInfo } from '../ports/catalog.port.js';
 import { warn } from './limit-kit.js';
@@ -5,11 +6,13 @@ import { warn } from './limit-kit.js';
 /**
  * The hook card is also the reel's cover (the first frame). A 1:1 grid crop of the 9:16 reel
  * shows only y 420–1500 of 1080×1920, so a cover whose text sits outside that band is cut off,
- * and a long hook is unreadable as a thumbnail. Pure; warnings only.
+ * and a long hook is unreadable as a thumbnail. Pure; warnings only. The band comes from render,
+ * whose `auto` placement keeps the card inside the same band, so the two never disagree.
  */
 export const COVER_MAX_WORDS = 5;
-export const COVER_CROP_TOP_PX = 420;
-export const COVER_CROP_BOTTOM_PX = 1500;
+const COVER_BAND = coverBand(1920);
+export const COVER_CROP_TOP_PX = COVER_BAND.top;
+export const COVER_CROP_BOTTOM_PX = COVER_BAND.bottom;
 
 export interface CoverInput {
   readonly plan: EditPlan;
@@ -61,6 +64,9 @@ function inCropNames(preset: HookPresetInfo, lines: number): string[] {
     .map(([name]) => name);
 }
 
+/** `auto` comes first: render keeps an auto card inside the crop and off the face when it can. */
+const AUTO_HINT = 'Use position "auto" (it keeps the card inside the crop and off the face)';
+
 function positionIssue(hook: Hook, preset: HookPresetInfo): PlanIssue[] {
   const y = hook.position === undefined ? undefined : preset.positionY?.[hook.position];
   if (y === undefined || preset.lineStepPx === undefined) return [];
@@ -72,9 +78,7 @@ function positionIssue(hook: Hook, preset: HookPresetInfo): PlanIssue[] {
     warn(
       { code: 'COVER_OUTSIDE_CROP', path: 'style.slots.hook.position' },
       `Hook position "${hook.position ?? ''}" puts the card at y ${String(top)}–${String(bottom)} px, outside the 1:1 crop (y ${String(COVER_CROP_TOP_PX)}–${String(COVER_CROP_BOTTOM_PX)}) that feed grids use for the cover.`,
-      safe.length > 0
-        ? `Use a position inside the crop: ${safe.join(', ')}.`
-        : 'Use fewer lines, or position "middle".',
+      safe.length > 0 ? `${AUTO_HINT}, or one of: ${safe.join(', ')}.` : `${AUTO_HINT}.`,
     ),
   ];
 }

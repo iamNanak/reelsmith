@@ -76,10 +76,27 @@ describe('coverIssues', () => {
     ]);
   });
 
-  it('the hint names middle and never suggests auto or leaving position out', () => {
+  it('hint suggests auto first', () => {
+    const [issue] = run({ text: 'one\ntwo', position: 'upper' });
+    expect(issue?.hint).toBe(
+      'Use position "auto" (it keeps the card inside the crop and off the face), or one of: middle.',
+    );
+  });
+
+  it('the hint names in-crop positions after auto and never suggests leaving position out', () => {
     const [issue] = run({ text: 'one two', position: 'top' });
+    expect(issue?.hint).toMatch(/^Use position "auto"/);
     expect(issue?.hint).toContain('middle');
-    expect(issue?.hint).not.toMatch(/auto|leave/i);
+    expect(issue?.hint).not.toMatch(/leave/i);
+  });
+
+  it('suggests auto alone when no named position fits the crop', () => {
+    const plan = planWith({ text: 'a\nb', position: 'low' });
+    const low = { ...PRESET, positionY: { low: 1400 } };
+    const [issue] = coverIssues({ plan, hookPresets: [low] });
+    expect(issue?.hint).toBe(
+      'Use position "auto" (it keeps the card inside the crop and off the face).',
+    );
   });
 
   it('top with 1 line spans 264–396 and the hint omits top', () => {

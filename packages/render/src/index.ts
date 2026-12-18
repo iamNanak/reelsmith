@@ -64,6 +64,7 @@ export type {
   VisualFrameFn,
   VisualFrameRequest,
 } from './ports/visual-frames.port.js';
+export { COVER_BAND_SHARE, coverBand, type CoverBand } from './domain/cover-band.js';
 export { CAPTION_FONT_BOUND_EM, defaultCaptionBox } from './domain/caption-band.js';
 export { readLineMetrics, type LineMetrics } from './domain/sfnt-face.js';
 export type { StyleCaptionBand } from './application/style-caption-band.js';
