@@ -4,26 +4,20 @@
  * Emoji file naming (`1f525` → `emoji_u1f525.png`). `strong` words are emotional peaks and
  * win over plain topic words when two compete for the same few seconds.
  */
-export interface EmojiRow {
-  /** Code point(s), lowercase hex joined by `_`, no FE0F. */
-  readonly emoji: string;
-  /** Unicode short name, for people reading the table. */
-  readonly name: string;
-  readonly strong: boolean;
-  readonly words: readonly string[];
-}
+import { peak, row, type EmojiRow } from './emoji-row.js';
+import { PEOPLE_ROWS } from './emoji-rows-people.js';
+import { THING_ROWS } from './emoji-rows-things.js';
 
-/** A topic word's row. */
-function row(emoji: string, name: string, words: string): EmojiRow {
-  return { emoji, name, strong: false, words: words.split(' ') };
-}
+export { glyphOnly, type EmojiRow } from './emoji-row.js';
 
-/** An emotional peak's row: wins over topic rows nearby. */
-function peak(emoji: string, name: string, words: string): EmojiRow {
-  return { ...row(emoji, name, words), strong: true };
-}
+/** Filler words no row may trigger on; icon search skips them too. */
+export const GLUE_WORDS: readonly string[] = [
+  ...'the a an is it to of and or but in on at for with this that time work good thing make get go do'.split(
+    ' ',
+  ),
+];
 
-export const EMOJI_TABLE: readonly EmojiRow[] = [
+const CORE_ROWS: readonly EmojiRow[] = [
   peak(
     '1f602',
     'face with tears of joy',
@@ -103,6 +97,9 @@ export const EMOJI_TABLE: readonly EmojiRow[] = [
   peak('1f973', 'partying face', 'excited exciting happy khush maza maja'),
   peak('1f621', 'enraged face', 'angry anger furious hate gussa naraz'),
 ];
+
+/** Core emotional and topic rows first, then objects and places, then faces and nature. */
+export const EMOJI_TABLE: readonly EmojiRow[] = [...CORE_ROWS, ...THING_ROWS, ...PEOPLE_ROWS];
 
 /** Every emoji the table uses: the files the emoji pack holds. */
 export function tableEmojis(): string[] {
