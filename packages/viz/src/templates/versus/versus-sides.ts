@@ -49,13 +49,19 @@ export function pictureGap(ctx: FrameContext): number {
 /**
  * The picture side shared by the sides that have one: at most half a card wide and at most 0.35
  * of the card height, which is at least the shortest such side's text plus the picture and gap.
+ * Short text never shrinks it below `minSide`: the caller's own room cap decides if that fits.
  */
 export function pictureSideOf(
   ctx: FrameContext,
-  o: { readonly cardWidth: number; readonly textHeights: readonly number[] },
+  o: {
+    readonly cardWidth: number;
+    readonly textHeights: readonly number[];
+    readonly minSide: number;
+  },
 ): number {
   const room = Math.min(...o.textHeights) + pictureGap(ctx);
-  return Math.floor(Math.min(o.cardWidth * 0.5, (room * 0.35) / 0.65));
+  const fromText = Math.max(o.minSide, (room * 0.35) / 0.65);
+  return Math.floor(Math.min(o.cardWidth * 0.5, fromText));
 }
 
 /** The layout with a picture of this side kept above the label. */

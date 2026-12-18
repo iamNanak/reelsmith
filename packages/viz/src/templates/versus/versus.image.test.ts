@@ -86,6 +86,42 @@ describe('versus pictures', () => {
     expect(validateVisual(bad)[0]?.path).toBe('data.left.image');
   });
 
+  describe('with only a label on each side', () => {
+    const bare = {
+      left: { label: 'Plain', image: 'emoji:😴' },
+      right: { label: 'Engaging', image: 'emoji:🔥' },
+      highlight: 'right',
+    };
+
+    it.each(CANVASES)('keeps both pictures, sized from the room, on %s full-screen', (canvas) => {
+      const visual = visualOf('versus', bare, 'full-screen');
+      expect(validateVisual(visual, { size: canvasSize(canvas) }).map((i) => i.code)).toEqual([]);
+      const list = frameAt(visual, SETTLE_AT_MS, canvas);
+      const pictures = ofKind(list, 'image');
+      expect(pictures).toHaveLength(2);
+      const canvasBox = canvasSize(canvas);
+      for (const [i, name] of ['Plain', 'Engaging'].entries()) {
+        const [pic, text] = [pictures[i], label(list, name)];
+        if (pic === undefined || text === undefined) throw new Error('gone');
+        expect(pic.width).toBeGreaterThanOrEqual(2 * minTextPx(canvasBox));
+        expect(pic.x).toBeGreaterThanOrEqual(0);
+        expect(pic.y).toBeGreaterThanOrEqual(0);
+        expect(pic.x + pic.width).toBeLessThanOrEqual(canvasBox.width);
+        expect(pic.y + pic.height).toBeLessThanOrEqual(canvasBox.height);
+        expect(pic.y + pic.height).toBeLessThanOrEqual(text.y + 1e-6);
+      }
+    });
+
+    it('keeps a picture on one side only (9:16 full-screen)', () => {
+      const one = visualOf('versus', {
+        left: { label: 'Plain' },
+        right: { label: 'Engaging', image: 'emoji:🔥' },
+      });
+      expect(validateVisual(one).map((i) => i.code)).toEqual([]);
+      expect(ofKind(frameAt(one, SETTLE_AT_MS), 'image')).toHaveLength(1);
+    });
+  });
+
   describe('when there is little room', () => {
     const minPicture = 2 * minTextPx(canvasSize('9:16'));
     const dropped = (v: ReturnType<typeof visualOf>) =>

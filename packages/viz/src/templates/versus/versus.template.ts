@@ -81,7 +81,10 @@ function withPictures(
   const has = [data.left.image !== undefined, data.right.image !== undefined];
   const textHeights = [a, b].filter((_, i) => has[i]).map((l) => l.height);
   if (textHeights.length === 0) return o.sides;
-  const wanted = pictureSideOf(ctx, { cardWidth: o.cardWidth, textHeights });
+  const wanted = pictureSideOf(ctx, {
+    ...{ cardWidth: o.cardWidth, textHeights },
+    minSide: minPicture(ctx),
+  });
   const room = o.spare(Math.max(a.height, b.height)) - pictureGap(ctx);
   const size = Math.max(0, Math.floor(Math.min(wanted, room)));
   return [has[0] ? withPicture(ctx, a, size) : a, has[1] ? withPicture(ctx, b, size) : b];
