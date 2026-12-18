@@ -48,6 +48,8 @@ import type { ValidateBroll } from './validate-broll.js';
 import { setUpTransitions } from './transition-setup.js';
 import { stagePasses } from './stage-passes.js';
 import { emojiPassInput } from './emoji-images.js';
+import { hookHeaderPart } from './hook-header-setup.js';
+import type { HookHeaderDraw } from './passes/hook-header-pass.js';
 import type { EmojiImages, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 import type { TransitionMode } from '../domain/transition-schedule.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
@@ -211,11 +213,20 @@ interface Passes {
   readonly closeBroll: () => Promise<void>;
 }
 
+interface PassesContext {
+  readonly prepared: Job;
+  readonly scene: RenderScene;
+  readonly painter: Painter;
+  readonly cues: readonly PassCue[];
+  /** The hook's picture and number (loadCues); absent draws no header. */
+  readonly hookHeader: HookHeaderDraw | undefined;
+}
+
 /** Captions laid out, B-roll placed clear of them and decoded, then the passes (0014). */
 async function framePasses(
   deps: RenderDeps,
   req: RenderRequest,
-  context: { prepared: Job; scene: RenderScene; painter: Painter; cues: readonly PassCue[] },
+  context: PassesContext,
 ): Promise<Result<Passes, EngineError>> {
   const { prepared, scene, painter } = context;
   const captions = layoutCaptions(painter, prepared, scene.look);
@@ -245,6 +256,7 @@ async function framePasses(
     ...sceneInput(req, scene, { prepared, brollSplits: splits }),
     ...(pass === undefined ? {} : { broll: pass }),
     ...stagePasses(deps, { plan: req.plan, prepared, scene, media }),
+    ...(await hookHeaderPart(deps, context.hookHeader)),
   });
   const issues = [...captions.issues, ...broll.value.issues, ...emojis.issues];
   return ok({ surface, passes, issues, closeBroll });
@@ -274,7 +286,8 @@ async function draw(
     const cues = loadCues(painter, prepared, cuePlace(files, scene));
     if (!cues.ok) return cues;
     if (aborted(req)) return err(ABORTED);
-    const made = await framePasses(deps, req, { ...context, painter, cues: cues.value.cues });
+    const { cues: loaded, hookHeader } = cues.value;
+    const made = await framePasses(deps, req, { ...context, painter, cues: loaded, hookHeader });
     if (!made.ok) return made;
     const { surface, passes, closeBroll } = made.value;
     const issues = [...cues.value.issues, ...made.value.issues];

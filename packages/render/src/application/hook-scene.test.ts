@@ -6,6 +6,7 @@ import { captionLookFor, DEFAULT_CAPTION_DESIGN } from '../domain/caption-paint.
 import { captionBlockTop } from '../domain/caption-placement.js';
 import { frameLayout } from '../domain/frame-layout.js';
 import type { HookCue } from '../domain/hook-cue.js';
+import { hookDesignedCentreY } from '../domain/hook-design.js';
 import type { FaceTrackSource } from '../ports/face-track-source.port.js';
 import { setUpHookScene, type HookSceneInput } from './hook-scene.js';
 import type { PreparedCue } from './prepare-cues.js';
@@ -145,6 +146,22 @@ describe('setUpHookScene', () => {
 });
 
 const COUNT = { from: 0, to: 100, grouping: 'western' } as const;
+
+describe('setUpHookScene header rounding', () => {
+  it('moves the header by the same whole-pixel shift as the text, so the gap stays exact', async () => {
+    const scene = input([hookCue({ ...HOOK, count: COUNT })], '16:9');
+    const { designDest, designScale: s } = scene.layout;
+    const placed = (await setUpHookScene(scene)).placer?.place(1);
+    const number = placed?.header?.layout.number;
+    const centreY = hookDesignedCentreY(template, HOOK.maxLines);
+    if (placed === undefined || number === undefined || centreY === undefined) throw new Error();
+    // One line of a three-line design: its centre sits one line step above the designed centre.
+    const designedTop = centreY - 132 - 66;
+    // The text's frame top: its designed top on this canvas, moved by the whole-pixel shift.
+    const textTop = designDest.y + designedTop * s + placed.shiftPx;
+    expect(number.top + number.height + 24 * s).toBeCloseTo(textTop, 6);
+  });
+});
 
 describe('setUpHookScene header width', () => {
   it('drops a number too wide at the minimum text size when given the font measure', async () => {

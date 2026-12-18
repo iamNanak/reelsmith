@@ -21,7 +21,9 @@ import { fitSlotText, type TextFitRule, type TextOverflow } from '../domain/text
 import type { LayerPainter } from '../ports/layer-painter.port.js';
 import { cueMeasurer, planFontsFor, type FontFiles } from './cue-fonts.js';
 import type { PassCue } from './frame-passes.js';
+import { hookHeaderDraw, hookNumberFont, type HookNumberFont } from './hook-header-setup.js';
 import type { HookPlacer } from './hook-scene.js';
+import type { HookHeaderDraw } from './passes/hook-header-pass.js';
 import { loadHookLottie } from './hook-setup.js';
 import type { PreparedCue } from './prepare-cues.js';
 import type { PreparedRender } from './prepare-render.js';
@@ -41,6 +43,8 @@ export interface CueSetup {
   readonly cues: PassCue[];
   /** CUE_TEXT_OVERFLOW, HOOK_TEXT_OVERFLOW and the hook placement's warnings. */
   readonly issues: PlanIssue[];
+  /** The hook's picture and number, placed above its text; absent when it has neither. */
+  readonly hookHeader?: HookHeaderDraw;
 }
 
 function overflowIssue(cue: CueJob['cues'][number], overflow: TextOverflow): PlanIssue {
@@ -72,6 +76,8 @@ interface FilledCue {
   readonly fonts: Record<string, Uint8Array>;
   /** The hook card's chosen line count; absent on other cues. */
   readonly lines?: number;
+  /** The hook number's font, measured as drawn; absent on other cues. */
+  readonly number?: HookNumberFont;
   readonly issues: readonly PlanIssue[];
 }
 
@@ -97,7 +103,8 @@ function fillCue(
   const overflows = fitted.overflows.map((overflow) => overflowIssue(cue, overflow));
   const issues = [...planned.value.issues, ...overflows];
   const lines = 'lines' in planned.value ? { lines: planned.value.lines.lines.length } : {};
-  return ok({ lottie: fitted.lottie, fonts, ...lines, issues });
+  const number = hook === undefined ? {} : { number: hookNumberFont(painter, fonts, files) };
+  return ok({ lottie: fitted.lottie, fonts, ...lines, ...number, issues });
 }
 
 /**
@@ -111,14 +118,24 @@ export interface CuePlace {
   readonly hook?: HookPlacer | undefined;
 }
 
-/** The cue's frame rect, and the hook placement's warnings when it is the hook card. */
+/** The hook card's placement once its line count is known; undefined for other cues. */
+function placedHook(place: CuePlace, cue: PreparedCue, filled: FilledCue) {
+  const { hook } = place;
+  if (hook?.key !== cue.key || filled.lines === undefined) return undefined;
+  return hook.place(filled.lines, filled.number?.measure);
+}
+
+/**
+ * The cue's frame rect, and for the hook card its placement's warnings and its header (the
+ * number measured in its own font, so a too-wide number is dropped with a warning).
+ */
 function cueDest(place: CuePlace, cue: PreparedCue, filled: FilledCue) {
   const shift = place.shifts?.get(cue.key) ?? 0;
-  const { hook } = place;
-  const placed =
-    hook?.key === cue.key && filled.lines !== undefined ? hook.place(filled.lines) : undefined;
+  const placed = placedHook(place, cue, filled);
   const y = place.dest.y + shift + (placed?.shiftPx ?? 0);
-  return { dest: { ...place.dest, y }, issues: placed?.issues ?? [] };
+  const { number } = filled;
+  const header = number && hookHeaderDraw(cue, placed?.header, number);
+  return { dest: { ...place.dest, y }, issues: placed?.issues ?? [], header };
 }
 
 export function loadCues(
@@ -129,18 +146,20 @@ export function loadCues(
   const { files } = place;
   const cues: PassCue[] = [];
   const issues: PlanIssue[] = [];
+  let hookHeader: HookHeaderDraw | undefined;
   for (const cue of job.cues) {
     const filled = fillCue(painter, cue, { job, files });
     if (!filled.ok) return filled;
     const { lottie, fonts } = filled.value;
-    const { dest, issues: placed } = cueDest(place, cue, filled.value);
+    const { dest, issues: placed, header } = cueDest(place, cue, filled.value);
+    hookHeader ??= header;
     issues.push(...filled.value.issues, ...placed);
     const animation = painter.loadCue({ lottie, fonts, dest });
     if (!animation.ok) return err(animation.error);
     const { key, schedule, layer } = cue;
     cues.push({ key, schedule, layer, animation: animation.value });
   }
-  return ok({ cues, issues });
+  return ok({ cues, issues, ...(hookHeader === undefined ? {} : { hookHeader }) });
 }
 
 export interface CaptionSetup {

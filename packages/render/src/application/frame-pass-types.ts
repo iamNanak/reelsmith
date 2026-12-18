@@ -15,6 +15,7 @@ import type { PlacedBroll } from './broll-place.js';
 import type { CameraRig } from './camera-setup.js';
 import type { ScheduledEmoji } from './emoji-setup.js';
 import type { BrollArtLookup } from './passes/broll-pass.js';
+import type { HookHeaderDraw } from './passes/hook-header-pass.js';
 import type { PassContext } from './passes/layer-pass.js';
 import type { PassCue } from './passes/overlay-passes.js';
 import type { VisualPass } from './passes/visual-pass.js';
@@ -80,6 +81,14 @@ export interface PassInput {
   readonly emojis?: PassEmojis;
   /** Stages (stage-setup.ts), drawn only when the person mask is ready; absent draws none. */
   readonly stages?: PassStages;
+  /** The hook card's picture and number (motion item #13); absent creates no pass. */
+  readonly hookHeader?: PassHookHeader;
+}
+
+export interface PassHookHeader {
+  readonly hook: HookHeaderDraw;
+  /** Resolves the picture's ref (`emoji:<code>` or the file's absolute path). */
+  readonly images: ImageSource;
 }
 
 export interface PassEmojis {
@@ -95,7 +104,7 @@ export interface FramePasses {
    * Draws output frame `index` from its source frame: footage → back cues → visuals behind the
    * speaker → cutout B-roll → speaker → behind-speaker visuals with no room clear of the
    * speaker → other visuals → other B-roll (0014) → front cues (the hook card, decision 0013)
-   * → captions. Visuals are laid out clear
+   * → the hook's picture and number → emoji pops → captions. Visuals are laid out clear
    * of the captions; captions go last so neither a full-screen card nor the hook covers them.
    * The camera moves only footage and speaker.
    */
@@ -121,6 +130,8 @@ export interface FramePasses {
   readonly brollCoverRanges: readonly TimeRange[];
   /** Words whose emoji pop found no spot clear of the face, so it was not drawn. */
   readonly emojiNoRoom: readonly number[];
+  /** The hook picture's ref when it could not be found (the header drew without it). */
+  readonly hookImageMissing?: readonly string[];
   /**
    * A draft range (render-range.ts): the frames outside `indices` (ascending) that must be warmed
    * first, so the drawn frames match the full render: each caption page's first scrim frame and

@@ -44,6 +44,17 @@ export interface HeaderFrameInput {
   /** Width of `text` set at `fontPx` in `font`, px. */
   readonly measure: (text: string, fontPx: number) => number;
   readonly font: ThemeFont;
+  /**
+   * The number font's line ascent and capital height as shares of the em (its hhea and OS/2
+   * tables). The painter's line box is taller than the font size, so the digits are centred on
+   * the plate from these; absent, the line box is assumed to be the font size tall.
+   */
+  readonly metrics?: NumberMetrics;
+}
+
+export interface NumberMetrics {
+  readonly ascentEm: number;
+  readonly capHeightEm: number;
 }
 
 /**
@@ -73,8 +84,9 @@ function rawBackPeak(): number {
 const BACK_GAIN = (MAX_PEAK - 1) / Math.max(MAX_PEAK - 1, rawBackPeak() - 1);
 
 /**
- * viz's named `pop` curve (entrances.ts, not exported): back-out squeezed so the overshoot
- * peaks at 1.11, under the 1.12 cap. 0 at p = 0, exactly 1 at p = 1.
+ * viz's named `pop` curve (entrances.ts `popScale`, not exported): back-out squeezed so the
+ * overshoot never passes 1.11 (the cap), under the 1.12 limit. 0 at p = 0, exactly 1 at p = 1.
+ * A copy: keep it in sync with viz entrances.ts popScale.
  */
 export function popScale(progress: number): number {
   const p = Math.min(1, Math.max(0, progress));
@@ -110,6 +122,16 @@ function numberFit(input: HeaderFrameInput, box: HeaderNumberBox, count: HookCou
   return { fontPx, textWidth: (widest * fontPx) / box.fontPx };
 }
 
+/**
+ * The line top that centres the digits (baseline − capital height … baseline) on the plate:
+ * the baseline sits `ascent` below the line top.
+ */
+function numberTop(input: HeaderFrameInput, box: HeaderNumberBox, fontPx: number): number {
+  const { metrics } = input;
+  if (metrics === undefined) return box.top + (box.height - fontPx) / 2;
+  return box.top + box.height / 2 + fontPx * (metrics.capHeightEm / 2 - metrics.ascentEm);
+}
+
 function countProgress(localMs: number): number {
   return (localMs - HEADER_COUNT_FROM_MS) / (HEADER_COUNT_TO_MS - HEADER_COUNT_FROM_MS);
 }
@@ -141,7 +163,7 @@ function numberItems(input: HeaderFrameInput, count: HookCount, exit: number): D
       kind: 'text',
       text,
       x: layout.centreX,
-      y: box.top + (box.height - fontPx) / 2,
+      y: numberTop(input, box, fontPx),
       font: { ...input.font, sizePx: fontPx },
       align: 'center',
       color,

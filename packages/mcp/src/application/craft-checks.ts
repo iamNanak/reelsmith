@@ -5,11 +5,12 @@ import { coverIssues } from '../domain/cover-issues.js';
 import { craftIssues } from '../domain/craft-issues.js';
 import { footageIssues } from '../domain/footage-issues.js';
 import { gradeSkinIssues } from '../domain/grade-skin-issues.js';
+import { hookImageFile, hookImageIssues } from '../domain/hook-image-issues.js';
 import { loopIssues } from '../domain/loop-issues.js';
 import { openingIssues } from '../domain/opening-issues.js';
 import { pacingIssues } from '../domain/pacing-issues.js';
 import type { HookPresetInfo, StyleInfo } from '../ports/catalog.port.js';
-import type { WorkStore } from '../ports/work-store.port.js';
+import type { FileInspector, WorkStore } from '../ports/work-store.port.js';
 
 export interface CraftCheckInput {
   readonly plan: EditPlan;
@@ -22,6 +23,8 @@ export interface CraftCheckInput {
   readonly tracks?: readonly BeatTrack[];
   /** The analysis' face track, for the grade-on-skin check; none skips it. */
   readonly faceTrack?: FaceTrack | undefined;
+  /** Whether a file is there, for the hook picture check; none skips it. */
+  readonly fileExists?: (path: string) => boolean;
 }
 
 /**
@@ -36,6 +39,7 @@ export function allCraftIssues(input: CraftCheckInput): PlanIssue[] {
     ...openingIssues({ plan, analysis }),
     ...footageIssues(plan, analysis),
     ...coverIssues({ plan, hookPresets: input.hookPresets ?? [] }),
+    ...(input.fileExists === undefined ? [] : hookImageIssues(plan, input.fileExists)),
     ...loopIssues({ plan, analysis }),
     ...beatIssues({ plan, analysis, tracks: input.tracks ?? [] }),
     ...gradeSkinIssues({ plan, analysis, faceTrack: input.faceTrack }),
@@ -44,7 +48,10 @@ export function allCraftIssues(input: CraftCheckInput): PlanIssue[] {
 
 /** What plan_edit has in hand when it runs the craft checks. */
 export interface PlanCraftCheck {
-  readonly deps: { readonly work: Pick<WorkStore, 'loadFaceTrack'> };
+  readonly deps: {
+    readonly work: Pick<WorkStore, 'loadFaceTrack'>;
+    readonly files: Pick<FileInspector, 'inspect'>;
+  };
   readonly plan: EditPlan;
   readonly stored: { readonly analysis: Analysis };
   readonly terms: readonly { readonly term: string }[];
@@ -65,7 +72,15 @@ export async function planCraftIssues(
     featuredSlot: hasFeatured(style),
     hookPresets: style?.hookPresets ?? [],
     faceTrack: await check.deps.work.loadFaceTrack(stored.analysis.id),
+    fileExists: await hookFileCheck(check),
   });
+}
+
+/** The hook picture's file looked up once, so the pure check can ask whether it is there. */
+async function hookFileCheck(check: PlanCraftCheck): Promise<(path: string) => boolean> {
+  const file = hookImageFile(check.plan);
+  const there = file !== undefined && (await check.deps.files.inspect(file)).ok;
+  return (path) => there && path === file;
 }
 
 /** The style has a `featured` slot, so craft checks count its big words. */

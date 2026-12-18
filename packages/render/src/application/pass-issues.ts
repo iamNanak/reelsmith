@@ -6,6 +6,22 @@ function warning(code: string, message: string): PlanIssue {
   return { severity: 'warning', code, path: '', message };
 }
 
+/** The hook picture that could not be found: the header drew its number without it. */
+function hookImageIssue(missing: readonly string[]): PlanIssue | undefined {
+  const ref = missing[0];
+  if (ref === undefined) return undefined;
+  const emoji = ref.startsWith('emoji:');
+  return {
+    severity: 'warning',
+    code: 'HOOK_IMAGE_MISSING',
+    path: 'style.slots.hook.image',
+    message: `The hook picture ${emoji ? ref.slice('emoji:'.length) : ref} was not found, so the hook showed without it.`,
+    hint: emoji
+      ? 'Install the emoji pack with install_assets { "ids": ["emoji:noto"] }, or pick another emoji.'
+      : 'Check the file is still there and is a PNG, JPG or WebP, or drop `image`.',
+  };
+}
+
 /** The passes' own warnings, counted while the frames were drawn. */
 export function passIssues(passes: FramePasses): PlanIssue[] {
   const issues: PlanIssue[] = [];
@@ -30,6 +46,8 @@ export function passIssues(passes: FramePasses): PlanIssue[] {
     const message = `No spot above the captions was clear of the face, so the emoji pops on words ${passes.emojiNoRoom.join(', ')} were skipped.`;
     issues.push(warning('EMOJI_NO_ROOM', message));
   }
+  const hook = hookImageIssue(passes.hookImageMissing ?? []);
+  if (hook !== undefined) issues.push(hook);
   const fallback = fallbackIssue(passes.visualFallbacks);
   return fallback === undefined ? issues : [...issues, fallback];
 }

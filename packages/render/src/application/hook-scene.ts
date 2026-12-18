@@ -156,7 +156,11 @@ function placeWithHeader(
   });
   const issues = [...placed.issues, ...fit.issues];
   if (fit.layout === undefined) return { shiftPx, issues };
-  const layout = headerInFrame(fit.layout, { origin: designDest, scale });
+  // The text moves by the whole-pixel shift; the header takes the same rounding, so the gap
+  // between them stays exactly the designed one.
+  const rounding = shiftPx - placed.shiftPx * scale;
+  const origin = { x: designDest.x, y: designDest.y + rounding };
+  const layout = headerInFrame(fit.layout, { origin, scale });
   return { shiftPx, issues, header: { layout, exit: headerExit(cue.schedule) } };
 }
 

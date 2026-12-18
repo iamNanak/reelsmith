@@ -10,6 +10,7 @@ import { loadClips, warmOf } from './frame-warm.js';
 import { splitWindows } from './split-setup.js';
 import { BrollPass, brollContextFor, brollCoverRanges } from './passes/broll-pass.js';
 import type { EmojiPass } from './passes/emoji-pass.js';
+import { HookHeaderPass } from './passes/hook-header-pass.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
 import type { LayerPass, PassContext } from './passes/layer-pass.js';
 import { CaptionPass, CuePass } from './passes/overlay-passes.js';
@@ -75,17 +76,28 @@ function brollPasses(input: PassInput): { behind: LayerPass[]; front: LayerPass[
   return { behind: [make('behind')], front: [make('front')] };
 }
 
+/** The hook card's picture and number; undefined (no pass at all) without a header. */
+function hookHeaderPass(input: PassInput): HookHeaderPass | undefined {
+  const { hookHeader } = input;
+  if (hookHeader === undefined) return undefined;
+  const { surface, painter } = input;
+  return new HookHeaderPass({ surface, painter, images: hookHeader.images, hook: hookHeader.hook });
+}
+
+interface PassExtras {
+  readonly visuals: VisualPair;
+  readonly emojis: EmojiPass | undefined;
+  readonly header: HookHeaderPass | undefined;
+  readonly caption: CaptionPass;
+}
+
 /**
  * The passes in paint order: footage, back cues, visuals behind the speaker, cutout B-roll,
  * the speaker, visuals over it, other B-roll, front cues (the hook card, in front of the
- * speaker, every visual and B-roll), captions on top.
+ * speaker, every visual and B-roll), the hook's picture and number, emoji pops, captions on top.
  */
-function passList(
-  input: PassInput,
-  speaker: SpeakerPass,
-  extras: { visuals: VisualPair; emojis: EmojiPass | undefined; caption: CaptionPass },
-): LayerPass[] {
-  const { visuals, emojis, caption } = extras;
+function passList(input: PassInput, speaker: SpeakerPass, extras: PassExtras): LayerPass[] {
+  const { visuals, emojis, header, caption } = extras;
   const broll = brollPasses(input);
   return [
     new FootagePass(input.surface),
@@ -97,6 +109,7 @@ function passList(
     ...(visuals === undefined ? [] : [visuals.front]),
     ...broll.front,
     new CuePass(input.surface, input.cues, 'front'),
+    ...(header === undefined ? [] : [header]),
     ...(emojis === undefined ? [] : [emojis]),
     caption,
   ];
@@ -161,11 +174,15 @@ function drawer(
   };
 }
 
-export function createPasses(passInput: PassInput): FramePasses {
-  const speaker = new SpeakerPass(passInput.surface, {
-    maskReady: passInput.maskReady,
-    skipOverOwnFootage: passInput.skipSpeakerOverOwnFootage,
+function speakerPassOf(input: PassInput): SpeakerPass {
+  return new SpeakerPass(input.surface, {
+    maskReady: input.maskReady,
+    skipOverOwnFootage: input.skipSpeakerOverOwnFootage,
   });
+}
+
+export function createPasses(passInput: PassInput): FramePasses {
+  const speaker = speakerPassOf(passInput);
   const captionBox = captionBoxFor(passInput.captions.layouts, passInput.look);
   const { input, candidates, fallbacks } = settled(passInput, captionBox);
   const visuals = visualPasses(input, captionBox);
@@ -174,10 +191,14 @@ export function createPasses(passInput: PassInput): FramePasses {
   const context = contextFor(input, windows);
   const emojis = emojiPass(input, captionBox);
   const caption = captionPassOf(input);
-  const passes = passList(input, speaker, { visuals, emojis, caption });
+  const header = hookHeaderPass(input);
+  const passes = passList(input, speaker, { visuals, emojis, header, caption });
   return {
     get emojiNoRoom() {
       return emojis?.noRoom ?? [];
+    },
+    get hookImageMissing() {
+      return header?.missingImages ?? [];
     },
     get maskMisses() {
       return speaker.maskMisses;
