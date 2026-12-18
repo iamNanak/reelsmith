@@ -104,14 +104,17 @@ function readabilityIssues(visual: VizSpec, template: VisualTemplate, frame: Fra
 }
 
 /**
- * Action checks (anchor, order) for a visual whose `data.actions` parses as actions. Actions that do not
- * parse are skipped here: the template's slot schema reports them as SLOT_INVALID.
+ * Action checks (anchor, order, and targets when the template names them for this data) for a
+ * visual whose `data.actions` parses as actions. Actions that do not parse are skipped here: the
+ * template's slot schema reports them as SLOT_INVALID.
  */
 export function visualStepChecks(visual: VizSpec): VizIssue[] {
   const data = visual.data as { actions?: unknown } | null | undefined;
   if (data?.actions === undefined) return [];
   const parsed = actionsSlot.safeParse(data.actions);
-  return parsed.success ? stepIssues(parsed.data, visual.anchor, undefined) : [];
+  if (!parsed.success) return [];
+  const targets = findTemplate(visual.template)?.actionTargets?.(visual.data);
+  return stepIssues(parsed.data, visual.anchor, targets);
 }
 
 /**

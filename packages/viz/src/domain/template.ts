@@ -41,6 +41,11 @@ export interface TemplateSpec<D> {
   readonly check?: (data: D) => VizIssue[];
   /** Display items for one frame. Pure: same input, same output. */
   readonly frame: (data: D, ctx: FrameContext) => DisplayItem[];
+  /**
+   * The ids `data.actions[].target` may name (e.g. `left`/`right`, item labels). Absent: the
+   * template takes no targets and the target check is skipped.
+   */
+  readonly actionTargets?: (data: D) => readonly string[];
   /** Full-screen on the plain white stage (domain/stage.ts) instead of the theme's fill. */
   readonly stage?: boolean;
 }
@@ -57,6 +62,8 @@ export interface VisualTemplate {
   readonly validate: (data: unknown) => VizIssue[];
   /** Display items for one frame; empty when the data does not parse. */
   readonly frame: (data: unknown, ctx: FrameContext) => DisplayItem[];
+  /** The action targets the data offers; undefined when the data does not parse. */
+  readonly actionTargets?: (data: unknown) => readonly string[] | undefined;
 }
 
 /** Turns zod issues into issues under `data`. */
@@ -70,6 +77,17 @@ function slotIssues(error: z.ZodError): VizIssue[] {
   }));
 }
 
+function actionTargetsOf<D>(spec: TemplateSpec<D>): Pick<VisualTemplate, 'actionTargets'> {
+  const { actionTargets } = spec;
+  if (actionTargets === undefined) return {};
+  return {
+    actionTargets(data) {
+      const parsed = spec.slots.safeParse(data);
+      return parsed.success ? actionTargets(parsed.data) : undefined;
+    },
+  };
+}
+
 /** Wraps a typed template spec as a registrable template. */
 export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
   return {
@@ -79,6 +97,7 @@ export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
     slots: spec.slots,
     example: spec.example,
     ...(spec.stage === true ? { stage: true } : {}),
+    ...actionTargetsOf(spec),
     validate(data) {
       const parsed = spec.slots.safeParse(data);
       if (!parsed.success) return slotIssues(parsed.error);

@@ -1,6 +1,10 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { visualOf } from '../../test/support/frames.js';
+import { actionsSlot } from '../domain/steps-slot.js';
+import { defineTemplate } from '../domain/template.js';
+import { registerTemplate } from '../templates/registry.js';
 import { validateVisual, visualStepChecks } from './validate-visual.js';
 import { visualFrame } from './visual-frame.js';
 
@@ -92,6 +96,60 @@ describe('visualStepChecks', () => {
     expect(found.map((i) => [i.code, i.path])).toEqual([
       ['ACTION_OUTSIDE_ANCHOR', 'data.actions.0'],
     ]);
+  });
+
+  it('skips the target check for a template that names no targets', () => {
+    expect(visualStepChecks(withSteps([{ atWord: 41, do: 'focus', target: 'nope' }]))).toEqual([]);
+  });
+});
+
+describe('visualStepChecks: a template that names its action targets', () => {
+  // Test-only template: its targets are its items' labels.
+  registerTemplate(
+    defineTemplate({
+      id: 'test-action-targets',
+      summary: 'test only',
+      layouts: ['full-screen'],
+      slots: z.object({ items: z.array(z.string()).min(1), actions: actionsSlot }),
+      example: { items: ['a'] },
+      actionTargets: (data) => data.items,
+      frame: () => [],
+    }),
+  );
+  const board = (data: Record<string, unknown>) => ({
+    ...visualOf('test-action-targets', data),
+    anchor: { startWord: 40, endWord: 52 },
+  });
+
+  it('reports an unknown target and lists the valid ones in the hint', () => {
+    const actions = [
+      { atWord: 41, do: 'focus', target: 'Rent' },
+      { atWord: 42, do: 'win', target: 'Food' },
+    ];
+    const found = visualStepChecks(board({ items: ['Rent', 'EMI'], actions }));
+    expect(found).toEqual([
+      expect.objectContaining({
+        code: 'ACTION_TARGET_UNKNOWN',
+        path: 'data.actions.1',
+        hint: 'Use one of: Rent, EMI.',
+      }),
+    ]);
+    expect(validateVisual(board({ items: ['Rent', 'EMI'], actions }))).toContainEqual(
+      expect.objectContaining({ code: 'ACTION_TARGET_UNKNOWN' }),
+    );
+  });
+
+  it('accepts known targets and target-less actions', () => {
+    const actions = [
+      { atWord: 41, do: 'focus', target: 'Rent' },
+      { atWord: 42, do: 'pill', text: 'x' },
+    ];
+    expect(visualStepChecks(board({ items: ['Rent'], actions }))).toEqual([]);
+  });
+
+  it('skips the target check when the data does not parse', () => {
+    const actions = [{ atWord: 41, do: 'focus', target: 'Rent' }];
+    expect(visualStepChecks(board({ items: [], actions }))).toEqual([]);
   });
 });
 
