@@ -28,6 +28,19 @@ export interface CollageLook {
   readonly area: Rect;
 }
 
+/**
+ * A collage's placement: the part of broll-place.ts BrollPlacement it sets (kept here, not
+ * imported, because broll-place imports this file).
+ */
+export interface CollagePlacement {
+  readonly box: Rect;
+  readonly mode: 'cover';
+  readonly backdrop: 'black';
+  readonly radiusPx?: number;
+  readonly border?: { readonly color: string; readonly widthPx: number };
+  readonly tiles?: CollageTiles;
+}
+
 /** The space between and around the tiles, as a share of the frame width. */
 const GAP_SHARE = 0.02;
 const MAX_TILES = 4;
@@ -36,7 +49,7 @@ const MAX_TILES = 4;
  * A collage (ADR 0019): 2 to 4 tiles in a grid on black, rounded and outlined in the card look.
  * Fewer than two tiles (a plan error) draw the one picture or clip alone on black.
  */
-export function collagePlacement(look: CollageLook, run: CollageRun) {
+export function collagePlacement(look: CollageLook, run: CollageRun): CollagePlacement {
   const { layout, style, frame, area } = look;
   const base = { box: frame, mode: 'cover' as const, backdrop: 'black' as const };
   const sources = run.sources.slice(0, MAX_TILES);

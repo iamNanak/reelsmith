@@ -130,7 +130,7 @@ function enlargements(check: MediaCheck): { canvas: string; times: number }[] {
     const placed = placementOn(check.item, input);
     const { mode } = placed;
     if (mode === 'full-width') return [];
-    // A collage picture fills its own tile (the path is the first), not the frame.
+    // A collage picture fills its own tile, not the frame; all grid cells are the same size.
     const box = placed.tiles?.cells[0]?.box ?? placed.box;
     return [{ canvas: input.canvas, times: enlargement(check.media, box, mode) }];
   });
