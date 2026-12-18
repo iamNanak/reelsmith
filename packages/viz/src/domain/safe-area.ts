@@ -26,6 +26,12 @@ const TALL: Margins = { top: 0.08, right: 0.12, bottom: 0.2, left: 0.06 };
 const PORTRAIT: Margins = { top: 0.06, right: 0.08, bottom: 0.14, left: 0.06 };
 const WIDE: Margins = { top: 0.07, right: 0.06, bottom: 0.12, left: 0.06 };
 
+/**
+ * The most a vertical app covers at the top of a tall frame. Mirrors appUiMargins() in
+ * packages/mcp/src/domain/safe-zones.ts (viz cannot import mcp); keep the two equal.
+ */
+const APP_TOP_BAR_SHARE = 0.15;
+
 function marginsFor(size: CanvasSize): Margins {
   const aspect = size.width / size.height;
   if (aspect < 0.7) return TALL;
@@ -114,8 +120,20 @@ export function plateBox(layout: VizLayout, size: CanvasSize, captionBox?: Box):
   if (layout !== 'lower-plate' && layout !== 'top-card') return undefined;
   const area = visualArea(size, captionBox);
   const height = placementHeight(LOWER_PLATE_SHARE, size, area);
-  const y = layout === 'top-card' ? area.y : area.y + area.height - height;
-  return { x: area.x, y, width: area.width, height };
+  if (layout === 'lower-plate') {
+    return { x: area.x, y: area.y + area.height - height, width: area.width, height };
+  }
+  const y = Math.max(area.y, topCardFloorY(size));
+  return { x: area.x, y, width: area.width, height: Math.min(height, area.y + area.height - y) };
+}
+
+/**
+ * The highest a top card starts: on tall frames, the vertical apps' top-bar line, so its text
+ * never sits under their UI (VISUAL_UNDER_APP_UI); elsewhere the top of the frame. The card
+ * keeps its height (a shorter card no longer fits a full short-list or table).
+ */
+function topCardFloorY(size: CanvasSize): number {
+  return marginsFor(size) === TALL ? Math.round(size.height * APP_TOP_BAR_SHARE) : 0;
 }
 
 /**

@@ -45,6 +45,8 @@ const STAT = { value: 15, label: 'image references per shot' };
 const CENTRAL: Fractions = [0.36, 0.35, 0.64, 0.5];
 /** A lower face, with room above the head. */
 const LOW: Fractions = [0.38, 0.5, 0.62, 0.6];
+/** Lower still: clear of a 9:16 top card, which starts at the 15% app-bar line. */
+const LOWER: Fractions = [0.38, 0.56, 0.62, 0.66];
 
 function settled(visual: VizSpec, canvas: Canvas, face: Fractions) {
   const speaker = speakerFrom(canvas, face);
@@ -125,7 +127,7 @@ describe('a top-card stat-counter', () => {
   });
 
   it('keeps its place when the face is clear of the card', () => {
-    const { list } = settled(visual, '9:16', LOW);
+    const { list } = settled(visual, '9:16', LOWER);
     expect(list.noRoom).toBeUndefined();
     expect(list.items.length).toBeGreaterThan(0);
   });

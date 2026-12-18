@@ -70,10 +70,15 @@ describe('safeBox', () => {
     expect(plateBox('full-screen', size)).toBeUndefined();
   });
 
-  it('puts the top-card plate at the top of the visual area, as tall as a lower plate', () => {
+  it('puts the top-card plate at the top of the visual area on wider frames', () => {
+    const size = canvasSize('4:5');
+    expect(plateBox('top-card', size)?.y).toBe(safeBox(size).y);
+  });
+
+  it('starts the 9:16 top-card plate at the app top-bar line (15%), as tall as a lower plate', () => {
     const size = canvasSize('9:16');
     const card = plateBox('top-card', size);
-    expect(card?.y).toBe(safeBox(size).y);
+    expect(card?.y).toBe(Math.round(size.height * 0.15));
     expect(card?.height).toBe(plateBox('lower-plate', size)?.height);
     expect(contentBox('top-card', size).y).toBeGreaterThan(card?.y ?? 0);
   });
@@ -83,6 +88,6 @@ describe('safeBox', () => {
     const captions = { x: 106, y: 120, width: 868, height: 277 };
     const card = plateBox('top-card', size, captions);
     expect(card && card.y).toBe(captions.y + captions.height + captionGapPx(size));
-    expect(card?.height).toBe(plateBox('top-card', size)?.height);
+    expect(card?.height).toBe(plateBox('lower-plate', size)?.height);
   });
 });

@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { visualOf } from '../../test/support/frames.js';
 import { actionsSlot } from '../domain/steps-slot.js';
 import { defineTemplate } from '../domain/template.js';
-import { registerTemplate } from '../templates/registry.js';
+import { findTemplate, registerTemplate } from '../templates/registry.js';
+import { appUiIssues } from '../domain/app-ui.js';
 import { validateVisual, visualStepChecks } from './validate-visual.js';
 import { visualFrame } from './visual-frame.js';
 
@@ -155,6 +156,7 @@ describe('visualStepChecks: a template that names its action targets', () => {
 
 describe('validateVisual: app UI on 9:16', () => {
   const appUi = { top: 0.15 };
+  const font = { family: 'Inter', sizePx: 80, weight: 700 };
   // Captions mid-frame push a full-screen card up into the top 15%.
   const captionBox = { x: 0, y: 900, width: 1080, height: 200 };
   const high = visualOf('stat-counter', { value: 5, label: 'x' });
@@ -188,6 +190,22 @@ describe('validateVisual: app UI on 9:16', () => {
   it('does not check the right edge (the like and share column)', () => {
     const wide = visualOf('stat-counter', { value: 3_214_889, label: 'people watched' });
     expect(underUi(validateVisual(wide, { appUi }))).toEqual([]);
+  });
+
+  it('keeps a top-card below the top bar on 1080x1920 with the example data', () => {
+    for (const id of ['stat-counter', 'short-list', 'key-word', 'progress-ring']) {
+      const example = findTemplate(id)?.example ?? {};
+      const card = visualOf(id, { ...example }, 'top-card');
+      expect(underUi(validateVisual(card, { appUi })), id).toEqual([]);
+    }
+  });
+
+  it('does not suggest lower-plate to a top-card', () => {
+    const [issue] = appUiIssues(
+      [{ kind: 'text', text: 'Hi', x: 540, y: 100, font, color: 'text', align: 'center' }],
+      { layout: 'top-card', size: canvasSize('9:16'), appUi },
+    );
+    expect(issue?.hint).not.toContain('lower-plate');
   });
 
   it('ignores full-bleed media and backdrops', () => {
