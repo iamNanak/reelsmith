@@ -2,6 +2,7 @@
 // Adding a template = adding its folder + one line here. catalog.test.ts fails if a folder is missing.
 import './bar-race/index.js';
 import './before-after/index.js';
+import './build-up-table/index.js';
 import './comparison-bars/index.js';
 import './countdown/index.js';
 import './device-frame/index.js';

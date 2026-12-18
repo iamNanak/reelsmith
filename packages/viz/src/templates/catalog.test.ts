@@ -25,6 +25,7 @@ describe('template catalog', () => {
     expect(folders).toEqual([
       'bar-race',
       'before-after',
+      'build-up-table',
       'comparison-bars',
       'countdown',
       'device-frame',
