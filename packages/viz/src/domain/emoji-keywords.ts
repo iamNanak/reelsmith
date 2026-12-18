@@ -11,11 +11,10 @@ import { THING_ROWS } from './emoji-rows-things.js';
 export { glyphOnly, type EmojiRow } from './emoji-row.js';
 
 /** Filler words no row may trigger on; icon search skips them too. */
-export const GLUE_WORDS: readonly string[] = [
-  ...'the a an is it to of and or but in on at for with this that time work good thing make get go do'.split(
+export const GLUE_WORDS: readonly string[] =
+  'the a an is it to of and or but in on at for with this that time work good thing make get go do hi here just like very really so yes'.split(
     ' ',
-  ),
-];
+  );
 
 const CORE_ROWS: readonly EmojiRow[] = [
   peak(
