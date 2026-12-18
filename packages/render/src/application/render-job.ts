@@ -29,7 +29,7 @@ import { captionFonts } from './caption-fonts.js';
 import { loadFontFaces, requireInstalled } from './font-faces.js';
 import { buildReport, type Drawn } from './render-report.js';
 import { graphicsOnlyBlocked, surfaceFor } from './graphics-only.js';
-import { createPasses, type FramePasses, type PassCue } from './frame-passes.js';
+import { createPasses, type FramePasses } from './frame-passes.js';
 import { issuesToError, prepareRender, type PreparedRender } from './prepare-render.js';
 import { captionBreaks } from './smart-caption-pages.js';
 import {
@@ -40,6 +40,7 @@ import {
   type SceneRequest,
 } from './render-scene.js';
 import { layoutCaptions, loadCues, type CuePlace, type FontFiles } from './render-setup.js';
+import type { CueSetup } from './render-setup.js';
 import { fitRules, themeFamilies } from './render-job-parts.js';
 import { drawFrames } from './render-range.js';
 import { ABORTED, carriedError, type ProgressFn } from './render-timeline.js';
@@ -49,7 +50,6 @@ import { setUpTransitions } from './transition-setup.js';
 import { stagePasses } from './stage-passes.js';
 import { emojiPassInput } from './emoji-images.js';
 import { hookHeaderPart } from './hook-header-setup.js';
-import type { HookHeaderDraw } from './passes/hook-header-pass.js';
 import type { EmojiImages, EmojiPopSpec } from '../ports/emoji-frames.port.js';
 import type { TransitionMode } from '../domain/transition-schedule.js';
 import type { ValidateStyleSlots } from './validate-style-slots.js';
@@ -217,9 +217,8 @@ interface PassesContext {
   readonly prepared: Job;
   readonly scene: RenderScene;
   readonly painter: Painter;
-  readonly cues: readonly PassCue[];
-  /** The hook's picture and number (loadCues); absent draws no header. */
-  readonly hookHeader: HookHeaderDraw | undefined;
+  /** The loaded cues and the hook's picture and number (absent draws no header). */
+  readonly loaded: CueSetup;
 }
 
 /** Captions laid out, B-roll placed clear of them and decoded, then the passes (0014). */
@@ -244,7 +243,7 @@ async function framePasses(
   const passes = createPasses({
     surface,
     painter,
-    cues: context.cues,
+    cues: context.loaded.cues,
     captions: {
       ...captions,
       hiddenRanges: scene.captionHiddenRanges,
@@ -256,7 +255,7 @@ async function framePasses(
     ...sceneInput(req, scene, { prepared, brollSplits: splits }),
     ...(pass === undefined ? {} : { broll: pass }),
     ...stagePasses(deps, { plan: req.plan, prepared, scene, media }),
-    ...(await hookHeaderPart(deps, context.hookHeader)),
+    ...(await hookHeaderPart(deps, context.loaded.hookHeader)),
   });
   const issues = [...captions.issues, ...broll.value.issues, ...emojis.issues];
   return ok({ surface, passes, issues, closeBroll });
@@ -286,8 +285,7 @@ async function draw(
     const cues = loadCues(painter, prepared, cuePlace(files, scene));
     if (!cues.ok) return cues;
     if (aborted(req)) return err(ABORTED);
-    const { cues: loaded, hookHeader } = cues.value;
-    const made = await framePasses(deps, req, { ...context, painter, cues: loaded, hookHeader });
+    const made = await framePasses(deps, req, { ...context, painter, loaded: cues.value });
     if (!made.ok) return made;
     const { surface, passes, closeBroll } = made.value;
     const issues = [...cues.value.issues, ...made.value.issues];
