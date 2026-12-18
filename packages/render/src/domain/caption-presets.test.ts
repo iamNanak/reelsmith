@@ -90,6 +90,44 @@ describe('parseCaptionPresets', () => {
     expect(parseCaptionPresets(pill, ctx).ok).toBe(true);
   });
 
+  it('keyword pill with shape tape parses', () => {
+    const pill = { kind: 'keyword', style: 'pill', color: '#FFE14D' };
+    const highlightOf = (json: Record<string, unknown>) => {
+      const result = parseCaptionPresets(withPreset({ highlight: json }), ctx);
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value.presets.get('x')?.design.highlight;
+    };
+    expect(highlightOf({ ...pill, shape: 'tape', ms: 320 })).toEqual({
+      ...pill,
+      shape: 'tape',
+      ms: 320,
+    });
+    expect(highlightOf({ ...pill, shape: 'brush' })).toEqual({ ...pill, shape: 'brush', ms: 300 });
+    // No shape: today's object exactly, with no `ms` key.
+    expect(highlightOf(pill)).toStrictEqual(pill);
+  });
+
+  it('unknown shape → error with "Did you mean"', () => {
+    const tap = { kind: 'keyword', style: 'pill', color: '#FFE14D', shape: 'tap' };
+    expectInvalid(
+      withPreset({ highlight: tap }),
+      'presets.x.highlight.shape',
+      'Did you mean `tape`?',
+    );
+  });
+
+  it('shape on keyword colour → error', () => {
+    const colour = { kind: 'keyword', style: 'colour', shape: 'tape' };
+    expectInvalid(withPreset({ highlight: colour }), 'presets.x.highlight.shape');
+  });
+
+  it('ms 50 → range error', () => {
+    const fast = { kind: 'keyword', style: 'pill', color: '#FFE14D', shape: 'tape', ms: 50 };
+    expectInvalid(withPreset({ highlight: fast }), 'presets.x.highlight.ms', '120 to 600');
+    const noShape = { kind: 'keyword', style: 'pill', color: '#FFE14D', ms: 300 };
+    expectInvalid(withPreset({ highlight: noShape }), 'presets.x.highlight.ms', 'shape');
+  });
+
   it('defaultPreset missing is CAPTIONS_INVALID', () => {
     const noDefault = { ...mural, presets: { x: { label: 'X' } } };
     expectInvalid(noDefault, 'defaultPreset');

@@ -1,13 +1,22 @@
 import { closestKey, err, ok, type EngineError, type Result } from '@reelsmith/schema';
 import {
   CAPTION_LIMITS,
+  DEFAULT_SHAPE_MS,
+  PILL_SHAPES,
   POP_CURVES,
   POP_SPACINGS,
   type Highlight,
   type LineRule,
+  type PillShape,
   type Treatment,
 } from './caption-axes.js';
-import { inRange, parseBuild, parseGlow, parseMarker } from './caption-axes-motion.js';
+import {
+  inRange,
+  parseBuild,
+  parseGlow,
+  parseMarker,
+  rangeProblem,
+} from './caption-axes-motion.js';
 import { isNumber, keyProblem, nested, opaqueColorProblem, type Fail } from './caption-look.js';
 import { isObject, type JsonObject } from './lottie-json.js';
 
@@ -132,9 +141,31 @@ function parsePop(json: JsonObject, inner: Fail): Result<Highlight, EngineError>
   });
 }
 
+/** A keyword pill's optional shape and grow-in `ms`; `ms` alone has nothing to time. */
+function pillShape(
+  json: JsonObject,
+  inner: Fail,
+): Result<{ shape?: PillShape; ms?: number }, EngineError> {
+  const { shape, ms } = json;
+  if (shape === undefined) {
+    return ms === undefined ? ok({}) : err(inner('ms', 'is only read with a `shape`'));
+  }
+  if (!oneOf(shape, PILL_SHAPES)) {
+    const guess = typeof shape === 'string' ? closestKey(shape, PILL_SHAPES) : undefined;
+    const hint =
+      guess === undefined
+        ? `Known shapes: ${PILL_SHAPES.join(', ')}.`
+        : `Did you mean \`${guess}\`?`;
+    return err(inner('shape', 'is not a known shape', hint));
+  }
+  if (ms === undefined) return ok({ shape, ms: DEFAULT_SHAPE_MS });
+  const bad = rangeProblem(json, 'ms', { range: CAPTION_LIMITS.shapeMs, unit: 'ms', fail: inner });
+  return bad === undefined ? ok({ shape, ms: ms as number }) : err(bad);
+}
+
 function parseKeyword(json: JsonObject, inner: Fail): Result<Highlight, EngineError> {
   const pill = json.style === 'pill';
-  const keys = pill ? ['kind', 'style', 'color'] : ['kind', 'style'];
+  const keys = pill ? ['kind', 'style', 'color', 'shape', 'ms'] : ['kind', 'style'];
   const problem = keyProblem(json, keys, inner);
   if (problem !== undefined) return err(problem);
   if (json.style !== 'colour' && !pill) {
@@ -142,9 +173,10 @@ function parseKeyword(json: JsonObject, inner: Fail): Result<Highlight, EngineEr
   }
   if (!pill) return ok({ kind: 'keyword', style: 'colour' });
   const bad = opaqueColorProblem(json, 'color', inner);
-  return bad === undefined
-    ? ok({ kind: 'keyword', style: 'pill', color: json.color as string })
-    : err(bad);
+  if (bad !== undefined) return err(bad);
+  const shaped = pillShape(json, inner);
+  if (!shaped.ok) return shaped;
+  return ok({ kind: 'keyword', style: 'pill', color: json.color as string, ...shaped.value });
 }
 
 function withColor(

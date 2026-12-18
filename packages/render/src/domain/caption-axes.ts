@@ -53,7 +53,23 @@ export type Highlight =
       readonly blurPx?: number;
     }
   | { readonly kind: 'keyword'; readonly style: 'colour' }
-  | { readonly kind: 'keyword'; readonly style: 'pill'; readonly color: string };
+  | {
+      readonly kind: 'keyword';
+      readonly style: 'pill';
+      readonly color: string;
+      /** A hand-made shape behind the key word instead of the rounded pill; absent: the pill. */
+      readonly shape?: PillShape;
+      /** How long the shape takes to grow in, set (300 by default) only when `shape` is. */
+      readonly ms?: number;
+    };
+
+/** Shapes a keyword pill can take: a skewed highlighter bar, a torn tape strip, a brush stroke. */
+export type PillShape = 'highlighter' | 'tape' | 'brush';
+
+export const PILL_SHAPES: readonly PillShape[] = ['highlighter', 'tape', 'brush'];
+
+/** A shape's grow-in length when the preset names a shape but no `ms`. */
+export const DEFAULT_SHAPE_MS = 300;
 
 /**
  * A style's second-line (translation) look, in design pixels. There is no default design: a style
@@ -89,6 +105,7 @@ export const CAPTION_LIMITS = {
   wobbleDeg: [0.5, 3],
   wobblePx: [0, 8],
   emphasisScale: [1.05, 1.3],
+  shapeMs: [120, 600],
 } as const;
 
 /** A fixed tilt and vertical nudge per word (a hand-made look); the engine picks the pattern. */
