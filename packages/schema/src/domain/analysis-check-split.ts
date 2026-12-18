@@ -79,7 +79,7 @@ function lengthIssue(split: Placed): PlanIssue[] {
   const max = split.stepped ? SPLIT_STEPPED_MAX_MS : SPLIT_MAX_MS;
   if (ms <= max) return [];
   const hint = split.stepped
-    ? `Keep a stepped split under ${String(SPLIT_STEPPED_MAX_MS)} ms, or use full-screen.`
+    ? `Keep a stepped split under ${String(SPLIT_STEPPED_MAX_MS)} ms, or move the board to lower-plate or behind-speaker so the face stays on screen.`
     : `Keep a split under ${String(SPLIT_MAX_MS)} ms (2–5 s works best), or use full-screen.`;
   return [
     warn('SPLIT_TOO_LONG', path, {
