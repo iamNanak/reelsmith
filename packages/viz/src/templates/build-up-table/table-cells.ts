@@ -24,7 +24,7 @@ function reached(
 ): { id: string; startMs: number }[] {
   return actions.flatMap((step) => {
     if (step.do !== 'reveal' || step.target === undefined) return [];
-    const startMs = stepStartMs(step, motion.spoken);
+    const startMs = stepStartMs(step, motion.spoken, motion.beatsMs);
     if (startMs === undefined || motion.localMs < startMs) return [];
     return [{ id: step.target, startMs }];
   });
@@ -55,6 +55,8 @@ export interface CellInput {
   readonly table: TableLayout;
   /** The data's value ("" for an empty cell). */
   readonly value: string;
+  /** Will the cell ever show text: a value, or a reveal with text aimed at it. */
+  readonly hasText: boolean;
   readonly path: string;
   readonly state: TargetState;
   /** When this cell's first reveal fired, if it has. */
@@ -104,13 +106,16 @@ function valueItems(ctx: FrameContext, cell: CellInput): DisplayItem[] {
   const { state } = cell;
   const text = state.text ?? cell.value;
   if (text === '') return [];
-  const color = state.tone?.token === 'win' ? 'background' : 'text';
+  // On the win fill the text turns `background` only once the tint is mostly in, so it stays readable.
+  const winning = state.tone?.token === 'win' && state.tone.progress >= 0.5;
+  const color = winning ? 'background' : 'text';
   const items = centred(ctx, cell, text).map((item) => ({ ...item, color }) as const);
   return swapIn(ctx, cell, popped(ctx, cell, items)).map((i) => fadeItem(i, state.shown));
 }
 
 function waitingItems(ctx: FrameContext, cell: CellInput): DisplayItem[] {
-  if (cell.value === '' && cell.state.text === undefined) return [];
+  // An empty cell waiting for a reveal that brings text shows "?" too; one that never gets text stays empty.
+  if (!cell.hasText) return [];
   const fade = 1 - cell.state.shown;
   if (fade <= 0) return [];
   return centred(ctx, cell, WAITING_TEXT).map((item) =>

@@ -2,7 +2,7 @@ import type { DisplayItem } from '../../domain/display-list.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { bodyFont } from '../../domain/theme.js';
 import { reportTooDense } from '../../layout/reveal.js';
-import { boardState, type BoardState } from '../../layout/step-effects.js';
+import { boardState, revealTexts, type BoardState } from '../../layout/step-effects.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import { BuildUpTableSlots, type BuildUpTableData } from './slots.schema.js';
@@ -68,6 +68,7 @@ function rowItems(ctx: FrameContext, rc: RowContext, row: number): DisplayItem[]
     return cellItems(ctx, {
       box: { x: x + colLeft(table, col), y: top, width: table.colWidth, height: table.rowHeight },
       ...{ table, value, path: `data.rows[${String(row)}].cells[${String(col)}]` },
+      hasText: value !== '' || revealTexts(data.actions, id).length > 0,
       state: rc.board.target(id),
       ...(revealedAt === undefined ? {} : { revealedAt }),
       ...(filling === undefined ? {} : { fillingAt: filling }),
@@ -113,7 +114,7 @@ function checkDensity(ctx: FrameContext, data: BuildUpTableData, fits: boolean):
 
 function frame(data: BuildUpTableData, ctx: FrameContext): DisplayItem[] {
   const board = boardState(data.actions, ctx);
-  const title = reservedTitle(data);
+  const title = reservedTitle(data, ctx);
   const table = fitTable(data, ctx, withTitle(ctx, title).body.height);
   const titled = withTitle(ctx, title, table.height);
   checkDensity(ctx, data, table.natural <= ctx.box.width && table.height <= titled.body.height);

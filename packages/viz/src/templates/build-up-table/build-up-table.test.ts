@@ -160,6 +160,41 @@ describe('build-up-table', () => {
     expect(rects(wordAt(1) - 50)).toEqual(rects(SETTLE_AT_MS + 600));
   });
 
+  it('shows "?" on an empty cell until a reveal brings it text; stays empty without one', () => {
+    const empty = { ...data, rows: [data.rows[0], { label: 'Gym', cells: ['', ''] }] };
+    const actions = [
+      { atWord: 3, do: 'reveal', target: '2.1', text: 'Soon' },
+      { atWord: 3, do: 'reveal', target: '2.2' },
+    ];
+    const visual = visualOf('build-up-table', { ...empty, actions });
+    expect(texts(frameAt(visual, wordAt(3) - 50)).filter((t) => t === '?')).toHaveLength(1);
+    const end = texts(frameAt(visual, SETTLE_AT_MS + 600));
+    expect(end).toContain('Soon');
+    expect(end).not.toContain('?');
+  });
+
+  it('reserves the title room by its drawn lines, not its length, so a new title never overlaps', () => {
+    const own = 'aaaaaaa aaaaaaa aaaaaaa aaaaaaa aaaaaaa';
+    const next = 'WWWWW WWWWW WWWWW WWWWW WWWWW WWWWW';
+    expect(next.length).toBeLessThan(own.length);
+    const actions = [{ atWord: 1, do: 'title', text: next }];
+    const visual = visualOf('build-up-table', { ...data, title: own, actions });
+    const list = frameAt(visual, SETTLE_AT_MS + 600, '16:9');
+    const titleLines = visible(list).filter((t) => t.text.startsWith('W'));
+    expect(titleLines.length).toBe(2);
+    const header = ofKind(list, 'text').find((t) => t.text === 'Delhi');
+    const bottom = Math.max(...titleLines.map((t) => t.y + t.font.sizePx));
+    expect(bottom).toBeLessThanOrEqual(header?.y ?? 0);
+  });
+
+  it('keeps the text of a winning cell readable while the tint eases in', () => {
+    const actions = [{ atWord: 4, do: 'win', target: '2.2' }];
+    const visual = visualOf('build-up-table', { ...data, actions });
+    const yes = (t: number) => ofKind(frameAt(visual, t), 'text').find((i) => i.text === 'Yes');
+    expect(yes(wordAt(4) + 20)?.color).toBe('text');
+    expect(yes(SETTLE_AT_MS + 600)?.color).toBe('background');
+  });
+
   it('draws an empty cell as a box with no text', () => {
     const empty = { ...data, rows: [data.rows[0], { label: 'Gym', cells: ['', 'Yes'] }] };
     const list = frameAt(visualOf('build-up-table', empty), SETTLE_AT_MS);
