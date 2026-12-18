@@ -1,51 +1,23 @@
-import { scaleBand, scaleLinear } from 'd3-scale';
 import type { DisplayItem } from '../../domain/display-list.js';
 import { easedProgress } from '../../domain/motion.js';
 import { staggerOffset } from '../../domain/motion-timing.js';
-import { formatForSpeech, formatLike } from '../../domain/number-format.js';
-import type { Box } from '../../domain/safe-area.js';
-import { checkOneHighlight, highlightIndex } from '../../domain/slots.js';
+import { formatLike } from '../../domain/number-format.js';
+import { checkOneHighlight } from '../../domain/slots.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
-import { estimateTextWidth, lineHeight } from '../../domain/text-fit.js';
+import { lineHeight } from '../../domain/text-fit.js';
 import { bodyFont, displayFont } from '../../domain/theme.js';
+import { boardState } from '../../layout/step-effects.js';
 import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
+import {
+  accentIndex,
+  checkDuplicateLabels,
+  naturalHeight,
+  rowsLayout,
+  type RowsLayout,
+} from './bars-layout.js';
+import { boardFrame } from './board-frame.js';
 import { ComparisonBarsSlots, type ComparisonBarsData } from './slots.schema.js';
-
-interface RowsLayout {
-  readonly band: (index: number) => number;
-  readonly thickness: number;
-  readonly barX: (value: number) => number;
-  readonly textPx: number;
-}
-
-function rowsLayout(data: ComparisonBarsData, ctx: FrameContext, body: Box): RowsLayout {
-  const textPx = ctx.bodyPx;
-  const labelHeight = lineHeight(textPx);
-  const band = scaleBand<number>()
-    .domain(data.items.map((_, i) => i))
-    .range([body.y, body.y + body.height])
-    .paddingInner(0.25);
-  const thickness = Math.min(band.bandwidth() - labelHeight, textPx * 1.1);
-  if (thickness < textPx * 0.3) {
-    ctx.report({
-      severity: 'error',
-      code: 'TOO_DENSE',
-      path: 'data.items',
-      message: `${String(data.items.length)} bars do not fit in the ${ctx.layout} area of this frame`,
-      hint: 'Use fewer items, drop the title, or use layout "full-screen".',
-    });
-  }
-  const valueWidths = data.items.map((item) =>
-    estimateTextWidth(formatForSpeech(item.value, data.unit), textPx),
-  );
-  const reserve = Math.max(...valueWidths) + textPx * 0.4;
-  const max = Math.max(...data.items.map((item) => item.value), 1e-9);
-  const x = scaleLinear()
-    .domain([0, max])
-    .range([0, Math.max(0, body.width - reserve)]);
-  return { band: (i) => band(i) ?? body.y, thickness: Math.max(thickness, 4), barX: x, textPx };
-}
 
 interface RowOptions {
   readonly data: ComparisonBarsData;
@@ -97,21 +69,21 @@ function rowItems(options: RowOptions): DisplayItem[] {
   return [...label.items, ...(width < 1 ? [] : [bar]), value];
 }
 
-/** Rows never grow past their natural height, so 2 bars do not spread over the whole frame. */
-function naturalHeight(ctx: FrameContext, count: number): number {
-  return ((lineHeight(ctx.bodyPx) + ctx.bodyPx * 1.1) / 0.75) * count;
-}
-
-function frame(data: ComparisonBarsData, ctx: FrameContext): DisplayItem[] {
+/** Today's bars: no actions. */
+function plainFrame(data: ComparisonBarsData, ctx: FrameContext): DisplayItem[] {
   const titled = withTitle(ctx, data.title, naturalHeight(ctx, data.items.length));
-  const values = data.items.map((item) => item.value);
-  const accent = highlightIndex(data.items, values.indexOf(Math.max(...values)));
+  const accent = accentIndex(data);
   const bodyCtx = { ...ctx, box: titled.body };
-  const rows = rowsLayout(data, bodyCtx, titled.body);
+  const rows = rowsLayout(data, bodyCtx);
   const bars = data.items.flatMap((_, index) =>
     rowItems({ data, ctx: bodyCtx, rows, index, accent }),
   );
   return [...titled.items, ...bars];
+}
+
+function frame(data: ComparisonBarsData, ctx: FrameContext): DisplayItem[] {
+  const board = boardState(data.actions, ctx);
+  return board.has ? boardFrame(data, ctx, board) : plainFrame(data, ctx);
 }
 
 export const comparisonBarsTemplate = defineTemplate({
@@ -129,6 +101,7 @@ export const comparisonBarsTemplate = defineTemplate({
       { label: 'Our tool', value: 29, highlight: true },
     ],
   },
-  check: (data) => checkOneHighlight(data.items, 'data.items'),
+  check: (data) => [...checkOneHighlight(data.items, 'data.items'), ...checkDuplicateLabels(data)],
+  actionTargets: (data) => data.items.map((item) => item.label),
   frame,
 });
