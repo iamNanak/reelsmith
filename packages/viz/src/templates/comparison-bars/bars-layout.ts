@@ -3,12 +3,13 @@ import { formatForSpeech } from '../../domain/number-format.js';
 import { highlightIndex } from '../../domain/slots.js';
 import type { FrameContext, VizIssue } from '../../domain/template.js';
 import { estimateTextWidth, lineHeight } from '../../domain/text-fit.js';
+import { pictureSide } from './bars-picture.js';
 import type { ComparisonBarsData } from './slots.schema.js';
 
 export interface RowsLayout {
   readonly band: (index: number) => number;
-  /** Distance from one row's top to the next row's top. */
-  readonly pitch: number;
+  /** Side of each item's picture; 0 when none is drawn. */
+  readonly pictureSide: number;
   readonly thickness: number;
   readonly barX: (value: number) => number;
   /** Width of a bar at the data's largest value: an empty track's length. */
@@ -53,7 +54,7 @@ export function rowsLayout(
     .range([0, Math.max(0, body.width - reserve)]);
   return {
     band: (i) => band(i) ?? body.y,
-    pitch: band.step(),
+    pictureSide: pictureSide(data, ctx, { textPx, pitch: band.step() }),
     thickness: Math.max(thickness, 4),
     barX: x,
     trackWidth: x(max),

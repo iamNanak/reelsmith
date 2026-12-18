@@ -26,6 +26,8 @@ function must<T>(value: T | undefined): T {
   return value;
 }
 
+const LONG = 'A title that wraps onto two lines';
+
 describe('comparison-bars item pictures', () => {
   it('draws a file picture left of its label, side = label row height x 1.4', () => {
     const list = frameAt(withPictures, SETTLE_AT_MS);
@@ -107,5 +109,33 @@ describe('comparison-bars item pictures', () => {
       items: [{ label: 'A', value: 1, image: 'cup.gif' }, plainItems[1]],
     });
     expect(validateVisual(bad)[0]).toMatchObject({ code: 'SLOT_INVALID' });
+  });
+
+  it('drops every picture, with one warning, when a picture would be under 1.5 x minTextPx', () => {
+    const five = Array.from({ length: 5 }, (_, i) => ({
+      label: `Item ${String(i)}`,
+      value: i + 1,
+      image: CUP,
+    }));
+    const bare = five.map(({ label, value }) => ({ label, value }));
+    const dropped = visualOf('comparison-bars', { title: LONG, items: five }, 'split');
+    const same = visualOf('comparison-bars', { title: LONG, items: bare }, 'split');
+    const warnings = validateVisual(dropped).filter((i) => i.code === 'PICTURES_DROPPED');
+    expect(warnings).toEqual([
+      {
+        severity: 'warning',
+        code: 'PICTURES_DROPPED',
+        path: 'data',
+        message: 'No room for the item pictures here; they are left out.',
+        hint: 'Use fewer items or the full-screen layout.',
+      },
+    ]);
+    expect(frameAt(dropped, SETTLE_AT_MS)).toEqual(frameAt(same, SETTLE_AT_MS));
+  });
+
+  it('keeps the pictures, without a warning, when the side is at least 1.5 x minTextPx', () => {
+    const codes = validateVisual(withPictures).map((i) => i.code);
+    expect(codes).not.toContain('PICTURES_DROPPED');
+    expect(ofKind(frameAt(withPictures, SETTLE_AT_MS), 'image').length).toBeGreaterThan(0);
   });
 });

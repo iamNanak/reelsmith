@@ -9,7 +9,7 @@ export const P3_BARS_PROOF_CASES: ProofCase[] = [
       unit: 'USD',
       items: [
         { label: 'Agency', value: 2000, image: 'icon:building-2' },
-        { label: 'Freelancer', value: 600, image: 'emoji:🧑' },
+        { label: 'Freelancer', value: 600, image: 'emoji:💻' },
         { label: 'Our tool', value: 29, highlight: true, image: '/clips/our-tool.png' },
       ],
     }),
