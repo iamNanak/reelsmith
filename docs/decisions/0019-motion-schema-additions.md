@@ -34,7 +34,10 @@ pins the ids of the example plan and the fixture plans).
 - **`top-card`:** a card in the top third, the size of the lower-plate, with the speaker
   full-frame below. When the card would touch the speaker's face it falls back to `lower-plate`,
   and then to `split`. Offered on the 8 templates that offer `lower-plate`.
-- **B-roll collage:** 2 to 4 still pictures (`path` plus `extraPaths`) in a grid above the
-  captions, on black. The tiles appear one after another, and while `holdMs` runs an outline
-  steps from tile to tile. A video in a collage is an error for now (a follow-up). Like other
-  covering layouts, it waits for the hook to end.
+- **B-roll collage:** 2 to 4 pictures or video clips (`path` plus `extraPaths`, mixed freely) in a
+  grid above the captions, on black. The tiles appear one after another, and while `holdMs` runs
+  an outline steps from tile to tile. Like other covering layouts, it waits for the hook to end.
+  Video tiles (lead's decision, 2026-12-18; no schema change, the item fields already allow
+  clips in `extraPaths`): each clip tile has its own reader, plays from the item's `trimStartMs`
+  (cropped around its `focus`) the moment the tile appears, and holds its last frame when the
+  clip is shorter than its tile. Clip checks (length, HDR, low resolution) run per tile.
