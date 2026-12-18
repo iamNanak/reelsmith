@@ -2,16 +2,19 @@ import { z } from 'zod';
 import { imagePathSlot, slotText } from '../../domain/slots.js';
 
 const fraction = z.number().min(0).max(1);
+const size = z.number().gt(0, { error: 'a box needs a width and height above 0' }).max(1);
+/** Float slack for a box that ends exactly at the edge (0.7 + 0.3 = 1.0000000000000002). */
+const EDGE = 1 + 1e-9;
 
 /** A rectangle on the screenshot, as fractions of the image (0–1, top left origin). */
 const FractionBoxSchema = z
   .strictObject({
     x: fraction,
     y: fraction,
-    width: fraction,
-    height: fraction,
+    width: size,
+    height: size,
   })
-  .refine((box) => box.x + box.width <= 1 && box.y + box.height <= 1, {
+  .refine((box) => box.x + box.width <= EDGE && box.y + box.height <= EDGE, {
     error: 'a box must stay inside the screenshot (x + width ≤ 1, y + height ≤ 1)',
   });
 

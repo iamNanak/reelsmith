@@ -43,7 +43,9 @@ function place(focus: number, size: number, crop: number): number {
 }
 
 /** The cover that puts image point `focus` (fractions) at the card centre without leaving the picture. */
-export function coverFor({ card, image }: Frame, focus: Point, zoom: number): ImageCover {
+export function coverFor({ card, image }: Frame, focus: Point, wanted: number): ImageCover {
+  // Render's image-cover never zooms out past the cover crop; agree with it.
+  const zoom = Math.max(1, wanted);
   const s = baseScale(card, image) * zoom;
   return {
     zoom,

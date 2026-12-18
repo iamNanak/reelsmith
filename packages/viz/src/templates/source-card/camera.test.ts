@@ -22,6 +22,11 @@ describe('source-card camera', () => {
     expect(cover.y).toBe(0);
   });
 
+  it('coverFor never zooms out past the cover crop', () => {
+    const cover = coverFor({ card, image: { width: 2000, height: 4000 } }, { x: 0.5, y: 0.5 }, 0.5);
+    expect(cover.zoom).toBe(1);
+  });
+
   it('fitZoom fills 90% of the width', () => {
     const image = { width: 1000, height: 1000 };
     expect(fitZoom(card, image, { x: 0, y: 0, width: 0.45, height: 0.1 })).toBeCloseTo(2, 5);
@@ -56,6 +61,23 @@ describe('SourceCardSlots', () => {
     expect(JSON.stringify(result.error?.issues)).toContain(
       'a box must stay inside the screenshot (x + width ≤ 1, y + height ≤ 1)',
     );
+  });
+
+  it('accepts a box that ends at the edge despite float rounding', () => {
+    const boxes = [{ x: 0.7, y: 0.9, width: 0.3000000001, height: 0.1 }];
+    expect(SourceCardSlots.safeParse({ ...base, quotes: [{ text: 'hi', boxes }] }).success).toBe(
+      true,
+    );
+  });
+
+  it('rejects a box with no width or height', () => {
+    for (const box of [
+      { x: 0.1, y: 0.1, width: 0, height: 0.1 },
+      { x: 0.1, y: 0.1, width: 0.1, height: 0 },
+    ]) {
+      const quotes = [{ text: 'hi', boxes: [box] }];
+      expect(SourceCardSlots.safeParse({ ...base, quotes }).success).toBe(false);
+    }
   });
 
   it('rejects 4 quotes', () => {
