@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { iconItems, nodePath, placePath } from './icon-path.js';
+import { iconItems, nodePath } from './icon-path.js';
+import { placePath } from './svg-path.js';
 import { iconNames, iconNode } from './lucide-icons.js';
 
 /** Every x,y endpoint pair in absolute path data written by placePath (no arcs). */
@@ -135,5 +136,11 @@ describe('iconItems', () => {
 
   it('returns nothing for an unknown icon', () => {
     expect(iconItems('nope', { box, color: 'text' })).toEqual([]);
+  });
+
+  it('gives equal results on repeated calls (cached element paths)', () => {
+    const a = iconItems('rocket', { box, color: 'text' });
+    expect(iconItems('rocket', { box, color: 'text' })).toEqual(a);
+    expect(a.length).toBeGreaterThan(0);
   });
 });
