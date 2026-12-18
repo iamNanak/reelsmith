@@ -140,17 +140,23 @@ describe('validateBroll', () => {
     ]);
   });
 
-  it('BROLL_VIDEO_IN_RUN names collage: its tiles must be still pictures for now', async () => {
-    const collage = { ...item('a'), layout: 'collage' as const, extraPaths: ['/pics/b.mov'] };
+  it('BROLL_VIDEO_IN_RUN keeps its run text, word for word, for split-top and sequence', async () => {
     const video = { kind: 'video' as const, path: '/pics/b.mov', width: 1920, height: 1080 };
-    const issues = await validate(plan([collage]), fixtureAnalysis, {
-      ...picture('a'),
-      'a#1': video,
-    });
-    expect(codes(issues)).toEqual([['BROLL_VIDEO_IN_RUN', 'broll[0].extraPaths[0]']]);
-    expect(issues[0]?.severity).toBe('error');
-    expect(issues[0]?.message).toContain('collage tiles must be still pictures for now');
-    expect(issues[0]?.hint).toContain('its own B-roll item');
+    for (const layout of ['split-top', 'sequence'] as const) {
+      const run = { ...item('a'), layout, extraPaths: ['/pics/b.mov'] };
+      const issues = await validate(plan([run]), fixtureAnalysis, {
+        ...picture('a'),
+        'a#1': video,
+      });
+      expect(issues.find((issue) => issue.code === 'BROLL_VIDEO_IN_RUN')).toEqual({
+        severity: 'error',
+        code: 'BROLL_VIDEO_IN_RUN',
+        path: 'broll[0].extraPaths[0]',
+        message:
+          'B-roll "a" picture 2 is a video clip; pictures that take turns (extraPaths) must all be still pictures.',
+        hint: 'Use a still from the clip, or give the clip its own B-roll item without extraPaths.',
+      });
+    }
   });
 
   it('a collage picture is sized against its tile, not the frame (no BROLL_UPSCALED)', async () => {

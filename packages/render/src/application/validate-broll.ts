@@ -15,12 +15,14 @@ import {
 } from '@reelsmith/schema';
 import { enlargement } from '../domain/broll-layout.js';
 import { SOUND_STACK_MS, type IndexedSound } from '../domain/broll-sounds.js';
-import { clipFrameMs, type BrollMedia, type BrollMediaMap } from '../domain/broll-media.js';
+import { collageAppearMs, type CollageCount } from '../domain/collage-layout.js';
+import type { BrollMediaMap } from '../domain/broll-media.js';
 import { BROLL_STYLE_DEFAULTS, type BrollStyle } from '../domain/broll-style.js';
 import { designSizeOf, frameLayout } from '../domain/frame-layout.js';
 import type { StyleSource } from '../ports/style-source.port.js';
 import { createIndexedBrollSounds } from './broll-sounds-for.js';
 import { runVideos } from './validate-broll-runs.js';
+import { clipIssues, fieldOf, who, type MediaCheck } from './validate-broll-clips.js';
 import {
   cardPlacement,
   collagePlacementOf,
@@ -122,13 +124,6 @@ function placementOn(item: BrollItem, input: PlacementInput): BrollPlacement {
   return wholeFramePlacement(input, layout);
 }
 
-interface MediaCheck {
-  readonly item: BrollItem;
-  readonly at: number;
-  readonly media: BrollMedia;
-  readonly places: readonly PlacementInput[];
-}
-
 /** How far each canvas blows the picture up; a full-width sequence caps itself when drawn. */
 function enlargements(check: MediaCheck): { canvas: string; times: number }[] {
   return check.places.flatMap((input) => {
@@ -142,18 +137,18 @@ function enlargements(check: MediaCheck): { canvas: string; times: number }[] {
 }
 
 function lowRes(check: MediaCheck): PlanIssue[] {
-  const { item, media } = check;
+  const { media } = check;
   const all = enlargements(check);
   const soft = all.filter((one) => one.times > LOW_RES_FACTOR);
   const size = `${String(media.width)}×${String(media.height)}`;
-  const path = `broll[${String(check.at)}].path`;
+  const path = `broll[${String(check.at)}].${fieldOf(check)}`;
   if (soft.length > 0) {
     return [
       {
         severity: 'warning',
         code: 'BROLL_LOW_RES',
         path,
-        message: `B-roll "${item.id}" is ${size}, under half its box on ${soft.map((p) => p.canvas).join(', ')}, so it will look soft.`,
+        message: `${who(check)} is ${size}, under half its box on ${soft.map((p) => p.canvas).join(', ')}, so it will look soft.`,
         hint: 'Use a larger picture, or a smaller layout such as card or overlay.',
       },
     ];
@@ -166,89 +161,17 @@ function lowRes(check: MediaCheck): PlanIssue[] {
       severity: 'warning',
       code: 'BROLL_UPSCALED',
       path,
-      message: `B-roll "${item.id}" (${size}) is blown up ${most}x on ${blown.map((p) => p.canvas).join(', ')}; past ${String(BROLL_MAX_UPSCALE)}x it starts to look soft.`,
+      message: `${who(check)} (${size}) is blown up ${most}x on ${blown.map((p) => p.canvas).join(', ')}; past ${String(BROLL_MAX_UPSCALE)}x it starts to look soft.`,
       hint: 'Use a larger picture, a card or overlay, or a sequence (it never scales past 1.3x).',
     },
   ];
-}
-
-function secs(ms: number): string {
-  return (ms / 1000).toFixed(1);
-}
-
-function clipIssue(check: MediaCheck, issue: Omit<PlanIssue, 'path'>, field = 'path'): PlanIssue {
-  return { ...issue, path: `broll[${String(check.at)}].${field}` };
-}
-
-/**
- * Length checks for a clip: under one whole frame left after the trim (FFmpeg's accurate seek
- * would read nothing), or shorter than its words (last frame held).
- */
-function clipLength(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
-  const { item, media } = check;
-  if (media.durationMs === undefined) return [];
-  const length = media.durationMs - (item.trimStartMs ?? 0);
-  if (length < clipFrameMs(media)) {
-    return [
-      clipIssue(
-        check,
-        {
-          severity: 'error',
-          code: 'BROLL_TRIM_PAST_END',
-          message: `B-roll "${item.id}" is only ${secs(media.durationMs)} s long, so trimStartMs ${String(item.trimStartMs ?? 0)} leaves not even one frame to play.`,
-          hint: 'Use a trimStartMs at least one frame shorter than the clip.',
-        },
-        'trimStartMs',
-      ),
-    ];
-  }
-  if (windowMs === undefined || length >= windowMs) return [];
-  return [
-    clipIssue(check, {
-      severity: 'warning',
-      code: 'BROLL_CLIP_SHORT',
-      message: `B-roll "${item.id}" is ${secs(length)} s after the trim but its words last ${secs(windowMs)} s; its last frame is held.`,
-      hint: 'Anchor it to fewer words, use a longer clip, or accept the held last frame.',
-    }),
-  ];
-}
-
-function clipIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
-  const { item, media } = check;
-  if (media.animated === true) {
-    if (item.trimStartMs === undefined) return [];
-    return [
-      clipIssue(
-        check,
-        {
-          severity: 'warning',
-          code: 'BROLL_IGNORED_FIELD',
-          message: `B-roll "${item.id}" is an animated picture that loops, so trimStartMs is ignored.`,
-          hint: 'Remove trimStartMs; it is for video clips.',
-        },
-        'trimStartMs',
-      ),
-    ];
-  }
-  const hdr: PlanIssue[] =
-    media.hdr === true
-      ? [
-          clipIssue(check, {
-            severity: 'warning',
-            code: 'BROLL_HDR_APPROXIMATE',
-            message: `B-roll "${item.id}" is HDR, so its colours are only approximated.`,
-            hint: 'Export the clip as SDR (H.264) for exact colours.',
-          }),
-        ]
-      : [];
-  return [...clipLength(check, windowMs), ...hdr];
 }
 
 function mediaIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue[] {
   const { item, at, media } = check;
   if (media.kind === 'video') return [...clipIssues(check, windowMs), ...lowRes(check)];
   const ignored: PlanIssue[] =
-    item.trimStartMs === undefined
+    item.trimStartMs === undefined || check.trimUsed === true || (check.tile?.n ?? 0) > 0
       ? []
       : [
           {
@@ -260,6 +183,35 @@ function mediaIssues(check: MediaCheck, windowMs: number | undefined): PlanIssue
           },
         ];
   return [...ignored, ...lowRes(check)];
+}
+
+/**
+ * A collage checks each tile's file on its own (ADR 0019): a clip tile's length against the time
+ * it is on screen (from its appear time to the window's end), its size against its cell.
+ */
+function collageFileIssues(
+  check: Omit<MediaCheck, 'media'>,
+  media: BrollMediaMap,
+  windowMs?: number,
+) {
+  const found = brollSources(check.item)
+    .slice(0, 4)
+    .map((source) => (Object.hasOwn(media, source.key) ? media[source.key] : undefined));
+  const appear = collageAppearMs(Math.max(2, found.length) as CollageCount, windowMs ?? 0);
+  const trimUsed = found.some((one) => one?.kind === 'video');
+  return found.flatMap((one, n) => {
+    if (one === undefined) return [];
+    const field = n === 0 ? 'path' : `extraPaths[${String(n - 1)}]`;
+    const tileMs = windowMs === undefined ? undefined : windowMs - (appear[n] ?? 0);
+    return mediaIssues({ ...check, media: one, tile: { n, field }, trimUsed }, tileMs);
+  });
+}
+
+function fileIssues(check: Omit<MediaCheck, 'media'>, media: BrollMediaMap, windowMs?: number) {
+  if (check.item.layout === 'collage') return collageFileIssues(check, media, windowMs);
+  const { id } = check.item;
+  const found = Object.hasOwn(media, id) ? media[id] : undefined;
+  return found === undefined ? [] : mediaIssues({ ...check, media: found }, windowMs);
 }
 
 /**
@@ -309,15 +261,11 @@ export function createValidateBroll(deps: { styles: StyleSource }): ValidateBrol
     }));
     const timeline = buildTimeline(plan, analysis);
     const perItem = items.flatMap((item, at) => {
-      const found = Object.hasOwn(media, item.id) ? media[item.id] : undefined;
-      const fileIssues =
-        found === undefined
-          ? []
-          : mediaIssues({ item, at, media: found, places }, windowLengthMs(item, timeline));
+      const windowMs = windowLengthMs(item, timeline);
       return [
         ...unknownTransition(item, at, style),
         ...splitTransition(item, at, plan),
-        ...fileIssues,
+        ...fileIssues({ item, at, places }, media, windowMs),
         ...runVideos(item, at, media),
       ];
     });

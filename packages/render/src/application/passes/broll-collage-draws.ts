@@ -38,12 +38,18 @@ interface TileDraw {
   readonly outlined: boolean;
 }
 
-/** One tile: its picture cover-cropped to its cell, grown in from the centre, clipped to it. */
+/**
+ * One tile: its picture or clip frame cover-cropped to its cell (around the item's focus), grown
+ * in from the centre, clipped to it. A clip frame is drawn through one upload keyed by its art key.
+ */
 function tileDraw({ input, k, outlined }: TileDraw): ImageDraw | undefined {
   const { placed, tiles } = input;
   const cell = tiles.cells[k];
   const key = tiles.sources[k];
   if (cell === undefined || key === undefined) return undefined;
+  // Before its appear time a tile is not drawn and its art (a clip's range) has not started:
+  // the same sum as the art range start (collageArt), so the two never disagree by a rounding.
+  if (input.atMs <= placed.startMs + cell.appearMs) return undefined;
   const look = collageMotionAt(cell, input.atMs - placed.startMs);
   const opacity = look.opacity * input.motion.opacity;
   if (opacity <= 0) return undefined;
@@ -51,7 +57,7 @@ function tileDraw({ input, k, outlined }: TileDraw): ImageDraw | undefined {
   const { image } = art.picture;
   return {
     image,
-    src: coverSource(image, cell.box),
+    src: coverSource(image, cell.box, placed.item.focus),
     dest: scaledAbout(cell.box, look.scale),
     opacity,
     clip: cell.box,

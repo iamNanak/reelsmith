@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeTileAt,
+  collageAppearMs,
   collageGrid,
   collageMotionAt,
   collageTiles,
@@ -68,6 +69,16 @@ describe('collageTiles', () => {
     expect(
       collageTiles({ area: tall, count: 2, windowMs: 10_000, gapPx: 22 }).map((t) => t.appearMs),
     ).toEqual([0, 400]);
+  });
+});
+
+describe('collageAppearMs', () => {
+  it('gives the tiles appear times without a grid, as collageTiles does', () => {
+    expect(collageAppearMs(4, 2000)).toEqual([0, 267, 533, 800]);
+    expect(collageAppearMs(2, 10_000)).toEqual([0, 400]);
+    expect(collageAppearMs(3, 2000)).toEqual(
+      collageTiles({ area: tall, count: 3, windowMs: 2000, gapPx: 22 }).map((t) => t.appearMs),
+    );
   });
 });
 

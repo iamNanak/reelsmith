@@ -1,7 +1,9 @@
+import type { BrollItem, TimeRange } from '@reelsmith/schema';
 import { collageTiles, type CollageCount, type CollageTile } from '../domain/collage-layout.js';
 import type { BrollStyle } from '../domain/broll-style.js';
 import { scaled, type FrameLayout } from '../domain/frame-layout.js';
 import type { Rect } from '../domain/geometry.js';
+import type { WantedArt } from './broll-art.js';
 
 /** A collage's tiles: the art keys (brollSources) in reading order, their cells, the outline hold. */
 export interface CollageTiles {
@@ -10,7 +12,7 @@ export interface CollageTiles {
   readonly holdMs?: number;
 }
 
-/** The pictures of one collage item and its window. */
+/** The pictures and clips of one collage item and its window. */
 export interface CollageRun {
   readonly sources: readonly string[];
   readonly windowMs: number;
@@ -32,7 +34,7 @@ const MAX_TILES = 4;
 
 /**
  * A collage (ADR 0019): 2 to 4 tiles in a grid on black, rounded and outlined in the card look.
- * Fewer than two pictures (a plan error) draw the one picture alone on black.
+ * Fewer than two tiles (a plan error) draw the one picture or clip alone on black.
  */
 export function collagePlacement(look: CollageLook, run: CollageRun) {
   const { layout, style, frame, area } = look;
@@ -53,4 +55,29 @@ export function collagePlacement(look: CollageLook, run: CollageRun) {
     border: { color: card.frame.color, widthPx: scaled(layout, card.frame.widthPx) },
     tiles,
   };
+}
+
+/**
+ * What each tile decodes, cover at its own cell size. A clip tile reads from the item's
+ * trimStartMs (cropped around its focus) the moment it appears: its range starts at the item
+ * start + the tile's appear time and ends with the item's draw range, so it holds its last
+ * frame if it ends sooner. A picture tile ignores the trim.
+ */
+export function collageArt(
+  item: Pick<BrollItem, 'trimStartMs' | 'focus'>,
+  tiles: CollageTiles,
+  range: TimeRange,
+): WantedArt[] {
+  const { trimStartMs, focus } = item;
+  const extra = {
+    ...(trimStartMs === undefined ? {} : { trimStartMs }),
+    ...(focus === undefined ? {} : { focus }),
+  };
+  return tiles.sources.flatMap((id, k) => {
+    const cell = tiles.cells[k];
+    if (cell === undefined) return [];
+    const box = { width: cell.box.width, height: cell.box.height };
+    const startMs = range.startMs + cell.appearMs;
+    return [{ id, box, mode: 'cover' as const, range: { startMs, endMs: range.endMs }, ...extra }];
+  });
 }

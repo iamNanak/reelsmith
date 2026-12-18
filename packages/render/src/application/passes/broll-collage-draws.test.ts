@@ -64,15 +64,21 @@ function collage(holdMs?: number): PlacedBroll {
   };
 }
 
-function drawAt(one: PlacedBroll, atMs: number): ImageDraw[] {
+type ArtLookup = Pick<Map<string, BrollArt>, 'get'>;
+
+function drawAll(placed: PlacedBroll[], atMs: number, art: ArtLookup = pictures): ImageDraw[] {
   const surface = createFakeSurface(SIZE);
   const draws: ImageDraw[] = [];
   surface.drawImage = (draw) => {
     draws.push(draw);
   };
-  const pass = new BrollPass({ surface, placed: [one], art: pictures, layer: 'front' });
+  const pass = new BrollPass({ surface, placed, art, layer: 'front' });
   pass.render(FRAME, { index: 0, atMs, view: undefined, marks: { drawnUnderSpeaker: false } });
   return draws;
+}
+
+function drawAt(one: PlacedBroll, atMs: number, art: ArtLookup = pictures): ImageDraw[] {
+  return drawAll([one], atMs, art);
 }
 
 function at(draws: readonly ImageDraw[], n: number): ImageDraw {
@@ -136,5 +142,56 @@ describe('BrollPass collage', () => {
       coversFrame: true,
       hidesBackCues: true,
     });
+  });
+
+  it('asks no art for a tile that has not started to appear (opacity 0)', () => {
+    const asked: string[] = [];
+    const art: ArtLookup = {
+      get: (key) => {
+        asked.push(key);
+        return pictures.get(key);
+      },
+    };
+    // The second tile appears at 1400 ms; at 1400 exactly its opacity is still 0.
+    expect(drawAt(collage(), 1100, art)).toHaveLength(2);
+    expect(drawAt(collage(), 1400, art)).toHaveLength(2);
+    expect(asked).not.toContain('c#1');
+  });
+
+  it("crops a picture tile around the item's focus", () => {
+    const one = collage();
+    const focused = { ...one, item: { ...one.item, focus: { x: 0, y: 0 } } };
+    const src = at(drawAt(focused, 2000), 1).src;
+    expect(src?.y).toBe(0);
+    expect(at(drawAt(one, 2000), 1).src?.y).toBeGreaterThan(0);
+  });
+
+  it('draws a clip tile through one reused upload keyed by its art key', () => {
+    const frame = image(90, 92);
+    const art = new Map(pictures);
+    art.set('c#1', { picture: { image: frame, hasAlpha: false }, clip: true });
+    const draws = drawAt(collage(), 2000, art);
+    expect(at(draws, 2).image).toBe(frame);
+    expect(at(draws, 2).reuseKey).toBe('c#1');
+    expect(at(draws, 1).reuseKey).toBeUndefined();
+  });
+
+  it('keeps drawing a held collage (exit 0, next B-roll back to back) until the next is in', () => {
+    const held = { ...collage(), exitMs: 0 };
+    const next: PlacedBroll = {
+      ...collage(),
+      item: { ...collage().item, id: 'n', layout: 'card', extraPaths: [] },
+      startMs: 3100,
+      endMs: 4000,
+      layout: 'card',
+      backdrop: 'card',
+    };
+    delete (next as { tiles?: unknown }).tiles;
+    const art = new Map(pictures);
+    art.set('n', { picture: { image: image(50, 50), hasAlpha: false } });
+    // 3050: after the collage's window, before the next starts; the hold runs to 3300.
+    const images = drawAll([held, next], 3050, art).map((draw) => draw.image);
+    expect(images).toContain(tall);
+    expect(images).toContain(wide);
   });
 });

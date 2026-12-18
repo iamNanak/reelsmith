@@ -3,7 +3,7 @@ import type { Rect } from './geometry.js';
 /**
  * The B-roll collage (ADR 0019): 2 to 4 tiles in a grid, appearing one after another, and an
  * outline that steps from tile to tile while `holdMs` runs. Boxes and times only: nothing here
- * knows what a tile shows, so a video tile can slot in later without changing it.
+ * knows what a tile shows: a picture and a video clip tile time the same way.
  */
 
 /** One tile: where it rests, and when it starts to appear (ms from the item's start). */
@@ -51,13 +51,16 @@ export interface CollageTilesInput {
   readonly gapPx: number;
 }
 
-/** The grid's cells, each with its appear time: tile k at k × min(400, 40% of the window / gaps). */
-export function collageTiles({ area, count, windowMs, gapPx }: CollageTilesInput): CollageTile[] {
+/** When each tile starts to appear (ms from the item's start): k × min(400, 40% of the window / gaps). */
+export function collageAppearMs(count: CollageCount, windowMs: number): number[] {
   const stagger = Math.min(MAX_STAGGER_MS, (STAGGER_SHARE * windowMs) / (count - 1));
-  return collageGrid(area, count, gapPx).map((box, k) => ({
-    box,
-    appearMs: Math.round(k * stagger),
-  }));
+  return Array.from({ length: count }, (_, k) => Math.round(k * stagger));
+}
+
+/** The grid's cells, each with its appear time (collageAppearMs). */
+export function collageTiles({ area, count, windowMs, gapPx }: CollageTilesInput): CollageTile[] {
+  const appear = collageAppearMs(count, windowMs);
+  return collageGrid(area, count, gapPx).map((box, k) => ({ box, appearMs: appear[k] ?? 0 }));
 }
 
 /** Fast start, soft landing (cubic ease-out), clamped to 0..1. */

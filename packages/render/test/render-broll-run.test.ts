@@ -7,6 +7,7 @@ import type { BrollItem, Canvas, EditPlan, RenderReport } from '@reelsmith/schem
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BrollMediaMap } from '../src/domain/broll-media.js';
 import type { Size } from '../src/domain/geometry.js';
+import { createFfmpegBrollClips, ffmpegPath, writeRampClip } from './fakes/ffmpeg-broll-clips.js';
 import { createFakeImageDecoder } from './fakes/fake-image-decoder.js';
 import { recordingSink, syntheticSource } from './fakes/fake-frames.js';
 import { fakeHarness, fixtureAnalysis, fixturePlan, job, STYLES_DIR } from './render-harness.js';
@@ -141,3 +142,147 @@ describe('sequence', { timeout: 300_000 }, () => {
     expect(pixel(run, 820, 650)).toEqual([255, 255, 255, 255]);
   });
 });
+
+/** Frames the job wrote, kept at the asked indexes. */
+async function renderFrames(
+  plan: EditPlan,
+  options: { until: number; keep: readonly number[]; broll: BrollMediaMap },
+): Promise<Map<number, Uint8Array>> {
+  const colours = Object.fromEntries(PATHS.map((path, n) => [path, COLOURS[n] as Rgba]));
+  const sizes = Object.fromEntries(PATHS.map((path) => [path, SQUARE]));
+  const decoder = createFakeImageDecoder(sizes, { colours });
+  const harness = fakeHarness(
+    { imageDecoder: decoder, brollClips: createFfmpegBrollClips() },
+    stylesDir,
+  );
+  const kept = new Map<number, Uint8Array>();
+  const sink = recordingSink();
+  const write = sink.write.bind(sink);
+  sink.write = (frame) => {
+    if (options.keep.includes(sink.hashes.length)) kept.set(sink.hashes.length, frame.slice());
+    return write(frame);
+  };
+  const result = await job(harness)({
+    plan,
+    analysis: fixtureAnalysis,
+    source: syntheticSource({ frameCount: options.until + 1, size: { width: 1080, height: 1920 } }),
+    sink,
+    broll: options.broll,
+  });
+  if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
+  return kept;
+}
+
+/** Ramp clip A is green 200 / blue 40, B green 40 / blue 200; red is 4 × the clip frame. */
+const isClip = (rgba: readonly number[], clip: 'A' | 'B') =>
+  clip === 'A'
+    ? Math.abs((rgba[1] ?? 0) - 200) < 12 && Math.abs((rgba[2] ?? 0) - 40) < 12
+    : Math.abs((rgba[1] ?? 0) - 40) < 12 && Math.abs((rgba[2] ?? 0) - 200) < 12;
+
+/** The red (clip frame × 4) mid-way down clip `clip`'s tile on the centre column, and its y. */
+function tileRed(frame: Uint8Array, clip: 'A' | 'B'): { red: number; y: number } | undefined {
+  const ys: number[] = [];
+  for (let y = 0; y < 1920; y += 4) {
+    const at = (y * 1080 + 540) * 4;
+    if (isClip([...frame.subarray(at, at + 4)], clip)) ys.push(y);
+  }
+  const y = ys[Math.floor(ys.length / 2)];
+  if (y === undefined) return undefined;
+  return { red: frame[(y * 1080 + 540) * 4] ?? -1, y };
+}
+
+/** tileRed on kept frame `f`; a missing frame or tile is a test failure. */
+function redAt(frames: Map<number, Uint8Array>, f: number, clip: 'A' | 'B') {
+  const frame = frames.get(f);
+  const found = frame === undefined ? undefined : tileRed(frame, clip);
+  if (found === undefined) throw new Error(`no clip ${clip} tile on frame ${String(f)}`);
+  return found;
+}
+
+const clipFacts = (path: string, seconds: number): BrollMediaMap[string] => ({
+  kind: 'video',
+  path,
+  width: 160,
+  height: 120,
+  durationMs: seconds * 1000,
+  fps: { num: 30, den: 1 },
+});
+
+describe.skipIf(ffmpegPath === undefined)(
+  'collage of video clips (real FFmpeg)',
+  { timeout: 300_000 },
+  () => {
+    let dir = '';
+    let longClip = '';
+    let shortClip = '';
+
+    beforeAll(() => {
+      dir = mkdtempSync(join(tmpdir(), 'reelsmith-collage-clips-'));
+      longClip = writeRampClip(dir, 'a.mp4', { seconds: 3, green: 200, blue: 40 });
+      shortClip = writeRampClip(dir, 'b.mp4', { seconds: 1, green: 40, blue: 200 });
+    });
+
+    afterAll(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    const media = (): BrollMediaMap => ({
+      c: clipFacts(longClip, 3),
+      'c#1': clipFacts(shortClip, 1),
+    });
+
+    // Words 1..7: 800–2750 ms. Tile 1 appears at 800 ms (frame 24), tile 2 at 1200 ms (frame 36).
+    // With trimStartMs 200 (clip frame 6), tile k's clip frame at output frame f is
+    // 6 + f − its first frame: at frame 46 (both fully in) tile 1 shows clip frame 28, tile 2 16.
+    it('decodes each tile from trimStartMs as it appears, and holds a short clip', async () => {
+      const plan = planWith({
+        id: 'c',
+        layout: 'collage',
+        path: longClip,
+        extraPaths: [shortClip],
+        trimStartMs: 200,
+      });
+      const frames = await renderFrames(plan, { until: 90, keep: [46, 60, 75], broll: media() });
+      const red = (f: number, clip: 'A' | 'B') => redAt(frames, f, clip);
+      expect(red(46, 'A').red).toBeCloseTo(112, -1);
+      expect(red(46, 'B').red).toBeCloseTo(64, -1);
+      expect(red(60, 'A').red).toBeCloseTo(168, -1);
+      expect(red(75, 'A').red).toBeCloseTo(228, -1);
+      // b.mp4 has 30 frames: tile 2 reaches its last (red 116) at frame 59, then holds it.
+      expect(red(60, 'B').red).toBeCloseTo(116, -1);
+      expect(red(75, 'B').red).toBe(red(60, 'B').red);
+      expect(red(46, 'A').y).toBeLessThan(red(46, 'B').y);
+    });
+
+    it('mixes a picture and a clip, and keeps a held collage playing until the next B-roll', async () => {
+      // Words 1..6 end at 2300 ms; the card on word 7 starts at 2350 ms with a 250 ms fade, so
+      // the collage (transition none) is held to 2600 ms.
+      const collage: BrollItem = {
+        id: 'c',
+        path: PATHS[0] ?? '',
+        anchor: { startWord: 1, endWord: 6 },
+        layout: 'collage',
+        extraPaths: [longClip],
+        transition: 'none',
+      };
+      const card: BrollItem = {
+        id: 'n',
+        path: PATHS[1] ?? '',
+        anchor: { startWord: 7, endWord: 7 },
+        layout: 'card',
+        transition: 'fade',
+      };
+      const plan = { ...fixturePlan, canvases: ['9:16' as const], broll: [collage, card] };
+      const broll: BrollMediaMap = {
+        c: { kind: 'image', path: PATHS[0] ?? '', ...SQUARE },
+        'c#1': clipFacts(longClip, 3),
+        n: { kind: 'image', path: PATHS[1] ?? '', ...SQUARE },
+      };
+      const frames = await renderFrames(plan, { until: 85, keep: [60, 70], broll });
+      const at60 = redAt(frames, 60, 'A');
+      const at70 = redAt(frames, 70, 'A');
+      // Frame 70 (2333 ms) is in the hold: the clip tile still plays, 10 clip frames on.
+      expect(at70.red - at60.red).toBeCloseTo(40, -1);
+    });
+  },
+);
