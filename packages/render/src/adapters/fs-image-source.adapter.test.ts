@@ -37,6 +37,22 @@ describe('createFsImageSource', () => {
     expect(image).toMatchObject({ width: 50, height: 25 });
   });
 
+  it('keeps the 2160 long-side cap for pictures no more than twice as long as wide', () => {
+    const image = createFsImageSource().image(picture('photo.png', 4000, 3000));
+    expect(image).toMatchObject({ width: 2160, height: 1620 });
+  });
+
+  it('keeps a very tall page 1080 wide so its text stays sharp', () => {
+    const image = createFsImageSource().image(picture('page.png', 1290, 12000));
+    expect(image?.width).toBe(1080);
+    expect(Math.abs((image?.height ?? 0) - 10047)).toBeLessThanOrEqual(1);
+  });
+
+  it('caps the long side of a very tall page at 16384', () => {
+    const image = createFsImageSource().image(picture('scroll.png', 1000, 40000));
+    expect(image).toMatchObject({ width: 410, height: 16384 });
+  });
+
   it('knows nothing of relative paths, other files, missing or broken pictures', () => {
     const images = createFsImageSource();
     const broken = join(dir, 'broken.jpg');

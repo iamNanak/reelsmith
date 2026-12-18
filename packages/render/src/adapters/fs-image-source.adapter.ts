@@ -4,7 +4,11 @@ import { createCanvas, Image } from '@napi-rs/canvas';
 import type { ImageSource, RgbaImage } from '../ports/display-list-painter.port.js';
 
 export interface FsImageSourceOptions {
-  /** Longest side kept after decoding; bigger pictures are scaled down once. */
+  /**
+   * Longest side kept after decoding, for pictures up to twice as long as wide; bigger ones are
+   * scaled down once. A longer picture (a full-page screenshot) keeps its short side up to half
+   * this, so its text stays sharp, with its long side capped at 16 384 px.
+   */
   readonly maxSide?: number;
   /** Files bigger than this are not read at all. */
   readonly maxBytes?: number;
@@ -19,6 +23,14 @@ const DEFAULTS = { maxSide: 2160, maxBytes: 40 * 1024 * 1024, maxCached: 8 };
 const EMOJI_PREFIX = 'emoji:';
 /** Code points in hex joined by `_`, as viz writes them: never a path of its own. */
 const EMOJI_CODE = /^[0-9a-f]{4,6}(?:_[0-9a-f]{4,6})*$/u;
+const MAX_LONG_SIDE = 16384;
+
+/** Decode scale: long side to `maxSide`, but a long picture keeps its short side to `maxSide / 2`. */
+function decodeScale(width: number, height: number, maxSide: number): number {
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  return Math.min(1, Math.max(maxSide / long, maxSide / 2 / short), MAX_LONG_SIDE / long);
+}
 
 function decode(path: string, options: Limits): RgbaImage | undefined {
   if (!isAbsolute(path) || !IMAGE_FILE.test(path)) return undefined;
@@ -27,7 +39,7 @@ function decode(path: string, options: Limits): RgbaImage | undefined {
     const picture = new Image();
     picture.src = readFileSync(path);
     if (picture.width === 0 || picture.height === 0) return undefined;
-    const scale = Math.min(1, options.maxSide / Math.max(picture.width, picture.height));
+    const scale = decodeScale(picture.width, picture.height, options.maxSide);
     const width = Math.max(1, Math.round(picture.width * scale));
     const height = Math.max(1, Math.round(picture.height * scale));
     const canvas = createCanvas(width, height);

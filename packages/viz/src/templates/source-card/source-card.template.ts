@@ -6,7 +6,7 @@ import { bodyFont } from '../../domain/theme.js';
 import { circlePathData } from '../../layout/shapes.js';
 import { textBlock } from '../../layout/text-items.js';
 import { MARKER } from '../receipt-card/spoken-marks.js';
-import { cardBox, coverFor, toScreen, type Frame } from './camera.js';
+import { cardBox, coverFor, decodedSize, toScreen, type Frame } from './camera.js';
 import { coverAt, quoteAims } from './shot.js';
 import { SourceCardSlots, type FractionBox, type SourceCardData } from './slots.schema.js';
 import { lineShown, quoteSweeps, type Sweep } from './sweep.js';
@@ -126,12 +126,18 @@ function sourcePill(source: string, card: Box, ctx: FrameContext): DisplayItem[]
   ];
 }
 
-/** Warns once per quote whose line would still be under half the text minimum at fit zoom. */
+/**
+ * Warns once per quote whose line would still be under half the text minimum at fit zoom, counting
+ * the detail render loses when it decodes a very tall screenshot smaller (see `decodedSize`).
+ */
 function reportSmall(data: SourceCardData, frame: Frame, ctx: FrameContext): void {
+  const kept = decodedSize(frame.image).height / frame.image.height;
   quoteAims(frame, data.quotes).forEach((aim, k) => {
     const cover = coverFor(frame, aim.focus, aim.zoom);
     const boxes = data.quotes[k]?.boxes ?? [];
-    if (!boxes.some((box) => screenRect(frame, cover, box).height < 0.5 * ctx.minTextPx)) return;
+    const small = (box: FractionBox) =>
+      screenRect(frame, cover, box).height * kept < 0.5 * ctx.minTextPx;
+    if (!boxes.some(small)) return;
     ctx.report({
       severity: 'warning',
       code: 'SOURCE_TEXT_SMALL',

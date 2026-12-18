@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { cardBox, coverFor, fitZoom, toScreen } from './camera.js';
+import { cardBox, coverFor, decodedSize, fitZoom, toScreen } from './camera.js';
 import { SourceCardSlots } from './slots.schema.js';
 
 const card = { x: 0, y: 0, width: 1000, height: 1000 };
 
 describe('source-card camera', () => {
+  it('decodedSize mirrors render: 2160 long side up to 2:1, else 1080 short side, 16384 cap', () => {
+    expect(decodedSize({ width: 1000, height: 800 })).toEqual({ width: 1000, height: 800 });
+    expect(decodedSize({ width: 4000, height: 3000 })).toEqual({ width: 2160, height: 1620 });
+    const tall = decodedSize({ width: 1290, height: 12_000 });
+    expect(tall.width).toBe(1080);
+    expect(Math.abs(tall.height - 10_047)).toBeLessThanOrEqual(1);
+    expect(decodedSize({ width: 1000, height: 40_000 })).toEqual({ width: 410, height: 16_384 });
+  });
+
   it('coverFor centres the focus', () => {
     const image = { width: 2000, height: 4000 };
     const focus = { x: 0.5, y: 0.5 };

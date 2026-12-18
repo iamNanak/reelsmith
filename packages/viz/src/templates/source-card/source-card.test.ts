@@ -147,4 +147,13 @@ describe('source-card', () => {
     ]);
     expect(issues[0]?.message).toBe('the quoted text is too small to read even zoomed in');
   });
+
+  it('reports SOURCE_TEXT_SMALL on a very tall page that render decodes smaller', () => {
+    const visual = card({
+      imageSize: { width: 1290, height: 40_000 },
+      quotes: [{ text: 'tiny', boxes: [{ ...BOX, height: 0.0015 }] }],
+    });
+    const issues = validateVisual(visual, { size: canvasSize('9:16') });
+    expect(issues.map((i) => [i.code, i.path])).toEqual([['SOURCE_TEXT_SMALL', 'data.quotes[0]']]);
+  });
 });

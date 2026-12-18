@@ -16,6 +16,28 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+const DECODE_MAX_SIDE = 2160;
+const DECODE_MAX_LONG_SIDE = 16384;
+
+/**
+ * The size render decodes a picture to. Mirrors `decodeScale` in render's
+ * packages/render/src/adapters/fs-image-source.adapter.ts: long side to 2160 for pictures up to
+ * 2:1, else the short side kept up to 1080 with the long side capped at 16 384. Keep them in step.
+ */
+export function decodedSize(image: Size): Size {
+  const long = Math.max(image.width, image.height);
+  const short = Math.min(image.width, image.height);
+  const scale = Math.min(
+    1,
+    Math.max(DECODE_MAX_SIDE / long, DECODE_MAX_SIDE / 2 / short),
+    DECODE_MAX_LONG_SIDE / long,
+  );
+  return {
+    width: Math.max(1, Math.round(image.width * scale)),
+    height: Math.max(1, Math.round(image.height * scale)),
+  };
+}
+
 /** Scale that makes the picture cover the card (CSS `object-fit: cover`), before any zoom. */
 function baseScale(card: Box, image: Size): number {
   return Math.max(card.width / image.width, card.height / image.height);
