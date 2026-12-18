@@ -60,12 +60,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.js', '**/*.cjs'],
+    files: ['**/*.js', '**/*.cjs', '**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    // Plain Node scripts (e.g. tests/golden/fetch-clips.js).
-    files: ['tests/**/*.js'],
+    // Plain Node scripts (e.g. tests/golden/fetch-clips.js, packages/viz/scripts/lucide-tags.mjs).
+    files: ['tests/**/*.js', 'packages/*/scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

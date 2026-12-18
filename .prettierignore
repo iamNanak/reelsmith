@@ -9,3 +9,6 @@ docs/research/motion-library/assets
 
 # Local agent workspace (git-ignored scratch)
 .superpowers
+
+# Generated Lucide tag index, kept on one line
+packages/viz/src/domain/icons/lucide-tags.json
