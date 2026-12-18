@@ -22,7 +22,7 @@
     "style:check": "turbo run build --filter=@reelsmith/mcp... --output-logs=errors-only && tsc -p tests/smoke/tsconfig.build.json && node tests/smoke/dist/smoke/style-check.js",
     "test:integration": "vitest run --project integration --passWithNoTests",
     "mcp:smoke": "turbo run build --filter=@reelsmith/mcp... --output-logs=errors-only && tsc -p tests/smoke/tsconfig.build.json && node tests/smoke/dist/smoke/mcp-smoke.js",
-    "lint": "eslint .",
+    "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deps:check": "depcruise packages --config .dependency-cruiser.cjs",
