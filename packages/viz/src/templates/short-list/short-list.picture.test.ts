@@ -1,5 +1,6 @@
 import { canvasSize } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
+import { dropsPictures, withoutPictures } from './list-layout.js';
 import { validateVisual } from '../../application/validate-visual.js';
 import type { DisplayList } from '../../domain/display-list.js';
 import { lineHeight } from '../../domain/text-fit.js';
@@ -81,28 +82,46 @@ describe('short-list pictures', () => {
         ).toEqual([]);
   });
 
-  it('drops pictures with a warning when they would be under 2 x the minimum text size', () => {
-    const items = [{ text: 'A', image: CUP }, 'B', 'C', 'D'];
-    const issues = validateVisual(list({ items }, 'lower-plate'));
-    expect(issues).toEqual([
+  it('drops pictures with a warning when they would be under 1.4 x the minimum text size', () => {
+    const warnings: unknown[] = [];
+    const ctx = { minTextPx: 100, bodyPx: 100, report: (i: unknown) => warnings.push(i) };
+    const block = (sizePx: number) => [{ sizePx }] as never;
+    expect(dropsPictures(ctx as never, block(60), true)).toBe(true);
+    expect(warnings).toEqual([
       {
         severity: 'warning',
         code: 'PICTURES_DROPPED',
         path: 'data',
         message: 'No room for the item pictures here; they are left out.',
-        hint: 'Use fewer items or the full-screen layout.',
+        hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
       },
     ]);
-    const plain = list({ items: ['A', 'B', 'C', 'D'] }, 'lower-plate');
-    expect(frameAt(list({ items }, 'lower-plate'), SETTLE_AT_MS)).toEqual(
-      frameAt(plain, SETTLE_AT_MS),
-    );
+    expect(dropsPictures(ctx as never, block(100), true)).toBe(false);
+    expect(dropsPictures(ctx as never, block(60), false)).toBe(false);
+    expect(withoutPictures([{ text: 'A', image: CUP }, 'B'] as never)).toEqual(['A', 'B']);
   });
 
-  it('keeps pictures, with no warning, when they are at least 2 x the minimum text size', () => {
+  it('keeps 4 pictures on a 9:16 lower plate with no warning and no overflow', () => {
+    const visual = list({ items: pictured }, 'lower-plate');
+    expect(validateVisual(visual)).toEqual([]);
+    const frame = frameAt(visual, SETTLE_AT_MS);
+    const glyphs = ofKind(frame, 'image').length + ofKind(frame, 'path').length;
+    expect(ofKind(frame, 'image').map((i) => i.ref)).toContain(CUP);
+    // 4 bullets plus the pictures: an emoji image, a file image and an icon's paths.
+    expect(glyphs).toBeGreaterThan(4 + 2);
+  });
+
+  it('draws a picture box for every pictured item, glyphs included', () => {
+    const frame = frameAt(list({ items: pictured }, 'full-screen'), SETTLE_AT_MS);
+    expect(ofKind(frame, 'image').map((i) => i.ref)).toEqual(['emoji:1f525', CUP]);
+    // Four bullets, plus the rocket icon's strokes.
+    expect(ofKind(frame, 'path').length).toBeGreaterThan(4);
+  });
+
+  it('keeps pictures, with no warning, when they are at least 1.4 x the minimum text size', () => {
     const visual = list({ items: pictured }, 'full-screen');
     expect(validateVisual(visual)).toEqual([]);
     const side = ofKind(frameAt(visual, SETTLE_AT_MS), 'image')[0]?.width ?? 0;
-    expect(side).toBeGreaterThanOrEqual(2 * Math.ceil(1920 * 0.04));
+    expect(side).toBeGreaterThanOrEqual(1.4 * Math.ceil(1920 * 0.04));
   });
 });

@@ -68,7 +68,7 @@ function tallerRow(block: TextBlock, side: number): TextBlock {
 }
 
 /**
- * True when the pictures would be smaller than 2 x the minimum text size: they are then left out
+ * True when the pictures would be smaller than 1.4 x the minimum text size: they are then left out
  * (with a warning) rather than drawn as specks.
  */
 export function dropsPictures(
@@ -78,13 +78,13 @@ export function dropsPictures(
 ): boolean {
   if (!pictured) return false;
   const px = blocks[0]?.sizePx ?? ctx.bodyPx;
-  if (pictureSide(px) >= 2 * ctx.minTextPx) return false;
+  if (pictureSide(px) >= 1.4 * ctx.minTextPx) return false;
   ctx.report({
     severity: 'warning',
     code: 'PICTURES_DROPPED',
     path: 'data',
     message: 'No room for the item pictures here; they are left out.',
-    hint: 'Use fewer items or the full-screen layout.',
+    hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
   });
   return true;
 }
