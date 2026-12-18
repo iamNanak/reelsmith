@@ -42,4 +42,25 @@ describe('stepIssues', () => {
     ]);
     expect(stepIssues(steps, anchor, ['bar-9'])).toEqual([]);
   });
+
+  it('ACTION_TARGET_MISSING for a reveal, focus, win or lose without a target, when targets are given', () => {
+    const steps: VisualAction[] = [
+      reveal(41),
+      { atWord: 42, do: 'focus' },
+      { atWord: 43, do: 'win' },
+      { atWord: 44, do: 'lose' },
+      { atWord: 45, do: 'pill', text: 'x' },
+      { atWord: 46, do: 'title', text: 'y' },
+    ];
+    expect(stepIssues(steps, anchor, undefined)).toEqual([]);
+    const found = stepIssues(steps, anchor, ['left', 'right']);
+    expect(found.map((i) => [i.code, i.severity, i.path])).toEqual([
+      ['ACTION_TARGET_MISSING', 'error', 'data.actions.0'],
+      ['ACTION_TARGET_MISSING', 'error', 'data.actions.1'],
+      ['ACTION_TARGET_MISSING', 'error', 'data.actions.2'],
+      ['ACTION_TARGET_MISSING', 'error', 'data.actions.3'],
+    ]);
+    expect(found[1]?.message).toBe('Action 1 ("focus") needs a target.');
+    expect(found[1]?.hint).toBe('Use one of: left, right.');
+  });
 });

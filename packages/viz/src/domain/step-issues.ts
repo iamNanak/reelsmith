@@ -48,20 +48,36 @@ function orderIssue(steps: readonly VisualAction[], n: number): VizIssue[] {
   ];
 }
 
+/** Actions that act on one item of the board; pill and title act on the whole board. */
+const TARGETED: ReadonlySet<VisualAction['do']> = new Set(['reveal', 'focus', 'win', 'lose']);
+
 function targetIssue(
   step: VisualAction,
   n: number,
   targets: readonly string[] | undefined,
 ): VizIssue[] {
-  if (targets === undefined || step.target === undefined || targets.includes(step.target)) {
-    return [];
-  }
+  if (targets === undefined) return [];
+  if (step.target === undefined) return missingTarget(step, n, targets);
+  if (targets.includes(step.target)) return [];
   return [
     {
       severity: 'error',
       code: 'ACTION_TARGET_UNKNOWN',
       path: at(n),
       message: `Action ${String(n)} targets "${step.target}", which this visual does not have.`,
+      hint: `Use one of: ${targets.join(', ')}.`,
+    },
+  ];
+}
+
+function missingTarget(step: VisualAction, n: number, targets: readonly string[]): VizIssue[] {
+  if (!TARGETED.has(step.do)) return [];
+  return [
+    {
+      severity: 'error',
+      code: 'ACTION_TARGET_MISSING',
+      path: at(n),
+      message: `Action ${String(n)} ("${step.do}") needs a target.`,
       hint: `Use one of: ${targets.join(', ')}.`,
     },
   ];

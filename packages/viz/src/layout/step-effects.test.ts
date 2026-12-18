@@ -1,18 +1,17 @@
 import type { TimelineWord } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { WINDOW, WORDS } from '../../test/support/frames.js';
-import { motionAt } from '../domain/motion.js';
+import { motionAt, type Motion } from '../domain/motion.js';
 import type { VisualAction } from '../domain/steps-slot.js';
-import type { FrameContext } from '../domain/template.js';
-import { boardState, DIM_OPACITY } from './step-effects.js';
+import { boardState, DIM_OPACITY, revealTexts } from './step-effects.js';
 
 /** Words w0..w5 are spoken from 1000 ms, 300 ms apart (output ms); word n starts at 1000 + 300n. */
 const wordAt = (n: number): number => 1000 + 300 * n;
 
-function ctxAt(atMs: number, words: readonly TimelineWord[] = WORDS): FrameContext {
+function ctxAt(atMs: number, words: readonly TimelineWord[] = WORDS): { motion: Motion } {
   const motion = motionAt({ window: WINDOW, words }, atMs);
   if (motion === undefined) throw new Error('off screen');
-  return { motion } as FrameContext;
+  return { motion };
 }
 
 const ITEM_IN_MS = ctxAt(wordAt(0)).motion.timing.itemInMs;
@@ -66,6 +65,45 @@ describe('reveal', () => {
     expect(swapping).toMatchObject({ shown: 1, text: '₹24 L' });
     expect(swapping.textIn).toBeGreaterThan(0);
     expect(swapping.textIn).toBeLessThan(1);
+  });
+
+  it('keeps the previous text to cross-fade from, with textIn easing from 0', () => {
+    const twice: VisualAction[] = [
+      { atWord: 1, do: 'reveal', target: 'a', text: '₹18 L' },
+      { atWord: 3, do: 'reveal', target: 'a', text: '₹24 L' },
+    ];
+    expect(boardState(twice, ctxAt(doneAt(1))).target('a').prevText).toBeUndefined();
+    expect(boardState(twice, ctxAt(wordAt(3))).target('a')).toMatchObject({
+      text: '₹24 L',
+      prevText: '₹18 L',
+      textIn: 0,
+    });
+    expect(boardState(twice, ctxAt(doneAt(3))).target('a')).toMatchObject({
+      prevText: '₹18 L',
+      textIn: 1,
+    });
+  });
+
+  it('names the most recently reached reveal', () => {
+    const two: VisualAction[] = [
+      { atWord: 1, do: 'reveal', target: '1' },
+      { atWord: 3, do: 'reveal', target: '2' },
+    ];
+    expect(boardState(two, ctxAt(wordAt(0))).latestReveal).toBeUndefined();
+    expect(boardState(two, ctxAt(doneAt(1))).latestReveal).toEqual({ id: '1', progress: 1 });
+    expect(boardState(two, ctxAt(wordAt(3))).latestReveal).toEqual({ id: '2', progress: 0 });
+  });
+
+  it('lists every text the reveals on a target will show', () => {
+    const actions: VisualAction[] = [
+      { atWord: 1, do: 'reveal', target: 'a', text: '₹18 L' },
+      { atWord: 2, do: 'reveal', target: 'b', text: 'x' },
+      { atWord: 3, do: 'reveal', target: 'a' },
+      { atWord: 4, do: 'pill', target: 'a', text: 'not a reveal' },
+      { atWord: 5, do: 'reveal', target: 'a', text: '₹24 L' },
+    ];
+    expect(revealTexts(actions, 'a')).toEqual(['₹18 L', '₹24 L']);
+    expect(revealTexts(undefined, 'a')).toEqual([]);
   });
 });
 
@@ -149,7 +187,24 @@ describe('pill', () => {
     ];
     expect(boardState(actions, ctxAt(wordAt(0))).pill).toBeUndefined();
     expect(boardState(actions, ctxAt(doneAt(1))).pill).toEqual({ text: 'Saves ₹6 L', progress: 1 });
-    expect(boardState(actions, ctxAt(doneAt(3))).pill).toEqual({ text: 'Wins', progress: 1 });
+    expect(boardState(actions, ctxAt(doneAt(3))).pill).toEqual({
+      text: 'Wins',
+      progress: 1,
+      prevText: 'Saves ₹6 L',
+    });
+  });
+
+  it('a second title keeps the first as prevText, easing from 0', () => {
+    const actions: VisualAction[] = [
+      { atWord: 1, do: 'title', text: 'Rent' },
+      { atWord: 3, do: 'title', text: 'EMI' },
+    ];
+    expect(boardState(actions, ctxAt(doneAt(1))).title).toEqual({ text: 'Rent', progress: 1 });
+    expect(boardState(actions, ctxAt(wordAt(3))).title).toEqual({
+      text: 'EMI',
+      progress: 0,
+      prevText: 'Rent',
+    });
   });
 });
 
