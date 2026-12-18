@@ -511,6 +511,12 @@ all, cut short by the next pop): a `DisplayList` with one image `emoji:<code>` a
 on screen, off the grown face box, or `{ items: [], noRoom: true }`. Glyphs are Noto Emoji PNGs
 (Apache-2.0) installed through the asset store (`emojiAssetManifest()`, id `emoji:noto`).
 
+**Revision (Phase 3A, icons): `findIcons`.** `findIcons(query, limit = 6): { icons: IconMatch[]; emojis: string[] }`
+(`IconMatch = { name, glyph: 'icon:<name>', tags }`, first 5 tags) scores Lucide names and tags against the
+query words, skipping glue words (except `time` and `work`) and expanding a word through the emoji rows
+that list it (`paisa` gives `money cash ...`); a phrase mixes the best icons of each word. `emojis` are up
+to 3 `emoji:<char>` from rows whose words or name match.
+
 ## `@reelsmith/clone` (P2-5, `55cdbc8`)
 
 ```ts
@@ -613,7 +619,7 @@ Studio shows a Reconnect button after a lost stream. Errors: `LINK_INVALID`, `LI
 ### Phase 2 wiring and tools (P2-7, `2be1695`)
 
 Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, plus `list_assets`,
-`find_visual_moments`, `clone_style`, `revise`, `undo`, `redo`, and later `export_subtitles`,
+`find_visual_moments`, `find_icon`, `clone_style`, `revise`, `undo`, `redo`, and later `export_subtitles`,
 `export_project`, `brand_vocabulary` and `render_draft`.
 
 - `render` writes one file per canvas in `plan.canvases` (`take1 16x9.mp4`); 9:16 keeps its Phase 1
@@ -626,6 +632,7 @@ Tools (`TOOL_NAMES`): `analyze`, `plan_edit`, `render`, `job_status`, `look`, pl
 - `plan_edit` no longer answers `CANVAS_NOT_YET` / `FEATURE_NOT_YET`; it validates visuals with viz
   and gives did-you-mean hints for LUT, SFX and style-profile ids.
 - `find_visual_moments`: analysisId → viz moments with the suggested templates.
+- `find_icon`: plain words → up to 6 Lucide icons (`icon:<name>`, first 5 tags) and up to 3 emoji (`emoji:<char>`) from viz `findIcons`; a pure quick lookup (no port, no job).
 - `find_broll` / `get_broll` (quick calls, 38 s deadline): lines worth a picture (names and concrete
   things, never the hook's first 2 s, 4 s apart; with a planId after its cuts, clear of its visuals
   and featured cues, with `captions.replace` spellings; the agent's own searches and `get_broll`'s

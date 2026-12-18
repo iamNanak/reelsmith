@@ -80,6 +80,7 @@ export {
   emojiPopRange,
   type EmojiFrameRequest,
 } from './application/emoji-pop.js';
+export { findIcons, type IconMatch } from './domain/icons/find-icons.js';
 export {
   countdownTiming,
   END_HOLD_MS,
