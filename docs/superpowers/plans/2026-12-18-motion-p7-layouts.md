@@ -208,3 +208,26 @@
 - [ ] **Step 1: Failing tests:** face-circle counts as a cutaway in the talking-head limits; auto_motion adds no camera move inside a face-circle visual; check-broll classifies face-circle as split.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** PASS; `wc -c styles/mural/GUIDE.md` ≤ 33 500; the mcp tool-description tests (if any pin text) updated.
 - [ ] **Step 5: Commit** `docs(mcp): face-circle, top-card and collage for agents`.
+
+### Task 8: video tiles in collage (Nanak, 2026-12-18)
+
+Decision (Nanak via the master session): collage takes video tiles in this phase; mixed pictures and videos must work. Replaces plan decision 1 ("stills only").
+
+**Files:**
+
+- Modify: `packages/render/src/application/validate-broll-runs.ts` (no `BROLL_VIDEO_IN_RUN` for collage; split-top/sequence unchanged), `validate-broll.ts` (clip checks — length, HDR, low-res — per collage tile, measured against the tile)
+- Modify: `packages/render/src/application/broll-render.ts` (`tileArt`: per tile `WantedArt` with `trimStartMs` and `focus` from the item, `range.startMs = item start + tile appearMs`, end = the item's draw-range end)
+- Modify: `packages/render/src/application/passes/broll-collage-draws.ts` (a tile whose opacity is 0 is not drawn and needs no art; a clip tile uses `reuseKey` = its art key)
+- Modify: `packages/schema/src/domain/broll.ts` comments only if they say collage is pictures-only; `docs/decisions/0019-motion-schema-additions.md` (collage: pictures and video clips)
+- Modify docs: `plan-edit.tool.ts`, `revise.tool.ts`, `skills/reelsmith-broll/SKILL.md`, `styles/mural/GUIDE.md` (one short pointer at most; also restore the "deflation twist" sample script removed in Task 7 — cap is now 35 000 bytes), `packages/viz/README.md` if it mentions collage
+- Test: `collage-layout.test.ts` (timing), `broll-render` / art-plan unit test, `test/render-broll-run.test.ts` (integration: a collage of 2 short videos decodes and draws; plus a held collage), `validate-broll.test.ts`
+
+**Interfaces:**
+
+- Consumes: Task 6's `collageTiles`/`CollageTile` (`appearMs` from item start), `PlacedBroll.tiles { sources, cells, holdMs? }`, the existing per-clip path (`WantedArt.trimStartMs`/`focus` → `ArtPlan.clip` → `ClipArt`, one reader per art key; a clip shorter than its range holds its last frame).
+- Produces: a clip tile's first frame on screen = clip time `trimStartMs` at the moment the tile appears; each tile has its own reader keyed by its art key (`id`, `id#1`, …).
+
+- [ ] **Step 1: Failing tests:** timing: tile k's clip range starts at `start + appearMs_k` (4 tiles, 2 000 ms window → +0, +267, +533, +800). Validation: a collage with one video and one picture has no `BROLL_VIDEO_IN_RUN`; split-top/sequence with a video still get it, message byte-identical. Draw: tile with opacity 0 asks no art. Integration (render-broll-run.test.ts style, real decoder): collage of 2 short generated videos renders every frame without "no picture loaded", tiles show different frames over time, and a clip shorter than its tile holds its last frame.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** PASS (focused render + schema B-roll tests, `pnpm typecheck`).
+- [ ] **Step 5:** Measure: time the integration render with 2 and 4 video tiles vs the same with pictures; write the numbers and any decode-speed concern (target: a 30 s clip renders in under 3 minutes on an M1 Air; up to 4 clip readers run at once) in the report.
+- [ ] **Step 6: Commit** `feat(broll): video tiles in collage`, then docs commit.
