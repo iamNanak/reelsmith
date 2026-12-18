@@ -10,11 +10,16 @@ import { staggerOffset } from '../../domain/motion-timing.js';
 import { formatLike } from '../../domain/number-format.js';
 import type { FrameContext } from '../../domain/template.js';
 import { estimateTextWidth, lineHeight } from '../../domain/text-fit.js';
-import { bodyFont, displayFont } from '../../domain/theme.js';
+import { displayFont } from '../../domain/theme.js';
 import { revealTexts, type BoardState, type TargetState } from '../../layout/step-effects.js';
-import { textBlock } from '../../layout/text-items.js';
-import { accentIndex, naturalHeight, rowsLayout, type RowsLayout } from './bars-layout.js';
-import { labelShift, rowPicture } from './bars-picture.js';
+import {
+  accentIndex,
+  labelItems,
+  naturalHeight,
+  rowsLayout,
+  type RowsLayout,
+} from './bars-layout.js';
+import { rowPicture } from './bars-picture.js';
 import { boardChrome, pillItems } from './board-chrome.js';
 import type { ComparisonBarsData } from './slots.schema.js';
 
@@ -109,17 +114,6 @@ function growOf(row: BoardRow, state: TargetState, label: string): number {
   return easedProgress(motion.localMs, delay, motion.settleMs);
 }
 
-function labelItems(row: BoardRow, text: string): DisplayItem[] {
-  const { ctx, rows, index } = row;
-  const font = bodyFont(ctx.theme);
-  const path = `data.items[${String(index)}].label`;
-  const shift = labelShift(row.data.items[index], rows);
-  const x = ctx.box.x + shift;
-  const maxWidth = ctx.box.width - shift;
-  const y = rows.band(index);
-  return textBlock(ctx, { text, path, x, y, maxWidth, preferredPx: rows.textPx, font }).items;
-}
-
 interface BarAt {
   readonly y: number;
   readonly width: number;
@@ -131,7 +125,7 @@ interface BarAt {
 /** The faint empty track (while a reveal waits) and the bar itself. */
 function barItems(row: BoardRow, at: BarAt): DisplayItem[] {
   const { rows, ctx } = row;
-  const { x } = ctx.box;
+  const x = ctx.box.x + rows.column;
   const { y, width, fill, track } = at;
   const height = rows.thickness;
   const radius = height * 0.2;
@@ -163,19 +157,20 @@ function boardRow(row: BoardRow): DisplayItem[] {
   const width = rows.barX(item.value * progress);
   const fill = fillOf(state, index === row.accent);
   const track = row.waitsFor.has(item.label) ? TRACK_OPACITY * (1 - state.shown) : 0;
-  const valueX = ctx.box.x + width + rows.textPx * 0.3;
+  const valueX = ctx.box.x + rows.column + width + rows.textPx * 0.3;
   const valueY = y + (rows.thickness - rows.textPx) / 2;
   const color = fill === 'neutral' ? 'text' : fill;
+  const band = { y: rows.band(index), height: lineHeight(rows.textPx) + rows.thickness };
   const picture = rowPicture({
     item,
-    rows,
+    side: rows.pictureSide,
     body: ctx.box,
-    index,
-    opacity: Math.min(1, Math.max(0, progress)),
+    band,
+    opacity: progress,
   });
   return [
     ...picture,
-    ...labelItems(row, item.label),
+    ...labelItems(ctx, rows, { index, text: item.label }),
     ...barItems(row, { y, width, fill, track }),
     ...valueItems(row, state, { x: valueX, y: valueY, progress, color }),
   ].map((part) => fadeItem(part, state.dim));

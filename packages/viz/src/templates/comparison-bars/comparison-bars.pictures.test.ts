@@ -2,7 +2,7 @@ import { canvasSize, type Canvas } from '@reelsmith/schema';
 import { describe, expect, it } from 'vitest';
 import { validateVisual } from '../../application/validate-visual.js';
 import type { DisplayText } from '../../domain/display-list.js';
-import { lineHeight } from '../../domain/text-fit.js';
+import { estimateTextWidth } from '../../domain/text-fit.js';
 import { frameAt, ofKind, SETTLE_AT_MS, visualOf } from '../../../test/support/frames.js';
 
 const CUP = '/tmp/x/cup.png';
@@ -26,34 +26,82 @@ function must<T>(value: T | undefined): T {
   return value;
 }
 
+interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+const boxOf = ({ x, y, width, height }: Rect): Rect => ({ x, y, width, height });
+const textBox = (t: DisplayText): Rect => ({
+  x: t.x,
+  y: t.y,
+  width: estimateTextWidth(t.text, t.font.sizePx),
+  height: t.font.sizePx,
+});
+const intersects = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+interface Board {
+  readonly canvas: Canvas;
+  readonly layout: 'full-screen' | 'split';
+  readonly count: number;
+}
+
+/** A board with a picture on every item: no picture touches anything else; bars share a start. */
+function checkBoard({ canvas, layout, count }: Board): void {
+  const items = Array.from({ length: count }, (_, i) => ({
+    label: `Item ${String(i)}`,
+    value: (i + 1) * 10,
+    image: i % 2 === 0 ? CUP : 'emoji:🔥',
+  }));
+  const bare = items.map(({ label, value }) => ({ label, value }));
+  const noPictures = visualOf('comparison-bars', { title: 'Cost', items: bare }, layout);
+  if (validateVisual(noPictures, { size: canvasSize(canvas) }).length > 0) return;
+  const visual = visualOf('comparison-bars', { title: 'Cost', items }, layout);
+  const list = frameAt(visual, SETTLE_AT_MS, canvas);
+  const where = `${canvas} ${layout} ${String(count)}`;
+  const pictures = ofKind(list, 'image').map(boxOf);
+  expect(pictures, where).toHaveLength(count);
+  // The frame's own plates (background, split divider) start at x = 0; bars start after the column.
+  const bars = ofKind(list, 'rect').filter((r) => r.x > 0);
+  const others = [...bars.map(boxOf), ...ofKind(list, 'text').map(textBox)];
+  pictures.forEach((picture, at) => {
+    for (const other of [...others, ...pictures.filter((_, k) => k !== at)])
+      expect(intersects(picture, other), where).toBe(false);
+  });
+  expect(new Set(bars.map((r) => r.x)).size, where).toBe(1);
+}
+
 const LONG = 'A title that wraps onto two lines';
 
 describe('comparison-bars item pictures', () => {
-  it('draws a file picture left of its label, side = label row height x 1.4', () => {
+  it('draws a file picture in a left column as tall as its label-plus-bar band', () => {
     const list = frameAt(withPictures, SETTLE_AT_MS);
     const image = must(ofKind(list, 'image')[0]);
     const base = must(labelOf(frameAt(plain, SETTLE_AT_MS), 'Agency'));
+    const bar = must(ofKind(list, 'rect').find((r) => r.y > image.y));
     expect(image).toMatchObject({ ref: CUP, fit: 'contain', x: base.x });
-    expect(image.width).toBeCloseTo(lineHeight(base.font.sizePx) * 1.4, 5);
     expect(image.height).toBe(image.width);
+    expect(image.height).toBeCloseTo(bar.y + bar.height - must(labelOf(list, 'Agency')).y, 5);
   });
 
-  it('shifts only the pictured label right, past the picture', () => {
+  it('starts every label and bar after the column, pictured row or not', () => {
     const list = frameAt(withPictures, SETTLE_AT_MS);
     const image = must(ofKind(list, 'image')[0]);
-    const base = must(labelOf(frameAt(plain, SETTLE_AT_MS), 'Agency'));
-    expect(must(labelOf(list, 'Agency')).x).toBeGreaterThanOrEqual(image.x + image.width);
-    expect(must(labelOf(list, 'Agency')).x).toBeGreaterThan(base.x);
+    const base = frameAt(plain, SETTLE_AT_MS);
+    const labels = plainItems.map((item) => must(labelOf(list, item.label)).x);
+    expect(new Set(labels).size).toBe(1);
+    expect(labels[0]).toBeGreaterThan(image.x + image.width);
+    expect(must(labelOf(base, 'Agency')).x).toBeLessThan(labels[0] ?? 0);
+    const bars = ofKind(list, 'rect').slice(1);
+    expect(new Set(bars.map((r) => r.x))).toEqual(new Set(labels));
+    expect(ofKind(list, 'image')).toHaveLength(1);
   });
 
-  it('leaves labels without a picture and every bar length where they were', () => {
-    const list = frameAt(withPictures, SETTLE_AT_MS);
-    expect(labelOf(list, 'Freelancer')?.x).toBe(
-      labelOf(frameAt(plain, SETTLE_AT_MS), 'Freelancer')?.x,
-    );
-    const widths = (l: typeof list) => ofKind(l, 'rect').map((r) => r.width);
-    expect(widths(list)).toEqual(widths(frameAt(plain, SETTLE_AT_MS)));
-    expect(ofKind(list, 'image')).toHaveLength(1);
+  it('keeps the value scale on the narrower track: longest bar is still the largest value', () => {
+    const bars = ofKind(frameAt(withPictures, SETTLE_AT_MS), 'rect').slice(1);
+    expect(bars.map((r) => r.width)).toEqual([...bars.map((r) => r.width)].sort((a, b) => b - a));
   });
 
   it('draws an icon picture as glyph items in the text colour, never accent', () => {
@@ -111,7 +159,7 @@ describe('comparison-bars item pictures', () => {
     expect(validateVisual(bad)[0]).toMatchObject({ code: 'SLOT_INVALID' });
   });
 
-  it('drops every picture, with one warning, when a picture would be under 1.5 x minTextPx', () => {
+  it('drops every picture, with one warning, when a picture would be under 1.4 x minTextPx', () => {
     const five = Array.from({ length: 5 }, (_, i) => ({
       label: `Item ${String(i)}`,
       value: i + 1,
@@ -127,15 +175,21 @@ describe('comparison-bars item pictures', () => {
         code: 'PICTURES_DROPPED',
         path: 'data',
         message: 'No room for the item pictures here; they are left out.',
-        hint: 'Use fewer items or the full-screen layout.',
+        hint: 'Use full-screen, or fewer/shorter items, to keep the pictures.',
       },
     ]);
     expect(frameAt(dropped, SETTLE_AT_MS)).toEqual(frameAt(same, SETTLE_AT_MS));
   });
 
-  it('keeps the pictures, without a warning, when the side is at least 1.5 x minTextPx', () => {
+  it('keeps the pictures, without a warning, when the side is at least 1.4 x minTextPx', () => {
     const codes = validateVisual(withPictures).map((i) => i.code);
     expect(codes).not.toContain('PICTURES_DROPPED');
     expect(ofKind(frameAt(withPictures, SETTLE_AT_MS), 'image').length).toBeGreaterThan(0);
+  });
+
+  it('overlaps nothing in the settled frame, and bars share one start, on every canvas', () => {
+    for (const canvas of ['9:16', '16:9', '1:1'] as Canvas[])
+      for (const layout of ['full-screen', 'split'] as const)
+        for (const count of [2, 5]) checkBoard({ canvas, layout, count });
   });
 });

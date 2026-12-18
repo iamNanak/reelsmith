@@ -5,19 +5,19 @@ import { formatLike } from '../../domain/number-format.js';
 import { checkOneHighlight } from '../../domain/slots.js';
 import { defineTemplate, type FrameContext } from '../../domain/template.js';
 import { lineHeight } from '../../domain/text-fit.js';
-import { bodyFont, displayFont } from '../../domain/theme.js';
+import { displayFont } from '../../domain/theme.js';
 import { boardState } from '../../layout/step-effects.js';
-import { textBlock } from '../../layout/text-items.js';
 import { withTitle } from '../../layout/title.js';
 import {
   accentIndex,
+  labelItems,
   checkDuplicateLabels,
   naturalHeight,
   rowsLayout,
   type RowsLayout,
 } from './bars-layout.js';
 import { boardFrame } from './board-frame.js';
-import { labelShift, rowPicture } from './bars-picture.js';
+import { rowPicture } from './bars-picture.js';
 import { ComparisonBarsSlots, type ComparisonBarsData } from './slots.schema.js';
 
 interface RowOptions {
@@ -28,21 +28,6 @@ interface RowOptions {
   readonly accent: number;
 }
 
-/** The item's label, shifted right of its picture when it has one. */
-function labelItems(options: RowOptions, item: ComparisonBarsData['items'][number]): DisplayItem[] {
-  const { ctx, rows, index } = options;
-  const shift = labelShift(item, rows);
-  return textBlock(ctx, {
-    text: item.label,
-    path: `data.items[${String(index)}].label`,
-    x: ctx.box.x + shift,
-    y: rows.band(index),
-    maxWidth: ctx.box.width - shift,
-    preferredPx: rows.textPx,
-    font: bodyFont(ctx.theme),
-  }).items;
-}
-
 function rowItems(options: RowOptions): DisplayItem[] {
   const { data, ctx, rows, index, accent } = options;
   const body = ctx.box;
@@ -51,13 +36,14 @@ function rowItems(options: RowOptions): DisplayItem[] {
   // Each bar starts a shared stagger after the one above it; all land on the stressed word.
   const delay = staggerOffset(ctx.motion.timing, index, data.items.length);
   const progress = easedProgress(ctx.motion.localMs, delay, ctx.motion.settleMs);
+  const barX = body.x + rows.column;
   const barY = rows.band(index) + lineHeight(rows.textPx);
   const width = rows.barX(item.value * progress);
   const fill = index === accent ? 'accent' : 'neutral';
   const radius = rows.thickness * 0.2;
   const bar: DisplayItem = {
     kind: 'rect',
-    x: body.x,
+    x: barX,
     y: barY,
     width,
     height: rows.thickness,
@@ -67,14 +53,20 @@ function rowItems(options: RowOptions): DisplayItem[] {
   const value: DisplayItem = {
     kind: 'text',
     text: formatLike(item.value * progress, item.value, data.unit),
-    x: body.x + width + rows.textPx * 0.3,
+    x: barX + width + rows.textPx * 0.3,
     y: barY + (rows.thickness - rows.textPx) / 2,
     font: { ...displayFont(ctx.theme), sizePx: rows.textPx },
     align: 'left',
     color: index === accent ? 'accent' : 'text',
   };
-  const picture = rowPicture({ item, rows, body, index, opacity: progress });
-  return [...picture, ...labelItems(options, item), ...(width < 1 ? [] : [bar]), value];
+  const band = { y: rows.band(index), height: lineHeight(rows.textPx) + rows.thickness };
+  const picture = rowPicture({ item, side: rows.pictureSide, body, band, opacity: progress });
+  return [
+    ...picture,
+    ...labelItems(ctx, rows, { index, text: item.label }),
+    ...(width < 1 ? [] : [bar]),
+    value,
+  ];
 }
 
 /** Today's bars: no actions. */

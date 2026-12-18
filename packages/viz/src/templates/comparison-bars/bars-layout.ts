@@ -1,15 +1,20 @@
+import { textBlock } from '../../layout/text-items.js';
+import { bodyFont } from '../../domain/theme.js';
 import { scaleBand, scaleLinear } from 'd3-scale';
 import { formatForSpeech } from '../../domain/number-format.js';
+import type { DisplayItem } from '../../domain/display-list.js';
 import { highlightIndex } from '../../domain/slots.js';
 import type { FrameContext, VizIssue } from '../../domain/template.js';
 import { estimateTextWidth, lineHeight } from '../../domain/text-fit.js';
-import { pictureSide } from './bars-picture.js';
+import { pictureColumn, pictureSide } from './bars-picture.js';
 import type { ComparisonBarsData } from './slots.schema.js';
 
 export interface RowsLayout {
   readonly band: (index: number) => number;
   /** Side of each item's picture; 0 when none is drawn. */
   readonly pictureSide: number;
+  /** Width the picture column takes at the left; labels and bars start after it. */
+  readonly column: number;
   readonly thickness: number;
   readonly barX: (value: number) => number;
   /** Width of a bar at the data's largest value: an empty track's length. */
@@ -43,23 +48,47 @@ export function rowsLayout(
       hint: 'Use fewer items, drop the title, or use layout "full-screen".',
     });
   }
-  const valueWidths = [
-    ...data.items.map((item) => formatForSpeech(item.value, data.unit)),
-    ...extraTexts,
-  ].map((text) => estimateTextWidth(text, textPx));
-  const reserve = Math.max(...valueWidths) + textPx * 0.4;
+  const thick = Math.max(thickness, 4);
+  const side = pictureSide(data, ctx, { textPx, thickness: thick, pitch: band.step() });
+  const column = pictureColumn(side, textPx);
+  const reserve = valueReserve(data, textPx, extraTexts);
   const max = Math.max(...data.items.map((item) => item.value), 1e-9);
   const x = scaleLinear()
     .domain([0, max])
-    .range([0, Math.max(0, body.width - reserve)]);
+    .range([0, Math.max(0, body.width - column - reserve)]);
   return {
     band: (i) => band(i) ?? body.y,
-    pictureSide: pictureSide(data, ctx, { textPx, pitch: band.step() }),
-    thickness: Math.max(thickness, 4),
+    pictureSide: side,
+    column,
+    thickness: thick,
     barX: x,
     trackWidth: x(max),
     textPx,
   };
+}
+
+/** Width kept for the value column: the widest text a value can show. */
+function valueReserve(data: ComparisonBarsData, textPx: number, extraTexts: readonly string[]) {
+  const widths = [
+    ...data.items.map((item) => formatForSpeech(item.value, data.unit)),
+    ...extraTexts,
+  ];
+  return Math.max(...widths.map((text) => estimateTextWidth(text, textPx))) + textPx * 0.4;
+}
+
+/** An item's label, after the picture column. */
+export function labelItems(ctx: FrameContext, rows: RowsLayout, row: Row): DisplayItem[] {
+  const x = ctx.box.x + rows.column;
+  const path = `data.items[${String(row.index)}].label`;
+  const font = bodyFont(ctx.theme);
+  const maxWidth = ctx.box.width - rows.column;
+  const block = { text: row.text, path, x, y: rows.band(row.index), maxWidth, font };
+  return textBlock(ctx, { ...block, preferredPx: rows.textPx }).items;
+}
+
+interface Row {
+  readonly index: number;
+  readonly text: string;
 }
 
 /** Rows never grow past their natural height, so 2 bars do not spread over the whole frame. */
