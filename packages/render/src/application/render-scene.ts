@@ -224,6 +224,7 @@ function hookScene(
     layout: context.layout,
     look: context.look,
     captions: captionUnits.length > 0,
+    coverCrop: req.plan.canvases.includes('9:16'),
     toFrame: context.toFrame,
     faceTracks: deps.faceTracks,
     ...(req.faceTrackPath === undefined ? {} : { faceTrackPath: req.faceTrackPath }),

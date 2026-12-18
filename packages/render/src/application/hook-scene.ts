@@ -41,6 +41,11 @@ export interface HookSceneInput {
   readonly look: CaptionLook;
   /** False when the reel has no captions. */
   readonly captions: boolean;
+  /**
+   * True when the plan has a 9:16 canvas, whose cover feed grids crop to 1:1: `auto` then keeps
+   * the card inside that band (cover-band.ts), matching plan_edit's cover check.
+   */
+  readonly coverCrop: boolean;
   readonly toFrame: SourceToFrameAt;
   readonly faceTracks: FaceTrackSource;
   readonly faceTrackPath?: string;
@@ -91,7 +96,7 @@ async function placeInput(
     lineStepPx: hook.lineStepPx,
     designedCentreY,
     safeBox: safeBox(input.designSize),
-    coverBand: coverBand(input.designSize.height),
+    ...(input.coverCrop ? { coverBand: coverBand(input.designSize.height) } : {}),
     ...(face === undefined ? {} : { faceBox: face }),
     ...(showsCaptions ? { captionTopY: toDesignY(input.layout, captionBlockTop(input.look)) } : {}),
   };

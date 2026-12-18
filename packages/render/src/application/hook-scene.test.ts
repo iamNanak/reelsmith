@@ -51,6 +51,7 @@ function input(cues: readonly PreparedCue[], canvas: '9:16' | '16:9' = '9:16'): 
     layout,
     look: captionLookFor(layout, DEFAULT_CAPTION_DESIGN),
     captions: true,
+    coverCrop: true,
     toFrame: () => undefined,
     faceTracks: NO_FACE,
   };
@@ -82,6 +83,15 @@ describe('setUpHookScene', () => {
     const wide = await setUpHookScene(input([hookCue(HOOK)], '16:9'));
     const scale = frameLayout(canvasSize('16:9'), DESIGN).designScale;
     expect(wide.placer?.place(2).shiftPx).toBe(Math.round((1368 - 959 + 66) * scale));
+  });
+
+  it('without a 9:16 canvas (no cover crop) places exactly as with no band', async () => {
+    const scene = { ...input([hookCue(HOOK)], '16:9'), coverCrop: false };
+    const placed = (await setUpHookScene(scene)).placer?.place(2);
+    const scale = frameLayout(canvasSize('16:9'), DESIGN).designScale;
+    // 2-line "low" at 1400 (block 1268–1532) is not nudged to the band; no cover warning.
+    expect(placed?.shiftPx).toBe(Math.round((1400 - 959 + 66) * scale));
+    expect(placed?.issues.map((issue) => issue.code)).toEqual(['CUE_PLACEMENT_NO_FACE']);
   });
 
   it('keeps the hook above the caption block when captions show', async () => {
