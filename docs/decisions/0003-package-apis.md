@@ -540,7 +540,8 @@ alpha is never stretched or cropped. `VisualTemplate`/`TemplateSpec` gain an opt
 `anchorChecks(data, anchor)`, called by `validateVisual` for rules that need the words. A new template,
 `scene` (`full-screen`, `split`): up to 6 pieces (icon, emoji, text, number, arrow, line) on a 3x3 grid, placed
 on a cell or `nextTo` another piece, appearing on `atWord`, with arrows and lines that draw on; its codes are
-`PIECE_*`, `TOO_DENSE` and the warning `CONNECTOR_TOO_SHORT`. All of it is optional: a visual without the new
+`PIECE_*`, `PIECES_OVERLAP` (two pieces on one cell), `TEXT_TOO_LONG`, `TOO_DENSE` (more than 6 pieces,
+arrows and lines included) and the warning `CONNECTOR_TOO_SHORT`. All of it is optional: a visual without the new
 fields draws as before.
 
 ## `@reelsmith/clone` (P2-5, `55cdbc8`)
