@@ -85,6 +85,67 @@ word names a thing a small picture makes instant (money, a rocket, a warning), n
   first with `install_assets { "ids": ["emoji:noto"] }`; a missing file at render is a warning
   with that hint.
 
+## Pictures on list items
+
+`versus` (left and right `image`), `comparison-bars` (item `image`) and `short-list` (an item may be
+`{ "text": "...", "image": "..." }` instead of a string) take a small picture per item. An `image` is:
+
+- an absolute `.png`, `.jpg` or `.webp` path on this computer: the user's own file, or one `get_broll`
+  saved. A PNG with a transparent background reads best.
+- `"icon:<name>"` (call `find_icon`; never guess the name) or `"emoji:<emoji>"`.
+
+A file is drawn whole inside its box, never stretched or cropped; a photo without transparency shows as
+a plain rectangle. If the frame has no room (a split, long labels, many rows) the pictures are left
+out and the visual is laid out as without them: `plan_edit` warns `PICTURES_DROPPED`. Use
+`full-screen`, or fewer or shorter items, to keep them. Give every item a picture or none.
+
+## Scenes: a small diagram that builds as it is spoken
+
+Use `scene` (`full-screen` or `split`) when an idea is a relationship you can draw with a few
+things: "you pay, the app takes a cut, you get the rest". One idea per scene; 1 to 6 pieces
+(more is `TOO_DENSE`). For two or three strong beats it beats a chart.
+
+```json
+{
+  "template": "scene",
+  "anchor": { "startWord": 0, "endWord": 12 },
+  "layout": "full-screen",
+  "data": {
+    "pieces": [
+      { "id": "me", "kind": "icon", "value": "user", "place": "left" },
+      { "id": "money", "kind": "icon", "value": "indian-rupee", "place": "right", "atWord": 6 },
+      { "kind": "arrow", "from": "me", "to": "money", "atWord": 6 },
+      {
+        "kind": "number",
+        "value": "₹4.5L",
+        "place": { "nextTo": "money", "side": "below" },
+        "atWord": 9
+      }
+    ]
+  }
+}
+```
+
+- **Pieces.** `kind` is `icon`, `emoji`, `text`, `number`, `arrow` or `line`. `value` is the icon name
+  (`find_icon`; the `icon:` prefix is optional), the emoji, or the label. `id` (lowercase letters,
+  digits, `-`) names a piece so others can sit next to it or connect to it.
+- **Cells.** `place` is one of the 9 cells of a 3 by 3 grid: `top-left`, `top`, `top-right`, `left`,
+  `center`, `right`, `bottom-left`, `bottom`, `bottom-right`. Or `{ "nextTo": "<id>", "side": ... }`,
+  one cell `left`, `right` (the default), `above` or `below` that piece. Two pieces on one cell is
+  `PIECES_OVERLAP`; running off the grid is `PIECE_OFF_GRID`; a loop of `nextTo` is `PIECE_PLACE_CYCLE`.
+- **Arrows and lines** take `from` and `to` (piece ids) and no `place`. They draw on, start no
+  earlier than the later of their two ends, and stay clear of every other piece
+  (`PIECE_ON_CONNECTOR_PATH` if a piece sits in the way). If the two pieces are too close the
+  connector is not drawn and `CONNECTOR_TOO_SHORT` warns: leave a cell between them, or go diagonal.
+- **Timing.** `atWord` is the word a piece appears on (it must be inside the visual's anchor, else
+  `PIECE_OUTSIDE_ANCHOR`); without it the piece shows with the visual. The newest piece is in the
+  accent. Default entrances: `pop` for icon and emoji, `fade` for text, `count-up` for a number,
+  `draw-on` for an arrow or line; `entrance` overrides.
+- **Labels.** One or two short words. On 9:16 a word of up to 5 letters; up to 12 when the cell beside
+  it on its row is empty and no arrow or line runs through it. Write numbers short (`₹4.5L`, `25k`).
+- Other codes: `PIECE_ID_DUPLICATE`, `PIECE_TARGET_UNKNOWN` (a `nextTo`, `from` or `to` names no piece),
+  `PIECE_VALUE_INVALID`, `PIECE_PLACE_MISSING`, `PIECE_ENDS_MISSING`, `PIECE_FIELD_NOT_ALLOWED`.
+
 ## Entrances
 
 Every visual takes an optional `data.entrance`: `fade`, `rise`, `pop`, `bounce`, `slide-up`,

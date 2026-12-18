@@ -411,6 +411,10 @@ behind-speaker visual and cue passes skip split frames. Report warnings: `SPLIT_
 top half), `CUE_IN_SPLIT` (a cue hidden by the split; `cueEvents` leave those frames out) and
 `FACE_TRACK_MISSING` (the band aims at the centre).
 
+**Revision (Phase 3B): `fit: 'contain'`.** An `image` display item with `fit: 'contain'` is drawn whole,
+centred in its box at its own aspect ratio (`domain/contain-rect.ts`), alpha kept; `cover` is unchanged and
+an absent `fit` draws as before.
+
 ### Phase 2: font library (P2-9, `c0805c0`)
 
 ```ts
@@ -527,6 +531,18 @@ and `glyphItems(glyph, { box, color, opacity? })` (icon paths, or one square emo
 `entranceSlot` and `ENTRANCE_NAMES` (`data.entrance`; a split never plays it, `ENTRANCE_ON_SPLIT`
 warns); `DisplayStroke.join` (`miter` | `round` | `bevel`, painter default miter).
 
+**Revision (Phase 3B, object pictures and `scene`).** `pictureSlot` (zod: an absolute `.png`/`.jpg`/`.webp`
+path, `icon:<name>` or `emoji:<…>` to a `Picture`) and `pictureItems(picture, place)` (a file as one image item
+drawn whole, or `glyphItems`) are exported; `versus` sides, `comparison-bars` items and `short-list` items
+(`string | { text, image? }`) take an `image`. No room: the pictures are dropped, the frame is laid out as
+without them and `PICTURES_DROPPED` warns. `DisplayImage` gains `fit?: 'contain'`, so a picture without
+alpha is never stretched or cropped. `VisualTemplate`/`TemplateSpec` gain an optional
+`anchorChecks(data, anchor)`, called by `validateVisual` for rules that need the words. A new template,
+`scene` (`full-screen`, `split`): up to 6 pieces (icon, emoji, text, number, arrow, line) on a 3x3 grid, placed
+on a cell or `nextTo` another piece, appearing on `atWord`, with arrows and lines that draw on; its codes are
+`PIECE_*`, `TOO_DENSE` and the warning `CONNECTOR_TOO_SHORT`. All of it is optional: a visual without the new
+fields draws as before.
+
 ## `@reelsmith/clone` (P2-5, `55cdbc8`)
 
 ```ts
@@ -593,6 +609,10 @@ tests. Real mode never crashes on a missing tool: ffmpeg missing or unfit → ev
 `RenderReport` is kept in the job record, not next to the MP4. mcp resolves music track ids to files
 (encode's music catalogue: a track that is not installed warns in `plan_edit` and fails `render`
 with `ASSET_NOT_INSTALLED` and the fetch command).
+
+**Revision (Phase 3B).** The visual image-path checks (`VISUAL_IMAGE_PATH` and the file-exists checks) skip
+`icon:` and `emoji:` references: a glyph in an `image` field is not a file (`domain/visual-issues.ts`).
+`list_assets` lists templates from viz's catalog, so `scene` appears without a hand-written line.
 
 ### Clip finder (`claude/shorts`)
 

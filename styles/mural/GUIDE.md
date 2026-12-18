@@ -308,6 +308,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   cuts in hard. A visual can override it with `data.entrance` (fade, rise, pop, bounce, slide-up,
   slide-left, draw-on, count-up, type): keep one style per reel. `key-word` takes `glyph`
   (`"icon:<name>"`, call `find_icon`, or `"emoji:<emoji>"`). Details: the `reelsmith-visuals` skill.
+- Pictures on `versus`, bar and list items (`image`: a PNG path, `icon:` or `emoji:`) and the `scene`
+  diagram template: the `reelsmith-visuals` skill.
 
 **Boards that build up.** `data.actions` `[{ atWord, do, target, text? }]` (≤ 12, word order;
 `target` for reveal/focus/win/lose): one per spoken value, every 3-5 s.
