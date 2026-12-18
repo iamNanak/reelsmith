@@ -13,8 +13,9 @@ import { beatHints } from './plan-hints.js';
 /**
  * Pacing warnings (decision 0015): the opening must move by 2 s, nothing may sit still for long,
  * no kept piece may flash past, and the reel starts and ends on speech. "A change" is anything
- * the viewer sees change: a jump cut, a featured cue, a visual coming or going, a camera move or
- * accent, a look change or the hook card leaving. All times are output times, after cuts.
+ * the viewer sees change: a jump cut, a featured cue, a visual coming or going or one of its
+ * actions landing, a camera move or accent, a look change or the hook card leaving. All times
+ * are output times, after cuts.
  */
 export interface PacingFacts {
   readonly plan: EditPlan;
@@ -76,6 +77,29 @@ export function hookEndMs(plan: EditPlan, timeline: Timeline): number | undefine
   return word?.output.endMs ?? HOOK_DEFAULT_MS;
 }
 
+/** The words of a board's `data.actions` (Phase 2): each one visibly changes the board. */
+function actionWords(data: unknown): number[] {
+  const actions = (data as { actions?: unknown } | undefined)?.actions;
+  if (!Array.isArray(actions)) return [];
+  return actions.flatMap((action: unknown) => {
+    const word = (action as { atWord?: unknown } | undefined)?.atWord;
+    return typeof word === 'number' ? [word] : [];
+  });
+}
+
+/** A visual coming, going, and each of its actions landing. */
+function visualTimes(plan: EditPlan, timeline: Timeline): number[] {
+  return (plan.visuals ?? []).flatMap((visual) => {
+    const range = resolveAnchor(timeline, visual.anchor);
+    if (range === undefined) return [];
+    const steps = actionWords(visual.data).flatMap((word) => {
+      const at = resolveAnchor(timeline, { startWord: word, endWord: word });
+      return at === undefined ? [] : [at.startMs];
+    });
+    return [range.startMs, range.endMs, ...steps];
+  });
+}
+
 /** Every output moment where the picture visibly changes, sorted, once each. */
 export function changeTimes(plan: EditPlan, timeline: Timeline): number[] {
   const featured = plan.style.slots['featured'];
@@ -86,10 +110,7 @@ export function changeTimes(plan: EditPlan, timeline: Timeline): number[] {
     const range = anchor === undefined ? undefined : resolveAnchor(timeline, anchor);
     return range === undefined ? [] : [range.startMs];
   });
-  const visuals = (plan.visuals ?? []).flatMap((visual) => {
-    const range = resolveAnchor(timeline, visual.anchor);
-    return range === undefined ? [] : [range.startMs, range.endMs];
-  });
+  const visuals = visualTimes(plan, timeline);
   const broll = (plan.broll ?? []).flatMap((item) => {
     const range = resolveAnchor(timeline, item.anchor);
     return range === undefined ? [] : [range.startMs, range.endMs];

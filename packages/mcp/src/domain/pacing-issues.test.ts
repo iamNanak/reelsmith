@@ -128,6 +128,28 @@ describe('pacingIssues', () => {
     expect(codes(plan({ ...stretch, ...broll }))).not.toContain('STATIC_STRETCH');
   });
 
+  it("a board's actions count as changes, so a board that builds up is never still", () => {
+    const stretch = featured(1, 28, 36);
+    const board = (actions?: readonly { atWord: number; do: string; target: string }[]) => ({
+      visuals: [
+        {
+          id: 'v1',
+          template: 'versus',
+          anchor: { startWord: 2, endWord: 26 },
+          layout: 'full-screen',
+          data: { left: { label: 'A' }, right: { label: 'B' }, ...(actions ? { actions } : {}) },
+        },
+      ],
+    });
+    const actions = [8, 14, 20].map((atWord, k) => ({
+      atWord,
+      do: 'reveal',
+      target: k % 2 === 0 ? 'left' : 'right',
+    }));
+    expect(codes(plan({ ...stretch, ...board() }))).toContain('STATIC_STRETCH');
+    expect(codes(plan({ ...stretch, ...board(actions) }))).not.toContain('STATIC_STRETCH');
+  });
+
   it('FLASH_PIECE when a kept piece between two cuts is shorter than 300 ms', () => {
     const cuts = [
       { id: 'a', range: { startMs: 5000, endMs: 6000 }, reason: 'retake' },
