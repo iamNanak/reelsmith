@@ -25,11 +25,15 @@ const PRESETS = [
   'soft-build',
   'handwritten',
   'minimal',
+  'small-plain',
   'bold-stack',
   'neon',
   'word-boxes',
   'gradient',
   'blur-in',
+  'highlighter',
+  'tape',
+  'brush',
 ];
 /** Frame 40 at 30 fps: 1333 ms. */
 const FRAMES = 41;

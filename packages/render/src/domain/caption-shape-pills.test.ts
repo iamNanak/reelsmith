@@ -190,4 +190,27 @@ describe('shaped key words', () => {
     expect(key(500)).not.toBe(key(450));
     expect(key(800)).toBe(key(2000));
   });
+
+  it('Devanagari key word with brush: rows come from font metrics, not the Latin ones', () => {
+    // No Devanagari font is loaded in unit tests, so this uses hand-set metrics shaped like a
+    // Devanagari face: a tall ascent (headline and vowel signs) and a deep descent.
+    const tall = { ascent: 125, capHeight: 80, descent: 35 };
+    const word = unit('नमस्ते', 0, true);
+    const hindi: CaptionLayout = {
+      ...page,
+      metrics: tall,
+      lines: [{ width: 320, pieces: [{ unit: word, text: 'नमस्ते', x: 0, width: 320 }] }],
+    };
+    const look = shaped('brush');
+    const paint = at(look, 1000, hindi);
+    const bounds = outlineBounds(paint.plates.flatMap((plate) => plate.outline ?? []));
+    const rowsOf = (m: typeof tall) =>
+      outlineBounds(
+        at(look, 1000, { ...hindi, metrics: m }).plates.flatMap((plate) => plate.outline ?? []),
+      );
+    const latin = rowsOf(METRICS);
+    expect(bounds.height).toBeGreaterThan(latin.height);
+    expect(isInsideBox(bounds, paint.box)).toBe(true);
+    expect(isInsideBox(bounds, look.safeBox)).toBe(true);
+  });
 });

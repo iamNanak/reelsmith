@@ -337,6 +337,87 @@
         "risePx": 16,
         "blurPx": 12
       }
+    },
+    "highlighter": {
+      "label": "Highlighter",
+      "description": "Sentence case in Poppins; each key word gets a yellow highlighter swipe that grows across it as it is said. Needs captions.emphasis",
+      "font": "fonts/Poppins-Bold.ttf",
+      "sizePx": 80,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 20
+      },
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 3
+      },
+      "highlightColor": "#111111",
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "keyword",
+        "style": "pill",
+        "color": "#FFE14D",
+        "shape": "highlighter",
+        "ms": 300
+      }
+    },
+    "tape": {
+      "label": "Tape",
+      "description": "Sentence case in Poppins; each key word sits on a strip of masking tape that fades in as it is said. Needs captions.emphasis",
+      "font": "fonts/Poppins-Bold.ttf",
+      "sizePx": 80,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 20
+      },
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 3
+      },
+      "highlightColor": "#222222",
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "keyword",
+        "style": "pill",
+        "color": "#F0E4C8",
+        "shape": "tape",
+        "ms": 260
+      }
+    },
+    "brush": {
+      "label": "Brush",
+      "description": "Sentence case in Poppins; each key word gets a red brush stroke that sweeps across it as it is said. Needs captions.emphasis",
+      "font": "fonts/Poppins-Bold.ttf",
+      "sizePx": 80,
+      "lineHeight": 1.25,
+      "uppercase": false,
+      "lines": {
+        "max": 2,
+        "chars": 20
+      },
+      "stroke": {
+        "color": "#111111",
+        "widthPx": 3
+      },
+      "highlightColor": "#FFFFFF",
+      "treatment": {
+        "kind": "strong"
+      },
+      "highlight": {
+        "kind": "keyword",
+        "style": "pill",
+        "color": "#E5322D",
+        "shape": "brush",
+        "ms": 320
+      }
     }
   }
 }

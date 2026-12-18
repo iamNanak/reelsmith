@@ -93,9 +93,12 @@ style-pack work; same rule: the team's designs replace them before a public rele
 | `word-boxes`   | Montserrat Black 80, 2 × 18   | `#111111` box per word (pad 7 × 8, r 12)  | Box: the spoken word's box `#FFE14D`, its text `#111111`; emphasis text `#FFE14D`.                                             |
 | `gradient`     | Anton 88, 2 × 18              | Strong shadow, stroke                     | Colour (spoken yellow); emphasis words filled `#FF4FB3` → `#FFB13B`.                                                           |
 | `blur-in`      | Poppins Bold 80, 2 × 24, Aa   | Strong shadow, 3 px stroke                | Build with blur: words fade in, rise 16 px and sharpen from a 12 px blur on the shared caption-word timing (220 ms at normal). |
+| `highlighter`  | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#FFE14D` highlighter swipe grows across each emphasis word in 300 ms; its text turns `#111111`.                      |
+| `tape`         | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#F0E4C8` strip of tape fades in and grows behind each emphasis word in 260 ms; its text turns `#222222`.             |
+| `brush`        | Poppins Bold 80, 2 × 20, Aa   | Strong shadow, 3 px stroke                | Shape: a `#E5322D` brush stroke sweeps across each emphasis word in 320 ms; its text turns white.                              |
 
 Aa: sentence case (not upper-cased). `word-boxes` has its own second-line block (white on a dark
-plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack` and `gradient`, like `keyword`, need
+plate, gap 18 px, at least 2 × its `padY` 8). `bold-stack`, `gradient`, `highlighter`, `tape` and `brush`, like `keyword`, need
 `captions.emphasis`. Every preset was rendered on all five canvases and stays inside the safe
 zone (`packages/render/test/mural-preset-stills.test.ts`, run with `RENDER_STILLS_DIR`).
 

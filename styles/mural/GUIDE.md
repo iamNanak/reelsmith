@@ -223,6 +223,9 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
       footage only (dimmed words vanish on white). Interviews, podcasts, premium footage.
     - `small-plain`: small sentence case on a dark pill, the spoken word in yellow, two or three
       words at a time. When the visuals should lead and the captions stay out of the way.
+    - `highlighter`, `tape`, `brush`: sentence case; each emphasis word gets a hand-drawn shape
+      (yellow swipe, masking tape, red brush stroke) as it is said. All three need
+      `captions.emphasis`; without it they look like plain white captions.
   - **Rhythm and mood:**
     - `karaoke-fill`: cyan fills across each word while it is said. Music, rhythm, chants and
       energetic talk.

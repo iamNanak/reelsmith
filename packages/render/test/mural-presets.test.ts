@@ -57,6 +57,9 @@ describe("Mural's caption presets", () => {
       'word-boxes',
       'gradient',
       'blur-in',
+      'highlighter',
+      'tape',
+      'brush',
     ]);
   });
 
@@ -65,6 +68,29 @@ describe("Mural's caption presets", () => {
     const design = set.presets.get('small-plain')?.design;
     expect(design?.lines).toEqual({ kind: 'lines', max: 1, chars: 16 });
     expect(design?.treatment.kind).toBe('box');
+  });
+
+  it('mural has highlighter, tape and brush presets; each parses with its shape', async () => {
+    const set = await captionsOf(STYLES);
+    const want = [
+      ['highlighter', 'highlighter', 300, '#FFE14D', '#111111'],
+      ['tape', 'tape', 260, '#F0E4C8', '#222222'],
+      ['brush', 'brush', 320, '#E5322D', '#FFFFFF'],
+    ] as const;
+    for (const [id, shape, ms, color, text] of want) {
+      const design = set.presets.get(id)?.design;
+      expect(design?.lines, id).toEqual({ kind: 'lines', max: 2, chars: 20 });
+      expect(design?.treatment.kind, id).toBe('strong');
+      expect(design?.highlightColor, id).toBe(text);
+      expect(design?.highlight, id).toMatchObject({
+        kind: 'keyword',
+        style: 'pill',
+        color,
+        shape,
+        ms,
+      });
+      expect(set.presets.get(id)?.description, id).toContain('Needs captions.emphasis');
+    }
   });
 
   it('classic resolves to exactly the design Mural had before presets', async () => {
