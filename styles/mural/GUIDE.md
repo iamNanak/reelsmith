@@ -271,8 +271,8 @@ Use these sparingly. Each one must be tied to a beat; never add movement at rand
   (`{ lutId: "neutral", strength: 0 }` for none). Ranges fade 0.5 s in and out; leave 1 s or
   more between them.
 - **Sound effects:** at most one hit, on the hook or the twist (`list_assets` for ids).
-- **Visuals:** for a real number comparison, `find_visual_moments` may suggest a counter or
-  chart. Don't feature the same number as a Mural word in the same seconds.
+- **Visuals:** if the body has a real number comparison, `find_visual_moments` may suggest a
+  counter or chart. Don't feature the same number as a Mural word in the same seconds.
 - **Open on a person, not a chart.** A full-screen visual in the first seconds reads like an
   ad. If the hook needs the number, use split so the speaker stays in view.
 - **Visuals that read:** one idea, a number or short label in large type, one highlight. Hold a
