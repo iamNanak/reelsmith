@@ -73,13 +73,14 @@ describe('placePieces', () => {
         code: 'PIECES_OVERLAP',
         path: 'data.pieces.2.place',
         message: 'Piece 2 ("c") and piece 0 ("a") both land on "center".',
+        hint: 'Move one of them to a free cell. Free cells: top-left, top, top-right, right, bottom-left, bottom, bottom-right.',
       }),
     ]);
   });
 
   it('reports a duplicate id', () => {
     expect(codes([icon('left', 'a'), icon('right', 'a')])).toEqual([
-      ['PIECE_ID_DUPLICATE', 'data.pieces.1'],
+      ['PIECE_ID_DUPLICATE', 'data.pieces.1.id'],
     ]);
   });
 
@@ -100,6 +101,11 @@ describe('placePieces', () => {
       ],
     ]);
     expect(issues[0]?.hint).toBe('Use one of: a.');
+  });
+
+  it("leaves the referring piece's own id out of the hint", () => {
+    const { issues } = placePieces([icon('left', 'a'), icon({ nextTo: 'ghost' }, 'b')]);
+    expect(issues.map((issue) => issue.hint)).toEqual(['Use one of: a.']);
   });
 
   it('reports a reference to an arrow or line, which has no cell', () => {

@@ -31,6 +31,21 @@ describe('SceneSlots', () => {
   });
 });
 
+describe('SceneSlots: place errors list what is allowed', () => {
+  const PLACE_ERROR =
+    'place is one of: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right, or { nextTo: "<id>", side?: "left"|"right"|"above"|"below" }';
+  const messages = (place: unknown) => {
+    const parsed = SceneSlots.safeParse({ pieces: [{ kind: 'text', value: 'a', place }] });
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
+  };
+
+  it('for an unknown cell, an unknown side and a misspelt nextTo', () => {
+    expect(messages('middle')).toEqual([PLACE_ERROR]);
+    expect(messages({ nextTo: 'a', side: 'up' })).toEqual([PLACE_ERROR]);
+    expect(messages({ next: 'a' })).toEqual([PLACE_ERROR]);
+  });
+});
+
 describe('sceneChecks: density', () => {
   it('accepts 6 pieces', () => {
     expect(sceneChecks(scene(...CELLS.slice(0, 6).map(at)))).toEqual([]);
@@ -70,6 +85,19 @@ describe('sceneChecks: values', () => {
     expect(sceneChecks(scene(emoji('🔥')))).toEqual([]);
     expect(sceneChecks(scene(emoji('emoji:🔥')))).toEqual([]);
     expect(codes(scene(emoji('🦄')))).toEqual([['PIECE_VALUE_INVALID', 'data.pieces.0.value']]);
+  });
+
+  it('reports a glyph prefix that does not match the kind', () => {
+    const [issue, ...rest] = sceneChecks(scene(emoji('icon:rocket')));
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({
+      code: 'PIECE_VALUE_INVALID',
+      path: 'data.pieces.0.value',
+      message: 'Piece 0: value has the icon: prefix but kind is emoji; set kind to icon',
+    });
+    expect(sceneChecks(scene(icon('emoji:🔥')))[0]?.message).toBe(
+      'Piece 0: value has the emoji: prefix but kind is icon; set kind to emoji',
+    );
   });
 
   it('needs text to have a value and a number to have a digit within 12 characters', () => {

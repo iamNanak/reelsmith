@@ -28,6 +28,9 @@ const pieceId = z
 
 const sceneCell = z.enum(SCENE_CELLS, { error: `place must be one of: ${SCENE_CELLS.join(', ')}` });
 
+/** zod reports only "Invalid input" for a failed union, so the union says what it accepts. */
+const PLACE_ERROR = `place is one of: ${SCENE_CELLS.join(', ')}, or { nextTo: "<id>", side?: "left"|"right"|"above"|"below" }`;
+
 /** Beside another piece: one cell to its left, right (default), above or below. */
 const nextToPlace = z.strictObject({
   nextTo: pieceId,
@@ -45,7 +48,7 @@ export const PieceSlot = z.strictObject({
   /** The word the piece appears on; absent: with the visual. */
   atWord: z.number().int().nonnegative().optional(),
   entrance: entranceSlot,
-  place: z.union([sceneCell, nextToPlace]).optional(),
+  place: z.union([sceneCell, nextToPlace], { error: PLACE_ERROR }).optional(),
   from: pieceId.optional(),
   to: pieceId.optional(),
 });

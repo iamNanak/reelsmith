@@ -26,6 +26,15 @@ function glyphRef(kind: 'icon' | 'emoji', value: string): string {
   return value.startsWith(prefix) ? value : `${prefix}${value}`;
 }
 
+/** A value with the other glyph kind's prefix names the wrong kind; else the glyph check. */
+function glyphValueProblem(kind: 'icon' | 'emoji', value: string): string | undefined {
+  const other = kind === 'icon' ? 'emoji' : 'icon';
+  if (value.startsWith(`${other}:`)) {
+    return `value has the ${other}: prefix but kind is ${kind}; set kind to ${other}`;
+  }
+  return glyphProblem(glyphRef(kind, value));
+}
+
 const NEEDS: Readonly<Record<'icon' | 'emoji' | 'text' | 'number', string>> = {
   icon: 'a Lucide icon name, e.g. "rocket" (find one with find_icon)',
   emoji: 'an emoji from the pack, e.g. "🔥"',
@@ -38,7 +47,7 @@ function valueProblem(piece: Piece): string | undefined {
   const value = piece.value ?? '';
   const kind = piece.kind as keyof typeof NEEDS;
   if (value === '') return `A ${kind} piece needs a value: ${NEEDS[kind]}`;
-  if (kind === 'icon' || kind === 'emoji') return glyphProblem(glyphRef(kind, value));
+  if (kind === 'icon' || kind === 'emoji') return glyphValueProblem(kind, value);
   if (kind === 'number' && (value.length > MAX_NUMBER_LENGTH || !/\d/u.test(value))) {
     return `"${value}" is not ${NEEDS.number}`;
   }

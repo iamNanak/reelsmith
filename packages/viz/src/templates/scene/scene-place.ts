@@ -49,7 +49,7 @@ function idIndex(pieces: readonly Piece[]): { ids: Map<string, number>; issues: 
     issues.push({
       severity: 'error',
       code: 'PIECE_ID_DUPLICATE',
-      path: at(n),
+      path: at(n, 'id'),
       message: `Pieces ${String(first)} and ${String(n)} share the id "${piece.id}".`,
       hint: 'Give every piece its own id.',
     });
@@ -67,11 +67,15 @@ function references(piece: Piece): [field: string, id: string][] {
   ];
 }
 
+function targetHint(choices: readonly string[]): string {
+  return choices.length === 0
+    ? 'Give the pieces on cells an id.'
+    : `Use one of: ${choices.join(', ')}.`;
+}
+
 /** nextTo, from and to must name a piece that sits on a cell (not an arrow or line). */
 function targetIssues(pieces: readonly Piece[], ids: ReadonlyMap<string, number>): VizIssue[] {
   const onCells = [...ids].filter(([, n]) => !isConnector(pieces[n] as Piece)).map(([id]) => id);
-  const hint =
-    onCells.length === 0 ? 'Give the pieces on cells an id.' : `Use one of: ${onCells.join(', ')}.`;
   return pieces.flatMap((piece, n) =>
     references(piece)
       .filter(([, id]) => !onCells.includes(id))
@@ -84,7 +88,7 @@ function targetIssues(pieces: readonly Piece[], ids: ReadonlyMap<string, number>
           code: 'PIECE_TARGET_UNKNOWN',
           path: at(n, field),
           message: `Piece ${String(n)} points at "${id}", ${why}`,
-          hint,
+          hint: targetHint(onCells.filter((other) => other !== piece.id)),
         };
       }),
   );
@@ -149,6 +153,13 @@ function cellOf(r: Resolver, n: number): SceneCell | undefined {
   return r.resolved.get(n);
 }
 
+/** " Free cells: …" for an overlap hint, or "" when the grid is full. */
+function freeCells(cells: ReadonlyMap<number, SceneCell>): string {
+  const taken = new Set(cells.values());
+  const free = SCENE_CELLS.filter((cell) => !taken.has(cell));
+  return free.length === 0 ? '' : ` Free cells: ${free.join(', ')}.`;
+}
+
 /** Two pieces on one cell: reported on the later one, naming both. */
 function overlapIssues(
   pieces: readonly Piece[],
@@ -167,7 +178,7 @@ function overlapIssues(
       code: 'PIECES_OVERLAP',
       path: at(n, 'place'),
       message: `Piece ${label(pieces, n)} and piece ${label(pieces, first)} both land on "${cell}".`,
-      hint: 'Move one of them to a free cell.',
+      hint: `Move one of them to a free cell.${freeCells(cells)}`,
     });
   }
   return issues;
