@@ -47,7 +47,7 @@ export const THING_ROWS: readonly EmojiRow[] = [
   glyphOnly('1f4b5', 'dollar banknote'),
   row('23f3', 'hourglass not done', 'intezaar'),
   row('1f4ac', 'speech balloon', 'comment comments chat message messages'),
-  row('2753', 'red question mark', 'question questions'),
+  glyphOnly('2753', 'red question mark'),
   glyphOnly('2757', 'red exclamation mark'),
   row('1f6d1', 'stop sign', 'ruk ruko'),
   row('1f6a7', 'construction', 'construction maintenance'),
