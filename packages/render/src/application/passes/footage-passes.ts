@@ -15,7 +15,8 @@ export class FootagePass implements LayerPass {
 
   render(frame: RgbaFrame, ctx: PassContext): void {
     // A B-roll picture covers every pixel this frame: no footage cost, and nothing shows through.
-    if (ctx.broll?.coversFrame === true) {
+    // So does a face-circle's backdrop (viz draws it opaque over the whole frame).
+    if (ctx.broll?.coversFrame === true || ctx.faceCircle !== undefined) {
       this.surface.clear();
       return;
     }
@@ -62,6 +63,15 @@ export interface SpeakerPassOptions {
   readonly skipOverOwnFootage: boolean;
 }
 
+/**
+ * No full-frame cut-out this frame: a split's visual half covers it, a B-roll covers the frame,
+ * or a face-circle has FaceCirclePass draw the speaker into its disc instead.
+ */
+function notHere(ctx: PassContext): boolean {
+  const covered = ctx.split !== undefined || ctx.broll?.coversFrame === true;
+  return covered || ctx.faceCircle !== undefined;
+}
+
 export class SpeakerPass implements LayerPass {
   private misses = 0;
 
@@ -75,8 +85,7 @@ export class SpeakerPass implements LayerPass {
   }
 
   render(frame: RgbaFrame, ctx: PassContext): void {
-    if (!this.options.maskReady || ctx.split !== undefined) return;
-    if (ctx.broll?.coversFrame === true) return;
+    if (!this.options.maskReady || notHere(ctx)) return;
     if (!hasTransparency(frame.data)) {
       this.misses += 1;
       return;

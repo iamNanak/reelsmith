@@ -166,7 +166,7 @@ export async function prepareBrollPasses(
   });
 }
 
-/** Where back cues are hidden in the report: split screens and covering B-roll. */
+/** Where back cues are hidden in the report: split screens, covering B-roll and face-circles. */
 export function hiddenCueRanges(passes: FramePasses): TimeRange[] {
-  return [...passes.splitRanges, ...passes.brollCoverRanges];
+  return [...passes.splitRanges, ...passes.brollCoverRanges, ...(passes.faceCircleRanges ?? [])];
 }

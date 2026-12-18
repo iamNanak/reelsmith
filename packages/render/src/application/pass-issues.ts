@@ -57,6 +57,7 @@ export function passIssues(passes: FramePasses): PlanIssue[] {
   }
   const hook = hookImageIssue(passes.hookImageMissing ?? []);
   if (hook !== undefined) issues.push(hook);
+  issues.push(...(passes.faceCircleIssues ?? []));
   const fallback = fallbackIssue(passes.visualFallbacks);
   return fallback === undefined ? issues : [...issues, fallback];
 }

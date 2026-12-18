@@ -4,11 +4,17 @@ import { frameStartMs } from '../domain/frame-clock.js';
 import type { Rect } from '../domain/geometry.js';
 import { splitAt, splitBand, type SplitWindow } from '../domain/split-band.js';
 import type { RgbaFrame } from '../ports/frame.port.js';
-import type { FramePasses, PassInput, VisualPair } from './frame-pass-types.js';
+import type { ContextFn, FramePasses, PassInput, VisualPair } from './frame-pass-types.js';
 import { emojiPass, missingImagesOf } from './frame-passes-emoji.js';
+import {
+  faceCircleContext,
+  faceCircleWindows,
+  type FaceCircleWindow,
+} from './face-circle-setup.js';
 import { loadClips, warmOf } from './frame-warm.js';
-import { splitWindows } from './split-setup.js';
+import { splitWindows, type SplitCandidate } from './split-setup.js';
 import { BrollPass, brollContextFor, brollCoverRanges } from './passes/broll-pass.js';
+import { FaceCirclePass } from './passes/face-circle-pass.js';
 import type { EmojiPass } from './passes/emoji-pass.js';
 import { HookHeaderPass } from './passes/hook-header-pass.js';
 import { FootagePass, SpeakerPass } from './passes/footage-passes.js';
@@ -42,8 +48,27 @@ function visualPasses(input: PassInput, captionBox: Rect | undefined): VisualPai
   return { behind: make(true), front: make(false) };
 }
 
-/** The pass context for one frame: the split band, else the camera view; B-roll when set. */
-function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
+/** The stage, then the face-circle on screen; without face-circles exactly as staged. */
+function staged(
+  input: PassInput,
+  base: ContextFn,
+  circles: readonly FaceCircleWindow[],
+): ContextFn {
+  const stage = withStage(input, base);
+  if (circles.length === 0) return stage;
+  const size = { width: input.surface.width, height: input.surface.height };
+  return (frame, index) => faceCircleContext(circles, size, stage(frame, index));
+}
+
+/**
+ * The pass context for one frame: the split band, else the camera view; the stage and the
+ * face-circle on screen; B-roll when set.
+ */
+function contextFor(
+  input: PassInput,
+  windows: readonly SplitWindow[],
+  circles: readonly FaceCircleWindow[],
+) {
   const size = { width: input.surface.width, height: input.surface.height };
   const { broll } = input;
   const base = (frame: RgbaFrame, index: number): PassContext => {
@@ -57,12 +82,12 @@ function contextFor(input: PassInput, windows: readonly SplitWindow[]) {
     const band = splitBand(split, frame.crop === undefined ? at : { ...at, crop: frame.crop });
     return { index, atMs, view: undefined, split: band, marks };
   };
-  const staged = withStage(input, base);
+  const shown = staged(input, base, circles);
   // Without B-roll the context is exactly as before (no `broll` key at all).
-  if (broll === undefined) return staged;
+  if (broll === undefined) return shown;
   const brollAt = brollContextFor(broll.placed);
   return (frame: RgbaFrame, index: number): PassContext => {
-    const ctx = staged(frame, index);
+    const ctx = shown(frame, index);
     return { ...ctx, broll: brollAt(ctx.atMs) };
   };
 }
@@ -93,8 +118,9 @@ interface PassExtras {
 
 /**
  * The passes in paint order: footage, back cues, visuals behind the speaker, cutout B-roll,
- * the speaker, visuals over it, other B-roll, front cues (the hook card, in front of the
- * speaker, every visual and B-roll), the hook's picture and number, emoji pops, captions on top.
+ * the speaker, visuals over it, the speaker in a face-circle's disc, other B-roll, front cues
+ * (the hook card, in front of the speaker, every visual and B-roll), the hook's picture and
+ * number, emoji pops, captions on top.
  */
 function passList(input: PassInput, speaker: SpeakerPass, extras: PassExtras): LayerPass[] {
   const { visuals, emojis, header, caption } = extras;
@@ -106,7 +132,7 @@ function passList(input: PassInput, speaker: SpeakerPass, extras: PassExtras): L
     ...broll.behind,
     speaker,
     ...(visuals === undefined ? [] : [new InFrontPass(input.surface, visuals.behind)]),
-    ...(visuals === undefined ? [] : [visuals.front]),
+    ...(visuals === undefined ? [] : [visuals.front, new FaceCirclePass(input.surface)]),
     ...broll.front,
     new CuePass(input.surface, input.cues, 'front'),
     ...(header === undefined ? [] : [header]),
@@ -181,14 +207,27 @@ function speakerPassOf(input: PassInput): SpeakerPass {
   });
 }
 
+/** The split and face-circle windows of this canvas, once the caption box is known. */
+function canvasWindows(
+  input: PassInput,
+  candidates: readonly SplitCandidate[],
+  captionBox: Rect | undefined,
+) {
+  const size = { width: input.surface.width, height: input.surface.height };
+  const scheduled = input.visuals?.scheduled ?? [];
+  return {
+    windows: splitWindows(candidates, size, captionBox),
+    circles: faceCircleWindows(scheduled, size, captionBox?.y),
+  };
+}
+
 export function createPasses(passInput: PassInput): FramePasses {
   const speaker = speakerPassOf(passInput);
   const captionBox = captionBoxFor(passInput.captions.layouts, passInput.look);
   const { input, candidates, fallbacks } = settled(passInput, captionBox);
   const visuals = visualPasses(input, captionBox);
-  const size = { width: input.surface.width, height: input.surface.height };
-  const windows = splitWindows(candidates, size, captionBox);
-  const context = contextFor(input, windows);
+  const { windows, circles } = canvasWindows(input, candidates, captionBox);
+  const context = contextFor(input, windows, circles.windows);
   const emojis = emojiPass(input, captionBox);
   const caption = captionPassOf(input);
   const header = hookHeaderPass(input);
@@ -211,6 +250,8 @@ export function createPasses(passInput: PassInput): FramePasses {
     },
     visualFallbacks: fallbacks,
     splitRanges: windows.map((w) => w.range),
+    faceCircleRanges: circles.windows.map((w) => w.range),
+    faceCircleIssues: circles.issues,
     brollCoverRanges: brollCoverRanges(input.broll?.placed ?? []),
     get emptySplitFrames() {
       return visuals?.front.emptySplitFrames ?? 0;

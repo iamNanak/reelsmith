@@ -33,10 +33,12 @@ export interface PassCue {
  */
 /**
  * The split's visual half, or a covering B-roll, covers where back cues draw (they are also left
- * out of cueEvents); a stage's white is the card's room, where a cue word reads as a second card.
+ * out of cueEvents); a stage's white is the card's room, where a cue word reads as a second card;
+ * a face-circle's board is the same.
  */
 function backHidden(ctx: PassContext): boolean {
-  return ctx.split !== undefined || ctx.broll?.hidesBackCues === true || ctx.stage !== undefined;
+  const covered = ctx.split !== undefined || ctx.broll?.hidesBackCues === true;
+  return covered || ctx.stage !== undefined || ctx.faceCircle !== undefined;
 }
 
 export class CuePass implements LayerPass {
@@ -160,25 +162,31 @@ export class CaptionPass implements LayerPass {
     this.scrims?.regionFor(at.state.pageIndex, at.layout, whereOf({ frame, ctx }));
   }
 
-  /** The scrim goes under the page unless a stage is on or a wide picture stands on white. */
+  /**
+   * The scrim goes under the page unless a stage or a face-circle is on or a wide picture
+   * stands on white.
+   */
   private scrimOn(ctx: PassContext): boolean {
-    const { stage, atMs } = ctx;
+    const { stage, faceCircle, atMs } = ctx;
     const white = (this.input.whiteRanges ?? []).some((r) => r.startMs <= atMs && atMs < r.endMs);
-    return stage === undefined && !white;
+    return stage === undefined && faceCircle === undefined && !white;
   }
 
-  /** A dark pill on white (lifted over a shrunk speaker), else the adaptive scrim; the lift. */
+  /**
+   * A dark pill on white (lifted over a shrunk speaker, or above a face-circle's circle), else
+   * the adaptive scrim; the lift.
+   */
   private drawBacking(
     page: number,
     layout: CaptionLayout,
     at: { frame: RgbaFrame; ctx: PassContext },
   ) {
-    const { stage } = at.ctx;
+    const { stage, faceCircle } = at.ctx;
     if (this.scrimOn(at.ctx)) {
       this.drawScrim(page, layout, at);
       return 0;
     }
-    const dy = this.pills.liftFor(layout, stage?.headTopY);
+    const dy = this.pills.liftFor(layout, stage?.headTopY ?? faceCircle?.circle.y);
     const pill = this.pills.pillFor(page, layout, dy);
     if (pill !== undefined) this.input.surface.drawLayer(pill);
     return dy;

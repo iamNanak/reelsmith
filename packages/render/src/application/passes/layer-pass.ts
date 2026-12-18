@@ -1,4 +1,4 @@
-import type { FrameView } from '../../domain/geometry.js';
+import type { FrameView, Rect } from '../../domain/geometry.js';
 import type { RgbaFrame } from '../../ports/frame.port.js';
 import type { BlurLook, FrameBand, RgbaImage } from '../../ports/surface.port.js';
 
@@ -48,6 +48,12 @@ export interface PassContext {
     /** The top of the shrunk speaker's head, frame pixels; captions go above it. */
     readonly headTopY?: number;
   };
+  /**
+   * Set while a face-circle visual is on screen (never during a split): viz drew an opaque
+   * backdrop and a disc at `circle` (canvas px); the speaker is drawn into it from `src` (frame
+   * px, the crop round the face seen through `view`), not as footage or a full-frame cut-out.
+   */
+  readonly faceCircle?: { readonly circle: Rect; readonly src: Rect };
   /** Fresh for each frame. */
   readonly marks: FrameMarks;
 }

@@ -72,7 +72,7 @@ describe('CaptionPass on white', () => {
     data: new Uint8Array(NINE_SIXTEEN.width * NINE_SIXTEEN.height * 4).fill(20),
   };
 
-  function layers(at: { white?: boolean; headTopY?: number }): RgbaRegion[] {
+  function layers(at: { white?: boolean; headTopY?: number; circleY?: number }): RgbaRegion[] {
     const surface = createFakeSurface(NINE_SIXTEEN);
     const drawn: RgbaRegion[] = [];
     const spy = { ...surface, drawLayer: (r: RgbaRegion) => drawn.push(r) };
@@ -97,7 +97,9 @@ describe('CaptionPass on white', () => {
               headTopY: at.headTopY,
             },
           };
-    pass.render(dark, { ...ctx(0), ...stage });
+    const circle = { x: 335, y: at.circleY ?? 0, width: 410, height: 410 };
+    const faceCircle = at.circleY === undefined ? {} : { faceCircle: { circle, src: circle } };
+    pass.render(dark, { ...ctx(0), ...stage, ...faceCircle });
     return drawn;
   }
 
@@ -133,5 +135,15 @@ describe('CaptionPass on white', () => {
     const [pill, text] = layers({ headTopY: 900 });
     expect((pill?.box.y ?? 0) + (pill?.box.height ?? 0)).toBeLessThanOrEqual(900);
     expect(text?.box.y ?? 0).toBeLessThan(layers({})[0]?.box.y ?? 0);
+  });
+
+  it('puts a face-circle page on a pill, lifted clear of the circle', () => {
+    const [pill, text] = layers({ circleY: 1356 });
+    const [plain] = layers({});
+    if (pill === undefined || text === undefined || plain === undefined) throw new Error('none');
+    const mid = Math.floor(pill.box.height / 2) * pill.box.width * 4 + 4 * 20;
+    expect([...pill.data.subarray(mid, mid + 4)]).toEqual([0x1e, 0x1d, 0x1c, 255]);
+    expect(pill.box.y + pill.box.height).toBeLessThanOrEqual(1356);
+    expect(text.box.y).toBeLessThan(plain.box.y);
   });
 });

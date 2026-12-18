@@ -89,6 +89,15 @@ describe('CuePass', () => {
     expect(surface.calls).toEqual(['layer']);
   });
 
+  it('hides back cues while a face-circle is on; front cues still draw', () => {
+    const faceCircle = { circle: box, src: box };
+    const on = { ...ctx(500), faceCircle };
+    const surface = createFakeSurface(SIZE);
+    new CuePass(surface, [cue(red, 'back')]).render(FRAME, on);
+    new CuePass(surface, [cue(red, 'front')], 'front').render(FRAME, on);
+    expect(surface.calls).toEqual(['layer']);
+  });
+
   it('hides back cues while a covering B-roll is on; front cues still draw', () => {
     const covered = {
       ...ctx(500),

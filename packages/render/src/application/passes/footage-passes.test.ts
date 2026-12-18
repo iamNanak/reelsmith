@@ -143,3 +143,19 @@ describe('a stage', () => {
     expect(surface.calls).toEqual(['clear', 'band']);
   });
 });
+
+describe('a face-circle', () => {
+  const faceCircle = {
+    circle: { x: 2, y: 1, width: 2, height: 2 },
+    src: { x: 0, y: 0, width: 4, height: 4 },
+  };
+
+  it('clears instead of the footage and skips the speaker (viz draws the backdrop)', () => {
+    const { surface, speaker } = setup(true, false);
+    const on = ctx({ faceCircle, marks: { drawnUnderSpeaker: true } });
+    new FootagePass(surface).render(masked(), on);
+    speaker.render(opaque(), on);
+    expect(surface.calls).toEqual(['clear']);
+    expect(speaker.maskMisses).toBe(0);
+  });
+});
