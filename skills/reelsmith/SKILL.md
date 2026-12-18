@@ -34,6 +34,7 @@ Start where the user is. A finished script skips to step 5; a clip with no scrip
 | The script has numbers, steps, dates, rankings or comparisons | `reelsmith-visuals`  |
 | The user gave pictures or clips to show over the speaker      | `reelsmith-broll`    |
 | Names are misheard or captions need tuning                    | `reelsmith-captions` |
+| A product launch, feature, teaser, explainer or brand video   | `reelsmith-launch`   |
 
 The core flow is: `analyze` (or `story`) -> write the plan -> `plan_edit` (fix every issue) ->
 `render` -> `look` at the frames -> `revise` and render again. The `edit_reel` prompt starts an

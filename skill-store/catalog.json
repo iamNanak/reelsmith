@@ -41,6 +41,14 @@
       "dir": "skills/reelsmith-story"
     },
     {
+      "id": "reelsmith-launch",
+      "name": "Reelsmith: launch",
+      "blurb": "Product launch, feature, teaser and brand videos: brief, story, beat table, sound and a 20-point frame review. Add it with Reelsmith; the Reelsmith skill sends the agent here.",
+      "license": "Apache-2.0",
+      "source": "https://github.com/iamNanak/reelsmith",
+      "dir": "skills/reelsmith-launch"
+    },
+    {
       "id": "antialgorithm",
       "name": "Antialgorithm",
       "blurb": "Pushes covers, posters and visuals away from the look every AI tool defaults to.",
