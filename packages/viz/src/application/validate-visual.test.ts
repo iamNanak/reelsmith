@@ -197,3 +197,27 @@ describe('validateVisual: app UI on 9:16', () => {
     expect(underUi(validateVisual(wide, { appUi }))).toEqual([]);
   });
 });
+
+describe('entrance on a split', () => {
+  const data = { value: 3, label: 'users' };
+  const codes = (visual: ReturnType<typeof visualOf>) =>
+    validateVisual(visual).map((issue) => issue.code);
+
+  it('warns that a split never plays an entrance', () => {
+    const issues = validateVisual(visualOf('stat-counter', { ...data, entrance: 'pop' }, 'split'));
+    expect(issues).toContainEqual({
+      severity: 'warning',
+      code: 'ENTRANCE_ON_SPLIT',
+      path: 'data.entrance',
+      message: 'A split cuts in hard, so entrance "pop" never plays.',
+      hint: 'Use full-screen or lower-plate to see it, or drop entrance.',
+    });
+  });
+
+  it('stays quiet on full-screen and when no entrance is set', () => {
+    expect(codes(visualOf('stat-counter', { ...data, entrance: 'pop' }))).not.toContain(
+      'ENTRANCE_ON_SPLIT',
+    );
+    expect(codes(visualOf('stat-counter', data, 'split'))).not.toContain('ENTRANCE_ON_SPLIT');
+  });
+});

@@ -1,6 +1,7 @@
 import type { CanvasSize, PlanIssue } from '@reelsmith/schema';
 import { formatPath } from '@reelsmith/schema';
 import type { z } from 'zod';
+import { entranceSlot } from './slots.js';
 import type { DisplayItem } from './display-list.js';
 import type { Motion } from './motion.js';
 import type { Box, VizLayout } from './safe-area.js';
@@ -77,12 +78,29 @@ function slotIssues(error: z.ZodError): VizIssue[] {
   }));
 }
 
+/**
+ * Splits a named `entrance` off plain-object data: render reads it from `visual.data`, so
+ * templates never see it. Anything else (no key, not an object) passes through unchanged. A
+ * template whose own slots define `entrance` would lose it here; none does today.
+ */
+function splitEntrance(data: unknown): { rest: unknown; issues: VizIssue[] } {
+  if (typeof data !== 'object' || data === null || Array.isArray(data) || !('entrance' in data)) {
+    return { rest: data, issues: [] };
+  }
+  const { entrance, ...rest } = data as Record<string, unknown>;
+  const checked = entranceSlot.safeParse(entrance);
+  const issues = checked.success
+    ? []
+    : slotIssues(checked.error).map((issue) => ({ ...issue, path: 'data.entrance' }));
+  return { rest, issues };
+}
+
 function actionTargetsOf<D>(spec: TemplateSpec<D>): Pick<VisualTemplate, 'actionTargets'> {
   const { actionTargets } = spec;
   if (actionTargets === undefined) return {};
   return {
     actionTargets(data) {
-      const parsed = spec.slots.safeParse(data);
+      const parsed = spec.slots.safeParse(splitEntrance(data).rest);
       return parsed.success ? actionTargets(parsed.data) : undefined;
     },
   };
@@ -99,12 +117,13 @@ export function defineTemplate<D>(spec: TemplateSpec<D>): VisualTemplate {
     ...(spec.stage === true ? { stage: true } : {}),
     ...actionTargetsOf(spec),
     validate(data) {
-      const parsed = spec.slots.safeParse(data);
-      if (!parsed.success) return slotIssues(parsed.error);
-      return spec.check?.(parsed.data) ?? [];
+      const { rest, issues } = splitEntrance(data);
+      const parsed = spec.slots.safeParse(rest);
+      if (!parsed.success) return [...issues, ...slotIssues(parsed.error)];
+      return [...issues, ...(spec.check?.(parsed.data) ?? [])];
     },
     frame(data, ctx) {
-      const parsed = spec.slots.safeParse(data);
+      const parsed = spec.slots.safeParse(splitEntrance(data).rest);
       return parsed.success ? spec.frame(parsed.data, ctx) : [];
     },
   };

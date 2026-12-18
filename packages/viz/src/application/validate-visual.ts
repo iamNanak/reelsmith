@@ -117,6 +117,21 @@ export function visualStepChecks(visual: VizSpec): VizIssue[] {
   return stepIssues(parsed.data, visual.anchor, targets);
 }
 
+/** A split cuts in hard, so a named entrance on it never plays. */
+function splitEntranceIssues(visual: VizSpec): VizIssue[] {
+  const data = visual.data as { entrance?: unknown } | null | undefined;
+  if (visual.layout !== 'split' || typeof data?.entrance !== 'string') return [];
+  return [
+    {
+      severity: 'warning',
+      code: 'ENTRANCE_ON_SPLIT',
+      path: 'data.entrance',
+      message: `A split cuts in hard, so entrance "${data.entrance}" never plays.`,
+      hint: 'Use full-screen or lower-plate to see it, or drop entrance.',
+    },
+  ];
+}
+
 /**
  * Every problem with a visual, written for the agent: unknown template, unsupported layout,
  * data that does not match the slot schema, template rules (one highlight, known places) and
@@ -129,6 +144,7 @@ export function validateVisual(visual: VizSpec, options: ValidateVisualOptions =
     ...layoutIssue(visual, template),
     ...template.validate(visual.data),
     ...visualStepChecks(visual),
+    ...splitEntranceIssues(visual),
   ];
   if (issues.some((issue) => issue.severity === 'error')) return issues;
   const size = options.size ?? canvasSize('9:16');

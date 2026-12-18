@@ -1,6 +1,6 @@
-import { visibleTextSchema } from '@reelsmith/schema';
+import { visibleTextSchema, type PlanIssue as VizIssue } from '@reelsmith/schema';
 import { z } from 'zod';
-import type { VizIssue } from './template.js';
+import { ENTRANCE_NAMES } from './entrances.js';
 
 /** Shared slot pieces, so every template words its data the same way. */
 
@@ -58,3 +58,8 @@ export function checkOneHighlight(
     },
   ];
 }
+
+/** How the visual arrives: one of the named entrances. Absent: the reel's family or the gentle rise. */
+export const entranceSlot = z
+  .enum(ENTRANCE_NAMES, { error: `entrance must be one of: ${ENTRANCE_NAMES.join(', ')}` })
+  .optional();
