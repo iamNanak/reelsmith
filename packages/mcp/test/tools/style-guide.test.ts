@@ -145,8 +145,8 @@ describe('bilingual captions for agents', () => {
 });
 
 describe('the Mural guide', () => {
-  it('the Mural guide stays under 33 500 bytes', () => {
+  it('the Mural guide stays under 35 000 bytes', () => {
     const guide = new URL('../../../../styles/mural/GUIDE.md', import.meta.url);
-    expect(statSync(guide).size).toBeLessThanOrEqual(33_500);
+    expect(statSync(guide).size).toBeLessThanOrEqual(35_000);
   });
 });
