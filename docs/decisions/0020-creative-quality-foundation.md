@@ -233,6 +233,12 @@ layout, and they can overlap the face circle.
    They are never interpolated per frame, because that would defeat region caching.
 4. `mcp/src/domain/face-circle-fallback.ts`, which copies the band to predict
    FACE_CIRCLE_FALLBACK, is updated in the same task.
+5. **Boards that do not fit fall back** (added 2026-12-19, Nanak). Putting the circle above the
+   band leaves a shorter board: about 482 px on 9:16 with Mural's two-line captions, against
+   952 px before. A template that cannot lay out cleanly on that board, even with the circle at
+   0.30 W, is drawn full-screen for that visual. Render and plan_edit warn `FACE_CIRCLE_FALLBACK`
+   and name the template, so the agent can pick `split` or a simpler board. Templates are not
+   redesigned to fit in this milestone.
 
 ### C6 — Agent-facing vocabulary (owner: CQ-01; used by CQ-10/11/12/13/31/34/43/60/61/62/91)
 
