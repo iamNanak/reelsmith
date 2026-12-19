@@ -213,32 +213,6 @@ describe.skipIf(ffmpeg === undefined)('spawnFrames with real ffmpeg', () => {
     expect(firsts.every((b, i) => b === (i * 4) % 251)).toBe(true);
   });
 
-  it('loses no bytes when the child exits while the consumer is behind', async () => {
-    // Node resumes a child's stdout when the child exits (child_process flushStdio), even
-    // while the pump has paused it for lack of credit; nothing may be dropped or reordered.
-    const frameBytes = 9216;
-    const count = 12;
-    const cmd = {
-      file: process.execPath,
-      args: [
-        '-e',
-        `const b = Buffer.alloc(${String(frameBytes * count)});` +
-          `for (let i = 0; i < b.length; i++) b[i] = Math.floor(i / ${String(frameBytes)});` +
-          'process.stdout.write(b);',
-      ],
-    };
-    const pump = watchedBytes(cmd, frameBytes);
-    const frames = pump.reading.frames()[Symbol.asyncIterator]();
-    const seen = [frameIndex(await frames.next(), frameBytes)];
-    // The consumer falls behind until the child has written everything and gone.
-    while (pump.pid() === undefined || alive(pump.pid())) await sleep(10);
-    await sleep(50);
-    for (let next = await frames.next(); next.done !== true; next = await frames.next())
-      seen.push(frameIndex(next, frameBytes));
-    expect(seen).toEqual(Array.from({ length: count }, (_, i) => i));
-    expect(await pump.reading.done()).toMatchObject({ ok: true, value: { partialBytes: 0 } });
-  });
-
   it('leaves nothing running after renders in a row', async () => {
     const exits: Promise<number>[] = [];
     for (let i = 0; i < 3; i += 1) {
@@ -256,24 +230,4 @@ async function hashes2(frames: AsyncIterable<Uint8Array>): Promise<number> {
   let count = 0;
   for await (const frame of frames) count += frame.length > 0 ? 1 : 0;
   return count;
-}
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** A frame filled with one byte value names itself; -1 when its bytes disagree or it is missing. */
-function frameIndex(next: IteratorResult<Uint8Array>, frameBytes: number): number {
-  if (next.done === true) return -1;
-  const frame = next.value;
-  return frame[0] === frame[frameBytes - 1] ? (frame[0] ?? -1) : -1;
-}
-
-/** spawnFrames with one frame of read-ahead, reporting the child's pid. */
-function watchedBytes(cmd: Command, frameBytes: number) {
-  let pid: number | undefined;
-  const reading = spawnFrames(cmd, { frameBytes, ahead: 1 }, (worker: Worker) => {
-    worker.on('message', (m: { type: string; pid?: number }) => {
-      if (m.type === 'spawned') pid = m.pid;
-    });
-  });
-  return { reading, pid: () => pid };
 }

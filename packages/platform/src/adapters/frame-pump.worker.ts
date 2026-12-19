@@ -45,12 +45,8 @@ let credit = job.ahead;
 let frame: Uint8Array | undefined;
 let filled = 0;
 let index = 0;
-/**
- * Output not yet cut because the credits ran out, oldest first. A queue, not one chunk: Node
- * resumes a child's stdout itself when the child exits (child_process flushStdio), so more
- * data can arrive while the pump is paused. It queues behind and the stream is paused again.
- */
-const held: Uint8Array[] = [];
+/** The rest of a chunk not yet cut because the credits ran out. */
+let held: Uint8Array | undefined;
 let stopped = false;
 let exit: Extract<PumpMessage, { type: 'exit' }> | undefined;
 let reported = false;
@@ -64,10 +60,13 @@ function sendFrame(full: Uint8Array): void {
   filled = 0;
 }
 
-/** Cuts frames from the front of `chunk` while credits last; returns the bytes used. */
-function cut(chunk: Uint8Array): number {
+function feed(chunk: Uint8Array): void {
   let offset = 0;
-  while (offset < chunk.length && credit > 0) {
+  while (offset < chunk.length) {
+    if (credit <= 0) {
+      held = chunk.subarray(offset);
+      break;
+    }
     frame ??= new Uint8Array(new ArrayBuffer(job.frameBytes));
     const take = Math.min(job.frameBytes - filled, chunk.length - offset);
     frame.set(chunk.subarray(offset, offset + take), filled);
@@ -75,48 +74,33 @@ function cut(chunk: Uint8Array): number {
     offset += take;
     if (filled === job.frameBytes) sendFrame(frame);
   }
-  return offset;
-}
-
-/** Sends what the credits allow, in order; pauses stdout while anything waits. */
-function drain(): void {
-  while (credit > 0) {
-    const chunk = held[0];
-    if (chunk === undefined) break;
-    const used = cut(chunk);
-    if (used < chunk.length) held[0] = chunk.subarray(used);
-    else held.shift();
-  }
-  if (held.length > 0 || credit <= 0) child.stdout?.pause();
-}
-
-function feed(chunk: Uint8Array): void {
-  held.push(chunk);
-  drain();
+  if (credit <= 0) child.stdout?.pause();
 }
 
 /** The exit goes last, after every frame cut from the child's output. */
 function reportExit(): void {
-  if (reported || exit === undefined || (held.length > 0 && !stopped)) return;
+  if (reported || exit === undefined || (held !== undefined && !stopped)) return;
   reported = true;
   post({ ...exit, partialBytes: filled });
 }
 
 function onCredit(): void {
   credit += 1;
-  drain();
+  const rest = held;
+  held = undefined;
+  if (rest !== undefined) feed(rest);
   resumeIfFree();
   reportExit();
 }
 
 function resumeIfFree(): void {
-  if (held.length === 0 && credit > 0) child.stdout?.resume();
+  if (held === undefined && credit > 0) child.stdout?.resume();
 }
 
 function onKill(signal: NodeJS.Signals): void {
   // Nothing more is wanted: drop what is held and close our end so the child cannot block.
   stopped = true;
-  held.length = 0;
+  held = undefined;
   child.kill(signal);
   child.stdout?.destroy();
   reportExit();
