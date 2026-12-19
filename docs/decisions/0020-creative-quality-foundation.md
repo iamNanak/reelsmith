@@ -1,6 +1,6 @@
 # 0020: Creative quality foundation
 
-**Status:** Proposed (2026-12-19). Becomes Accepted when Nanak approves it.
+**Status:** Accepted (2026-12-19, Nanak).
 
 ## Context
 
@@ -386,7 +386,7 @@ but must use the same words.
 | D9  | Deferred list (see Consequences)                    | Yes                                                                                                                                |
 | D10 | Mural GUIDE cap stays 35,000 bytes                  | Yes; detail moves to `skills/reelsmith/references`                                                                                 |
 | D11 | Agents may use `render_draft` and `look`            | Yes                                                                                                                                |
-| D12 | Checks and golden after every wave                  | Yes                                                                                                                                |
+| D12 | Checks and golden after every wave                  | No. One full check and golden run after all waves are done; tasks run their own targeted tests and zero-diff proofs                |
 | D13 | Screenshot excerpt text floor                       | 4 % for card text; 2.2 % allowed only for the quoted excerpt in a screenshot, warned below 4 %                                     |
 
 D2 means the planning notes' "integration branch" is `main`. The contracts are unchanged by it.
