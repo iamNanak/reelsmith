@@ -30,7 +30,8 @@ plan and the fixture plans). One check's text changes for old plans: see `BROLL_
 below.
 
 - **`face-circle`:** the visual fills the top (the board) and the speaker sits in a circle at the
-  bottom. Hard cuts in and out, like `split`, and held back until the hook card ends, like
+  bottom. Hard cuts in and out, like `split` (hard cut remains the default; a gated morph is
+  allowed by ADR 0020 C3), and held back until the hook card ends, like
   `split`. Only 9:16 and 4:5 draw it; on other canvases, or when the captions start less than a
   caption gap below the board, the visual is drawn full-screen. plan_edit (from render's caption
   band) and the render report warn `FACE_CIRCLE_FALLBACK` for the captions case, and such a visual

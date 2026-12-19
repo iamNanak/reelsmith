@@ -56,7 +56,8 @@ reading pace). It lands with P2-8.
   (errors), `CAMERA_ACCENT_CUT`, `CAMERA_ACCENTS_CLOSE`, `CAMERA_ACCENTS_MANY` (warnings).
 - **Split screen** (Mirage Step 6). A visual with `layout: 'split'` shows in the top half and the
   speaker's footage in the bottom half, only while its words are spoken (schema
-  `splitActiveRange`: hard cut in and out, ended early by the next visual). Schema `splitRow`
+  `splitActiveRange`: hard cut in and out, ended early by the next visual). Hard cut remains the
+  default; a gated morph is allowed by ADR 0020 C3. Schema `splitRow`
   gives the row both halves meet at: half the height on 9:16 and 1:1; none on other canvases or
   when the captions start in the top half, and then the visual is full-screen (viz `layoutOn`,
   render `SPLIT_CANVAS_FALLBACK`). viz draws an opaque top panel and a `SPLIT_SEAM_PX` accent seam
